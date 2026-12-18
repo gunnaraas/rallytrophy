@@ -25,6 +25,9 @@ public:
     }
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
+    // 2026-12-18 (iteration 264): Eos / Append / Assign had no user left (Stage::InitEnvironment's path, layer and throw message are real
+    // std::string); retired. Old text:
+#if 0
     void Eos(unsigned int n);          // 0x402960
     void Append(const char* s, unsigned int n); // 0x403ba0
     __forceinline void Assign(const char* s)
@@ -35,6 +38,7 @@ public:
             Eos(n);
         }
     }
+#endif
     void Add(const char* s)            // std::string::append(const char*), expanded inline
     {
         unsigned int n = strlen(s);
@@ -60,12 +64,16 @@ public:
 class FlareString : public FlareStringBase {
 public:
     FlareString() {}
+#if 0 // 2026-12-18 (iteration 264): no user left (the throw message is a real std::string)
     __forceinline FlareString(const char* s) { Assign(s); }
+#endif
     __forceinline explicit FlareString(const TmpString& t) { AssignTmp(t, 0, std::string::npos); }
     // 2026-12-17 (iteration 252): std::string(const string&): copies the source's allocator byte, Tidy(false), assign(s, 0, npos)
     // (Stage::InitEnvironment's layer = path). AssignTmp is std::string::assign(const string&, pos, n) 0x4024f0; TmpString and
     // FlareString are both stand-ins of that std::string, hence the view of s.
+#if 0 // 2026-12-18 (iteration 264): no user left (`std::string layer(path)` in Stage::InitEnvironment)
     __forceinline FlareString(const FlareString& s) : FlareStringBase(s.alloc) { AssignTmp(*(const TmpString*)&s, 0, std::string::npos); }
+#endif
     ~FlareString() { Tidy(true); }
 };
 // Same string, destructor expanded inline (the last local of the function).
@@ -73,7 +81,11 @@ class FlareStringInl : public FlareStringBase {
 public:
     ~FlareStringInl() { Free(true); }
 };
+// 2026-12-18 (iteration 264): Stage::InitEnvironment builds the flare path with the real std::operator+(const char*, const string&)
+// (0x408fd0); FlarePath had no other user. Old line:
+#if 0
 TmpString FlarePath(const char* prefix, const FlareString& name); // 0x408fd0: operator+(const char*, string)
+#endif
 
 TmpString MissingText2(const FlareString& prefix, const char* name); // 0x409130
 

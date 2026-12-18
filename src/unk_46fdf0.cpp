@@ -367,6 +367,8 @@ ParallelShadow::~ParallelShadow()
     delete spriteA.texture;
 }
 
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
 // A Sprite colour (r, g, b, a) set through float arguments, as the engine's inline setter would.
 static inline void SetColour(float* c, float r, float g, float b, float a)
 {
@@ -375,10 +377,12 @@ static inline void SetColour(float* c, float r, float g, float b, float a)
     c[2] = b;
     c[3] = a;
 }
+#endif
 
 // original: FUN_00470610
 // FUNCTION: RALLYTROPHY 0x470610
 // The four colour quads go through an inline setter with float parameters (SetColour); no volatile stores.
+// 2026-12-18 (iteration 264): SetColour is the shared Sprite::SetColor (include/sprite.h).
 // unk18/unk24 = 1 are written before the first quad. Allocates the shadow texture: a render target when the device
 // can draw into textures, else a texture filled by the software rasteriser through a system-memory copy.
 // History: analysis/history/unk_46fdf0.md
@@ -392,15 +396,15 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     if (DAT_005012e4) {
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
-        SetColour(spriteA.unk60, 0, 0, 0, 0);
-        SetColour(spriteA.unk70, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        SetColour(spriteA.unk50, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         if (factory->CreateRenderTarget(tex, w, h, 0)) {
@@ -409,15 +413,15 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     } else {
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
-        SetColour(spriteA.unk40, 0, 0, 0, 1.0f);
-        SetColour(spriteA.unk60, 0, 0, 0, 0);
-        SetColour(spriteA.unk70, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
         spriteA.unk1c = 3;
         spriteA.unk20 = 7;
         spriteA.unk9c = 0xe;
         spriteA.unka0 = 8;
         spriteA.unk98 = 0xb;
-        SetColour(spriteA.unk50, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
         spriteA.unk3c = 2;
         spriteA.unk38 = 0;
         int fmt = factory->GetFormat(2, 2);

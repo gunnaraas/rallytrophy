@@ -245,7 +245,10 @@ struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 // SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
 // 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
 // Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
+// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
+#if 0
 struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
+#endif
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
 extern float DAT_004e134c, DAT_004e1348;
 extern double DAT_004e2a98; // 0.0001
@@ -292,11 +295,13 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // `dir` instead of sd (744 / 178). Left: the loop head (the original reloads parts[i] three times and keeps set->parts in eax),
 // the den-fail pop inline + near jmp (3 bytes; only the continue form gives it), the w copy / call push registers that follow,
 // the translation-row and s[13] + RAD operand orders, the final return's `mov ecx,[ebp-0xc]` placement.
+// 2026-12-18 (iteration 264): `std::vector<TraceTri*>* list` and `TraceTri* rec = (*list)[i];` (the header's real element type; the
+// `(TraceTri*)(*list)[i]` cast is gone; previous lines: commit 26f2d14).
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
     float* nf = (float*)n;
     TraceSeg loc;
-    std::vector<float*>* list = n->triData;
+    std::vector<TraceTri*>* list = n->triData;
     TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
     if (list != 0 && set != 0) {
         SegmentInfo* seg = &DAT_00581de8;
@@ -329,7 +334,7 @@ float __cdecl TraceNodeSweep(TraceNode* n)
                 for (unsigned i = 0; i < list->size(); i++) {
                     float* model = (float*)set->parts[i]->model;
                     unsigned cnt = set->parts[i]->nTris;
-                    TraceTri* rec = (TraceTri*)(*list)[i];
+                    TraceTri* rec = (*list)[i];
                     char* verts = (char*)set->parts[i]->verts;
                     unsigned twoSided = ((int*)model)[0x27] & 1;
                     unsigned short* tri = set->parts[i]->tris;

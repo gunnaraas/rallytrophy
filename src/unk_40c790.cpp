@@ -446,7 +446,11 @@ struct StSceneState {
     FlareRect flareRect;               // 0x1f8
     BYTE pad68[0x78 - 0x68];
     int hasFlares;                     // 0x218
+    // 2026-12-18 (iteration 264): the flare-set name is a real std::string (Stage::InitEnvironment builds the path with operator+). Old line:
+#if 0
     FlareString flarePath;             // 0x21c
+#endif
+    std::string flarePath;             // 0x21c
     int weather;                       // 0x22c: 1 = rain, 2 = snow
 };
 static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneState*)&scene; }
@@ -463,7 +467,10 @@ static __forceinline void SetF(float& d, float v) { d = v; }
 // 2026-12-18 (iteration 263): a Sprite colour (r, g, b, a) through the engine's inline four-float setter, as Sprite::InitDefaults
 // (src/unk_4a8560.cpp SetColor) and ParallelShadow::Create (src/unk_46fdf0.cpp SetColour) write them; by-value floats, so the
 // arguments are loaded right to left (the original's fld 0x1c0 / 0x1bc / 0x1b8 order for the skid colour).
+// 2026-12-18 (iteration 264): SetColor4 is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
 static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
@@ -1859,34 +1866,46 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // Vec3::operator= (only measured with the budget broken). Left (63): skid fstp 968/96c/970 one int store apart (original: two,
 // 974 first), particles b's 0x6c (w) store hoisted above 0x98 / 0x9c, the glow constants 0xb / 1 in ecx / edx (original edx / ecx,
 // 0xb loaded before the 0x724 stores).
+// 2026-12-18 (iteration 264, ~25 compiles): the colour setter is the shared Sprite::SetColor (include/sprite.h; same bytes). With the
+// budget spent by the 12 setters, the iteration-262 real-string retry now holds: the throw's message is a real std::string
+// (`std::string msg("Invalid storage file: "); throw std::logic_error(msg + pp);`, the MissingText2 cast gone), and the flare block is
+// real std::string (flarePath typed std::string in the StSceneState view, `path = "data/global/flares/" + flarePath`, `path = "..."`,
+// `std::string layer(path)`, `layer += glow / map`, `layer = path`, pp = path.c_str(); FlarePath and FlareString's Assign / Eos /
+// Append / const char* and copy ctors retired): identical bytes, 63, the original's call list (previous lines: commit 26f2d14). Not
+// kept: skid / env on std::string too (dir `const std::string&` in stage.h, `skid = dir + "SkidMark1.tga"`, `env += num`): 2911 B /
+// 799; with env.append(...) 2913 / 763: the first env append calls _Eos where the original expands it, and every lever that frees
+// budget (one setter fewer, Live() as casts, Sprite::SetColor __forceinline) expands the CarBodyEnv temporary's _Tidy (0x742) first
+// (2912 / 888, 2936 / 900, 2939 / 916); `=` vs `assign`, `+=` vs `append` at any of the sites: no change. So skid / env stay
+// FlareStringInl + MissingText2 for now. Scheduling: particles b colour before the ints, or 0x1c after it: no change (63).
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
 #endif
+    // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
     if (Live(scene).hasFlares != 0) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
-        FlareString path;
-        path.AssignTmp(FlarePath("data/global/flares/", Live(scene).flarePath), 0, std::string::npos);
+        std::string path;
+        path = "data/global/flares/" + Live(scene).flarePath;
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            const char* pp = NullStr::Get(); if (path.ptr) pp = path.ptr;
-            FlareString msg("Invalid storage file: ");
-            throw std::logic_error(*(std::string*)&MissingText2(msg, pp));
+            const char* pp = path.c_str();
+            std::string msg("Invalid storage file: ");
+            throw std::logic_error(msg + pp);
         }
         Sky* sky = new Sky;
         this->sky = sky;   // the member (the local `sky` is the new Sky)
         sky->direction = *(Vec3*)&vec1c;
         int rings = config.GetInt("NumberOfRings");
-        path.Assign("data/global/flares/");
+        path = "data/global/flares/";
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
         // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
-        FlareString layer(path);
+        std::string layer(path);
         const char* glow = config.GetString("GlowMap");
-        layer.Append(glow, strlen(glow));
+        layer += glow;
         float glowSize = config.GetFloat("GlowSize");
         sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
         for (int i = 0; i < rings; i++) {
@@ -1894,9 +1913,9 @@ void Stage::InitEnvironment(const FlareString& dir)
             char o = "0123456789"[i % 10];
             mapKey[4] = t; sizeKey[4] = t; locKey[4] = t;
             mapKey[5] = o; sizeKey[5] = o; locKey[5] = o;
-            layer.AssignTmp(*(TmpString*)&path, 0, std::string::npos);
+            layer = path;
             const char* map = config.GetString(mapKey);
-            layer.Append(map, strlen(map));
+            layer += map;
             const ConfigVector2& s2 = config.GetVector2(sizeKey);
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
@@ -1927,10 +1946,10 @@ void Stage::InitEnvironment(const FlareString& dir)
     sprites908[0].unk9c = 2;
     sprites908[0].unk18 = 5;
     sprites908[0].unk1c = 6;
-    SetColor4(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
-    SetColor4(sprites908[0].unk70, 0, 0, 0, 0);
-    SetColor4(sprites908[0].unk50, 0, 0, 0, 0);
-    SetColor4(sprites908[0].unk40, 0, 0, 0, 1.0f);
+    Sprite::SetColor(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
+    Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
     sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
@@ -1959,8 +1978,8 @@ void Stage::InitEnvironment(const FlareString& dir)
     sprite9dc->unk9c = 2;
     sprite9dc->unk18 = 5;
     sprite9dc->unk1c = 2;
-    SetColor4(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    SetColor4(sprite9dc->unk70, 0, 0, 0, 0);
+    Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
     sprite9dc->unk24 = 4;
     Sprite* b = new Sprite;
     b->texture = sprite9dc->texture;
@@ -1968,24 +1987,24 @@ void Stage::InitEnvironment(const FlareString& dir)
     b->unk9c = 2;
     b->unk18 = 5;
     b->unk1c = 6;
-    SetColor4(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
     sprite9e0 = b;
-    SetColor4(b->unk70, 0, 0, 0, 0);
+    Sprite::SetColor(b->unk70, 0, 0, 0, 0);
     b->unk24 = 4;
-    SetColor4(sprite6b4.unk60, 0, 0, 0, 0);
+    Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
     sprite6b4.unkb8 = -1;
     sprite6b4.unk18 = 2;
     sprite6b4.unk1c = 2;
     sprite6b4.unk98 = 0xb;
-    SetColor4(sprite6b4.unk70, 0, 0, 0, 0);
+    Sprite::SetColor(sprite6b4.unk70, 0, 0, 0, 0);
     sprite6b4.unk9c = 2;
     sprite6b4.unk3c = 1;
-    SetColor4(sprite788.unk60, 0, 0, 0, 0);
+    Sprite::SetColor(sprite788.unk60, 0, 0, 0, 0);
     sprite788.unkb8 = -1;
     sprite788.unk18 = 2;
     sprite788.unk1c = 2;
     sprite788.unk98 = 0xb;
-    SetColor4(sprite788.unk70, 0, 0, 0, 0);
+    Sprite::SetColor(sprite788.unk70, 0, 0, 0, 0);
     sprite788.unk9c = 2;
     sprite788.unk3c = 1;
 #undef loader

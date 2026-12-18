@@ -644,10 +644,15 @@ public:
 };
 #undef SLOTS
 
+// 2026-12-18 (iteration 264): SetRect had no caller left (every quad goes through SetQuad); retired. Its six symbols (name + five
+// parameters) balance Sprite::SetColor's six (include/sprite.h), which keeps the declaration-count reactors (FUN_004a2440, SnowFall
+// 0x474c50) exact. Old text:
+#if 0
 inline void SetRect(Vec2* v, float x, float y, float w, float h)
 {
     SetQuad(v, x, y, x + w, y + h);
 }
+#endif
 
 // 2026-12-15 (iteration 238): Sprite (+ SpriteColor / SpriteBase / SpriteFlag, after texture.h) is in include/sprite.h (included here,
 // where it was).

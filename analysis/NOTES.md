@@ -7479,3 +7479,83 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   TraceTri into include/unk_4bb3a0.h with `std::vector<TraceTri*>* triData` (removes the cast, identical bytes); retry FlareString as
   a real std::string in InitEnvironment now the inline budget is right; CarShadowTarget's camera runs through RaceMode::DrawShadows /
   DrawShadowsExcept and two callers passing (int) pointers (unk_491fb0.cpp:580, unk_464ab0.cpp:230).
+
+## Iteration 264 (Sprite colour setter, TraceTri, FlareString) (2026-12-18)
+
+- **Sprite::SetColor (include/sprite.h).** One static inline member `SetColor(float* c, r, g, b, a)` replaces the four file-local
+  copies (unk_4a8560 SetColor (Sprite::InitDefaults), unk_4a8ae0 SetColor (LoadingScreen, also a copy), unk_46fdf0 SetColour
+  (ParallelShadow::Create), unk_40c790 SetColor4 (Stage::InitEnvironment)); old definitions in dated `#if 0`. Plain inline is enough
+  for InitDefaults / LoadingScreen (were __forceinline): every function of the four TUs identical (InitEnvironment 63). Colour
+  layout: 0x40..0x83 are four float[4] colours + the float at 0x80 (ModelFile's material reader fills them from the BMF material's
+  four RGB triples and power * 100): a D3DMATERIAL7-sized block, but which colour is diffuse / ambient / specular / emissive is not
+  settled (InitDefaults sets 0x40 and 0x70 to white), so the unk names stay, with a header comment. Not done: the element-wise colour
+  stores in unk_481390 / unk_491fb0 / unk_4856e0 / unk_4766d0 (bytes not measured; unk_4766d0 is another agent's).
+  - Reactors (sprite.h reaches 133 TUs, all six reactors): the member alone (+6 symbols) flipped FUN_004a2440 (1973 B) and SnowFall
+    0x474c50 (4 B); typedef probes at the file top: FUN_004a2440 exact at +20..+58, SnowFall at +32, +44, +58 (not +1..+20, +52), so
+    -6 settles both. **Settled with real changes:** SetRect (include/unk_481390.h, a 5-parameter inline with no caller left) retired
+    (`#if 0`, -6): FUN_004a2440 / SnowFall exact, but LoadConfig 0x411600 then off (6 B; probes exact at +1, +4, +6; the other five
+    exact at +1 and +4: the two six-symbol items do not weigh the same in that TU). +1: `Sprite::InitDefaults()` (0x4a8710) declared
+    for every user like Assign (it was under SPRITE_EH_LAYOUT), tagged fakematch (residue choice) in the header. All six exact.
+- **TraceTri (include/unk_4bb3a0.h).** The record moved to the header and `TraceNode::triData` is `std::vector<TraceTri*>*`; TraceNodeSweep
+  reads `TraceTri* rec = (*list)[i];` (cast gone). Identical: 1630 B / 745.
+- **Stage::InitEnvironment 0x4137c0: real strings, still 63 (2914 B), call list the original's.** With the budget spent by the 12
+  setters, the iteration-262 retry holds: the throw message is a real std::string (`std::string msg(...); throw std::logic_error(msg + pp)`;
+  MissingText2 cast gone) and the whole flare block is real std::string (flarePath typed std::string in the StSceneState view,
+  `path = "data/global/flares/" + flarePath`, `path = "..."`, `std::string layer(path)`, `+=`, `layer = path`, `pp = path.c_str()`,
+  which was 1939 in iteration 254). Retired as unused: FlarePath (0x408fd0 stand-in), FlareString's const char* / copy ctors,
+  FlareStringBase::Assign / Eos / Append (phantoms 508 -> 506).
+  - Not kept: skid / env on std::string too (dir `const std::string&` in stage.h, `skid = dir + "..."`, `env += num`): 2911 B / 799;
+    `env.append(...)` 2913 / 763 — only the first env append calls _Eos where the original expands it. Freeing budget (one setter fewer,
+    Live() as casts, Sprite::SetColor __forceinline: forceinline expansions do not spend the budget) always expands the CarBodyEnv
+    temporary's _Tidy (0x742) first (888 / 900 / 916), which the original calls. `=` vs `assign`, `+=` vs `append` per site: no
+    effect (wrapper levels are free; the budget is inlined size). Lead: what keeps 0x742's _Tidy out of line in the original while
+    the first append's _Eos expands; skid / env stay FlareStringInl + MissingText2 until then.
+  - Scheduling: particles b colour before its int fields, 0x1c after the colour: 63 (scheduler normalises). Left as iteration 263:
+    skid fstp / int interleave, particles b 0x6c hoist, glow 0xb / 1 register swap (edx / ecx).
+- Same TU unchanged: Stage::Stage 4880, FillCells 1693, StageGrid::Build 12, LoadEffect 1245.
+- Result: full run MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0, every NONMATCHING line identical to the pre-change run of
+  the 41 NONMATCHING files; reloccheck 104 findings, 0 definite; relocset 6 of 59; ehcheck 2 definite (503 / 501, eh-findings.txt
+  unchanged); phantoms 508 -> 506 definite, no new row (analysis/phantom-findings.txt regenerated whole). Changed: include/sprite.h,
+  include/unk_481390.h, include/unk_4bb3a0.h, include/unk_4137c0.h, src/unk_40c790.cpp, src/unk_46fdf0.cpp, src/unk_4a8560.cpp,
+  src/unk_4a8ae0.cpp, src/unk_4bb170.cpp, analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of
+  the changed files is present. ~115 single-file compiles + 2 full runs.
+
+## Iteration 264 (ColModel, WindowRain) (2026-12-18)
+
+- **ColModel::ColModel 0x419f30 (src/unk_419f00.cpp): 645 -> 55 differing, 2381 -> 2386 bytes (the original size), raw insdiff 276 -> 44
+  lines.** Still NONMATCHING; EH structure unchanged (ehcheck --nonmatching: same structure). Two levers, both plain code:
+  - **A local Vec3 for a difference vector shares a call temporary's slot.** The filter blocks are `Vec3 d = *p2; d -= *p1; if
+    (d.SquaredLength() > eps)`. With the real Vec3 (copy ctor, empty dtor) VC6 forwards d.x from p2 (`fld [p2]`), copies d.y / d.z
+    with integer moves, keeps the three differences on the x87 stack, and places d in the 12-byte temporaries' group at ebp-0x48 (the
+    first Sub result's slot): the original's -0x44 / -0x40 copies, and every other slot of the function moves to the original's
+    (645 -> 471). The POD S414Vec3 copies d.x too and gives d its own slot (1791). The old int iy / iz bit copies were a stand-in for
+    exactly this. Use: float bit copies through stack slots at the bottom of the frame are a Vec3 local's fields.
+  - **Constant-propagation jump threading.** The edge search `while (1) { if (e->id == 0) break; if (match) break; e++; }` followed by
+    `id = e->id; if (id == 0) insert` joins both exits at the found test; VC6 then hoists the `next` load into it (5 bytes short) and
+    hoists hi out of the loop. The original threads the empty-slot exit straight into the insert: written as `int id = 0;` with
+    `id = e->id` only on the match break and `if (id == 0)` after the loop (inline function EdgeId), VC6 knows id == 0 on the
+    empty-slot path and threads it; `next` is reloaded on both paths and hi inside the loop, as in the original (471 -> 59). Every
+    other spelling (loop forms, `(id = e->id) == 0`, if/else arms, return-based helpers, ternary) gives the joined form; the
+    syntactic `e->id == 0` re-test threads too but then the join reloads e->id (570). Use: when the original jumps from a loop exit
+    past a re-test into its then-block, give the variable its known value on that path (initialise it, assign only on the other).
+  - Insert order `id = next; e->id = id; next++; e->lo = lo; e->hi = hi` fixes the third edge's store order (59 -> 55).
+  - Identical bytes, kept for readability: `tris[i].v[k] = &wverts[x]` (ColTri::v typed, no int casts), Vec3* pa / pb / pc (no casts
+    at X87Cross / SetTriple), `EdgeEnt* table = new EdgeEnt[total]`, centre copy from `tris[i].c`. Old EDGE macro in a dated `#if 0`.
+  - Measured, not kept: `float* n = tr->n;` before X87Cross (the exact sibling 0x41a890's spelling) gives 55 -> 26 (the `add esi,0x18`
+    hunk); a one-use temp in a NONMATCHING function. Left (26 without it): lea base/index order at wverts[a], pa / pb / pc and the
+    PlaneD vertex (original [a*16 + verts]), the centre copy (original: centers in eax, two loads ahead of the stores). Not a
+    symbol-count tie (1-8 file-scope / 1-5 block-scope typedefs: no change); `&wverts[a]` / `a * 0x10 + wverts` spellings identical.
+  - Header lead (not done, include/ is another agent's): `float* verts` of ColSrcMesh (include/unk_419f30.h) as `Vec3* verts` would
+    retire the `(Vec3*)(vb + i * 3)` casts in the filter loop.
+- **WindowRain::WindowRain 0x4766d0 (src/unk_4766d0.cpp): unchanged (934 / 924, 338).** The CarRain helper lever on the vertex loop:
+  forceinline SetFlat(normal, u2, v2) (pointer parameters) with u1/v1 at the loop top gives the original's x87 sequence but 919 B / 363;
+  colour in the helper 919 / 360; with u1/v1 after vertex 0 911 / 333 (under size, ebp keeps the zero too long). Pointer-parameter
+  helper stores are not ranked ahead of the other cursor stores. Attempt line at the function.
+- Compiles: ~115 single-file + 1 full run.
+- Merge review (iteration 264): both accepted. ColModel::ColModel 645 -> 55 at the original size 2386: the filter blocks' real
+  `Vec3 d = *p2; d -= *p1` (shares the Sub temporary's slot; every frame slot then lands as the original's) and an inline EdgeId with
+  `int id = 0` set only on a match (VC6 threads the empty-slot exit straight into the insert: hi/next reloads, the 5-byte gap); typed
+  stores replace int casts. Sprite::SetColor is one static inline member (four file-local copies retired; reactors settled by
+  retiring the unused SetRect inline and declaring Sprite::InitDefaults for all users, tagged). TraceTri in include/unk_4bb3a0.h (cast
+  gone). InitEnvironment's flare block and throw message are real std::string (63 unchanged); FlarePath and five FlareString members
+  retired (phantoms 508 -> 506). Lead: ColSrcMesh::verts as Vec3* (include/unk_419f30.h) removes the (Vec3*)(vb + i*3) casts.
