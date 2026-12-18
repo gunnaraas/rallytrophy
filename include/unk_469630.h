@@ -12,8 +12,12 @@ public:
     virtual void slot2();
     virtual void slot3();
     virtual void slot4();
+#if 0 // 2026-12-18 (iteration 267): the view is the Camera and the context the DrawContext (Car::DrawCar / RenderShadow pass them). Old lines:
     virtual void Render(RenderDevice* device, int arg);              // 0x14 (slot 5)
     void Prepare(RenderDevice* device, int a, void* context, void* caster, int flag); // 0x470940
+#endif
+    virtual void Render(RenderDevice* device, class Camera* view);   // 0x14 (slot 5)
+    void Prepare(RenderDevice* device, class Camera* view, class DrawContext* context, void* caster, int flag); // 0x470940
     void SetLightMatrix(const float* m);                              // 0x472c20
     void SetCaster(void* caster, int index);                          // 0x472c40
 };
@@ -114,6 +118,9 @@ struct ColourPart {
     void SetColour(float k);           // 0x4021b0
 };
 
+// 2026-12-18 (iteration 267): retired: the object is the DrawContext and +0x160 its `specials` array (Car::DrawCar reads the first
+// light's SceneNode::world). Old text:
+#if 0
 // The view object passed to the render code: +0x160 is the camera, whose first field is the lead object with the
 // world matrix at +0x60.
 struct RenderLead {
@@ -127,6 +134,7 @@ struct RenderView {
     BYTE unk0[0x160];
     RenderCamera* camera;              // 0x160
 };
+#endif
 
 // The Stage object at Car+0x14fc: lighting range and the per-surface dust counts and scales.
 struct RenderStage {
@@ -154,7 +162,9 @@ struct CarRenderView {
     int CanSee(RenderBody* body);      // 0x464ea0: the viewer car's visibility test
 #endif
     int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
+#if 0 // 2026-12-18 (iteration 267): phantom (Car::Draw459270 0x459270, called on the Car as (view, context)). Old line:
     void Draw459270(int a, void* view); // 0x459270
+#endif
 #if 0 // 2026-12-18 (iteration 266): phantom (Car::SunFactor 0x45dac0, called on the Car). Old line:
     float SunFactor(int a);            // 0x45dac0
 #endif

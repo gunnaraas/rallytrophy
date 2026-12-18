@@ -76,7 +76,11 @@ typedef void Generated_459250();
 typedef void Generated_459260();
 
 // FUNCTION: RALLYTROPHY 0x459270
+// 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read). Old line:
+#if 0
 void Car::Draw459270(ViewManager* view, DrawContext* context)
+#endif
+void Car::Draw459270(Camera* view, DrawContext* context)
 {
     EnvCar* car = (EnvCar*)this;
     if (!car->target) {
@@ -233,7 +237,11 @@ void Car::Draw459270(ViewManager* view, DrawContext* context)
     ((EnvDevice*)DAT_0056b0ac)->EndFrame();
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);
     ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
+    // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view). Old line:
+#if 0
     ((EnvContext*)context)->FUN_004b8340();
+#endif
+    context->StampVisible();
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

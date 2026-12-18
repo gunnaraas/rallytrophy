@@ -94,6 +94,9 @@ struct ModelPlayer {
     int mode;                          // 0x40
 };
 
+// 2026-12-18 (iteration 267): retired: the caller's object is the DrawContext and the array its roots (Car::BuildVisibleParts calls
+// NodeArray::Add). Old text:
+#if 0
 // The growing pointer array the visible parts are collected into (+0x124 of the caller's object).
 struct CarPtrArray {
     BYTE unk0[0x124];
@@ -103,6 +106,7 @@ struct CarPtrArray {
     int capacity;                      // 0x130
     int grow;                          // 0x134
 };
+#endif
 
 // The Car as the model code sees it.
 struct CarModelView {

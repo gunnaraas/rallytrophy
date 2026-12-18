@@ -355,7 +355,12 @@ extern float DAT_005012f8;             // draw distance for the ghost fade
 // Per-car setup pass; also fades the ghost car with its distance to the view.
 // One FUN_00468c70 call after the if/else (VC6 duplicates it); the volatile reads and the volatile store of r stay.
 // History: analysis/history/unk_4856e0.md
+// 2026-12-18 (iteration 267): `a` is the DrawContext (BuildVisibleParts adds the bodies to its roots). Old lines:
+#if 0
 void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
+                car->BuildVisibleParts(a);
+#endif
+void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -368,7 +373,7 @@ void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): w
                 } else {
                     car->SetMaterialMode(0);
                 }
-                car->BuildVisibleParts(a);
+                car->BuildVisibleParts(context);
             }
         }
     }
@@ -390,7 +395,7 @@ void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): w
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
-                car->BuildVisibleParts(a);
+                car->BuildVisibleParts(context);
             }
         }
     }
@@ -398,7 +403,12 @@ void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): w
 
 // FUNCTION: RALLYTROPHY 0x488c70
 // DrawSetup, skipping one car. Same form as 0x488aa0.
+// 2026-12-18 (iteration 267): `a` is the DrawContext. Old lines:
+#if 0
 void RaceMode::DrawSetupExcept(int a, Camera* view, Car* skip)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
+                car->BuildVisibleParts(a);
+#endif
+void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -411,7 +421,7 @@ void RaceMode::DrawSetupExcept(int a, Camera* view, Car* skip)   // 2026-12-15 (
                 } else {
                     car->SetMaterialMode(0);
                 }
-                car->BuildVisibleParts(a);
+                car->BuildVisibleParts(context);
             }
         }
     }
@@ -433,14 +443,20 @@ void RaceMode::DrawSetupExcept(int a, Camera* view, Car* skip)   // 2026-12-15 (
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
-                car->BuildVisibleParts(a);
+                car->BuildVisibleParts(context);
             }
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x488e50
+// 2026-12-18 (iteration 267): `a` is the DrawContext, `b` the Camera and `c` the frame time; the cars take (view, context, dt). Old lines:
+#if 0
 void RaceMode::DrawCars(int a, int b, int c)
+                car->DrawCar(b, a, c, viewer);
+        m_ghost->car->DrawCar(b, a, c, 0);
+#endif
+void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 {
     Car* viewer = m_localPlayer->car;
     if (held) {
@@ -450,12 +466,12 @@ void RaceMode::DrawCars(int a, int b, int c)
         if (m_players[i]->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->DrawCar(b, a, c, viewer);
+                car->DrawCar(view, context, dt, viewer);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->DrawCar(b, a, c, 0);
+        m_ghost->car->DrawCar(view, context, dt, 0);
     }
 }
 
@@ -485,28 +501,38 @@ void RaceMode::DrawShadows(DrawContext* context, Camera* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x488f70
+// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera; the cars take (view, context). Old lines:
+#if 0
 void RaceMode::DrawLights(int a, int b)
+                car->RenderShadow(b, a);
+#endif
+void RaceMode::DrawLights(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->RenderShadow(b, a);
+                car->RenderShadow(view, context);
             }
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x488fd0
+// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera. Old lines:
+#if 0
 void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
+                car->RenderShadow(b, a);
+#endif
+void RaceMode::DrawLightsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
-                car->RenderShadow(b, a);
+                car->RenderShadow(view, context);
             }
         }
     }

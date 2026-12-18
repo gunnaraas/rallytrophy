@@ -67,7 +67,19 @@
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x469630
+// 2026-12-18 (iteration 267): `a` is the Camera and `b` the DrawContext (RaceMode::DrawCars passes (view, context); Draw459270 reads the
+// first as the camera and calls DrawContext 0x4b8340 on the second; ParallelShadow::Prepare takes the context third). The light matrix
+// is the world matrix of the context's first light (DrawContext::specials at 0x160, was RenderView::camera->lead); Draw459270 is called
+// on this (the CarRenderView::Draw459270 phantom is retired). Old lines:
+#if 0
 void Car::DrawCar(int a, int b, int c, Car* viewer)
+    v->timerA -= c;
+    v->timerB -= c;
+        v->shadow->SetLightMatrix(((RenderView*)b)->camera->lead->world);
+        v->shadow->Prepare(DAT_0056b0ac, a, (void*)b, target, 1);
+        v->Draw459270(a, (void*)b);
+#endif
+void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
     CarRenderView* v = (CarRenderView*)this;
     CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
@@ -77,8 +89,8 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
             visible = 1;
         }
     }
-    v->timerA -= c;
-    v->timerB -= c;
+    v->timerA -= dt;
+    v->timerB -= dt;
     if (v->timerA <= 0) {
         v->timerA = 0x28;
     }
@@ -99,7 +111,7 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
                 v->shadow->SetCaster(light, i);
             }
         }
-        v->shadow->SetLightMatrix(((RenderView*)b)->camera->lead->world);
+        v->shadow->SetLightMatrix(context->specials.m_data[0]->world.m);
         RenderCaster* target = (RenderCaster*)v->body;
         if (v->caster) {
             target = v->caster;
@@ -110,10 +122,10 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
             memcpy(target->matrixA, src->matrixA, 64);
             memcpy(target->matrixB, src->matrixB, 64);
         }
-        v->shadow->Prepare(DAT_0056b0ac, a, (void*)b, target, 1);
+        v->shadow->Prepare(DAT_0056b0ac, view, context, target, 1);
     }
     if (v->cubeMap && visible) {
-        v->Draw459270(a, (void*)b);
+        Draw459270(view, context);
     }
 }
 
@@ -215,11 +227,16 @@ void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x469a00
+// 2026-12-18 (iteration 267): (view, context) as DrawCar; the view goes to the shadow's render slot (SceneNode::Render's Camera). Old lines:
+#if 0
 void Car::RenderShadow(int a, int b)
+        v->shadow->Render(DAT_0056b0ac, a);
+#endif
+void Car::RenderShadow(Camera* view, DrawContext* context)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadow) {
-        v->shadow->Render(DAT_0056b0ac, a);
+        v->shadow->Render(DAT_0056b0ac, view);
     }
 }
 

@@ -7723,3 +7723,105 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   Car::SetState 0x4658a0 (failure arm first, `int tyre` local — both present in SetState, so not steering) and the walk increments
   sit in the for statement. LEADS: DrawCar / DrawCars / DrawLights / DrawSetup still pass (context, view) as int (check
   Car::Draw459270's parameter order first); a real-class SunFactor body needs the hit-exit reload order settled.
+
+## Iteration 267 (draw context, collision sweeps) (2026-12-18)
+
+- **The (context, view) pair is typed end to end in the draw passes.** Parameter order checked first: RaceMode::DrawCars passes
+  `DrawCar(b, a, ...)`, so Car::DrawCar's own `(a, b)` are (view, context), and Car::Draw459270 is declared (view, context) correctly
+  (analysis/range-4563e0.md: the first stack argument is read as a camera, the second gets DrawContext 0x4b8340); no names swapped.
+  Further evidence: DrawCar hands `b` to ParallelShadow::Prepare's context parameter, and Car::BuildVisibleParts adds the body to
+  `a`'s array at +0x124 (DrawContext::roots).
+  - RaceMode::DrawSetup / DrawSetupExcept / DrawCars / DrawLights / DrawLightsExcept (slots 18, 22, 19, 21, 24) take
+    `(DrawContext* context, Camera* view[, int dt])` (include/unk_481390.h, src/unk_4856e0.cpp); the `(int)ctx` / `(int)v` /
+    `(int)&s_context` / `(int)&s_view` casts in src/unk_491fb0.cpp and src/unk_464ab0.cpp are gone.
+  - Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer), Car::RenderShadow(Camera* view, DrawContext* context),
+    Car::BuildVisibleParts(DrawContext* context), Car::Draw459270(Camera* view, DrawContext* context) (was ViewManager*) in
+    include/unk_45e480.h (and the disabled copy in unk_481390.h). CarShadow::Render / Prepare (include/unk_469630.h) take the Camera
+    and the DrawContext.
+  - DrawCar's light matrix `((RenderView*)b)->camera->lead->world` is `context->specials.m_data[0]->world.m`: the unk_481390.h
+    DrawContext gains the three other node arrays of include/unk_4b7a40.h (solids 0x138, normals 0x14c, specials 0x160; the
+    `unk138` pad retired), and 0x160 is the type-2 node list DrawContext::DrawViews hands to the device per index (slot 0x9c). The
+    RenderView / RenderCamera / RenderLead views are retired.
+  - BuildVisibleParts' hand-written push_back on the CarPtrArray view is `context->roots.Add(v->body)` (NodeArray::Add), same bytes;
+    CarPtrArray retired (include/unk_468c40.h).
+  - Phantoms retired: CarRenderView::Draw459270 (DrawCar calls Draw459270 on this) and EnvContext::FUN_004b8340 (Draw459270 calls
+    `context->StampVisible()`, declared on the unk_481390.h DrawContext). Text-only phantom count 472 -> 470.
+  - Reactors: after the typing (CarPtrArray retired: -7 in the LoadConfig TU through unk_411170.h -> unk_468c40.h; +2 DrawContext
+    members everywhere) LoadConfig 0x411600 flipped (6 bytes; with CarPtrArray kept, 3). Typedef probes at the top of
+    src/unk_411170.cpp: exact at +1 only (k = 1..7). **Settled with a real declaration:** DrawContext::StampVisible() (0x4b8340), the
+    member Draw459270 needs (it retires the EnvContext phantom). All six reactors exact at the next measurement and identical to the
+    pre-change run (FUN_004a2270 1, SnowFall::InitParticles 15 unchanged). Tagged `fakematch:` (residue choice) at the declaration:
+    the member is real and replaces a phantom call, but its placement for every user is what lands the residue.
+  - Bytes: every function of unk_4856e0, unk_469630, unk_459230, unk_468c40, unk_491fb0, unk_464ab0, unk_4b7a40, unk_46fdf0
+    identical at every step.
+- **SweepSphereEdge 0x4b4090 (src/unk_4b3470.cpp): EXACT (77 -> 0, 1029 B).** Lever (new): **one variable for the same role in two
+  computations.** The original keeps the cylinder quadratic's linear coefficient and the end sphere's (`2 * wd`) in the same frame slot
+  (0x64), so it used one variable (`b2`) for both; with a separate argument expression for the end sphere, VC6 ranked ee / t / b2 into
+  other dead-parameter slots and scheduled the prologue differently (the 140-plus-iteration "slots and prologue" residue). With one
+  b2, the slots (ee 0x54, t 0x60, b2 0x64) and the prologue are the original's. EH data identical (ehcheck), relocations clean.
+  History moved to analysis/history/unk_4b3050.md (the file of its exact siblings).
+- **FUN_004b3470 is BarycentricWeights (16 -> 11, 902 B).** Name: Car::SunFactor's declaration already used it and SkySampleBit /
+  SkySampleBilinear (src/unk_4bb170.cpp) interpolate a triangle's texture coordinates with its weights (renamed there and in
+  include/unk_4b3050.h). Lever (new): **a named local and a CSE temp of the same value rank differently in commutative operand
+  order.** Writing `1.0f - r` at its four uses instead of the named q (VC6 keeps it as one common subexpression) makes it the left
+  operand of `q * ratio`, the original's `fld q; fmul st,st(1)`: the out->x hunk is gone, nothing else moves. Not kept: ratio as one
+  expression (910 / 159), unnamed inv (not CSE'd, 922 / 675), u.y / u.z after ap (75), `inv` assigned inside u.x (61), ScaleTo helper
+  (11), f built without ap (868 / 623). Left: u.x (inv first in the original) and the u-first dot terms.
+- **Car::CollectNearbyGeometry 0x4581f0: 83 unchanged.** The matrix pointer is `body->mat[0]` (was `(const float*)body + 8`), same
+  bytes. Three-float axis constructors 940 / 753; `+=` arms in Extend 929 / 383; x arms without the named `a` 83, `t = mn.x; t = t + a` 925 / 417. Attempt line at the function.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0 (was 2026 / 59). triage.py into a scratch table: every
+  NONMATCHING function identical to the main repo's table except BarycentricWeights 16 -> 11, SweepSphereEdge gone, and ColModel 18 /
+  UpdateWheelContact 1144 / 84 (the iteration 265 / 266 values the table had not been refreshed with); analysis/nonmatching-triage.md
+  not rewritten. reloccheck 104 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 MATCH functions with EH / 502
+  identical; eh-findings.txt regenerated whole, only its summary line changes); phantoms 503 -> 501 definite, no new row (rows
+  EnvContext::FUN_004b8340 and CarRenderView::Draw459270 gone; analysis/phantom-findings.txt regenerated whole). Changed:
+  include/unk_481390.h, include/unk_45e480.h, include/unk_469630.h, include/unk_468c40.h, include/unk_459230.h, include/unk_4b3050.h,
+  src/unk_4856e0.cpp, src/unk_469630.cpp, src/unk_459230.cpp, src/unk_468c40.cpp, src/unk_491fb0.cpp, src/unk_464ab0.cpp,
+  src/unk_4b3470.cpp, src/unk_4bb170.cpp, src/unk_4581f0.cpp, analysis/history/unk_4b3050.md, analysis/eh-findings.txt,
+  analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed files is present (the
+  SweepSphereEdge history in analysis/history/unk_4b3050.md; its NONMATCHING marker is now FUNCTION). ~70 single-file compiles + 1 full run.
+- Leads: the same-role shared variable (SweepSphereEdge) and the CSE-vs-named operand rank (BarycentricWeights) are general levers:
+  look for two quantities of one role in one slot of the original, and for a commutative operand order flipped against a named local.
+  BarycentricWeights' remaining u.x / dot hunks may follow the second one (inv and u are named; the original ranks them left).
+
+## Iteration 267 (image functions, AIDriver) (2026-12-18)
+
+- **DecodeArgb32 0x4ab910 (was FUN_004ab910, src/unk_4aaca0.cpp): 51 -> 37 differing (1556 / 1556), raw insdiff 212 -> ~45 lines.** Each format case
+  declares its own `unsigned char* row = img->pixels;` in a case block instead of one function-scope `row`. The original's row slot differs per
+  case ([0x18], shared with w's spill, in case 0; [0x20] / [0x24] in others) and img / w spill at [0x14] / [0x18]: separate variables per case. A
+  function-scope `row` got one slot for all cases and pushed img / w up by 4. **Lever: when a switch's cases reuse one hoisted local, and the
+  original gives that local a different slot in each case, declare it per case.** It does not carry to ConvertImageFormat's `int n` (identical
+  bytes). Left: case 6's OR pack schedules (a | g) | r where the original has (r | a) | g. The baseline had that order right, so the case blocks before
+  it flip a scheduler tie: it is not a typedef-count tie (1-8 typedefs, no change). Also left: two row-end reload orders (cases 1 / 5).
+- **LoadTga 0x4abf30 (was FUN_004abf30): bytes unchanged (2034 / 474), typing only.** It calls the real File::Error / File::Skip (RT_FILE_CHUNK_HELPERS
+  at the top of the TU, as unk_4af230.cpp; every function of the file is unchanged) and the real `char FileReadByte(void*)` 0x4a5ec0, with `char packet`.
+  Before, it called them through the ImageFileOps view. `int packet = FileReadByte()` sign-extends first: 1910 / 853.
+- **ResizeBilinear 0x4ac920 (was FUN_004ac920): unchanged (1085 / 886).** Slot-tie probes on sy (the weights declaration order, sy placement) gave
+  nothing.
+- **AIDriver::FUN_0049f1f0: unchanged (522 / 163).** The speed1 y / z temps sit in the temporary slot group, so I tried them as an inline helper's
+  locals. VC6 copy-propagates them and they are CSE'd with q1 (471 B). Helpers that write their parameters keep them apart but lose the shape (504-540 B).
+  Not renamed: the declaration is in include/unk_481390.h.
+- Names (evidence in the function comments): 0x4ab910 decodes any of the 8 formats to a new 32-bit ARGB buffer. 0x4abf30 is the Targa loader behind
+  VidImage(const char*) 0x4aacd0. 0x4ac920 is a bilinear rescale plus format restore. 0x49f1f0 decides whether we are clearly faster than another
+  car and sets the overtake push unk9c.
+- **LEADS for the header owner** (no header was edited):
+  - include/unk_4ab910.h: rename the FUN_004ab910 / FUN_004abf30 / FUN_004ac920 declarations to DecodeArgb32 / LoadTga / ResizeBilinear.
+  - The same file's class ImageFileOps (Error / Skip / ReadByte) is now unused everywhere. Deleting it retires 3 definite phantom rows.
+  - include/unk_4aaca0.h:22: `void VidImage::Sub4abf30(int)` should be `int VidImage::LoadTga(const char*)`. That is the phantom row, and its only
+    caller is VidImage::Init1.
+  - include/unk_4acd60.h:9: BitmapOps::Resize is the phantom for ResizeBilinear. Its parameters must be unsigned (div / jb).
+  - include/unk_481390.h:80 plus src/unk_49fee0.cpp:484 / 490: AIDriver::FUN_0049f1f0 -> CanOvertake.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0. reloccheck: 104 findings, 0 definite. relocset: 6 of 59.
+  ehcheck: 2 definite. phantoms: 503 definite (phantom-findings.txt was rewritten in full; only the two "real" names changed).
+  Changed: src/unk_4aaca0.cpp, src/unk_49b8e0.cpp (dated lines only), this section. Every `//` line of the main repo's versions of both files is
+  present. About 90 single-file compiles, most of them through try_variants.
+- Merge review (iteration 267): both accepted. SweepSphereEdge 0x4b4090 EXACT (2027): one `b2` is the linear coefficient of
+  whichever quadratic is being solved (cylinder, then end sphere) — the same meaning, so not reuse; pointer line added for the two
+  replaced lines. The draw (context, view) pairs are DrawContext* / Camera* through RaceMode slots 18/19/21/22/24, Car::DrawCar /
+  RenderShadow / BuildVisibleParts / Draw459270 and CarShadow (RenderView / RenderCamera / RenderLead / CarPtrArray views retired;
+  LoadConfig re-settled with the real DrawContext::StampVisible declaration, tagged). BarycentricWeights (was FUN_004b3470) 16 -> 11.
+  DecodeArgb32 (was FUN_004ab910) 51 -> 37 with a `row` per switch case (new lever: a block-scoped local gets its own slot per case);
+  LoadTga / ResizeBilinear named; LoadTga on the real File helpers. Phantoms 503 -> 501. LEADS (header): include/unk_4ab910.h
+  FUN_ names -> DecodeArgb32 / LoadTga / ResizeBilinear and retire ImageFileOps (3 phantom rows); VidImage::Sub4abf30(int) ->
+  int LoadTga(const char*) (include/unk_4aaca0.h:22); BitmapOps::Resize (include/unk_4acd60.h:9, unsigned params);
+  AIDriver::FUN_0049f1f0 -> CanOvertake (include/unk_481390.h:80, src/unk_49fee0.cpp:484/490).

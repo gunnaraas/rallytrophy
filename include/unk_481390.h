@@ -197,8 +197,12 @@ public:
     void RespawnAtCheckpoint(int mode);
     void SetMaterialMode(int mode);       // car setup passes (slots 18/22)
     void SetBodyAlpha(float fade);
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old lines:
     void BuildVisibleParts(int a);
     void DrawCar(int a, int b, int c, Car* viewer); // slot 19
+#endif
+    void BuildVisibleParts(class DrawContext* context);
+    void DrawCar(class Camera* view, class DrawContext* context, int dt, Car* viewer); // slot 19
 #if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
 #endif
@@ -206,7 +210,10 @@ public:
     void UpdateLighting(class Camera* view, int b); // slots 20/23
 #endif
     void UpdateLighting(class Camera* view, class DrawContext* context); // slots 20/23
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old line:
     void RenderShadow(int a, int b);   // slots 21/24
+#endif
+    void RenderShadow(class Camera* view, class DrawContext* context);   // slots 21/24
     void AttachStage(Stage* stage, int b);
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
@@ -357,7 +364,10 @@ public:
     void UpdateDriverTilt();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // Work group G7 (src/unk_459230.cpp, environment map)
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old line:
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
+#endif
+    void Draw459270(class Camera* view, class DrawContext* context); // 0x459270
 };
 #endif
 struct CarSub {                        // object at Car+0x14fc
@@ -1123,8 +1133,12 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetup(int a, struct ViewPoint* view); // slot 18
 #endif
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext (the race's m_unk0c, the mirror's s_context), the view the Camera. Old lines:
     virtual void DrawSetup(int a, class Camera* view); // slot 18
     virtual void DrawCars(int a, int b, int c); // slot 19
+#endif
+    virtual void DrawSetup(class DrawContext* context, class Camera* view); // slot 18
+    virtual void DrawCars(class DrawContext* context, class Camera* view, int dt); // slot 19
 #if 0 // 2026-12-18 (iteration 265): the view is the Camera (callers pass the race's ViewManager / the mirror's camera). Old line:
     virtual void DrawShadows(int a, int b);    // slot 20
 #endif
@@ -1132,11 +1146,17 @@ public:
     virtual void DrawShadows(int a, class Camera* view); // slot 20
 #endif
     virtual void DrawShadows(class DrawContext* context, class Camera* view); // slot 20
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLights(int a, int b);     // slot 21
+#endif
+    virtual void DrawLights(class DrawContext* context, class Camera* view); // slot 21
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
 #endif
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext. Old line:
     virtual void DrawSetupExcept(int a, class Camera* view, Car* skip); // slot 22
+#endif
+    virtual void DrawSetupExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 22
 #if 0 // 2026-12-18 (iteration 265): the view is the Camera. Old line:
     virtual void DrawShadowsExcept(int a, int b, Car* skip); // slot 23
 #endif
@@ -1144,7 +1164,10 @@ public:
     virtual void DrawShadowsExcept(int a, class Camera* view, Car* skip); // slot 23
 #endif
     virtual void DrawShadowsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 23
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
+#endif
+    virtual void DrawLightsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
     virtual int AllFinished();         // slot 26
     virtual void SendStartTimes();     // slot 27
@@ -1771,6 +1794,11 @@ public:
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
 #endif
     void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
+    // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
+    // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
+    // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing
+    // (typedef probes: exact at +1 only).
+    void StampVisible();               // 0x4b8340
     void ClearViews()
     {
         roots.m_end = roots.m_data;
@@ -1781,7 +1809,13 @@ public:
     ViewArray views;                   // 0x124
 #endif
     NodeArray roots;                   // 0x124: the scene nodes drawn this frame
+#if 0 // 2026-12-18 (iteration 267): the other three node arrays of DrawContext (include/unk_4b7a40.h); Car::DrawCar reads the first light
+      // of `specials` (the type-2 nodes DrawContext hands to the device's light slot 0x9c). Old line:
     BYTE unk138[0x174 - 0x138];
+#endif
+    NodeArray solids;                  // 0x138: flagged-4 (translucent-bounds) nodes
+    NodeArray normals;                 // 0x14c
+    NodeArray specials;                // 0x160: type-2 nodes (the lights)
 #if 0 // 2026-12-16 (iteration 247): the fog range / density and the light colour are floats (Stage::scene fog, ambientColor; include/unk_40c830.h)
     int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
     int unk178;
