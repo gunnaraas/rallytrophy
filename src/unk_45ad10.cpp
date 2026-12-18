@@ -676,16 +676,23 @@ struct W6_Body : public WheelBody {
 };
 #endif
 
+// 2026-12-18 (iteration 265): the stage table at 0x38c is the settings' float forceRange[20][2] (include/unk_411600.h), copied
+// element by element into Wheel::params.x / .y (UpdateWheelContact 235 -> 182 differing with the arm order below); W6_Pair is unused. Old text:
+#if 0
 // Two per surface tyre parameters (copied as one struct into the wheel at 0x2c0).
 struct W6_Pair {
     int a, b;
 };
+#endif
 
 // The Stage at Car+0x14fc: per surface id tables.
 struct W6_Stage {
     BYTE unk0[0x24c];
     int surfaceType[80];               // 0x24c
+#if 0 // 2026-12-18 (iteration 265): the forceRange table of include/unk_411600.h; the old line:
     W6_Pair pair[30];                  // 0x38c
+#endif
+    float range[30][2];                // 0x38c: forceRange (include/unk_411600.h)
     float grip[30];                    // 0x47c
 };
 
@@ -1786,6 +1793,24 @@ void Car::ApplySuspensionForces()
 // Merge review 2026-12-14 (iteration 146): the split `local.y = wp[-1]; local.y += radius;` was dropped (plain sum: 1138 bytes, 235 differing, 62 lines, better than the agent's 239/64); W6_Body::Depth() kept as lever (q): it is the only depth read in the file (without it 1136 / 688 / 71). The agent's edit of the iteration-144 history line (*surfP -> c->wheelSurface[i]) was reverted to the original text. Steered 1144/115 variant saved as scratchpad leads/steered_best_UpdateWheelContact.cpp.
 // 2026-12-14 (iteration 149, rung 3b, ~50 compiles): no kept change (1138/235, insdiff 62). Re-applied the iteration-146 steered set (type local before the normal copy, comp2/limit locals, W6_Pair::operator=) on top of the split `local.y += radius`: 1144/115, insdiff 34 -> 28. Further steers found: `float ls = c->loadScale; loadForce = ls * rot[5] * 9.81f` fixes the loadScale-first fld (115 -> 111; a `double lf` accumulator does the same but multiplies by a QWORD 9.81), and `r += 0x34/4` before `wp += 0x330/4` at the loop end gives 1144/104 (insdiff 30; alone on the natural file it is 66 lines, worse). Best steered file: scratchpad ws/w2/scratch/steered_best_104.cpp. Not fixed: matrix pointer (`mov edx,[body]; add edx,0x10`) is scheduled before the t fadd, orig after it (matrix decl before/after t/local.y, same bytes); prologue lea ebx/esi vs the fmul K order (wp/r decl order no change); dir.x fstp before the EH state 3 store (`float k = -t` 110/30, ScenePoint dir ctor and dir via matrix[4] much worse); the loop-end slot reload `add ecx; mov [slot],ecx; mov ecx,[slot]` (orig) vs ours; lever s (1-8 initialised dummy locals: no effect, they are eliminated). Not exact, so none of the steering is kept.
 // 2026-12-15 (iteration 215): Car members instead of the W6_Car view (tireWidth, tireMass, invTireMass, dt, invDt, body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface), 1138 bytes / 235 differing as before. The r / wp float* walk over spring[0].vel / wheel[0].vec124.z stays: the typed `Wheel* w` / `CarSpring* sp` loops build 1132-1135 bytes / 561-571 differing (the base registers move). The hitNormal copy stays a ScenePoint copy (the Vec3 assignment: 1135 / 277); query, stage tables, CarBody::d230 (float depth) and the W6_Pair copy into Wheel::params (Vec3) keep their file-local views.
+// 2026-12-18 (iteration 265, ~45 compiles; placed above the iteration-260/261 lines so the marker still finds the definition): kept 1138 / 235 -> 1144 / 182 (the original's size), raw insdiff -/+ lines 96 -> 45. Three natural
+// changes, same values: (1) the bump-stop test through int locals as ApplySuspensionForces writes it (235 -> 220: the original's eax compare
+// and the operator* argument order after it); (2) arm B `vel = vNew; t2 = pNew;` (was t2 first): the vNew/pNew slot tie follows the order of
+// the last references - pNew used last takes t's slot (-0x24) as in the original (220 -> 212; also by clamping pNew in place and `t2 = pNew`
+// after the inner if, 434 at 1134 B: the arm-A reload form changes); (3) W6_Stage's 0x38c table as `float range[30][2]` (the settings'
+// forceRange) copied element by element, with the hit branch first: the separate id reads give the wheelSurface IV the count that puts it
+// above radius (radius -0x1c, IV -0x18 as the original; 1144 B / 182). Fail-first with the element copies puts the hit block after the
+// `ret` (1139 B / 323). No gain: `float pNew = prev; pNew += vNew * dt` (identical), names of vNew/pNew (5 pairs) and radius (3: not
+// name-keyed), statement order normal before tyre (1136 / 259), `r +=` before `wp +=` (221), a file-local W6_SetSurface(wp, tyre, n, grip,
+// range) helper (1143 / 919: one id read, frame grows), typed `spring[i]` / `wheel[i]` indexing for the r / wp walks (1135 / 587-596: VC6
+// bases the IVs at spring+0x18 / wheel+0x128, the original's are +0x28 / +0x12c; `Vec3 local(wheel[i].vec124)` and if/else damping do
+// not move them), W6_PassFloat dropped (212, raw 64), a `const W6_Pair&` / `const float* range` reference for the pair (1141 / 216-224),
+// W6_Pair::operator= (216 on 212; 246 with the hit branch first), the row pointer with either arm order (216 / 246). Probes (steering, not
+// kept): `int type` before the normal copy (191 on 220; 246 on 182: type spilled to [ebp-0x44] instead of ecx). The split `local.y =
+// wp[-1]; local.y += radius;` gives the original's `fld [esi-4]; fadd radius` at the same 182 bytes (raw 43): not taken (merge reviews of
+// 2026-12-14 kept the plain sum). Left (182): prologue lea ebx/esi and the matrix pointer load scheduled early, dir.x fstp after the EH
+// state-3 store, and the hit block: the original tests the failure first (`mov [contact],eax` from the call result), loads the tyre type
+// into ecx before the normal copy and reloads the IV after the tyre store, and copies the range with one id read (lea + [eax+4]).
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 // 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 #if 0
@@ -1846,7 +1871,11 @@ void Car::UpdateWheelContact()
         float V = r[0];
         float s = (r[-4] - r[-1]) * r[-7];
         s += (((*(unsigned int*)r) & 0x80000000) ? r[-5] : r[-6]) * r[0];
-        if (*(int*)&r[-1] < *(int*)&r[1]) {
+        // bump-stop test on the float bits, written as in ApplySuspensionForces (0x45c400, exact) for the same spring fields
+        // (2026-12-18, iteration 265; was `if (*(int*)&r[-1] < *(int*)&r[1])`): the original's eax compare, 235 -> 220
+        int compBits = *(int*)&r[-1];
+        int limitBits = *(int*)&r[1];
+        if (compBits < limitBits) {
             s += (r[1] - r[-1]) * r[2];
         }
         s += loadForce;
@@ -1861,8 +1890,8 @@ void Car::UpdateWheelContact()
                 vel = (float)fabs(vNew) * -0.7f;
                 t2 = wp[-1] - W6_Rd(&r[-3]);
             } else {
+                vel = vNew; // before `t2 = pNew` (2026-12-18, iteration 265; was after it): pNew then takes t's slot as in the original
                 t2 = pNew;
-                vel = vNew;
             }
             ((int*)wp)[0x16c / 4] = 0;
         } else {
@@ -1887,14 +1916,17 @@ void Car::UpdateWheelContact()
             world -= body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
 #endif
             *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
-            if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
-                ((int*)wp)[0x16c / 4] = 0;
-            } else {
+            // 2026-12-18 (iteration 265): the hit branch first and the range copied element by element (previous text at commit 2bc50c0:
+            // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&wp[0x194 / 4] = st->pair[...]; }`): 1144 bytes (the original's size)
+            if (vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 W6_Stage* st = (W6_Stage*)stageRef.stage;
                 ((void**)wp)[0x184 / 4] = &tyreSurface[st->surfaceType[wheelSurface[i]]];
                 *(ScenePoint*)&wp[0x188 / 4] = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
                 wp[0x1fc / 4] = W6_PassFloat(st->grip[wheelSurface[i]]);
-                *(W6_Pair*)&wp[0x194 / 4] = st->pair[wheelSurface[i]];
+                wp[0x194 / 4] = st->range[wheelSurface[i]][0];
+                wp[0x198 / 4] = st->range[wheelSurface[i]][1];
+            } else {
+                ((int*)wp)[0x16c / 4] = 0;
             }
         }
         wp += 0x330 / 4;

@@ -460,19 +460,23 @@ void RaceMode::DrawCars(int a, int b, int c)
 }
 
 // FUNCTION: RALLYTROPHY 0x488ef0
+// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`); the cars' UpdateLighting takes it. Old line:
+#if 0
 void RaceMode::DrawShadows(int a, int b)
+#endif
+void RaceMode::DrawShadows(int a, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->UpdateLighting(b, a);
+                car->UpdateLighting(view, a);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->UpdateLighting(b, a);
+        m_ghost->car->UpdateLighting(view, a);
     }
 }
 
@@ -505,19 +509,23 @@ void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
 }
 
 // FUNCTION: RALLYTROPHY 0x489030
+// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`). Old line:
+#if 0
 void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
+#endif
+void RaceMode::DrawShadowsExcept(int a, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
-                car->UpdateLighting(b, a);
+                car->UpdateLighting(view, a);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->UpdateLighting(b, a);
+        m_ghost->car->UpdateLighting(view, a);
     }
 }
 

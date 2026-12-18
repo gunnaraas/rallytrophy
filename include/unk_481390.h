@@ -199,7 +199,10 @@ public:
     void SetBodyAlpha(float fade);
     void BuildVisibleParts(int a);
     void DrawCar(int a, int b, int c, Car* viewer); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
+#endif
+    void UpdateLighting(class Camera* view, int b); // slots 20/23
     void RenderShadow(int a, int b);   // slots 21/24
     void AttachStage(Stage* stage, int b);
     struct CarSnapshot* SaveSnapshot(int a);
@@ -293,7 +296,10 @@ public:
     // work group S5 (unk_468c40.cpp, model parts)
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
+#if 0 // 2026-12-18 (iteration 265): the camera is the view. Old line:
     void UpdateShadowTarget(int a, int b);   // 0x4699d0
+#endif
+    void UpdateShadowTarget(class Camera* view, int b); // 0x4699d0
     void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20
@@ -1110,13 +1116,19 @@ public:
 #endif
     virtual void DrawSetup(int a, class Camera* view); // slot 18
     virtual void DrawCars(int a, int b, int c); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the view is the Camera (callers pass the race's ViewManager / the mirror's camera). Old line:
     virtual void DrawShadows(int a, int b);    // slot 20
+#endif
+    virtual void DrawShadows(int a, class Camera* view); // slot 20
     virtual void DrawLights(int a, int b);     // slot 21
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
 #endif
     virtual void DrawSetupExcept(int a, class Camera* view, Car* skip); // slot 22
+#if 0 // 2026-12-18 (iteration 265): the view is the Camera. Old line:
     virtual void DrawShadowsExcept(int a, int b, Car* skip); // slot 23
+#endif
+    virtual void DrawShadowsExcept(int a, class Camera* view, Car* skip); // slot 23
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
     virtual int AllFinished();         // slot 26

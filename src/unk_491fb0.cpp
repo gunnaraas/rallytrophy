@@ -577,7 +577,11 @@ int RaceSession::FUN_00493650(int demo)
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(DEVICE, v);
                 mode->UpdateSounds(dt);
+                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
+#if 0
                 mode->DrawShadows((int)ctx, (int)v);
+#endif
+                mode->DrawShadows((int)ctx, v);
                 ctx->FUN_004b8160(DEVICE, v);
                 mode->DrawLights((int)ctx, (int)v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`

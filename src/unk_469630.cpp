@@ -118,7 +118,11 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
+// 2026-12-18 (iteration 265): the view is the Camera (was `int a`). Old line:
+#if 0
 void Car::UpdateLighting(int a, int b)
+#endif
+void Car::UpdateLighting(Camera* view, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
@@ -163,7 +167,7 @@ void Car::UpdateLighting(int a, int b)
             d->diffuse[1] = 1.0f;
             d->diffuse[2] = 1.0f;
         }
-        UpdateShadowTarget(a, b);
+        UpdateShadowTarget(view, b);
         ColourPart* p = v->colourA;
         if (p && p->scene->IsCurrent()) {
             p->SetColour(v->colourScaleA);
@@ -183,13 +187,19 @@ void Car::UpdateLighting(int a, int b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
+// 2026-12-18 (iteration 265): the view is the Camera (was `int a`) and the member at 0x20f0 the ShadowUpdater (was the CarShadowTarget view).
+// Old lines:
+#if 0
 void Car::UpdateShadowTarget(int a, int b)
+        v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
+#endif
+void Car::UpdateShadowTarget(Camera* view, int b)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadowMode == 1) {
         // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
         CarBody* body = v->body;
-        v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
+        v->shadowUpdater.Update(body, view, &body->boundsA.c.x, body->boundsA.d);
     }
 }
 

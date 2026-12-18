@@ -28,9 +28,15 @@ struct CarShadowTarget {
     void Update(struct RenderBody* body, int a, const float* centre, int radius); // 0x4b9d30
 };
 #endif
+// 2026-12-18 (iteration 265): CarShadowTarget is the ShadowUpdater (include/unk_4b9d30.h): its one member is ShadowUpdater::Update 0x4b9d30
+// (body, camera, centre, radius), and the 16 bytes at 0x20f0 are its std::vector<ShadowMesh*>. The camera is the view that
+// RaceMode::DrawShadows passes down through Car::UpdateLighting. Old lines:
+#if 0
 struct CarShadowTarget {
     void Update(CarBody* body, int a, const float* centre, float radius); // 0x4b9d30
 };
+#endif
+#include "unk_4b9d30.h"
 
 // 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
 #include "raw_vec3.h"
@@ -183,8 +189,12 @@ struct CarRenderView {
     float colourScaleB;                // 0x209c
     BYTE unk20a0[0x20ec - 0x20a0];
     CarShadow* shadow;                 // 0x20ec
+#if 0 // 2026-12-18 (iteration 265): the ShadowUpdater (16 bytes). Old lines:
     CarShadowTarget shadowTarget;      // 0x20f0
     BYTE unk20f1[0x1bce4 - 0x20f1];
+#endif
+    ShadowUpdater shadowUpdater;       // 0x20f0
+    BYTE unk2100[0x1bce4 - 0x2100];
     int cubeMap;                       // 0x1bce4
     int shadowMode;                    // 0x1bce8
 };

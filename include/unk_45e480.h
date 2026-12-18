@@ -507,7 +507,10 @@ public:
     void SetBodyAlpha(float fade);
     void BuildVisibleParts(int a);
     void DrawCar(int a, int b, int c, Car* viewer); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
+#endif
+    void UpdateLighting(class Camera* view, int b); // slots 20/23
     void RenderShadow(int a, int b);   // slots 21/24
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
@@ -536,7 +539,10 @@ public:
     // work group S5 (unk_468c40.cpp, model parts)
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
+#if 0 // 2026-12-18 (iteration 265): the camera is the view. Old line:
     void UpdateShadowTarget(int a, int b);   // 0x4699d0
+#endif
+    void UpdateShadowTarget(class Camera* view, int b); // 0x4699d0
     void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20

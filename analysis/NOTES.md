@@ -7559,3 +7559,85 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   retiring the unused SetRect inline and declaring Sprite::InitDefaults for all users, tagged). TraceTri in include/unk_4bb3a0.h (cast
   gone). InitEnvironment's flare block and throw message are real std::string (63 unchanged); FlarePath and five FlareString members
   retired (phantoms 508 -> 506). Lead: ColSrcMesh::verts as Vec3* (include/unk_419f30.h) removes the (Vec3*)(vb + i*3) casts.
+
+## Iteration 265 (ColModel verts, CarShadowTarget) (2026-12-18)
+
+- **ColModel::ColModel 0x419f30 (src/unk_419f00.cpp): 55 -> 18 differing (2386 / 2386 B), raw insdiff 44 -> 22 -/+ lines.** Still
+  NONMATCHING; the sibling 0x41a890 stays exact. Plain code, in order:
+  - `ColSrcMesh::verts` is `Vec3*` (include/unk_419f30.h; only user this TU): the filter loop reads `&vb[ib]` (the `(Vec3*)(vb + i * 3)`
+    casts are gone) and the weld loop copies `VP(lv) = VM->verts[i]; ... VP(&W[id - 1]) = VP(lv);` (the sibling's own wverts copy
+    spelling; the `int* si / li` bit copies are gone). Identical bytes, BUT only without a `Vec3* s` local in between: with it the
+    PlaneD x-term operand order flips (55 -> 59).
+  - **Evidence for the named normal pointer:** the exact sibling 0x41a890 needs its `float* n = &tris[i].n.x;` before X87Cross
+    (measured: 33 differing without it). Written the same way here, `float* n = tr->n;` gives the original's `add esi,0x18;
+    mov [ebp-0x30],esi` before the first operator- call (X87Cross's output home stored early): 55 -> 22.
+  - `ColVert* wv = wverts;` / `ColVert* vv = verts;` in the loop body (the sibling's `ColVert* wv = wverts;`): the four leas take
+    the original's `[a*16 + base]` order (22 -> 18; wv alone 25, vv alone 23). Lever: when the original's lea has the scaled
+    index first and ours the member base first, read the member array through a local pointer.
+  - Not kept: a shared inline `TriNormal(n, p0, p1, p2)` for both constructors (fixes the cross hunk in both, but flips the PlaneD
+    x-term in both: sibling 0 -> 6); PlaneD through vv (848: vv lives across calls); centre copy through a local / struct copy
+    (41-810). Left (18): PlaneD vertex lea order and the centre copy (the original's is a 12-byte block copy two loads ahead).
+  - **Tie finding:** file-scope typedefs, unused locals and renames move nothing, but ANY dead statement added to 0x419f30
+    (probe only) flips the sibling's PlaneD x-term (0 -> 6 for 1..64 statements): these commutative ties depend on the code
+    compiled before them in the TU, not on a symbol count. So every change to a function must be re-measured on its successors
+    in the same TU.
+- **CarShadowTarget retired: it is the ShadowUpdater** (include/unk_469630.h, old struct in `#if 0`; `#include "unk_4b9d30.h"`).
+  CarRenderView's member at 0x20f0 is `ShadowUpdater shadowUpdater` (16 bytes: the std::vector<ShadowMesh*>), pad `unk20f1` ->
+  `unk2100`. The camera is typed end to end as `Camera*`: RaceMode::DrawShadows / DrawShadowsExcept (slot 20 / 23, include/
+  unk_481390.h; src/unk_4856e0.cpp, parameter `view`), Car::UpdateLighting / UpdateShadowTarget (both Car declarations, include/
+  unk_481390.h and include/unk_45e480.h; src/unk_469630.cpp), callers pass `v` (ViewManager*, src/unk_491fb0.cpp) and `&s_view`
+  (Camera, src/unk_464ab0.cpp) without the `(int)` casts; UpdateShadowTarget calls ShadowUpdater::Update(body, view, ...) (Camera
+  and CarBody are SceneNodes). The context argument stays `int a` (not in scope). Old lines in dated `#if 0` blocks.
+  - Bytes: every function of the four sources identical (unk_4856e0 PointsScreen 772, unk_491fb0 FUN_00493650 3496 unchanged).
+  - Reactors: no residue move — `class Camera*` in the Car prototypes only declares Camera earlier (it is declared later in
+    unk_481390.h anyway) and the parameter counts are unchanged; all six reactor TUs exact at the first measurement
+    (winmain FUN_004a2270 1, SnowFall::InitParticles 15 unchanged). No settling declaration needed.
+  - Phantoms 506 -> 505 definite (CarShadowTarget::Update row gone, no new row).
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0; every NONMATCHING function identical to the
+  triage table except ColModel 55 -> 18 (triage.py rerun compared and the table restored); reloccheck 104 findings, 0 definite;
+  relocset 6 of 59; ehcheck 2 definite (503 / 501, eh-findings.txt unchanged); phantoms 505 definite (analysis/phantom-findings.txt
+  regenerated whole: the CarShadowTarget row and line shifts). Changed: include/unk_419f30.h, include/unk_469630.h,
+  include/unk_481390.h, include/unk_45e480.h, src/unk_419f00.cpp, src/unk_469630.cpp, src/unk_4856e0.cpp, src/unk_491fb0.cpp,
+  src/unk_464ab0.cpp, analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed
+  files is present. ~105 single-file compiles + 1 full run.
+
+## Iteration 265 (Car contacts) (2026-12-18)
+
+- **Car::UpdateWheelContact 0x45c700 (src/unk_45ad10.cpp): 1138 / 235 -> 1144 / 182 (the original's size), raw insdiff -/+ lines
+  96 -> 45.** Still NONMATCHING. Three natural changes, same values, no steering:
+  - Bump-stop test through `int compBits = *(int*)&r[-1]; int limitBits = *(int*)&r[1]; if (compBits < limitBits)`, the statement form of
+    the exact sibling ApplySuspensionForces (0x45c400) for the same spring fields: the original's eax compare and the ScenePoint
+    operator* argument order after it (235 -> 220).
+  - **Slot tie lever (new): a 4:4 slot tie follows the order of the variables' last references.** Arm B `vel = vNew; t2 = pNew;` (was
+    t2 first): pNew, used last, takes t's slot (-0x24) and vNew -0x20 as the original (220 -> 212). Renames (5 pairs), declaration order
+    and `pNew = prev; pNew += ...` do not move it. Same effect, worse code: clamping pNew in place with `t2 = pNew` after the inner if.
+    Second witness: ProcessContacts' a/b tie (7:7) flips with the order of the two final stores (`steerDamage = b` first puts the v
+    spill in a's group as the original, but moves the wheel IV base: 3727 B, not kept).
+  - Stage table 0x38c typed as the settings' `float forceRange[20][2]` (W6_Stage `float range[30][2]`, W6_Pair retired in `#if 0`),
+    copied element by element into Wheel::params, hit branch first (`if (ContactList(...)) {...} else contact = 0;`): the extra id
+    reads give the wheelSurface IV the count that puts it above radius (radius -0x1c, IV -0x18: the first hunk of the brief is gone),
+    1144 B. With the failure branch first the hit block is laid out after the `ret` (1139 / 323).
+  - Tried without gain (listed at the function): names (not name-keyed), normal copy before the tyre store, `r +=` first, a
+    W6_SetSurface helper, typed spring[i] / wheel[i] indexing (VC6 bases the IVs at spring+0x18 / wheel+0x128, original +0x28 /
+    +0x12c; `Vec3 local(wheel[i].vec124)` and if/else damping do not move them), reference/pointer forms and W6_Pair::operator= for the
+    range copy. Probe: `int type` before the normal copy spills type to a frame slot (the original holds it in ecx and reloads the IV).
+    The split `local.y = wp[-1]; local.y += radius;` gives the original's operand order at the same 182 bytes (not taken, as in 2026-12-14).
+  - Left (182): prologue lea ebx/esi and matrix-pointer schedule, dir.x fstp after the EH state-3 store, and the hit block (the
+    original tests the failure first with `mov [contact],eax`, holds the tyre type in ecx across the normal copy, reloads the IV, and
+    copies the range with one id read: `lea eax,[pair]; mov eax,[eax+4]`).
+- **Car::ProcessContacts 0x459910 (src/unk_459890.cpp): 3722 / 344 unchanged; phantom retired.** `v->ApplyWheel(n)` called through the
+  ContactView view (a phantom ContactView::ApplyWheel declaration) is now `ApplyWheel(n)` on this (Car::ApplyWheel 0x45a7a0), same bytes;
+  the declaration is in a dated `#if 0`. Probes (not kept): `#define v ((ContactView*)this)` (350: `this` used directly does not give
+  the v spill more counted references), Clamp01(float&) on a and b / on all six clamp sites / float& return with a SetDamage(const
+  float&, const float&) (3720-3725 B; b's def becomes fld/fstp, the final stores stay int copies), SetDamage(a, b) by value (3727),
+  swapped final stores (see the tie lever above: v joins a's group, but the wheel IV rebases).
+- Car::PlaceAt 0x45cc30: not worked this round (143 unchanged; its first hunk is one fstp scheduled a slot early, as recorded).
+- Merge review (iteration 265): both accepted. ColModel::ColModel 55 -> 18 (ColSrcMesh::verts typed Vec3*, casts gone; the loop-body
+  array pointers wv / vv (3 uses each) and the named normal pointer `float* n = tr->n` copy the exact sibling 0x41a890's own spelling,
+  which is load-bearing there (33 without it) — accepted on that evidence, though n is single-use). CarShadowTarget retired: the
+  member at 0x20f0 is the ShadowUpdater and the camera is a Camera* from RaceMode::DrawShadows / DrawShadowsExcept through
+  Car::UpdateLighting / UpdateShadowTarget (two (int) casts gone; the context argument is still int — lead). Car::UpdateWheelContact
+  235 -> 182 at the original size 1144 (bump-stop bit compare in the exact sibling ApplySuspensionForces' own two-int form; the
+  0x38c stage table typed float[30][2] as the settings' forceRange; finding: a 4:4 slot tie follows the order of the variables'
+  LAST references). ProcessContacts: ContactView::ApplyWheel phantom retired (calls are Car::ApplyWheel). Phantoms 506 -> 504.
+  Finding (w1): any dead statement in 0x419f30 flips the sibling's multiply order — re-measure the functions after every edit.
