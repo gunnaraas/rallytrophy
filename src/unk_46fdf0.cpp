@@ -642,9 +642,15 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509550 = DAT_00509570 * DAT_005096d8;
         DAT_00509540 = DAT_00509560 * DAT_005096d4;
 
+        // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*). Old lines:
+#if 0
         int n = context->views.m_count;
         for (int v = 0; v < n; v++) {
             ModelObject* o = (ModelObject*)context->views.m_data[v];
+#endif
+        int n = context->roots.m_count;
+        for (int v = 0; v < n; v++) {
+            ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
                 Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
                 float r = g_shadowSphere.radius + o->boundsA.d;

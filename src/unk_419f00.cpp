@@ -167,6 +167,8 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // code compiled before them, not the symbol count. Left (18): the PlaneD vertex lea ([verts + a*16], original [a*16 + verts])
 // and the centre copy (original: centers in eax plus the offset, then a 12-byte block copy two loads ahead; ours the offset
 // in eax and one load ahead: the original's shape is a compiler-generated struct copy, but no typed source for it found).
+// 2026-12-18 (iteration 266, 2 compiles, nothing kept): centre copy as `centers[i] = *(ColLocal*)tr->center;` (a struct copy from the
+// record's own centre): 2401 B / 811 (the cast also moves the frame); budget went to the shadow-context typing. Left (18) as above.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;

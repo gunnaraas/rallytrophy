@@ -231,7 +231,11 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
 #endif
+    // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
+#if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, (Car*)this);
+#endif
+    DAT_00501450->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
     car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
     s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);

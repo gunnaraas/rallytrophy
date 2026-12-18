@@ -1811,6 +1811,23 @@ void Car::ApplySuspensionForces()
 // 2026-12-14 kept the plain sum). Left (182): prologue lea ebx/esi and the matrix pointer load scheduled early, dir.x fstp after the EH
 // state-3 store, and the hit block: the original tests the failure first (`mov [contact],eax` from the call result), loads the tyre type
 // into ecx before the normal copy and reloads the IV after the tyre store, and copies the range with one id read (lea + [eax+4]).
+// 2026-12-18 (iteration 266, ~35 compiles): kept 1144 / 182 -> 1144 / 84 differing, raw insdiff -/+ lines 45 -> 30. Two natural changes, same
+// values: (1) the hit block in the shape of the exact sibling Car::SetState 0x4658a0 (src/unk_4654f0.cpp: `int tyre = ...surface type...;`
+// before the normal copy, the tyre pointer stored after it, the range through a two-use pointer like its `int* np`; PlaceAt has the same
+// shape with `int s` / `pr`) with the failure branch first: the original's `mov [contact],eax` test layout, the type held in ecx across
+// the normal copy, the IV reload after the tyre store and the one-id-read range copy (lea + [eax+4]) all appear (182 -> 103; the
+// element copies with fail-first put the hit block after `ret`, the range pointer alone gives 1141 / 216); (2) the walk increments in
+// the for statement (`i++, wp += ..., r += ...`; was two statements at the loop end): the latch reloads the surface IV into ecx as the
+// original (103 -> 84; the other five clause orders 81-103 bytes / 30-36 lines). Previous text at commit 0c1e0ff. No gain: `radius +
+// wp[-1]` (identical), the split local.y (103 / 28 lines on the hit-block change: not taken, as in 2026-12-14), the asm operand homes
+// in a block or any of the 6 declaration orders (103-106), `r +=` before `wp +=` at the loop end (96 / 32), r / wp declared before
+// radius (107) or between radius and loadForce (107), r / wp initialised in the for-init (identical), `dir.x *= -t` per component (142),
+// `float k = -t` before the dir copy (1142 / 789), `Vec3 dir; dir = ...` (EH store moves before the dir.x fstp as the original but the
+// pushes shift: 110 / 91), the grip without W6_PassFloat (107). Probe: per-iteration `float* r = &spring[i].vel; float* wp =
+// &wheel[i].vec124.z;` makes the two leas compiler IVs scheduled after the slot IVs as the original (the prologue hunk's cause), but VC6
+// rebases them at spring+0x18 / wheel+0x128 (1141 / 561). Left (84): prologue lea ebx/esi and matrix pointer load scheduled early, the
+// local.y operand order, the dir.x fstp before the EH state-3 store, `add ecx,0x5a` of the tyre pointer one slot early, latch (the
+// original stores the surface IV before loading the normal IV, both in ecx).
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 // 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 #if 0
@@ -1827,7 +1844,8 @@ void Car::UpdateWheelContact()
     float loadForce = body->local.m[5] * tireMass * 9.81f;
     float* r = &spring[0].vel;
     float* wp = &wheel[0].vec124.z;
-    for (int i = 0; i < 4; i++) {
+    // 2026-12-18 (iteration 266): the walk increments in the for statement (were `wp += ...; r += ...;` at the loop end): 103 -> 84
+    for (int i = 0; i < 4; i++, wp += 0x330 / 4, r += 0x34 / 4) {
         Vec3 world;
         Vec3 unused;
         Vec3 local;
@@ -1918,19 +1936,21 @@ void Car::UpdateWheelContact()
             *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
             // 2026-12-18 (iteration 265): the hit branch first and the range copied element by element (previous text at commit 2bc50c0:
             // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&wp[0x194 / 4] = st->pair[...]; }`): 1144 bytes (the original's size)
-            if (vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
-                W6_Stage* st = (W6_Stage*)stageRef.stage;
-                ((void**)wp)[0x184 / 4] = &tyreSurface[st->surfaceType[wheelSurface[i]]];
-                *(ScenePoint*)&wp[0x188 / 4] = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
-                wp[0x1fc / 4] = W6_PassFloat(st->grip[wheelSurface[i]]);
-                wp[0x194 / 4] = st->range[wheelSurface[i]][0];
-                wp[0x198 / 4] = st->range[wheelSurface[i]][1];
-            } else {
+            // 2026-12-18 (iteration 266): failure first, `int tyre` before the normal copy and the range through a pointer, the shape of the
+            // exact sibling Car::SetState 0x4658a0 (one-use `tyre` as spelled there); previous text at commit 0c1e0ff: 182 -> 103
+            if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 ((int*)wp)[0x16c / 4] = 0;
+            } else {
+                W6_Stage* st = (W6_Stage*)stageRef.stage;
+                int tyre = st->surfaceType[wheelSurface[i]];
+                *(ScenePoint*)&wp[0x188 / 4] = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
+                ((void**)wp)[0x184 / 4] = &tyreSurface[tyre];
+                wp[0x1fc / 4] = W6_PassFloat(st->grip[wheelSurface[i]]);
+                const float* range = st->range[wheelSurface[i]];
+                wp[0x194 / 4] = range[0];
+                wp[0x198 / 4] = range[1];
             }
         }
-        wp += 0x330 / 4;
-        r += 0x34 / 4;
     }
 }
 
@@ -1993,6 +2013,11 @@ static __forceinline void W7_Zero(Vec3& v)
 // Toy probes (VC6 /O2 /G6, the post-Erase block with q = &member, sphere through this, mn/mx locals): every spelling (sphere via this, via q, via a
 // cast view of this, type-punned; five store orders) schedules the immediate `limit` store last, as ours; it is not an alias barrier (stores through q
 // and this reorder freely). The original's early limit store (before the sphere store) has another cause, not found.
+// 2026-12-18 (iteration 266, 1 compile): 3623 / 143 unchanged. Probe from UpdateWheelContact's shape (its local.x / local.z int copies before
+// the t sum, local.y after it, which compiles to the original's order there): `ScenePoint qp; qp.x = w->local.x; qp.z = w->local.z; float len
+// = a + W7_kOne; qp.y = w->local.y + rr;` builds 3629 / 1111 (the default-constructed qp moves the EH states); the copy constructor stays.
+// Not repeated: the qp copy before len (159, iteration 260/261). The hit block here already has the shape UpdateWheelContact took in this
+// iteration (`int s` before the normal copy, `pr` for the pair) and matches.
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;

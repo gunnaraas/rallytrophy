@@ -464,19 +464,23 @@ void RaceMode::DrawCars(int a, int b, int c)
 #if 0
 void RaceMode::DrawShadows(int a, int b)
 #endif
+// 2026-12-18 (iteration 266): the context `a` is the DrawContext (Car::SunFactor reads its roots). Old line:
+#if 0
 void RaceMode::DrawShadows(int a, Camera* view)
+#endif
+void RaceMode::DrawShadows(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
-                car->UpdateLighting(view, a);
+                car->UpdateLighting(view, context);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->UpdateLighting(view, a);
+        m_ghost->car->UpdateLighting(view, context);
     }
 }
 
@@ -513,19 +517,23 @@ void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
 #if 0
 void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
 #endif
+// 2026-12-18 (iteration 266): the context `a` is the DrawContext. Old line:
+#if 0
 void RaceMode::DrawShadowsExcept(int a, Camera* view, Car* skip)
+#endif
+void RaceMode::DrawShadowsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->roundState != 3 && Slot14(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
-                car->UpdateLighting(view, a);
+                car->UpdateLighting(view, context);
             }
         }
     }
     if (m_ghostVisible) {
-        m_ghost->car->UpdateLighting(view, a);
+        m_ghost->car->UpdateLighting(view, context);
     }
 }
 

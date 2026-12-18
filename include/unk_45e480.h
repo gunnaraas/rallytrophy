@@ -510,7 +510,10 @@ public:
 #if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
 #endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext (Car::SunFactor reads its roots at +0x124). Old line:
     void UpdateLighting(class Camera* view, int b); // slots 20/23
+#endif
+    void UpdateLighting(class Camera* view, class DrawContext* context); // slots 20/23
     void RenderShadow(int a, int b);   // slots 21/24
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
@@ -542,7 +545,10 @@ public:
 #if 0 // 2026-12-18 (iteration 265): the camera is the view. Old line:
     void UpdateShadowTarget(int a, int b);   // 0x4699d0
 #endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext. Old line:
     void UpdateShadowTarget(class Camera* view, int b); // 0x4699d0
+#endif
+    void UpdateShadowTarget(class Camera* view, class DrawContext* context); // 0x4699d0
     void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20
@@ -567,7 +573,10 @@ public:
     // Work group W2 (src/unk_459890.cpp, car damage and contacts)
     void ProcessContacts();            // 0x459910: apply the buffered contact records to the damage state
     // Work group W8 (src/unk_45dac0.cpp, src/unk_45de90.cpp)
+#if 0 // 2026-12-18 (iteration 266): the models are the DrawContext's roots (the SunModels view of include/unk_45dac0.h). Old line:
     float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car (SunModels of include/unk_45dac0.h)
+#endif
+    float SunFactor(class DrawContext* context); // 0x45dac0: shade of the ground under the car (the context's ModelObject roots)
     void UpdateLights();               // 0x45de90
     // Work groups W3-W7 (src/unk_45ad10.cpp, car update and physics step)
     void UpdateSteering(float dt);     // 0x45ad40: steering smoothing, wheel orientation matrices

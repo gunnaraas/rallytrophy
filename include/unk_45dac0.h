@@ -63,6 +63,9 @@ struct SunModel {
     SunMeshList meshes;                // 0x124
 };
 // The model container passed in (pointer array at 0x124, count at 0x12c).
+// 2026-12-18 (iteration 266): it is the DrawContext (its NodeArray roots: data 0x124, count 0x12c; the roots of type 1 are ModelObjects:
+// SunModel = ModelObject, SunMeshList = MeshList + triangleCache, SunMesh = MeshNode, SunPart = MeshChunk, SunTri = TriangleRecord,
+// SunVertex = SceneVertex). Kept as views for Car::SunFactor's reload tie (src/unk_45dac0.cpp, fakematch line).
 struct SunModels {
     BYTE unk0[0x124];
     SunModel** models;                 // 0x124

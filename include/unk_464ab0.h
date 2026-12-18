@@ -65,7 +65,10 @@ struct MirrorCar {
 // method 0x4b8310 that DrawContext does not declare.
 struct MirrorContext {
     BYTE unk0[0x124];
+#if 0 // 2026-12-18 (iteration 266): NodeArray (the DrawContext's scene roots). Old line:
     ViewArray views;                   // 0x124
+#endif
+    NodeArray roots;                   // 0x124
     BYTE unk138[0x174 - 0x138];
     int unk174;                        // 0x174
     int unk178;

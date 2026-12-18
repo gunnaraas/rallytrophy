@@ -7641,3 +7641,85 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   0x38c stage table typed float[30][2] as the settings' forceRange; finding: a 4:4 slot tie follows the order of the variables'
   LAST references). ProcessContacts: ContactView::ApplyWheel phantom retired (calls are Car::ApplyWheel). Phantoms 506 -> 504.
   Finding (w1): any dead statement in 0x419f30 flips the sibling's multiply order — re-measure the functions after every edit.
+
+## Iteration 266 (shadow context, ColModel, MeshSet::Load) (2026-12-18)
+
+- **The shadow-drawing context is the DrawContext, typed end to end.** What the callee reads: Car::SunFactor 0x45dac0 walks the
+  context's array at +0x124 (data) / +0x12c (count) and tests each entry's type 1, flag 4 and boundsA flag bit 0 before using its
+  mesh list (+0x124) and triangle cache (+0x128): the DrawContext's scene roots (DrawContext::roots of include/unk_4b7a40.h), which
+  ParallelShadow::ProjectMeshes' caller (src/unk_46fdf0.cpp) already reads as ModelObjects with the same three tests. Both callers
+  pass a DrawContext: the race's `m_unk0c` (src/unk_491fb0.cpp) and the mirror's static `s_context` (src/unk_464ab0.cpp).
+  - RaceMode::DrawShadows / DrawShadowsExcept (slots 20 / 23) take `DrawContext* context` (include/unk_481390.h, src/unk_4856e0.cpp);
+    Car::UpdateLighting / UpdateShadowTarget take `(Camera* view, DrawContext* context)` (both Car declarations, include/unk_481390.h
+    and include/unk_45e480.h; src/unk_469630.cpp; UpdateShadowTarget does not read it, ShadowUpdater::Update has no context
+    parameter); Car::SunFactor takes `DrawContext* context` (was `void* models`). The `(int)ctx` / `(int)&s_context` casts are gone.
+  - UpdateLighting calls Car::SunFactor on this; the phantom CarRenderView::SunFactor (include/unk_469630.h) is retired (phantoms
+    504 -> 503, no new row).
+  - The unk_481390.h DrawContext's array is `NodeArray roots` of SceneNode* (was `ViewArray views` of ViewManager*; MirrorContext in
+    include/unk_464ab0.h likewise); `ctx->roots.Add(v)` (the camera is added after Stage::CollectVisible's models) and
+    ProjectMeshes' caller's `(ModelObject*)context->roots.m_data[v]` (a downcast now, was a ViewManager* cast). Same bytes.
+  - **SunFactor's body stays on its views (fakematch, tagged).** The body on the real classes (roots as ModelObject: type,
+    SceneNode::flags, boundsA.c / d / flags, meshes.At(0) -> MeshNode::chunks -> MeshChunk, triangleCache->records -> TriangleRecord,
+    SceneVertex::green as the shade) has identical instructions but flips the reload order of the triangle index and the record
+    cursor at the hit block's exit (4 bytes). Bisect (5 groups: model, records, cache, mesh, loop): each group alone on the real
+    types is exact except the model group, but records + cache + mesh + loop together also flip it; the model condition alone
+    through ModelObject flips it (all three tests needed through the view). Not a symbol-count tie (1-63 typedefs, 1-4 free
+    prototypes before the function, unused locals: no change); hit / hitTri store orders, the hit copy field order, hit
+    declaration orders, a SceneNode-typed test before the downcast, a SceneBounds reference: no settling form found. So SunFactor
+    reads `(SunModels*)context`, tagged with the measurement; the header records the real types of every Sun* view.
+  - Bytes: every function of unk_4856e0, unk_469630, unk_491fb0, unk_464ab0, unk_46fdf0, unk_459230 and the six reactor TUs
+    identical at every step (winmain FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles exact): the prototypes
+    keep their parameter counts and NodeArray replaces ViewArray one for one, so no settling declaration was needed.
+- **ColModel::ColModel 0x419f30: 18 unchanged.** `centers[i] = *(ColLocal*)tr->center;` (a struct copy from the record's own centre)
+  2401 B / 811. Attempt line at the function.
+- **MeshSet::Load 0x401cf0: 6 unchanged.** A `const std::vector<ModelObject*>& parts = file->parts;` reference: 1203 B / 946 (it
+  takes a register for the whole function). Attempt line at the function.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0, every NONMATCHING function identical to the
+  triage table; reloccheck 104 findings, 0 definite; relocset 6 of 59; ehcheck 2 definite (503 / 501; eh-findings.txt unchanged);
+  phantoms 503 definite, no new row (analysis/phantom-findings.txt regenerated whole: the CarRenderView::SunFactor row and line
+  shifts). Changed: include/unk_481390.h, include/unk_45e480.h, include/unk_469630.h, include/unk_464ab0.h, include/unk_45dac0.h,
+  src/unk_4856e0.cpp, src/unk_469630.cpp, src/unk_491fb0.cpp, src/unk_464ab0.cpp, src/unk_46fdf0.cpp, src/unk_45dac0.cpp,
+  src/unk_419f00.cpp, src/unk_401c10.cpp, analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions
+  of the changed files is present. ~95 single-file compiles + 1 full run.
+- Leads: Car::DrawCar's `(a, b)` and RaceMode::DrawCars / DrawLights / DrawSetup are the same (context, view) pair still passed as
+  `(int)` (src/unk_491fb0.cpp, src/unk_464ab0.cpp); CarRenderView::Draw459270 (phantom of Car::Draw459270, declared (ViewManager*,
+  DrawContext*) while DrawCar passes its (a, b)) goes with DrawCar's typing: check that parameter order first. SunFactor's real-class body (scratch, identical instructions) needs a settling form for
+  the i / record-cursor reload tie.
+
+## Iteration 266 (Car contacts 2) (2026-12-18)
+
+- **Car::UpdateWheelContact 0x45c700 (src/unk_45ad10.cpp): 1144 / 182 -> 1144 / 84 differing (the original's size), raw insdiff -/+ lines
+  45 -> 30.** Still NONMATCHING. Two natural changes, same values, no steering:
+  - **Sibling-shape lever: the same source block compiled in an exact function fixes the hit block.** Car::SetState 0x4658a0
+    (src/unk_4654f0.cpp, exact) and Car::PlaceAt carry the same contact-surface block: failure branch first, `int tyre = ...surfaceType[id];`
+    BEFORE the normal copy, the tyre pointer stored after it, the range copied through a two-use pointer (SetState `int* np`, PlaceAt `pr`).
+    Written that way here (`int tyre` one-use, as spelled in SetState), every hit-block detail of the 265 brief appears: `mov [contact],eax`
+    on the failure path, the type held in ecx across the normal copy, the surface IV reloaded after the tyre store, the one-id-read range
+    copy (`lea eax,[..+0x38c]; mov eax,[eax+4]`) - 182 -> 103. In SetState and PlaceAt the same `tyre` local is spilled to a slot; here
+    it stays in ecx, so a spilled local in one function says nothing about the register form in another. The fail-first layout depends on
+    the range form: element copies put the hit block after `ret` (323), the range pointer keeps it in line (216 without the tyre local).
+  - **Loop-increment lever: walk pointers advanced in the for statement** (`for (int i = 0; i < 4; i++, wp += .., r += ..)`, was two
+    statements at the end of the body) change the latch's IV registers: the surface IV is reloaded into ecx as in the original
+    (103 -> 84; the five other clause orders 81-103 bytes / 30-36 lines, one increment in the clause and one at the end 81-90 / 34-36).
+  - Probe (cause of the prologue hunk): per-iteration `float* r = &spring[i].vel` (and/or wp) makes the leas compiler IVs, scheduled after
+    the slot IVs exactly as the original's `lea ebx; lea esi`, but VC6 rebases them (spring+0x18 / wheel+0x128 instead of +0x28 / +0x12c:
+    1141-1147 / 561-604). So the original's r / wp are compiler IVs with another base choice; the source form that yields those bases
+    is not found (typed indexing, if/else damping, `Vec3 local(..)` were tried in 265).
+  - No gain: `radius + wp[-1]` (identical), the asm operand homes in a block / 6 declaration orders, r / wp before radius or between radius
+    and loadForce (107), for-init pointers (identical), `dir.x *= -t` (142), `float k = -t` first (1142 / 789), `Vec3 dir; dir = ..` (EH
+    store moves to the original's place, pushes shift: 91-110), grip without W6_PassFloat (107). The split `local.y = wp[-1]; local.y +=
+    radius;` is 84 bytes / 28 lines (not taken, as in 2026-12-14).
+  - Left (84): prologue lea ebx/esi and the matrix pointer load scheduled early, the local.y operand order, the dir.x fstp before the EH
+    state-3 store, `add ecx,0x5a` one slot early, latch (original stores the surface IV before loading the normal IV, both in ecx).
+- **Car::ProcessContacts 0x459910: 3722 / 344 unchanged.** HitWheel::SetDamage(const float&, const float&) alone: 3725 / 1775 (the wheel IV
+  rebases to [edi+0x284]); inspecting the recorded Clamp01(float&) variant shows the clamp block reloading the spring IV into ebx where the
+  original reloads the wheelDamage IV into ecx, with the final stores still int copies - the fld/fstp stores follow that IV choice.
+- **Car::PlaceAt 0x45cc30: 3623 / 143 unchanged.** UpdateWheelContact's explicit local.x / local.z / t / local.y order transplanted to qp
+  (default-constructed qp): 3629 / 1111 (EH states move); its hit block already has the sibling shape and matches.
+- Merge review (iteration 266): both accepted. The shadow context is the DrawContext end to end (RaceMode::DrawShadows /
+  DrawShadowsExcept, Car::UpdateLighting / UpdateShadowTarget / SunFactor; both caller casts gone; the context's 0x124 array is
+  NodeArray roots of SceneNode*; CarRenderView::SunFactor phantom retired, phantoms 503). SunFactor (exact) keeps its Sun* views,
+  tagged with the 4-byte reload-swap evidence. Car::UpdateWheelContact 182 -> 84: the hit block follows the exact sibling
+  Car::SetState 0x4658a0 (failure arm first, `int tyre` local — both present in SetState, so not steering) and the walk increments
+  sit in the for statement. LEADS: DrawCar / DrawCars / DrawLights / DrawSetup still pass (context, view) as int (check
+  Car::Draw459270's parameter order first); a real-class SunFactor body needs the hit-exit reload order settled.

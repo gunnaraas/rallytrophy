@@ -122,7 +122,14 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
 #if 0
 void Car::UpdateLighting(int a, int b)
 #endif
+// 2026-12-18 (iteration 266): the context `b` is the DrawContext, read by SunFactor (Car's own member, called on this; the CarRenderView::SunFactor
+// phantom is retired). Old lines:
+#if 0
 void Car::UpdateLighting(Camera* view, int b)
+        float t = (v->SunFactor(b) - range1.x) / (range1.y - range1.x);
+        UpdateShadowTarget(view, b);
+#endif
+void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
     CarRenderView* v = (CarRenderView*)this;
     CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
@@ -146,7 +153,7 @@ void Car::UpdateLighting(Camera* view, int b)
             range2.x = 0.0f;
             range2.y = 1.0f;
         }
-        float t = (v->SunFactor(b) - range1.x) / (range1.y - range1.x);
+        float t = (SunFactor(context) - range1.x) / (range1.y - range1.x);
         if (*(int*)&t < 0) {
             t = 0.0f;
         } else if (*(int*)&t > 0x3f800000) {
@@ -167,7 +174,7 @@ void Car::UpdateLighting(Camera* view, int b)
             d->diffuse[1] = 1.0f;
             d->diffuse[2] = 1.0f;
         }
-        UpdateShadowTarget(view, b);
+        UpdateShadowTarget(view, context);
         ColourPart* p = v->colourA;
         if (p && p->scene->IsCurrent()) {
             p->SetColour(v->colourScaleA);
@@ -193,7 +200,11 @@ void Car::UpdateLighting(Camera* view, int b)
 void Car::UpdateShadowTarget(int a, int b)
         v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
 #endif
+// 2026-12-18 (iteration 266): the unused context is the DrawContext (was `int b`). Old line:
+#if 0
 void Car::UpdateShadowTarget(Camera* view, int b)
+#endif
+void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadowMode == 1) {

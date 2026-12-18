@@ -81,9 +81,20 @@ static inline bool SphereHit(const float* c, float r, const Vec3& p)
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // 2026-12-15 (iteration 224): hit is copied field-wise (fakematch, see the copy).
 // History: analysis/history/unk_45dac0.md
+// 2026-12-18 (iteration 266): the parameter is the DrawContext (RaceMode::DrawShadows -> Car::UpdateLighting); SunModels is its scene roots
+// (0x124 / count 0x12c) as this function reads them. Old line:
+#if 0
 float Car::SunFactor(void* models)
+#endif
+// fakematch: 2026-12-18 (iteration 266): the SunModels / SunModel / SunMeshList views are kept: the body on the real classes (roots as
+// ModelObject: type, SceneNode::flags, boundsA, meshes, triangleCache; MeshNode::chunks / MeshChunk, TriangleRecord, SceneVertex::green)
+// computes the same and has the same instructions, but flips the reload order of the triangle index and the record cursor at the hit
+// block's exit (4 bytes, with or without the field-wise hit copy). Bisected: the model reads alone (all three header tests needed through
+// ModelObject) flip it, and the records + cache + mesh + loop reads together flip it; each of those four alone stays exact. No settling
+// form found (declaration orders, unused locals, typedefs / prototypes before the function, hit / hitTri store orders). Holds Car::SunFactor 0x45dac0.
+float Car::SunFactor(DrawContext* context)
 {
-    SunModels* list = (SunModels*)models;
+    SunModels* list = (SunModels*)context;
     Vec3 p;
     {
         const float* point;

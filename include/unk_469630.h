@@ -155,7 +155,9 @@ struct CarRenderView {
 #endif
     int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
     void Draw459270(int a, void* view); // 0x459270
+#if 0 // 2026-12-18 (iteration 266): phantom (Car::SunFactor 0x45dac0, called on the Car). Old line:
     float SunFactor(int a);            // 0x45dac0
+#endif
     BYTE unk0[0x24];
 #if 0 // 2026-12-15 (iteration 237): CarBody
     RenderBody* body;                  // 0x24

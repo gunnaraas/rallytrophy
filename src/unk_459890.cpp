@@ -343,6 +343,12 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // by value (3727 / 1774, frame unchanged), the two final stores swapped (3727 / 1768: v then joins a's slot group as in the original - the
 // a/b 7:7 tie follows the order of their last references, see UpdateWheelContact's vNew/pNew in src/unk_45ad10.cpp - but the wheel IV
 // rebases to the steerDamage store). Lead: a natural form in which b's last reference precedes a's while the stores stay brake, steer.
+// 2026-12-18 (iteration 266, 3 compiles): 3722 / 344 unchanged, no kept change. HitWheel::SetDamage(const float& brake, const float& steer)
+// alone (no Clamp01): 3725 / 1775, the same as with the float& clamps (the reference binding is evaluated b first, but the wheel IV rebases:
+// the stores become [edi+0x284] / [edi+0x288]). Inspection of Clamp01(float&) on b and a (3720 / 1130, recorded in 265): the clamp block then
+// reloads the spring IV into ebx before the clamps, the original the wheelDamage IV into ecx (`mov ecx,[ebp-0x38]`), and the final stores
+// stay int copies (original fld/fstp) - the store form follows that IV choice, not the store spelling. The UpdateWheelContact lever of this
+// iteration (walk increments in the for statement) has no counterpart here: the wheel loop's cursors are compiler IVs.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
