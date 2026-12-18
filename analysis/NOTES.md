@@ -7409,3 +7409,73 @@ identical or improves (lever: ModelFile::ReadBatch, iteration 261). ~70 single-f
   messages exactly as AStr/CStr: inline _Tidy + out-of-line assign; the stand-ins are the right model) nor to ColModel/InitEnvironment
   (inline budget). Lead: Stage::InitEnvironment's original spends ~20 more inline expansions after the throw than ours — find the
   real sprite-colour / scene accessors, then FlareString can become a real string.
+
+## Iteration 263 (InitEnvironment accessors, CarShadowTarget) (2026-12-18)
+
+- **Stage::InitEnvironment 0x4137c0 (src/unk_40c790.cpp): 183 -> 63 differing (2914 / 2914), raw insdiff 88 -> 72 lines, call list
+  unchanged.** Still NONMATCHING. The sprite blocks are written the way the engine's matched code writes sprites: each colour
+  through an inline four-float setter (`SetColor4(float* c, r, g, b, a)`, the shape of Sprite::InitDefaults' SetColor in
+  src/unk_4a8560.cpp and ParallelShadow::Create's SetColour in src/unk_46fdf0.cpp), the int fields as plain stores, per sprite
+  texture -> ints (0x98, 0x9c, 0x18, 0x1c) -> colours (-> 0x24); the two glow sprites 0x6b4 / 0x788 get one identical sequence
+  (colour 0x60, 0xb8 = -1, 0x18, 0x1c, 0x98, colour 0x70, 0x9c, 0x3c). The 26 SetI / SetF sites, SetV3 and the search-derived
+  store orders are gone (helpers in a dated `#if 0`; old sprite lines: pointer line to commit 0795377). Fixed by it: env's
+  `push ebx; lea ecx` placement, particles a (sprite9dc) whole block, the glow tail store order; no steering added.
+  - **Inline budget is not a count of top-level calls but behaves like inlined size:** the setters with the old SetI sites kept
+    (or forceinline) give 2875 B / 2012 (the throw's logic_error string copy becomes an out-of-line copy-ctor call); replacing
+    the six `Bits` sky->direction copies with one Vec3::operator= did not restore it; the full setter form (fewer, larger
+    expansions than the SetI form) lands back on the original's call list. So the SetI / SetF helpers were also spending budget.
+  - Not kept: the skid colour from a typed scene member (`scene.skidMarkColor.x`: 947, 2912 B) or an StSceneState `float[3]` view
+    (1013): VC6 then copies x with integer moves (mov edx), the original flds all three, so the raw SceneVec3 read stays; skid as
+    `unk60[3] = 0` + SetV3 (70-107); other skid orders (63-174), particles b orders incl. texture / `sprite9e0 = b` positions
+    (63-83), glow orders (63-99), the glow sequence through an inline `InitGlow(Sprite&)` (2920 B / 275, budget).
+  - Left (63, scheduling only): skid fstp 968/96c/970 one int store apart (original two, 974 first); particles b's 0x6c (w) store
+    above 0x98 / 0x9c (original after 0x1c); glow constants 0xb / 1 in ecx / edx (original edx / ecx, 0xb loaded before the
+    0x724 stores). Same TU unchanged: Stage::Stage 4880, FillCells 1693, StageGrid::Build 12, LoadEffect 1245, every exact function still exact.
+  - The real-string conversion (iteration 262 lead) was not retried on top: with the budget now spent by 12 setters instead of
+    ~36 helper calls, the real std::string form is the next measurement (calls.py against the original's list).
+- **CarShadowTarget (Task 2): not done (budget).** Scope measured: the camera `int a` of Car::UpdateShadowTarget comes from
+  Car::UpdateLighting(int a, int b) (include/unk_45e480.h:510, include/unk_481390.h:202), called only by RaceMode::DrawShadows /
+  DrawShadowsExcept (src/unk_4856e0.cpp, virtual slots 20 / 23 in include/unk_481390.h:1108/1114) as `UpdateLighting(b, a)`, whose
+  callers pass pointers cast to int: src/unk_491fb0.cpp:580 `DrawShadows((int)ctx, (int)v)` and src/unk_464ab0.cpp:230
+  `DrawShadowsExcept((int)&s_context, (int)&s_view, ...)`. Typing the chain therefore touches 4 sources, unk_481390.h (all six
+  reactors) and unk_45e480.h; the ShadowUpdater member is 16 bytes (std::vector), so CarRenderView's `unk20f1` pad becomes
+  `unk2100`. Next: retype bottom-up (s_view / v -> SceneNode*), one header step at a time with the reactor check.
+- Result (one full run): MATCH 2026 / NONMATCHING 59 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 59;
+  ehcheck 2 definite (503 / 501 identical); phantoms 508 definite, no new row (analysis/*.txt unchanged). Changed: src/unk_40c790.cpp, this section. Every `//` line of the main repo's
+  version of src/unk_40c790.cpp is present. ~95 single-file compiles + 1 full run.
+
+## Iteration 263 (TraceNodeSweep, CityLight::Render) (2026-12-18)
+
+- **TraceNodeSweep 0x4bb3a0 (src/unk_4bb170.cpp): 917 -> 745 differing (1645 -> 1630 B, orig 1635), raw insdiff -/+ lines 301 -> 172,
+  --norm 107 -> 77.** Still NONMATCHING; same values everywhere (previous body: commit 0795377). The 10 extra bytes were the double load of
+  (*list)[i] (tv and p = tv + 24 bytes) and the IV arithmetic VC6 built from it. Levers, in order of effect:
+  - Typed triangle records: `TraceTri { float normal[3]; float plane; float centre[3]; float radius; }` (0x20 B, file-local for now),
+    one pointer `rec` stepped by `rec++`, and ef = w - rec->centre through `Sub3(&ef.x, &w.x, rec->centre)`. The IV-base lever of
+    iteration 256 holds for a pointer argument too: VC6 bases the strength-reduced record pointer on &centre[2] (+0x18, edi), the
+    original's, and keeps rec itself in its slot for the normal.x reads and the PointInTri argument. With plain field reads only (no
+    Sub3 of a record field) VC6 keeps one IV at rec+0 (1605 B / 1304); with ef by the 3-float ctor the base moves (559 lines).
+  - With that, `for (unsigned i = 0; ...)` puts the i = 0 store at the loop head and i in [ebp-0x10] (the old note's "early i store").
+  - Commutative order of squared sums: with float-array members (GV3 v[3]) VC6 emits z*z before x*x in every spelling; with Vec3 named
+    members, `y*y + (z*z + x*x)` emits the original x, z, y. Inline in the compare (`... <= r * r`) it also gives the original
+    `fld r; fmul r; fcompp; test ah,1` (no fxch, no fcomp st(1) + fstp). GV3 retired (`#if 0`).
+  - Retyping one local (df GV3 -> Vec3) flipped the operand order of two unrelated product sites in the loop: the commutative
+    tie-break depends on the function's locals, so check every product site after a declaration change.
+  - `continue` at the den test gives the original's inline den-fail pop (`fstp st(0); jmp` near: the last 3 bytes of the size gap) but
+    rotates the cnt / verts and q / w / ef slot groups (760 / 232); not kept. Lead: find what keeps those slot weights with a continue.
+  - Header lead (prototyped, identical bytes, include/ not touched): TraceTri in include/unk_4bb3a0.h and `std::vector<TraceTri*>* triData`
+    retires the `(TraceTri*)(*list)[i]` cast.
+- **CityLight::Render 0x46f360 (src/unk_46eec0.cpp): 1204 differing unchanged (1759 / 1767 B), raw 156 -> 152, --norm 54 -> 50**: the
+  one-use `ls` folded into inv's sqrt (old lines in `#if 0`) flips the flare corner loop's += operand tie to the original's. Size-gap
+  reading: the 8 missing bytes are exactly two keep-and-pop sites (normalise y/z and R.x): the original multiplies memory-first
+  (`fld mem; fmul st,st(1)` ... `fstp st(0)`), ours puts the x87 operand first and consumes it at its last use: the same commutative
+  tie as the remaining ls / Dot / depth orders. ScaleVec(d, inv), `*=`, declaration moves: no change.
+- Compiles: ~80 (TraceNodeSweep) + ~17 (CityLight) + 1 header probe + 1 full run.
+- Merge review (iteration 263): both accepted. Stage::InitEnvironment 183 -> 63 and far more readable: every sprite colour through
+  one inline four-float setter (the shape Sprite::InitDefaults and ParallelShadow::Create use), int fields as plain stores; 26
+  SetI/SetF sites and the search-derived store orders retired. Finding: VC6's inline budget is spent by inlined SIZE (forceinline
+  helpers count), not call count. TraceNodeSweep 917 -> 745, 1645 -> 1630 B (orig 1635): typed TraceTri records walked by one pointer
+  (loop pointer on &centre[2] as the original); finding: retyping one local flips commutative operand order at unrelated sites —
+  recheck every product after a declaration change. CityLight::Render raw 156 -> 152. LEADS: SetColor4 belongs on Sprite (header);
+  TraceTri into include/unk_4bb3a0.h with `std::vector<TraceTri*>* triData` (removes the cast, identical bytes); retry FlareString as
+  a real std::string in InitEnvironment now the inline budget is right; CarShadowTarget's camera runs through RaceMode::DrawShadows /
+  DrawShadowsExcept and two callers passing (int) pointers (unk_491fb0.cpp:580, unk_464ab0.cpp:230).

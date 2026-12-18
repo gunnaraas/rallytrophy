@@ -455,9 +455,15 @@ static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneSta
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
 #define SceneVec3(self, off) (*(float*)((char*)(self) + (off)))
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
+#if 0 // 2026-12-18 (iteration 263): Stage::InitEnvironment sets each sprite colour through SetColor4 and writes the int fields plainly
 static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
 static __forceinline void SetI(int& d, int v) { d = v; }
 static __forceinline void SetF(float& d, float v) { d = v; }
+#endif
+// 2026-12-18 (iteration 263): a Sprite colour (r, g, b, a) through the engine's inline four-float setter, as Sprite::InitDefaults
+// (src/unk_4a8560.cpp SetColor) and ParallelShadow::Create (src/unk_46fdf0.cpp SetColour) write them; by-value floats, so the
+// arguments are loaded right to left (the original's fld 0x1c0 / 0x1bc / 0x1b8 order for the skid colour).
+static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
@@ -1841,6 +1847,18 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // _Eos where the original expands it. So the original spends about 20 inline expansions after the throw that our sprite / scene
 // helpers do not reproduce; the lead is the original's real per-field accessors (Sprite colour members, scene fields), after
 // which the real strings can replace the FlareString stand-ins here. Stand-ins kept (183).
+// 2026-12-18 (iteration 263, ~95 compiles): 183 -> 63 differing (2914 B), raw insdiff 88 -> 72 lines, call list unchanged. Every
+// sprite colour goes through one inline four-float setter (SetColor4, the Sprite::InitDefaults / ParallelShadow::Create shape) and
+// the int fields are plain stores, per sprite texture -> ints (0x98, 0x9c, 0x18, 0x1c) -> colours; the two glow sprites (0x6b4 /
+// 0x788) get the same sequence (colour 0x60, 0xb8 = -1, 0x18, 0x1c, 0x98, colour 0x70, 0x9c, 0x3c). That fixes the env `push ebx;
+// lea ecx` placement, particles a's whole block and the tail store order. Inline budget: these are real expansions too; the 26
+// SetI / SetF sites and SetV3 cost more than the 12 setters (the setter with the old SetI sites kept: 2875 B, the logic_error
+// string copy becomes an out-of-line copy-ctor call). Not kept: skid colour from a typed scene member (scene.skidMarkColor.x 947,
+// an StSceneState float[3] view 1013: VC6 copies x as an int, mov edx), unk60[3] = 0 + SetV3 (70-107), other skid / particles-b
+// / glow orders (63-174), the glow sequence through an inline InitGlow(Sprite&) (2920 B / 275), sky->direction through
+// Vec3::operator= (only measured with the budget broken). Left (63): skid fstp 968/96c/970 one int store apart (original: two,
+// 974 first), particles b's 0x6c (w) store hoisted above 0x98 / 0x9c, the glow constants 0xb / 1 in ecx / edx (original edx / ecx,
+// 0xb loaded before the 0x724 stores).
 void Stage::InitEnvironment(const FlareString& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1861,9 +1879,7 @@ void Stage::InitEnvironment(const FlareString& dir)
         }
         Sky* sky = new Sky;
         this->sky = sky;   // the member (the local `sky` is the new Sky)
-        Bits(sky->direction.x) = Bits(vec1c.x);
-        Bits(sky->direction.y) = Bits(vec1c.y);
-        Bits(sky->direction.z) = Bits(vec1c.z);
+        sky->direction = *(Vec3*)&vec1c;
         int rings = config.GetInt("NumberOfRings");
         path.Assign("data/global/flares/");
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
@@ -1902,26 +1918,19 @@ void Stage::InitEnvironment(const FlareString& dir)
     FlareStringInl skid;
     skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
     Texture* sk = loader->Load(skid.c_str(), 0x40);
-    sprites908[0].unk60[3] = 0;
-    SetV3(sprites908[0].unk60[0], sprites908[0].unk60[1], sprites908[0].unk60[2], SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0));
-    sprites908[0].unk70[0] = 0;
-    sprites908[0].unk70[3] = 0;
-    sprites908[0].unk70[1] = 0;
-    sprites908[0].unk70[2] = 0;
-    sprites908[0].unk50[0] = 0;
-    sprites908[0].unk50[1] = 0;
-    sprites908[0].unk50[2] = 0;
-    sprites908[0].unk50[3] = 0;
+    // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
+    // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
+    // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
     sprites908[0].texture = sk;
     sprites908[0].unk24 = 4;
     sprites908[0].unk98 = 0xd;
     sprites908[0].unk9c = 2;
     sprites908[0].unk18 = 5;
     sprites908[0].unk1c = 6;
-    sprites908[0].unk40[0] = 0;
-    sprites908[0].unk40[1] = 0;
-    sprites908[0].unk40[2] = 0;
-    sprites908[0].unk40[3] = 1.0f;
+    SetColor4(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
+    SetColor4(sprites908[0].unk70, 0, 0, 0, 0);
+    SetColor4(sprites908[0].unk50, 0, 0, 0, 0);
+    SetColor4(sprites908[0].unk40, 0, 0, 0, 1.0f);
     sprites908[0].unka0 = 0xf;
 
     FlareStringInl env;
@@ -1946,61 +1955,37 @@ void Stage::InitEnvironment(const FlareString& dir)
     FlareRect rc = Live(scene).flareRect;
     sprite9dc = new Sprite;
     sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    SetF(sprite9dc->unk60[0], rc.v[0]);
-    SetI(sprite9dc->unk98, 0xd);
-    SetI(sprite9dc->unk9c, 2);
-    SetF(sprite9dc->unk60[1], rc.v[1]);
-    SetI(sprite9dc->unk18, 5);
-    SetI(sprite9dc->unk1c, 2);
-    SetF(sprite9dc->unk60[2], rc.v[2]);
-    SetI(Bits(sprite9dc->unk60[3]), 0);
-    SetI(Bits(sprite9dc->unk70[0]), 0);
-    SetI(Bits(sprite9dc->unk70[1]), 0);
-    SetI(Bits(sprite9dc->unk70[2]), 0);
-    SetI(Bits(sprite9dc->unk70[3]), 0);
-    SetI(sprite9dc->unk24, 4);
+    sprite9dc->unk98 = 0xd;
+    sprite9dc->unk9c = 2;
+    sprite9dc->unk18 = 5;
+    sprite9dc->unk1c = 2;
+    SetColor4(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    SetColor4(sprite9dc->unk70, 0, 0, 0, 0);
+    sprite9dc->unk24 = 4;
     Sprite* b = new Sprite;
     b->texture = sprite9dc->texture;
-    SetF(b->unk60[0], rc.v[0]);
-    SetI(b->unk98, 0xd);
-    SetI(b->unk9c, 2);
-    SetF(b->unk60[1], rc.v[1]);
-    SetI(b->unk18, 5);
-    SetI(b->unk1c, 6);
-    SetI(Bits(b->unk60[3]), 0);
-    SetF(b->unk60[2], rc.v[2]);
+    b->unk98 = 0xd;
+    b->unk9c = 2;
+    b->unk18 = 5;
+    b->unk1c = 6;
+    SetColor4(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
     sprite9e0 = b;
-    SetI(Bits(b->unk70[0]), 0);
-    SetI(Bits(b->unk70[1]), 0);
-    SetI(Bits(b->unk70[2]), 0);
-    SetI(Bits(b->unk70[3]), 0);
-    SetI(b->unk24, 4);
-    sprite6b4.unk60[0] = 0;
-    sprite6b4.unk60[1] = 0;
-    sprite6b4.unk60[2] = 0;
-    sprite6b4.unk60[3] = 0;
-    sprite788.unkb8 = -1;
-    sprite6b4.unk70[0] = 0;
-    sprite6b4.unk70[1] = 0;
-    sprite6b4.unk70[2] = 0;
-    sprite6b4.unk70[3] = 0;
-    sprite788.unk60[0] = 0;
-    sprite788.unk60[1] = 0;
-    sprite788.unk60[2] = 0;
-    sprite788.unk60[3] = 0;
+    SetColor4(b->unk70, 0, 0, 0, 0);
+    b->unk24 = 4;
+    SetColor4(sprite6b4.unk60, 0, 0, 0, 0);
+    sprite6b4.unkb8 = -1;
     sprite6b4.unk18 = 2;
     sprite6b4.unk1c = 2;
+    sprite6b4.unk98 = 0xb;
+    SetColor4(sprite6b4.unk70, 0, 0, 0, 0);
     sprite6b4.unk9c = 2;
     sprite6b4.unk3c = 1;
-    sprite6b4.unk98 = 0xb;
+    SetColor4(sprite788.unk60, 0, 0, 0, 0);
+    sprite788.unkb8 = -1;
     sprite788.unk18 = 2;
     sprite788.unk1c = 2;
     sprite788.unk98 = 0xb;
-    sprite788.unk70[0] = 0;
-    sprite6b4.unkb8 = -1;
-    sprite788.unk70[1] = 0;
-    sprite788.unk70[2] = 0;
-    sprite788.unk70[3] = 0;
+    SetColor4(sprite788.unk70, 0, 0, 0, 0);
     sprite788.unk9c = 2;
     sprite788.unk3c = 1;
 #undef loader

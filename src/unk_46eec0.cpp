@@ -159,6 +159,16 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-14 (iteration 152, rung 3b, ~75 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale in 7 spellings (size direct, s local, ScaleVec for both: 75-124 insns), Dot operand order (2 argument orders x 14 term spellings in a file-local helper, const-ref/pointer/local -d and axis: Vec3 nd locals grow the frame to 1791-1809), ls in all 6 term orders as one expression and as accumulated sums (best q: x,z,y accumulated: 71 insns but 44 insdiff lines, worse), Vec3::Length/SquaredLength for the normalise, exponent/ang/col/depth spellings, second FlareUV call as (nsn, sn) (1728 bytes, 215). Left: inv popped via `fld mem; fmul st,st(1)` in the normalise (VC6 keeps `fld st(0)` for y/z without yy/zz copies), A spill slot, Dot loads the -d temp first.
 // 2026-12-14 (iteration 160, rung 3b, ~35 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale with s/size/separate t locals and direct camera->up reads (42-138 lines; ScaleVec(U) form is still best), indexed/reference quad-init loops (42), Dot via `const Vec3& nd = -d` as inline sums in 4 term orders and double (45-49, frame grows 24 bytes), ang in 4 spellings (42-50), 5 orders of the eight quad[].position +=/-= statements (52-94). Left: unchanged from iteration 152.
 // 2026-12-17 (iteration 256, math-level sweep): cosf at the cos site kept (1208 -> 1204); sinf alone 1204; both 1207; powf: no change.
+// 2026-12-18 (iteration 263, ~17 compiles): kept the one-use `ls` folded into inv's sqrt (quality rule; same sum): 1204 differing unchanged
+// (1759 / 1767 B), raw insdiff -/+ lines 156 -> 152, --norm 54 -> 50 (a commutative tie in the corner loop's += flips to the original's
+// `fld [eax-0x2c]; fadd [edx-0xc]`). Size gap read: the 8 missing bytes are exactly two keep-and-pop sites, the normalise (orig
+// `fld d.y; fmul st,st(1)` / `fld d.z; fmul st,st(1)` then `fstp st(0)`) and R.x (orig `fld s; fmul st,st(1)` then `fstp st(0)`):
+// in both the original multiplies memory-first and keeps the x87 operand, ours puts the register operand first and consumes it at its
+// last use; the same commutative tie as the ls sum (orig x*x first, ours z*z), Dot and depth orders (cf. TraceNodeSweep iteration 263,
+// where retyping one unrelated local flipped two product sites). No change: ScaleVec(d, inv) and ScaleVec(d, 1.0f / sqrt(..)) (inlined
+// to the same code), `d.y *= inv; d.z *= inv`, `float inv` declared before d, ls as `y*y + (z*z + x*x)` (VC6 still loads z*z first),
+// `float s` before R/U (1731 / 1200 but raw 224). Worse: pow(f, exponent) without the e local (1729 / 290 lines: e's memory copy is
+// the original's), the near test against camera->nearPlane without nearF (1752 / 161).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -176,8 +186,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
+#if 0 // 2026-12-18 (iteration 263): ls was a one-use temp. Old lines:
     float ls = (d.x * d.x + d.z * d.z) + d.y * d.y;
     float inv = 1.0f / (float)sqrt(ls);
+#endif
+    float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
     d.x = inv * d.x;
     d.y = d.y * inv;
     d.z = d.z * inv;
