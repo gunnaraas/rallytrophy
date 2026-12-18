@@ -7169,3 +7169,75 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   differing 942 -> 1195 is positional (raw 463 -> 366). The in-place x/z normalise before atan2 keeps the same meaning (direction,
   scaled) — not iteration 151's angle-into-z reuse. PlaceAt 749 -> 745. LEADS for the next header owner: EmptyBlock<0x34>::MinLength()
   accessor (include/unk_45e480.h) gives PlaceAt 3623 B (original size) / 143 differing; Mat4Local = SceneTransform.
+
+## Iteration 260 (PlaceAt accessor, Mat4Local) (2026-12-17)
+
+- **Car::PlaceAt 0x45cc30 (src/unk_45ad10.cpp): 3614 -> 3623 B (the original's size), 745 -> 143 differing, raw insdiff -/+ lines 76 -> 54.**
+  Still NONMATCHING. `float MinLength() const { return suspMin; }` on EmptyBlock<0x34> (CarSpring, include/unk_45e480.h) and the clamp
+  `if (f > w->local.y - spring[i].MinLength()) f = w->local.y - spring[i].MinLength();` (old lines in `#if 0`): the inline accessor read is
+  not CSE'd, giving the original's two `fld top; fld ly; fsub st,st(1)` reads. Reactors: none moved (winmain, SaveGame::LoadSlot,
+  Car::SunFactor exact after the header step; the other three reactors' TUs do not include unk_45e480.h; full run clean), so no settling.
+  No gain on top (~12 compiles): sphere/limit store orders (143-162), `vec1430.limit` / `q->sphere` (3626 / 3620), qp copy before len (159),
+  settle-loop `dir.x = k * dir.x` (143, commuted) / `(k = -len)` (167), a/b declaration orders (143), `body->right.x = 1.0f` (3607).
+  Left (scheduling only): trans[1]/[2] zero stores around the pos.x fstp, the limit store sunk below the mn/mx copies, `dir *= k`
+  push/fmul interleave in loops 1-2, b's home store, qp int loads, settle-loop `fld st(0); fmul dir.x`.
+- **Car::UpdateWheelContact 0x45c700:** its four W6_Rd(&r[-3]) reads as `spring[i].MinLength()` build 1158 B / 919 differing (the i * 0x34
+  index replaces the r walk's [r-0xc]); not kept (1138 / 235). No other W6_Rd read of suspMin exists.
+- **Mat4Local retired (include/unk_4b9d30.h, old struct in `#if 0`): it is SceneTransform.** ShadowBody::matA / matB are SceneTransforms
+  (old float[16] lines in `#if 0`; unk_4b9d30.h now includes scene_object.h); ShadowUpdater::Update's eight matrix locals are SceneTransform,
+  SetInverseOf takes the source matrix (body->matB, cam->matB, prod, axes) and Multiply its operands by pointer (&body->matB, &invCam /
+  &invAxes). 0x4b5540 is defined as `SceneTransform::Multiply(const SceneTransform* a, const SceneTransform* b)` in src/unk_4b5360.cpp (same
+  asm body; `// SYMBOL:` lines pick the two Multiply overloads 0x4b5540 / 0x4b55e0; old definition line in `#if 0` above the marker block,
+  since a `#if 0` inside the block would be taken as the definition). ShadowUpdater::Update unchanged (1704 B, 1195 differing, raw 366);
+  the four TUs including unk_4b9d30.h (unk_4ae4b0, unk_4b5140, unk_4b5360, unk_4b9d30) identical per function. scene_object.h only got a
+  dated comment line. Phantoms 515 -> 513 definite (the Mat4Local::SetInverseOf and SceneTransform::Multiply rows gone, no new row).
+- Result (full run): MATCH 2024 / NONMATCHING 61 / DIFF 0 / COMPILE FAILED 0; per-function listing identical to the baseline except
+  PlaceAt (745 -> 143) and the two Multiply names; reloccheck 104 findings, 0 definite; relocset 6; ehcheck 2 definite; phantoms 513
+  definite (analysis/phantom-findings.txt regenerated whole: the two rows gone and line-number shifts in scene_object.h / unk_45e480.h).
+  Changed: include/unk_45e480.h, include/unk_4b9d30.h, include/scene_object.h, src/unk_45ad10.cpp, src/unk_4b9d30.cpp,
+  src/unk_4b5360.cpp, analysis/phantom-findings.txt, this section. ~30 single-file compiles + 2 full runs (baseline, final).
+- Lead: ShadowBody (pos 0x14, matA 0x20, matB 0x60) has RenderCaster's layout (include/unk_469630.h) and SceneNode's local/world
+  matrices at the same offsets; a retype to the real class would retire another view.
+
+## Iteration 260 (LoadSoundFiles, ConvertImageFormat) (2026-12-17)
+
+- **Stage::LoadSoundFiles 0x416260 (src/unk_416240.cpp): EXACT (1822 B; was 10 differing).** The last 10 bytes were the ptr/len load
+  order at the five expanded append copies (`lea edi,[len+ptr]`, ptr loaded first). Fix: SndPath's destructor is <xstring>'s
+  `~basic_string() {_Tidy(true); }` with _Tidy's body expanded (TidyIn, plus xstring's _Refcnt) instead of
+  `((std::string*)this)->~basic_string()`. Same code (the out-of-line ??1SndPath is byte-identical to 0x430720, the original's funclet
+  target); the cast is gone. Old line in a dated `#if 0` at the struct; attempt history moved to analysis/history/unk_416240.md.
+  - **Lever: an expanded append's base/index order follows the function's inline STRUCTURE, not just which members expand.** Toy
+    probes (two `+=` sites with _Grow/_Eos calls): the real std::string gives [ptr+len] at both, the stand-in [len+ptr]; adding one
+    inline level to the stand-in's destructor (the cast call of the real dtor vs the _Tidy body) flips it; symbol-count typedef
+    sweeps (0..34 before the class or the function) do not. Whether a later site expands _Eos inline also flips earlier sites
+    (NOTES iteration 28's "which other members expand"). So for a stand-in with a swapped copy order, check its ctor/dtor inline
+    depth against <xstring> first (`_Tidy(), assign(...)`, `~basic_string() {_Tidy(true);}`).
+  - Measured, not used: the plain std::string body (the three 1.00 DEBUG_LOG lines restored, SfxRec as a std::string member) gets the
+    original's order at all five copies, but needs ~5 trailing inline calls for the call pattern (append(s,n) out of line twice, _Eos
+    inline in the loop: only partly, the loop's += then calls _Eos) and brings back the old ebx/ebp swap and missing `this` spill
+    (1798 B, 1277 differing).
+- **ConvertImageFormat 0x4ab010 (src/unk_4aaca0.cpp): still 2282 / 1241 (orig 2302), insdiff --norm 331. BEHAVIOUR FIX:** the AStr/CStr
+  string-temporary stand-ins had empty destructors, so the throw's unwind funclets never freed the "Out of memory" string; they now
+  are std::string's (`TidyIn(true)`, same pattern as SndPath; the out-of-line ??1CStr is byte-identical to 0x430720). Bytes of every
+  function in the file unchanged (FUN_004ab910 51, FUN_004abf30 474, FUN_004ac920 886); ehcheck --nonmatching: the state-12 funclet
+  finding is gone (2 same structure, 0 hints).
+  - The EH "state sequence" difference of the brief is not an unwind-order difference (ehmap: same map, 7 throw sites x string temp +
+    logic_error): it is the zero register. The original stores the first site's state 0 from ebx/bl; ours has zero in ebp (no byte
+    form, so an immediate), and at the fmt3/fmt6/fmt0 sites ours loads the state constant into the free ebx (`mov ebx,4/8/0xc`).
+  - Measured: destructors declared out of line and aliased to the basic_string dtor (VidString style) 2287/1254 and the exception
+    objects' slots move (an empty inline dtor counts in the inline budget); the AStr ctor as xstring's `_Tidy(), assign(s)` with an
+    inline _Tidy body is NOT expanded (call with `push 0`) and that fixes the src/zero swap (ebp = src, ebx = zero) at 2289/1597; with
+    __forceinline the swap comes back (2287/1254). Identical: comma-form zero stores, char_traits::length / nested AssignS,
+    char_traits::copy in CStr. fmt10 `row = img->pixels` after the memset 2355/1688 (inline-budget boundary, as before).
+- Result (one full run): MATCH 2025 / NONMATCHING 60 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 60;
+  ehcheck 2 definite (unchanged); phantoms 515 definite (phantom-findings.txt regenerated: only SndPath line numbers moved). Changed:
+  src/unk_416240.cpp, src/unk_4aaca0.cpp, analysis/history/unk_416240.md, this section (no header). Every `//` line of the main repo's
+  versions of both files is present (LoadSoundFiles' history in analysis/history; its NONMATCHING marker is now FUNCTION).
+  ~35 workspace compiles + ~45 toy probes + 1 full run.
+- Merge review (iteration 260): both accepted. Stage::LoadSoundFiles EXACT (2025): SndPath's destructor in <xstring>'s own shape
+  (`_Tidy(true)` inline) instead of calling the real destructor through a cast — the extra inline level had flipped the ptr/len load
+  order at all five appends; the cast between unrelated types is gone; history moved verbatim to analysis/history/unk_416240.md.
+  ConvertImageFormat: BEHAVIOUR FIX — the AStr/CStr stand-ins had empty destructors, so the "Out of memory" temporary leaked on
+  unwind; the EH-sequence difference is the zero register (ebx vs ebp), not a different unwind order. Car::PlaceAt at the original
+  size, 745 -> 143 (EmptyBlock<0x34>::MinLength accessor; no reactor moved). Mat4Local retired for SceneTransform (phantoms 515 ->
+  513). Lead: ShadowBody has SceneNode's layout (position 0x14, local 0x20, world 0x60) — retype to retire another view.

@@ -51,7 +51,25 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct SndPath {
     SndPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
+    // 2026-12-17 (iteration 260): the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` with _Tidy's body inline
+    // (TidyIn, the same function as the out-of-line Tidy 0x402700, as VC6 expands it here), not the real destructor called
+    // through a cast: that extra inline level put path.len before path.ptr at all five append copies of LoadSoundFiles
+    // (10 B -> exact). Old line:
+#if 0
     ~SndPath() { ((std::string*)this)->~basic_string(); }
+#endif
+    ~SndPath() { TidyIn(true); }
+    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
+    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
+    {
+        if (!built || ptr == 0)
+            ;
+        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
+            alloc.deallocate(ptr - 1, res + 2);
+        else
+            --Refcnt(ptr);
+        ptr = 0, len = 0, res = 0;
+    }
     void Tidy(bool built);                                               // 0x402700
     SndPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
     SndPath& AppendOut(const char* s, unsigned int n);                   // 0x403ba0
@@ -123,42 +141,17 @@ SampleHolder* Stage::SoundForRoll(int i)
     return r;
 }
 
-// NONMATCHING: RALLYTROPHY 0x416260
-// Tried 2026-10-31: found pos.y += r->height, append(*(string*)r,0,npos), per-iteration Vector3 (EH state 5), float pos/ints declared at top
-// (229->162; 142 if num is char[4], which the original frame implies but we keep char[8] in its own blocks); still differs:
-// `this` in ebx / zero in ebp (original swapped), NpfRec loop strength-reduced (original steps a plain pointer), and the
-// path dtor exit ordering. Volatile zero/self, pointer loops, i++/src++ placement, decl orders did not flip ebx/ebp.
-// num[4] rejected (2026-11-01): _itoa of the stage int overflows 4 bytes from 1000 up, so the buffer stays 8.
-// Tried 2026-11-01 re-pass (num[8] kept): 23 more variants (volatile zero/self, decl orders, hoisted num/pos/count/recs/i, recs++ and src++ loops, float pos[3] = 1821 bytes but 184 insns) stay at 162 insns; ebx/ebp roles unchanged.
-// Pass 2026-11-16 (r26): no change kept (162 insns, 1837/1822). Register-masked diff shows the only real differences are the ebx(this)/ebp(zero) swap
-// and the NpfRec loop base bias (+0x20 here, plain recs in the original); the extra inlined path dtor at `return` (+30) is the other. Nesting the second
-// phase in `if (Exists)` removes that dtor but f2 then shares f's 16K slot (frame 0x40c0 vs 0x8138); do/while, while, else, extra braces do the same.
-// Also no effect: &recs[i] alias, pointer/char* steppers, named Vector3 members, hoisted i/zero, len+ptr order, reorder.py.
-// 2026-12-05 (rung 10, dead-log pass): 1.00 logs 'Load pacenotes' (after the two clears), 'Loading pacenotes' (after the magic/version check) and 'load soundfile %s' with path.c_str() (before the .spf Exists). Restored here: identical code (1837/814). Plain std::string (+=, =) with the three logs: sites 2-3 append and 7-8 _Eos inline (1973/1417). Any 3 extra inline expansions (e.g. an inline getter for DAT_0056b0b0 at its 3 sites) give the original's exact string call pattern (append(s,n) out of line twice, _Grow/_Eos calls up to .spf, _Eos inline in the loop; nested phase 2 needs 4, the return-path dtor counts one) at 1818 bytes, but ebx/ebp stay swapped and the `this` spill slot is missing (ebx/ebp-swapped diff 330 lines vs 314 here): not kept.
-// 2026-12-08 (k1): inline getter Snd() for DAT_0056b0b0 (3 sites, the three-extra-inline-calls lever) closes the size gap: 1822 == 1822 bytes, 807 differing (register swap ebx/ebp unchanged). No effect: decl-order permutations of the 4 int locals, shared zero local, i hoisted, count2 in the loop test, pointer/char* NpfRec steppers (1822/807 or worse), extra zero inits (+4..+8 bytes). NOT MERGED (merge review 2026-12-08): the one-use Snd() accessor is steering in a non-exact function (same ruling as Car::LoadTextures' MaterialOf); keep it as the size lever for when the ebx/ebp swap is solved.
-// 2026-12-09 (rung 2, w6): base without Snd() stays 1837/1822, 814 differing, insdiff --norm 194. Snd() getter would give 1822 size-exact/190 lines (steering, not kept). ~45 compiles, none better than 194: NpfRec cursor forms (r++ in for/body, pointer loop test, recs[i] via AT field, id* local), loop bound via AT(0x24cc) (201), Read straight into the member field (273), phase 2 nested in if(Exists) (1791 bytes, 170 lines but shrinks the frame: f/f2 share a slot, not the original), src via AT(0x24d4)[i] (207), hoisted i/tmp/count, AppendA npos-first, this alias, Vector3/float[3] members, clear-order swap, extra AT(4) read in loop. Left: ebx(this)/ebp(zero,i) swap, NpfRec +0x20 base bias, early-return epilogue.
-// 2026-12-13 (iteration 133, rung 3b, ~42 compiles): indexing the SoundSource array (`src[i]`, AddSource(&src[i])) instead of the src++ stepper fixes the ebx(this)/ebp(i) swap: insdiff --norm 192 -> 116 lines (size 1841/1822, 985 differing bytes: more bytes, far fewer lines). Left: NpfRec +0x20 base bias, early-return path dtor cloned (+30 bytes; nesting phase 2 in if(Exists) gives 92 lines but 1795 bytes, f/f2 share a slot), AppendA loads npos after strlen (original before, len as memory operand), lea-temp rotation in the Read(&local) pushes. No effect: hoisted stage int (worse, takes a register), shared num buffer (1819 bytes, 217 lines), count2 loop test, Read order swap, p/char* NpfRec forms, AppendA operand forms.
-// 2026-12-14 (iteration 150, rung 3b, ~8 compiles): a local `NpfRec* r = recs + i` for the per-record id/Read(+0x14/+0x20) accesses (5 uses, natural) removes the +0x20 base bias: 1838/1822 bytes (was 1841), 812 differing bytes (was 985), insdiff --norm 118 lines (116 before: bias hunk gone, scratch-register hunks shifted). Nesting phase 2 in if(Exists) on top: 94 lines but 1792 bytes (f/f2 share a slot, as before), not kept. No effect: len+ptr in AppendA memcpy. Left: lea/edx scratch rotation in the Read(&local) pushes, AppendA load order, early-return path dtor clone (+30).
-// 2026-12-14 (iteration 158, rung 3b, ~30 compiles): magic/ver as a header struct `struct { int magic, ver; } h` (natural: the file header's two ints, in file order) gives 1838/1822 bytes, 807 differing (was 812), insdiff --norm 116 lines (unchanged). The original keeps ONE path-dtor expansion (the early .spf-missing exit jumps into the shared tail, pops before the `je`) and f/f2 in separate slots (f at esp+0x4c, f2 at +0x40c4): f2 as function-scope object after `return` keeps the slots but clones the dtor (+30); every nested form (if(Exists), goto/label, do-while+break, for(;;)+break) shares f's slot (1792 bytes, 92 lines, frame 0x40c0 vs 0x8138); goto over `File f2` is error C2362; ctor-before-Exists gives 1857/139. No effect: SfxRec::c_str() accessor or `x->ptr ? x->ptr : ""` in AppendS, ptr+len vs len+ptr in AppendS memcpy, decl-order permutations of idx/count2/header, 3-exit form (`if (magic bad) { f2.Close(); return; }`, 1856/121). Left: AppendS register roles (orig M in esi, src via eax; ours M in edi, src in esi), Read(&local) lea rotation one step behind (orig ecx,edx,eax), early-exit dtor clone.
-// 2026-12-14 (iteration 163, rung 3b, ~0 compiles): re-read all history, ehmap (no EH frame to compare) and sizegap: gap is the cloned early-return path dtor (+30) offset by -19/-5/-4/-3 in AppendA/AppendS; every remedy for that (nesting, goto, do-while, for(;;), ctor-before-Exists, 3-exit) is already recorded, so no new compiles were spent. No change kept.
+// FUNCTION: RALLYTROPHY 0x416260
 // 2026-12-15 (iteration 234): Stage member (was StageSoundLoader::LoadSoundFiles: number = stageCount, dir = name (the StString
 // stand-in of the std::string), npfRecs / npfCount, sfxCount = pointCount, sfx = sounds24d4).
-// 2026-12-17 (iteration 259, ~40 compiles): 1838 -> 1822 bytes (the original's size), 807 -> 10 differing, raw insdiff 224 -> 20 lines.
-// (1) Both phases inside one `do { ... } while (0)` with `break` for the missing .spf: f2 is then declared in a block that
-// encloses phase 1's `if (Exists) { File f; }`, so f and f2 keep separate slots (esp+0x4c / +0x40c4, frame 0x8138) AND the
-// early exit jumps straight into the single path-dtor tail (original `je 0x41692d`, epilogue duplicated after the inline
-// dtor's two arms). Wrapping only phase 2 (2026-11-16 / 2026-12-14 tries) shares f's slot. Same behaviour as the early return.
-// (2) num is ONE function-scope char[4] for both _itoa calls and magic/ver are separate ints: the original's small slots are
-// $T/tmp 0x20, count/i 0x24, num 0x28 (exactly 4 bytes: ver is at 0x30, magic 0x2c), count2 0x34, idx 0x38, this 0x3c. A
-// function-scope char[8] makes the frame 4 bytes larger (0x8130); block-scope char[8] shares tmp's slot (num at 0x20). Like
-// 0x487b50's buffer[4], the original's buffer overflows for stage numbers >= 1000 (stages are 1..N, single digits); kept as
-// the original has it, which reverses the 2026-11-01 num[8] ruling above. The struct header h costs 6 bytes (16 differing).
-// (3) SndPath::AppendA / AppendS copy through std::char_traits<char>::copy (xstring's _Tr::copy) instead of memcpy: the rep movs
-// count copy is in eax as in the original (809 -> 267 with AppendA, -> 10 with AppendS; AppendS also loses its 2-byte register
-// swap). Left (10 bytes): at all five append copies the original loads path.ptr before path.len (`lea edi,[len+ptr]`), ours
-// len before ptr. No effect: `len + ptr`, `&ptr[len]`, `ptr + size()`, two-level append(s) -> append(s, n), xstring's
-// `if (m > 0) { n = len + m; if (Grow(n)) ...}` form, SndPath as a class template, 1..12 typedefs before SndPath (not a
-// symbol-count tie), a real `std::string +=` at the .spf site (same len-first order). Previous body: commit a150de8.
+// 2026-12-17 (iteration 260): exact. What it needs (each lever's removal breaks the match):
+// (1) both phases inside one `do { ... } while (0)`, `break` for the missing .spf: f and f2 keep separate slots and the early
+//     exit jumps into the one path-dtor tail;
+// (2) one function-scope `char num[4]` for both _itoa calls and separate magic/ver ints (the original's frame). Behaviour: as in
+//     the original, the buffer overflows for stage numbers >= 1000 (stages are single digits);
+// (3) SndPath copies through std::char_traits<char>::copy (count copy in eax);
+// (4) SndPath's destructor is xstring's _Tidy(true) expanded (see SndPath), which gives the ptr-before-len loads at the copies.
+// History: analysis/history/unk_416240.md
 void Stage::LoadSoundFiles()
 {
     int idx, count2;

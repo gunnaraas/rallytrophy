@@ -48,21 +48,22 @@ static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the first site 947 (worse); (float)sqrt at the d[] normalise kept (945 -> 942).
 // 2026-12-17 (iteration 259, structure, ~75 compiles): 942 -> 1195 differing (positional: frame now 0x224 = original, 1723 -> 1704 B), raw insdiff -/+ lines 463 -> 366, --norm 171 -> 94. BEHAVIOUR FIX: `av`, `up`/`u`, `d` and the c0..c2 camera copy are the rows of ONE Mat4Local `axes` (side, up, view direction, eye; the original's -0x4c..-0x10 block, EH state 5 = axes, not a Vec3): SetInverseOf(axes.m) reads the 3x3 rows at stride 4, so passing &av.x read unrelated stack floats as rows 1-2; and invAxes.m[13]/m[14] paired up/d's z with the camera's y (`u[2] * c1 + u[1] * c2`), now proper dots in the original's (y, z, x) order (m[12] keeps (x, z, y)). The second cross writes into the up row itself (re-orthogonalised up; the original's -0x3c). Also: Mat4Local declaration order axes, invAxes, clip, q (ehmap: state 6 = the SetInverseOf target, 7 = clip, 8 = q; bytes unchanged); the difference copied out of the operator- temporary through Set3 (no named Vec3: the original has no EH state for it; was state 9); the centre transform through the X87XformT inline (the original's param homes -0x58/-0x50 are shared with X87Cross's, i.e. an inline function, not hand-scheduled locals; the mA/mT/mO/mP one-use pointers are gone); x and z normalised in place (`x /= len; z /= len;`, the original spills len and divides from memory: fstp len; fdiv len; fld z; fdiv len); eye filled with Set3(eye, cam->pos) (reads [edi], [edi+8], [edi+4] off one &cam->pos base as the original). Old body: commit a150de8.
 // No gain (iteration 259): d normalise as double z/y holds in z, y, x order (norm 102-136), plain z*z + y*y + x*x (104), d/up as float[4] probe, c at function top, renames of invBody/invProd/invAxes for the slot ties (only toBody/toProd and swapped names flip invBody/invProd; none flips invCam/invAxes), Vec3 assignment through a cast for the temporary (same), header probe without ~Vec3 (same frame: the temporary stays at the frame bottom). Left: the operator- temporary sits at the frame bottom (orig -0x60 next to this, with the -0x58/-0x50 inline-param pool and len), so every slot below w is shifted by 0x10-0x1c; ang in a frame slot (orig cam's arg slot +0xc, as is f4; f8 at +8); z int copy hoisted into the invProd block; the X87Cross param homes are stored before the operator- call (orig after); dir normalise holds dir.z twice (fstp st(2) core); loop g2/g4 spills; Dot3 x-term operand ties.
+// 2026-12-17 (iteration 260): Mat4Local is SceneTransform and ShadowBody::matA / matB are SceneTransforms (include/unk_4b9d30.h): the matrix locals are SceneTransform, SetInverseOf takes the source matrix (body->matB, cam->matB, prod, axes) and Multiply its two operands by pointer (&body->matB, &invCam / &invAxes); bm / cm / matA reads go through .m. Same bytes (1704 B, 1195 differing, raw 366). Previous text: commit fe7f1da.
 void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centre, float radius)
 {
-    Mat4Local invBody, invCam, prod, invProd;
-    float* bm = body->matB;
-    invBody.SetInverseOf(bm);
+    SceneTransform invBody, invCam, prod, invProd;
+    float* bm = body->matB.m;
+    invBody.SetInverseOf(body->matB);
     invBody.m[12] = -Dot3(bm + 12, bm);
     invBody.m[13] = -Dot3(bm + 12, bm + 4);
     invBody.m[14] = -Dot3(bm + 12, bm + 8);
-    float* cm = cam->matB;
-    invCam.SetInverseOf(cm);
+    float* cm = cam->matB.m;
+    invCam.SetInverseOf(cam->matB);
     invCam.m[12] = -Dot3(cm + 12, cm);
     invCam.m[13] = -Dot3(cm + 12, cm + 4);
     invCam.m[14] = -Dot3(cm + 12, cm + 8);
-    prod.Multiply(bm, invCam);
-    invProd.SetInverseOf(prod.m);
+    prod.Multiply(&body->matB, &invCam);
+    invProd.SetInverseOf(prod);
     float* p = prod.m;
     invProd.m[12] = -Dot3(p + 12, p);
     invProd.m[13] = -Dot3(p + 12, p + 4);
@@ -71,11 +72,11 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     p[14] = 0.0f;
     p[12] = 0.0f;
 
-    float z = cam->matB[10];
-    float x = cam->matB[8];
+    float z = cam->matB.m[10];
+    float x = cam->matB.m[8];
     if (x * x + z * z < DAT_004e1398) {
-        x = cam->matB[4];
-        z = cam->matB[6];
+        x = cam->matB.m[4];
+        z = cam->matB.m[6];
     }
     Vec3 w;
     float len = (float)sqrt(x * x + z * z);
@@ -83,8 +84,8 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     z /= len;
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 
-    X87XformT(&w.x, centre, body->matA, &body->pos.x);
-    Mat4Local axes, invAxes, clip, q;
+    X87XformT(&w.x, centre, body->matA.m, &body->pos.x);
+    SceneTransform axes, invAxes, clip, q;
     // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
     float* side = &axes.m[0];
     float* up = &axes.m[4];
@@ -121,11 +122,11 @@ void ShadowUpdater::Update(ShadowBody* body, ShadowBody* cam, const float* centr
     up[0] = ukf * up[0];
     up[1] = up[1] * uk;
     up[2] = up[2] * uk;
-    invAxes.SetInverseOf(axes.m);
+    invAxes.SetInverseOf(axes);
     invAxes.m[12] = -(eye[0] * side[0] + eye[2] * side[2] + eye[1] * side[1]);
     invAxes.m[13] = -(eye[1] * up[1] + eye[2] * up[2] + eye[0] * up[0]);
     invAxes.m[14] = -(eye[1] * dir[1] + eye[2] * dir[2] + eye[0] * dir[0]);
-    clip.Multiply(bm, invAxes);
+    clip.Multiply(&body->matB, &invAxes);
 
     float k = DAT_004e1be8 / radius;
     for (int j = 0; j < 16; j++)

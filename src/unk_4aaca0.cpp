@@ -180,7 +180,25 @@ struct AStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
     void Assign(const char* s, unsigned int n);
     AStr(const char* const& s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; Assign(s, strlen(s)); }
+    // 2026-12-17 (iteration 260): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, _Tidy
+    // expanded): the empty one never freed the throw's string temporary when the unwind funclet ran it (the original's funclets
+    // jump to the std::string destructor 0x430720). Bytes of every function in the file unchanged; ehcheck --nonmatching: the
+    // state-12 funclet finding is gone. Old line:
+#if 0
     ~AStr() {}
+#endif
+    ~AStr() { TidyIn(true); }
+    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
+    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
+    {
+        if (!built || ptr == 0)
+            ;
+        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
+            alloc.deallocate(ptr - 1, res + 2);
+        else
+            --Refcnt(ptr);
+        ptr = 0, len = 0, res = 0;
+    }
 };
 #pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -194,7 +212,25 @@ struct CStr {
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
     }
+    // 2026-12-17 (iteration 260): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, _Tidy
+    // expanded): the empty one never freed the throw's string temporary when the unwind funclet ran it (the original's funclets
+    // jump to the std::string destructor 0x430720). Bytes of every function in the file unchanged; ehcheck --nonmatching: the
+    // state-12 funclet finding is gone. Old line:
+#if 0
     ~CStr() {}
+#endif
+    ~CStr() { TidyIn(true); }
+    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
+    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
+    {
+        if (!built || ptr == 0)
+            ;
+        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
+            alloc.deallocate(ptr - 1, res + 2);
+        else
+            --Refcnt(ptr);
+        ptr = 0, len = 0, res = 0;
+    }
 };
 #pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
 #pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
@@ -228,6 +264,7 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // 2026-12-14 (iteration 146, rung 3b, ~33 compiles): fmt10 declares rowBytes before h (natural): 2284/1243 -> 2282/1241 built/differing, insdiff --norm 340 -> 335. Not kept (steering or worse bytes): separate `row` pointer for the fmt10 loop (`unsigned char* row = d`) fixes the src/zero ebx/ebp swap and gives 310 insns but spills n in the fmt1/2 loops and the size jumps to 2359/1694; h declared after SetFormat gives 318 insns but 2277/1254. No effect: step-advance of d, x<w local, x%8, x/8, index-based s[x]+row advance, for-up y loop, unsigned rowBytes, total local, RMW spellings, SetFormat/n order in fmt0/1/2/3. Left: src/zero swap and n spill (src kept in memory by the original), fmt10 split RMW.
 // 2026-12-14 (iteration 153, rung 3b, ~35 compiles): no gain, still 2282/1241 built/differing, insdiff --norm 335. Worse or equal: fmt10 `s = src` copied before ALLOC (insdiff 284 but 2355 bytes, branch layout moves), `row = img->pixels` pointer for the bit loop (305 insns, 2357 bytes), `d = img->pixels` reload (2287/1254), `v = *s; s++` / `*s` with step-advance / bit local before the load (2287/1254 or worse), `(int)v < 0`, y loop from h or `y-- > 0`, rowBytes before h, pixels/palette zero stores swapped (1243), step-advance or while forms for all four n loops (1267-1595). Left: src/zero ebx/ebp swap, d in edx (original) vs ebp, fmt10 split RMW.
 // 2026-12-14 (iteration 162, rung 3b, ~22 compiles): FUN_004ab910's levers do not transfer; no gain, still 2282/1241, insdiff --norm 331. Indexed `src[x]` reads with an `x < n` loop in fmt1 (2287/1261, 409 lines), fmt2 (2287/1261, 345), fmt6 (2287/1258, 345), fmt0 (unchanged); fmt3 `sb[0..2]` + `sb += 4` (original walks inc/inc/add 2, so it loses the loop shape). fmt10: `d[x>>3] = d[x>>3] | bit` in four spellings gives the split load/or/store and 2287 bytes (gap 20 -> 15) but 1254 differing/343 lines; with h dropped 2282/1261/326; `row = img->pixels` for the bit loop moves the inline-budget boundary (+312/-293 bytes, 2352). Left: src/zero ebx/ebp swap (zero ranks below src; original shows no natural extra zero use), fmt10 reload of img->height/pixels after the memset.
+// 2026-12-17 (iteration 260, ~12 compiles): still 2282/1241, insdiff --norm 331. EH map (ehmap 0x4ab010): 7 throw sites, each a string temp (even state, ebp-0x54 / -0x64 for the fmt0 site) and the logic_error (odd state); the brief's state-sequence difference (orig 1,0,3,2,5,7,6,... ours 1,3,2,5,4,...) is the zero register, not the unwind order (same unwind map): the original stores the first site's state 0 from ebx (dword) and bl (byte reset); ours has zero in ebp (no byte form: immediate 0), and at the fmt3/fmt6/fmt0 sites ours loads the state constant into the then-free ebx (`mov ebx,4; mov [esp+0x7c],ebx`, also 8 and 12), which a state-store parse does not see. Kept: AStr/CStr destructors are std::string's (BEHAVIOUR FIX, see the structs; the out-of-line copy is byte-identical to 0x430720; ehcheck --nonmatching state-12 funclet finding gone; bytes unchanged). Measured: destructors declared out of line and aliased to the basic_string dtor (as VidString) 2287/1254 and the exception objects' slots move (states 9/11 vs 13 swapped): an empty inline dtor counts in the inline budget; AStr ctor as xstring's `_Tidy(), assign(s)` with an inline _Tidy body: not expanded (out-of-line call with `push 0`): src/zero swap FIXED (ebp = src, ebx = zero) but 2289/1597 (a real call the original does not have); the same with __forceinline _Tidy 2287/1254, swap back; `ptr = 0, len = 0, res = 0` comma form, assign through char_traits::length or a nested AssignS, char_traits::copy in CStr: identical; fmt10 `row = img->pixels` after the memset (the original reloads pixels and height there) 2355/1688 (inline-budget boundary moves, as iterations 153/162). Lead: the src/zero ranking reacts to one extra real zero use before the first throw site's string ctor; the original's must come from an inline expansion that emits no code.
 void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
