@@ -1322,7 +1322,8 @@ void Car::EndFrame()
         wheel[i].UpdateSpinMatrix(dtSec);
     if (!tracks) {
         if (camera)
-            camera->FUN_00456b10(dtSec);
+            // 2026-12-18 (iteration 270): was camera->FUN_00456b10(dtSec) (previous text: commit d47d37b).
+            camera->UpdatePose(dtSec);
         spray.Update(dtSec);
         smokeB.Update(dtSec);
         dust.Update(dtSec);

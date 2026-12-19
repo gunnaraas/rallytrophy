@@ -1504,6 +1504,14 @@ extern G8_Opponent DAT_004f7c30[];
 // but ebp becomes a pooled constant 1 (the 1.00 build's one = ebx role) instead of rally. So the whole frame difference is downstream of
 // limit holding a register: the original ranks rally above both limit and the constant 1 in the state loop. Copy-propagated references
 // do not count, so the missing rally weight must be a reference that survives into the code.
+// 2026-12-18 (iteration 270, ~8 compiles, 1848 / 1091 unchanged): read the original's state loop and count block for a rally use ours lacks.
+// There is none in the final code: rally is ebp from `mov ebp,1` (whose value also feeds the stage / carValue init stores and rally's own home
+// store [esp+0x10]), defined in case 1 (`mov ebp,[esp+0x78]`) and case 4 (`lea ebp,[eax+1]`), spilled at the loop exit and read once by the
+// count block (`sub edx,ebp`); every other state-loop instruction matches ours. The rest of the function (player setup, rally loop) is the same
+// code with ebp / ebx and the rally-loop IV slots renamed, so the whole difference is the state-loop allocation. Probes: without the 1.01
+// `DAT_00508f60 = 0;` store the allocation is unchanged (zero ebp, limit ebx; 1840 / 1332), so the 1.01 store is not what ranks limit over rally.
+// No effect: case 1 stage stored before rally (loads unk2c first as the original: 1093, registers unchanged); `count -= rally - 1;` and
+// `count = count - rally + 1;` (identical). Worse: `return -1;` for the state-99 exit (1828 / 1348).
 int Game::RunArcade()
 {
     DAT_00508f60 = 0;

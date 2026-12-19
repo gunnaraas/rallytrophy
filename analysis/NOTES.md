@@ -7994,3 +7994,77 @@ sibling's spelling). No function moved; every try is a dated line at the functio
   the body was restored and the result recorded at the function. The register-ranking finding stands (cursors get registers in the
   order of their first increment in the loop): a natural form with the inits inside the guard is the lead. RunArcade lead: rally
   needs one more surviving reference to outrank limit and the pooled constant 1.
+
+## Iteration 270 (ViewManager 0x456b10, RunArcade) (2026-12-18)
+
+- **ViewManager::FUN_00456b10 is ViewManager::UpdatePose (0x456b10).** Evidence: it is the camera's per-frame pose update — it saves the
+  previous pose (previousPosition, previous, hasPrevious) and then writes the new one (position, the local rows, fov, nearPlane) from the stage
+  camera zone or from the preset of `view` (0-5 chase with the ray-cast clearance, 6 rigid look-at, 7 / 8 mounted); Car::EndFrame 0x45b390 calls
+  it once per frame with the frame time, PlaceCamera 0x4566e0 with 0 after resetting the smoothing. Renamed at the declaration
+  (include/unk_481390.h, old line in a dated `#if 0`), the definition and both calls (src/unk_4563e0.cpp PlaceCamera, src/unk_45ad10.cpp
+  Car::EndFrame; dated pointer lines naming d47d37b); the comments that use the old name keep it with a dated note (include/view_object.h,
+  include/unk_481390.h).
+- **ViewManager is the real class** (ctor 0x456490, vtable 0x4e1b74, `class ViewManager : public Camera`, retired views since iteration 236).
+  The views left in this function were the Car ones: **G2_Car / G2_Body / STEP_CAR retired** (dated `#if 0`): the body reads the real Car
+  (target, body, vec20b8; `car->SetCockpitView` without the `((Car*)car)` cast of the view) and CarBody (SceneNode position / local.m, and
+  boundsA: unka4 / unka8 = a.y / a.z, unkb0 / unkb4 = b.y / b.z, unkb8 = c, size = d — the fields Car::SunFactor also reads as boundsA.c / d).
+  Bytes 861 -> 863 (3491 / 3489): the only change is the chase block's `look += d * t` x term, whose commutative operand order flips
+  (fld look.x; fadd tmp.x -> fld tmp.x; fadd look.x). Bisected: it follows the chase block's `body` type alone (G2_Body* there 861; CarBody*,
+  const CarBody*, no body local: 863) — a tie, accepted for the real types (as Resize in iteration 268).
+- **UpdatePose frame (finding, no fix).** /FAs listing plus both disassemblies: the 11 EH objects (p0, d, c, sph, lo, hi, hit, e, p, n, rows)
+  already sit at the original's slots; only the top scalar slots differ. The slot groups come out ordered by their total counted references
+  (original -0x10 / -0x14 / -0x18 / -0x1c / -0x20 totals 18 / 18 / 18 / 17 / 14; ours 21 / 19 / 18 / 14 / 14), so the difference is group
+  MEMBERSHIP: in the original the `this` home (9 refs) is shared by view 6's row0 and the look-at's row2 (total 17), and the x87 temps of
+  row2[2] (eye.z, then eye.z - pos.z) go to -0x14 and the dead matrix slot -0x20; ours keeps view 6's and the look-at's row0 in the matrix CSE
+  web's slot (the self-copy `mov edi,[ebp-0x20]; mov [ebp-0x20],edi`), so those x87 temps join the `this` home (21), which then sorts first
+  and pushes the three asm-operand groups down by 4. Tried (all dated at the function): look-at rows renamed (6 name sets: not name-keyed),
+  view 6 row declaration orders, rows at function scope / at block tops, a `ViewManager* v = this;` alias (copy-propagated, 1067), view 6
+  `row0 = matrix` (861 but the same self-copy: a tie flip). Lead: find what makes the original's row0 a separate home from the local.m CSE
+  temp (the copy is there in both builds; only its slot differs).
+- **Game::RunArcade 0x433bc0: 1848 / 1091 unchanged.** Read the original's state loop and count block for a rally use ours lacks: there is
+  none in the final code (rally = ebp from `mov ebp,1`, whose value also feeds the stage / carValue / rally-home init stores; defined in case 1
+  and case 4, spilled at the loop exit, read once by the count block's `sub edx,ebp`); the player setup and rally loop are the same code with
+  ebp / ebx and the rally-loop IV slots renamed. Probe: without the 1.01 `DAT_00508f60 = 0;` store the allocation is unchanged (zero ebp, limit
+  ebx), so that store is not the cause. Ranking reading from the probes of 255 / 269: ours has rally just below zero and limit above zero
+  (one dead rally read gives rally ebx, limit ebp and no zero register), the original has limit below both rally and zero, so the missing
+  weight is as much limit's (too heavy) as rally's. No effect: case 1 stage stored first, `count -= rally - 1`, `count = count - rally + 1`; worse:
+  `return -1` at the state-99 exit (1828 / 1348).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. triage.py into a scratch table: every NONMATCHING function
+  identical to analysis/nonmatching-triage.md except the 265-269 values already noted and UpdatePose 861 -> 863 (the table is not rewritten).
+  reloccheck 104 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 495 definite, no new row
+  (analysis/phantom-findings.txt regenerated whole: line shifts in include/unk_481390.h and src/unk_4303e0.cpp only). Six reactors
+  (FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles) exact and unchanged after the header steps (rename and comment
+  lines only, no symbol-count change). Changed: include/unk_481390.h, include/view_object.h, src/unk_4563e0.cpp, src/unk_45ad10.cpp,
+  src/unk_4303e0.cpp (dated lines), analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed
+  files is present. ~50 single-file compiles + 1 full run.
+
+## Iteration 270 (rain constructors) (2026-12-18)
+
+- **CarRain::CarRain 0x46d830 (src/unk_46d830.cpp): no source change, 341 differing / 1073 B (original 1048).** Goal: the
+  iteration-269 loop (u2/v2 pairs first, u2/v2 spilled) with the u2/v2 inits after the jle as in the original. Not found in ~60
+  compiles. What was learned about the register ranking of the tied cursors:
+  - In-guard inits are ranked by the first in-loop increment in every form tried: do-while, `for (j = count; j > 0; j--)`,
+    `for (i = 0; i < count; i++)` (it also leaves a second cmp/jle), steps in the for-increment clause (so that clause is not the
+    first def in the IL), a local struct holding the two cursors (VC6 enregisters struct members), DWORD* cursors, cursors derived
+    from another cursor, a `float*&` helper, a forceinline helper taking u2/v2 as parameters, EffectVertex* qa/qb cursors (VC6
+    rebases them to +0x24/+0x28 IVs), the indexed `v[k].field` form (strength reduction makes the per-field IVs and ranks them by
+    first use; `normal.x/y/z` gives one IV per component, `normal = Vec3(0, 0, 0)` gives one), and mixed indexed/cursor forms.
+  - A redundant nested `if (count > 0)` or a label between the u2/v2 inits and the rest is folded away before the ranking (no
+    effect). Using u2/v2 after the loop has no effect (the end of the live range does not count). Hoisting one cursor (pU2 only)
+    spills that cursor and the last in-guard one (v): the earlier-block effect is per cursor.
+  - So with the inits after the jle, a source with the pairs first spills u/v; a source that spills u2/v2 has its first C/N/U/V
+    step before any u2/v2 step and the scheduler does not lift pairs 1-2 above vertex 0. Closest in-guard schedules: SnowFall
+    per-store steps (1064 B / 333 differing, but raw insdiff 86 -/+ lines vs 72; pairs 0-1 move up after vertex 0) and the current
+    form (62 loop -/+ lines). The hoisted form stays rejected; the original's allocation with the inits after the jle needs a
+    mechanism not found here (open lead: something that lowers u2/v2's rank without an earlier def, e.g. a TU-level tie like the
+    symbol-count residue of iteration 199, or a different first-increment structure the scheduler then rearranges).
+- **WindowRain::WindowRain 0x4766d0 (src/unk_4766d0.cpp): no source change, 338 differing / 934 B (original 924).** The ranking
+  lever does not apply: all six cursors already have the original's registers (esi/edi free here). Uniform per-vertex orders
+  and vertex-2 orders that end the ebp zero at vertex 2's normal (as the original) gave 911-922 B / 334-363 differing; none at the
+  original size and better.
+- Compiles: ~80 single-file + 1 full run.
+- Merge review (iteration 270): both accepted. 0x456b10 is ViewManager::UpdatePose(float dt) (camera per-frame pose; called by
+  Car::EndFrame and PlaceCamera) and reads the real Car / CarBody (G2_Car / G2_Body / STEP_CAR retired); 861 -> 863 from one
+  operand-order tie in the chase block, accepted for the real types (as Resize in 268); pointer line for the retyped body added at
+  merge. RunArcade and the two rain constructors unchanged (records at the functions). The rain cursor lever has no in-guard form;
+  both rain constructors and RunArcade look like TU-level or allocator ties now — park them unless a new lever appears.

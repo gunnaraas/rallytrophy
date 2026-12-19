@@ -1698,7 +1698,11 @@ public:
     // The other M1 members (src/unk_4563e0.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
+    // 2026-12-18 (iteration 270): FUN_00456b10 is UpdatePose (evidence at the definition, src/unk_4563e0.cpp). Old line:
+#if 0
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
+#endif
+    void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)
     void FUN_004578c0(float* eye, float* look); // 0x4578c0: preset offsets for the current view
     Car* target;                       // 0x1cc: the followed Car
     Stage* stage;                      // 0x1d0
@@ -1726,6 +1730,7 @@ public:
     Camera* prevZone;                  // 0x1ec: candidate zone
     // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
     // reverse of the names below; the names are kept because the other functions only copy the pair around.
+    // (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose.)
     Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)
     Vec3 look;                         // 0x1fc: look-at output
     Vec3 smoothEye;                    // 0x208: eye relative to the car, smoothed

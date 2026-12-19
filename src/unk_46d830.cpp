@@ -104,6 +104,21 @@ static __forceinline void ResetPart(SceneTransform& t, Vec3& p)
 // 2026-12-18 (iteration 269, merge review): the form above (pU2 / pV2 set up before `if (count > 0)`, three u2/v2 pairs first,
 // fourth pair's steps last) measured 274 differing / 1053 B / raw insdiff 103 lines but was NOT kept: the original's u2/v2 init
 // instructions follow the jle, so the hoist is steering in a NONMATCHING function. Code restored to commit 403cd46 (341 / 1073 B).
+// 2026-12-18 (iteration 270, ~60 compiles, no source change): looked for a form with the u2/v2 inits inside the guard (after the
+// jle, as the original) that still spills u2/v2 with the pairs first in the loop. Every in-guard form ranks the cursors by first
+// in-loop increment (pairs first -> u/v spill, 355-365 differing, loop insdiff 122-136 -/+ lines vs 62 now). Tried: do-while,
+// `for (int j = count; j > 0; j--)`, `for (i = 0; i < count; i++)` (adds a second cmp/jle), steps in the for-increment clause
+// (both orders; no ranking effect, so the clause is not the IL-first def), a redundant nested `if (count > 0)` and a label
+// between the u2/v2 inits and the rest (both folded away early, no effect), u2/v2 in a local struct (enregistered, identical),
+// DWORD* u2/v2, pV2 = pU2 + 1 / pU2 = pU + 2 derived inits (770 differing), `&mesh->vertices[0].u2` re-read, u2/v2 used after
+// the loop (no effect: the ranking is not the end of the live range), a ZeroUV2(float*&, float*&) helper, a forceinline
+// FillRainVerts with u2/v2 as parameters (inside the guard: same as in-guard; guard inside the helper: the hoisted form again,
+// leas before the jle), EffectVertex* qa/qb u2/v2 cursors (rebased to +0x24/+0x28 IVs, rank as cursors), the indexed
+// `v[k].field` form (one IV per normal component; with `normal = Vec3(0, 0, 0)` six IVs, ranked by first use: CNUVP keeps the
+// original allocation but loop 90, PCNUV spills u/v), indexed C/N/U/V + u2/v2 cursors and the reverse (both: u/v spill).
+// In-guard forms with the original's allocation: per-vertex P-first (66), split step groups (62, = now), SnowFall per-store
+// steps (sf: 1064 B / 333 differing but raw insdiff 86 -/+ vs 72; pairs 0-1 do move up, after vertex 0), grouped-pair
+// SnowFall (68-94). Hoisting only pU2 spills u2 and v (x1): the earlier-block effect is per cursor. Left as before (341 / 1073 B).
 CarRain::CarRain(int count)
 {
 #if 0 // 2026-12-17 (iteration 258): the identity / zero stores are ResetPart (SceneTransform::SetIdentity) below. Old text:
