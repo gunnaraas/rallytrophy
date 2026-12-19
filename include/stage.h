@@ -279,7 +279,8 @@ public:
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
-    void FUN_00417540(class Player* player, int time, int dt); // 0x417540
+    // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
+    void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void StepElements(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
@@ -423,17 +424,28 @@ public:
     StStart starts[7];                      // 0x1310
     int loadingLabel;                            // 0x1364: loading label
     AiPath* aiPath;                           // 0x1368
+#if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540, Load, Reset, NearSphere, CollectVisible). Old lines:
     int unk136c;                            // 0x136c
     int unk1370;                            // 0x1370
     int unk1374;                            // 0x1374
+#endif
+    int animalRecord;                       // 0x136c: index of the path record (recs13a8) the animal walks, -1 = none
+    int animalTime;                         // 0x1370: ms since the walk started
+    int animalActive;                       // 0x1374: drawn (CollectVisible) and walking
 #if 0
     StVec3 vec1378;                         // 0x1378
 #endif
     ScenePoint vec1378;                     // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
+#if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540). Old lines:
     StVec3 vec1384;                         // 0x1384
     StVec3 vec1390;                         // 0x1390
     int unk139c;                            // 0x139c
     int unk13a0;                            // 0x13a0
+#endif
+    StVec3 animalSide;                      // 0x1384: up x animalDir (the model's first row)
+    StVec3 animalDir;                       // 0x1390: unit direction of the walked record
+    float animalDistance;                   // 0x139c: distance walked along the record
+    float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
 #if 0
     SOwnedSet* owned13a4;                   // 0x13a4
 #endif

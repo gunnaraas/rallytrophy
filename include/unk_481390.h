@@ -85,8 +85,10 @@ public:
     // Defined in the other parts of the AI driver module.
     float UpdatePathTarget();
     void FUN_0049d060();
-    float FUN_0049d970();
-    float FUN_0049e3d0();
+    // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget and FUN_0049e3d0 UpdatePredictedTarget (previous lines
+    // `float FUN_0049d970();` / `float FUN_0049e3d0();`: commit da8e196). Evidence at the definitions (src/unk_49b8e0.cpp).
+    float UpdateLookAheadTarget();     // 0x49d970: steering target a speed-dependent distance (5..36) along the racing line; sets steerOffset
+    float UpdatePredictedTarget();     // 0x49e3d0: racing-line target at the car's position 1.43 s ahead (speed capped at 15); sets unkd4 / unk24 for FUN_0049d060
     void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
     void ScanObstacles();
@@ -151,7 +153,9 @@ public:
     int unk170;                        // 0x170
     int unk174;                        // 0x174
     int unk178;                        // 0x178
-    int unk17c;                        // 0x17c
+    // 2026-12-18 (iteration 271): unk17c is the look-ahead segment (UpdateLookAheadTarget stores it, FUN_0049d060 brakes on its curve value); previous line
+    // `int unk17c;                        // 0x17c`: commit da8e196.
+    class AiSegment* lookAheadSegment; // 0x17c: the segment the steering look-ahead ends on (UpdateLookAheadTarget)
     void* curSegment;                  // 0x180: current AiSegment
     float tuning[6];                   // 0x184: BrakingEnd, BrakingHardness, BrakingStart, OversteeringStrength, SlowDownHardness, SlowDownStart
     float skill[3];                    // 0x19c: set by SetSkill
@@ -483,7 +487,8 @@ public:
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
-    void FUN_00417540(class Player* player, int time, int dt); // 0x417540
+    // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
+    void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void StepElements(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms

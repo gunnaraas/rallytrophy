@@ -8068,3 +8068,108 @@ sibling's spelling). No function moved; every try is a dated line at the functio
   operand-order tie in the chase block, accepted for the real types (as Resize in 268); pointer line for the retyped body added at
   merge. RunArcade and the two rain constructors unchanged (records at the functions). The rain cursor lever has no in-guard form;
   both rain constructors and RunArcade look like TU-level or allocator ties now — park them unless a new lever appears.
+
+## Iteration 271 (AIDriver 0x49d970 / 0x49e3d0, Stage 0x417540) (2026-12-18)
+
+- **Names (evidence at each definition).**
+  - **AIDriver::FUN_0049d970 is UpdateLookAheadTarget.** ComputeSteer 0x49c100 calls it between UpdatePathTarget and ProportionalSteer
+    0x49d950 (which steers by unk110 - steerOffset); it walks the path pieces from the current one (phase unkc0) until their summed length
+    reaches look = forward speed * 1.43 + 1 (5 at least, 36 at most while unk170), keeps that segment, evaluates the racing line there
+    (unk140) and 1.25 further (unk14c), offsets the target by the path width (unk48) and sets steerOffset (heading . unit perpendicular of
+    target - car). The segment it keeps is **AIDriver::lookAheadSegment** (was `int unk17c`, now `AiSegment*`): FUN_0049d060 brakes when
+    its curve value (unk14) exceeds 70; Reset / Init clear it. `(int)seg` / `(AiSegment*)unk17c` casts gone, bytes identical (d060 exact).
+  - **AIDriver::FUN_0049e3d0 is UpdatePredictedTarget.** AIDriver::Update calls it right before FUN_0049d060, which reads the unkd4
+    (= unk140 - car position) and unk24 it sets; it predicts the car 1.43 s ahead (horizontal speed capped at 15), advances the segment
+    while the next one is closer (FUN_0049d720) and evaluates the line there (unk2c = position along the segment).
+  - **Stage::FUN_00417540 is Stage::UpdateAnimal** (only callers ReplayRace::Update 0x48f363 and GhostRace::Update 0x48f7e3, exe scan).
+    Stage::Load loads models/animal_run.bmf (owned13a4, the MeshSet animated by Interp) and the data/stage<N>.apf path records it walks;
+    the five floats at Stage + 0x234..0x248 are the stage ini's AnimalSpeed (two), AnimalAnimationSpeed, AnimalActivateDistance,
+    AnimalScareDistance, AnimalPropability (StageConfigLoader::LoadConfig 0x411600, include/unk_411600.h); 0x13ec.. is the replay log of the
+    spawns (mode 1 records (record, time), mode 2 replays; SetReplayMode / Save / LoadSaveBlock).
+  - Declarations: include/unk_481390.h (AIDriver and the partial Stage), include/stage.h; callers src/unk_49b8e0.cpp (Update, ComputeSteer),
+    src/unk_48f130.cpp, src/unk_48f670.cpp; old lines as dated pointer lines naming da8e196.
+- **Views retired / typed.**
+  - PathSpline (a view of the Vec3Slot unk134, `Eval` = Vec3Slot::Spline 0x4a7f30; a definite phantom row) is retired: UpdateLookAheadTarget
+    uses `Vec3Slot* spline = &unk134` and Spline (identical bytes; through `unk134.` directly 2632 B / 1321: the original keeps &unk134 in
+    ebp for the stores and the calls). Old struct and lines in dated `#if 0` blocks.
+  - No-op casts dropped (same bytes): 22 lines of `((Vec3*)cur->a)->x` / `((Vec3*)cur->b)->x` / `((Vec3*)&next->control[0])->x` in
+    UpdatePredictedTarget, 8 `*(float*)&` reads of float members in UpdateLookAheadTarget.
+  - Stage's animal words named in include/stage.h: unk136c / unk1370 / unk1374 / vec1384 / vec1390 / unk139c / unk13a0 are animalRecord /
+    animalTime / animalActive / animalSide / animalDir / animalDistance / animalPhase (the last two `float`, as UpdateAnimal uses them;
+    Stage::Reset's zero store identical). Users: Stage::Reset / NearSphere (src/unk_416f30.cpp), Stage::CollectVisible (src/unk_411170.cpp).
+  - UpdateAnimal reads its scalar words through those real Stage members (and owned13a4, replayMode, saveHead, saveHead2); the AnimStageView
+    stays only for the members whose Stage types differ (pos ScenePoint vs AVec ops, side / dir StVec3, records vector<StageProp> vs V24, the
+    trace TriCollector parts, saveBlock int[0x80] vs the (record, time) pairs) and the ini floats inside StageScene's pad; its members are
+    named after the ini keys / replay log. Bytes identical (2332 / 1480).
+- **Structure.**
+  - UpdateLookAheadTarget 1318 -> 1312 (2616 B of 2631; raw insdiff 348 -> 340 -/+ lines): vel2's length written out as
+    `sqrt(x*x + y*y + z*z)` gives the original's z, y, x loads exactly; the inline Vec3::Length() of the same sum gives x, z, y (the inlined
+    member reorders). The other five term orders 1316-1318, SquaredLength 1318. Lead (general): an inline member length and the same sum
+    written out schedule differently — check the other Vec3::Length() sites whose original load order is z, y, x.
+  - Finding: UpdateLookAheadTarget's frame differs only by dir2's place (original: before pts; ours: after acc, so pts / w / acc sit 12 bytes
+    lower). dir2 and dir gain weight in the original from the unfolded y*y reads of sl / len2, so the long-known y*y fold is the one cause of
+    both the 15-byte size gap and the frame shift. In the original the last dir.y zero store and the sl read are separated by the
+    At(index + 2) call, which would force a reload if dir were address-taken; no source form found.
+  - UpdatePredictedTarget 1526 unchanged: speed-cap statement orders (x,z,y / z,x,y / y,x,z, `speed = cap / speed`): 1526-1529 (the p.y * k
+    fold precedes allocation, k is still consumed by the z multiply).
+  - Symbol-count probes (1-16 typedefs before 0x49e3d0, 1-7 and 9 before 0x49d970 and 0x417540): identical results every time — the
+    register rotations in these three functions are not the mod-64 tie.
+- Reactors: the header steps are renames, one member retype (int unk17c -> AiSegment*) and two (int -> float); measured after each step:
+  FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles exact and unchanged; every other function of the Stage TUs
+  checked (unk_40c790.cpp, unk_416e70.cpp) identical to the triage table.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. triage.py into a scratch table: every NONMATCHING
+  function identical to analysis/nonmatching-triage.md except the 265-270 values already noted and UpdateLookAheadTarget 1318 -> 1312 (the
+  table is not rewritten). reloccheck 104 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 495 -> 494
+  definite, no new row (the PathSpline::Eval row is gone; analysis/phantom-findings.txt regenerated whole). Changed: include/unk_481390.h,
+  include/stage.h, src/unk_49b8e0.cpp, src/unk_416f30.cpp, src/unk_48f130.cpp, src/unk_48f670.cpp, src/unk_411170.cpp,
+  analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed files is present. ~95 single-file
+  compiles (most through try_variants) + 1 full run.
+- Leads: Stage's remaining animal view (AnimStageView) needs Stage members with the view's types: the ini floats as StageScene members at
+  scene + 0x94 (count the data-member weight against the reactors first), side / dir / pos as Vec3-class members (iteration 231 measured
+  AVec -> Vec3 at +5 bytes), the records as vector<StageProp> (a V24 -> std::vector swap was byte-identical in 2026-12-06), the trace as a
+  TriCollector at 0x13b8 (Stage::Reset / Stage / ~Stage exact: check them), and saveBlock as 64 (record, time) pairs (LoadSaveBlock copies
+  0x80 ints). AiSegment::unk14 is a float (|unk14| > 70 test in FUN_0049d060) also copied to AIDriver::unkec.
+
+## Iteration 271 (ParallelShadow) (2026-12-18)
+
+Targets in src/unk_46fdf0.cpp: Prepare 0x470940, ProjectMeshes 0x471ab0, RasteriseObject 0x4721b0. No byte gain; every try is a dated
+line at its function. ~60 single-file compiles + 1 full run.
+- **Prepare 0x470940: 404 unchanged (3336 / 3336, raw insdiff 76).**
+  - Removed the leading empty `__asm { }` (byte-identical; pointer line naming da8e196 at the function).
+  - **Typing lead (header, not this agent's file):** the fourth parameter is the lead caster, not a camera. Car::UpdateShadowTarget
+    (src/unk_469630.cpp) passes `target` = v->body or v->caster, and Prepare hands it on to RenderToTexture / RasteriseSoftware, whose
+    parameter is `ModelObject* lead` (today through a `(ModelObject*)camera` cast between unrelated types). Prototype (scratch edit of
+    include/unk_46fdf0.h, restored): declare `void Prepare(RenderDevice*, void*, DrawContext*, ModelObject* lead, int)`, read the three
+    world rows through a file-local `inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }`
+    (the shape of Camera::Right / Up / Forward), `DAT_005095c0 = lead->world;`, `X87Xform(..., lead->world.m)`,
+    `DAT_00509600.Multiply(&lead->world, ...)`, `RenderToTexture(lead)` / `RasteriseSoftware(lead)`: byte-identical (404 / raw 76).
+    The include/unk_469630.h views (`void* caster`) can then name ModelObject too.
+  - push edi / pop esi: the esi / edi usage is line-for-line the original's; only the save nesting differs (original: edi outer,
+    pushed in the entry block before the ready `je`, esi inner, popped right after the roots loop; ours: esi outer, both pushed after
+    the `je`, both popped at the end). That one-byte shift over ~170 bytes is most of the 404. Not moved by `if (!ready) return;`,
+    whole-Vec3 `c = camera->position;` in the six arms (406), or one function-scope loop counter for the three loops (identical).
+- **ProjectMeshes 0x471ab0: 1792 / 1059 unchanged (raw 314, norm 222).** Slot map of the original read from the listing (at the
+  function). Two structural findings, each reproducing an original instruction shape, not kept because the bytes rise:
+  - `unsigned count = node->chunks.size();` (VC6's `_First == 0 ? 0 : _Last - _First`, the spelling RasteriseObject already uses)
+    gives the original's jne/jmp arm order, the begin reload after the count test and the begin home reloaded at the loop head.
+  - With it, `TriangleRecord* f = table->records[i];` right after the kind1c test, `f++` in the face loop and `cp` derived per face
+    (`&f->circle.center_radius[2]`) give the original's records[i] slot store, the cp induction pointer set after the nf guard and
+    nz / ny read through it with nx through the f slot: 1785 / 1106 / raw 314 / norm 204. Left on that form: the register roles
+    (ours i esi, nf ebp, cp esi; original i ebp, nf esi, cp ebp: every cp access differs in its modrm byte), the IV anchor (ours
+    +0x10 = &f->circle, original +0x18), the zero register (ebp) and the EmitVertex internals. Lead: what anchors the IV at +0x18 and
+    gives cp ebp. `v0 = verts + idx[0]` on it reaches the original size (1788 / 1061) by dropping the original's WORD conversion, a
+    coincidence.
+  - The original stores the three indices as `*g_shadowIndexOut++ = n` (three `add eax,2`); that form costs bytes on both bases
+    (1796 / 1087; 1807 / 1132).
+- **RasteriseObject 0x4721b0: 29 unchanged.** `Vec3 e1; e1 = *v1;` (one more e1 reference): slots unchanged, 48.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite; phantoms 495 definite. Changed: src/unk_46fdf0.cpp (the `__asm { }` removal with its pointer line, dated attempt
+  lines at the three functions), this section. Every `//` line of the main repo's version of the file is present; include/ unchanged.
+- Merge review (iteration 271): both accepted. Named with evidence: AIDriver::UpdateLookAheadTarget (0x49d970, 1318 -> 1312),
+  AIDriver::UpdatePredictedTarget (0x49e3d0), Stage::UpdateAnimal (0x417540; Stage's animal members and the ini AnimalSpeed /
+  AnimationSpeed / ActivateDistance / ScareDistance / Propability fields named); PathSpline view retired (phantoms 495 -> 494); 30
+  no-op casts removed. The two raw-offset record reads in UpdateAnimal (`records.first + 0x20 + off`) predate this round (lead: a
+  typed record). ParallelShadow unchanged; empty leading `__asm { }` in Prepare dropped (identical bytes). LEADS (header): Prepare's 4th
+  parameter is the lead caster `ModelObject* lead`, not a camera (include/unk_46fdf0.h; measured identical, removes the
+  (ModelObject*)camera cast); retire the rest of AnimStageView; UpdateLookAheadTarget's remaining gap is the unfolded y*y terms of the
+  zeroed y components (dir2's slot weight).

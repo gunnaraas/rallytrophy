@@ -140,15 +140,31 @@ struct V24 {
 union AnimWord { int i; float f; };       // zeroed as int, accumulated as float
 #endif
 struct AnimHist { unsigned int idx; int time; };
+// 2026-12-18 (iteration 271): UpdateAnimal reads record / elapsed / active / distance / phase / animal / replayMode / logCount / logCursor
+// through the real Stage members (include/stage.h: animalRecord ... saveHead2); they stay here only as the view's layout.
 struct AnimStageView {
     BYTE pad0[0x234];
+#if 0 // 2026-12-18 (iteration 271): named after the stage ini keys StageConfigLoader::LoadConfig 0x411600 stores there (include/unk_411600.h). Old line:
     float speedA, speedB, phaseScale, radius, fade, limScale;   // 0x234..0x248
+#endif
+    float speed[2];                       // 0x234: AnimalSpeed (speed[0] walking, speed[1] inside the scare distance)
+    float animationSpeed;                 // 0x23c: AnimalAnimationSpeed (animation phase per unit walked, over speed[0])
+    float activateDistance;               // 0x240: AnimalActivateDistance (spawns on a record within this distance of the player ...)
+    float scareDistance;                  // 0x244: AnimalScareDistance (... and outside activateDistance - scareDistance)
+    float probability;                    // 0x248: AnimalPropability (sic; chance per spawn, 1023 = always)
     BYTE pad1[0x136c - 0x24c];
+#if 0 // 2026-12-18 (iteration 271): renamed (cur / ms; the uses in Stage::UpdateAnimal follow). Old lines:
     int cur;                              // 0x136c: current record index or -1
     int ms;                               // 0x1370
+#endif
+    int record;                           // 0x136c: index of the path record being walked, or -1
+    int elapsed;                          // 0x1370: ms since the walk started
     int active;                           // 0x1374
     AVec pos;                             // 0x1378
+#if 0 // 2026-12-18 (iteration 271): renamed. Old line:
     AVec vec1384;                         // 0x1384
+#endif
+    AVec side;                            // 0x1384: up x dir (the model's first row)
 #if 0 // 2026-12-15 (iteration 243): an AnimVec (its operator= from a record point); bytes unchanged. Old line:
     AVec dir;                             // 0x1390
 #endif
@@ -156,17 +172,28 @@ struct AnimStageView {
 #if 0 // 2026-12-15 (iteration 244): plain floats (the zero stores are 0.0f; same bytes). Old line:
     AnimWord w139c, w13a0;                // 0x139c, 0x13a0
 #endif
+#if 0 // 2026-12-18 (iteration 271): renamed. Old line:
     float w139c, w13a0;                   // 0x139c: distance walked along the record, 0x13a0: animation phase (0..1)
+#endif
+    float distance, phase;                // 0x139c: distance walked along the record, 0x13a0: animation phase (0..1)
 #if 0
     AnimalPart* animal;                   // 0x13a4
 #endif
     MeshSet* animal;                      // 0x13a4 (2026-12-15, iteration 228: was AnimalPart*, a phantom class for MeshSet::Interp)
+#if 0 // 2026-12-18 (iteration 271): renamed (the replay log of the spawns: Stage::SetReplayMode / Save / LoadSaveBlock, src/unk_416e70.cpp). Old lines:
     V24 recs;                             // 0x13a8: path records
     AnimTrace trace;                      // 0x13b8
     int mode;                             // 0x13ec
     int histCount;                        // 0x13f0
     int histCursor;                       // 0x13f4
     AnimHist hist[64];                    // 0x13f8
+#endif
+    V24 records;                          // 0x13a8: path records (Stage::recs13a8, StageProp)
+    AnimTrace trace;                      // 0x13b8
+    int replayMode;                       // 0x13ec: Stage::replayMode (1 = record the spawns, 2 = replay them)
+    int logCount;                         // 0x13f0: Stage::saveHead (spawns logged; saved)
+    int logCursor;                        // 0x13f4: Stage::saveHead2 (next spawn to replay)
+    AnimHist log[64];                     // 0x13f8: Stage::saveBlock (record index, race time; saved)
 };
 #define SV ((AnimStageView*)this)
 #define DIR (SV->dir)
@@ -174,7 +201,8 @@ struct AnimStageView {
 #if 0 // 2026-12-15 (iteration 244): typed index (same bytes). Old line:
 #define REC(i) ((float*)((int)SV->recs.first + (i) * 0x24))
 #endif
-#define REC(i) (SV->recs.first[i].f)
+// 2026-12-18 (iteration 271): recs is records (previous line `#define REC(i) (SV->recs.first[i].f)`: commit da8e196).
+#define REC(i) (SV->records.first[i].f)
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -304,12 +332,13 @@ void Stage::Reset()
     // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
     ScenePoint& c = vec1378;
     c.y = 0;
-    unk136c = -1;
-    unk1370 = 0;
-    unk1374 = 0;
+    // 2026-12-18 (iteration 271): Stage's animal members named (previous lines `unk136c = -1;` / `unk1370 = 0;` / `unk1374 = 0;` / `unk139c = 0;`: commit da8e196).
+    animalRecord = -1;
+    animalTime = 0;
+    animalActive = 0;
     c.z = 0;
     c.x = 0;
-    unk139c = 0;
+    animalDistance = 0;
     Reserve(ptrs13b8, 256);
     saveHead2 = 0;
     for (unsigned i = 0; i < recs13a8.size(); i++)
@@ -356,7 +385,22 @@ void Stage::Reset()
 // 2026-12-16 (iteration 248 merge): the redundant-second-sum form above was NOT merged — steering is allowed only in exact functions; it is recorded as the lead that reaches the original size (keep it in mind if the rest of the function goes exact).
 // 2026-12-17 (iteration 255, ~90 compiles): 2338 -> 2332 bytes (= original), 1547 -> 1480 differing, raw insdiff 307 -> 293 lines, 156 -> 148 insns. Kept (natural): `w13a0 -= floorf(w13a0)` (math.h's float floor, one inline level: VC6 keeps the sum on the x87 stack, `fst ph; fst w13a0; fstp qword; call floor; fsubr ph` exactly as the original; `floor(float)` is the C++ overload that calls floorf, a second inline level that spills and int-copies the sum; this replaces iteration 248's redundant-second-sum fakematch); `(frontNormal.y + backNormal.y)` (fld backNormal.y; fadd frontNormal.y as the original); the ov normalise as `*ov *= 1 / ov->Length()` (identical bytes, the original's fld z/y/x reloads are AVec::Length). No effect / worse: `floor((double)w)` and `(float)(w - floor((double)w))` (1547 / 1996), `w = w - floor(w)` (2328 B, 1997), `ph = w + e; w = ph; w = ph - floor((double)ph)` (1547); POS += as scalar statements in four spellings (2344 B, 159 insns: r reloaded) and AVec::operator+= as `x = v.x + x` (identical: VC6 normalises; after floorf the x and y adds load r first, the original POS first); ov / o2 as AnimVec* (identical or 2340 B); `up` declared after `active = 1` (155 insns), DIR through an `AnimVec& dir` reference with dir.y zeroed through SV or the reference, with and without that `up` move (2303-2312 B: the copy fuses into the subtract); `float len = ov->Length()` (identical); reorder.py over the DIR block (no reorderable change) and the tail (lo.z / hi.y swap: 147 insns but 1583 bytes, not kept). Left: pos / ms / DIR scheduling (the original loads local30 first and stores ms before pos.y, so eax is free for the `lea eax,[esi+0x1390]` before the first dir store; ours stores dir.x through [esi+0x1390]), edi = 1 CSE, register rotation (ms update ebx/edi, lo/hi int copies eax/ecx/edx shifted by one), scan-loop base+off CSE, POS += x / y operand order, ov copy via an extra edx copy and fst z instead of fstp / fld.
 // 2026-12-17 (iteration 261): PropPath (Stage::Load's path string, same TU) given <xstring>'s destructor shape through the shared XStringRep: this function unchanged (2332 B, 1480 differing, raw insdiff identical); it has no string, so the iteration-260 append lever has nothing to act on here.
-void Stage::FUN_00417540(Player* player, int time, int dt)
+// 2026-12-18 (iteration 271): named UpdateAnimal (previous line `void Stage::FUN_00417540(Player* player, int time, int dt)`: commit da8e196). Evidence:
+// Stage::Load 0x416f30 loads models/animal_run.bmf into owned13a4 (the MeshSet this function animates with Interp) and the path
+// records of data/stage<N>.apf it walks; the speeds / distances it reads are the stage ini's AnimalSpeed (0x234, two values),
+// AnimalAnimationSpeed (0x23c), AnimalActivateDistance (0x240), AnimalScareDistance (0x244) and AnimalPropability (0x248)
+// (StageConfigLoader::LoadConfig 0x411600, include/unk_411600.h); the spawn log at 0x13ec.. is the replay data (mode 1 records
+// (record, time) pairs, mode 2 plays them back; Stage::SetReplayMode / Save). Called by ReplayRace::Update and GhostRace::Update.
+// 2026-12-18 (iteration 271): the AnimStageView members are named after the stage ini keys and the replay log (see the view); every
+// `SV->` use below follows (previous names speedA / speedB / phaseScale / radius / fade / limScale / cur / ms / w139c / w13a0 / vec1384 /
+// recs / mode / histCount / histCursor / hist: commit da8e196).
+// 2026-12-18 (iteration 271): the scalar words are read through the real Stage members (same types, identical bytes): cur / ms / active /
+// w139c / w13a0 / animal / mode / histCount / histCursor are animalRecord / animalTime / animalActive / animalDistance / animalPhase /
+// owned13a4 / replayMode / saveHead / saveHead2 (include/stage.h). The view stays for the members whose Stage types differ (pos ScenePoint,
+// side / dir StVec3, records vector<StageProp>, the trace TriCollector parts, saveBlock int[0x80]) and the ini values inside StageScene.
+// 2026-12-18 (iteration 271, ~12 compiles): 2332 / 1480 unchanged (names and real members only). Probe: 1-7 and 9 typedefs before the function
+// (symbol count): identical, so the register rotations (ms update, lo/hi copies) are not a symbol-count tie.
+void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
     int car = (int)player->car;
@@ -368,20 +412,20 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
     float f4;
     float f5;
 
-    if (SV->cur == -1) {
+    if (animalRecord == -1) {
         unsigned int i = 0;
         int local30 = 0;
-        if (SV->mode == 2) {
-            if (SV->histCount <= 0) goto tail;
-            if (!(SV->histCursor < SV->histCount)) SV->histCursor = 0;
-            int k = SV->histCursor;
-            int tk = SV->hist[k].time;
+        if (replayMode == 2) {
+            if (saveHead <= 0) goto tail;
+            if (!(saveHead2 < saveHead)) saveHead2 = 0;
+            int k = saveHead2;
+            int tk = SV->log[k].time;
             if (time + dt <= tk) goto tail;
-            idx = SV->hist[k].idx;
+            idx = SV->log[k].idx;
             float* r0 = REC(idx);
             if (*(int*)&r0[8] == 0) goto tail;
             local30 = (time - tk) + dt;
-            SV->histCursor = k + 1;
+            saveHead2 = k + 1;
         } else {
 #if 0 // 2026-12-15 (iteration 244): Car::body
             CarBody* body = *(CarBody**)(car + 0x24);
@@ -389,15 +433,15 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             CarBody* body = car->body;
             AVec pp;
             pp.x = body->position.x; pp.y = body->position.y; pp.z = body->position.z;
-            float r2 = SV->radius * SV->radius;
+            float r2 = SV->activateDistance * SV->activateDistance;
             float best = r2; best *= DAT_004e1330;
-            float dd = SV->radius - SV->fade;
+            float dd = SV->activateDistance - SV->scareDistance;
             float inner = dd * dd;
             int off = 0;
-            V24& vec = SV->recs;
+            V24& vec = SV->records;
             for (; i < vec.size(); i++, off += 0x24) {
-                if (*(int*)((int)SV->recs.first + 0x20 + off) != 0) {
-                    float* p = (float*)((int)SV->recs.first + off);
+                if (*(int*)((int)SV->records.first + 0x20 + off) != 0) {
+                    float* p = (float*)((int)SV->records.first + off);
                     AVec q;
                     q.x = p[0]; q.y = p[1]; q.z = p[2];
                     float dx = q.x - pp.x;
@@ -412,13 +456,13 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
         }        if (idx != 0xffffffff) {
             r = REC(idx);
             r[8] = 0.0f;
-            if (SV->mode != 2) {
-                int lim = RoundF(SV->limScale * 1023.0f);
+            if (replayMode != 2) {
+                int lim = RoundF(SV->probability * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
             SV->pos.x = r[0];
             SV->pos.z = r[2];
-            SV->ms = local30;
+            animalTime = local30;
             SV->pos.y = r[1];
             float up[3] = { 0.0f, 1.0f, 0.0f };
 #if 0 // 2026-12-15 (iteration 244): float stores (same bytes; the int puns are gone). Old lines:
@@ -432,46 +476,46 @@ void Stage::FUN_00417540(Player* player, int time, int dt)
             SV->w13a0.i = 0;
             *(unsigned int*)&SV->cur = idx;
 #endif
-            SV->w139c = 0.0f;
-            SV->w13a0 = 0.0f;
-            SV->cur = idx;
-            SV->active = 1;
+            animalDistance = 0.0f;
+            animalPhase = 0.0f;
+            animalRecord = idx;
+            animalActive = 1;
             DIR *= DAT_004e1348 / DIR.Length();
-            X87Cross(&SV->vec1384.x, up, &SV->dir.x);
-            if (SV->mode == 1) {
-                int n = SV->histCount;
-                SV->hist[n].idx = idx;
-                SV->hist[n].time = time;
-                SV->histCount = n + 1;
+            X87Cross(&SV->side.x, up, &SV->dir.x);
+            if (replayMode == 1) {
+                int n = saveHead;
+                SV->log[n].idx = idx;
+                SV->log[n].time = time;
+                saveHead = n + 1;
             }
         }
     }
 tail:
-    int cur = SV->cur;
-    if (-1 < cur && SV->active != 0) {
+    int cur = animalRecord;
+    if (-1 < cur && animalActive != 0) {
 #if 0 // 2026-12-15 (iteration 244): Car::body
         CarBody* b2 = *(CarBody**)(car + 0x24);
 #endif
         CarBody* b2 = car->body;
         AnimVec dv(b2->position);
-        rate = SV->speedA;
+        rate = SV->speed[0];
         dv -= POS;
         f4 = dv.x * dv.x;
         f4 = dv.z * dv.z + f4;
         f4 = dv.y * dv.y + f4;
         f4 = (float)sqrt(f4);
-        if (f4 < SV->fade + SV->fade) {
-            if (f4 <= SV->fade) {
-                rate = SV->speedB;
+        if (f4 < SV->scareDistance + SV->scareDistance) {
+            if (f4 <= SV->scareDistance) {
+                rate = SV->speed[1];
             } else {
-                f4 = f4 - SV->fade;
-                f4 = f4 / SV->fade;
-                rate = (DAT_004e1348 - f4) * SV->speedB;
-                rate += f4 * SV->speedA;
+                f4 = f4 - SV->scareDistance;
+                f4 = f4 / SV->scareDistance;
+                rate = (DAT_004e1348 - f4) * SV->speed[1];
+                rate += f4 * SV->speed[0];
             }
         }
         f5 = (float)dt * DAT_004e1400;
-        SV->ms = SV->ms + dt;
+        animalTime = animalTime + dt;
         r = REC(cur);
 #if 0 // 2026-12-15 (iteration 244): float words (1548 -> 1547 differing: one POS += operand order now the original's). Old lines:
         SV->w13a0.f += (f5 * SV->phaseScale * rate) / SV->speedA;
@@ -479,16 +523,16 @@ tail:
         f5 = f5 * rate + SV->w139c.f;
         SV->w139c.f = f5;
 #endif
-        SV->w13a0 += (f5 * SV->phaseScale * rate) / SV->speedA;
+        animalPhase += (f5 * SV->animationSpeed * rate) / SV->speed[0];
 #if 0 // 2026-12-17 (iteration 255): <math.h>'s floorf (the float overload floor(float) adds a second inline level: fstp ph / int copy / fld ph, +6 bytes). Old line:
         SV->w13a0 -= (float)floor(SV->w13a0);
 #endif
-        SV->w13a0 -= floorf(SV->w13a0);
-        f5 = f5 * rate + SV->w139c;
-        SV->w139c = f5;
+        animalPhase -= floorf(animalPhase);
+        f5 = f5 * rate + animalDistance;
+        animalDistance = f5;
         if (r[6] < f5) {
-            SV->active = 0;
-            SV->cur = -1;
+            animalActive = 0;
+            animalRecord = -1;
             return;
         }
         f5 = f5 / r[6];
@@ -531,7 +575,7 @@ tail:
         // 2026-12-15 (iteration 234): AnimTrace / AnimSphere stay the stand-ins of TriCollector / S414Sphere (the sphere here has an empty dtor: EH state).
         CollectInSphere((TriCollector*)trace, (S414Sphere*)&sph);
 
-        ModelObject* obj = SV->animal->owner;   // the animal's model part
+        ModelObject* obj = owned13a4->owner;   // the animal's model part
         AnimVec a;
         AnimVec b;
         a = POS;
@@ -552,7 +596,7 @@ tail:
 #if 0 // 2026-12-15 (iteration 244): float word. Old line:
         (SV->animal)->Interp(SV->w13a0.f);
 #endif
-        (SV->animal)->Interp(SV->w13a0);
+        owned13a4->Interp(animalPhase);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
             AVec* ov = (AVec*)&obj->local.m[8];
@@ -566,7 +610,7 @@ tail:
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
             *ov *= DAT_004e1348 / ov->Length();
-            *o2 = SV->vec1384;
+            *o2 = SV->side;
             X87Cross(&obj->local.m[4], &ov->x, &o2->x);
             obj->position.x = SV->pos.x;
             obj->position.y = SV->pos.y;
@@ -580,7 +624,7 @@ tail:
         AVec* ov = (AVec*)&obj->local.m[8];
         AVec* o2 = (AVec*)&obj->local.m[0];
         *ov = DIR;
-        *o2 = SV->vec1384;
+        *o2 = SV->side;
         X87Cross(&obj->local.m[4], &ov->x, &o2->x);
         obj->position.x = SV->pos.x;
         obj->position.y = SV->pos.y;
@@ -597,7 +641,8 @@ tail:
 int Stage::NearSphere(const float* p, float r)
 {
     int hit = 0;
-    if (unk136c != -1) {
+    // 2026-12-18 (iteration 271): unk136c is animalRecord (previous condition `unk136c != -1`: commit da8e196).
+    if (animalRecord != -1) {
         ScenePoint d;
         d = *(const ScenePoint*)p;
         d -= vec1378;

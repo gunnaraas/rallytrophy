@@ -93,7 +93,8 @@ void AIDriver::Reset()
     *(int*)&unk140.x = 0;
     *(int*)&unk14c.z = 0;
     *(int*)&unk140.z = 0;
-    unk17c = 0;
+    // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
+    lookAheadSegment = 0;
     curSegment = 0;
     unk560 = 0;
     unk168 = 0;
@@ -140,7 +141,8 @@ void AIDriver::Init()
     *(int*)&unk140.x = 0;
     *(int*)&unk14c.z = 0;
     *(int*)&unk140.z = 0;
-    unk17c = 0;
+    // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
+    lookAheadSegment = 0;
     curSegment = 0;
     unk560 = 0;
     unk168 = 0;
@@ -232,7 +234,8 @@ void AIDriver::Update(float dt, int local)
         float steer = ComputeSteer();
         CheckObstacles();
         UpdateTractionLimits();
-        FUN_0049e3d0();
+        // 2026-12-18 (iteration 271): FUN_0049e3d0 is UpdatePredictedTarget (previous line `FUN_0049e3d0();`: commit da8e196).
+        UpdatePredictedTarget();
         FUN_0049d060();
         SetCarSteering(steer);
         SetCarPedals();
@@ -246,7 +249,8 @@ void AIDriver::Update(float dt, int local)
 float AIDriver::ComputeSteer()
 {
     float target = UpdatePathTarget();
-    FUN_0049d970();
+    // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget (previous line `FUN_0049d970();`: commit da8e196).
+    UpdateLookAheadTarget();
     return ProportionalSteer(target);
 }
 
@@ -542,10 +546,14 @@ float AIDriver::UpdatePathTarget()
 
 // Cubic basis powers (t, t^2, t^3) of the path spline; Eval is 0x4a7f30 (thiscall, ret 0x10) and returns the
 // spline value for four control values.
+// 2026-12-18 (iteration 271): PathSpline was a view of the Vec3Slot unk134 (Eval = Vec3Slot::Spline 0x4a7f30); UpdateLookAheadTarget
+// uses the real class, so the view is retired. Old lines:
+#if 0
 struct PathSpline {
     float t, t2, t3;
     float Eval(float a, float b, float c, float d);
 };
+#endif
 struct DriverVelocity {
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
     float x, y, z;
@@ -623,7 +631,8 @@ void AIDriver::FUN_0049d060()
     if (unk9c > 0.0f) {
         throttle = throttle / unk9c;
     }
-    AiSegment* last = (AiSegment*)unk17c;
+    // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `AiSegment* last = (AiSegment*)unk17c;`: commit da8e196).
+    AiSegment* last = lookAheadSegment;
     float curve = *(float*)&last->unk14;
     if (curve < 0.0f) {
         curve = -curve;
@@ -809,7 +818,22 @@ extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
 // 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the lateral/sideways lengths (963, 982) kept (1319 -> 1318); at 880/931 neutral; in the shared AiVec3 helpers 49e3d0 gets worse (1526 -> 2332).
-float AIDriver::FUN_0049d970()
+// 2026-12-18 (iteration 271): named UpdateLookAheadTarget (previous line `float AIDriver::FUN_0049d970()`: commit da8e196). Evidence: ComputeSteer
+// 0x49c100 calls it between UpdatePathTarget and ProportionalSteer (0x49d950), which steers by (unk110 - steerOffset); it walks the
+// path pieces from the current one (phase unkc0) until their summed length reaches look = forward speed * 1.43 + 1 (at least 5, at
+// most 36 while unk170), stores that segment (unk17c: FUN_0049d060 brakes when its curve value unk14 exceeds 70), evaluates the
+// racing line there (unk140) and 1.25 further (unk14c), offsets the target sideways by the path width (unk48) and sets steerOffset
+// to the heading's component along the unit perpendicular of (target - car). Its float result (0) is discarded.
+// 2026-12-18 (iteration 271, ~35 compiles): 2616 bytes, 1318 -> 1312 differing, raw insdiff 348 -> 340 -/+ lines. Kept: the PathSpline view
+// of unk134 retired (a typed `Vec3Slot* spline = &unk134` with Vec3Slot::Spline: identical bytes; through the member directly 2632 B / 1321, the
+// original keeps &unk134 in ebp for the stores and the calls); no-op casts dropped (`*(float*)&seg->a->offset` etc. on float members, 8 lines;
+// previous text: commit da8e196); vel2's length written out (`sqrt(x*x + y*y + z*z)` gives the original's z, y, x loads, the inline
+// Vec3::Length x, z, y; 1318 -> 1312; the other five term orders 1316-1318, SquaredLength 1318). Probe: 1-7 and 9 typedefs before the function
+// (symbol count): no change at all, so the remaining hunks are not a symbol-count tie. Finding: the frame differs only by dir2's place (the
+// original puts its 12 bytes before pts, ours after acc: pts / w / acc 12 bytes lower); dir2 (and dir) gain weight in the original from the
+// unfolded y*y reads of sl / len2, so the y*y fold is the one cause of both the size gap and the frame shift. Note: the original's last dir.y
+// zero store and the sl read are separated by the At(index + 2) call; an address-taken dir would be reloaded there (not found in source).
+float AIDriver::UpdateLookAheadTarget()
 {
     Vec3Slot sideways;
     Vec3Slot lateral;
@@ -835,7 +859,9 @@ float AIDriver::FUN_0049d970()
     fwd.y = body->local.m[9];
     Vec3 vel2 = body->vel;
     float look = 5.0f;
-    if (vel2.Length() > DAT_004e134c) {
+// 2026-12-18 (iteration 271): the length written out (the original's z, y, x load order; the inline Vec3::Length gives x, z, y): 1318 -> 1312.
+// Previous condition `vel2.Length() > DAT_004e134c` (commit da8e196).
+    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > DAT_004e134c) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
         if (look < DAT_004e1700) {
             look = 5.0f;
@@ -896,7 +922,8 @@ float AIDriver::FUN_0049d970()
         dir2.y = 0;
         acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);
     }
-    unk17c = (int)seg;
+    // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `unk17c = (int)seg;`: commit da8e196).
+    lookAheadSegment = seg;
     AiSegment* seg2 = path->At(index + 2);
     float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;
     double sl = sqrt(slq);
@@ -912,8 +939,8 @@ float AIDriver::FUN_0049d970()
         pts[2].x = seg->control[1].x; pts[2].y = seg->control[1].z;
         pts[3].x = seg->b->x; pts[3].y = seg->b->z;
         pts[4].x = next->control[0].x; pts[4].y = next->control[0].z;
-        w[0] = *(float*)&seg->a->offset; w[1] = *(float*)&seg->offsetControl0;
-        w[2] = *(float*)&seg->offsetControl1; w[3] = *(float*)&seg->b->offset;
+        w[0] = seg->a->offset; w[1] = seg->offsetControl0;
+        w[2] = seg->offsetControl1; w[3] = seg->b->offset;
         break;
     case 1:
         pts[0].x = seg->control[0].x; pts[0].y = seg->control[0].z;
@@ -921,8 +948,8 @@ float AIDriver::FUN_0049d970()
         pts[2].x = seg->b->x; pts[2].y = seg->b->z;
         pts[3].x = next->control[0].x; pts[3].y = next->control[0].z;
         pts[4].x = next->control[1].x; pts[4].y = next->control[1].z;
-        w[0] = *(float*)&seg->offsetControl0; w[1] = *(float*)&seg->offsetControl1;
-        w[2] = *(float*)&seg->b->offset; w[3] = *(float*)&next->offsetControl0;
+        w[0] = seg->offsetControl0; w[1] = seg->offsetControl1;
+        w[2] = seg->b->offset; w[3] = next->offsetControl0;
         break;
     case 2:
         pts[0].x = seg->control[1].x; pts[0].y = seg->control[1].z;
@@ -930,8 +957,8 @@ float AIDriver::FUN_0049d970()
         pts[2].x = next->control[0].x; pts[2].y = next->control[0].z;
         pts[3].x = next->control[1].x; pts[3].y = next->control[1].z;
         pts[4].x = next->b->x; pts[4].y = next->b->z;
-        w[0] = *(float*)&seg->offsetControl1; w[1] = *(float*)&seg->b->offset;
-        w[2] = *(float*)&next->offsetControl0; w[3] = *(float*)&next->offsetControl1;
+        w[0] = seg->offsetControl1; w[1] = seg->b->offset;
+        w[2] = next->offsetControl0; w[3] = next->offsetControl1;
         break;
     case 3:
         pts[0].x = seg->b->x; pts[0].y = seg->b->z;
@@ -939,14 +966,15 @@ float AIDriver::FUN_0049d970()
         pts[2].x = next->control[1].x; pts[2].y = next->control[1].z;
         pts[3].x = next->b->x; pts[3].y = next->b->z;
         pts[4].x = seg2->control[0].x; pts[4].y = seg2->control[0].z;
-        w[0] = *(float*)&seg->b->offset; w[1] = *(float*)&next->offsetControl0;
-        w[2] = *(float*)&next->offsetControl1; w[3] = *(float*)&next->b->offset;
+        w[0] = seg->b->offset; w[1] = next->offsetControl0;
+        w[2] = next->offsetControl1; w[3] = next->b->offset;
         break;
     }
     float f1 = (float)(DAT_00500cfc / sl);
     float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;
     float len2 = (float)sqrt(l2q);
     float f2 = DAT_00500cfc / len2;
+#if 0 // 2026-12-18 (iteration 271): the PathSpline view of unk134 is retired (unk134 is a Vec3Slot, whose Spline is 0x4a7f30: x, y, z = t, t^2, t^3). Old lines:
     unk134.x = t;
     PathSpline* spline = (PathSpline*)&unk134;
     spline->t2 = t * t;
@@ -968,6 +996,29 @@ float AIDriver::FUN_0049d970()
         spline->t3 = u2 * u2 * u2;
         unk14c.x = spline->Eval(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
         unk14c.z = spline->Eval(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
+    }
+#endif
+    unk134.x = t;
+    Vec3Slot* spline = &unk134;        // the original keeps &unk134 in a register for the stores and the Spline calls
+    spline->y = t * t;
+    spline->z = t * t * t;
+    pathWidth = spline->Spline(w[0], w[1], w[2], w[3]);
+    unk140.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
+    unk140.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
+    float u = t + f1;
+    if (u <= 1.0f) {
+        spline->x = u;
+        spline->y = u * u;
+        spline->z = u * u * u;
+        unk14c.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
+        unk14c.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
+    } else {
+        float u2 = (u - 1.0f) * segLen * f2;
+        spline->x = u2;
+        spline->y = u2 * u2;
+        spline->z = u2 * u2 * u2;
+        unk14c.x = spline->Spline(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
+        unk14c.z = spline->Spline(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
     unk24 = seg->a->width;
     unkec = seg->unk14;
@@ -1047,7 +1098,17 @@ struct AiVec3 : ScenePoint {
 // 2026-12-14 (iteration 148, rung 3b, ~30 compiles): 3573 -> 3590 bytes (orig 3592), 1667 -> 1523 differing, insdiff --norm 750 -> 725. Kept (natural): `double width` (the original holds it on the FPU for both arm stores: -141 differing) and the unk34 dot as an accumulated sum `u34 = n.y*fy; u34 = n.z*fz + u34; u34 = n.x*fx + u34` (the file's idiom; -3 bytes, -9 lines). No gain: double inv/kN/lenN/speed/k, kN without lenN, 1-4 initialised unused locals (lever s: 3584 bytes/1729 differing, worse), swapped operand spellings in the width/else arms (canonicalised), return forms (0.0f/gap.y/v2.y), total and unk24 term orders.
 // Merge review 2026-12-14 (iteration 148): kept `double width` only (the original keeps width on the FPU for both arm stores). The accumulated `float u34` for unk34 was NOT kept: a local only to swap operand order (steering while not exact).
 // 2026-12-14 (iteration 159, rung 3b, ~30 compiles): no kept change (3586 of 3592, 1526 differing, insdiff --norm 736). AiSpline::SetD at the nine sp.Set sites: all 3610/2252/810, t sites only 3596/2039/759, t2 arms only 3590/1957/764, else arms only 3590/2054/802 (the original's Set stores are already the plain Set instruction sequence: fld t; fmul t; fst y; fmul t; fstp z, only the scheduling of the next call's argument loads differs, so SetD is not the original shape here). unk34 term permutations (6) are canonicalised; accumulated float u34 3590/1523/727 (steering, not kept); unk80 operand swap / const float& / accumulated store in the else arm unchanged; unk80 in a one-use local m (z line only) 1519/732 (steering). Left: the speed-cap arm (original keeps k in st(0), final fld p.z; fmul st,st(1), pop after the merge; ours fmul consumes k + jmp: +4 bytes), arm tails.
-float AIDriver::FUN_0049e3d0()
+// 2026-12-18 (iteration 271): named UpdatePredictedTarget (previous line `float AIDriver::FUN_0049e3d0()`: commit da8e196). Evidence: AIDriver::Update
+// 0x49c020 calls it right before FUN_0049d060 (throttle / brake), which reads the unkd4 (= unk140 - car position) and unk24 it sets;
+// the point is the car's position 1.43 s ahead (DAT_00500d00) with the horizontal speed capped at 15 (DAT_00500d08), the segment is
+// advanced while the next one is closer to that point (FUN_0049d720), and the racing line is evaluated at it (unk140, unk2c = the
+// position along the segment) and 1.25 further (unk14c). Its float result (0) is discarded.
+// 2026-12-18 (iteration 271, ~25 compiles): 3586 / 1526 unchanged (raw insdiff 546, --norm 734). Kept: no-op casts dropped
+// (`((Vec3*)cur->a)->x`, `((Vec3*)cur->b)->x`, `((Vec3*)&next->control[0])->x` are `cur->a->x`, `cur->b->x`, `next->control[0].x`; 22 lines,
+// identical bytes; previous text: commit da8e196). Tried: speed-cap statement orders x,z,y / z,x,y / y,x,z and `speed = cap / speed` with
+// x,z,y (1526-1529: the p.y * k fold happens before the allocation, so k is still consumed by the z multiply); 1-16 typedefs before the
+// function (symbol count): identical every time, so the eax/ecx/edx rotation from the segment-index sum on is not a symbol-count tie.
+float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;
     AiVec3 side;
@@ -1113,8 +1174,8 @@ float AIDriver::FUN_0049e3d0()
     SubV(&n, &p, &v1);
     v1.y = 0.0f;
     AiVec3 v2;
-    v2.x = ((Vec3*)cur->b)->x - u1->x;
-    v2.z = ((Vec3*)cur->b)->z - u1->z;
+    v2.x = cur->b->x - u1->x;
+    v2.z = cur->b->z - u1->z;
     v2.y = 0.0f;
     float len2 = v2.LengthXZ();
     FUN_004b3dd0((Vec3*)&p, u1, (Vec3*)&v2, (Vec3*)&n);
@@ -1123,8 +1184,8 @@ float AIDriver::FUN_0049e3d0()
 
     // Gap between this segment's end and the next segment's first corner.
     AiVec3 gap;
-    gap.x = ((Vec3*)&next->control[0])->x - ((Vec3*)cur->b)->x;
-    gap.z = ((Vec3*)&next->control[0])->z - ((Vec3*)cur->b)->z;
+    gap.x = next->control[0].x - cur->b->x;
+    gap.z = next->control[0].z - cur->b->z;
     gap.y = DAT_004e134c;
     float lenGap = gap.LengthXZ();
     float total = len2 + len1 + len0;
@@ -1144,19 +1205,19 @@ float AIDriver::FUN_0049e3d0()
         unk2c = t * len0 / total;
         sp.Set(t);
         pathWidth = sp.Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
-        unk140.x = sp.Spline(prev->control[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-        unk140.z = sp.Spline(prev->control[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+        unk140.x = sp.Spline(prev->control[1].x, cur->a->x, u0->x, u1->x);
+        unk140.z = sp.Spline(prev->control[1].z, cur->a->z, u0->z, u1->z);
         float t2 = t + step0;
         if (t2 <= DAT_004e1348) {
             sp.Set(t2);
-            unk14c.x = sp.Spline(prev->control[1].x, ((Vec3*)cur->a)->x, u0->x, u1->x);
-            unk14c.z = sp.Spline(prev->control[1].z, ((Vec3*)cur->a)->z, u0->z, u1->z);
+            unk14c.x = sp.Spline(prev->control[1].x, cur->a->x, u0->x, u1->x);
+            unk14c.z = sp.Spline(prev->control[1].z, cur->a->z, u0->z, u1->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len0; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step1;
             sp.Set(t2);
-            unk14c.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-            unk14c.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+            unk14c.x = sp.Spline(cur->a->x, u0->x, u1->x, cur->b->x);
+            unk14c.z = sp.Spline(cur->a->z, u0->z, u1->z, cur->b->z);
         }
     } else if (v2.LengthXZ() > v1.LengthXZY()) {
         // Nearest to the middle piece.
@@ -1173,19 +1234,19 @@ float AIDriver::FUN_0049e3d0()
         unk2c = (t * len1 + len0) / total;
         sp.Set(t);
         pathWidth = sp.Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
-        unk140.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-        unk140.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+        unk140.x = sp.Spline(cur->a->x, u0->x, u1->x, cur->b->x);
+        unk140.z = sp.Spline(cur->a->z, u0->z, u1->z, cur->b->z);
         float t2 = t + step1;
         if (t2 <= DAT_004e1348) {
             sp.Set(t2);
-            unk14c.x = sp.Spline(((Vec3*)cur->a)->x, u0->x, u1->x, ((Vec3*)cur->b)->x);
-            unk14c.z = sp.Spline(((Vec3*)cur->a)->z, u0->z, u1->z, ((Vec3*)cur->b)->z);
+            unk14c.x = sp.Spline(cur->a->x, u0->x, u1->x, cur->b->x);
+            unk14c.z = sp.Spline(cur->a->z, u0->z, u1->z, cur->b->z);
         } else {
             t2 = (t2 - DAT_004e1348) * len1; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step2;
             sp.Set(t2);
-            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
-            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
+            unk14c.x = sp.Spline(u0->x, u1->x, cur->b->x, next->control[0].x);
+            unk14c.z = sp.Spline(u0->z, u1->z, cur->b->z, next->control[0].z);
         }
     } else {
         // Nearest to the last piece.
@@ -1202,19 +1263,19 @@ float AIDriver::FUN_0049e3d0()
         unk2c = (t * len2 + len1 + len0) / total;
         sp.Set(t);
         pathWidth = sp.Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
-        unk140.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
-        unk140.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
+        unk140.x = sp.Spline(u0->x, u1->x, cur->b->x, next->control[0].x);
+        unk140.z = sp.Spline(u0->z, u1->z, cur->b->z, next->control[0].z);
         float t2 = t + step2;
         if (t2 <= DAT_004e1348) {
             sp.Set(t2);
-            unk14c.x = sp.Spline(u0->x, u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x);
-            unk14c.z = sp.Spline(u0->z, u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z);
+            unk14c.x = sp.Spline(u0->x, u1->x, cur->b->x, next->control[0].x);
+            unk14c.z = sp.Spline(u0->z, u1->z, cur->b->z, next->control[0].z);
         } else {
             t2 = (t2 - DAT_004e1348) * len2; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * stepGap;
             sp.Set(t2);
-            unk14c.x = sp.Spline(u1->x, ((Vec3*)cur->b)->x, ((Vec3*)&next->control[0])->x, next->control[1].x);
-            unk14c.z = sp.Spline(u1->z, ((Vec3*)cur->b)->z, ((Vec3*)&next->control[0])->z, next->control[1].z);
+            unk14c.x = sp.Spline(u1->x, cur->b->x, next->control[0].x, next->control[1].x);
+            unk14c.z = sp.Spline(u1->z, cur->b->z, next->control[0].z, next->control[1].z);
         unk14c.y = 0.0f;
         }
     }

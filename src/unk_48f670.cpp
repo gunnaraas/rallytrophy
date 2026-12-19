@@ -65,7 +65,8 @@ void GhostRace::Update(int dt)
         skip = 1;
     }
     if (!frozen) {
-        m_stage->FUN_00417540(local, time, dt);
+        // 2026-12-18 (iteration 271): FUN_00417540 is Stage::UpdateAnimal (previous line `m_stage->FUN_00417540(local, time, dt);`: commit da8e196).
+        m_stage->UpdateAnimal(local, time, dt);
     }
     if (car) {
         car->skipInput = skip;
