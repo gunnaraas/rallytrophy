@@ -119,7 +119,11 @@ public:
     int FUN_00436250(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
     void FUN_00437e20(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
     int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
+    // 2026-12-18 (iteration 269): FUN_00433bc0 is RunArcade, the main menu's arcade entry (src/unk_4303e0.cpp, evidence at the definition). Old line:
+#if 0
     int FUN_00433bc0();                // 0x433bc0: career / championship continuation
+#endif
+    int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
@@ -150,7 +154,10 @@ public:
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
     GameScreen11A4 screen11a4;         // 0x11a4 (0x01)
+#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
     Screen1378 lobby;                  // 0x1378 (0x02)
+#endif
+    LobbyScreen lobby;                  // 0x1378 (0x02)
     PlayerNameMenu playerName;         // 0x14cc (0x03)
     GameScreen1E9C screen1e9c;         // 0x1e9c (0x04)
     SlotMenu slots;                    // 0x2008 (0x05)

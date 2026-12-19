@@ -9,7 +9,11 @@
 // constructor of the two HudPoints, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
 class SpriteCell {
 public:
+#if 0 // 2026-12-19 (iteration 273): the icon sheet is a Sprite (Game::flags, data/extras/Flags.tga; DrawIconCell and LobbyScreen::Draw pass it
+      // to RenderDevice::vf35(Sprite*)). Old line:
     void* texture;                     // 0x00: Game+0x1390f8
+#endif
+    Sprite* texture;                   // 0x00: Game+0x1390f8
     HudPoint uv[2];                    // 0x04: uv[0] top left, uv[1] bottom right (c * 0.25, r * 0.0625)
     float width;                       // 0x14: 64.0
     float height;                      // 0x18: 32.0
@@ -41,7 +45,10 @@ public:
     virtual ~PlayerNameMenu();         // 0x43db80 (deleting form 0x43db20)
     virtual void Setup(MenuGame* game); // 0x43dc70
     virtual void Release();            // 0x43de10 (own implementation: frees the plate sprite)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+#endif
+    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
     int Open(MenuGame* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70
@@ -69,7 +76,10 @@ public:
     int editing[6];                    // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
     int rowCount;                      // 0x948: = DAT_00501334
+#if 0 // 2026-12-19 (iteration 273): Game::flags is a Sprite* (Setup copies it here and into every cell). Old line:
     void* iconTexture;                 // 0x94c: = game + 0x1390f8
+#endif
+    Sprite* iconTexture;               // 0x94c: = game + 0x1390f8
     Sprite* plate;                     // 0x950: data/menu/linename.tga
     DWORD blinkTick;                   // 0x954
     int blinkOn;                       // 0x958

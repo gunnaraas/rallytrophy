@@ -382,7 +382,10 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     uv[0].y = uv[1].y = cell->uv[0].y;
     uv[1].x = uv[2].x = cell->uv[1].x;
     uv[2].y = uv[3].y = cell->uv[1].y;
+#if 0 // 2026-12-19 (iteration 273): SpriteCell::texture is a Sprite* (include/unk_43d770.h). Old line:
     DAT_0056b0ac->vf35((Sprite*)cell->texture);
+#endif
+    DAT_0056b0ac->vf35(cell->texture);
     ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     x = DAT_0056aea8 * cell->width + x;
     DrawCellB(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon < b);

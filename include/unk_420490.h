@@ -167,7 +167,10 @@ public:
     virtual ~StageScreen();             // 0x420730 (deleting form 0x420710)
     virtual void Setup(MenuGame* game);
     virtual void Release();
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);
+#endif
+    virtual void Draw(int unused);
 #if 0 // 2026-12-16 (iteration 246): Start ends in a tail call to Layout (`call 0x421fa0; pop esi; pop ebp; ret 0xc`), so it returns Layout()'s result;
       // Game::FUN_00433bc0 / RunNetworkGame pass the game, the player index and the network race (0 in the single-player front end)
     void Start(DWORD game, int a, int b); // 0x421e30: build the car list, then lay it out

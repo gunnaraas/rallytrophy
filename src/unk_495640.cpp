@@ -1,4 +1,8 @@
 // Game controller input and static init glue (0x4952e0-0x4982bf): DirectInput 8.
+// 2026-12-18 (iteration 268): name lead: T_56b0b4 is the game-controller manager (ControllerInput, beside MouseInput): DirectInput 8
+// action-mapped devices per player, force-feedback effects, buffered device data into the car controls, data/settings/input.ini,
+// the "input:" log prefix. The class is declared in include/unk_495640.h / rallytrophy.h, so the rename waits for the header
+// (sites listed in analysis/NOTES.md, iteration 268).
 #include "unk_495640.h"
 #include "rallytrophy.h"
 #include "dinput8.h"
@@ -152,7 +156,8 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
 }
 
 // FUNCTION: RALLYTROPHY 0x495650
-T_56b0b4::T_56b0b4(HWND window, int players)
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); every member definition and the two context casts renamed (previous text: commit 403cd46).
+ControllerInput::ControllerInput(HWND window, int players)
 {
     LoadSettings();
     Init(0, players);
@@ -161,7 +166,7 @@ T_56b0b4::T_56b0b4(HWND window, int players)
 
 // FUNCTION: RALLYTROPHY 0x4956d0
 // Reads data/settings/input.ini once.
-void T_56b0b4::LoadSettings()
+void ControllerInput::LoadSettings()
 {
     if (!DAT_00569e58) {
         Config config;
@@ -212,7 +217,7 @@ void T_56b0b4::LoadSettings()
 }
 
 // FUNCTION: RALLYTROPHY 0x4959a0
-T_56b0b4::~T_56b0b4()
+ControllerInput::~ControllerInput()
 {
     delete[] m_players;
     ReleaseDevices(1);
@@ -233,7 +238,7 @@ static inline int Bal(int a) { return a + 1; }
 // Creates DirectInput, names the players ("<text 0x94> <n>"), fills the action format and maps each player's devices.
 // Returns the HRESULT. `char number[32]` at function scope (after `names`) gives the frame 0x80 the original has.
 // History: analysis/history/unk_495640.md
-int T_56b0b4::Init(int unused, int players)
+int ControllerInput::Init(int unused, int players)
 {
     Bal(1);
     m_devices.resize(0);
@@ -308,7 +313,7 @@ int T_56b0b4::Init(int unused, int players)
 // FUNCTION: RALLYTROPHY 0x496080
 // Names the mapped actions from the text table; the unused tail entries get
 // a blank name and flag 0x10.
-void T_56b0b4::SetupActionNames()
+void ControllerInput::SetupActionNames()
 {
     DAT_004ffb68[0].name = GetText(0xa3);
     DAT_004ffb68[1].name = GetText(0xa4);
@@ -346,7 +351,7 @@ void T_56b0b4::SetupActionNames()
 // FUNCTION: RALLYTROPHY 0x496240
 // Records an enumerated device for `player`, keeping a reference and
 // acquiring it.
-void T_56b0b4::AddDevice(const void* instance, IDirectInputDevice8A* device, int player)
+void ControllerInput::AddDevice(const void* instance, IDirectInputDevice8A* device, int player)
 {
     int index = m_devices.size();
     m_players[player].devices.push_back(index);
@@ -361,7 +366,7 @@ void T_56b0b4::AddDevice(const void* instance, IDirectInputDevice8A* device, int
 // FUNCTION: RALLYTROPHY 0x496300
 // Unacquires and releases every device (saving its action map if `unmap`),
 // then empties the device and per-player lists.
-void T_56b0b4::ReleaseDevices(int unmap)
+void ControllerInput::ReleaseDevices(int unmap)
 {
     ReleaseEffects();
     for (unsigned i = 0; i < m_devices.size(); i++) {
@@ -389,7 +394,7 @@ void T_56b0b4::ReleaseDevices(int unmap)
 static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
                                 DWORD remaining, void* context)
 {
-    T_56b0b4* self = (T_56b0b4*)context;
+    ControllerInput* self = (ControllerInput*)context;
     ActionFormat* format = &self->m_actionFormat;
     if ((char)instance->devType == 0x19) {
         return TRUE;
@@ -480,7 +485,7 @@ static BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInput
 // FUNCTION: RALLYTROPHY 0x4966d0
 // Rebuilds the device list: every device mapped to a DirectInput user name
 // gets the action map and is assigned to the player with that name.
-void T_56b0b4::EnumerateDevices()
+void ControllerInput::EnumerateDevices()
 {
     ReleaseDevices(0);
     IDirectInputDevice8A* devices[32];
@@ -572,7 +577,7 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
 // FUNCTION: RALLYTROPHY 0x496910
 // Finds force-feedback devices (turning autocentering off when force
 // feedback is enabled) and collects the effect types each supports.
-void T_56b0b4::CreateEffects()
+void ControllerInput::CreateEffects()
 {
     ReleaseEffects();
     DeviceCaps caps;
@@ -625,7 +630,12 @@ void T_56b0b4::CreateEffects()
 // 2026-12-13 (iteration 139, rung 3b, ~32 compiles): no gain over 8. Scripted sweep of N = 1..16 INITIALISED unused `int padK = 0;` locals (lever s), at the function top and at the start of the outer loop body: every N stays 1128 bytes / 8 differing (back-edge reload order unchanged), so no period-8 reactor here.
 // 2026-12-16 (iteration 249, ~14 compiles, no change kept, still 8 bytes): `int reacquired = 0;` above the null check, count/data declaration swap (both byte-identical); loop test spelled `size() > i` (10 bytes), `i != size()` (687), a for(;;) with the test as an inner `break` (8), an `index` local for the m_devices subscript (8), a `std::vector<int>& list` alias for both m_players[player - 1] uses (794, size 1124), `.at(i)` (1160), `(unsigned)` cast on size() (8), `player--` with m_players[player] (778). The reload order at the back edges (eax = hoisted player*20 temp first, then edx = this) did not move.
 // 2026-12-17 (iteration 256, math-level sweep): fabsf back to (float)fabs at the five sites: no change.
-int T_56b0b4::Poll(Controls* controls, int player)
+// 2026-12-18 (iteration 268, ~6 compiles, levers of iterations 264-267): still 8 (back-edge reload order). `this->DigitalSteering`
+// (a thiscall member: the original loads ecx from this's home before the call), `DAT_00569e5a != 0`, `SetThrottle(0)`, and
+// `if (device->Acquire() >= 0) reacquired = 1; continue;`: all identical. Lever (a) does not fit: the frame is exact and `this`
+// (0x2c) ranks above the player*20 temp (0x34) in both builds, yet the original reloads the temp first, so the back-edge order is
+// not the slot rank order. (b) / (c) / (d) are already in place (case-11 x shares 0x10 with case 1's steering; per-case blocks).
+int ControllerInput::Poll(Controls* controls, int player)
 {
     if (!controls) {
         return 0;
@@ -795,7 +805,7 @@ int T_56b0b4::Poll(Controls* controls, int player)
 
 // FUNCTION: RALLYTROPHY 0x496fc0
 // Digital steering: left/right when past +-0.1.
-void T_56b0b4::DigitalSteering(float steering, Controls* controls)
+void ControllerInput::DigitalSteering(float steering, Controls* controls)
 {
     int left = 0;
     int right = 0;
@@ -810,7 +820,7 @@ void T_56b0b4::DigitalSteering(float steering, Controls* controls)
 
 // FUNCTION: RALLYTROPHY 0x497010
 // Re-enumerates the devices and recreates force feedback when enabled.
-void T_56b0b4::Refresh()
+void ControllerInput::Refresh()
 {
     EnumerateDevices();
     if (DAT_00501408) {
@@ -822,7 +832,7 @@ void T_56b0b4::Refresh()
 
 // FUNCTION: RALLYTROPHY 0x497060
 // Stops all effects, unacquires all devices and releases them.
-void T_56b0b4::Unacquire()
+void ControllerInput::Unacquire()
 {
     unsigned i;
     for (i = 0; i < m_effects.size(); i++) {
@@ -972,7 +982,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
 }
 
 // FUNCTION: RALLYTROPHY 0x497420
-void T_56b0b4::ReleaseEffects()
+void ControllerInput::ReleaseEffects()
 {
     for (unsigned i = 0; i < m_effects.size(); i++) {
         if (m_effects[i]) {
@@ -986,7 +996,7 @@ void T_56b0b4::ReleaseEffects()
 // FUNCTION: RALLYTROPHY 0x497780
 // Creates a force-feedback effect of `type` on one device or on all of them
 // (0x400), starts it when `start` is 1 and keeps it in m_effects.
-ForceEffect* T_56b0b4::CreateEffect(unsigned device, int type, int start)
+ForceEffect* ControllerInput::CreateEffect(unsigned device, int type, int start)
 {
     ForceEffect* effect = new ForceEffect;
     effect->m_type = type;
@@ -1026,7 +1036,7 @@ void InputDevice::SetForceGain(int gain)
 }
 
 // FUNCTION: RALLYTROPHY 0x497a90
-void T_56b0b4::SetForceGain(unsigned device, int gain)
+void ControllerInput::SetForceGain(unsigned device, int gain)
 {
     if (device != 0x400) {
         if (device < m_devices.size()) {
@@ -1040,7 +1050,7 @@ void T_56b0b4::SetForceGain(unsigned device, int gain)
 }
 
 // FUNCTION: RALLYTROPHY 0x497b20
-void T_56b0b4::SetSaturation(int saturation)
+void ControllerInput::SetSaturation(int saturation)
 {
     for (unsigned i = 0; i < m_devices.size(); i++) {
         PropertyDword property;
@@ -1054,7 +1064,7 @@ void T_56b0b4::SetSaturation(int saturation)
 }
 
 // FUNCTION: RALLYTROPHY 0x497ba0
-void T_56b0b4::SetDeadZone(int deadZone)
+void ControllerInput::SetDeadZone(int deadZone)
 {
     for (unsigned i = 0; i < m_devices.size(); i++) {
         PropertyDword property;
@@ -1237,7 +1247,7 @@ extern bool DAT_00569e59; // configure UI drawn by the game (windowed)
 // Shows DirectInput's device configuration UI, then rebuilds the device
 // and effect lists. The game draws a "config" image behind it when
 // DAT_00569e59 is set; otherwise rendering is paused meanwhile.
-void T_56b0b4::ConfigureDevices()
+void ControllerInput::ConfigureDevices()
 {
     ConfigImage* image = 0;
     void* target = 0;
@@ -1285,12 +1295,12 @@ void T_56b0b4::ConfigureDevices()
 // ConfigureDevices callback: redraws the background image.
 static BOOL __stdcall ConfigureCallback(void* surface, void* context)
 {
-    ((T_56b0b4*)context)->DrawConfigImage();
+    ((ControllerInput*)context)->DrawConfigImage();
     return TRUE;
 }
 
 // FUNCTION: RALLYTROPHY 0x497f50
-void T_56b0b4::DrawConfigImage()
+void ControllerInput::DrawConfigImage()
 {
     if (m_configImage) {
         ((RenderDeviceSlots*)DAT_0056b0ac)->DrawImage(m_configImage);

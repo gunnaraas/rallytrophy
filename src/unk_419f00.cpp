@@ -151,6 +151,24 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
 // 2026-12-17 (iteration 262, ~25 compiles): 761 -> 645 differing (2380 -> 2381 bytes, orig 2386), raw insdiff 278 lines: the plane distance is `tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);`, the sibling 0x41a890's own spelling (old q lines in `#if 0`): the original flds the vertex before the normal. Same 645: TR.d =, VP(verts + a), VP(a + verts), n.Dot(vertex). Worse: q with tr->n[k] (1042), tr->n + tr->d (800), PlaneD(*(ScenePoint*)pa, ..) (1025), the centre copy as the sibling's `*(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c` (828, 2378 B) or from ((SceneSphere*)tr)->center (1014). Real `std::logic_error(std::string("missing collision model"))` message (ReadBatch lever): 2580/942, the logic_error copy expands fully inline (the original calls assign(str,0,npos)); with 10-16 trailing discarded inline calls (probe only) 2382/762 with the copy's assign a call but the temp's _Eos inline (original: _Eos call): CStr/ErrStr kept. Left: first EDGE (original reloads hi inside the search loop and next at the found-path join, jmp + 3-byte reload = the size gap), `add esi,0x18` before the first Sub, fsub/int-copy scheduling in the filter blocks, triOk cursor store, [a*16+verts] base/index order.
 // 2026-12-18 (iteration 264, ~110 compiles): 645 -> 55 differing, 2381 -> 2386 bytes (the original size), raw insdiff 276 -> 44 lines; EH structure unchanged. (1) Filter blocks: `Vec3 d = *p2; d -= *p1; if (d.SquaredLength() > eps)` (Vec3, not the POD S414Vec3: with S414Vec3 d.x is copied too and d gets its own slot, 1791): d shares the Sub temporary's slot at ebp-0x48 and every filter-loop slot (triOk cursor -0x18, iy/iz gone) is the original's (645 -> 471). (2) Edge insert as the inline function EdgeId with `int id = 0;` set only on the match break and `if (id == 0)` after the loop: the empty-slot exit threads into the insert, `next` is reloaded on both paths, hi reloaded inside the loop (the size gap; 471 -> 59). Insert order `id = next; e->id = id; next++; e->lo; e->hi` fixes the third edge's store order (59 -> 55, the old order 59). Identical bytes (kept, readability): ColTri-typed `tris[i].v[k] = &wverts[x]`, Vec3* pa/pb/pc (no casts in X87Cross/SetTriple), EdgeEnt* table, `tris[i].c` centre source. Not kept: `float* n = tr->n;` before X87Cross (the sibling 0x41a890's spelling; 55 -> 26, the `add esi,0x18` hunk; a one-use temp in a NONMATCHING function). No threading (tried, 2381-2406 B): `id = e->id; if (id == 0)` with `if (!e->id) break` / `||` / for(;;e++) / while(e->id) loops, `if ((id = e->id) == 0)`, `int id = e->id; if (e->id == 0)`, if/else id arms, id assigned at the loop top (threads but id in ecx: 571), `TR.e[K] = e->id` after an e->id-only insert (threads, 2386 B, 570-574: the join reloads e->id), return-based EdgeId/FindEdge splits (467-552), ternary with a NewEdge helper (2400). No change: 1-8 file-scope and 1-5 block-scope typedefs (not a symbol-count tie), `&wverts[a]` / `a * 0x10 + wverts`, centre copy as a Vec3 / ColLocal / ScenePoint assignment (589-605), z-first copy (27), PlaneD(*pa) (854). Left (55): lea base/index order at wverts[a], pa/pb/pc and the PlaneD vertex ([a*16 + verts] in the original), the centre copy (original: centers in eax, two loads ahead of the stores), the `add esi,0x18` n pointer.
+// 2026-12-18 (iteration 265, ~90 compiles): 55 -> 18 differing (2386 B, the original size). ColSrcMesh::verts is Vec3*
+// (`&vb[ib]`, no `(Vec3*)(vb + i * 3)` casts: identical); the weld copies are Vec3 assignments from VM->verts[i] (with a
+// `Vec3* s` local in between 55 -> 59: the PlaneD x-term operand tie flips; without it identical); the named normal pointer
+// before X87Cross as the sibling 0x41a890 writes it (55 -> 22, the `add esi,0x18` hunk); wverts / verts through loop-body
+// pointers wv / vv as the sibling's `ColVert* wv = wverts;` (22 -> 18: the wverts[a] and pa/pb/pc leas; wv alone 25, vv alone
+// 23; `wv + a` / `vv + b` spellings identical). Not kept: a shared inline TriNormal(n, p0, p1, p2) helper for both
+// constructors (cross hunk fixed in both, but the PlaneD x-term tie flips in both: 0x419f30 26, sibling 0 -> 6; plain or
+// __forceinline, reference or pointer parameters); wv / vv declared together at the top (854 / 1362); PlaneD through vv
+// (848, vv lives across the calls) or a fresh `ColVert* vs = verts;` (18, identical), `verts + a` (identical); centre copy as
+// a Vec3 assignment (604 / 810), through tr->center (780), through a ColLocal* cs = centers (41: indexed stores) or
+// &centers[i] (598), a ColLocal struct copy (586, +1 B). Tie probes: file-scope typedefs and unused locals change nothing;
+// renames of a/b/c, pa/pb/pc, n, tr change nothing; ANY dead statement in this function (`int dead = a * 3;`, probe only)
+// flips the sibling's PlaneD x-term (0 -> 6 for 1..64 statements) and moves this one 22-44: the commutative ties follow the
+// code compiled before them, not the symbol count. Left (18): the PlaneD vertex lea ([verts + a*16], original [a*16 + verts])
+// and the centre copy (original: centers in eax plus the offset, then a 12-byte block copy two loads ahead; ours the offset
+// in eax and one load ahead: the original's shape is a compiler-generated struct copy, but no typed source for it found).
+// 2026-12-18 (iteration 266, 2 compiles, nothing kept): centre copy as `centers[i] = *(ColLocal*)tr->center;` (a struct copy from the
+// record's own centre): 2401 B / 811 (the cast also moves the frame); budget went to the shadow-context typing. Left (18) as above.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -174,16 +192,18 @@ ColModel::ColModel(void* meshp, int)
     for (i = 0; i < srcT; i++, tp++) {
         if (tp->obj->kind < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
-            float* vb = VM->verts;
+            // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
+            // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
+            Vec3* vb = VM->verts;
             // 2026-12-18 (iteration 264): the edge vectors are one Vec3 d (copy, -=, SquaredLength). d shares the first Sub
             // temporary's 12-byte slot (ebp-0x48, y/z at -0x44/-0x40 as in the original), VC6 forwards d.x from p2 and copies
             // y/z with integer moves: the int iy/iz bit copies are gone (645 -> 471). Previous lines: commit 26f2d14 (`int iy = ((int*)p2)[1]`).
-            Vec3* p2 = (Vec3*)(vb + ib * 3);
+            Vec3* p2 = &vb[ib];
             Vec3 d = *p2;
-            Vec3* p1 = (Vec3*)(vb + ia * 3);
+            Vec3* p1 = &vb[ia];
             d -= *p1;
             if (d.SquaredLength() > DAT_004e134c) {
-                Vec3* p3 = (Vec3*)(vb + ic * 3);
+                Vec3* p3 = &vb[ic];
                 d = *p3;
                 d -= *p2;
                 if (d.SquaredLength() > DAT_004e134c) {
@@ -219,16 +239,13 @@ ColModel::ColModel(void* meshp, int)
     for (i = 0; i < VM->nVerts; i++) {
         int id = remap[i];
         if (id != 0) {
-            float* s = VM->verts + i * 3;
+            // 2026-12-18 (iteration 265): the vertex copies are Vec3 assignments (the sibling 0x41a890's own wverts copy
+            // `VP(&wverts[i]) = VP(&V[i])`), read straight from VM->verts[i]: same bytes as the int bit copies, no int casts.
+            // Previous lines: commit 2bc50c0 (`float* s = VM->verts + i * 3; int* si = (int*)s; ... li[0] = si[0]; ...`).
             ColVert* lv = &V[id - 1];
-            int* si = (int*)s; int* li = (int*)&lv->x;
-            li[0] = si[0];
-            li[1] = si[1];
-            li[2] = si[2];
+            VP(lv) = VM->verts[i];
             lv->pad = 0;
-            W[id - 1].x = *(float*)&li[0];
-            W[id - 1].y = *(float*)&li[1];
-            W[id - 1].z = *(float*)&li[2];
+            VP(&W[id - 1]) = VP(lv);
             W[id - 1].pad = 0;
         }
     }
@@ -278,12 +295,17 @@ ColModel::ColModel(void* meshp, int)
         // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
         // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
         // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
-        tris[i].v[0] = &wverts[a];
-        tris[i].v[1] = &wverts[b];
-        tris[i].v[2] = &wverts[c];
-        Vec3* pb = &VP(&verts[b]);
-        Vec3* pc = &VP(&verts[c]);
-        Vec3* pa = &VP(&verts[a]);
+        // 2026-12-18 (iteration 265): the world and local vertex arrays through loop-body pointers wv / vv (the sibling 0x41a890
+        // writes `ColVert* wv = wverts;` before its vertex stores): the four leas then take the original's [a*16 + base]
+        // order (22 -> 18). Previous lines: commit 2bc50c0 (`tris[i].v[0] = &wverts[a];`, `&VP(&verts[b])`).
+        ColVert* wv = wverts;
+        tris[i].v[0] = &wv[a];
+        tris[i].v[1] = &wv[b];
+        tris[i].v[2] = &wv[c];
+        ColVert* vv = verts;
+        Vec3* pb = &VP(&vv[b]);
+        Vec3* pc = &VP(&vv[c]);
+        Vec3* pa = &VP(&vv[a]);
         ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         if (tr->radius == DAT_004e134c) {
             tr->id = 0x13;
@@ -292,7 +314,12 @@ ColModel::ColModel(void* meshp, int)
             tr->n[1] = 1.0f;
             tr->n[2] = 0;
         } else {
-            X87Cross(tr->n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
+            // 2026-12-18 (iteration 265): the normal pointer is named before the cross product, as in the exact sibling 0x41a890
+            // (`float* n = &tris[i].n.x;`, load-bearing there: 33 differing bytes without it, measured). The original stores
+            // it to X87Cross's output home before the first operator- call (`add esi,0x18; mov [ebp-0x30],esi`): 55 -> 22.
+            // Previous line: commit 2bc50c0 (`X87Cross(tr->n, ...)`).
+            float* n = tr->n;
+            X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
             float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
             TR.n[0] = kk * TR.n[0];
             TR.n[1] = kk * TR.n[1];

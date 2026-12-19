@@ -293,7 +293,13 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // 2026-12-14 (iteration 153, rung 3b, ~66 compiles + a 144-compile reorder.py run): kept the three raw fld/fistp blocks as the FloatToInt helper (fpsInt, both split-time limits inline; byte-identical, no asm left in the body); still 5688 / 3496 bytes, insdiff --norm 123 changed lines. Findings: (1) the this-spill / view slot swap ([ebp-0x1c]/[ebp-0x20]) comes from the exits' extra `view = -1` references: exits written as `DAT_00565508 = k; state = 10; awards = 0;` falling into `if (awards)` give the original's slots (this at -0x1c) but VC6 copies the 2-store `first/view` join into both exits (5712 / 3499; same with `state != 10 &&`/`state == 9 &&` guards, join order view/first, awards/state order); (2) every remaining non-exit hunk is one scratch-register rotation step (eax/ecx/edx) at free-choice temps right after a `mov eax,[demo]; test eax,eax` (orig reuses eax, ours takes ecx): the time test, FUN_00458b30 args, Update/Slot1 vtables, the second SetViewColor (orig has the third call's schedule), the unk1c907 block, FUN_00491110, the latch push. No effect (identical bytes): reversed / m_stage-spelled / float / ScenePoint (unk_4b7a40.h's real DrawContext types) ctx copies (ScenePoint for both groups: 3494 but other schedule), a separate startView local, view ternary, accum as int, phase/accum chained (before the store; after it 175 lines), input/mode locals at the first store, unused initialised local, input/m_unk34 spellings at FUN_00458b30/FUN_00458940, m local at the latch, inner loop braces removed, quit/phase split break, 1..12 dummy typedefs before the function (no symbol-table reactor), `demo != 0`/`dt + time`/RaceMode local in the time test. Worse: single/multi branches swapped (255 lines), first/startPending hoisted (5680 but 132 lines).
 // 2026-12-14 (iteration 161, rung 3b, ~22 compiles): kept `first = 1; startPending = 1;` hoisted above the `if (demo)` state init (5688 -> 5680 bytes, 3496 -> 3476 differing; insdiff --norm lines 226 -> 246 because the arms no longer repeat the original's `mov eax,1` stores, so the size gain is partly accidental). Lead racesession_exits_fallthrough (exits falling into `if (awards)`) is 5712 here, 5700-5704 with the hoist: the 2-store first/view join is still copied. No effect/worse: wait/result/quit declared later (5684-5696; result before the loop gives 2183 differing bytes but 5692 and 295 lines), state=7 default plus demo override (5680/3471, 247 lines), single hoists of first or startPending or state (5688-5692), swapped arms (5680/251), `m_mode->m_localPlayer->unk24` direct. Left: the exits (+17), zero/demo scratch rotation (orig loads demo into ecx, then xor eax), esi reload at the latch.
 // 2026-12-14 merge review: NOT kept: hoisting first/startPending out of the arms departs from the original (which keeps them in each arm); the size only moved by accident and insdiff rose 226 -> 246.
-int RaceSession::FUN_00493650(int demo)
+// 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call) (previous line `int RaceSession::FUN_00493650(int demo)`: commit bf7c959).
+// Evidence: Run 0x4921d0 calls it for the drive and for the replay after it (its first branch logs "enter loop" before both calls)
+// and for the demo-mode replay, RunAttract 0x492e40 for the attract replay; it is the race's frame loop: PumpMessages until quit or phase 2, 4 ms steps (16 ms at the replay's quarter speed, x4 at its fast
+// forward) of RaceMode::Update, the camera / draw passes, the per-state menus (7 waiting, 2 replay bar, 1 in-game menu,
+// 9 pause, 3-6 results, 8 awards, 10 too far behind, 11 name entry) and the F12 screenshot; it returns the menus' result (1 go on,
+// -1 / -2 restart / leave). demo = 1 plays the car's recorded replay instead of driving.
+int RaceSession::RaceLoop(int demo)
 {
     int quit = 0;
     int result = 1;
@@ -316,7 +322,10 @@ int RaceSession::FUN_00493650(int demo)
     world.m[12] = world.m[13] = world.m[14] = 0.0f;
     world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
     car->FUN_0048e660();
+#if 0 // 2026-12-19 (iteration 273): world is the IdentityMatrix already (identity cast dropped). Old line:
     car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
+#endif
+    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), &world);
 
     m_unk18 = 0;
     m_followed = 0;
@@ -565,21 +574,42 @@ int RaceSession::FUN_00493650(int demo)
             ctx->unk178 = stage->scene.fog.x;
             ctx->unk180 = stage->scene.fog.z;
             ctx->unk184 = DAT_00501434 ? stage->scene.fogMode : 0;
-            ctx->views.Add(v);
+            // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
+            ctx->roots.Add(v);
             RaceMode* mode = m_mode;
+            // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)ctx`). Old line:
+#if 0
             mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
+#endif
+            mode->DrawSetup(ctx, v);
             ctx->Slot1(v);
             ctx->FUN_004b7c80(DEVICE, v);
             car->SetupMirrorCamera(v);
+            // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
+#if 0
             mode->DrawCars((int)ctx, (int)v, dt);
+#endif
+            mode->DrawCars(ctx, v, dt);
             if (DEVICE->BeginScene()) {
                 DEVICE->SetMatrix(v->world.m, 1);
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(DEVICE, v);
                 mode->UpdateSounds(dt);
+                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
+#if 0
                 mode->DrawShadows((int)ctx, (int)v);
+#endif
+                // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)ctx`). Old line:
+#if 0
+                mode->DrawShadows((int)ctx, v);
+#endif
+                mode->DrawShadows(ctx, v);
                 ctx->FUN_004b8160(DEVICE, v);
+                // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
+#if 0
                 mode->DrawLights((int)ctx, (int)v);
+#endif
+                mode->DrawLights(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);
@@ -1350,7 +1380,10 @@ int RaceSession::RunAttract(RaceMode* mode)
     DAT_00565500 = 0;
     mode->Slot10(0, 0);
     DAT_0056b0c8->SwitchMusic(step, 1);
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
     FUN_00493650(1);
+#endif
+    RaceLoop(1);
     DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (DAT_0056b0b0) {
         for (int i = 0x20; i < 0x44; i++) {
@@ -1503,7 +1536,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         name.Append(digits);
         name.Append(".rep");
         car->LoadReplay(name.c_str());
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
         FUN_00493650(1);
+#endif
+        RaceLoop(1);
         }
     } else {
         int step = mode->unk28;
@@ -1537,7 +1573,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->Slot10(0, 0);
                     DAT_0056b0c8->SwitchMusic(step, 1);
                     DEBUG_LOG("enter loop");
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                     int r = FUN_00493650(0);
+#endif
+                    int r = RaceLoop(0);
                     mode->SendState(3);
                     again = 0;
                     if (r > 0) {
@@ -1548,7 +1587,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                         DEBUG_LOG("set replay music");
                         DAT_0056b0c8->SwitchMusic(1, 1);
                         DEBUG_LOG("enter loop");
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                         r = FUN_00493650(1);
+#endif
+                        r = RaceLoop(1);
                         p->active = 0;
                     }
                     if (r == -1) {
@@ -1586,7 +1628,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 mode->m_localPlayer = p;
                 mode->Slot10(0, 0);
                 DAT_0056b0c8->SwitchMusic(step, 1);
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                 int r = FUN_00493650(0);
+#endif
+                int r = RaceLoop(0);
                 mode->SendState(3);
                 if (r > 0) {
                     mode->Slot10(1, 0);
@@ -1599,7 +1644,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     m_car->FUN_0048e660();
                     mode->Slot11(0, 0);
                     DAT_0056b0c8->SwitchMusic(1, 1);
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                     result = FUN_00493650(1);
+#endif
+                    result = RaceLoop(1);
                     p->active = 0;
                 } else {
                     result = r;

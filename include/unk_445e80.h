@@ -26,7 +26,10 @@ public:
     virtual ~ServiceMenu();            // 0x4464f0 (deleting form 0x4464d0)
     virtual void Setup(MenuGame* game); // 0x4466b0
     virtual void Release();            // 0x446a90 (own implementation)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int skipPresent); // 0x44b510: Draw
+#endif
+    virtual void Draw(int skipPresent); // 0x44b510: Draw
     void LoadTextures(MenuGame* game); // 0x446b00 (argument unused; ret 4)
     void UnloadTextures();             // 0x446fc0
     void Init(int rallyNumber, int stageNumber, int count); // 0x4470a0

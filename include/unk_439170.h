@@ -10,7 +10,10 @@ public:
     virtual ~MenuScreenA48();
     virtual void Setup(MenuGame* game);
     virtual void Release();
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);
+#endif
+    virtual void Draw(int unused);
     int Run(MenuGame* game, NetRace* net);
     int Frame();                  // 0x4398e0
     void BuildRects();            // 0x43a080

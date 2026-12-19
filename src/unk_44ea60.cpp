@@ -332,6 +332,14 @@ static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((Men
 // both to len/n base, a local with only a destructor or a char buffer does not); in Frame the fill keeps ptr base and only _Eos is
 // n base in the original. No change from: plain `ptr[len = n] = 0` in EosInline (9 B), ResizeB as the header's resize(n) ->
 // resize(n, char()) with EraseFromB(pos, m = npos), 1-16 nested inline calls in an unused local at the top of Frame.
+// 2026-12-18 (iteration 268, ~5 compiles, levers of iterations 264-267): still 1 byte (the _Eos store `[ecx+edi]`, original
+// `[edi+ecx]`). Lever (b) (a CSE temp ranks unlike a named local): n unnamed, `Grow(len + count, false)` ... `EosInline(len + count)`,
+// reloads len after the fill store (3390 B / 201) and the store is still ptr base (`inc eax; mov [esi+8],eax; mov [ecx+eax],0`);
+// `const unsigned int&` parameters on EosInline(n) and on AppendN(count), the _Eos body written directly in AppendN, `this->EosInline(n)`,
+// a parameter copy `unsigned int n = count;` inside EosInline: identical. Levers (a) / (c) / (d) have no candidate (no
+// slot hunk; n block-scoped was tried 2026-12-15; no second quantity). Exe scan: Frame's three _Eos stores (0x44f745, 0x44f7f3,
+// 0x44f9b5) are all n base in the original (ours: the two Erase sites are, this one is not); the other expanded append(1, c) in the
+// exe (0x48c4b0) is ptr base, with ptr loaded before len.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
@@ -526,7 +534,10 @@ int SlotMenu::Frame()
                 }
             }
         }
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
+#endif
+        Draw(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
@@ -779,7 +790,8 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
 // Title position goes through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale.
 // History: analysis/history/unk_44ea60.md
-void SlotMenu::Slot3(int skipPresent)
+// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void SlotMenu::Slot3(int skipPresent)`: commit bf7c959).
+void SlotMenu::Draw(int skipPresent)
 {
     MenuGame* game = m_game;
     WrappedGlyphFont* text = game->smallText;

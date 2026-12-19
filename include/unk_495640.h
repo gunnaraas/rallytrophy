@@ -3,6 +3,7 @@
  * effects. Settings come from data/settings/input.ini. Only
  * src/unk_495640.cpp includes this, before rallytrophy.h; other files use the
  * opaque declaration in rallytrophy.h. */
+// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #ifndef UNK_495640_H
 #define UNK_495640_H
 
@@ -82,7 +83,11 @@ struct InputDevice {
 
 // Devices mapped to one player (0x14 bytes).
 struct PlayerDevices {
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); class and members renamed. Old line:
+#if 0
     std::vector<int> devices; // 0x00: indices into T_56b0b4::m_devices
+#endif
+    std::vector<int> devices; // 0x00: indices into ControllerInput::m_devices
     const char* name;         // 0x10: DirectInput user name
 };
 
@@ -105,10 +110,19 @@ typedef CarInput Controls;
 
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted); // 0x495410
 
+// 2026-12-18 (iteration 269): renamed to ControllerInput. Old line:
+#if 0
 class T_56b0b4 { // 0x188 bytes; game controllers (DirectInput 8)
+#endif
+class ControllerInput { // 0x188 bytes; game controllers (DirectInput 8)
 public:
+// 2026-12-18 (iteration 269): renamed to ControllerInput. Old lines:
+#if 0
     T_56b0b4(HWND window, int players); // 0x495650
     ~T_56b0b4();                        // 0x4959a0
+#endif
+    ControllerInput(HWND window, int players); // 0x495650
+    ~ControllerInput();                        // 0x4959a0
 
     static void LoadSettings();         // 0x4956d0
     int Init(int unused, int players);  // 0x495a60

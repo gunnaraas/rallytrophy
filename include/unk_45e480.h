@@ -505,10 +505,24 @@ public:
     void RespawnAtCheckpoint(int mode);
     void SetMaterialMode(int mode);       // car setup passes (slots 18/22)
     void SetBodyAlpha(float fade);
+#if 0 // 2026-12-18 (iteration 267): the list is the DrawContext's roots (the body is added to them); the view is the Camera and the
+      // context the DrawContext (RaceMode::DrawCars / DrawLights pass them as (view, context)). Old lines:
     void BuildVisibleParts(int a);
     void DrawCar(int a, int b, int c, Car* viewer); // slot 19
+#endif
+    void BuildVisibleParts(class DrawContext* context);
+    void DrawCar(class Camera* view, class DrawContext* context, int dt, Car* viewer); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext (Car::SunFactor reads its roots at +0x124). Old line:
+    void UpdateLighting(class Camera* view, int b); // slots 20/23
+#endif
+    void UpdateLighting(class Camera* view, class DrawContext* context); // slots 20/23
+#if 0 // 2026-12-18 (iteration 267): (view, context) as DrawCar. Old line:
     void RenderShadow(int a, int b);   // slots 21/24
+#endif
+    void RenderShadow(class Camera* view, class DrawContext* context);   // slots 21/24
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
     void ReloadTextures(int a);
@@ -536,7 +550,13 @@ public:
     // work group S5 (unk_468c40.cpp, model parts)
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
+#if 0 // 2026-12-18 (iteration 265): the camera is the view. Old line:
     void UpdateShadowTarget(int a, int b);   // 0x4699d0
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext. Old line:
+    void UpdateShadowTarget(class Camera* view, int b); // 0x4699d0
+#endif
+    void UpdateShadowTarget(class Camera* view, class DrawContext* context); // 0x4699d0
     void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20
@@ -561,7 +581,10 @@ public:
     // Work group W2 (src/unk_459890.cpp, car damage and contacts)
     void ProcessContacts();            // 0x459910: apply the buffered contact records to the damage state
     // Work group W8 (src/unk_45dac0.cpp, src/unk_45de90.cpp)
+#if 0 // 2026-12-18 (iteration 266): the models are the DrawContext's roots (the SunModels view of include/unk_45dac0.h). Old line:
     float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car (SunModels of include/unk_45dac0.h)
+#endif
+    float SunFactor(class DrawContext* context); // 0x45dac0: shade of the ground under the car (the context's ModelObject roots)
     void UpdateLights();               // 0x45de90
     // Work groups W3-W7 (src/unk_45ad10.cpp, car update and physics step)
     void UpdateSteering(float dt);     // 0x45ad40: steering smoothing, wheel orientation matrices
@@ -577,7 +600,10 @@ public:
     void UpdateDriverTilt();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // Work group G7 (src/unk_459230.cpp, environment map)
+#if 0 // 2026-12-18 (iteration 267): the view is the Camera DrawCar passes (Draw459270 reads its local / world). Old line:
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
+#endif
+    void Draw459270(class Camera* view, class DrawContext* context); // 0x459270
     // fakematch: 2026-12-15 (iteration 210, Car plan step 5): the one-class switch moved two declaration-count reactors, FUN_004a2440 0x4a2440
     // (winmain.cpp) and SaveGame::LoadSlot 0x44d6a0 (unk_44d260.cpp); unused-typedef probes: exact again with +14..+16 symbols (LoadSlot
     // +6..+16). The residue is +14 real members named from the car views: contactTimer/effectsTimer/tracksTimer 0x1414 (Car::Update,

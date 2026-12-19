@@ -12,7 +12,10 @@ public:
     virtual ~MenuScreen2A8();          // 0x429760 (deleting form 0x429740)
     virtual void Setup(MenuGame* game); // 0x4298c0
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded)
+#endif
+    virtual void Draw(int unused);    // 0x4414c0 (empty, folded)
     void ApplyDetailSettings(int arg);        // 0x42a210: apply the detail settings (reached through MenuManager 0x43cb50)
     int Run(MenuGame* game, NetRace* net); // 0x42a2c0
     int Frame();                       // 0x42a330

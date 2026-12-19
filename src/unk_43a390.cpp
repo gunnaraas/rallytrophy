@@ -54,11 +54,14 @@ public:
 // ---- from group draft Z7 ----
 
 // ---- from group draft Z8 ----
+// 2026-12-19 (iteration 273): C4_Icon was a view of SpriteCell (include/unk_43d770.h; LobbyScreen::Draw reads Game::playerName.cells). Old text:
+#if 0
 struct C4_Icon {
     Sprite* sprite;                    // 0x00
     float left, top, right, bottom;    // 0x04: texture rectangle
     float width, height;               // 0x14: size in 1024x768 pixels
 };
+#endif
 
 extern int DAT_004f8d14[];             // text ids by m_rallyInfo[3]
 extern int DAT_004f8d24[];             // by m_ghostMode
@@ -134,7 +137,8 @@ static __forceinline void C4_AppendInline(std::string& line, const char* text)
 }
 
 // FUNCTION: RALLYTROPHY 0x43a3c0
-Screen1378::Screen1378()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::Screen1378()`: commit bf7c959).
+LobbyScreen::LobbyScreen()
 {
     unk24 = 0;
     unk28 = 0;
@@ -144,10 +148,13 @@ Screen1378::Screen1378()
 
 // FUNCTION: RALLYTROPHY 0x43a420
 // SYMBOL: ??_GScreen1378@@UAEPAXI@Z
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen; the symbol is now
+// SYMBOL: ??_GLobbyScreen@@UAEPAXI@Z
 typedef void Generated_43a420();
 
 // FUNCTION: RALLYTROPHY 0x43a440
-Screen1378::~Screen1378()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::~Screen1378()`: commit bf7c959).
+LobbyScreen::~LobbyScreen()
 {
     Release();
 }
@@ -166,7 +173,8 @@ static inline void L_Quad(float* v, float f)
 // copies,
 // so each sprite's stores keep source order; the colours go through an inline four-store helper.
 // History: analysis/history/unk_43a390.md
-void Screen1378::Setup(MenuGame* game)
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Setup(MenuGame* game)`: commit bf7c959).
+void LobbyScreen::Setup(MenuGame* game)
 {
     if (m_state) {
         return;
@@ -195,7 +203,8 @@ void Screen1378::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x43a640
-void Screen1378::Release()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Release()`: commit bf7c959).
+void LobbyScreen::Release()
 {
     if (!m_state) {
         return;
@@ -216,7 +225,8 @@ void Screen1378::Release()
 
 // FUNCTION: RALLYTROPHY 0x43a6b0
 // Entry dispatch is reconstructed; modal frame body is implemented by the parallel group.
-int Screen1378::Open(MenuGame* game, NetRace* net)
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `int Screen1378::Open(MenuGame* game, NetRace* net)`: commit bf7c959).
+int LobbyScreen::Open(MenuGame* game, NetRace* net)
 {
     Setup(game);
     this->net = net;
@@ -230,7 +240,8 @@ int Screen1378::Open(MenuGame* game, NetRace* net)
 // Set unk2c = 1 in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
 // in esi, zero in edi.
 // History: analysis/history/unk_43a390.md
-int Screen1378::Frame()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `int Screen1378::Frame()`: commit bf7c959).
+int LobbyScreen::Frame()
 {
     int wait = 0;
     int quit = 0;
@@ -407,7 +418,10 @@ int Screen1378::Frame()
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
+#endif
+        Draw(0);
     }
     DeleteItemRects();
     int r;
@@ -422,7 +436,8 @@ int Screen1378::Frame()
 
 // FUNCTION: RALLYTROPHY 0x43ad80
 // w and h are accumulated (w = scale; w *= 512.0f): a single product stores the two scaled sizes in another order.
-void Screen1378::BuildRects()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::BuildRects()`: commit bf7c959).
+void LobbyScreen::BuildRects()
 {
     HudPoint uv[4];
     HudPoint pos[4];
@@ -491,7 +506,8 @@ static float LL_BackMargin = 10.0f;
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
 // Exact 557-byte match / 34 relocations; 12 calls and 18 float operands audited.
 // Evidence: docs/analysis/lobby-hit-boxes.md.
-void Screen1378::Layout()
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Layout()`: commit bf7c959).
+void LobbyScreen::Layout()
 {
     Pair top, bottom;
     float y = LL_Y - LL_Margin;
@@ -533,7 +549,17 @@ void Screen1378::Layout()
 // 2026-12-15 (iteration 245, ~40 compiles): (1) `char buf[32]` (was 16): the original's itoa buffer starts at bottom+0x98 and the 16 bytes above it (0xa8..0xb8) are never addressed, so it is one 32-byte buffer: frame 0xa4 -> 0xb4 (orig 0xb8), EH states 1-3 (white, uv, pos) now at the original's frame offsets (-0x30 / -0x70 / -0x50); bytes unchanged (5008 / 3088). (2) Button loop in the sibling screens' idiom (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, as in the exact menus of unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the original instruction for instruction (xor/sete/cmp eax,ebx, state 5 store between): 5008 -> 5015 bytes, insdiff --norm changed lines 787 -> 778, differing 3088 -> 3101. Left: the last 4 frame bytes come from slot sharing: the original's lobby `Color col` has its own slot (bottom+0x50) and hh shares rowTop's (0x30), ours col shares rowTop and hh colD (0x34), because ours keeps colD in ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the session rows). Probes: without the trailing big->SetScale big gets a register in the loop (its function-long live range is what loses); with colD inlined ebx takes the pooled 0xffffffff instead, not big. Not kept: two-level append as <xstring> (`C4_AppendN(line, text, length(text))` with `if (0 < length && Grow(total = len + length, false)) { copy; Eos(total); }`): the original's lea/push-total shape but 4955 B / 885 / 2805 (= the 12-13 total form; total takes ebx and big is spilled, where the original spills text with length esi, total ebp, big ebx); per-arm `const char* msg` on this base 5024 / 897; case 1 as one Print with a `?:` of the two GetText calls 5036 / 802 (merges the call); ly before SetColor / scale stores before ly 3120 / 3104; m_game-> for game (identical).
 // 2026-12-17 (iteration 253, ~30 compiles): 5015 -> 5017 B (orig 5003), insdiff --norm 778 -> 757, differing 3101 -> 3097. Kept: (1) the uv stores in the original's order uv[0], uv[2], uv[1], uv[3] (its dword moves go to +0x54/+0x58, +0x64/+0x68, +0x5c/+0x60, +0x6c/+0x70 in that order); (2) the pos corners as chained assignments (`pos[0].x = pos[3].x = x0; pos[0].y = pos[1].y = ly; pos[1].x = pos[2].x = x1 + x0; pos[2].y = pos[3].y = hh + ly;`): the original stores pos[3].x before pos[0].x, pos[1].y before pos[0].y and uses fst/fstp pairs for the sums; with (1) the whole uv/pos/DrawQuad block is the original's instruction for instruction (only the col slot offset differs). Measured, not kept: per-arm `const char* state` for the lobby status column (`state = GetText(0x130)` / `GetText(0x12f)`, Print after the if): the lobby loop is then the original's shape (push imm; jmp; shared GetText call before the 1.0 pushes) except ebx = big, but the button loop then keeps j in ebx with no pooled zero (5034 B, 3378 differing, --norm 790); `int msg` + a separate `const char* state = GetText(msg)` (5017 / 3098 / 755, byte-neutral); text->SetColorObj(Color(DAT_00508bfc)) for the title colour (sibling idiom; rotates esi/edi/ebp from the prologue: 5021 / 3005 / 804); <xstring> two-level append (C4_AppendN with `Grow(total = len + length)` / `Eos(total)`, the original's lea/push-total rows) on this base 4962 / 2804 / 876 (total takes ebx); dropping the trailing big->SetScale 5025 / 3443; scale stores through game->rankText with big declared later (identical). Frame map (bottom-relative): orig line 0x00, colE/ly/i 0x10, colF 0x14, colD 0x18 (row text/total later), x0 0x1c, rowH 0x20, rowBot/button col 0x24, this 0x28, text 0x2c, rowTop/hh 0x30, string allocator temp 0x34, big 0x38, colC 0x3c, lineH 0x40, colA 0x44, colB 0x48, rowY 0x4c, lobby col 0x50, uv 0x54, pos 0x74, white 0x94, buf 0x98; ours this 0x14, big 0x18, colF 0x20, rowTop/lobby col 0x2c, colD/hh 0x34, text 0x4c, uv 0x50. The one decision left is still ebx in the lobby loop and the rows (orig big, ours colD / the row totals).
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
-void Screen1378::Slot3(int noPresent)
+// 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
+// - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/unk_4303e0.cpp:
+//   `lobby.Open(this, &net)`) with the NetRace; Setup loads data/menu/network_box1.tga / network_box2.tga; this function draws the joined
+//   players (snapshot of NetRace::m_players under the session lock: name, car icon, the car's name once the player's state is 2, ping from
+//   GetLatency), the session settings of the DirectPlay session object DAT_0056b0b8 (rally, stage count, ghost mode, damage, cars, option 4),
+//   the connection status (GetStatus -1 / 0 / 1, joined, host or client) and three buttons (button 1 reads host / client texts) -- the
+//   network lobby, so the class is LobbyScreen;
+// - the slot: MenuScreen vtable slot 3 is the screen's Draw(int noPresent): Frame calls Draw(0) once per frame after the input, and
+//   Game::ConfirmExit draws the current screen under its confirmation box with Draw(1) (the same pattern as its DrawMainMenu(1)); Draw skips
+//   Present only for 1. Most screens draw inside Frame and leave slot 3 as the shared empty 0x4414c0.
+void LobbyScreen::Draw(int noPresent)
 {
     MenuGame* game = m_game;
     WrappedGlyphFont* big = game->rankText;
@@ -589,11 +615,17 @@ void Screen1378::Slot3(int noPresent)
             big->scaleY = DAT_0056aeac * 1.5f;
             for (int k = 0; k < count; k++) {
                 LobbyEntry* e = &entries[k];
+#if 0 // 2026-12-19 (iteration 273): the icon is the player-name screen's cell (Game::playerName.cells at Game + 0x14cc + 0x248 = 0x1714 =
+      // 0xd3 * 0x1c; C4_Icon was a view of SpriteCell: sprite = texture, left / top / right / bottom = uv[0] / uv[1]). Old lines:
                 C4_Icon* icon = &((C4_Icon*)DAT_0056b0c8)[e->unk20 + 0xd3];
                 DAT_0056b0ac->vf35(icon->sprite);
+#endif
+                SpriteCell* icon = &DAT_0056b0c8->playerName.cells[e->unk20];
+                DAT_0056b0ac->vf35(icon->texture);
                 HudPoint uv[4];
                 HudPoint pos[4];
                 Color col(0xffffffff);
+#if 0 // 2026-12-19 (iteration 273): SpriteCell's uv corners (see above). Old lines:
                 uv[0].x = icon->left;
                 uv[0].y = icon->top;
                 uv[2].x = icon->right;
@@ -602,6 +634,15 @@ void Screen1378::Slot3(int noPresent)
                 uv[1].y = icon->top;
                 uv[3].x = icon->left;
                 uv[3].y = icon->bottom;
+#endif
+                uv[0].x = icon->uv[0].x;
+                uv[0].y = icon->uv[0].y;
+                uv[2].x = icon->uv[1].x;
+                uv[2].y = icon->uv[1].y;
+                uv[1].x = icon->uv[1].x;
+                uv[1].y = icon->uv[0].y;
+                uv[3].x = icon->uv[0].x;
+                uv[3].y = icon->uv[1].y;
                 float x1 = DAT_0056aea8 * icon->width * 0.5f;
                 float hh = DAT_0056aeac * icon->height * 0.5f; // original: rounded to a float slot before + ly
                 pos[0].x = pos[3].x = x0;

@@ -159,6 +159,14 @@ static inline const ScenePoint& SP(const Vec3& v) { return v; }
 // (1158 B / 950), `ScenePoint& diff = a - b;` (same 511 but the TU's static-init symbols renumber: _$E22 missing, rejected), `Vec3& p = ob->unk0;
 // p = ocb->position; ob->unk0.y = 0;` (keeps the dead y copy, exits merge again: 1138 B / 515), u3 form listing read (both exits merged into one
 // edx block; its success block also loads unk4c / unk40 in another register order than the original's eax, ecx, edx rotation).
+// 2026-12-18 (iteration 269, ~12 compiles): the distance test is two `rel.Length()` calls in the condition instead of the named
+// `distance` local: VC6 forms one sqrt (a CSE) and keeps it on the x87 stack with `fcom` / `fcomp`, the original's block (no `fld st(0)`;
+// lever (b) of iterations 264-268: a CSE temp and a named local are treated differently). Raw insdiff 126 -> 119 -/+ lines and the
+// whole distance block is the original's; 1146 -> 1144 B, so the positional count rises 511 -> 518 (iterations 134 / 158 measured
+// it against bytes only and did not keep it). Same behaviour (one sqrt either way). Tried, no gain: `CarBody* ocb` before r3 with
+// r3 on ocb (562 / 107 insns), ocb after diff (748), direct-initialised diff (identical), rel on `own` (965); the u3 form
+// (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) with the two Length() calls: 1137 B / 517, exits still merged, and the
+// call-argument register rotation after the `diff` call is unchanged by it (the +8 ob base and the dead y copy do not shift it).
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -209,8 +217,11 @@ void AIDriver::ScanObstacles()
             otherSpeed = otherFwd.x * ocb->vel.x + otherSpeed;
         }
         Obstacle* ob = &obstacles[i];
+#if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
         float distance;
         if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+#endif
+        if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
                 unkbc = 1;
                 ob->valid = 1;
@@ -480,14 +491,15 @@ void AIDriver::FUN_004a0420()
     } else if (DAT_0050132c == 1) {
         limit = DAT_00500e98 + 0.03f;
     }
+    // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
     if (limit < unk110) {
-        if (!FUN_0049f1f0(listeners[scanIndex])) {
+        if (!CanOvertake(listeners[scanIndex])) {
             unk110 = 0.1f;
         } else if (!listeners[scanIndex]->local) {
             unk110 = 0.1f;
         }
     } else if (unk110 < -limit) {
-        if (!FUN_0049f1f0(listeners[scanIndex]) || !listeners[scanIndex]->local) {
+        if (!CanOvertake(listeners[scanIndex]) || !listeners[scanIndex]->local) {
             unk110 = -0.1f;
         }
     }

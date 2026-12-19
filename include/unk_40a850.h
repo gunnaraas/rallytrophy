@@ -42,6 +42,8 @@ struct U40A850Body {
     float hitPos[3];                  // 0x244
     float hitImpulse[3];              // 0x250
     float hitNormal[3];               // 0x25c
+    // 2026-12-19 (iteration 273): FUN_0041d7d0 / FUN_0041fc60 are CarBody::CollideWith(CarBody* other, int flag) / ResolveContacts(Car* car,
+    // void* unused) (include/unk_41b9e0.h, iteration 272; same parameter types: U40A850Body is the CarBody, Step passes 0 for the car).
     int FUN_0041d7d0(U40A850Body* other, int flag);
     void FUN_0041c010();
     void FUN_0041fc60(void* stage, void* unused);
@@ -51,6 +53,11 @@ struct U40A850Body {
     void FUN_0041c220(float a, float b);
 };
 #endif
+// 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h; Fn = StageSign::Step) and its list / item / car views are the
+// real RaceMode (0x58: SetRace's race; Accept = vtable slot 14 RaceMode::Slot14(Player*), items = m_players, whose out-of-line size()
+// is 0x414460 = PlayerVector::Size), Player (car 0x28, state 0x40 = roundState, flag48 = flagged) and Car (body 0x24, hits / applied =
+// stageRef.unk14f4 / applied at 0x14f4 / 0x14f8). Retired:
+#if 0
 struct U40A850Car {
     char unk0[0x24];
 #if 0 // 2026-12-15 (iteration 218): the CarBody
@@ -84,9 +91,13 @@ struct U40A850List {
     virtual int Accept(U40A850Item* it);  // 0x38
     U40A850Vec items;                 // 0x04
 };
+#endif
 // The shared query object at 0x508298: a static data member (guarded destructor), defined in src/unk_409690.cpp.
 struct U40A850Pool { static U40A850Query Shared; };
+// 2026-12-19 (iteration 273): still a view: 0x4114c0 is Stage::CollectNearPoint(TriCollector*, S414Sphere*); the shared query is the
+// U40A850Query stand-in of TriCollector (same layout, its out-of-line ctor 0x40b0f0 sets limit = 0x11) and the sphere StageSign::Step's USph.
 struct U40A850Stage { void Collect(U40A850Query* q, float* sphere); }; // 0x4114c0
+#if 0 // 2026-12-19 (iteration 273): StageSign (include/unk_40a7b0.h), see above
 struct U40A850Prop {
     char unk0[0x4c];
     float k;                          // 0x4c
@@ -101,4 +112,5 @@ struct U40A850Prop {
     int time;                         // 0x64
     void Fn(int dt);                  // original: FUN_0040a850
 };
+#endif
 #endif

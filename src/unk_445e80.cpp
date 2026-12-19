@@ -1031,7 +1031,10 @@ int ServiceMenu::Frame()
             ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
+#endif
+        Draw(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
@@ -1598,7 +1601,8 @@ void ServiceMenu::BuildRects()
 // block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
 // temporaries share). Vtable slot 3 (Draw); the jump table 0x44b8e8 is its switch.
 // History: analysis/history/unk_445e80.md
-void ServiceMenu::Slot3(int skipPresent)
+// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void ServiceMenu::Slot3(int skipPresent)`: commit bf7c959).
+void ServiceMenu::Draw(int skipPresent)
 {
     WrappedGlyphFont* text = m_game->smallText;
     if (DAT_0056b0ac->BeginScene()) {

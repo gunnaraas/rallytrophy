@@ -121,7 +121,17 @@ public:
     SceneDt16 m58;                         // 0x58
     SceneDt20 m68;                         // 0x68
     SceneObj7c obj7c;                      // 0x7c (16 bytes)
+#if 0 // 2026-12-19 (iteration 272): the stage ini's Animal* values (StageConfigLoader::animalSpeed .. animalPropability, include/unk_411600.h:
+      // Stage + 0x234..0x248), read by Stage::UpdateAnimal 0x417540. Old line:
     BYTE pad8c[0x1a0 - 0x8c];
+#endif
+    BYTE pad8c[0x94 - 0x8c];
+    float animalSpeed[2];                  // 0x94 (Stage + 0x234): AnimalSpeed ([0] walking, [1] inside the scare distance)
+    float animalAnimationSpeed;            // 0x9c (Stage + 0x23c): AnimalAnimationSpeed (animation phase per unit walked, over animalSpeed[0])
+    float animalActivateDistance;          // 0xa0 (Stage + 0x240): AnimalActivateDistance (spawn on a record within this distance of the player ...)
+    float animalScareDistance;             // 0xa4 (Stage + 0x244): AnimalScareDistance (... and outside activate - scare)
+    float animalPropability;               // 0xa8 (Stage + 0x248): AnimalPropability (sic; chance per spawn, 1023 = always)
+    BYTE padac[0x1a0 - 0xac];
 };
 
 // 2026-12-15 (iteration 219): the methods below were declared on StageScene, but their `this` is the whole Stage (the offsets are Stage offsets: 0x2c / 0x3c scene and block

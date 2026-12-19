@@ -66,7 +66,10 @@ public:
     virtual ~TrackSelectMenu();        // 0x441760 (deleting form 0x4414d0)
     virtual void Setup(MenuGame* game); // 0x4418d0
     virtual void Release();            // 0x443480 (own implementation)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+#endif
+    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
     void LoadRallyData();              // 0x442b20
     int GetRallyCount();               // 0x443580
     int GetStageCount(int rally);      // 0x443620

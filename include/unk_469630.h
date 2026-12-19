@@ -12,8 +12,12 @@ public:
     virtual void slot2();
     virtual void slot3();
     virtual void slot4();
+#if 0 // 2026-12-18 (iteration 267): the view is the Camera and the context the DrawContext (Car::DrawCar / RenderShadow pass them). Old lines:
     virtual void Render(RenderDevice* device, int arg);              // 0x14 (slot 5)
     void Prepare(RenderDevice* device, int a, void* context, void* caster, int flag); // 0x470940
+#endif
+    virtual void Render(RenderDevice* device, class Camera* view);   // 0x14 (slot 5)
+    void Prepare(RenderDevice* device, class Camera* view, class DrawContext* context, void* caster, int flag); // 0x470940
     void SetLightMatrix(const float* m);                              // 0x472c20
     void SetCaster(void* caster, int index);                          // 0x472c40
 };
@@ -28,9 +32,15 @@ struct CarShadowTarget {
     void Update(struct RenderBody* body, int a, const float* centre, int radius); // 0x4b9d30
 };
 #endif
+// 2026-12-18 (iteration 265): CarShadowTarget is the ShadowUpdater (include/unk_4b9d30.h): its one member is ShadowUpdater::Update 0x4b9d30
+// (body, camera, centre, radius), and the 16 bytes at 0x20f0 are its std::vector<ShadowMesh*>. The camera is the view that
+// RaceMode::DrawShadows passes down through Car::UpdateLighting. Old lines:
+#if 0
 struct CarShadowTarget {
     void Update(CarBody* body, int a, const float* centre, float radius); // 0x4b9d30
 };
+#endif
+#include "unk_4b9d30.h"
 
 // 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
 #include "raw_vec3.h"
@@ -108,6 +118,9 @@ struct ColourPart {
     void SetColour(float k);           // 0x4021b0
 };
 
+// 2026-12-18 (iteration 267): retired: the object is the DrawContext and +0x160 its `specials` array (Car::DrawCar reads the first
+// light's SceneNode::world). Old text:
+#if 0
 // The view object passed to the render code: +0x160 is the camera, whose first field is the lead object with the
 // world matrix at +0x60.
 struct RenderLead {
@@ -121,6 +134,7 @@ struct RenderView {
     BYTE unk0[0x160];
     RenderCamera* camera;              // 0x160
 };
+#endif
 
 // The Stage object at Car+0x14fc: lighting range and the per-surface dust counts and scales.
 struct RenderStage {
@@ -148,8 +162,12 @@ struct CarRenderView {
     int CanSee(RenderBody* body);      // 0x464ea0: the viewer car's visibility test
 #endif
     int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
+#if 0 // 2026-12-18 (iteration 267): phantom (Car::Draw459270 0x459270, called on the Car as (view, context)). Old line:
     void Draw459270(int a, void* view); // 0x459270
+#endif
+#if 0 // 2026-12-18 (iteration 266): phantom (Car::SunFactor 0x45dac0, called on the Car). Old line:
     float SunFactor(int a);            // 0x45dac0
+#endif
     BYTE unk0[0x24];
 #if 0 // 2026-12-15 (iteration 237): CarBody
     RenderBody* body;                  // 0x24
@@ -183,8 +201,12 @@ struct CarRenderView {
     float colourScaleB;                // 0x209c
     BYTE unk20a0[0x20ec - 0x20a0];
     CarShadow* shadow;                 // 0x20ec
+#if 0 // 2026-12-18 (iteration 265): the ShadowUpdater (16 bytes). Old lines:
     CarShadowTarget shadowTarget;      // 0x20f0
     BYTE unk20f1[0x1bce4 - 0x20f1];
+#endif
+    ShadowUpdater shadowUpdater;       // 0x20f0
+    BYTE unk2100[0x1bce4 - 0x2100];
     int cubeMap;                       // 0x1bce4
     int shadowMode;                    // 0x1bce8
 };

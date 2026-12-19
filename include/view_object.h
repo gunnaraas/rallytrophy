@@ -55,6 +55,7 @@ struct CameraAxes {
 // The camera: a scene node whose world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
 // position (the translation row). The camera step (ViewManager::FUN_00456b10) keeps the previous frame's pose at
 // 0x134..0x183 and the frame time at 0x1c4; the particle and rain renderers stretch their sprites along that motion.
+// 2026-12-18 (iteration 270): the camera step ViewManager::FUN_00456b10 is now named ViewManager::UpdatePose.
 class Camera : public SceneNode {
 public:
     Camera();                       // 0x4b77b0
@@ -73,6 +74,7 @@ public:
     float fov;                      // 0x12c
     int autoFov;                    // 0x130: nonzero = the field of view follows the target distance (ViewManager::FUN_00456b10);
                                     //        copied from the stage camera zone (ViewManager::UpdateZone)
+                                    //        (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose)
     int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
     float previousPosition[3];      // 0x138: last frame's position
     ViewMatrix previous;            // 0x144: last frame's matrix (identity by the ctor)

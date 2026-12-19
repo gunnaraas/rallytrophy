@@ -45,6 +45,12 @@ extern "C" void fun_004c1998();
 // original's, but the colour stores go early, ebp zero shorter); colour inside the helper too: 919 / 360; that with u1/v1 after
 // vertex 0: 911 / 333 / 77 lines (under size: ebp keeps the zero longer than the original; x87 not the original's). Pointer-parameter
 // helper stores do not rank ahead of the cursor stores the way CarRain's reference-parameter member stores do. Unchanged (934 / 338).
+// 2026-12-18 (iteration 270, ~8 compiles, no source change): the CarRain register-ranking lever (tied cursors ranked by first
+// in-loop increment) does not apply: all six cursors already get the original's registers (esi/edi are free here, ebp holds temps); the
+// residue is the scheduling / ebp zero lifetime. Uniform per-vertex orders with u1/v1 at the loop top or after vertex 0 (raw
+// insdiff -/+ lines vs 83 now): NPCUV top 919 B / 363 / 98, NPCUV after v0 911 / 334 / 79 (iteration 258's under-size form),
+// NPUVC top 921 / 363 / 80, NPUVC after v0 915 / 351 / 87; vertex 2 as N-U-V-C-P / N-C-U-V-P (zero temp ending at vertex 2's
+// normal, as the original) with vertex 3 uniform or C-U-V-N-P: 919-922 B / 353-358 / 85-93. Unchanged (934 / 338).
 WindowRain::WindowRain(int count)
 {
     drops = 0;

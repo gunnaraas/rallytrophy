@@ -138,10 +138,13 @@ struct EnvCamera {
 };
 #endif
 
+// 2026-12-18 (iteration 267): retired: the context is the DrawContext and 0x4b8340 its StampVisible (include/unk_481390.h). Old text:
+#if 0
 // The second argument: a draw context whose entries get their +0x10 field reset (0x4b8340).
 struct EnvContext {
     void FUN_004b8340();               // 0x4b8340
 };
+#endif
 
 // 2026-12-15 (iteration 236): LightViewEnv is the camera's SceneTransform (Concat = SceneTransform::Multiply 0x4b55e0). Old text:
 #if 0

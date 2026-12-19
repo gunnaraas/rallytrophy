@@ -140,8 +140,13 @@ public:
     void SetScale(DV3 s);               // 0x420490 (ScaleBody::SetScale(x, y, z); the caller passes a copy)
     void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
     void FUN_0041c540();                // 0x41c540
+#if 0 // 2026-12-19 (iteration 272): named (evidence at the definitions, src/unk_41b9e0.cpp); 0x41fc60's first argument is the Car (Car::ApplyCarCollisions passes
+      // `this`; the body reads Car::damageSpeedMin and calls Car::AddContact), null from the prop collision code. Old lines:
     int FUN_0041d7d0(CarBody* other, int flag); // 0x41d7d0: body-vs-body collision
     void FUN_0041fc60(void* stage, void* unused); // 0x41fc60: contact impulses
+#endif
+    int CollideWith(CarBody* other, int flag);  // 0x41d7d0: triangle model vs the other body's; records contacts on this (and on other if flag)
+    void ResolveContacts(class Car* car, void* unused); // 0x41fc60: the recorded contacts into force2 / torque2, damage reports to car
     int FUN_0041ca70(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide)
     void FUN_0041ef60(void* stage, void* owner, int flag); // 0x41ef60 (defined as RespBody::Respond)
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change

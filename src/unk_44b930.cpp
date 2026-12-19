@@ -316,7 +316,10 @@ int ReplayMenu::Frame()
                 }
             }
         }
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
+#endif
+        Draw(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
@@ -458,7 +461,8 @@ void ReplayMenu::RefreshRecords()
 // Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
 // m_selected)` is computed before `Color col` is constructed; constants scaled const * scale. Vtable slot 3 (Draw).
 // History: analysis/history/unk_44b930.md
-void ReplayMenu::Slot3(int skipPresent)
+// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void ReplayMenu::Slot3(int skipPresent)`: commit bf7c959).
+void ReplayMenu::Draw(int skipPresent)
 {
     MenuGame* game = m_game;
     WrappedGlyphFont* text = game->smallText;

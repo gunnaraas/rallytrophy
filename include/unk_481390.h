@@ -77,15 +77,18 @@ public:
     float FUN_0049d720(Vec3* point, class AiSegment* segment);
     float ProportionalSteer(float unused);
     void UpdateStuck();
-    int FUN_0049f1f0(Player* other);
+    // 2026-12-18 (iteration 268): FUN_0049f1f0 is CanOvertake (previous line `int FUN_0049f1f0(Player* other);`: commit fcea41e).
+    int CanOvertake(Player* other);  // 0x49f1f0: 1 when our squared speed beats the other car's by 2.5x (1.5x: local player within 12 m); sets the overtake push unk9c
     void UpdateTractionLimits();
     void UpdateStuckState(float dt);
     void UpdateWander();
     // Defined in the other parts of the AI driver module.
     float UpdatePathTarget();
     void FUN_0049d060();
-    float FUN_0049d970();
-    float FUN_0049e3d0();
+    // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget and FUN_0049e3d0 UpdatePredictedTarget (previous lines
+    // `float FUN_0049d970();` / `float FUN_0049e3d0();`: commit da8e196). Evidence at the definitions (src/unk_49b8e0.cpp).
+    float UpdateLookAheadTarget();     // 0x49d970: steering target a speed-dependent distance (5..36) along the racing line; sets steerOffset
+    float UpdatePredictedTarget();     // 0x49e3d0: racing-line target at the car's position 1.43 s ahead (speed capped at 15); sets unkd4 / unk24 for FUN_0049d060
     void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
     void ScanObstacles();
@@ -150,7 +153,9 @@ public:
     int unk170;                        // 0x170
     int unk174;                        // 0x174
     int unk178;                        // 0x178
-    int unk17c;                        // 0x17c
+    // 2026-12-18 (iteration 271): unk17c is the look-ahead segment (UpdateLookAheadTarget stores it, FUN_0049d060 brakes on its curve value); previous line
+    // `int unk17c;                        // 0x17c`: commit da8e196.
+    class AiSegment* lookAheadSegment; // 0x17c: the segment the steering look-ahead ends on (UpdateLookAheadTarget)
     void* curSegment;                  // 0x180: current AiSegment
     float tuning[6];                   // 0x184: BrakingEnd, BrakingHardness, BrakingStart, OversteeringStrength, SlowDownHardness, SlowDownStart
     float skill[3];                    // 0x19c: set by SetSkill
@@ -197,10 +202,23 @@ public:
     void RespawnAtCheckpoint(int mode);
     void SetMaterialMode(int mode);       // car setup passes (slots 18/22)
     void SetBodyAlpha(float fade);
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old lines:
     void BuildVisibleParts(int a);
     void DrawCar(int a, int b, int c, Car* viewer); // slot 19
+#endif
+    void BuildVisibleParts(class DrawContext* context);
+    void DrawCar(class Camera* view, class DrawContext* context, int dt, Car* viewer); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the camera is the view (RaceMode::DrawShadows' Camera, ShadowUpdater::Update's cam). Old line:
     void UpdateLighting(int a, int b);   // slots 20/23
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext (Car::SunFactor reads its roots at +0x124). Old line:
+    void UpdateLighting(class Camera* view, int b); // slots 20/23
+#endif
+    void UpdateLighting(class Camera* view, class DrawContext* context); // slots 20/23
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old line:
     void RenderShadow(int a, int b);   // slots 21/24
+#endif
+    void RenderShadow(class Camera* view, class DrawContext* context);   // slots 21/24
     void AttachStage(Stage* stage, int b);
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
@@ -293,7 +311,13 @@ public:
     // work group S5 (unk_468c40.cpp, model parts)
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Work group S6/S8 (0x469630-0x46a89f): render transforms, lighting, shadow, surface mix, gauges.
+#if 0 // 2026-12-18 (iteration 265): the camera is the view. Old line:
     void UpdateShadowTarget(int a, int b);   // 0x4699d0
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext. Old line:
+    void UpdateShadowTarget(class Camera* view, int b); // 0x4699d0
+#endif
+    void UpdateShadowTarget(class Camera* view, class DrawContext* context); // 0x4699d0
     void UpdateSurfaceMix(float k);        // 0x469ea0
     // Work group S7 (unk_469630.cpp): particle emission and tyre tracks.
     void EmitEffects(float a, float b, float c); // 0x469a20
@@ -326,7 +350,10 @@ public:
     // Work group W2 (src/unk_459890.cpp, car damage and contacts)
     void ProcessContacts();            // 0x459910: apply the buffered contact records to the damage state
     // Work group W8 (src/unk_45dac0.cpp, src/unk_45de90.cpp)
+#if 0 // 2026-12-18 (iteration 266): the models are the DrawContext's roots (the SunModels view of include/unk_45dac0.h). Old line:
     float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car (SunModels of include/unk_45dac0.h)
+#endif
+    float SunFactor(class DrawContext* context); // 0x45dac0: shade of the ground under the car (the context's ModelObject roots)
     void UpdateLights();               // 0x45de90
     // Work groups W3-W7 (src/unk_45ad10.cpp, car update and physics step)
     void UpdateSteering(float dt);     // 0x45ad40: steering smoothing, wheel orientation matrices
@@ -342,7 +369,10 @@ public:
     void UpdateDriverTilt();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // Work group G7 (src/unk_459230.cpp, environment map)
+#if 0 // 2026-12-18 (iteration 267): typed as include/unk_45e480.h. Old line:
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
+#endif
+    void Draw459270(class Camera* view, class DrawContext* context); // 0x459270
 };
 #endif
 struct CarSub {                        // object at Car+0x14fc
@@ -457,7 +487,8 @@ public:
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
-    void FUN_00417540(class Player* player, int time, int dt); // 0x417540
+    // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
+    void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
     void StepElements(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
@@ -1108,16 +1139,41 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetup(int a, struct ViewPoint* view); // slot 18
 #endif
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext (the race's m_unk0c, the mirror's s_context), the view the Camera. Old lines:
     virtual void DrawSetup(int a, class Camera* view); // slot 18
     virtual void DrawCars(int a, int b, int c); // slot 19
+#endif
+    virtual void DrawSetup(class DrawContext* context, class Camera* view); // slot 18
+    virtual void DrawCars(class DrawContext* context, class Camera* view, int dt); // slot 19
+#if 0 // 2026-12-18 (iteration 265): the view is the Camera (callers pass the race's ViewManager / the mirror's camera). Old line:
     virtual void DrawShadows(int a, int b);    // slot 20
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext (the race's m_unk0c, the mirror's s_context). Old line:
+    virtual void DrawShadows(int a, class Camera* view); // slot 20
+#endif
+    virtual void DrawShadows(class DrawContext* context, class Camera* view); // slot 20
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLights(int a, int b);     // slot 21
+#endif
+    virtual void DrawLights(class DrawContext* context, class Camera* view); // slot 21
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
 #endif
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext. Old line:
     virtual void DrawSetupExcept(int a, class Camera* view, Car* skip); // slot 22
+#endif
+    virtual void DrawSetupExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 22
+#if 0 // 2026-12-18 (iteration 265): the view is the Camera. Old line:
     virtual void DrawShadowsExcept(int a, int b, Car* skip); // slot 23
+#endif
+#if 0 // 2026-12-18 (iteration 266): the context is the DrawContext. Old line:
+    virtual void DrawShadowsExcept(int a, class Camera* view, Car* skip); // slot 23
+#endif
+    virtual void DrawShadowsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 23
+#if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
+#endif
+    virtual void DrawLightsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
     virtual int AllFinished();         // slot 26
     virtual void SendStartTimes();     // slot 27
@@ -1647,7 +1703,11 @@ public:
     // The other M1 members (src/unk_4563e0.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
+    // 2026-12-18 (iteration 270): FUN_00456b10 is UpdatePose (evidence at the definition, src/unk_4563e0.cpp). Old line:
+#if 0
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
+#endif
+    void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)
     void FUN_004578c0(float* eye, float* look); // 0x4578c0: preset offsets for the current view
     Car* target;                       // 0x1cc: the followed Car
     Stage* stage;                      // 0x1d0
@@ -1675,6 +1735,7 @@ public:
     Camera* prevZone;                  // 0x1ec: candidate zone
     // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
     // reverse of the names below; the names are kept because the other functions only copy the pair around.
+    // (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose.)
     Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)
     Vec3 look;                         // 0x1fc: look-at output
     Vec3 smoothEye;                    // 0x208: eye relative to the car, smoothed
@@ -1687,6 +1748,10 @@ public:
 
 // The growable array of rallytrophy.h (Array<T>), for module files that do not
 // include it: data, end, count, capacity, grow step.
+// 2026-12-18 (iteration 266): the elements are SceneNodes (DrawContext::roots of include/unk_4b7a40.h: the visible models
+// Stage::CollectVisible adds, then the camera; Car::SunFactor and ParallelShadow read them as ModelObjects of type 1).
+// Was ViewArray of ViewManager*. Old lines:
+#if 0
 struct ViewArray {
     ViewManager** m_data;              // 0x0
     ViewManager** m_end;               // 0x4
@@ -1698,6 +1763,18 @@ struct ViewArray {
         if (m_count == m_capacity) {
             ViewManager** data = (ViewManager**)operator new((m_capacity + m_grow) * sizeof(ViewManager*));
             memcpy(data, m_data, m_capacity * sizeof(ViewManager*));
+#endif
+struct NodeArray {
+    SceneNode** m_data;                // 0x0
+    SceneNode** m_end;                 // 0x4
+    int m_count;                       // 0x8
+    int m_capacity;                    // 0xc
+    int m_grow;                        // 0x10
+    void Add(SceneNode* const& item)
+    {
+        if (m_count == m_capacity) {
+            SceneNode** data = (SceneNode**)operator new((m_capacity + m_grow) * sizeof(SceneNode*));
+            memcpy(data, m_data, m_capacity * sizeof(SceneNode*));
             m_capacity += m_grow;
             operator delete(m_data);
             m_data = data;
@@ -1728,14 +1805,28 @@ public:
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
 #endif
     void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
+    // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
+    // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
+    // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing
+    // (typedef probes: exact at +1 only).
+    void StampVisible();               // 0x4b8340
     void ClearViews()
     {
-        views.m_end = views.m_data;
-        views.m_count = 0;
+        roots.m_end = roots.m_data;
+        roots.m_count = 0;
     }
     BYTE unk04[0x124 - 4];
+#if 0 // 2026-12-18 (iteration 266): the scene roots (DrawContext::roots of include/unk_4b7a40.h). Old line:
     ViewArray views;                   // 0x124
+#endif
+    NodeArray roots;                   // 0x124: the scene nodes drawn this frame
+#if 0 // 2026-12-18 (iteration 267): the other three node arrays of DrawContext (include/unk_4b7a40.h); Car::DrawCar reads the first light
+      // of `specials` (the type-2 nodes DrawContext hands to the device's light slot 0x9c). Old line:
     BYTE unk138[0x174 - 0x138];
+#endif
+    NodeArray solids;                  // 0x138: flagged-4 (translucent-bounds) nodes
+    NodeArray normals;                 // 0x14c
+    NodeArray specials;                // 0x160: type-2 nodes (the lights)
 #if 0 // 2026-12-16 (iteration 247): the fog range / density and the light colour are floats (Stage::scene fog, ambientColor; include/unk_40c830.h)
     int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
     int unk178;
@@ -1816,7 +1907,10 @@ public:
     void UpdateViewport(int keep);     // 0x494f00 (thiscall, ret 4)
     void PickBestPlayer();             // 0x495000
     void DrawCountdown(RaceMode* mode); // 0x495080 (thiscall, ret 4)
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
     int FUN_00493650(int demo);                 // 0x493650: the per-frame race loop (thiscall, ret 4)
+#endif
+    int RaceLoop(int demo);                 // 0x493650: the per-frame race loop (thiscall, ret 4)
     void HandleCameraKeys(ViewManager* view, int demo); // 0x494d00 (thiscall, ret 8)
     int Run(RaceMode* mode, int demo, BYTE a, BYTE b); // 0x4921d0 (thiscall, ret 0x10)
     int RunAttract(RaceMode* mode);    // 0x492e40 (thiscall, ret 4)

@@ -57,6 +57,9 @@ struct HitBody {
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
+// 2026-12-19 (iteration 273): retired: the parts are the Car's ModelObjects (Car::hoodCrash / trunkCrash): position, local and meshes are
+// SceneNode / ModelObject members (same bytes). Old text:
+#if 0
 struct HitPart {
     BYTE unk0[0x14];
     float pos[3];                      // 0x14
@@ -68,6 +71,7 @@ struct HitPart {
     MeshList meshes;                   // 0x124
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
+#endif
 struct HitPlayer {
     BYTE unk0[0x30];
     int noDamage;                      // 0x30
@@ -131,8 +135,12 @@ struct ContactView {
     BYTE unk1088[0x133c - 0x1088];
     float brake;                       // 0x133c
     BYTE unk1340[0x1f68 - 0x1340];
+#if 0 // 2026-12-19 (iteration 273): the Car's crash models are ModelObjects (Car::hoodCrash / trunkCrash, include/unk_45e480.h). Old lines:
     HitPart* hood;                     // 0x1f68
     HitPart* trunk;                    // 0x1f6c
+#endif
+    ModelObject* hood;                 // 0x1f68
+    ModelObject* trunk;                // 0x1f6c
     BYTE unk1f70[0x1bcf0 - 0x1f70];
     HitLamp lamp[4];                   // 0x1bcf0
     HitObject* lampObject;             // 0x1bd30
@@ -164,7 +172,9 @@ struct ContactView {
     int hardVolume;                    // 0x1f2ec
     float softPos[3];                  // 0x1f2f0
     int softVolume;                    // 0x1f2fc
+#if 0 // 2026-12-18 (iteration 265): phantom declaration (the function is Car::ApplyWheel 0x45a7a0; ProcessContacts calls it on this). Old line:
     void ApplyWheel(int n);            // 0x45a7a0
+#endif
 };
 #define CV_OFFSET(m) ((int)&((ContactView*)0)->m)
 typedef char ContactView_check1[CV_OFFSET(lamp) == 0x1bcf0 ? 1 : -1];
@@ -262,12 +272,15 @@ typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // A 4x4 matrix with an empty destructor (the part matrices below get EH states).
+// 2026-12-19 (iteration 273): retired: the part matrices are SceneTransform (the same empty ctor / dtor and EH states). Old text:
+#if 0
 class PartMatrix {
 public:
     PartMatrix() {}
     ~PartMatrix() {}
     float m[16];
 };
+#endif
 // Inverts a rotation + translation matrix in place (inlined in the original).
 static inline void InvertRigid(float* m, float tz)
 {
@@ -334,6 +347,25 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // 2026-12-17 (iteration 252, ~16 compiles): no kept change (3722 / 344). Frame map of the first hunk: the original's [ebp-0x14] is the v spill (live to the hood loop) shared with the wheel-1 d2, the a/b clamp temps and the lamp-loop s (26 refs); ours puts v at -0x30 below the trunk/hood pm slot (-0x1c, which the original has at -0x24) and the wheel-1 r2. Tried without effect (all 344): renaming v (cv, car, view, c, self, me), `ContactView* const v`, a `ContactView& c` reference, wheel-1 d2/r2 names (dist2/dd/distSq x r2/radSq/rr: not a name tie); float stores for inv2.m[12]/m[13] (fld/fstp, 3734 bytes / 2998) and SceneTransform for PartMatrix (same bytes as PartMatrix). Not retried: the shared `mesh` variable for the body/trunk/hood meshes (322, rejected as steering at the iteration-149 merge).
 // 2026-12-17 (iteration 254, ~35 compiles): no kept change (3722 / 344). Slot model measured with probes (/FAs frame symbols): locals are packed by counted references, highest first, each into the newest compatible slot. b (7: def, `+=` 2, clamp 3, final read) outranks the v/this spill (5: entry store + 4 reloads around the trunk/hood rep movs), so b opens a slot and v joins it; the original's v shares the a / wheel-1 d2 / lamp s slot, so it was ranked before b. Probes (not kept, code changes): b's clamp removed (b 4) or cut to one read (b 5, the tie goes to v) -> v joins a/s at -0x14 and lo moves to the original's -0x20; b 6 -> unchanged; a 4 -> v joins s/b; b 9 -> v joins a; a third PartMatrix block (v 7) -> v joins a/s. So the original's v had >= 7 counted refs (or b <= 5) with the same final instructions. Natural forms tried, v stays with b in all: wp before a, b before a, b from steerDamage / a from brakeDamage directly, Clamp01(float&) on b (b's def becomes the original's fld/fstp and d2/r2 move to the original's groups, but 3720 bytes / 1130), PassFloat on b (same as Clamp01&), SetDamage(Clamp01(a), Clamp01(b)) by value (kept on the x87 stack, 1795), SetDamage with the clamps inside (2372), a/b at function scope, trunk/hood through a DentPart inline helper (356), trunk/hood loops as guarded do-while / while / `!= 0` guard (identical or worse), the noDamage `||` split into two returns (not cross-jumped, 3735). Lead: the source of two more counted v-spill references (reloads that cross-jumping merges later?) - not found.
 // 2026-12-17 (iteration 256, math-level sweep): fabsf(py): no change.
+// 2026-12-18 (iteration 265, ~14 compiles): 3722 / 344 unchanged. Kept (same bytes): the four ApplyWheel calls on this (Car::ApplyWheel), the
+// phantom ContactView::ApplyWheel declaration retired. Probes, not kept: `#define v ((ContactView*)this)` (350; using `this` directly gives
+// the v spill no extra counted references, v stays at -0x30), Clamp01(float&) on b, on a and b, or on all six clamp sites (3720 / 1130: b's
+// def becomes the original's fld/fstp, v moves to -0x2c), float& Clamp01 + SetDamage(const float&, const float&) (3725 / 1775), SetDamage(a, b)
+// by value (3727 / 1774, frame unchanged), the two final stores swapped (3727 / 1768: v then joins a's slot group as in the original - the
+// a/b 7:7 tie follows the order of their last references, see UpdateWheelContact's vNew/pNew in src/unk_45ad10.cpp - but the wheel IV
+// rebases to the steerDamage store). Lead: a natural form in which b's last reference precedes a's while the stores stay brake, steer.
+// 2026-12-18 (iteration 266, 3 compiles): 3722 / 344 unchanged, no kept change. HitWheel::SetDamage(const float& brake, const float& steer)
+// alone (no Clamp01): 3725 / 1775, the same as with the float& clamps (the reference binding is evaluated b first, but the wheel IV rebases:
+// the stores become [edi+0x284] / [edi+0x288]). Inspection of Clamp01(float&) on b and a (3720 / 1130, recorded in 265): the clamp block then
+// reloads the spring IV into ebx before the clamps, the original the wheelDamage IV into ecx (`mov ecx,[ebp-0x38]`), and the final stores
+// stay int copies (original fld/fstp) - the store form follows that IV choice, not the store spelling. The UpdateWheelContact lever of this
+// iteration (walk increments in the for statement) has no counterpart here: the wheel loop's cursors are compiler IVs.
+// 2026-12-19 (iteration 273, ~6 compiles): 3722 / 344 unchanged. Kept (same bytes, EH same structure): the trunk / hood parts are the Car's
+// ModelObjects (ContactView::hood / trunk typed ModelObject*, as Car::hoodCrash / trunkCrash): `part->meshes.At(0)`, `inv2 = part->local` into a
+// SceneTransform, position.x / .y / .z; the HitPart view and PartMatrix are in dated `#if 0` blocks. Probes, not kept: the body as CarBody
+// (`v->body->meshes.At(0)` gives `mov ecx,[esi+0x24]; add ecx,0x124` where the original has HitBody::Mesh's `mov eax; lea ecx,[eax+0x124]`:
+// 347; boundsA.a.y / b.z / c are the f0a4 / f0b4 / centre fields), float copies of position.x / .y into inv2.m[12] / m[13] on the real types
+// (3734 / 2998, as recorded for PartMatrix). x87check --sym: only the two final brake / steer stores differ (int copies vs fld / fstp).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -441,6 +473,7 @@ void Car::ProcessContacts()
     }
 
     // dents in the trunk and hood parts, in their own frame
+#if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
     HitPart* part = v->trunk;
     if (part) {
         PartMatrix inv2;
@@ -449,6 +482,15 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
+#endif
+    ModelObject* part = v->trunk;
+    if (part) {
+        SceneTransform inv2;
+        MeshNode* pm = part->meshes.At(0);
+        inv2 = part->local;
+        *(int*)&inv2.m[12] = *(int*)&part->position.x;
+        *(int*)&inv2.m[13] = *(int*)&part->position.y;
+        InvertRigid(inv2.m, part->position.z);
         for (i3 = 0; i3 < v->count; i3++) {
             HitRec* r = &v->rec[i3];
             Vec3 local;
@@ -463,6 +505,7 @@ void Car::ProcessContacts()
         }
     }
     part = v->hood;
+#if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
     if (part) {
         PartMatrix inv2;
         MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
@@ -470,6 +513,14 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
+#endif
+    if (part) {
+        SceneTransform inv2;
+        MeshNode* pm = part->meshes.At(0);
+        inv2 = part->local;
+        *(int*)&inv2.m[12] = *(int*)&part->position.x;
+        *(int*)&inv2.m[13] = *(int*)&part->position.y;
+        InvertRigid(inv2.m, part->position.z);
         for (i4 = 0; i4 < v->count; i4++) {
             HitRec* r = &v->rec[i4];
             Vec3 local;
@@ -618,10 +669,10 @@ void Car::ProcessContacts()
             v->zone754 = 1.0f;
         }
     }
-    v->ApplyWheel(0);
-    v->ApplyWheel(1);
-    v->ApplyWheel(2);
-    v->ApplyWheel(3);
+    ApplyWheel(0);
+    ApplyWheel(1);
+    ApplyWheel(2);
+    ApplyWheel(3);
 
     // lamps and windows
     bool lamp0 = false;
