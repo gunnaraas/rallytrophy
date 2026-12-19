@@ -154,7 +154,10 @@ public:
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
     GameScreen11A4 screen11a4;         // 0x11a4 (0x01)
+#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
     Screen1378 lobby;                  // 0x1378 (0x02)
+#endif
+    LobbyScreen lobby;                  // 0x1378 (0x02)
     PlayerNameMenu playerName;         // 0x14cc (0x03)
     GameScreen1E9C screen1e9c;         // 0x1e9c (0x04)
     SlotMenu slots;                    // 0x2008 (0x05)

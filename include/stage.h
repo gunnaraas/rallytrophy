@@ -413,7 +413,10 @@ public:
 #if 0 // 2026-12-15 (iteration 234): U40A7B0Owner (see SOwner40A7B0 above)
     StVecD<SOwner40A7B0*> signs;         // 0x088
 #endif
+#if 0 // 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (Set58 = SetRace, m_target = body; Step = the former U40A850Prop::Fn). Old line:
     StVecD<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
+#endif
+    StVecD<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
     StList<StNodeD> list98;                 // 0x098
     StList<StNode> listac;                  // 0x0ac
     StList<StNode> listc0;                  // 0x0c0

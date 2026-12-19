@@ -20,7 +20,9 @@
 #include "unk_411170.h"
 #include "unk_4758b0.h"             // Sky
 #include "unk_474c50.h"             // WeatherEffect
+#if 0 // 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h, through stage.h); nothing else of the header is used here. Old line:
 #include "unk_40a850.h"             // U40A850Prop (Stage::StepElements)
+#endif
 
 
 // FUNCTION: RALLYTROPHY 0x411170
@@ -50,10 +52,12 @@ void Stage::SyncElements()
 
 // FUNCTION: RALLYTROPHY 0x4112a0
 // History: analysis/history/unk_411170.md
+// 2026-12-19 (iteration 273): Set58 is StageSign::SetRace(RaceMode*, Stage*) (previous line `signs.first[i]->Set58((int)race, (int)this);`:
+// commit bf7c959).
 void Stage::SetRace(RaceMode* race)
 {
     for (unsigned int i = 0; i < signs.Size(); i++)
-        signs.first[i]->Set58((int)race, (int)this);
+        signs.first[i]->SetRace(race, this);
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
@@ -62,7 +66,10 @@ void Stage::SetRace(RaceMode* race)
 void Stage::StepElements(int a)
 {
     for (unsigned int i = 0; i < signs.Size(); i++)
+#if 0 // 2026-12-19 (iteration 273): the view's Fn is StageSign::Step. Old line:
         ((U40A850Prop*)signs.first[i])->Fn(a);   // 2026-12-15 (iteration 234): the prop view of the owner (was the S6Elem view)
+#endif
+        signs.first[i]->Step(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
@@ -178,8 +185,12 @@ extern int DAT_00501464, DAT_00501460, DAT_0050132c;
 extern char DAT_004f3bd8[];          // "CPUSplit0": the digit at [8] is patched in the loop
 extern char DAT_004f3bc8[];          // "CPUFTCSplit0": digit at [11]
 
+// fakematch: 2026-12-19 (iteration 273): Raw2 / Raw3 are unused (only Raw4 copies the SplashColor vectors). Retiring them settles the LoadConfig
+// 0x411600 symbol-count tie that the StageSign step (include/unk_40a7b0.h, the unk_40a850.h include dropped above) moved. Old lines:
+#if 0
 struct Raw2 { int a, b; };
 struct Raw3 { int a, b, c; };
+#endif
 struct Raw4 { int a, b, c, d; };
 
 static inline int RoundF(float v)

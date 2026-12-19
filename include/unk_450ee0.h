@@ -114,7 +114,10 @@ public:
     virtual ~MenuScreen();             // 0x438210 (deleting form 0x4381f0)
     virtual void Setup(MenuGame* game) = 0;  // slot 1
     virtual void Release() = 0;        // slot 2
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused) = 0; // slot 3 (ret 4)
+#endif
+    virtual void Draw(int unused) = 0; // slot 3 (ret 4)
     void AdjustVolume(int* value, int delta); // 0x438be0: add delta, clamp to 0..100, play a sound
     void Toggle(int* value, int delta); // 0x438ca0
     void DrawSlider(float x, float y, int value, int selected); // 0x438700
@@ -150,7 +153,10 @@ public:
     virtual ~SoundMenu();              // 0x450f90 (deleting form 0x450f70)
     virtual void Setup(MenuGame* game); // 0x451040
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (folded)
+#endif
+    virtual void Draw(int unused);    // 0x4414c0 (folded)
     int Run(MenuGame* game, NetRace* net); // 0x451430
     int Frame();                       // 0x451460
     void LoadLayout();                 // 0x451c10

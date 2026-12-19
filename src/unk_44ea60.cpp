@@ -534,7 +534,10 @@ int SlotMenu::Frame()
                 }
             }
         }
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
+#endif
+        Draw(0);
         DAT_0056b0bc->ClearKeys();
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
@@ -787,7 +790,8 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
 // Title position goes through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale.
 // History: analysis/history/unk_44ea60.md
-void SlotMenu::Slot3(int skipPresent)
+// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void SlotMenu::Slot3(int skipPresent)`: commit bf7c959).
+void SlotMenu::Draw(int skipPresent)
 {
     MenuGame* game = m_game;
     WrappedGlyphFont* text = game->smallText;

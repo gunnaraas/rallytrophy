@@ -57,6 +57,9 @@ struct HitBody {
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
+// 2026-12-19 (iteration 273): retired: the parts are the Car's ModelObjects (Car::hoodCrash / trunkCrash): position, local and meshes are
+// SceneNode / ModelObject members (same bytes). Old text:
+#if 0
 struct HitPart {
     BYTE unk0[0x14];
     float pos[3];                      // 0x14
@@ -68,6 +71,7 @@ struct HitPart {
     MeshList meshes;                   // 0x124
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
+#endif
 struct HitPlayer {
     BYTE unk0[0x30];
     int noDamage;                      // 0x30
@@ -131,8 +135,12 @@ struct ContactView {
     BYTE unk1088[0x133c - 0x1088];
     float brake;                       // 0x133c
     BYTE unk1340[0x1f68 - 0x1340];
+#if 0 // 2026-12-19 (iteration 273): the Car's crash models are ModelObjects (Car::hoodCrash / trunkCrash, include/unk_45e480.h). Old lines:
     HitPart* hood;                     // 0x1f68
     HitPart* trunk;                    // 0x1f6c
+#endif
+    ModelObject* hood;                 // 0x1f68
+    ModelObject* trunk;                // 0x1f6c
     BYTE unk1f70[0x1bcf0 - 0x1f70];
     HitLamp lamp[4];                   // 0x1bcf0
     HitObject* lampObject;             // 0x1bd30
@@ -264,12 +272,15 @@ typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 // A 4x4 matrix with an empty destructor (the part matrices below get EH states).
+// 2026-12-19 (iteration 273): retired: the part matrices are SceneTransform (the same empty ctor / dtor and EH states). Old text:
+#if 0
 class PartMatrix {
 public:
     PartMatrix() {}
     ~PartMatrix() {}
     float m[16];
 };
+#endif
 // Inverts a rotation + translation matrix in place (inlined in the original).
 static inline void InvertRigid(float* m, float tz)
 {
@@ -349,6 +360,12 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // reloads the spring IV into ebx before the clamps, the original the wheelDamage IV into ecx (`mov ecx,[ebp-0x38]`), and the final stores
 // stay int copies (original fld/fstp) - the store form follows that IV choice, not the store spelling. The UpdateWheelContact lever of this
 // iteration (walk increments in the for statement) has no counterpart here: the wheel loop's cursors are compiler IVs.
+// 2026-12-19 (iteration 273, ~6 compiles): 3722 / 344 unchanged. Kept (same bytes, EH same structure): the trunk / hood parts are the Car's
+// ModelObjects (ContactView::hood / trunk typed ModelObject*, as Car::hoodCrash / trunkCrash): `part->meshes.At(0)`, `inv2 = part->local` into a
+// SceneTransform, position.x / .y / .z; the HitPart view and PartMatrix are in dated `#if 0` blocks. Probes, not kept: the body as CarBody
+// (`v->body->meshes.At(0)` gives `mov ecx,[esi+0x24]; add ecx,0x124` where the original has HitBody::Mesh's `mov eax; lea ecx,[eax+0x124]`:
+// 347; boundsA.a.y / b.z / c are the f0a4 / f0b4 / centre fields), float copies of position.x / .y into inv2.m[12] / m[13] on the real types
+// (3734 / 2998, as recorded for PartMatrix). x87check --sym: only the two final brake / steer stores differ (int copies vs fld / fstp).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -456,6 +473,7 @@ void Car::ProcessContacts()
     }
 
     // dents in the trunk and hood parts, in their own frame
+#if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
     HitPart* part = v->trunk;
     if (part) {
         PartMatrix inv2;
@@ -464,6 +482,15 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
+#endif
+    ModelObject* part = v->trunk;
+    if (part) {
+        SceneTransform inv2;
+        MeshNode* pm = part->meshes.At(0);
+        inv2 = part->local;
+        *(int*)&inv2.m[12] = *(int*)&part->position.x;
+        *(int*)&inv2.m[13] = *(int*)&part->position.y;
+        InvertRigid(inv2.m, part->position.z);
         for (i3 = 0; i3 < v->count; i3++) {
             HitRec* r = &v->rec[i3];
             Vec3 local;
@@ -478,6 +505,7 @@ void Car::ProcessContacts()
         }
     }
     part = v->hood;
+#if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
     if (part) {
         PartMatrix inv2;
         MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
@@ -485,6 +513,14 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[12] = *(int*)&part->pos[0];
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
+#endif
+    if (part) {
+        SceneTransform inv2;
+        MeshNode* pm = part->meshes.At(0);
+        inv2 = part->local;
+        *(int*)&inv2.m[12] = *(int*)&part->position.x;
+        *(int*)&inv2.m[13] = *(int*)&part->position.y;
+        InvertRigid(inv2.m, part->position.z);
         for (i4 = 0; i4 < v->count; i4++) {
             HitRec* r = &v->rec[i4];
             Vec3 local;

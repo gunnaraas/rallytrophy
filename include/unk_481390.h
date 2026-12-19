@@ -1907,7 +1907,10 @@ public:
     void UpdateViewport(int keep);     // 0x494f00 (thiscall, ret 4)
     void PickBestPlayer();             // 0x495000
     void DrawCountdown(RaceMode* mode); // 0x495080 (thiscall, ret 4)
+#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
     int FUN_00493650(int demo);                 // 0x493650: the per-frame race loop (thiscall, ret 4)
+#endif
+    int RaceLoop(int demo);                 // 0x493650: the per-frame race loop (thiscall, ret 4)
     void HandleCameraKeys(ViewManager* view, int demo); // 0x494d00 (thiscall, ret 8)
     int Run(RaceMode* mode, int demo, BYTE a, BYTE b); // 0x4921d0 (thiscall, ret 0x10)
     int RunAttract(RaceMode* mode);    // 0x492e40 (thiscall, ret 4)

@@ -5,6 +5,7 @@
 #include <windows.h>
 #include "rallytrophy.h"
 #include "unk_481390.h"
+#include "unk_45e480.h"   // 2026-12-19 (iteration 273): Car (StageSign::Step reads car->body / stageRef)
 #include "unk_409690.h"
 #include "unk_40a7b0.h"
 #include "scene_object.h"
@@ -110,43 +111,50 @@ static inline void Rest(SceneTransform& m)
 
 // FUNCTION: RALLYTROPHY 0x40a680
 // 2026-12-15 (iteration 240): was SceneXform::SceneXform (a view of this class; unk50 = m_target, m = mat).
-U40A7B0Owner::U40A7B0Owner()
+// 2026-12-19 (iteration 273): U40A7B0Owner is StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner::U40A7B0Owner()`,
+// `m_target = 0;`, `unk4c = 0;`: commit bf7c959).
+StageSign::StageSign()
 {
     SetX0(pos);
     Diag(mat);
     SetZY(pos);
-    m_target = 0;
+    body = 0;
     Rest(mat);
-    unk4c = 0;
+    drag = 0;
     U40A850Pool::Shared.v.reserve(0x200);
 }
 
 
 // FUNCTION: RALLYTROPHY 0x40a7b0
-U40A7B0Owner::~U40A7B0Owner()
+// 2026-12-19 (iteration 273): previous lines `U40A7B0Owner::~U40A7B0Owner()`, `if (m_target) delete m_target;`: commit bf7c959.
+StageSign::~StageSign()
 {
-    if (m_target) delete m_target;
+    if (body) delete body;
 }
 
 // FUNCTION: RALLYTROPHY 0x40a7f0
 // Position copy is an inline Vec3 operator= (x, y, z stores) and the matrix copy is an element loop over m[16].
 // History: analysis/history/unk_40a7b0.md
-void U40A7B0Owner::Sync()
+// 2026-12-19 (iteration 273): previous lines `void U40A7B0Owner::Sync()`, `m_target->position = pos;`, `... m_target->local.m[i] = mat.m[i];`,
+// `m_target->Reset();`, `m_54 = 0;`, `m_64 = 0;`: commit bf7c959 (m_target = body, m_54 = active, m_64 = time).
+void StageSign::Sync()
 {
     // 2026-12-15 (iteration 240): the body is the CarBody (was U40A7B0Target: pos / mat / Refresh).
-    m_target->position = pos;
-    for (int i = 0; i < 16; i++) m_target->local.m[i] = mat.m[i];
-    m_target->Reset();
-    m_54 = 0;
+    body->position = pos;
+    for (int i = 0; i < 16; i++) body->local.m[i] = mat.m[i];
+    body->Reset();
+    active = 0;
     m_60 = 0;
-    m_64 = 0;
+    time = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x40a830
-void U40A7B0Owner::Set58(int a, int b)
+// 2026-12-19 (iteration 273): Stage::SetRace 0x4112a0 passes its race and itself (previous lines `void U40A7B0Owner::Set58(int a, int b)`,
+// `m_58 = a;`, `m_5c = b;`: commit bf7c959).
+void StageSign::SetRace(RaceMode* race, Stage* stage)
 {
-    m_58 = a;
-    m_5c = b;
+    this->race = race;
+    this->stage = stage;
 }
 
 // NONMATCHING: RALLYTROPHY 0x40a850
@@ -185,34 +193,44 @@ void U40A7B0Owner::Set58(int a, int b)
 // but no pointer copy; mixed spelling, not kept), it->state (2051 B / 1691), items[i] then it (1586 / 466: second compare via the
 // spilled it, the original copies the reloaded items[i] instead; mixed, not kept); corner updates `mn.x += ay.x` / `mn.x = mn.x + ay.x`
 // (canonicalised, identical); a, car, b declaration order (2054 B / 1709 / 597); plain for loop with `if (hits)` after it (630 lines).
-void U40A850Prop::Fn(int dt)
+// 2026-12-19 (iteration 273): U40A850Prop::Fn is StageSign::Step (include/unk_40a7b0.h): Stage::StepElements 0x4112e0 calls it on each of
+// Stage::signs with the frame time. The views are the real classes: the list is the RaceMode (SetRace), Accept its vtable slot 14
+// (RaceMode::Slot14), items its m_players (the out-of-line size() 0x414460 is PlayerVector::Size; the original compares it signed:
+// jle / jl, so `(int)`), the item the Player (car, roundState 0x40: 3 = not racing, 2 = finished; flagged 0x48), the car the Car
+// (body, stageRef.unk14f4 = hits / applied); k is drag. Previous body (U40A850Prop / U40A850List / U40A850Item / U40A850Car, `list`,
+// `k`): commit bf7c959. Bytes 2074 / 1659 -> 2075 / 1616 differing (raw insdiff 477 -> 481 lines from re-alignment only: the
+// built stream changes in the loop head alone): the round-state tests are now the original's `cmp [ecx+0x40],3; je; mov edx,ecx;
+// cmp [edx+0x40],2` (player pointer copied, state not CSE'd: the shape iteration 272 could not get through the view); left there:
+// the copy's register (edx, orig eax) and i in ebx (orig [ebp-0x70], with the item in ebx). The stage stays a view call (U40A850Stage,
+// include/unk_40a850.h: Stage::CollectNearPoint needs the query as a TriCollector). The race local was `carList`.
+void StageSign::Step(int dt)
 {
     int hits = 0;
     time += dt;
-    U40A850List* carList = list;
+    RaceMode* mode = race;
     int i = 0;
-    if (0 < carList->items.Size()) {
+    if (0 < (int)mode->m_players.Size()) {
         do {
-            U40A850Item* it = carList->items[i];
-            if (carList->Accept(it) && carList->items[i]->state != 3 && carList->items[i]->state != 2) {
-                U40A850Car* car = it->car;
+            Player* it = mode->m_players[i];
+            if (mode->Slot14(it) && mode->m_players[i]->roundState != 3 && mode->m_players[i]->roundState != 2) {
+                Car* car = it->car;
                 CarBody* a = body;
                 CarBody* b = car->body;
                 Vec3 d = a->position; d -= b->position;
                 float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
                 if (distSq <= 1000.0f) {
                     if (FUN_004ad1d0((float*)a->attach + 1, (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
-                        car->applied = 1;
+                        car->stageRef.applied = 1;
                         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
-                        if (it->flag48 == 0 && a->CollideWith(b, 1)) {
+                        if (it->flagged == 0 && a->CollideWith(b, 1)) {
                             hits++;
-                            car->hits++;
+                            car->stageRef.unk14f4++;
                         }
                     }
                 }
             }
             i++;
-        } while (i < list->items.Size());
+        } while (i < (int)race->m_players.Size());
         if (hits) {
             active = 1;
             time = 0;
@@ -266,7 +284,7 @@ void U40A850Prop::Fn(int dt)
         s.z += mn.z;
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
-        U40A850Stage* st = stage;
+        U40A850Stage* st = (U40A850Stage*)stage; // the Stage through the 0x4114c0 view (U40A850Query / USph, include/unk_40a850.h)
         U40A850Pool::Shared.sphere = &sp;
         U40A850Pool::Shared.maxX = mx.x;
         U40A850Pool::Shared.minY = mn.y;
@@ -292,7 +310,10 @@ void U40A850Prop::Fn(int dt)
             dir.y = dir.y * invLen;
             dir.x = invLen * dir.x;
             dir.z = dir.z * invLen;
+#if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+#endif
+            ScenePoint r = dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
             c->force.x += r.x;
             c->force.y += r.y;
             c->force.z += r.z;

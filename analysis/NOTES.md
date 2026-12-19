@@ -8300,3 +8300,114 @@ line at its function. ~60 single-file compiles + 1 full run.
   501 -> 477). LEADS (header): U40A850Prop::Fn is U40A7B0Owner::Step(int dt) (StageSign), its views map to RaceMode / Player / Car
   (iteration 272 TriCollector section); include/unk_40a850.h U40A850Body still declares FUN_0041d7d0 / FUN_0041fc60 (fold onto
   CarBody); Cast's tail edge/outPt registers.
+
+## Iteration 273 (StageSign step, Slot3 / 0x493650 names) (2026-12-19)
+
+- **U40A7B0Owner is StageSign; U40A850Prop::Fn 0x40a850 is StageSign::Step(int dt)** (include/unk_40a7b0.h, src/unk_40a640.cpp;
+  evidence at the class and the function). The Stage constructor 0x40c9b0 builds one per `sign_` (CarBody of 150, box 250 x 200 x 250)
+  and per `checkpoint` (25, 100 x 100 x 100) node and keeps it in Stage::signs; Stage::SyncElements / SetRace / StepElements call Sync /
+  SetRace / Step on each. Members named from Step and the setter: unk4c -> drag (1.45 from the Stage constructor; -(speed^2 * drag)
+  along the velocity), m_target -> body, m_54 -> active, m_58 -> race (RaceMode*), m_5c -> stage (Stage*), m_64 -> time; Set58(int, int)
+  -> SetRace(RaceMode*, Stage*) (Stage::SetRace passes the race and itself: the `(int)race, (int)this` casts are gone). Old lines in
+  dated `#if 0` blocks / pointer lines naming bf7c959 (src/unk_40c790.cpp Stage constructor and CollectHandles, src/unk_411170.cpp
+  SetRace / StepElements, include/stage.h signs, the five owner functions).
+- **Views retired onto the real classes** (include/unk_40a850.h, dated `#if 0`): U40A850Prop -> StageSign, U40A850List -> RaceMode
+  (Accept = vtable slot 14 RaceMode::Slot14(Player*), items = m_players), U40A850Vec -> PlayerVector (its out-of-line size()
+  0x414460 = PlayerVector::Size; the original compares it signed, jle / jl, so the two tests read `(int)race->m_players.Size()`:
+  the one scan for 0x414460 call sites shows every other caller with jbe), U40A850Item -> Player (car, roundState 0x40: 3 = not
+  racing, 2 = finished; flagged 0x48), U40A850Car -> Car (body; hits / applied = stageRef.unk14f4 / applied). src/unk_40a640.cpp now
+  includes unk_45e480.h for the Car. The `((U40A850Prop*)signs.first[i])->Fn(a)` view cast in StepElements is gone.
+  - Still a view: U40A850Stage::Collect (0x4114c0 = Stage::CollectNearPoint(TriCollector*, S414Sphere*)). The shared query
+    U40A850Pool::Shared is a TriCollector stand-in (same layout; its out-of-line ctor 0x40b0f0 sets limit = 0x11; its vector's
+    destructor is the out-of-line 0x401bb0, which TriVector inlines, see iteration 272's ~Stage probe) and the sphere is Step's USph
+    (empty ctor / dtor: an EH state); Step reaches the call through `(U40A850Stage*)stage` (the one cast left, moved from the call
+    site of StepElements). Lead: unify U40A850Query with TriCollector (out-of-line ctor and vector destructor) and USph with
+    S414Sphere, then call stage->CollectNearPoint.
+  - U40A850Body's FUN_0041d7d0 / FUN_0041fc60 were already in `#if 0` (iteration 218) and the live calls use CarBody::CollideWith /
+    ResolveContacts (iteration 272); the parameter types agree (dated note in the block).
+- **Step 0x40a850: 2074 / 1659 -> 2075 / 1616 differing** (raw insdiff 477 -> 481 lines, re-alignment only: the built stream
+  changes in the loop head alone). The round-state tests through the real Player are the original's `cmp [ecx+0x40],3; je;
+  mov edx,ecx; cmp [edx+0x40],2` (pointer copied, state not CSE'd), which iteration 272 could not get through the view. Left there:
+  the copy's register (edx, orig eax), i in ebx (orig [ebp-0x70] with the item in ebx).
+- **Reactor LoadConfig 0x411600** flipped (9, then 6 bytes after dropping src/unk_411170.cpp's now unused unk_40a850.h include).
+  Typedef probes at the top of src/unk_411170.cpp: exact at +3, +13, +17 (0..17 sampled). Settled by retiring the file's unused
+  Raw2 / Raw3 structs (only Raw4 is used, for the SplashColor copies), tagged `fakematch:` (dated `#if 0`). Measured, not kept:
+  retiring include/unk_40a7b0.h's unused U40Mat4 / U40Vec3 (LoadConfig also exact with the Raw2 / Raw3 retirement, but Step 1616 ->
+  1617, and more TUs touched); retiring stage.h's unused StRecord24 (exact only together with Raw2 / Raw3); `class RaceMode*`
+  elaborated specifiers instead of the two forward declarations (no effect: not counted).
+- **Screen1378 is LobbyScreen and its slot 3 is Draw** (include/unk_43a390.h, src/unk_43a390.cpp; evidence at LobbyScreen::Draw
+  0x43b1d0): Game::lobby, opened by Game::RunNetworkGame's state 2 = lobby with the NetRace; Setup loads network_box1/2.tga; Draw
+  shows the joined players (NetRace::m_players under the session lock: name, car icon, car name once ready, ping), the NetSession's
+  settings, the connection status and the three buttons. MenuScreen vtable slot 3 is Draw(int noPresent) for every screen: Frame
+  calls Draw(0) each frame, Game::ConfirmExit draws the current screen under its box with Draw(1) (as its DrawMainMenu(1)); the
+  empty shared 0x4414c0 is the slot of the screens that draw in Frame. Renamed through the MenuScreen hierarchy (base + 16
+  overrides in include/unk_450ee0.h, unk_44ea60.h, unk_439170.h, unk_42e930.h, unk_44b930.h, unk_42c2b0.h, unk_4295c0.h,
+  unk_43a390.h, unk_445e80.h, unk_427600.h, unk_43f9e0.h, unk_441370.h, unk_43d770.h, unk_43c590.h, unk_420490.h, unk_4266c0.h; the
+  definitions in src/unk_441370.cpp / unk_43a390.cpp / unk_445e80.cpp / unk_44b930.cpp / unk_44ea60.cpp and the calls in
+  unk_42e930.cpp / unk_4303e0.cpp). Not touched: SceneNode::Slot3 (another class). Old lines in dated `#if 0` blocks (definition
+  lines as dated pointer lines naming bf7c959, so match.py's marker scan sees the new definition first); the deleting destructor's
+  SYMBOL line gains the new name below the old (as 0x40b0c0's). LobbyScreen::Draw 5017 / 3097 unchanged.
+- **RaceSession::FUN_00493650 is RaceSession::RaceLoop** (include/unk_481390.h, src/unk_491fb0.cpp; evidence at the definition): Run
+  0x4921d0 calls it for the drive and the replay after it (its first branch logs "enter loop" before both) and for the demo-mode
+  replay, RunAttract 0x492e40 for the attract replay; the race's frame loop (fixed steps of RaceMode::Update, the draw passes, the
+  per-state menus, the F12 screenshot), returning the menus' result. The identity cast `(struct IdentityMatrix*)&world` at
+  Car::PlaceAt is dropped (world is the IdentityMatrix). 5688 / 3496 unchanged. Left as views in the body: the RaceDeviceSlots
+  device (DEVICE), DebugOverlay, the sound listener's Matrix / Vector3 casts.
+- **LobbyScreen::Draw's icon view retired:** `C4_Icon* icon = &((C4_Icon*)DAT_0056b0c8)[e->unk20 + 0xd3]` is the player-name screen's
+  icon cell, `&DAT_0056b0c8->playerName.cells[e->unk20]` (Game + 0x14cc + 0x248 = 0x1714 = 0xd3 * 0x1c; SpriteCell: texture, uv[0] /
+  uv[1], width, height); SpriteCell::texture and PlayerNameMenu::iconTexture are `Sprite*` (Game::flags, include/unk_43d770.h; the
+  `(Sprite*)cell->texture` cast in MenuScreen::DrawIconCell, src/unk_437ea0.cpp, is gone); C4_Icon in `#if 0`. Bytes identical.
+- Result (final full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. triage.py into a scratch table: every NONMATCHING
+  function identical to analysis/nonmatching-triage.md except the 265-272 values already noted and StageSign::Step 1659 -> 1616 (table not
+  rewritten). reloccheck 104 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 493 -> 492 definite, no
+  new row (the U40A850Vec::Size row is gone; the folded 0x4414c0 rows carry the Draw name; analysis/phantom-findings.txt regenerated
+  whole). Reactors (FUN_004a2440, LoadConfig, LoadSlot, SnowFall, SunFactor, CheckTriangles) exact; only LoadConfig moved (settled
+  above); every function of the TUs including include/unk_40a7b0.h / unk_40a850.h / stage.h checked identical per function after the
+  StageSign step. Every `//` line of the main repo's versions of the changed files is present. ~85 single-file compiles + 2 full runs.
+- Leads: unify U40A850Query with TriCollector and USph with S414Sphere (then Step calls stage->CollectNearPoint and the last cast
+  goes); Car::stageRef.unk14f4 is the stage-sign hit count (cleared by PhysicsStep and the car reset in src/unk_45ad10.cpp: rename
+  with that file); RaceMode::Slot14(Player*) filters the players a sign tests (Step) and the race loops skip (unk_481390.cpp).
+
+## Iteration 273 (ProcessContacts, PlaceAt, CollectNearbyGeometry) (2026-12-19)
+
+Three same-size near misses, frame / EH first (ehcheck --nonmatching: all three "same structure", no frame hints), then scheduling and
+behaviour (x87check --sym: PlaceAt and CollectNearbyGeometry 0 differing events; ProcessContacts only the two final brake / steer stores,
+int copies vs the original's fld / fstp; relocset: 0 differ). No byte change; three typing steps (same bytes). ~80 single-file compiles
+(some on a scratch copy of the workspace for header probes) + 1 full run.
+- **Car::ProcessContacts 0x459910 (src/unk_459890.cpp): 3722 / 344 unchanged.** Kept: the trunk / hood crash parts are the Car's ModelObjects
+  (ContactView::hood / trunk typed ModelObject* as Car::hoodCrash / trunkCrash; `part->meshes.At(0)`, `inv2 = part->local` into a
+  SceneTransform, `position.x / .y / .z`): the HitPart view and PartMatrix are retired into dated `#if 0` blocks, the `*(PartMatrix*)part->matrix`
+  cast is gone; EH unchanged. Probe: HitBody as CarBody (local.m, position, boundsA.a.y / b.z / c = f0a4 / f0b4 / centre) costs 3 bytes:
+  `v->body->meshes.At(0)` becomes `mov ecx,[esi+0x24]; add ecx,0x124` where HitBody::Mesh's inline accessor gives the original's
+  `mov eax; lea ecx,[eax+0x124]` (ModelObject::FirstMesh is out of line 0x4649b0) - the body stays on HitBody until an inline accessor exists.
+- **Car::PlaceAt 0x45cc30 (src/unk_45ad10.cpp): 3623 / 143 unchanged, no kept change (attempt line only).**
+  - Query tail: Stage::UpdateAnimal 0x417540 has the same `Erase; mode = ..; sphere = ..; box` source order and in OUR build its mode store
+    is emitted early (as both originals), while PlaceAt's and 0x4581f0's limit store sinks below the box copies. Not the cause (all still sink,
+    scratch probes): a void-returning TriVector::Erase (header copy), Collect called on this, POD views of the query for the stores (float arrays
+    or x/y/z members), an UpdateAnimal-shaped `Erase(first, last)` through a POD view. Also in 0x4581f0 the vector erase's `_Last` store sinks
+    the same way, so the cause is a store-scheduling difference of the whole tail, not the limit statement.
+  - First hunk: the pos.x fstp follows the trans zero stores in source order (reversed zero stores move it with them: 144); trans as a Vec3
+    cleared by W7_Zero: 144.
+  - Phantom W7_Body::ClearForces (real CarBody::Reset 0x41be00) through `this->body->Reset()`: 3598 / 2486 (the body register is reloaded); left.
+    W7_Stage::Collect needs the SceneSphere -> S414Sphere cast 0x4581f0 uses (a new cast between unrelated types): left.
+- **Car::CollectNearbyGeometry 0x4581f0 (src/unk_4581f0.cpp): 923 / 83 unchanged.** Kept: the query and the stage are the Car's own members
+  (`&vec1464`, `vec1464.sphere`, `stageRef.stage`; M2_Car keeps body / hits / applied for the exact neighbours). The ax / ay operand-order
+  question: VC6 hoists the arms' common leading `fld e` (ay / az, the `t = a; t = t + mn` form) and fully hoists ax's identical arms (mx == mn
+  after the copy), but orders the hoisted sum e + mn whatever the spelling (`t = mn.c + t`, no named a, a shared t: identical or worse; `+=` /
+  `e + mn` arms lose the ay / az hoist, 929 / 383; mn declared before ax / lo: 144 / 158, so not declaration-keyed). The not-exact sibling
+  U40A850Prop::Fn 0x40a850 has the same box-of-box block in the original with the same shapes, so one source pattern covers both.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 104 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 493 definite (no analysis/*.txt changed). Changed: src/unk_459890.cpp, src/unk_45ad10.cpp (attempt
+  line only), src/unk_4581f0.cpp, this section; include/ unchanged. Every `//` line of the main repo's versions of the three files is present.
+- Leads: an inline mesh accessor on ModelObject / CarBody (the shape of HitBody::Mesh) would let ProcessContacts read the body through
+  CarBody; ColBox (include/unk_419f00.h) typed as the body box (lo / hi floats at +4 / +0x10 of the holder) would retire M2_Box / M2_Body
+  (the M2_Body::CollideWith phantom) in src/unk_4581f0.cpp and U40A850Box in src/unk_40a640.cpp.
+- Merge review (iteration 273, 2026-12-19): both accepted. U40A7B0Owner is StageSign (built per sign_ / checkpoint node),
+  0x40a850 is StageSign::Step (2074 / 1659 -> 2075 / 1616); U40A850Prop / List / Vec / Item / Car views retired onto StageSign /
+  RaceMode / PlayerVector / Player / Car (the two `(int)...Size()` reads follow the original's signed jle / jl); the CarBody casts in
+  Stage's sign construction predate this round (renamed only). LoadConfig's tie settled by retiring the unused Raw2 / Raw3 (tagged).
+  Screen1378 is LobbyScreen, MenuScreen slot 3 is Draw (16 headers); 0x493650 is RaceSession::RaceLoop; C4_Icon retired. Car
+  ProcessContacts' hood / trunk parts are the real ModelObject (HitPart / PartMatrix in #if 0); CollectNearbyGeometry reads the Car's
+  own query; no byte change in the three Car functions. Phantoms 493 -> 492. LEADS: unify U40A850Query with TriCollector and USph
+  with S414Sphere (last cast in Step); Car::stageRef.unk14f4 is the sign hit count (src/unk_45ad10.cpp); an inline mesh accessor on
+  ModelObject / CarBody; type ColBox (include/unk_419f00.h) to retire M2_Box / M2_Body / U40A850Box.

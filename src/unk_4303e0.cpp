@@ -2515,7 +2515,10 @@ int Game::FUN_00436250(MenuScreen* screen)
             break;
         }
         if (screen) {
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
             screen->Slot3(1);
+#endif
+            screen->Draw(1);
         } else {
             DrawMainMenu(1);
         }
@@ -2689,7 +2692,10 @@ int Game::ConfirmExit(MenuScreen* screen)
             break;
         }
         if (screen) {
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
             screen->Slot3(1);
+#endif
+            screen->Draw(1);
         } else {
             DrawMainMenu(1);
         }

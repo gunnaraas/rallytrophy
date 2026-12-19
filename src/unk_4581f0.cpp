@@ -180,6 +180,14 @@ inline void Scale(Vec3& v, float s)
 // named a (identical, 83); x arms as `t = mn.x; t = t + a` (925 / 417). Left as before: ay scaling schedule
 // (`add edx,0x14` one slot early), ax's hoisted sum operand order (original mn + e), the limit store before the erase call.
 // Old line: `    const float* matrix = (const float*)body + 8;` (commit de55727).
+// 2026-12-19 (iteration 273, ~12 compiles): 83 unchanged (923 B, raw insdiff 28). Kept (same bytes): the query and the stage are the Car's own
+// members (`&vec1464`, `vec1464.sphere`, `stageRef.stage`). Not kept: Extend arms as `mn.c += a` for all three axes (929 / 383: ax's hoisted sum
+// becomes the original's `fld mn; fadd e`, but ay / az lose the hoisted e load), `mn.c = e.c + mn.c` / `a + mn.c` (identical to +=), `t = mn.c + t`
+// (identical to the current 83: VC6 orders the hoisted sum's operands itself), a by-value per-component ExtendC(float, float&, float&) (called
+// out of line: 919 / 473), `Vec3 mn` declared before ax (144) or before lo (158): the ax sum operand order is not declaration-keyed; the limit
+// store after the erase through vec1464.limit (926 / 124: it sinks below the box copies, as does the _Last store); one `float t` for all
+// arms (94: y / z load e before the sign word), a pointer-select arm `*p = a + *p` (896 / 482). Sibling: U40A850Prop::Fn 0x40a850 (not exact)
+// has the same box-of-box block in the original (ax sum `fld mn; fadd e` hoisted, ay / az `fld e` before the test, the 0x11 store late).
 void Car::CollectNearbyGeometry()
 {
     M2_Car* v = (M2_Car*)this;
@@ -233,17 +241,26 @@ void Car::CollectNearbyGeometry()
     sphere.center.y = h.y;
     sphere.center.z = h.z;
     sphere.radius = (float)r;
+#if 0 // 2026-12-19 (iteration 273): the query and the stage are the Car's own members (Car::vec1464, stageRef.stage; same bytes). Old lines:
     TriCollector* q = &v->query;
     q->limit = 0x11;
     q->hits.erase(q->hits.begin(), q->hits.end());
     v->query.sphere = &sphere;
+#endif
+    TriCollector* q = &vec1464;
+    q->limit = 0x11;
+    q->hits.erase(q->hits.begin(), q->hits.end());
+    vec1464.sphere = &sphere;
     q->mn[0] = mn.x;
     q->mn[1] = mn.y;
     q->mn[2] = mn.z;
     q->mx[0] = mx.x;
     q->mx[1] = mx.y;
     q->mx[2] = mx.z;
+#if 0 // 2026-12-19 (iteration 273): Car::stageRef.stage. Old line:
     v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
+#endif
+    stageRef.stage->CollectNearPoint(q, (S414Sphere*)&sphere);
 }
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.

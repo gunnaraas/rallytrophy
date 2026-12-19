@@ -49,7 +49,10 @@ public:
     virtual ~ReplayMenu();             // 0x44b9c0 (deleting form 0x44b9a0)
     virtual void Setup(MenuGame* game); // 0x44ba30
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int skipPresent); // 0x44cfb0: Draw
+#endif
+    virtual void Draw(int skipPresent); // 0x44cfb0: Draw
     int Run(MenuGame* game);           // 0x44bc00
     int Frame();                       // 0x44bc30: blocking screen loop
     void BuildRects();                 // 0x44c320

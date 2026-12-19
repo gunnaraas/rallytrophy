@@ -105,7 +105,11 @@ struct StObjVec : std::vector<StSceneObj*> {
 #if 0 // 2026-12-15 (iteration 240): the signs are U40A7B0Owner (StSign retired)
 typedef std::vector<StSign*> StSignVec;
 #endif
+// 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (include/unk_40a7b0.h). Old line:
+#if 0
 typedef std::vector<U40A7B0Owner*> StSignVec;
+#endif
+typedef std::vector<StageSign*> StSignVec;
 #if 0 // 2026-12-15 (iteration 239): the camera parts are Cameras (Stage::cameraZones, StSceneObj retired)
 typedef std::vector<StSceneObj*> StObjVec;
 #endif
@@ -793,28 +797,32 @@ Stage::Stage(int a, int b, int c, int d)
             }
             if (_strnicmp(NameOf(p), "sign_", 5) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
-                U40A7B0Owner* s = new U40A7B0Owner;
+                // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
+                // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision2(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
+                StageSign* s = new StageSign;
                 s->pos = ((SceneNode*)p)->position;
                 memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
                 StMix c((int*)&((SceneNode*)p)->boundsA.c);
                 c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
-                s->m_target = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
-                s->m_target->SetCollision2((ModelObject*)p);
-                s->m_target->position = ((SceneNode*)p)->position;
-                s->unk4c = 1.45f;
+                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->body->SetCollision2((ModelObject*)p);
+                s->body->position = ((SceneNode*)p)->position;
+                s->drag = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).push_back(s);
             } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
-                U40A7B0Owner* s = new U40A7B0Owner;
+                // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
+                // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision3(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
+                StageSign* s = new StageSign;
                 s->pos = ((SceneNode*)p)->position;
                 memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
-                s->m_target = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
-                s->m_target->SetCollision3((ModelObject*)p);
-                s->m_target->position = ((SceneNode*)p)->position;
-                s->unk4c = 1.45f;
+                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->body->SetCollision3((ModelObject*)p);
+                s->body->position = ((SceneNode*)p)->position;
+                s->drag = 1.45f;
                 s->Sync();
                 VECT(StSignVec, this, signs).push_back(s);
             } else {
@@ -1768,9 +1776,13 @@ void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 {
     cell->lists.Collect(out);
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
-    U40A7B0Owner**& first = signs.first;
+    // 2026-12-19 (iteration 273): StageSign, m_target = body (previous line `U40A7B0Owner**& first = signs.first;`: commit bf7c959).
+    StageSign**& first = signs.first;
     for (unsigned int i = 0; i < signs.Size(); i++) {
+#if 0 // 2026-12-19 (iteration 273): m_target is body. Old line:
         CarBody* handle = first[i]->m_target;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
+#endif
+        CarBody* handle = first[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
             out->Add((int)handle);
     }

@@ -2,6 +2,8 @@
  * 0x4e1764. Map: analysis/range-439080.md section 3. Include after unk_481390.h, rallytrophy.h, unk_450ee0.h and
  * unk_43c590.h (MenuScreen, MenuGame). The network lobby screen (player list, session description, ready state). */
 #ifndef UNK_43A390_H
+// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (the network lobby) and its slot 3 is Draw; evidence at LobbyScreen::Draw 0x43b1d0
+// (src/unk_43a390.cpp).
 #define UNK_43A390_H
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
@@ -29,13 +31,25 @@ struct LobbyEntry {
     int ping;                          // 0x2c: NetRace latency
 };
 
+#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
 class Screen1378 : public MenuScreen {
+#endif
+class LobbyScreen : public MenuScreen {
 public:
+#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
     Screen1378();                      // 0x43a3c0
+#endif
+    LobbyScreen();                      // 0x43a3c0
+#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
     virtual ~Screen1378();             // 0x43a440 (deleting form 0x43a420)
+#endif
+    virtual ~LobbyScreen();             // 0x43a440 (deleting form 0x43a420)
     virtual void Setup(MenuGame* game); // 0x43a490
     virtual void Release();            // 0x43a640
+#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
+#endif
+    virtual void Draw(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
     int Open(MenuGame* game, NetRace* net); // 0x43a6b0
     int Frame();                       // 0x43a6e0
     void BuildRects();                 // 0x43ad80

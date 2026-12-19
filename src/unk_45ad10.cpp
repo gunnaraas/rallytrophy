@@ -2019,6 +2019,13 @@ static __forceinline void W7_Zero(Vec3& v)
 // = a + W7_kOne; qp.y = w->local.y + rr;` builds 3629 / 1111 (the default-constructed qp moves the EH states); the copy constructor stays.
 // Not repeated: the qp copy before len (159, iteration 260/261). The hit block here already has the shape UpdateWheelContact took in this
 // iteration (`int s` before the normal copy, `pr` for the pair) and matches.
+// 2026-12-19 (iteration 273, ~12 compiles incl. scratch-copy probes): 3623 / 143 unchanged, no kept change. The query tail's limit store sinks
+// below the box copies; Stage::UpdateAnimal 0x417540 (same `Erase; mode = ..; sphere = ..; box` order) keeps its mode store early in our build,
+// as both originals do. Probes, the store still sinks: TriVector::Erase returning void (scratch header copy), Collect called on this, the box /
+// limit stores through a POD view of the query (float arrays or x/y/z members), an UpdateAnimal-shaped Erase(first, last) through a POD view (194).
+// Trans zero stores: `body->trans` as a Vec3 cleared with W7_Zero (144), reversed zero-store order (144: the pos.x fstp follows the first zero
+// store in source order; the original has it after two). `this->body->Reset()` for the phantom W7_Body::ClearForces: 3598 / 2486 (the body
+// register is reloaded). x87check --sym: 0 differing events.
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
