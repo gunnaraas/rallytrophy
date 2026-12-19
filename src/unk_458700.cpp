@@ -3,6 +3,7 @@
 #include <string>
 // 2026-12-15 (iteration 207, Car plan 3c): unk_495640.h (the full T_56b0b4) must come before rallytrophy.h, which
 // holds the opaque T_56b0b4 view; unk_45e480.h includes rallytrophy.h, so it comes after.
+// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #include "unk_495640.h"
 #include "unk_45e480.h"
 #include "unk_481390.h"

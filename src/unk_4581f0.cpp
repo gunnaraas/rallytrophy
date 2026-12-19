@@ -56,7 +56,10 @@ struct M2_Body {
     float mat[3][4];                   // 0x20 (rows 0x10 apart)
     BYTE unk50[0x234 - 0x50];
     M2_Box* box;                       // 0x234
+#if 0 // 2026-12-19 (iteration 272): CarBody::CollideWith (named at its definition). Old line:
     int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
+#endif
+    int CollideWith(M2_Body* other, int flag);      // 0x41d7d0: body collision (CarBody::CollideWith)
 #if 0 // 2026-12-15 (iteration 229): ApplyCarCollisions calls the real CarBody::FUN_0041fc60 / Integrate (0x41c010)
     void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
     void FUN_0041c010();                            // 0x41c010
@@ -171,11 +174,17 @@ inline void Scale(Vec3& v, float s)
 // 2026-12-13 (iteration 131, rung 3b, ~50 compiles): steered lead reproduced (volatile mode after erase: 61 differing, insdiff 16). Extend2 for ax only (y/z as `mn.c + e.c` summed before the sign test, x pre-summed `mn.x + ax.x` before `Vec3 mx(mn)`, non-volatile mode) fixes the y/z fld/fadd order: 78 differing, insdiff 14 steered (saved as scratch/best_steered.cpp); natural Extend2 alone (x old form) 103/18, worse than committed 83/18, so not kept. lo/ax slots stay swapped (lo -0x64, ax -0x70; original lo -0x70, ax -0x64) with Extend, Extend2, ax-before-lo declaration (worse), assign-vs-construct spellings, `x = x * d` spellings, sign read dropped: no spelling moves it, likely because M2_TRANSFORM_ADD is asm and hides lo's 3 reads from the reference count (original reads lo in C++). Mode store grid after erase (7 positions, volatile) and 30 mn/trans/point/result declaration positions: floor stays. Left: lo/ax slots, fld before `mov eax,[mn.x]`, mx.z store after the sign test, ay setup order, mode store after the lea/loads.
 // 2026-12-14 (iteration 150, rung 3b, ~75 compiles + ~2900 grid/reorder variants): 83 -> 67 differing, insdiff --norm 18 -> 12 (923 bytes). Kept (natural): ax extend as ExtendFirst (mx starts equal to mn, so both arms store `mn.c + e.c`: fld mn/fadd e hoisted as the original) with `Vec3 mn, mx;` declared together and `mx = mn;` after the transform (the copy ctor or memberwise copy leave the fld after the mx.z store). Left: (1) ay scaling: original issues add edx,0x14 (trans) after `fmul ay.y`, ours before it; 1000-cell grid of trans/point/result positions, reorder.py (750 orders), X87XformT with named or direct args, operand spellings, dx/dy locals (slot added, worse), local-count probes: floor 67. (2) tail: the mode store sinks to the end when written after the erase (90), and goes above the calls when before it (67); original stores _Last, mode, sphere in order with mn.x/mn.y loads ahead. Query derived from vector<int> (calls then alias mode; still sinks), Reset/Begin/SetMode/SetBox inline members (clear()/extra inline level un-inlines erase, 900 bytes), v->query spellings, reference q, tail reorder.py: no gain. Steered lead: `volatile int mode` stored after erase gives 45 differing / insdiff 10 (scratch only); a volatile sphere pointer gives 52 (blocks the mn loads too).
 // Merge review 2026-12-14 (iteration 150): NOT merged. ExtendFirst is a one-use copy of Extend that relies on mx == mn to store mn.c + e.c in both arms (a one-use helper, steering while not exact). Saved as scratchpad leads/car_4581f0_extendfirst_67.cpp (67 differing); a `volatile int mode` steer on top reaches 45 (leads/car_4581f0_volatile_mode_45.cpp).
+// 2026-12-18 (iteration 267, ~6 compiles): 83 unchanged (923 B, raw insdiff 28 -/+ lines). Kept: the rotation pointer is the body's typed
+// `mat[0]` (was the raw `(const float*)body + 8`), same bytes. Not kept: axes built with the three-float constructor from matrix[i]
+// (940 / 753); Extend's arms as `mn.c += a; else mx.c += a` for all three components (929 / 383); x arms reading e.x without the
+// named a (identical, 83); x arms as `t = mn.x; t = t + a` (925 / 417). Left as before: ay scaling schedule
+// (`add edx,0x14` one slot early), ax's hoisted sum operand order (original mn + e), the limit store before the erase call.
+// Old line: `    const float* matrix = (const float*)body + 8;` (commit de55727).
 void Car::CollectNearbyGeometry()
 {
     M2_Car* v = (M2_Car*)this;
     M2_Body* body = v->body;
-    const float* matrix = (const float*)body + 8;
+    const float* matrix = body->mat[0];
     M2_Box* box = body->box;
     Vec3 lo(*(Vec3*)box->lo);
     Vec3 hi(*(Vec3*)box->hi);
@@ -256,7 +265,8 @@ int Car::CollideWithCar(Car* other)
         M2_Box* boxA = a->box;
         M2_Box* boxB = b->box;
         if (FUN_004ad1d0(boxA->lo, boxB->lo, a->mat[0], b->mat[0], a->pos, b->pos)) {
-            if (a->FUN_0041d7d0(b, 1)) {
+            // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
+            if (a->CollideWith(b, 1)) {
                 v->hits++;
                 ((M2_Car*)other)->hits++;
             }
@@ -274,7 +284,8 @@ void Car::ApplyCarCollisions()
     if (v->hits > 0) {
         v->applied = 1;
         CarBody* body = this->body;
-        body->FUN_0041fc60(this, v->stage);
+        // 2026-12-19 (iteration 272): ResolveContacts (previous line `body->FUN_0041fc60(this, v->stage);`: commit 3ac94a9).
+        body->ResolveContacts(this, v->stage);
         body->Integrate();
         v->hits = 0;
     }

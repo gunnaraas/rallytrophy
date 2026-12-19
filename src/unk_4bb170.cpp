@@ -85,7 +85,11 @@ void Anchor4bb240();
 #include "unk_4bb3a0.h"
 
 extern float DAT_004e1348, DAT_004e134c, DAT_004e138c, DAT_004e1ff4, DAT_004e2058;
+// 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
+#if 0
 void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
+#endif
+void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
 
 static __forceinline int RoundF(float v)
 {
@@ -155,7 +159,7 @@ int SkySampleBit(SkyTexOwner* t, const unsigned short* tri, int verts, float* po
     float* b = (float*)(verts + tri[1] * 0x2c);
     float* c = (float*)(verts + tri[2] * 0x2c);
     Vec3Slot w;
-    FUN_004b3470(a, b, c, point, &w);
+    BarycentricWeights(a, b, c, point, &w);
     float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * m->width;
     float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * m->height;
     int u = (m->width - 1) & RoundF(fu);
@@ -180,7 +184,7 @@ float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, fl
         float* b = (float*)(verts + tri[1] * 0x2c);
         float* c = (float*)(verts + tri[2] * 0x2c);
         Vec3Slot w;
-        FUN_004b3470(a, b, c, point, &w);
+        BarycentricWeights(a, b, c, point, &w);
         float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * (float)m->width - 0.5f;
         float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * (float)m->height - 0.5f;
         if (t->flags & 4) {

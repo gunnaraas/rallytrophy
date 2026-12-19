@@ -34,10 +34,28 @@ static inline void SetVisible(ModelPart* part, int visible) { if (visible) part-
 // The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
 // Use direct list->data expressions so the old-buffer argument lands after the rep movs.
 // History: analysis/history/unk_468c40.md
+// 2026-12-18 (iteration 267): `a` is the DrawContext (RaceMode::DrawSetup passes it) and the list its roots (+0x124): the push_back is
+// NodeArray::Add, same bytes (the CarPtrArray view is retired). Old lines:
+#if 0
 void Car::BuildVisibleParts(int a)
+    CarPtrArray* list = (CarPtrArray*)a;
+    // inline push_back of the body
+    void* body = v->body;
+    if (list->count == list->capacity) {
+        void** p = (void**)operator new((list->grow + list->capacity) * 4);
+        memcpy(p, list->data, list->capacity * 4);
+        list->capacity += list->grow;
+        operator delete(list->data);
+        list->data = p;
+        list->end = p + list->count;
+    }
+    *list->end = body;
+    list->count++;
+    list->end++;
+#endif
+void Car::BuildVisibleParts(DrawContext* context)
 {
     CarModelView* v = (CarModelView*)this;
-    CarPtrArray* list = (CarPtrArray*)a;
     if (v->damaged) {
         if (v->player->mode == 2 && v->part1f18)
             v->part1f18->flags |= 1;
@@ -158,19 +176,7 @@ void Car::BuildVisibleParts(int a)
     } else {
         if (v->part2004) v->part2004->flags |= 1;
     }
-    // inline push_back of the body
-    void* body = v->body;
-    if (list->count == list->capacity) {
-        void** p = (void**)operator new((list->grow + list->capacity) * 4);
-        memcpy(p, list->data, list->capacity * 4);
-        list->capacity += list->grow;
-        operator delete(list->data);
-        list->data = p;
-        list->end = p + list->count;
-    }
-    *list->end = body;
-    list->count++;
-    list->end++;
+    context->roots.Add(v->body);
 }
 
 // FUNCTION: RALLYTROPHY 0x4691e0

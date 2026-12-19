@@ -565,21 +565,42 @@ int RaceSession::FUN_00493650(int demo)
             ctx->unk178 = stage->scene.fog.x;
             ctx->unk180 = stage->scene.fog.z;
             ctx->unk184 = DAT_00501434 ? stage->scene.fogMode : 0;
-            ctx->views.Add(v);
+            // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
+            ctx->roots.Add(v);
             RaceMode* mode = m_mode;
+            // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)ctx`). Old line:
+#if 0
             mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
+#endif
+            mode->DrawSetup(ctx, v);
             ctx->Slot1(v);
             ctx->FUN_004b7c80(DEVICE, v);
             car->SetupMirrorCamera(v);
+            // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
+#if 0
             mode->DrawCars((int)ctx, (int)v, dt);
+#endif
+            mode->DrawCars(ctx, v, dt);
             if (DEVICE->BeginScene()) {
                 DEVICE->SetMatrix(v->world.m, 1);
                 SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(DEVICE, v);
                 mode->UpdateSounds(dt);
+                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
+#if 0
                 mode->DrawShadows((int)ctx, (int)v);
+#endif
+                // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)ctx`). Old line:
+#if 0
+                mode->DrawShadows((int)ctx, v);
+#endif
+                mode->DrawShadows(ctx, v);
                 ctx->FUN_004b8160(DEVICE, v);
+                // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
+#if 0
                 mode->DrawLights((int)ctx, (int)v);
+#endif
+                mode->DrawLights(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 DEVICE->Slot44(1);
                 DEVICE->Slot32(3);

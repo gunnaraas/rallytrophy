@@ -2,6 +2,7 @@
  * controllers (T_56b0b4::Poll, include/unk_495640.h calls it `Controls`) and read by the race session.
  * Map: analysis/range-4563e0.md section 3. Included by unk_481390.h and unk_495640.h; the force-feedback
  * effects are only declared (ForceEffect is defined in unk_495640.h). */
+// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #ifndef UNK_458700_H
 #define UNK_458700_H
 
@@ -9,7 +10,8 @@
 
 class Car;
 class ForceEffect;
-class T_56b0b4;
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); forward declaration and CarInput::device renamed (previous text: commit 403cd46).
+class ControllerInput;
 
 class CarInput {
 public:
@@ -64,7 +66,11 @@ public:
     float shiftTimerDown;              // 0x58
     int timerA;                        // 0x5c: force-feedback timers (ms), 100 ms period
     int timerB;                        // 0x60: starts at -50
+// 2026-12-18 (iteration 269): renamed to ControllerInput. Old line:
+#if 0
     T_56b0b4* device;                  // 0x64: deleted by the destructor (never assigned here)
+#endif
+    ControllerInput* device;                  // 0x64: deleted by the destructor (never assigned here)
     float feedback;                    // 0x68: force-feedback intensity 0..1
     ForceEffect* effect6c;             // 0x6c
     ForceEffect* effect70;             // 0x70

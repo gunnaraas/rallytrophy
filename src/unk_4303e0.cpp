@@ -4,6 +4,7 @@
 // #define GAME_FULL_LAYOUT                // the full Game class of unk_4303e0.h replaces rallytrophy.h's
 // 2026-12-15 (iteration 200): the define above is gone with rallytrophy.h's opaque Game; include/unk_4303e0.h is the one Game.
 // 2026-12-15 (iteration 225): the full T_56b0b4 (0x497010 Refresh / 0x497060 Unacquire), included before rallytrophy.h like src/unk_495640.cpp.
+// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #include "unk_495640.h"
 #include "nullstr.h"
 #include "debug_log.h"
@@ -176,7 +177,8 @@ void Game::Run() {
                 break;
             case 1:
                 DAT_00501472 = 0; SaveProgressFile("data/options.cfg"); DAT_00501458 = 1; DAT_0050145c = 0; DAT_00501473 = 0;
-                FUN_00433bc0();
+                // 2026-12-18 (iteration 269): was FUN_00433bc0() (previous text: commit 403cd46).
+                RunArcade();
                 FUN_004af120(&textures1);
                 FUN_004af120(&textures2);
                 FUN_004adf50(&models);
@@ -1481,27 +1483,54 @@ extern G8_Opponent DAT_004f7c30[];
 // 2026-12-14 (iteration 147, rung 3b, ~8 compiles): state loop as `while (state < limit)` (test at top, no trailing if/break) gives insdiff --norm 426 -> 421 lines, size 1840 -> 1844, 1355 -> 1297 differing bytes (natural). No effect: `limit = r ? 5 : 4`, case 0 `continue` -> `break`. Worse (460): `goto done` from case 0 (drops the state-99 test), `state != 99` in the loop test, a `cur` copy of state for the switch. Register map still this=ebp/zero=edi/limit in edi vs the original's this=edi/zero=ebx/rally=ebp.
 // 2026-12-15 (iteration 245, ~35 compiles): state loop back to `for (;;) { switch (state) {...} if (state >= limit) break; }`, on control-flow evidence: the original's case 0 success path jumps straight to the switch dispatch (`jmp 0x433c20`), skipping the loop test; a `continue` in `while (state < limit)` jumps to the test (VC6 does not thread 1 < limit), only a loop whose top is the switch gives the original's edge. Undoes iteration 147's metric gain (1844 -> 1840 bytes, 1297 -> 1355 differing, insdiff --norm 421 -> 426 lines); the register map is unchanged. Lead (probe, not kept): with all three case-3 screen accesses through a local `GameScreen59E4* cars = &screen59e4;` the loop gets the original's whole skeleton (entry `jmp` over a back-edge `xor zero,zero`, `push 0; push 0` immediates in case 3, case 1's stage store no longer tail-merged) and the exact size 1848, but SelectedValue is then read as [cars+0x22c] where the original reads [this+0x5c10]; with only Run/SelectedClass through it VC6 folds it back (identical bytes). So in the original the &screen59e4 temp outranks the pooled zero in case 3 because esi (state) is not free there; no source form found that keeps state live across that call. No effect: names of limit/rally (maxState, stateLimit, lastState, curRally, rallyNo: identical bytes, no name tie), limit in a block scope around the loop, `state++` in case 3 (VC6 knows state == 3 in the case and folds it), index forms `s + e - d` / `e + s - d` / `e + (s - d)` / `s - (d - e)` (canonicalised; the original's (s - d) + e order is a register effect), Run(game) with defaulted player/net (header prototype in a scratch copy, identical). Probes: dead `this` use at while(n>0) on this base gives this=edi but zero=ebp, limit=ebx (insdiff changed lines 208 -> 161); plus a dead rally use at the loop bottom rally=ebx, limit=ebp (121).
 // 2026-12-17 (iteration 255, ~30 compiles, 1848 / 1091 differing, 165 insns, no byte change): kept the case-4 `rally = trackSelect.curRally + 1` (the one-use cr temp gone, identical). Case-3 lead (measured, not kept): `carClass = screen59e4.SelectedCar();` (StageScreen's inline accessor, as StartRace uses it) reproduces the original's case-3 code shape exactly: `lea reg,[this+0x59e4]` shared by the Start call's ecx and the carSel / list reads ([reg+0x124], [reg+edx*8+0x12c]) while pairIndex is read through this ([this+0x5c10]), and the zero pool goes to ebx as in the original; but limit takes edi, this ebp, rally stays in memory (1840 B, 1355 differing, 204 insns, --norm 208 vs 159). On that form: renaming limit (4 names), limit declared first, SelectedPair() for unk1c: identical (no name / declaration tie: limit outweighs rally for a reason in the counts). A local `StageScreen* cars` for all three accesses gives 1848 B but reads pairIndex through cars and puts this in ebp (1328, 224 insns). No effect on the current form: `limit <= state` / `!(state < limit)` loop tests, `4 + (r != 0)`, limit stored before DAT_00501464, `for (limit = 4;;)`, `while (1)`, rally / stage init order, case-1 store order (1844 B), unk1c before state in case 3. Left: the original's ranks in the state loop are zero (ebx) > state (esi) > this (edi) > rally (ebp) > limit (memory); every form here ranks limit above rally.
-int Game::FUN_00433bc0()
+// 2026-12-18 (iteration 269): renamed FUN_00433bc0 -> RunArcade (previous line `int Game::FUN_00433bc0()`: commit 403cd46). Evidence: Game::Run calls it
+// for main menu entry 1 after setting DAT_00501458 = 1 / DAT_0050145c = 0; DAT_00501458 is the arcade flag (TrackSelectMenu::LoadRallyData shows
+// record->arcadeTime instead of record->time when it is set; SaveGame::SaveSlot writes savegame/arcade<slot>.SAV for it) and DAT_0050145c the damage
+// switch (off here). The body races the player against five AI cars (data/AI/ai1.ini, names / icons / classes from the per-rally opponent tables
+// DAT_004f7c30 / DAT_004f7bc8) over each rally's arcade stages (TrackSelectMenu::rally[].firstArcade / numArcade, GetArcadeStageCount) and on a
+// resumed save unlocks the arcade stages (DAT_005014b0) and rallies (DAT_0050149c) reached. StartRace 0x433220 is entry 0, the rally mode.
+// 2026-12-18 (iteration 269, ~40 compiles, 1848 / 1091 unchanged, raw insdiff 329 -/+ lines; previous body: commit 403cd46): kept, identical bytes:
+// the screen result `r` is block-scoped per case (the exact sibling StartRace 0x433220 spells `case 0: { int r = screen2dd4.Run(this); ...`), and
+// its other three meanings get their own names (`stages` = an unlocked rally's arcade stage count, `reached` = stages reached in the resumed rally,
+// `status` = the service area's result); the rally loop is `for (; count > 0; count--, rally++)` with its locals (s, n, s0, n0, m, t, lastA,
+// lastB, d, e, r2) declared in the loop as in StartRace; `arcade` is `resumed` (StartRace's name: set when screen24fc loads a save, it skips the
+// player setup and unlocks the reached stages once) and `unk1c` is `carValue` (the car screen's pairIndex, StartRace's carValue). Not kept:
+// case 2 without r (`state = (playerName.Open(this, 0) == -1) ? 1 : 3;` or if/else): 1832 B / 1316; SelectedCar() / SelectedPair() in case 3
+// on this base 1840 / 1355 (as iteration 255); `RaceSession* rs = &session` (StartRace's form) for the session calls: identical; stage / rally /
+// carValue initialised from rally (`rally = 1; stage = rally; carValue = rally;`, `stage = rally = carValue = 1`, `carValue = stage = rally = 1`):
+// copy-propagated, 1093 (one store moves). Probes (not kept): `(void)&limit` is dropped (identical); a dead `DAT_00508f60 = rally;` at the
+// loop bottom gives rally ebx, limit ebp and no zero register (1328, 319 lines); `volatile int limit` gives the original's zero = ebx, the
+// original's slots for limit [0x28] and resumed [0x2c] and the IV slots of the rally loop follow (raw insdiff 329 -> 259, 1840 B / 1324),
+// but ebp becomes a pooled constant 1 (the 1.00 build's one = ebx role) instead of rally. So the whole frame difference is downstream of
+// limit holding a register: the original ranks rally above both limit and the constant 1 in the state loop. Copy-propagated references
+// do not count, so the missing rally weight must be a reference that survives into the code.
+// 2026-12-18 (iteration 270, ~8 compiles, 1848 / 1091 unchanged): read the original's state loop and count block for a rally use ours lacks.
+// There is none in the final code: rally is ebp from `mov ebp,1` (whose value also feeds the stage / carValue init stores and rally's own home
+// store [esp+0x10]), defined in case 1 (`mov ebp,[esp+0x78]`) and case 4 (`lea ebp,[eax+1]`), spilled at the loop exit and read once by the
+// count block (`sub edx,ebp`); every other state-loop instruction matches ours. The rest of the function (player setup, rally loop) is the same
+// code with ebp / ebx and the rally-loop IV slots renamed, so the whole difference is the state-loop allocation. Probes: without the 1.01
+// `DAT_00508f60 = 0;` store the allocation is unchanged (zero ebp, limit ebx; 1840 / 1332), so the 1.01 store is not what ranks limit over rally.
+// No effect: case 1 stage stored before rally (loads unk2c first as the original: 1093, registers unchanged); `count -= rally - 1;` and
+// `count = count - rally + 1;` (identical). Worse: `return -1;` for the state-99 exit (1828 / 1348).
+int Game::RunArcade()
 {
     DAT_00508f60 = 0;
     SingleRace mode;
     // Locals as the frame shows them: rally/stage/count/n/s are the current rally, its stage, the number of rallies
     // left to drive, the stages left in this rally and the next stage; state is the front-end state machine.
-    int state, carClass, stage, rally, unk1c, arcade, limit, count, s, n, m, k, t, r, r2, s0, n0;
-    BYTE lastA, lastB;
+    int state, carClass, stage, rally, carValue, resumed, limit, count, k;
     Player* local;
-    int d, e;
     state = 0;
     carClass = 0;
     stage = 1;
     rally = 1;
-    unk1c = 1;
-    arcade = 0;
+    carValue = 1;
+    resumed = 0;
     limit = 4;
     for (;;) {
         switch (state) {
-        case 0:
-            r = screen2dd4.Run(this);
+        case 0: {
+            int r = screen2dd4.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1510,8 +1539,9 @@ int Game::FUN_00433bc0()
             DAT_00501464 = r;
             limit = (r != 0) + 4;
             continue;
-        case 1:
-            r = screen11a4.Run(this);
+        }
+        case 1: {
+            int r = screen11a4.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
@@ -1522,15 +1552,17 @@ int Game::FUN_00433bc0()
                 } else {
                     rally = mode.unk28;
                     state = 5;
-                    arcade = 1;
+                    resumed = 1;
                     stage = mode.unk2c;
                 }
             }
             break;
-        case 2:
-            r = playerName.Open(this, 0);
+        }
+        case 2: {
+            int r = playerName.Open(this, 0);
             state = (r == -1) ? 1 : 3;
             break;
+        }
         case 3:
             // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
             if (screen59e4.Start(this, 0, 0) == -1) {
@@ -1539,7 +1571,7 @@ int Game::FUN_00433bc0()
                 // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
                 carClass = screen59e4.list[screen59e4.carSel[0]].car;
                 state = 4;
-                unk1c = screen59e4.pairIndex;
+                carValue = screen59e4.pairIndex;
             }
             break;
         case 4:
@@ -1569,20 +1601,20 @@ int Game::FUN_00433bc0()
     count = 1;
     if (DAT_00501464 == 0) {
         count = trackSelect.GetRallyCount();
-        if (arcade) {
+        if (resumed) {
             count += 1 - rally;
         }
         if (count <= 0) {
             count = 1;
         }
     }
-    if (!arcade) {
+    if (!resumed) {
         Player* p = new Player(1, 0);
         p->SetName(DAT_00501338[0]);
         p->unk20 = DAT_005013ec[0];
         p->carModel = carClass + 1;
         p->startSlot = 6;
-        p->unk24 = unk1c;
+        p->unk24 = carValue;
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
@@ -1597,7 +1629,8 @@ int Game::FUN_00433bc0()
     }
     local = mode.m_localPlayer;
     trackSelect.LoadRallyData();
-    while (count > 0) {
+    for (; count > 0; count--, rally++) {
+        int s, n, s0, n0;
         if (DAT_00501464 == 2) {
             s = stage;
             n = 1;
@@ -1605,15 +1638,15 @@ int Game::FUN_00433bc0()
             s = trackSelect.rally[rally - 1].firstArcade + 1;
             n = trackSelect.rally[rally - 1].numArcade;
         }
-        if (arcade) {
+        if (resumed) {
             for (k = 1; k < rally; k++) {
-                r = trackSelect.GetArcadeStageCount(k);
-                if (r > DAT_005014b0[k]) {
-                    DAT_005014b0[k] = r;
+                int stages = trackSelect.GetArcadeStageCount(k);
+                if (stages > DAT_005014b0[k]) {
+                    DAT_005014b0[k] = stages;
                 }
             }
-            r = s - trackSelect.rally[rally - 1].firstArcade;
-            if (r <= 1) {
+            int reached = s - trackSelect.rally[rally - 1].firstArcade;
+            if (reached <= 1) {
                 if (rally - 1 > DAT_0050149c) {
                     DAT_0050149c = rally - 1;
                 }
@@ -1621,11 +1654,11 @@ int Game::FUN_00433bc0()
                 if (rally > DAT_0050149c) {
                     DAT_0050149c = rally;
                 }
-                if (r > DAT_005014b0[rally]) {
-                    DAT_005014b0[rally] = r;
+                if (reached > DAT_005014b0[rally]) {
+                    DAT_005014b0[rally] = reached;
                 }
             }
-            arcade = 0;
+            resumed = 0;
         }
         for (k = 0; k < (int)mode.m_players.size(); k++) {
             mode.m_players[k]->ResetRallyProgress();
@@ -1639,24 +1672,24 @@ int Game::FUN_00433bc0()
             ShowCountryVideo(rally);
         }
         while (n > 0) {
-            m = n;
+            int m = n;
             if (n >= 2) {
                 m = 2;
             }
             service.Init(rally, s, m);
             service.Setup(this);
-            r = service.Run(this, 0, local->car);
+            int status = service.Run(this, 0, local->car);
             service.Release();
-            if (r == -1) {
+            if (status == -1) {
                 goto done;
             }
-            for (t = 0; t < m; t++) {
+            for (int t = 0; t < m; t++) {
                 if (DAT_0057b9f4) {
                     SwitchMusic(0, 0);
                     goto done;
                 }
-                lastA = 0;
-                lastB = 0;
+                BYTE lastA = 0;
+                BYTE lastB = 0;
                 if (n == 1) {
                     if (DAT_00501464 == 0) {
                         mode.unk248 = 1;
@@ -1674,11 +1707,11 @@ int Game::FUN_00433bc0()
                 mode.unk2c = s;
                 ReleaseFrontEnd();
                 ((G7_Session*)&session)->FUN_0048e660();
-                d = trackSelect.rally[rally - 1].firstArcade + 1;
-                e = (rally - 1) * 2;
+                int d = trackSelect.rally[rally - 1].firstArcade + 1;
+                int e = (rally - 1) * 2;
                 mode.SetUnk844(DAT_004f7c08[s - d + e]);
                 mode.SendGrid(0);
-                r2 = session.Run(&mode, 0, lastA, lastB);
+                int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
                 BuildFrontEnd();
                 if (r2 == 1) {
@@ -1700,8 +1733,6 @@ int Game::FUN_00433bc0()
             }
             SwitchMusic(0, 0);
         }
-        count--;
-        rally++;
     }
     if (DAT_00501464 == 0 && mode.m_localPlayer->rank == 1) {
         StopMusic();

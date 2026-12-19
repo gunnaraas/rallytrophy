@@ -31,7 +31,8 @@
 void Stage::CollectVisible(Camera* view, DrawContext* context)
 {
     CollectHandles(Cell(&view->position.x), (GrowArray*)context);
-    if (unk1374 != 0)
+    // 2026-12-18 (iteration 271): unk1374 is animalActive (previous line `if (unk1374 != 0)`: commit da8e196).
+    if (animalActive != 0)
         ((GrowArray*)context)->Add((int)owned13a4->owner);
     if (trackRecording != 0)
         AddPoint();

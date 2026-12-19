@@ -65,7 +65,10 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
     }
 }
 
+// 2026-12-19 (iteration 272): SetFi is unused (U40A850Prop::Fn adds gravity with `c->force += g`). Old line:
+#if 0
 inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y; *(int*)&f[2] = z; }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x40a640
 // SYMBOL: _$E19
@@ -172,6 +175,16 @@ void U40A7B0Owner::Set58(int a, int b)
 // 2026-12-14 (iteration 160, rung 3b, ~24 compiles): do/while with `int i = 0` before the guard (one guard Size call like the original) and the loop bound read as `list->items.Size()` (this->list re-read, carList kept for the guard/Accept/items): this=esi/list=edi now as in the original, 2090 -> 2073 bytes (gap -8 -> -25), 1667 -> 1582 differing, insdiff 377 -> 184 lines. Variants: state test via `it` twice = 167 lines but 2065/1712 and i spills like the original (not kept); items[i]->state twice (original's form) = 2074/1657/187 because `it` then spills and i takes ebx (original: it=ebx, i/hits in slots; ref-count ranking, no natural extra `it` reference found); ++i / comma forms identical; list-> everywhere 274 lines. Left: original loads the sign word into ecx (`mov ecx,[ay]; test eax,ecx`, 9 sites, ~4 bytes each) where we emit `test [ay],eax`; XformT operand-pointer spill placement; i/hits slot homes.
 // 2026-12-14 merge review: kept the do/while loop under the existing size guard with the bound re-read through `list->` (the original has one guard Size call, re-reads this->list at the bound, and this=esi/list=edi now match), with the state test kept as `items[i]->state` twice (the `it->state` second test is a mixed spelling, not kept). 2090 -> 2074 (size further from 2098: the redundant for-guard was padding), 1667 -> 1657 differing, insdiff 193 -> 187 (merger count).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf(rq) kept (1657 -> 1656); sqrtf at the invLen site no change.
+// 2026-12-19 (iteration 272, ~25 compiles): `c->force += g` replaces the SetFi int-pun store (the original's `mov edx,[force.x] ..
+// mov [force.x],edx` self-copies are VC6 folding x + 0 / z + 0 of the operator+=; same instructions, schedule differs slightly): raw insdiff
+// 501 -> 477 -/+ lines, 1656 -> 1659 differing (2074 B). Not kept: drag as `c->force += dir * -(speedSq * k)` (reads the 0x40b0c0
+// result through eax like the original; 471 lines but 2060 B / 1694: the x term loads force.x first where the original loads the
+// product first; y / z right; the named r copy costs the 6-byte [ebp-0xcc] loads instead); same through a const reference (identical to
+// r) or an AddForce(CarBody*, const Vec3&) helper (= the += form); state tests: free / member inline accessors (identical, the state load
+// stays CSE'd), items.first[i] (1653 / 491), mixed list-> / carList-> (1616 / 490, 2079 B: two memory compares like the original
+// but no pointer copy; mixed spelling, not kept), it->state (2051 B / 1691), items[i] then it (1586 / 466: second compare via the
+// spilled it, the original copies the reloaded items[i] instead; mixed, not kept); corner updates `mn.x += ay.x` / `mn.x = mn.x + ay.x`
+// (canonicalised, identical); a, car, b declaration order (2054 B / 1709 / 597); plain for loop with `if (hits)` after it (630 lines).
 void U40A850Prop::Fn(int dt)
 {
     int hits = 0;
@@ -190,7 +203,8 @@ void U40A850Prop::Fn(int dt)
                 if (distSq <= 1000.0f) {
                     if (FUN_004ad1d0((float*)a->attach + 1, (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
                         car->applied = 1;
-                        if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {
+                        // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
+                        if (it->flag48 == 0 && a->CollideWith(b, 1)) {
                             hits++;
                             car->hits++;
                         }
@@ -267,7 +281,10 @@ void U40A850Prop::Fn(int dt)
         c->dt = (float)dt * 0.001f;
         Vec3 g(0.0f, 0.0f, 0.0f);
         g.y = c->mass * -14.715f;
+#if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
         SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
+#endif
+        c->force += g;
         Vec3 dir = c->vel;
         float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
         if (speedSq > 0.1f) {
@@ -281,7 +298,8 @@ void U40A850Prop::Fn(int dt)
             c->force.z += r.z;
         }
         c->Integrate();
-        c->FUN_0041fc60(0, st);
+        // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
+        c->ResolveContacts(0, st);
         c->Integrate();
         if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {
             c->FUN_0041ef60(0, st, 1);

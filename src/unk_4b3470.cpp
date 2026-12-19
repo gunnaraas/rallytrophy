@@ -211,6 +211,15 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
 static inline float Dot(const ScenePoint& a, const ScenePoint& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
+// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
+#if 0
+void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
+    float q = 1.0f - r;
+    ScenePoint onBC = r * vc + q * vb;
+    ScenePoint onAC = r * vc + q * va;
+    out->x = q * ratio;
+    out->y = (1.0f - ratio) * q;
+#endif
 // NONMATCHING: RALLYTROPHY 0x4b3470
 // 899 vs 902 bytes, frame 0xa0 vs 0x98. The original's EH states are 0,3,4,5,6,8,10,11,13 (ours add 12 and 14): its
 // `along` vector is built straight into a named slot and the sums sit in different stack slots; x87 order of the
@@ -269,7 +278,20 @@ static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x +
 // created between ac.x and ap.x and u.y/u.z after ap.y/ap.z (lead).
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
-void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
+// 2026-12-18 (iteration 267, ~10 compiles): 16 -> 11 differing (902 B). `1.0f - r` written at its four uses instead of the named q:
+// VC6 keeps it as a common subexpression in the same slot, and a CSE temp is the left operand of `q * ratio` where the named q
+// was the right one (original `fld q; fmul st,st(1)`: the out->x hunk is gone; nothing else moves). So a named local and a CSE
+// temp of the same value rank differently in commutative operand order (lever). Not kept / no gain: one expression
+// `Length(vp - onBC) / Length(onAC - onBC)` (910 / 159), inv unnamed (`ab.x * (1.0f / Length(ab))` x3, not CSE'd: 922 / 675),
+// u.y / u.z stored after ap (75), `u.x = ab.x * (inv = ...)` (61), a ScaleTo(u, ab, 1.0f / Length(ab)) helper (inline or
+// __forceinline: 11, the parameter ranks as the named inv). Left: u.x (inv first in the original) and the u-first dot terms.
+// 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
+// SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
+// 2026-12-18 (iteration 268, 4 compiles, nothing kept, 902 / 11): the iteration-267 lever (named local vs CSE temp) on the u.x hunk through
+// inv's declaration only: `const float inv`, `float inv; inv = ...` (declared then assigned) and inv declared before `ScenePoint u;` with the
+// assignment after it: all 11; `float inv = ...` before `ScenePoint u;` 898 / 636. inv cannot become a CSE temp (Length is a call: the unnamed
+// form is not CSE'd, iteration 267), so the u.x / dot hunks stay.
+void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)
 {
     const ScenePoint& va = *(ScenePoint*)a;
     const ScenePoint& vb = *(ScenePoint*)b;
@@ -294,13 +316,12 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
     ac -= va;
     ac -= u * Dot(ac, u);
     float r = Length(f) / Length(ac);
-    float q = 1.0f - r;
-    ScenePoint onBC = r * vc + q * vb;
-    ScenePoint onAC = r * vc + q * va;
+    ScenePoint onBC = r * vc + (1.0f - r) * vb;
+    ScenePoint onAC = r * vc + (1.0f - r) * va;
     float den = Length(onAC - onBC);
     float ratio = Length(vp - onBC) / den;
-    out->x = q * ratio;
-    out->y = (1.0f - ratio) * q;
+    out->x = (1.0f - r) * ratio;
+    out->y = (1.0f - ratio) * (1.0f - r);
     out->z = r;
 }
 
@@ -318,25 +339,17 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
         u = u2;
     return true;
 }
-// NONMATCHING: RALLYTROPHY 0x4b4090
+// FUNCTION: RALLYTROPHY 0x4b4090
 // SYMBOL: ?SweepSphereEdge@@YADPAM0M0000@Z
-// 1016 vs 1029 bytes, logic transcribed from the asm (note the end-sphere branch stores the cylinder t, as the original
-// does). Open: the original keeps ee/side/b2/t in the dead parameter slots 0x54/0x58/0x64/0x60 (ours pick other slots),
-// sets the EH state once as a dword (state 0 store folded away) and orders the dot-product loads differently.
 // Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
 // On a hit closer than *tBest the sphere centre's contact point is written to hit.
-// 2026-12-06 (rung 10, ~55 compiles): 872 -> 83 differing bytes, size 1016 -> 1029 (equal). Only the first ~25 prologue instructions differ now (orig loads b before a and schedules the e/w copies slightly differently; 120 dot-product statement orders, e/w statement and decl orders, ref forms, chained assigns, dot-product orders all stayed at 12 normalised lines). The end sphere is an inline quadratic helper (SmallestRoot: root and 1/a spill to
-// memory as in the original; the flat form kept them in x87 registers), and `ScenePoint e, w;` default-constructed then assigned: the two
-// adjacent EH state stores fold (the original has no state-0 store; the copy-constructed form kept it and hoisted the argument loads above the pushes).
-// 2026-12-06 (rung 10, Sonnet, ~105 compiles, no change): left is scheduling only (original loads b before a, `mov ecx,[b+4]` after the first fsub, e.x fstp between the e.y/e.z int stores) plus ee/side/b2 slot numbering. Tried: direct casts without va/vd, vb/vo reference locals (83), a __forceinline SubInl by value (not inlined: 981/841), float-array copies (797-844), all member-wise copy/subtract orders (best 77, copy x,y,z then subtract x,y,z, not kept: same schedule diff). Not tried: hand operator= store orders, a first use of b before va.
-// 2026-12-08 (iteration 75, ~85 compiles, no change kept): 83 stays. Locals wz/wy/wx for w (`float wz = w.z; ... ew = wz*e.z + wy*e.y + wx*e.x`) flip the ew product to the original's `fld w.z; fmul e.z` order (83 -> 77, steering, not kept); operand order, e/w decl order and Dot3 helpers do not. Prologue (b before a, `mov ecx,[b+4]` after the first fsub) unmoved by: x/y/z copy+subtract orders, bx/ax temps (130-824), SubInto helper (852), w-before-e (107). Slots ee/side/b2/t = 0x54/0x58/0x64/0x60 in the original vs 0x60/0x58/0x54/0x64 here: 19 operand-commuting rewrites, SmallestRoot for the cylinder roots, t declared earlier/later and ref-count probes never moved them.
-// 2026-12-09 (rung 3, ~45 compiles, no change kept; insdiff --norm 16 lines, 83 bytes): in the original the x of e/w is folded (`fld b.x; fsub a.x`, no x copy) while y/z are copied then subtracted; the same-shape forms (copy then per-field `-= a[i]`, either order, interleaved e/w, ctor/operator- forms) give 77 at best (hand-written per-field subtracts), copies-before-subtracts matches e's first 18 lines but loses the w.x fold (1037 bytes), ctor forms shrink to 1009-1021. Prologue scheduling (mov ecx,[b+4] after the first fsub) is unmoved.
-// 2026-12-09 (rung 9, 1 compile, no change kept; 1.00 at 0x4afa40, class changed): the 1.00 prologue (first ~36 lines: b before a, e/w copies, `mov ecx,[b+4]` after the first fsub) is byte-identical to 1.01, so the prologue scheduling is not what the developers edited and 1.00 adds no layout hint for it. The 1.00 -> 1.01 edit is the dot product w.e (ew): 1.00 computes it right after w (`fst w.z; fmul e.z ...`, left on the x87 stack across wd/ww/ed/ee) and tests |side| later; 1.01 moves ew into the non-parallel branch. Our source already has the 1.01 form; the 1.00 form (ew hoisted above wd) compiles to a spilled ew and the same prologue diff, so it only confirms the prologue is independent of ew.
-// 2026-12-13 (iteration 140, rung 3b, ~330 compiles incl. 720-variant sweep): 83 stays (1029 = original). Found: the prologue/EH-store schedule diff is driven by WHERE the `t = 0.0f` store sits in the first basic block. With `float t = 0.0f;` anywhere before `dd` (and after e/w) the first 25 instructions match the original exactly (the early store takes the slot that moves `mov [esp+4c],1` after the first fsub), but the store itself is then scheduled early (extra `mov [t],0` beside the EH store, missing late one; 201 bytes incl. slots). After dd (current) the store is late as in the original but the prologue is the old diff. All 720 orderings of wd/ww/ed/ee/dd/t: current best. Also inert: 1-8 extra initialised int/float locals (lever s), POD P3 for e/w (835), p declared at top (582), separate tc temp for the cylinder root (639), e/w bind/decl/statement orders, x-first per-field forms. Lead: need an early IR node that sinks to the original's late `mov [t],0` slot (a phantom node with no instruction of its own).
-// 2026-12-14 (iteration 163, rung 3b, ~14 compiles): 83 -> 77 differing bytes (size 1029 = original, insdiff --norm still 16 lines): kept per-field `e.x -= va.x; ...` / `w.x -= va.x; ...` after the member-wise copy (natural). No change: e copied after the va/vd bindings (b-first), t = 0 right after `side` (584 bytes), k temp for b2 (681), c2 factored as ee*(r*r-ww) (508), (1.0f/ee) multiply (342), dir[i] read through vd (101), x-first per-field e/w (844, size 1013). Slots ee/side/b2/t still 0x60/0x58/0x54/0x64 vs original 0x54/0x58/0x64/0x60 (b2 outranks ee by count); left: prologue schedule + those slots.
-// 2026-12-14 merge review: kept. e and w are already copied member-wise, so the per-field subtract keeps one spelling for the whole block (no operator mix), and it matches the original's per-field shape (x folded, y/z copied then subtracted); not a reschedule-only spelling.
-// 2026-12-15 (iteration 232, rung 3, 2 compiles, no change): e/w subtracts interleaved after both copies (1037 bytes, 817 differing), e/w built as `ScenePoint e(vb.x - va.x, ...)` constructor forms (1028 bytes, 894). Same as the earlier ctor/interleave probes; 77 stays.
-// 2026-12-17 (iteration 256, math-level sweep): sqrtf: no change.
+// Behaviour: the end-sphere branch stores the cylinder t (0 when the sweep is parallel to the segment), as the original does.
+// Matches (2026-12-18, iteration 267): one variable b2 holds the linear coefficient of both quadratics (the cylinder's, then the end
+// sphere's): the original keeps both in the same slot (0x64, fstp after the cylinder's 2 * (ew * ed - ee * wd), fst after the
+// end sphere's 2 * wd), and with one variable the dead-parameter slots of ee / side / b2 / t and the prologue schedule are the
+// original's (77 -> 0; a separate `2.0f * wd` argument ranked ee / t / b2 differently). The rest of the shape is kept from
+// before: e / w default-constructed, copied and subtracted per field; t = 0 after dd; the end sphere through SmallestRoot.
+// History: analysis/history/unk_4b3050.md
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
 {
     const ScenePoint& va = *(ScenePoint*)a;
@@ -357,9 +370,12 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
     float dd = dir[1] * dir[1] + dir[0] * dir[0] + dir[2] * dir[2];
     float t = 0.0f;
     float side = ed * ed - dd * ee;
+    // 2026-12-18 (merge review, iteration 267): previous lines (commit de55727): `float b2 = 2.0f * (ew * ed - ee * wd);` in the
+    // cylinder block and `SmallestRoot(dd, 2.0f * wd, ww - r * r, u)` for the end sphere.
+    float b2;   // linear coefficient of the quadratic being solved (cylinder, then end sphere)
     if (!(AbsF(side) < 0.0001f)) {
         float ew = w.z * e.z + w.y * e.y + w.x * e.x;
-        float b2 = 2.0f * (ew * ed - ee * wd);
+        b2 = 2.0f * (ew * ed - ee * wd);
         float c2 = ee * r * r + ew * ew - ee * ww;
         float disc = b2 * b2 - c2 * side * 4.0f;
         if (disc <= 0.0f)
@@ -384,7 +400,8 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
         }
     }
     float u;
-    if (!SmallestRoot(dd, 2.0f * wd, ww - r * r, u))
+    b2 = 2.0f * wd;
+    if (!SmallestRoot(dd, b2, ww - r * r, u))
         return 0;
     if (u < 0.0f || !(u < *tBest))
         return 0;

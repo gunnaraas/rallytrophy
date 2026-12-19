@@ -467,6 +467,9 @@ inline float Dot(const Vec3& a, const Vec3& b)
 }
 
 struct Quad4 { float a, b, c, d; };
+// 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
+static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
+
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
 // The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
@@ -491,9 +494,14 @@ struct Quad4 { float a, b, c, d; };
 // 2026-12-13 (iteration 143, rung 3b, ~35 compiles): 388 unchanged (insdiff --norm 60 lines). Lever (s): 1..8 initialised dummy int locals at the function top and before each of the three plane sections: 60-64 lines, never fewer, no x87 order flipped. Left: fld operand order in 4 sums, push edi/pop esi, centre-transform arg interleave, tail chain interleave.
 // 2026-12-14 (iteration 152, rung 3b, ~45 compiles): 388 unchanged (insdiff --norm 60 lines). Plane-0 sum: orig loads x,z,y terms local-first (ours z,y,x global-first, independent of written order); tried x,z,y chains/float+double accumulators/(a+b)+c, static Dot helpers (x,z,y and z,y,x; both arg orders; pointer form), sum duplicated in both arms (VC6 re-merges: 388), c as ScenePoint (388; init/assign/operator+ forms 390-1753), c via float* view (388), N/c copied into locals (446-449), fwd/up/right/dir hoisted above `flags |= 1` or the ready test to move push edi (1752, size 3333). Left: fld operand order in 4 sums, push edi/pop esi placement, centre-transform arg interleave, tail chain interleave.
 // 2026-12-17 (iteration 256, math-level sweep): fabsf at the four fabs sites 404 -> 719 (size 3328), fabsf at the (float)fabs pair 756, at the compare pair 759; not kept.
-void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
+// 2026-12-18 (iteration 271): the leading empty `__asm { }` statement (byte-identical without it, see the 2026-12-05 line) is gone; previous text: da8e196.
+// 2026-12-18 (iteration 271, ~12 compiles, 404 unchanged, raw insdiff 76): (1) the fourth parameter is the lead caster, not a camera: Car::UpdateShadowTarget passes `target` = v->body / v->caster (src/unk_469630.cpp), and it is handed on to RenderToTexture / RasteriseSoftware as their ModelObject* lead. Prototype (header include/unk_46fdf0.h edited in a scratch run, then restored: not this agent's file): `ModelObject* lead` with a file-local `WorldRow(node, row)` accessor (the shape of Camera::Right / Up / Forward) for the three world rows, `lead->world` for the 0x5095c0 copy, X87Xform and Multiply, and RenderToTexture(lead) / RasteriseSoftware(lead) without the `(ModelObject*)camera` cast: byte-identical (404, raw 76); lead for the header owner. (2) push edi / pop esi: the register usage is identical to the original's (same esi / edi lines), only the save nesting differs (original edi outer, pushed before the ready `je`, esi inner, popped after the roots loop; ours esi outer, both after the `je`), and that one-byte shift is most of the 404. Not moved by `if (!ready) return;` (identical) or whole-Vec3 `c = camera->position;` in the six arms (406, raw 80, push placement unchanged), nor by one function-scope `int i` shared by the casters, corners and roots loops (the BuildColourLuts shape; `int i;` or `int i = 0;` with the casters loop continuing from it: identical, VC6 splits the webs).
+// 2026-12-19 (iteration 272): the fourth parameter is the lead caster `ModelObject* lead` (was `Camera* camera`): Car::DrawCar passes the car body
+// or its caster copy and the body hands it on to RenderToTexture / RasteriseSoftware (no `(ModelObject*)camera` cast left). Its rows are read
+// through WorldRow (the shape of Camera::Right / Up / Forward), its world matrix as lead->world; the retyped signature and body (every
+// `camera->` line) are in the previous text: 3ac94a9.
+void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
-    __asm { }
     flags |= 1;
     if (ready) {
         g_shadowVertexOut = (ShadowVertex*)mesh->vertices;
@@ -503,7 +511,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowTriangleCount = 0;
         Vec3 c;
         Vec3& dir = LightRow(2);
-        Vec3* fwd = &camera->Forward();
+        Vec3* fwd = &WorldRow(lead, 2);
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = fwd->z * dir.z;
         dt = fwd->y * dir.y + dt;
@@ -512,20 +520,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509500.x = fwd->x;
             DAT_00509500.y = fwd->y;
             DAT_00509500.z = fwd->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boundsA.b.z + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)fwd * (lead->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boundsA.a.z - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
         }
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 
-        Vec3* up = &camera->Up();
+        Vec3* up = &WorldRow(lead, 1);
         float ut = up->z * dir.z;
         ut = up->y * dir.y + ut;
         ut = up->x * dir.x + ut;
@@ -533,23 +541,23 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509510.x = up->x;
             DAT_00509510.y = up->y;
             DAT_00509510.z = up->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boundsA.b.y + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)up * (lead->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boundsA.a.y - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
         }
         float s1 = c.z * DAT_00509510.z;
         s1 += c.y * DAT_00509510.y;
         s1 += c.x * DAT_00509510.x;
         DAT_0050951c = s1;
 
-        Vec3* right = &camera->Right();
+        Vec3* right = &WorldRow(lead, 0);
         float dz = dir.z; float rt = dz * right->z;
         rt = right->y * dir.y + rt;
         rt = right->x * dir.x + rt;
@@ -557,20 +565,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509520.x = right->x;
             DAT_00509520.y = right->y;
             DAT_00509520.z = right->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boundsA.b.x + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)right * (lead->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boundsA.a.x - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
-        Vec3 lo = camera->boundsA.a;
-        Vec3 hi = camera->boundsA.b;
+        Vec3 lo = lead->boundsA.a;
+        Vec3 hi = lead->boundsA.b;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
@@ -588,8 +596,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.x *= 0.5f;
         half.y *= 0.5f;
         half.z *= 0.5f;
-        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->Right());
-        DAT_005095c0 = *(SceneTransform*)&camera->Right();
+        X87Xform(&g_shadowSphere.centre.x, &half.x, lead->world.m);
+        DAT_005095c0 = lead->world;
         DAT_00509680.m[0] = lightMatrix.m[0];
         DAT_00509680.m[1] = lightMatrix.m[1];
         DAT_00509680.m[2] = lightMatrix.m[2];
@@ -611,7 +619,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-        DAT_00509600.Multiply((const SceneTransform*)&camera->Right(), &DAT_00509640);
+        DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -631,7 +639,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         DAT_005096e0 = maxX * 1.01f;
-        g_shadowSphere.radius = camera->boundsA.d;
+        g_shadowSphere.radius = lead->boundsA.d;
         DAT_00509570.x = lightMatrix.m[0];
         DAT_00509570.y = lightMatrix.m[1];
         DAT_00509570.z = lightMatrix.m[2];
@@ -642,9 +650,15 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509550 = DAT_00509570 * DAT_005096d8;
         DAT_00509540 = DAT_00509560 * DAT_005096d4;
 
+        // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*). Old lines:
+#if 0
         int n = context->views.m_count;
         for (int v = 0; v < n; v++) {
             ModelObject* o = (ModelObject*)context->views.m_data[v];
+#endif
+        int n = context->roots.m_count;
+        for (int v = 0; v < n; v++) {
+            ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
                 Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
                 float r = g_shadowSphere.radius + o->boundsA.d;
@@ -732,9 +746,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             spriteB.unk24 = 1;
             spriteB.unk60[3] *= 0.9f;
             if (DAT_005012e4)
-                RenderToTexture((ModelObject*)camera);
+                RenderToTexture(lead);
             else
-                RasteriseSoftware((ModelObject*)camera);
+                RasteriseSoftware(lead);
         }
     }
 }
@@ -914,6 +928,7 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // order; records[i] is then computed once): 1789 bytes, 1111 differing, insdiff 230 (was 1792 / 1059 / 224); plus `for (; i < count;)`:
 // 1779 / 1141 / 240 (i/zero to edi, obj to ebx); `for (; i < count;)` alone on the iteration-226 form: 1782 / 1083 / 240.
 // 2026-12-16 (iteration 246, ~9 compiles, nothing kept): read the head listing again: the original's first instruction is `xor ebp,ebp` and the same ebp is `push`ed for both At() calls, compared with `cmp ecx,ebp` (not `test`) for begin, stored as count in the empty arm, compared with `cmp [count],ebp` and stored as the i slot; ebp is only a shared zero (cp reuses it later), obj stays edi / list esi. Tried: begin compared against the zero variable (`begin() == (MeshChunk**)i ? i : size`) gives the original's je/jmp arm shape but folds the zero (1788 bytes, 1085 differing, insdiff 222); separate `unsigned z = 0` with At(z), `: z` arm, `!= (MeshChunk**)z`, `i = z` (1792 / 1059 / 218-220: z is constant-propagated, no register); `unsigned z = i` plus `for (; i < count;)` (1782 / 1082 / 236, i in esi, obj ebx); the first At() result bound to an unused node0 (insdiff 218, a one-use temp, not kept). The zero only stays a register when it is the loop's own i (then it out-ranks obj for edi/ebx); no spelling keeps it a separate register-allocated zero while i is homed in a slot.
+// 2026-12-18 (iteration 271, ~30 compiles, nothing kept; slot map read from the listing: frame offsets 0 dn/s/n0, 4 idx (shared with n1), 8 o, 0x14 f (records[i], then the f++ cursor), 0x18 count, 0x1c cp, 0x20 verts, 0x24 i, 0x28 nf countdown, 0x2c table, 0x30 d, 0x34 this, 0x38 chunks begin, 0x3c/0x48/0x54 the three EmitVertex dd, 0x60 operator* temp, 0x6c/0x78/0x84 the normal*0.005 temps; ours differs only in 0x04..0x38). Structural evidence found (each reproduces an original instruction shape): (a) `unsigned count = node->chunks.size();` (VC6's `_First == 0 ? 0 : _Last - _First`) gives the original's jne/jmp arm order, the begin reload `mov ecx,[eax+0x34]` after the count test and the begin home reloaded at the loop head (1791 B / 1084 / raw 335 / norm 229 alone); (b) with it, `TriangleRecord* f = table->records[i];` right after the kind1c test, the face loop `for (j...; j++, f++, idx += 3)` and `float* cp = &f->circle.center_radius[2];` per face give the records[i] slot store after the kind1c test, the cp induction pointer set after the nf guard (`lea reg,[f+..]`), nz / ny read through it and nx through the f slot: 1785 / 1106 / raw 314 / norm 204 (baseline 1792 / 1059 / 314 / 222); left on that form: i / nf / cp take esi / ebp / esi where the original has ebp / esi / ebp (every cp access differs in its modrm byte), our IV is anchored at +0x10 (&f->circle) where the original's is +0x18, the zero register, EmitVertex internals. Not kept (bytes). On (a)+(b): `v0 = verts + idx[0]` 1788 (= original size) / 1061 / raw 378 (drops the original's `mov eax,edx; and eax,0xffff` WORD conversion: a coincidence, not the original's shape); EmitVertex(unsigned vi) 1784 / 1064; i0 at mesh scope identical; `for (; i < count;)` 1790 / 1145 (threads the empty arm again); At(0) literals with a for-scoped i 1803 / 1129; nf/nv declaration swap identical; nf counted down (`for (; nf != 0; nf--, ...)`) 1803 / 1128; cp as a second cursor declared before the loop (`cp += 8`) 1782 / 1126; no cp, `f->circle.center_radius[k]` reads 1761 / 1109 (f gets a register). On the baseline: `*g_shadowIndexOut++ = n0..n2` (the original's three `add eax,2` stores) 1796 / 1087, and with (a)+(b) 1807 / 1132; `*slot = n = (WORD)g_shadowVertexBase` identical; `if (*slot == 0xffff) ... return *slot;` 1811 / 1151; __forceinline EmitVertex identical; f++ with cp per face on the begin ternary 1780 / 1119.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
@@ -1035,6 +1050,7 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-13 (iteration 138, rung 3b, ~76 compiles): kept (natural, byte-neutral 38/38): the CROSS() asm macro and its ca/cb/cresult locals replaced by the shared X87Cross(&cross.x, &e1.x, &e2.x), whose right-to-left argument homes give the original's b, a, o store order. e1/e2 slot swap SOLVED as a lever: e1 needs one more counted reference than e2 (probe `if (e1.x == kTwo) return;` after the cross gives the original e1 -0x58 / e2 -0x64 and pointer homes exactly; an extra e2 read does nothing); no code-neutral form found: e1 -= *v0 operator (either side), `e1.x = e1.x - v0->x`, Vec3 e1(*v1), reference/pointer alias, (void)e1, cast argument, both copies before the subtractions (code order follows source). push/lea: lever (k) `*(volatile float*)&m[12] = m[12] + h;` puts push after the m12 store (31 -> 30 insns) but lea stays after the m13 fadd (orig before); both stores volatile, m13 first, volatile h read worse; direct DAT_00509600.m spellings, row pointer/reference, At() after the globals: same or worse. Lever (s) (surf/o/lx/proj/tri/x locals added or removed): no flip anywhere. Mesh register: verts read in the body (1369), do-while tri loop (60), pv alias / ProjVertex& clear loop (48), split mesh decl, k at function scope: same or worse. Steered variant: scratch/steered_k12.cpp.
 // 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
 // 2026-12-17 (iteration 250, ~45 compiles): KEPT (natural, removes a pun): the typed node `MeshNode* node = obj->meshes.At(0)` with `node->chunks.size()` / `node->chunks[i]` instead of the raw ShadowMeshNodeRaw view: 38 -> 29 differing bytes, insdiff --norm 22 -> 4 lines; mesh edx / clear pointer esi now match the original. Left: `push 0` and `lea ecx` of the At() call sit before the m12 `fld` (original after the m12 store; with the lever-(k) volatile m12 store the push moves right and only lea/fadd [h] order is left, insdiff 2; steering not kept in a NONMATCHING function). No effect on the typed base: At(0) before/after m12/m13/m13Scaled/at function top (worse, 1381-1383), g_scanline/g_pitch before m12/m13 or before the call (705-759), m13 after the call, m13 first (8 lines), node const / const-first / u suffix / i outside the loop (33) / double At(), chunks.size() vs begin?end-begin:0 in the loop (51) or as a count local (1395), int i (1375), h declared after t/a/b (635), m12 temp / `m[12] = m[12] + h`, volatile h reads (m13 read 1376, m12 read 25 bytes / 8 lines), MeshList* local, comma forms (same as plain).
+// 2026-12-18 (iteration 271, ~3 compiles, nothing kept): `Vec3 e1; e1 = *v1;` (one more e1 reference, e2 unchanged): slots unchanged (e1 still -0x64), the e1 block's schedule changes, 48 differing. The push 0 / lea of the At() call sit above the m12 store because nothing orders them after it; in the original they follow `fstp m12` as if the m12 store were issued first (cf. the iteration-258 finding: stores through an inlined helper's reference parameter issue first), but no natural helper here is evidenced.
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);

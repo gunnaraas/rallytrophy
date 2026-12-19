@@ -999,7 +999,15 @@ int ColBody::Collide(TriCollector* q, int unused)
 // 2026-12-14 (iteration 155, rung 3b, ~12 compiles): no gain, nothing kept. ntris escape: the original's ntris load/store happens right after om->Transform and its slot is shared with b2, so no real call takes its address; tried `const int`, `int* pn = &ntris` bound read through the pointer, ntris read before Transform, zero loop as `while (i < ntris) { z = &tris[i]; i++; }` and as `for (...; i++, z++)` with a separate z pointer, separate for-scoped i/j for the two loops (size 6001, insdiff 433 lines vs 461 but bytes 4612: farther from 6021, not kept), hits/gen declaration swap: the zero loop still counts down. Slot finding: the original keeps hits at ebp-0x38 and head shares gen's slot (-0x3c); ours puts head with hits at -0x1c and A in -0x34, which pushes f1/f2 and this one slot down (this -0x24 vs -0x20). Left: the ntris source, this slot, head/gen sharing.
 // 2026-12-15 (iteration 244, ~40 compiles): kept (natural loop shape, same behaviour): both cull loops as `i = 0; if (ntris > 0) do { ...; i++; } while (i < ntris);` -> both count UP with ntris spilled and reloaded exactly like the original (the for/while forms are reversed by VC6; no &ntris escape needed). insdiff raw lines 955 -> 789 (difflib, slot offsets included), --norm 810 -> 812, size 6018 unchanged, differing bytes 3697 -> 4948 (positional: the main-loop entry moved from -9 to +3 bytes against the original; judge by lines). Left in the cull: other in ebx / om,t in esi (orig esi / ebx), t biased +4 (orig unbiased), mask result merged per branch. Frame finding: the original's top of frame (f1 -0x1c, this -0x20, hit -0x2c, A -0x30, bt -0x34, hits -0x38, head+gen -0x3c) is reached as soon as the cull's `c` is no longer merged into gen's slot: removing c (one-expression test) or a single-exit Mask fixes every top slot except an f2/this swap, because head (5 refs) then shares gen's slot instead of hits'; ours c counts 5+ (store sunk into both Mask arms, `and [c]`), the original's c 4 (one store after an eax join). Both of those probes cost more in the mask code (raw 838-844; single-exit Mask spills m, 823). No gain: A = head before c2 / after Init / right after the head test (A then above hit, raw 1835), hits or gen before the copy (head merges with A, -0x14), for-init A, explicit t++ pointer (same code), int-returning Mask (899), Mask re-reading *cell (same code), `(c & M2) == 0` (same), `c = M0 & M1` (838), ntris read before tris (same), loop 1 as for with loop 2 do-while (loop 1 reverses again), c1 before c2 (other loses its register, size 6007). Lead: a Mask/caller form whose result joins in eax and is stored once (the original's `mov eax,ecx` in the else arm).
 // 2026-12-17 (iteration 254, ~55 compiles): kept (natural, same behaviour): the cull mask as `unsigned int c = ~0u; c &= M0; c &= M1; c &= M2;` (the all-ones start folds away; c's first store now follows the Mask join, the original's single `mov [ebp-0x4c],eax`, and c counts 4 refs like the original instead of 5): c leaves gen's slot, head joins gen, and the frame top is the original's (f1 -0x1c, hit -0x2c, A -0x30, bt -0x34, hits -0x38, head+gen -0x3c, c -0x4c, i -0x50) except an f2/this swap; and the RECORD velocity sums as `va.x = v1.x + va.x` (component form: the original's `fld va; fadd v1` in all 36 sums, `va += v1` loads v1 first). Raw insdiff -/+ lines 1278 -> 762, --norm 454 unchanged (it masks stack offsets), size 6018 -> 6023 (orig 6021; the moved slots change disp8/disp32 encodings), differing bytes 4948 -> 5249 (positional). Tried, no gain: one-expression mask test (frame top right, raw 1125, both temps stored in the arms), c0/c1 split (1118, M0 stored in both arms), `c = c & M` / `(c & M2) == 0` (same as before), Mask with a separate call-result r, inverted test or one exit (the join stays in ecx; the original joins in eax), Scale(Vec3&, const float&) or written out (same slots), `cnt++` (same), f2 computed before f1 (same slots), c1 before c2 (raw 736 but 6013 bytes and the cull registers worse), `Tri* A = head` before c2 (same), plane d products as `p.z * N.z` (identical: VC6 canonicalises the operand order). Left: f2/this slot swap (final counts 19 / 18), Mask join register (ecx vs eax) and `and [c],ecx` (orig load/and/store), cull other/t in ebx/esi (orig esi/ebx), t biased +4, a0/a1/a2 and dv slots in the main loop, tm in a register (orig memory).
-int CarBody::FUN_0041d7d0(CarBody* other, int flag)
+// 2026-12-19 (iteration 272): named CollideWith (previous line `int CarBody::FUN_0041d7d0(CarBody* other, int flag)`: commit 3ac94a9). Evidence: it
+// clips the other body's collision triangles (other->attach->p, transformed to world) against this body's box planes and sphere, tests them
+// against this body's own triangles (CShape::Test / Edge) and for each touching point records a contact (triangle, point, normal, relative
+// point velocity) in this body's contact array (elems / contactCount) and, when `flag` is set, the mirrored one in the
+// other's; it returns the number of hits. Callers: Car::CollideWithCar 0x458590 (flag = 1, counts the hit on both cars) and the tumbling
+// prop (src/unk_40a640.cpp); Car::ApplyCarCollisions then resolves the contacts (ResolveContacts 0x41fc60). The model reads go through the
+// real ColHolder (`attach->p`, was `*B1(x)->model`: same bytes); the contact array stays the BodyTail view (CarBody::elems is the opaque
+// BodyElem, CHit the contact layout). Retyped lines' previous text: 3ac94a9.
+int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
     if (bx == 0) {
@@ -1067,7 +1075,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
 
     // cull the other body's triangles against this body's box
-    ColModel* om = *B1(other)->model;
+    ColModel* om = other->attach->p;
     om->Transform(other->local.m, &other->position.x);
     Tri* tris = (Tri*)om->tris;
     int ntris = om->nTris;
@@ -1110,7 +1118,7 @@ int CarBody::FUN_0041d7d0(CarBody* other, int flag)
     }
 
     // this body's triangles against the surviving ones
-    ColModel* tm = *B1(this)->model;
+    ColModel* tm = attach->p;
     tm->Transform(local.m, &position.x);
     tm->ClearInts();
     DAT_00508510.Init();
@@ -1529,18 +1537,26 @@ struct V3 { float x, y, z; };
 // 2026-12-13 (iteration 134, rung 3b, ~42 compiles): 1844 -> 1842 bytes (original 1861), differing 1550 -> 1544, insdiff --norm 402 -> 392 lines. Kept (natural): `F(this, 0x240) < spd * inv` and Bits(t.x/y/z) in the loop-1 sign tests. The -17 byte gap is 8 missing fxch: the original accumulates the y/z arms as `fxch st(k); fadd [t.y]; fxch st(k)` with `test [t.y],edx` (constant kept in edx), ours hoists one shared `fld t.y` above the sign test and uses faddp (VC6 head-merges the identical arm loads); operand order (t.y + neg.y), += form, int-array pun, const float* tp, volatile read of t.y in one arm, unsigned >> 31 and `< 0` tests all gave the same hoist or worse. No effect or worse: reversed 0x25c/0x260/0x264 store order (414), lp stores before the 0x258 sum, AddRev(d, s) with `s + d` (canonicalised to this + result, so the original's `fld [eax]; fadd this` for V += cross stays open), const ref to the cross result (reads a stack temp, 423), `k < cnt` in loop 2 (409), `c++`/byte-offset step in loop 1 (437), base re-read for loop 2 (443), Bits(dot) (402), Bits(w.x) in loop 2 (neutral). Still open: edi/ebx cnt/base swap, thresh as int copy (steering), `fld x; fsub; int-copy y,z` for r/r2, the loop-1 fxch accumulate arms.
 // 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (1842 bytes, 1544 differing, 392 lines). Steps loop 2 as `c = base + k` gives 1858 bytes / 1509 differing but 459 lines (edi = c, original edi = c+0x34 with c kept in a stack slot), so not kept. No effect: ternary thresh (402), `for (i = 0, c = base; ...)`, c declared inside loop 1 (451), `ScenePoint& vr` for v (509), loop-1 bound read from this+0x23c (416), `n` pointer local in loop 2 (451), `ScenePoint r(pt.x - p.x, pt.y, pt.z)` (443), mixed `+=`/`x = x + t` accumulate arms and swapped spd/ln operands (canonicalised, identical), BITS() on t.y/t.z or t.x (402/392), lp stores moved between the 0x250/0x254/0x258 sums (identical; VC6 schedules them), `spd * inv > F(0x240)` (1844 bytes). Steered but not kept: `Vec3 tq = cross; V.x = tq.x + V.x ...` for the 0x208 add gives 1852 bytes / 1526 differing but 423 lines. Still open: cnt/base edi/ebx, loop-2 induction pointers, thresh int copy, loop-1 fxch arms, inv frame slot (orig ebp-0x20, ours -0x30).
 // 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
-void CarBody::FUN_0041fc60(void* stage, void* unused)
+// 2026-12-19 (iteration 272): named ResolveContacts (previous line `void CarBody::FUN_0041fc60(void* stage, void* unused)`: commit 3ac94a9). Evidence:
+// loop 1 keeps the recorded contacts (elems / contactCount, filled by CollideWith 0x41d7d0 and ColBody::Collide) whose point velocity
+// runs into the normal and sums their normal impulses per axis and sign; loop 2 scales each by the reciprocal of those sums, turns it
+// into an impulse through the inverse inertia ((r x n) I^-1 x r . n + invMass) and adds it to force2 / torque2, reports contacts faster
+// than the car's car.ini damage speed (Car::damageSpeedMin, 0x1080; 1000 without a car) to Car::AddContact 0x459890 and keeps the
+// strongest one (maxImpact / hitPos / hitImpulse / hitNormal); then Integrate 0x41c010 and contactCount = 0. Callers: Car::ApplyCarCollisions
+// 0x458690 (this Car) and the tumbling prop (src/unk_40a640.cpp, no car). The first argument was read through the ImpStage view
+// (`ImpStage* st = (ImpStage*)stage;`, st->speedThreshold, st->AddContact(&lp.x, &ln.x, spd)); it is the real Car now. Previous text of
+// the retyped lines (`st` is `car` now): 3ac94a9.
+void CarBody::ResolveContacts(Car* car, void* unused)
 {
     unsigned cnt = contactCount;
     if (cnt == 0) {
         return;
     }
     Vec3 pos, neg;
-    ImpStage* st = (ImpStage*)stage;
     pos.x = pos.y = pos.z = 0.0f;
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
-    if (st != 0) thresh = st->speedThreshold; else thresh = 1000.0f;
+    if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
     ImpContact* base = (ImpContact*)elems;
     ImpContact* c = base;
     unsigned i;
@@ -1600,7 +1616,7 @@ void CarBody::FUN_0041fc60(void* stage, void* unused)
             r2 -= centre;
             torque2 += CrossProduct(j, r2);
         }
-        if (st != 0) {
+        if (car != 0) {
             float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
             if (thresh < (spd = -spd)) {
                 Vec3 d(*(Vec3*)c->pt);
@@ -1615,7 +1631,7 @@ void CarBody::FUN_0041fc60(void* stage, void* unused)
                 ln.x = local.m[1] * c->n[1] + local.m[2] * c->n[2] + c->n[0] * local.m[0];
                 ln.y = c->n[0] * local.m[4] + (local.m[6] * c->n[2] + local.m[5] * c->n[1]);
                 ln.z = c->n[0] * local.m[8] + (local.m[10] * c->n[2] + local.m[9] * c->n[1]);
-                st->AddContact(&lp.x, &ln.x, spd);
+                car->AddContact(&lp, &ln, spd);
                 if (maxImpact < spd * inv) {
                     hitNormal.x = c->n[0];
                     hitNormal.y = c->n[1];

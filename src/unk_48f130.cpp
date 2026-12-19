@@ -86,7 +86,8 @@ void ReplayRace::Update(int dt)
     frozen = m_time < 0 || (!running && !held);
     unsigned int i;
     if (!frozen) {
-        m_stage->FUN_00417540(m_players[0], time, dt);
+        // 2026-12-18 (iteration 271): FUN_00417540 is Stage::UpdateAnimal (previous line `m_stage->FUN_00417540(m_players[0], time, dt);`: commit da8e196).
+        m_stage->UpdateAnimal(m_players[0], time, dt);
     }
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {

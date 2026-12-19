@@ -734,7 +734,8 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     DAT_0056b0c0 = new T_56b0c0();
     SetKeyRepeatEnabled(1);
     LoadLanguageTexts(DAT_0056b8c8.language);
-    DAT_0056b0b4 = new T_56b0b4(DAT_0056b0cc, 1);
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); the new-expression renamed (previous text: commit 403cd46).
+    DAT_0056b0b4 = new ControllerInput(DAT_0056b0cc, 1);
     DAT_0056b0b8 = new NetSession();
     DAT_0056b0b8->FUN_0048e660();
     return true;
