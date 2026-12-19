@@ -54,15 +54,34 @@ public:
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
     virtual void Release(); // 0x30: also undoes a failed CreateWindow
     virtual void Present(); // 0x34
+    // 2026-12-19 (iteration 275): slots with their parameters as the device views of the mirror (include/unk_464ab0.h MirrorDevice),
+    // the environment map (include/unk_459230.h), the shadow (include/unk_46fdf0.h) and the race loop (include/unk_481390.h
+    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below. fakematch: the set is the one
+    // that keeps the six header reactors exact after this iteration's MouseInput / HudPoint / RenderDevice steps (measured; with 0x7c
+    // SetRenderTarget(texture, face, a, b) as well LoadConfig 0x411600 is off by 3 bytes, so 0x7c stays vf31). Old lines in #if 0.
+#if 0
     virtual void vf14();
     virtual void vf15();
+#endif
+    virtual void SetViewport(int x, int y, int w, int h);       // 0x38
+    virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
     virtual void vf16();
     virtual void vf17();
+    // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
+    // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
+    // (include/unk_481390.h) declares them. Old lines:
+#if 0
     virtual void vf18();
     virtual void vf19();
+#endif
+    virtual class VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
+    virtual void ReleaseFrame();         // 0x4c
     virtual void vf20();
     virtual void vf21();
+#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
+#endif
+    virtual void Clear(class RectArg color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
     // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
     // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
@@ -79,7 +98,10 @@ public:
     virtual void vf29();
     virtual void vf30();
     virtual void vf31();
+#if 0 // 2026-12-19 (iteration 275): RaceLoop pushes the mode (`push 3; call [eax+0x80]`, five sites). Old line:
     virtual void vf32();
+#endif
+    virtual void vf32(int mode);  // 0x80
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
     virtual void vf35(class Sprite* material); // 0x8c: select the material
@@ -100,7 +122,10 @@ public:
     virtual void vf47();
     virtual void vf48(const float* matrix, int flag); // 0xc0
     virtual void vf49();
+#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf50();
+#endif
+    virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
     virtual void vf51(float a, float b, float c, float d, int flag); // 0xcc
     virtual void vf52();
     virtual void vf53();
@@ -116,8 +141,13 @@ public:
     virtual void vf63();
     virtual void vf64(class Mesh* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
-    virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
+    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
+    // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
+    virtual void vf66(class Vec2* positions, class Vec2* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
+#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf67();
+#endif
+    virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
     virtual void vf70();
@@ -413,10 +443,28 @@ public:
     ~T_56b0bc();      // 0x4b6f60
     void ClearKeys(); // 0x4b7390
 };
+// 2026-12-19 (iteration 275): T_56b0c0 is the MouseInput (below): the class of DAT_0056b0c0 (WinMain's `new`), whose
+// GetPosition 0x4243c0 / SetPosition 0x4b6d00 the menus call with `mov ecx, [0x56b0c0]`, and whose static cursor (0x57ba00)
+// the mouse hook writes. The view MouseInput of include/unk_481390.h and the file-local ones (MouseView, MouseHud,
+// src/input_mouse.cpp's) are retired onto it. Old text:
+#if 0
 class T_56b0c0 {
 public:
     T_56b0c0();  // 0x4b6ac0
     ~T_56b0c0(); // 0x4b6bf0
+};
+#endif
+class Vec2;
+// The mouse input (DAT_0056b0c0): a thread mouse hook (shared by every instance, counted) that keeps the cursor position
+// and the button edges.
+class MouseInput {
+public:
+    MouseInput();                      // 0x4b6ac0: installs the hook for the first instance
+    ~MouseInput();                     // 0x4b6bf0: removes it with the last
+    Vec2* GetPosition();               // 0x4243c0: &cursor
+    void SetPosition(Vec2* position);  // 0x4b6d00: moves the system cursor there
+    // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in src/input_mouse.cpp's TU only (a
+    // static data member declaration in this header renumbers every TU's `_$E` symbols; see the dated note there).
 };
 // A loaded renderer plugin DLL.
 struct Plugin { // 8 bytes
@@ -538,7 +586,8 @@ extern T_56b0b0* DAT_0056b0b0;
 extern ControllerInput* DAT_0056b0b4;
 extern NetSession* DAT_0056b0b8;
 extern T_56b0bc* DAT_0056b0bc;
-extern T_56b0c0* DAT_0056b0c0;
+// 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
+extern MouseInput* DAT_0056b0c0;
 extern RenderPluginLoader* DAT_0056b980;
 void FreeLanguageTexts(void);
 void FillDisplayModeCombo(HWND dialog);

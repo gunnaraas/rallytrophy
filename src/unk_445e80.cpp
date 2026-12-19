@@ -840,7 +840,8 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 mode = 0;
             } else if (mode == 2) {
                 int idx = rowRectFirst;
@@ -853,7 +854,8 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 mode = 1;
             }
         } else if (activate) {
@@ -879,7 +881,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     break;
                 }
                 }
@@ -891,7 +894,8 @@ int ServiceMenu::Frame()
                         int idx = tune[tuneRow] + tuneRectFirst;
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                        ((MouseInput*)DAT_0056b0c0)->SetPosition(
+                        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                        DAT_0056b0c0->SetPosition(
                             (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                     } else {
                         m_game->Play(3);
@@ -913,7 +917,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 }
             }
         } else if (vert) {
@@ -952,7 +957,8 @@ int ServiceMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 0: {
@@ -967,7 +973,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     break;
                 }
                 case 1: {
@@ -982,7 +989,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     m_game->Play(0);
                     break;
                 }
@@ -998,7 +1006,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     m_game->Play(0);
                     break;
                 }
@@ -1011,7 +1020,8 @@ int ServiceMenu::Frame()
                     int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition(
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition(
                         (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                 }
             }
@@ -1028,7 +1038,8 @@ int ServiceMenu::Frame()
                 }
             }
             float y = (SMD_TUNEY + 16.0f) * DAT_0056aeac;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(x, y));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
@@ -1671,7 +1682,8 @@ void ServiceMenu::Draw(int skipPresent)
                          player + 1, DAT_00501338[player]);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
         }
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {
             DAT_0056b0ac->Present();

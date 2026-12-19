@@ -230,7 +230,8 @@ int MenuManager::Frame()
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
             for (int i = 0; i < 6; i++) {
-                if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                     m_selected = i;
                 }
             }
@@ -275,7 +276,8 @@ int MenuManager::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 6; i++) {
-            if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) != 0) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition()) != 0) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -302,7 +304,8 @@ int MenuManager::Frame()
                 text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
             DAT_0056b0c8->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }

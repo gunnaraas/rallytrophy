@@ -91,11 +91,14 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 // CrossAsm must take the result pointer first (inline params get slots in declaration order); returns ScenePoint
 // by value.
 // History: analysis/history/unk_420490.md
-ScenePoint BodyAxis::PointVel(const ScenePoint& point)
+// 2026-12-19 (iteration 275): CarBody::PointVel, the velocity of a world point: angVel x (point - centre) (BodyAxis retired;
+// previous lines `ScenePoint BodyAxis::PointVel(const ScenePoint& point)`, `rel -= pos;`, `float* o = &axis.x;`: commit 495f1c4).
+// Callers: the contact code of CarBody (RespBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
+ScenePoint CarBody::PointVel(const ScenePoint& point)
 {
     ScenePoint rel = point;
-    rel -= pos;
-    float* o = &axis.x;
+    rel -= centre;
+    float* o = &angVel.x;
     ScenePoint r;
     CrossAsm(&r.x, &rel.x, o);
     return r;
@@ -646,7 +649,8 @@ int StageScreen::Layout()
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
             for (int i = 0; i < 4; i++) {
-                if (m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                     m_selected = i;
                 }
             }
@@ -693,7 +697,8 @@ int StageScreen::Layout()
             int cx = (int)(m_items[m_selected]->GetTopLeft().x + (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y + (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             Vec2 p((float)cx * sx, (float)cy * sy);
-            ((MouseInput*)DAT_0056b0c0)->SetPosition(&p);
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition(&p);
         }
         int delta = 0;
         if (DAT_0057ba28[VK_LEFT]) {
@@ -703,16 +708,20 @@ int StageScreen::Layout()
             delta++;
         }
         if (DAT_0057ba20) {
-            if (m_items[4]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta--;
             }
-            if (m_items[5]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[5]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta++;
             }
-            if (m_items[6]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[6]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta--;
             }
-            if (m_items[7]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[7]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta++;
             }
             if (m_selected == 2) {
@@ -750,7 +759,8 @@ int StageScreen::Layout()
             }
         }
         for (int i = 0; i < 4; i++) {
-            if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -904,7 +914,8 @@ int StageScreen::Layout()
             }
             DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }

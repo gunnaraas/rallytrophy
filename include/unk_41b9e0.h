@@ -147,8 +147,15 @@ public:
 #endif
     int CollideWith(CarBody* other, int flag);  // 0x41d7d0: triangle model vs the other body's; records contacts on this (and on other if flag)
     void ResolveContacts(class Car* car, void* unused); // 0x41fc60: the recorded contacts into force2 / torque2, damage reports to car
+#if 0 // 2026-12-19 (iteration 275): named as their definitions (src/unk_41b9e0.cpp): 0x41ca70 tests the body's collision box against the
+      // query's triangles (TriCollector: Car::PhysicsStep passes Car::vec1464, StageSign::Step the shared query) and records the contacts
+      // at elems, returning whether any; 0x41ef60 answers them (impulses into force2 / torque2, called right after a hit with the
+      // Car and its stage, or 0 and the Stage for a sign). Old lines:
     int FUN_0041ca70(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide)
     void FUN_0041ef60(void* stage, void* owner, int flag); // 0x41ef60 (defined as RespBody::Respond)
+#endif
+    int Collide(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide, a view of this class)
+    void Respond(void* car, void* stage, int flag); // 0x41ef60 (defined as RespBody::Respond, a view of this class)
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
     void SetCollision(ModelObject* part);  // 0x41c920
     void SetCollision2(ModelObject* part); // 0x41c990
@@ -159,7 +166,10 @@ public:
 #if 0 // 2026-12-15 (iteration 217): ModelObject::meshes
     MeshList& Meshes() { return *(MeshList*)&meshHead; }
 #endif
+#if 0 // 2026-12-19 (iteration 275): defined as this member (was BodyAxis::PointVel); it is angVel x (point - centre). Old line:
     class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
+#endif
+    class Vec3 PointVel(const class Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
 
 #if 0 // 2026-12-15 (iteration 217): inherited from SceneNode / ModelObject (see above)

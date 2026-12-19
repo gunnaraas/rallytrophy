@@ -21,6 +21,9 @@ struct F3 {
     F3 Cross(const F3& o) const { F3 r; r.x = y * o.z - z * o.y; r.y = z * o.x - x * o.z; r.z = x * o.y - y * o.x; return r; }
 };
 
+// 2026-12-19 (iteration 275): BodyAxis is the CarBody (include/unk_41b9e0.h): axis = CarBody::angVel (0x1d8), pos =
+// CarBody::centre (0x224); 0x4204f0 is CarBody::PointVel (src/unk_420490.cpp). Old text:
+#if 0
 // Body fields read by 0x4204f0 (same object as BodyObject of unk_481390.h).
 struct BodyAxis {
     BYTE unk0[0x1d8];
@@ -29,6 +32,7 @@ struct BodyAxis {
     ScenePoint pos;                            // 0x224
     ScenePoint PointVel(const ScenePoint& point); // 0x4204f0
 };
+#endif
 
 struct PtrArray {                      // vector<T*>-like: element array pointer at +4 (0x4242f0)
     BYTE alloc;

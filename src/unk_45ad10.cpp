@@ -1656,11 +1656,13 @@ void Car::PhysicsStep(float dt)
     int wasAirborne = this->airborne == 0;
     b->FUN_0041c540();
     CollectNearbyGeometry();
-    this->airborne = b->FUN_0041ca70(&this->vec1464, 0);
+    // 2026-12-19 (iteration 275): CarBody::Collide (previous line `this->airborne = b->FUN_0041ca70(&this->vec1464, 0);`: commit 495f1c4).
+    this->airborne = b->Collide(&this->vec1464, 0);
     if (this->airborne) {
         Vec3 delta(*(Vec3*)this->stageRef.savedPos);
         delta -= b->position;
-        b->FUN_0041ef60(this, this->stageRef.stage, 1);
+        // 2026-12-19 (iteration 275): CarBody::Respond (previous line `b->FUN_0041ef60(this, this->stageRef.stage, 1);`: commit 495f1c4).
+        b->Respond(this, this->stageRef.stage, 1);
         ((int*)&b->src14c)[0] = this->blk1498.saved[0];
         ((int*)&b->src14c)[1] = this->blk1498.saved[1];
         ((int*)&b->src14c)[2] = this->blk1498.saved[2];

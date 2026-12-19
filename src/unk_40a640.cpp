@@ -365,8 +365,10 @@ void StageSign::Step(int dt)
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
         c->ResolveContacts(0, st);
         c->Integrate();
-        if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {
-            c->FUN_0041ef60(0, st, 1);
+        // 2026-12-19 (iteration 275): CarBody::Collide / Respond (previous lines `if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {`,
+        // `c->FUN_0041ef60(0, st, 1);`: commit 495f1c4).
+        if (c->Collide(&U40A850Pool::Shared, 0)) {
+            c->Respond(0, st, 1);
             c->Integrate();
         }
         c->FUN_0041c540();

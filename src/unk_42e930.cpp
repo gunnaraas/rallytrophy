@@ -226,7 +226,8 @@ int GameScreen24FC::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (H5B_SAVE->LoadSlot(m_selected - 2)) {
                     m_game->Play(1);
@@ -265,21 +266,25 @@ int GameScreen24FC::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
         if (DAT_0057ba20) {
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
                 done = 1;
                 continue;
             }
-            if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
                 float cx = m_items[2]->GetTopLeft().x +
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {

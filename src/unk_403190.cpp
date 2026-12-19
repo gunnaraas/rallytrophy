@@ -3,7 +3,8 @@
 #include "unk_402d70.h"
 
 // FUNCTION: RALLYTROPHY 0x403190
-Zeroed403190::Zeroed403190()
+// 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190::Zeroed403190()`: commit 495f1c4).
+DebugOverlay::DebugOverlay()
 {
     a = 0;
     for (int i = 0; i < 8; i++) {
@@ -16,7 +17,9 @@ Zeroed403190::Zeroed403190()
 }
 
 // FUNCTION: RALLYTROPHY 0x4031e0
-void __stdcall Noop4031e0(int, int, int)
+// 2026-12-19 (iteration 275): the overlay's text pass, a thiscall member (RaceLoop calls it with ecx = 0x56aeb0) (previous line
+// `void __stdcall Noop4031e0(int, int, int)`: commit 495f1c4).
+void DebugOverlay::FUN_004031e0(WrappedGlyphFont* text, int a, int b)
 {
 }
 

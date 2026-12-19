@@ -538,6 +538,9 @@ public:
 // 2026-12-15 (iteration 238): Color and ColorArg are in include/color.h (included here, where they were).
 #include "color.h"
 
+// 2026-12-19 (iteration 275): Vec2 is in include/vec2.h (included here, where it was). Old text:
+#include "vec2.h"
+#if 0
 // A 2D point with empty out-of-line constructor/destructor (arrays of it
 // go through the EH vector constructor iterator; ctor folds to 0x490ad0,
 // dtor to 0x402c90).
@@ -557,6 +560,7 @@ public:
     float x;
     float y;
 };
+#endif
 
 // A HUD rectangle in 1024x768 screen units (floats at 0x565470 and 0x565460).
 
@@ -1095,6 +1099,13 @@ public:
     unsigned int reserve;              // +0x0c
 };
 
+// 2026-12-19 (iteration 275): HudPoint is Vec2 (include/vec2.h), a typedef of it as ScenePoint is of Vec3. Evidence: the
+// mouse cursor MouseInput::cursor (0x57ba00, rallytrophy.h) is one object: GetPosition 0x4243c0 returns it as the HUD point
+// the menus test against their rectangles, SetPosition 0x4b6d00 takes the same pointer type (RaceMode's menus pass the
+// HudPoint copy of *GetPosition() back to it, and the warp temporaries are Vec2's (float, float) construction with the empty
+// destructor), and its static initialiser 0x4b6d40 is Vec2(0, 0). Same layout (x, y floats), the same member-wise copy
+// (0x424300 out of line) and the same empty destructor. Old text:
+#if 0
 // A 2D point with an empty destructor and an explicit copy constructor (the
 // original passes the second constructor argument through an out-of-line
 // copy, 0x424300).
@@ -1109,6 +1120,8 @@ public:
     ~HudPoint() {}
     float x, y;
 };
+#endif
+typedef Vec2 HudPoint;
 
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
@@ -1304,12 +1317,15 @@ public:
     void SaveReplay(Player* player);   // 0x48e1f0
 };
 
+// 2026-12-19 (iteration 275): MouseInput is the class of DAT_0056b0c0 in rallytrophy.h (was T_56b0c0 there). Old text:
+#if 0
 // The input object at DAT_0056b0c0 (module-local view of two of its methods).
 class MouseInput {
 public:
     class HudPoint* GetPosition();     // 0x4243c0 (returns &DAT_0057ba00)
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
+#endif
 
 // 2026-12-16 (iteration 246): OverlayImage is LoadingScreen (rallytrophy.h / include/loading_screen.h: same ctor 0x4a8ae0, dtor 0x4a8bb0, SetBlend 0x4a9280 = SetGrid,
 // Draw 0x4a92c0, 0x48 bytes); its users (Game, the repair screen, the country video, the race mode) call LoadingScreen. Old text:

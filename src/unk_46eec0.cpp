@@ -123,7 +123,12 @@ inline float Dot(const Vec3& a, const Vec3& b)
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
+// 2026-12-19 (iteration 275): ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one
+// expression (one CSE temp, one slot: the original's [ebp-0x38] in both calls). Old line:
+#if 0
 inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
+#endif
+inline void FlareUV(EffectVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
@@ -169,6 +174,25 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // to the same code), `d.y *= inv; d.z *= inv`, `float inv` declared before d, ls as `y*y + (z*z + x*x)` (VC6 still loads z*z first),
 // `float s` before R/U (1731 / 1200 but raw 224). Worse: pow(f, exponent) without the e local (1729 / 290 lines: e's memory copy is
 // the original's), the near test against camera->nearPlane without nearF (1752 / 161).
+// 2026-12-19 (iteration 275, ~45 compiles): 1204 -> 1200 differing (1759 / 1767 B), raw insdiff 152 -> 102, the FRAME NOW MATCHES
+// (every slot from -0x10 to -0x54 at the original's offset; c -0x44, depth -0x48, the `0.5f - ms` temp -0x38). Kept, plain code:
+// (1) the flare's second call through the same variables (`sn = -sn; nsn = -nsn; FlareUV(quad, cs, sn, nsn);`) with FlareUV's ms by
+// const reference: both inline expansions then read one symbol, so `0.5f - ms` is one CSE temp with one slot (the original's -0x38 in
+// both calls; ours had the second call's temp in the dead device slot [ebp+8], the frame 4 bytes small and every slot shifted);
+// (2) the squared length as statements in the spelling of the exact sibling 0x4a0420 (unk_49fee0.cpp `float sq = dir.x * dir.x;
+// sq += dir.z * dir.z; sq += dir.y * dir.y;`): loads x, z, y as the original (152 -> 144 alone; it flips the corner loop's += tie back,
+// 4 lines, still a net gain). Header lead (probe with a cast, not kept): the quad normal as one Vec3 store (`quad[i].normal = <axis as
+// Vec3>`) puts the init loop pointer on &normal.z as the original (102 -> 72 raw): axis (0x80) is SceneNode::world row 2 and position
+// (0x90) the world translation, so CityLight on the real SceneNode (`normal = Forward()`) is the fix; Point3 -> Vec3 members alone
+// break the ctor (Vec3's destructor adds EH state). No effect or worse: `d.Length()` and `(y*y + z*z) + x*x` (VC6 loads z, y, x),
+// `double inv` (y/z get the original's keep-and-pop but x flips, 1023 B / raw 146 at the old frame; type steering, not kept), the
+// exact sibling 0x45bc20's `d.x *= (inv = 1.0f / ..)` (no change), 1/sqrt(sq) written at each use (CSE, same consume), a named `hm`
+// in FlareUV (stored, worse), 1-8 unused locals or 1, 2, 3, 5, 8 typedefs before the function (no keep-and-pop; insensitive), FlareUV c / s
+// by value or by reference (identical), `quad[i].position = c` (98 lines but the loop pointer moves to position.x), the corner loop's
+// `quad[j].position = c` (100 / 1201), ScaleVec(R, size) (102 / 1201), `float s` + ScaleVec(R, s) (106). Left (8-byte size gap): the
+// two keep-and-pop sites (normalise y/z `fld d.y; fmul st,st(1)` ... `fstp st(0)` and R.x `fld s; fmul st,st(1)` ... `fstp st(0)`):
+// the original keeps every operand in source order there (also U.x `fld st(0); fmul U.x` and the Dot's first two terms), ours puts the
+// x87-held value first and consumes it at its last use; then the corner loop fadd tie and the second FlareUV call's push schedule.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -190,7 +214,15 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float ls = (d.x * d.x + d.z * d.z) + d.y * d.y;
     float inv = 1.0f / (float)sqrt(ls);
 #endif
+#if 0 // 2026-12-19 (iteration 275): the squared length as statements, the spelling of the exact sibling 0x4a0420
+      // (src/unk_49fee0.cpp: `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`); it loads x, z, y as
+      // the original. Old line:
     float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
+#endif
+    float sq = d.x * d.x;
+    sq += d.z * d.z;
+    sq += d.y * d.y;
+    float inv = 1.0f / (float)sqrt(sq);
     d.x = inv * d.x;
     d.y = d.y * inv;
     d.z = d.z * inv;
@@ -270,7 +302,13 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         float nsn = -sn;
         FlareUV(quad, cs, sn, nsn);
         device->DrawQuad(quad, flare, depth);
+#if 0 // 2026-12-19 (iteration 275): the second flare turns the other way through the same two variables (the original
+      // spills -sn twice before the first DrawQuad: A = the new sn, B = nsn, and negates B for the second call). Old line:
         FlareUV(quad, cs, -sn, -nsn);
+#endif
+        sn = -sn;
+        nsn = -nsn;
+        FlareUV(quad, cs, sn, nsn);
         device->DrawQuad(quad, flare, depth);
     }
 }

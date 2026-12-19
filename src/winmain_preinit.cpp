@@ -53,7 +53,8 @@ void LimitFrameRate(int microseconds)
 #include "unk_481390.h"
 #include "unk_47c460.h"
 
-Zeroed403190 DAT_0056aeb0;
+// 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
+DebugOverlay DAT_0056aeb0;
 ScenePoint g_unusedPoint;                // empty constructor and destructor
 ParticlePool DAT_0056ae90;
 

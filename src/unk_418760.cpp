@@ -123,7 +123,8 @@ void TriCollector::Gather(TriMesh* m)
     int c = m->count;
     for (; c != 0; c--) {
         if (t->id < limit && IN_BOX_XZY(t, t->sel)) {
-            InsN(hits.end(), 1, &t);
+            // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
+            hits.Insert(hits.end(), 1, t);
         }
         t++;
     }

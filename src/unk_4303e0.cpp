@@ -912,7 +912,8 @@ int Game::RunMainMenu()
             DAT_0057ba24 = 0;
             timeGetTime();
             for (i = 0; i < 7; ++i) {
-                if (((G6_RectLookup*)&rects)->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()))
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (((G6_RectLookup*)&rects)->Get(i)->Contains(*DAT_0056b0c0->GetPosition()))
                     selection = i;
             }
         }
@@ -957,7 +958,8 @@ int Game::RunMainMenu()
 
         for (i = 0; i < 7; ++i) {
             if (selection != i &&
-                ((G6_RectLookup*)&rects)->Get(i)->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                ((G6_RectLookup*)&rects)->Get(i)->Contains(*DAT_0056b0c0->GetPosition())) {
                 selection = i;
                 soundMove.Play();
             }
@@ -2484,7 +2486,8 @@ int Game::FUN_00436250(MenuScreen* screen)
             choice = 0;
             float wx = DAT_0056aea8 * 496.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             soundMove.Play();
         }
@@ -2492,14 +2495,17 @@ int Game::FUN_00436250(MenuScreen* screen)
             choice = 1;
             float wx = DAT_0056aea8 * 528.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             soundMove.Play();
         }
-        if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && choice == 1) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (yesRect->Contains(*DAT_0056b0c0->GetPosition()) && choice == 1) {
             choice = 0;
             soundMove.Play();
-        } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && choice == 0) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        } else if (noRect->Contains(*DAT_0056b0c0->GetPosition()) && choice == 0) {
             choice = 1;
             soundMove.Play();
         }
@@ -2558,7 +2564,8 @@ int Game::FUN_00436250(MenuScreen* screen)
         t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color = Color(DAT_00508c04);
         t->SetColorObj(color);
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();
     }
@@ -2663,7 +2670,8 @@ int Game::ConfirmExit(MenuScreen* screen)
             sel = 0;
             float wx = DAT_0056aea8 * 496.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             soundMove.Play();
         }
@@ -2671,14 +2679,17 @@ int Game::ConfirmExit(MenuScreen* screen)
             sel = 1;
             float wx = DAT_0056aea8 * 528.0f;
             float wy = DAT_0056aeac * 400.0f;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(wx, wy));
             DAT_0056b0bc->ClearKeys();
             soundMove.Play();
         }
-        if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && sel == 1) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (yesRect->Contains(*DAT_0056b0c0->GetPosition()) && sel == 1) {
             sel = 0;
             soundMove.Play();
-        } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && sel == 0) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        } else if (noRect->Contains(*DAT_0056b0c0->GetPosition()) && sel == 0) {
             sel = 1;
             soundMove.Play();
         }
@@ -2733,7 +2744,8 @@ int Game::ConfirmExit(MenuScreen* screen)
         t->Print(DAT_0056b0ac, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color.value = DAT_00508c04;
         t->color.value = color.value;
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         DAT_0056b0ac->Present();
     }
@@ -2889,17 +2901,21 @@ int Game::ConfirmDialog(int a)
     Color color;
     if (DAT_0057ba4d && dialogChoice == 1) {
         dialogChoice = 0;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
         DAT_0056b0bc->ClearKeys();
     }
     if (DAT_0057ba4f && dialogChoice == 0) {
         dialogChoice = 1;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
         DAT_0056b0bc->ClearKeys();
     }
-    if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    if (yesRect->Contains(*DAT_0056b0c0->GetPosition())) {
         dialogChoice = 0;
-    } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    } else if (noRect->Contains(*DAT_0056b0c0->GetPosition())) {
         dialogChoice = 1;
     }
     if (DAT_0057ba35 || DAT_0057ba20) {
@@ -2960,17 +2976,21 @@ int Game::FUN_00437770(int unused)
     Color color;
     if (DAT_0057ba4d && dialogChoice == 1) {
         dialogChoice = 0;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 496.0f));
         DAT_0056b0bc->ClearKeys();
     }
     if (DAT_0057ba4f && dialogChoice == 0) {
         dialogChoice = 1;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition((Vec2*)&G16_WarpPoint(DAT_0056aeac * 400.0f, DAT_0056aea8 * 528.0f));
         DAT_0056b0bc->ClearKeys();
     }
-    if (yesRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    if (yesRect->Contains(*DAT_0056b0c0->GetPosition())) {
         dialogChoice = 0;
-    } else if (noRect->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    } else if (noRect->Contains(*DAT_0056b0c0->GetPosition())) {
         dialogChoice = 1;
     }
     if (DAT_0057ba35 || DAT_0057ba20) {
@@ -3190,7 +3210,8 @@ void Game::DrawMainMenu(int noPresent)
             i++;
         } while (i < 7);
         DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {
             DAT_0056b0ac->Present();

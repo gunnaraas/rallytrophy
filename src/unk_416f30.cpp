@@ -114,7 +114,12 @@ struct AVec {
 struct AnimVec : AVec { AnimVec() {} AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; } ~AnimVec() {} AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; }
     AnimVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; } }; // 2026-12-15 (iteration 243): from the car body's position
 #endif
+// 2026-12-19 (iteration 275): AnimSphere is the SceneSphere (include/scene_object.h): UpdateAnimal stores it as the trace's
+// sphere and passes it to Stage::CollectInSphere (SceneSphere*) as every other caller does; the centre's ScenePoint gives the
+// empty-destructor EH state. Old line:
+#if 0
 struct AnimSphere { float x, y, z, r; ~AnimSphere() {} };
+#endif
 // 2026-12-15 (iteration 230): AnimDir retired: 0x40b0c0 is the real Vec3::operator*(float); FUN_00417540 writes
 // `(Vec3&)a += (const Vec3&)DIR * k;` (full-expression temporary; AVec / AnimVec stay as the stand-ins of the members, the casts bridge
 // them). Stage::FUN_00417540 unchanged (2334 bytes / 1802 differing, NONMATCHING as before), ehcheck unchanged. Old text:
@@ -129,7 +134,8 @@ struct AnimTrace {                                      // the hit collector at 
     int pad10;
     AVec lo;                                            // 0x14
     AVec hi;                                            // 0x20
-    AnimSphere* sphere;                                 // 0x2c
+    // 2026-12-19 (iteration 275): the SceneSphere (previous line `AnimSphere* sphere;                                 // 0x2c`: commit 495f1c4).
+    SceneSphere* sphere;                                // 0x2c
     int mode;                                           // 0x30
 };
 
@@ -430,6 +436,8 @@ void Stage::Reset()
 // recs13a8[i] instead of the hand-made +0x24 byte offset and the raw `first + 0x20 + off` flag read) and the spawn log saveBlock's (record,
 // time) word pairs. 2332 B, 1480 -> 1472 differing, raw insdiff 295 -> 223 -/+ lines (the typed scan loop). Every `SV->` / REC / POS / DIR
 // line replaced in the body is in the previous text: 3ac94a9.
+// 2026-12-19 (iteration 275, ~2 compiles): the hit sphere is the SceneSphere (AnimSphere in #if 0; centre + radius, the centre's ScenePoint
+// gives the empty-destructor EH state: ehcheck --nonmatching same structure), the CollectInSphere cast of it is gone. 2332 / 1472 unchanged.
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
@@ -584,11 +592,19 @@ tail:
         hi.x += DAT_004e13dc;
         hi.y += rad;
         hi.z += DAT_004e13dc;
+        // 2026-12-19 (iteration 275): the SceneSphere (centre + radius). Old lines:
+#if 0
         AnimSphere sph;                // x y z radius
         sph.x = vec1378.x;
         sph.y = vec1378.y;
         sph.z = vec1378.z;
         sph.r = rad;
+#endif
+        SceneSphere sph;
+        sph.center.x = vec1378.x;
+        sph.center.y = vec1378.y;
+        sph.center.z = vec1378.z;
+        sph.radius = rad;
         AnimTrace* trace = &SV->trace;
         ((AnimalTrace*)trace)->Erase(trace->first, trace->last);
         trace->mode = 0xf;
@@ -606,7 +622,9 @@ tail:
 #if 0 // 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (include/unk_414330.h). Old line:
         CollectInSphere((TriCollector*)trace, (S414Sphere*)&sph);
 #endif
-        CollectInSphere((TriCollector*)trace, (SceneSphere*)&sph);
+        // 2026-12-19 (iteration 275): the sphere is the SceneSphere (previous line
+        // `CollectInSphere((TriCollector*)trace, (SceneSphere*)&sph);`: commit 495f1c4).
+        CollectInSphere((TriCollector*)trace, &sph);
 
         ModelObject* obj = owned13a4->owner;   // the animal's model part
         AnimVec a;

@@ -731,7 +731,8 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     }
 
     DAT_0056b0bc = new T_56b0bc();
-    DAT_0056b0c0 = new T_56b0c0();
+// 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (rallytrophy.h) (previous line `DAT_0056b0c0 = new T_56b0c0();`: commit 495f1c4).
+    DAT_0056b0c0 = new MouseInput();
     SetKeyRepeatEnabled(1);
     LoadLanguageTexts(DAT_0056b8c8.language);
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); the new-expression renamed (previous text: commit 403cd46).

@@ -383,20 +383,23 @@ int LobbyScreen::Frame()
             m_selected = hit;
         }
         if (DAT_0057ba20) {
-            if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
-            if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     NetRace* m2 = net;
@@ -767,7 +770,8 @@ void LobbyScreen::Draw(int noPresent)
             }
             by += DAT_0056aeac * 42.0f;
         }
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {
             DAT_0056b0ac->Present();

@@ -636,6 +636,19 @@ inline float G2_NormLen(float* p)
 // the new pose (position, the local rows, fov, nearPlane) from the stage camera zone or from the preset of `view` (0-5 chase with the
 // ray-cast clearance, 6 rigid look-at, 7 / 8 mounted). Car::EndFrame 0x45b390 calls it once per frame with the frame time, and
 // PlaceCamera 0x4566e0 calls it with 0 after it resets the smoothing.
+// 2026-12-19 (iteration 275, ~12 compiles): no gain, source unchanged (3491 / 3489, 863 differing, raw insdiff 294). Read: the view 6
+// and look-at blocks are the only places the slot groups differ (this home -0x10 vs the original's -0x1c: ours puts view 6's / the
+// look-at's row0 into the matrix slot -0x20 and the eye.z / eye.z - pos.z x87 temps into the this group; the original has {this, view 6
+// row0, look-at row2}, look-at row0 with pos -0x30, the z temps at -0x14 and -0x20). Tried: look-at row0 declared after
+// G2_Normalize(row2) (914 / raw 416, frame +4); the `matrix` local removed (this->local.m at the four memcpys: identical, CSE);
+// view 6's three cross operands through one reassigned `axis` variable (the original stores one [ebp+8] operand in each branch:
+// identical, ours already shares [ebp+8]); `const Vec3& neg = -..` in the third branch (the original passes the operator's eax result:
+// UpdatePose unchanged, but the TU's static-initialiser symbols renumber and two exact functions DIFF: rejected); G2_Normalize in the
+// exact sibling 0x45bc20's spelling (`p[0] *= (inv = 1.0f / len); p[1] = p[1] * inv; p[2] = p[2] * inv;`: raw 294 -> 291 and the
+// view 6 x-held `fst inv; fmulp` of the original, but 863 -> 1067: the chase block's look += d * t fadd ties flip; not kept);
+// 1-3 typedefs before the function (identical: not count-keyed). Lead (CityLight::Render, this iteration): two inline expansions
+// that read one caller variable through a reference share their CSE temps' slot; check whether the original's z temps / rows come
+// from a helper taking the row by reference.
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;

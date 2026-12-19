@@ -8543,3 +8543,119 @@ Frame / slot layout and EH first (ehcheck --nonmatching: RaceLoop same structure
   pre-existing view casts -- lead: type DAT_0056b0c0 as MouseInput* and HudPoint as Vec2). The `(SceneSphere*)&sph` cast in UpdateAnimal
   replaces the pre-existing (S414Sphere*) one (lead: AnimSphere is SceneSphere). RaceLoop and LobbyScreen::Draw unchanged.
   Phantoms 492 -> 488.
+
+## Iteration 275 (mouse / sphere / CarBody / RaceLoop types) (2026-12-19)
+
+Type leads of iteration 274, header-first, reactors measured after each header step (typedef probes at the reactor files' top,
+scratch, restored). ~95 single-file compiles plus ~420 cheap probe compiles of the reactor files, 2 full runs.
+- **DAT_0056b0c0 is the MouseInput** (include/rallytrophy.h: T_56b0c0 in `#if 0`, `extern MouseInput* DAT_0056b0c0;`). Evidence: WinMain
+  `new`s it (ctor 0x4b6ac0 installs the counted thread mouse hook, dtor 0x4b6bf0); the calls of 0x4243c0 load `mov ecx, [0x56b0c0]`
+  first (a thiscall member, not the `__stdcall GetMousePosition` it was defined as); 0x4b6d00 stores the cursor 0x57ba00 that 0x4243c0
+  returns. The class declares ctor / dtor / `Vec2* GetPosition()` (src/unk_4243b0.cpp, the old free function in `#if 0` below it:
+  match.py reads the first definition after a marker, also inside `#if 0`) / `void SetPosition(Vec2*)` (src/input_mouse.cpp). The
+  views MouseInput (include/unk_481390.h), MouseHud (src/unk_4856e0.cpp) and input_mouse.cpp's local MouseInput / MousePosition are
+  in `#if 0`; the `((MouseInput*)DAT_0056b0c0)` / `((MouseHud*)DAT_0056b0c0)` casts are gone in 19 files (140 sites, one pointer line
+  each naming 495f1c4; the TSE_WARP macro's line has its pointer above the `#define`). Bytes identical in every file.
+  - **Finding: every static data member declaration advances VC6's `_$E` / `_$S` counter** (probes in winmain.cpp: `static Vec2`,
+    `static int`, `static float[2]` each turn _$E18.. into _$E19..). The original's MouseInput has `static Vec2 cursor` (0x57ba00: the
+    guarded atexit destructor 0x4b6d70 is a static member's), but declared in rallytrophy.h it renumbers the static-initialiser
+    symbols of every TU (487 `// SYMBOL: _$E` anchors in 98 files) and moves LoadConfig / LoadSlot. So the static is declared on a
+    TU-local holder in src/input_mouse.cpp (`MouseState::cursor`, tagged `fakematch:`, its initialiser 0x4b6d40 is `Vec2(0, 0)`, the
+    guarded thunk identical), and GetPosition returns `(Vec2*)&DAT_0057ba00` (the hook's float view of the same cursor, as before).
+    Any later header that gains a static data member must count this (renum.py per TU, or keep it out of shared headers).
+- **HudPoint is Vec2** (`typedef Vec2 HudPoint;` in include/unk_481390.h, as ScenePoint is of Vec3; the class in `#if 0`): one cursor
+  object is the HudPoint the menus test (GetPosition) and the Vec2 SetPosition takes (RaceMode's menus pass the HudPoint copy back),
+  the warp temporaries are Vec2's (float, float) construction with the empty destructor (RaceMode's RM_Pt was exactly that and is
+  retired: OptionsMenu builds a Vec2), and the cursor's initialiser is Vec2(0, 0). Same layout, member-wise copy (0x424300) and empty
+  destructor. Vec2 moved to include/vec2.h (included by unk_481390.h where it was, so input_mouse.cpp can use it alone). The forward
+  `class HudPoint;` (include/hud_pair.h) / `class HudPoint*` (RenderDevice::vf66) are Vec2 now; A_Rect's constructor 0x4390a0
+  mangles `VVec2@@` (new SYMBOL line under the old one, src/unk_439080.cpp). The `(Vec2*)&mouse` casts (RaceMode 0x48a..) and
+  DrawCursor's `(Vec2*)&mouse` are gone. Left: the per-file warp temporaries (WarpPoint in include/hud_prims.h, C_Warp, SME_WarpPoint,
+  TSE_WarpPoint, C_WarpPoint) are Vec2(x, y) passed through `(Vec2*)` casts (G16_WarpPoint takes (py, px): its argument order is
+  the evaluation order, keep it), and the `*(HudPoint*)&DAT_0057ba00` reads of the cursor in 15 files.
+- **AnimSphere is the SceneSphere** (src/unk_416f30.cpp; `#if 0`): Stage::UpdateAnimal 0x417540 fills `sph.center` / `sph.radius`, the
+  trace's sphere is `SceneSphere*`, the CollectInSphere cast is gone. 2332 / 1472 unchanged; ehcheck --nonmatching same structure.
+  AnimTrace (the Stage + 0x13b8 TriCollector view) stays: lead.
+- **CarBody (include/unk_41b9e0.h):** 0x4204f0 is `CarBody::PointVel` = angVel x (point - centre) (BodyAxis of include/unk_420490.h is
+  CarBody: axis = angVel 0x1d8, pos = centre 0x224; definition in src/unk_420490.cpp retyped, MATCH; the definite phantom row is gone).
+  FUN_0041ca70 / FUN_0041ef60 are named as their definitions, `Collide(void* query, int flag)` / `Respond(void* car, void* stage, int
+  flag)` (call sites: Car::PhysicsStep src/unk_45ad10.cpp passes Car::vec1464 then (this, stage, 1); StageSign::Step the shared query then
+  (0, stage, 1): the first Respond parameter is the Car, the old declaration had them swapped in name). They stay defined on the views
+  ColBody / RespBody (both large NONMATCHING bodies read Vec3 rows at 0x20 / 0x30 / 0x40 that CarBody has as SceneTransform floats, and
+  RespBody's contacts / bestWork differ in type from CarBody::elems / d268): their two phantom rows remain with the new names. reloccheck
+  resolves the renamed calls by consistency (all at 0x41ca70 / 0x41ef60: no finding).
+- **TriCollector::InsN is TriVector::Insert** (include/unk_418570.h; `hits.Insert(hits.end(), 1, t)` in TriCollector::Gather 0x418a70,
+  MATCH; same declaration form as PlayerVector::Insert).
+- **RaceLoop 0x493650 (src/unk_491fb0.cpp): 5688 / 3496 unchanged.** RenderDevice (rallytrophy.h) gains GrabFrame 0x48 / ReleaseFrame
+  0x4c (the F12 screenshot: result wrapped in a new VidImage and saved, then released) and vf32(int mode) (`push 3; call [eax+0x80]`);
+  every `DEVICE->` call in the body goes through DAT_0056b0ac (29 lines; SetViewColor calls slot 51). DebugOverlay is the real class of
+  DAT_0056aeb0 (include/unk_402d70.h: Zeroed403190 renamed, its two empty thiscall members declared; 0x4031e0 `ret 0xc` in
+  src/unk_403190.cpp is `DebugOverlay::FUN_004031e0(WrappedGlyphFont*, int, int)`, was `__stdcall Noop4031e0`). Left as leads: DEVICE as the
+  argument of Stage::RenderSky / UpdateWeather / UpdateSky and DrawContext::FUN_004b7c80 / 4b8160 / 4b82f0 (their definitions take the
+  RaceDeviceSlots view); the listener's sound.h Matrix / Vector3 casts (sound.h is included by rallytrophy.h: retyping them as
+  SceneTransform / Vec3 changes every TU and the sound module's uses; Vec3's user copy constructor vs Vector3's implicit one).
+- **Reactors.** After the MouseInput / HudPoint steps SnowFall 0x474c50 was off (4 bytes; the known "constructor on HudPoint" effect);
+  the RenderDevice slots moved FUN_004a2440 and LoadConfig too. Windows from the probes (k typedefs): SnowFall 5..26, LoadConfig {2, 6,
+  8, 12, 13, 15, 18, 19, 23, 25..27, 30, 32, 34}, FUN_004a2440 14..20 / 22..33, LoadSlot 0 / 9..33, SunFactor / CheckTriangles all.
+  Settled with real slot declarations of the RenderDevice from the device views' call sites (tagged `fakematch:` for the choice of
+  set): SetViewport(x, y, w, h) 0x38, GetViewport(int* x4) 0x3c, Clear(RectArg) 0x58, SetOrtho(m, a, b, c, flag) 0xc8, DrawRect(Vec2*,
+  Color, sx, sy) 0x10c. Measured sets: all six incl. SetRenderTarget 0x7c: LoadConfig 9; without 0x7c: all exact (kept); without 0x38 or
+  0x3c: exact; without 0x58: FUN_004a2440 1973 / LoadConfig 9; without 0xc8: LoadConfig 3. Measured, not kept: retiring the unused Coord
+  (unk_481390.h, no user) - SnowFall / winmain / LoadSlot exact but LoadConfig 6.
+- Full run 1: one compile failure (src/unk_47c460.cpp still called `PBODY->FUN_004204f0`, renamed to PointVel; DIFF 24 were its functions).
+  After the fix, on run 1's objects: triage.py into a scratch table: every NONMATCHING function identical to analysis/nonmatching-triage.md
+  except the iteration-274 values (StageSign::Step 1617, PointsScreen 766; table not rewritten); reloccheck 103 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 488 -> 485 definite, no new row (gone: CarBody::FUN_004204f0, MouseHud::
+  SetPosition, TriCollector::InsN; the CarBody Collide / Respond rows and the five view rows of 0x4204f0 renamed only;
+  analysis/phantom-findings.txt regenerated whole). Final full run (2): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0 (reloccheck rerun: same).
+  Every `//` line of the main repo's versions of the changed files is present. src/unk_4563e0.cpp / src/unk_46eec0.cpp (another agent's)
+  need no edit (they compile with the new headers with identical results in the full runs).
+- Leads: the warp temporaries and `*(HudPoint*)&DAT_0057ba00` reads as Vec2 / the cursor (MouseInput's static cursor would need the
+  `_$E` renumbering above, or a header only the mouse TUs include); AnimTrace as the Stage's TriCollector; CarBody::Collide / Respond
+  defined on CarBody (ColBody's Vec3 rows at 0x20.. = SceneNode::local rows; RespBody's contact records = CarBody::elems); the
+  RaceDeviceSlots view's remaining users (Stage::RenderSky / UpdateWeather / UpdateSky, DrawContext 0x4b7c80 / 0x4b8160 / 0x4b82f0 take
+  it) onto RenderDevice (now with Clear / DrawRect / GrabFrame / ReleaseFrame / vf32(int)); RenderDevice 0x7c SetRenderTarget (kept
+  vf31 for the reactors); sound.h Matrix / Vector3 as the camera types; Coord (unk_481390.h) is unused (a reactor retirement candidate).
+
+## Iteration 275 (UpdatePose, CityLight::Render) (2026-12-19)
+
+- **CityLight::Render 0x46f360 (src/unk_46eec0.cpp): 1204 -> 1200 differing (1759 / 1767 B), raw insdiff 152 -> 102, and the frame now
+  matches** (every slot -0x10..-0x54 at the original's offset; the ehcheck [frame] hint of state 2, c at -0x40 vs -0x44, is gone).
+  - **Lever (new, generic): two inline expansions share a CSE temp's slot only when they read the same caller symbol.** The original
+    keeps `0.5f - ms` of both FlareUV calls in one slot (-0x38); ours had the second call's temp in the dead `device` slot [ebp+8], which
+    made the frame 4 bytes small and shifted every lower slot. With FlareUV's `ms` by const reference and the second call written
+    through the same variables (`sn = -sn; nsn = -nsn; FlareUV(quad, cs, sn, nsn);`, was `FlareUV(quad, cs, -sn, -nsn)`), both
+    expansions read `nsn`, `0.5f - ms` is one expression, one temp, one slot. It also explains the original's double spill of -sn before
+    the first DrawQuad (fst A; fstp B): A is the new `sn` (its value -sn is known before the call), B is `nsn`, negated for the second call.
+    Same family as the "dead argument slot" finding of iteration 274 (PointsScreen): a temp lands in a dead parameter's slot when no
+    earlier group takes it; here the fix was to make the two temps one.
+  - The squared length as statements, the spelling of the exact sibling 0x4a0420 (src/unk_49fee0.cpp, `float sq = dir.x * dir.x;
+    sq += dir.z * dir.z; sq += dir.y * dir.y;`): loads x, z, y as the original (`d.Length()` and every one-expression order load z, y, x).
+  - Header lead (cast probe, not kept): one Vec3 store of the quad normal puts the init loop pointer on &normal.z as the original (raw
+    102 -> 72). CityLight's `axis` (0x80) and `position` (0x90) are SceneNode::world row 2 and the world translation, so the fix is
+    CityLight on the real SceneNode (EffectBase is its stand-in) with `quad[i].normal = Forward()`; retyping the two Point3 members to
+    Vec3 alone breaks the ctor (Vec3's empty destructor adds EH state, 1051 vs 1044 B).
+  - Left (the 8-byte size gap): the normalise (y, z) and R.x keep-and-pop sites. The original keeps every commutative operand in source
+    order at these sites (also U.x `fld st(0); fmul U.x` and the Dot's first two terms); ours puts the x87-held value first and consumes
+    it at its last use. Not count-keyed (1-8 unused locals, typedef probes: unchanged), not the named-vs-CSE rank (1/sqrt at each use:
+    the same), not the sibling 0x45bc20's `x *= (inv = ..)`; `double inv` gives y/z but flips x (type steering, not kept).
+- **ViewManager::UpdatePose 0x456b10 (src/unk_4563e0.cpp): unchanged (3491 / 3489, 863, raw 294).** The slot groups differ only in the
+  view 6 and look-at blocks (row0 coalesces with the local.m CSE slot -0x20 and the eye.z temps join the this home). Tried: look-at row0
+  declared late (914, frame +4), `matrix` removed (identical: CSE), one reassigned cross operand in view 6's three branches (identical),
+  `const Vec3& neg = -..` (renumbers the TU's static-initialiser symbols: two exact functions DIFF, rejected), G2_Normalize in the exact
+  sibling 0x45bc20's `p[0] *= (inv = 1.0f / len)` spelling (raw 291 and the original's x-held fst/fmulp, but 1067: chase-block ties flip),
+  1-3 typedefs (identical). Lead: test whether the z temps / rows come from a helper that takes the row by reference (the CityLight lever).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 103 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 488 definite (no write); analysis/*.txt identical to main (eh-nonmatching.txt is stale on main
+  for many earlier iterations, so it was not regenerated; a whole run drops CityLight's [frame] line). Changed: src/unk_46eec0.cpp,
+  src/unk_4563e0.cpp (attempt line only), this section; no header touched. Every `//` line of the main repo's versions is present.
+  ~95 single-file compiles (incl. probes) + 1 full run.
+- Merge review (iteration 275, 2026-12-19): both accepted. DAT_0056b0c0 is MouseInput* (0x4243c0 MouseInput::GetPosition), HudPoint
+  is Vec2 (include/vec2.h); 140 view casts gone in 19 files (the `(Vec2*)&WarpPoint(...)` argument casts predate this round); the
+  cursor's TU-local holder and the RenderDevice slot set (SetViewport / GetViewport / Clear / SetOrtho / DrawRect, real slots from the
+  device views' call sites) are tagged fakematch for the reactors. AnimSphere, BodyAxis, MouseHud, RM_Pt retired; CarBody::PointVel,
+  Collide / Respond names, TriVector::Insert; DebugOverlay real class; RaceLoop's 29 DEVICE-> calls through the RenderDevice.
+  CityLight::Render 1204 -> 1200 with the original's frame: FlareUV takes `ms` by const reference and the second flare negates sn / nsn
+  in place (same role, the mirrored flare; the original stores -sn twice), the squared length as statements as in the exact sibling
+  0x4a0420 (verified). Phantoms 488 -> 485. LEADS: CityLight on the real SceneNode (`quad[i].normal = Forward()`, raw 102 -> 72);
+  Collide / Respond defined on CarBody; the remaining RaceDeviceSlots users; *(HudPoint*)&DAT_0057ba00 reads.
