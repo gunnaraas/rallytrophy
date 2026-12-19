@@ -24,6 +24,7 @@
 
 extern float DAT_0057ba00;
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
+// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 class InputConfig {
 public:
     void ConfigureDevices();           // 0x497d80

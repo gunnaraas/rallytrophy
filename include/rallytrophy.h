@@ -370,10 +370,19 @@ public:
 // opaque view, because the full declaration changes the setup dialog's code
 // generation in winmain.cpp.
 #ifndef UNK_495640_H
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); opaque view and extern renamed. Old line:
+#if 0
 class T_56b0b4 { // 0x188 bytes
+#endif
+class ControllerInput { // 0x188 bytes
 public:
+// 2026-12-18 (iteration 269): renamed to ControllerInput. Old lines:
+#if 0
     T_56b0b4(HWND window, int unk); // 0x495650
     ~T_56b0b4();                    // 0x4959a0
+#endif
+    ControllerInput(HWND window, int unk); // 0x495650
+    ~ControllerInput();                    // 0x4959a0
 
 private:
     char m_data[0x188];
@@ -525,7 +534,8 @@ const char* GetLanguageName(int index);  /* language name */
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
 extern T_56b0b0* DAT_0056b0b0;
-extern T_56b0b4* DAT_0056b0b4;
+// 2026-12-18 (iteration 269): renamed to ControllerInput (previous line `extern T_56b0b4* DAT_0056b0b4;`: commit 403cd46).
+extern ControllerInput* DAT_0056b0b4;
 extern NetSession* DAT_0056b0b8;
 extern T_56b0bc* DAT_0056b0bc;
 extern T_56b0c0* DAT_0056b0c0;

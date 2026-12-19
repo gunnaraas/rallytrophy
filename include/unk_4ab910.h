@@ -23,7 +23,13 @@ public:
 unsigned int* __fastcall FUN_004ab910(ImgW5*, int);
 #endif
 // 2026-12-18 (iteration 268): FUN_004ab910 is DecodeArgb32 (src/unk_4aaca0.cpp: a new 32-bit ARGB copy of the pixels).
+// 2026-12-18 (iteration 269): on the real image type, one parameter: VidImage::Copy, BitmapOps::Downsample / Resize call it with the
+// image in ecx and edx untouched, and the body never reads edx (the src/unk_4aaca0.cpp alias fun_004ab910(VidImage*) is folded into it). Old line:
+#if 0
 unsigned int* __fastcall DecodeArgb32(ImgW5*, int); // 0x4ab910
+#endif
+class VidImage;
+unsigned int* __fastcall DecodeArgb32(VidImage* img); // 0x4ab910
 // 2026-12-18 (iteration 268): FUN_004abf30 is VidImage::LoadTga (include/unk_4aaca0.h). Old line:
 #if 0
 int __fastcall FUN_004abf30(ImgW5*, int, const char*);

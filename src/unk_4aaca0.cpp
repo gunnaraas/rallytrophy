@@ -36,9 +36,17 @@ static const char* outOfMemory = "Out of memory";
 extern "C" void __cdecl fun_004bd000(void* p);
 extern "C" void* __cdecl fun_004c1276(int bytes);
 extern "C" int __cdecl fun_004aac50(int fmt);
+// 2026-12-18 (iteration 269): fun_004ab910 was DecodeArgb32 under a second name (the VidImage* alias Copy / Resize / Downsample called);
+// every caller calls DecodeArgb32 (include/unk_4ab910.h) now. Old line:
+#if 0
 extern "C" unsigned int* __fastcall fun_004ab910(VidImage* p);
+#endif
 struct CvtTwin { void Conv(unsigned fmt); };
+// 2026-12-18 (iteration 269): ConvertImageFormat takes the VidImage (the ImgW5 view is retired), so the twin aliases its new name. Old line:
+#if 0
 #pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
+#endif
+#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAVVidImage@@HI@Z")
 extern float DAT_004e138c;
 
 // FUNCTION: RALLYTROPHY 0x4aac50
@@ -110,6 +118,7 @@ VidImage* VidImage::Create(int w, int h, int fmt)
 }
 
 // FUNCTION: RALLYTROPHY 0x4aae80
+// 2026-12-18 (iteration 269): the convert branch calls DecodeArgb32 (was the fun_004ab910 alias of the same function; previous text: commit 403cd46). Same bytes.
 VidImage* VidImage::Copy(VidImage* src, char convert)
 {
     Base();
@@ -117,7 +126,7 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
     height = src->height;
     palette = 0;
     if (convert) {
-        data = (unsigned char*)fun_004ab910(src);
+        data = (unsigned char*)DecodeArgb32(src);
         pitch = width * 4;
         bits = 32;
         bpp = 4;
@@ -173,7 +182,10 @@ void VidImage::Clear()
 
 // Image format conversion (0x4ab010): decodes to 32-bit via 0x4ab910, repacks to the requested format.
 
+// 2026-12-18 (iteration 269): DecodeArgb32 is declared once, in include/unk_4ab910.h, on VidImage (was this second extern on the ImgW5 view). Old line:
+#if 0
 extern unsigned int* __fastcall DecodeArgb32(ImgW5* img, int unused);
+#endif
 extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
 extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
 
@@ -258,15 +270,17 @@ struct CStr : XStringRep {
 // Bytes per row of a packed image, rounded up to whole bytes.
 static inline int RowBytes(int bpp, int width) { return (bpp * width + 7) >> 3; }
 // Pixel format code with its byte and bit depth.
-static inline void SetFormat(ImgW5* img, int format, int bytesPerPixel, int bpp) { img->format = format; img->bytesPerPixel = bytesPerPixel; img->bpp = bpp; }
+// 2026-12-18 (iteration 269): SetFormat and the ALLOC macros below write VidImage members (format / bpp / bits, data), was the ImgW5 view's
+// format / bytesPerPixel / bpp, pixels (previous text: commit 403cd46).
+static inline void SetFormat(VidImage* img, int format, int bytesPerPixel, int bits) { img->format = format; img->bpp = bytesPerPixel; img->bits = bits; }
 // One grey palette entry.
 static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p[1] = (unsigned char)i; p[2] = (unsigned char)i; }
 // Green channel of a 32-bit ARGB pixel, used as the grey level.
 static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
 // Storage for a 256-entry RGB palette.
 static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x300); }
-#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->pixels = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&CStr(outOfMemory))
-#define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->pixels = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(outOfMemory))
+#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&CStr(outOfMemory))
+#define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(outOfMemory))
 
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // NONMATCHING: RALLYTROPHY 0x4ab010
@@ -289,14 +303,20 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // 2026-12-17 (iteration 262, ~60 compiles): no change kept, still 2282/1241, raw insdiff 415 lines. Real `std::string(outOfMemory)` messages (the ReadBatch lever, iteration 261): all seven sites 2482/1816, sites 1-6 only 2516/1844, site 1 only 2317/1665, fmt0 only 2241/1270; the src/zero ebx/ebp swap stays in every form. Site shapes (calls.py): the original builds sites 1-6 as inline _Tidy (three zero stores) + out-of-line assign(s,n) and fmt0 as inline _Tidy + inline assign (_Grow/_Eos calls); a real std::string site here compiles to the reverse (_Tidy CALL + inline assign) whenever more than one site is real, and 4 or 10 trailing discarded inline calls (probe) do not move it, so the AStr/CStr stand-ins stay (a single real site at fmt0 gives inline _Tidy + assign call, still not the original's full expansion). No reaction to symbol count: 1-20 file-scope typedefs before the function and 1-9 block-scope typedefs at its top all 1241 (not the mod-64 tie of LoadConfig). fmt6's OR terms come out (>>12,>>8,>>4,>>16) whatever the source order (4 orders, identical), fmt5's likewise (6 orders identical): the order is VC6's own, not the source's. Measured, not kept: the function as the real member `void VidImage::Convert(int fmt)` (declared in include/unk_4aaca0.h at 0x4ab010; thiscall, no dummy edx, fun_004ab910(this), this->data/pitch/bits/bpp, CvtTwin aliased to ?Convert@VidImage@@QAEXH@Z): same registers (swap stays), only fmt5's OR order flips, 1243 (+2): a quality lead (retires the VidImage::Convert phantom row) once the fmt5 tie is understood. `for (int i = 0; i < n; i++)` count loop in fmt1 and `int fmt`: identical.
 // 2026-12-18 (iteration 267, 1 compile): the DecodeArgb32 lever (per-case locals) does not carry here: `int n` declared in each format branch instead of
 // once at function scope gives identical bytes (2282 / 1241). Not kept.
-void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
+// 2026-12-18 (iteration 269, 1 compile): takes the VidImage (was the ImgW5 view: stride / bpp / bytesPerPixel / pixels are pitch / bits / bpp / data) and calls
+// DecodeArgb32(img) with its one parameter (was DecodeArgb32(img, edx)); previous text: commit 403cd46. Same 2282 / 1241. The edx parameter stays: this is
+// VidImage::Convert under the fastcall form (the member form was measured at +2 in iteration 262).
+void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
-    unsigned int* src = DecodeArgb32(img, edx);
+    unsigned int* src = DecodeArgb32(img);
+#if 0 // 2026-12-18 (iteration 269): VidImage member name. Old line:
     PoolFree(img->pixels); // guess: extraout_ECX args; likely the old pixel/palette buffers
+#endif
+    PoolFree(img->data); // guess: extraout_ECX args; likely the old pixel/palette buffers
     PoolFree(img->palette);
     img->palette = 0;
-    img->pixels = 0;
+    img->data = 0;
     int n;
     if (fmt == 1) {
         n = img->height * img->width;
@@ -328,7 +348,7 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
     } else if (fmt == 5) {
         img->format = fmt;
         n = img->height * img->width;
-        img->bytesPerPixel = 2; img->bpp = 16;
+        img->bpp = 2; img->bits = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -339,7 +359,7 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
     } else if (fmt == 6) {
         img->format = fmt;
         n = img->height * img->width;
-        img->bytesPerPixel = 2; img->bpp = 16;
+        img->bpp = 2; img->bits = 16;
         unsigned short* d; ALLOC(d, unsigned short, n * 2);
         unsigned short* dd = d; unsigned int* sp = src;
         for (; n > 0; n--) {
@@ -349,7 +369,7 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         PoolFree(src);
     } else if (fmt == 7) {
         SetFormat(img, 7, 4, 32);
-        img->pixels = (unsigned char*)src;
+        img->data = (unsigned char*)src;
     } else if (fmt == 10) {
         int rowBytes = RowBytes(1, img->width);
         int h = img->height;
@@ -378,9 +398,9 @@ void __fastcall ConvertImageFormat(ImgW5* img, int edx, unsigned int fmt)
         PoolFree(src);
     } else {
         SetFormat(img, 4, 4, 32);
-        img->pixels = (unsigned char*)src;
+        img->data = (unsigned char*)src;
     }
-    img->stride = RowBytes(img->bpp, img->width);
+    img->pitch = RowBytes(img->bits, img->width);
 }
 
 
@@ -418,7 +438,9 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // 2026-12-18 (iteration 268): include/unk_4ab910.h declares it as DecodeArgb32 now (the FUN_004ab910 line is retired there).
 // 2026-12-18 (iteration 268, 4 compiles, nothing kept, 1556 / 37): case 6's pack written (a | r | g | b), (g | r | a | b), (b | g | a | r) and
 // with the outer ORs as r | a | g | b: all 37 (VC6 canonicalises the OR chain; the (a | g) | r schedule is a tie, as iteration 267 found).
-unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
+// 2026-12-18 (iteration 269, 1 compile): defined on VidImage with one parameter (the declaration in include/unk_4ab910.h; was `(ImgW5* img, int)`, with
+// stride / pixels for pitch / data; previous text: commit 403cd46); the fun_004ab910 alias is folded in. Same 1556 / 37.
+unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
     int h = img->height;
@@ -427,8 +449,8 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
     unsigned int* d = result;
     switch (img->format) {
     case 0: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride)
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch)
             for (int x=0; x<w; ++x) {
                 int i=row[x]*3; unsigned char* pal=img->palette;
                 *d++=(((pal[i+2]|0xffffff00)<<8)|pal[i+1])<<8|pal[i];
@@ -436,8 +458,8 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
         break;
     }
     case 1: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=w; x>0; --x, ++s) {
                 unsigned int v=*s, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
@@ -447,8 +469,8 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
         break;
     }
     case 2: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=0; x<w; ++x) {
                 unsigned int v=s[x], b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
@@ -458,24 +480,24 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
         break;
     }
     case 3: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned char* s=row;
             for (int x=w; x>0; --x, s+=3) *d++=(((s[2]|0xffffff00)<<8)|s[1])<<8|s[0];
         }
         break;
     }
     case 4: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned int* s=(unsigned int*)row;
             for (int x=0; x<w; ++x) *d++=s[x]|0xff000000;
         }
         break;
     }
     case 5: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=w; x>0; --x, ++s) {
                 unsigned int v=*s;
@@ -492,8 +514,8 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
         break;
     }
     case 6: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=0; x<w; ++x) {
                 unsigned int v=s[x], b=(v&15)<<4, g=(v&0xf0)<<8, r=(v&0xf00)<<12, a=(v&0xfffff000)<<16;
@@ -503,8 +525,8 @@ unsigned int* __fastcall DecodeArgb32(ImgW5* img, int)
         break;
     }
     case 7: {
-        unsigned char* row=img->pixels;
-        for (; h>0; --h, row+=img->stride) {
+        unsigned char* row=img->data;
+        for (; h>0; --h, row+=img->pitch) {
             unsigned int* s=(unsigned int*)row;
             for (int x=0; x<w; ++x) *d++=s[x];
         }
@@ -768,6 +790,7 @@ static __forceinline void ClampChannel(float& v)
 // prototype flip FUN_004a2440, LoadConfig and SnowFall::SnowFall; retiring the unused GameSound (include/unk_481390.h) and the unused
 // DisplayMode::GetRefresh / GetRefreshCount accessors (include/rallytrophy.h) in four combinations did not settle all three (best: LoadConfig
 // 9 bytes), so it stays on BitmapOps with no symbol change.
+// 2026-12-18 (iteration 269): the decode is DecodeArgb32(this) (was the fun_004ab910 alias; previous text: commit 403cd46). Same 1088 / 884.
 void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
 {
     struct PxQ { unsigned char b,g,r,a; };
@@ -775,7 +798,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
     unsigned int oldFormat=format;
     unsigned int* src;
     if (bpp!=4) {
-        src=fun_004ab910(this);
+        src=DecodeArgb32(this);
         PoolFree(data); PoolFree(palette);
     } else src=(unsigned int*)data;
     format=7;
@@ -815,6 +838,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
 struct TX { unsigned char b, g, r, a; };
 // FUNCTION: RALLYTROPHY 0x4acd60
 // Texel bytes via a plain struct (no Color EH state); output row cursor walks in the for-increment; ConvertImageFormat called through a thiscall twin so no edx is set.
+// 2026-12-18 (iteration 269): the decode is DecodeArgb32(this) (was the fun_004ab910 alias; previous text: commit 403cd46). Same bytes.
 void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;
@@ -830,7 +854,7 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
         int oldFormat = format;
         unsigned* src;
         if (bpp != 4) {
-            src = fun_004ab910(this);
+            src = DecodeArgb32(this);
             fun_004bd000(data);
         } else src = (unsigned*)data;
         fun_004bd000(palette);

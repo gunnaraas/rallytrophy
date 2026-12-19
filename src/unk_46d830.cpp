@@ -84,6 +84,26 @@ static __forceinline void ResetPart(SceneTransform& t, Vec3& p)
 // direct member stores whatever the source order). Loop (unchanged): FillRainVerts helper (neutral), U2/V2-first vertices (1079 /
 // 333 / 131 lines), SnowFall's per-store increments in a helper (1065 / 333 / 156 lines), u2/v2 zeroed in their own pass after the
 // four vertices (1059 / 329 / 135 lines: u2/v2 stay spilled but are not hoisted) or before them (u/v spill instead: 355 / 172).
+// 2026-12-18 (iteration 269, ~85 compiles): the +25 bytes were all in the vertex loop: 6 extra ebp reload/store instructions of the
+// spilled u2/v2 cursors (ours: 13 loads, 5 stores, 3 `add [mem],0x2c`; original: 10 / 2 / 6) plus +0x2c store displacements; the
+// prologue only differs in store order. Finding (register ranking, measured on 12 orders): the six cursors tie on counts except the
+// normal, and VC6 gives registers in the order of each cursor's FIRST increment inside the loop (the last two spill); the
+// initialisation order inside the guard block does not count (4 declaration orders: same), but a cursor initialised in an
+// EARLIER block ranks below the others. The original stores the u2/v2 pairs of vertices 0-2 first (with `add [mem],0x2c`) yet
+// spills u2/v2, which no in-guard source order gives (pairs first: u/v spill, 355; vertex 0 first: the vertex stores are issued
+// first, 319-341). Kept: pU2 / pV2 set up before `if (count > 0)`, the loop as three u2/v2 pairs, the fourth pair's stores, the
+// four vertices, the fourth pair's step: 341 -> 274 differing, 1073 -> 1053 bytes, raw insdiff 127 -> 103 lines (72 -> 48 -/+);
+// the loop's first 20 instructions and its tail are now the original's. NOT the original's placement: its four u2/v2 init
+// instructions follow the jle (ours precede it). Left: that, the vertex stores (VC6 issues vertex k+1's first stores before vertex
+// k's normal y/z and steps, giving [reg+0x2c] displacements where the original steps first), the fourth pair's store position,
+// and the prologue's trunkPos/hood m[1]/m[2] order. Tried (with the early u2/v2 init, all 271-351): the fourth pair's stores /
+// steps after vertex 0, 1 or 2 (8 placements), per-store steps (SnowFall form, 273-351), normal-first or normal-step-first
+// vertices, normal as a chain in either direction, step order N,C,U,V, a ZeroPair(float&, float&) helper (identical to direct);
+// without it: dead `= 0` inits / top-of-function declarations (no effect), a for-increment clause holding the steps (no effect),
+// the loop without the guard (379), a nested `if (j > 0)` block (798), `#pragma optimize("a", off)` (870-902: the original is /Oa).
+// 2026-12-18 (iteration 269, merge review): the form above (pU2 / pV2 set up before `if (count > 0)`, three u2/v2 pairs first,
+// fourth pair's steps last) measured 274 differing / 1053 B / raw insdiff 103 lines but was NOT kept: the original's u2/v2 init
+// instructions follow the jle, so the hoist is steering in a NONMATCHING function. Code restored to commit 403cd46 (341 / 1073 B).
 CarRain::CarRain(int count)
 {
 #if 0 // 2026-12-17 (iteration 258): the identity / zero stores are ResetPart (SceneTransform::SetIdentity) below. Old text:

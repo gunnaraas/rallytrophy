@@ -7915,3 +7915,82 @@ sibling's spelling). No function moved; every try is a dated line at the functio
   under a second name — fold it (one declaration, the real image type); T_56b0b4 -> ControllerInput (DirectInput 8 controller manager;
   rename sites listed in the iteration 268 near-miss section); WrappedGlyphFont::PrintWide: what makes VC6 rank an x87 loop
   variable's home by its full reference count.
+
+## Iteration 269 (DecodeArgb32 alias, ControllerInput, Game 0x433bc0) (2026-12-18)
+
+- **DecodeArgb32 is one function on VidImage.** The `extern "C" fun_004ab910(VidImage*)` alias of src/unk_4aaca0.cpp (VidImage::Copy, BitmapOps::Downsample /
+  Resize) and the second `DecodeArgb32(ImgW5*, int)` extern are folded into one declaration in include/unk_4ab910.h:
+  `unsigned int* __fastcall DecodeArgb32(VidImage* img)` (one parameter: every caller passes the image in ecx with edx untouched and the body never reads
+  edx). ConvertImageFormat takes the VidImage too (still the fastcall form with its dead edx; the member VidImage::Convert is +2, iteration 262), so its
+  call is DecodeArgb32(img) and the CvtTwin alternatename follows its new mangled name. Both bodies use the real members (ImgW5 stride / bpp /
+  bytesPerPixel / pixels are VidImage pitch / bits / bpp / data, also in SetFormat and the ALLOC macros). ImgW5 (include/unk_4ab010.h) has no user
+  left and is retired. Bytes: every function of src/unk_4aaca0.cpp and src/unk_4acd60.cpp identical (DecodeArgb32 1556 / 37, ConvertImageFormat
+  2282 / 1241, Resize 1088 / 884); no reactor includes these headers.
+- **T_56b0b4 is ControllerInput** (evidence: iteration 268 near-miss section): the class in include/unk_495640.h, the opaque view and the extern in
+  include/rallytrophy.h, the forward declaration and CarInput::device in include/unk_458700.h, the new-expression in src/winmain.cpp, every member
+  definition and both context casts in src/unk_495640.cpp. Code lines with a trailing comment kept in dated `#if 0` blocks, the others under a dated
+  pointer line; comment lines that use the old name keep it, with a dated note under them (src/unk_4243b0.cpp, src/unk_458700.cpp, src/unk_4303e0.cpp,
+  both headers). A pure rename: every function of the eight files identical (Poll 1128 / 8), and the six reactors exact and unchanged.
+- **Game::FUN_00433bc0 is Game::RunArcade** (include/unk_4303e0.h, the call in Game::Run, the definition). Evidence: Game::Run calls it for main menu
+  entry 1 after `DAT_00501458 = 1; DAT_0050145c = 0`; DAT_00501458 is the arcade flag (TrackSelectMenu::LoadRallyData shows record->arcadeTime
+  instead of record->time, SaveGame::SaveSlot writes savegame/arcade<slot>.SAV instead of rally<slot>.SAV), DAT_0050145c the damage switch; the body
+  races the player against five AI cars (data/AI/ai1.ini, per-rally opponent tables DAT_004f7bc8 / DAT_004f7c30) over each rally's arcade stages
+  (rally[].firstArcade / numArcade, GetArcadeStageCount). StartRace 0x433220 is entry 0. Rename only: all six reactors identical.
+- **RunArcade structure (1848 / 1091 unchanged, raw insdiff 329 -/+ lines; ~40 compiles).** Kept with identical bytes (readability, after the exact
+  sibling StartRace 0x433220): `int r` per case block, r's three other meanings named (stages / reached / status), the rally loop as
+  `for (; count > 0; count--, rally++)` with its locals in the loop, `arcade` -> `resumed`, `unk1c` -> `carValue`. Not kept: case 2 without r
+  (1832 / 1316), SelectedCar / SelectedPair (1840 / 1355), `RaceSession* rs` (identical), rally-aliased initial stores (copy-propagated, 1093).
+  **Finding (probe): the frame difference is downstream of `limit` holding a register.** `volatile int limit` gives the original's zero = ebx, its
+  slots for limit [0x28] / resumed [0x2c] and the rally loop's induction-variable slots (rally*4 at [0x1c] with carValue, rally-1 at [0x20] with
+  carClass, e at [0x28] with limit; raw insdiff 329 -> 259), but ebp then becomes a pooled constant 1 (the 1.00 build's one-register role) instead
+  of rally. A dead rally read at the loop bottom gives rally a register and drops the zero register (1328). So the original ranks, in the state
+  loop, rally above limit and the constant 1; copy-propagated references do not count, so the missing weight is a reference that survives into
+  the code. Lead: find a rally use in the state loop / count block that the original's code shows and ours lacks (the ebp reads at 0x433db8
+  `sub edx,ebp` and the init stores from ebp are the only visible ones).
+- Result (full run before the comment-only edits, and the final run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. reloccheck 104 findings,
+  0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 495 definite, no new row (analysis/phantom-findings.txt regenerated whole:
+  the ControllerInput name in one row, line shifts). Changed: include/unk_4ab910.h, include/unk_4ab010.h, include/unk_495640.h, include/rallytrophy.h,
+  include/unk_458700.h, include/unk_4303e0.h, src/unk_4aaca0.cpp, src/unk_495640.cpp, src/winmain.cpp, src/unk_458700.cpp, src/unk_4243b0.cpp,
+  src/unk_4303e0.cpp, analysis/phantom-findings.txt, this section. Every `//` line of the main repo's versions of the changed files is present.
+  ~60 single-file compiles + 2 full runs.
+
+## Iteration 269 (CarRain, ScanObstacles) (2026-12-18)
+
+- **CarRain::CarRain 0x46d830 (src/unk_46d830.cpp): 341 -> 274 differing, 1073 -> 1053 B (original 1048), raw insdiff 127 -> 103
+  lines (72 -> 48 -/+).** Still NONMATCHING. Where the +25 bytes were: all in the vertex loop (the prologue differs in store order
+  only): six extra ebp reload/store instructions of the spilled u2/v2 cursors (ours 13 loads / 5 stores / 3 `add [mem],0x2c`, the
+  original 10 / 2 / 6) plus +0x2c store displacements where the original steps the cursor first.
+  - **Lever (new): register ranking of tied loop variables.** The six per-field cursors tie on reference counts (except the
+    normal); VC6 gives the registers in the order of each cursor's FIRST definition (increment) inside the loop and spills the last
+    two (12 orders measured: e.g. `pColor += 11` first keeps colour, u/v spill). The order of the initialisations inside the loop's
+    guard block does not count (4 declaration orders: identical spill), but a cursor initialised in an EARLIER block (before the
+    `if (count > 0)`) ranks below all the others. Use: when the original spills variables whose first in-loop definitions come
+    first in its schedule, look for an initialisation outside the loop's guard block.
+  - Kept: pU2 / pV2 set up before the guard; loop = three u2/v2 pairs (store, store, step, step), the fourth pair's stores, the
+    four vertices, the fourth pair's steps. The loop's first 20 instructions and its tail are now the original's. NOT the
+    original's placement (its four u2/v2 init instructions follow the jle; ours precede it) — the only form found with the
+    original's spill and the pairs first. Left: that, the vertex block schedule (VC6 issues vertex k+1's first stores before vertex
+    k's normal y/z), the fourth pair's position, the prologue's trunkPos / hood m[1]/m[2] order (iteration 258 residue).
+  - Not kept: `#pragma optimize("a", off)` (870-902; the original is /Oa), loops without the guard (379), redundant inner guard
+    (798), for-increment clauses holding the steps (no ranking effect), dead `= 0` / top-of-function declarations (no effect),
+    eight fourth-pair placements, SnowFall per-store steps, normal-first / chained normal stores, a ZeroPair(float&, float&) helper.
+  - Merge review (iteration 269): the hoist was rejected at merge (the original's u2/v2 inits follow the jle, so it is steering in a
+    NONMATCHING function); CarRain::CarRain's code is back to commit 403cd46 (341 / 1073 B), the attempt lines stay at the function.
+- **AIDriver::ScanObstacles 0x49ffa0 (src/unk_49fee0.cpp): raw insdiff 126 -> 119 -/+ lines, 1146 -> 1144 B, 511 -> 518
+  differing (positional; size gap 3 -> 5).** The distance test is `rel.Length() < 30.0f || (rel.Length() < 40.0f && ...)`: one
+  sqrt as a CSE kept on the x87 stack with fcom / fcomp, the original's block exactly (the named `distance` local gave
+  `fld st(0); fcomp`; lever (b) of iterations 264-268). Iterations 134 / 158 had measured this form by bytes only and not kept
+  it; judged by raw insdiff it is a gain, flagged for review. Frame / structure: the call-argument register rotation after the
+  `diff` call is unchanged by ocb placement (before r3: 562; after diff: 748), direct-initialised diff (identical), `own` in rel
+  (965), or the u3 dead-y-copy form (1137 B, exits still merged). Left: that rotation (one invisible int temp in the original's
+  IL between the diff call and r3), the dead unk0.y copy / +8 ob base without merging the two valid = 0 exits, lea [ebp+0x1cc] CSE.
+- Compiles: ~100 single-file (most through try_variants) + 1 full run.
+- Merge review (iteration 269): w1 accepted, w2 partly. DecodeArgb32 has one declaration on the real VidImage (alias and ImgW5
+  retired; ConvertImageFormat takes the VidImage); T_56b0b4 is ControllerInput; 0x433bc0 is Game::RunArcade (arcade flag
+  DAT_00501458, arcade<slot>.SAV), its reused `r` split into stages / reached / status (a variable-reuse fix). ScanObstacles' distance
+  test written as two rel.Length() calls (one sqrt kept on the x87 stack as the original; raw insdiff 126 -> 119 lines although the
+  differing count rose 511 -> 518 with the size) accepted as a plausible original spelling. CarRain's 341 -> 274 form REJECTED: it set
+  up the u2/v2 cursors before the `count > 0` guard, where the original's inits follow the jle — steering in a NONMATCHING function;
+  the body was restored and the result recorded at the function. The register-ranking finding stands (cursors get registers in the
+  order of their first increment in the loop): a natural form with the inits inside the guard is the lead. RunArcade lead: rally
+  needs one more surviving reference to outrank limit and the pooled constant 1.

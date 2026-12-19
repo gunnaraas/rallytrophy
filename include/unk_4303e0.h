@@ -119,7 +119,11 @@ public:
     int FUN_00436250(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
     void FUN_00437e20(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
     int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
+    // 2026-12-18 (iteration 269): FUN_00433bc0 is RunArcade, the main menu's arcade entry (src/unk_4303e0.cpp, evidence at the definition). Old line:
+#if 0
     int FUN_00433bc0();                // 0x433bc0: career / championship continuation
+#endif
+    int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
