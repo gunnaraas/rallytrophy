@@ -6,11 +6,14 @@
 #include "scene_object.h"
 #include "unk_40a850_query.h"
 
+// 2026-12-19 (iteration 274): U40A850Box is the body's ColHolder (include/unk_419f00.h): lo / hi are its SceneBounds box.a / box.b. Old text:
+#if 0
 struct U40A850Box {
     char unk0[4];
     float lo[3];                      // 0x04
     float hi[3];                      // 0x10
 };
+#endif
 // 2026-12-15 (iteration 218): U40A850Body is the CarBody (include/unk_41b9e0.h; the tumbling prop's body is built by the same ctor 0x41bab0 as a car's): pos = position
 // (0x14), mat = local (0x20), mass / invMass / inertia / vel / ang = angVel / force / force2 / torque2 / dt / centre as named, box = attach (ColHolder, 0x234: lo / hi at
 // 0x04 / 0x10), contacts = elems (0x238), contactCount = d23c, maxImpact = d240 (0x240), hitPos / hitImpulse / hitNormal = d244 / g250 / g25c. Old text:
@@ -93,10 +96,20 @@ struct U40A850List {
 };
 #endif
 // The shared query object at 0x508298: a static data member (guarded destructor), defined in src/unk_409690.cpp.
+// 2026-12-19 (iteration 274): the query is the real TriCollector (include/unk_418570.h): the original's $E19 0x40a640 calls its constructor
+// out of line (0x40b0f0: the vector's three zero words, limit = 0x11, i.e. TriCollector's inline constructor, which VC6 does not expand in a
+// dynamic initialiser) and the atexit destructor 0x40a660 jumps to the shared out-of-line ~vector 0x401bb0. Old line:
+#if 0
 struct U40A850Pool { static U40A850Query Shared; };
+#endif
+struct U40A850Pool { static TriCollector Shared; };
 // 2026-12-19 (iteration 273): still a view: 0x4114c0 is Stage::CollectNearPoint(TriCollector*, S414Sphere*); the shared query is the
 // U40A850Query stand-in of TriCollector (same layout, its out-of-line ctor 0x40b0f0 sets limit = 0x11) and the sphere StageSign::Step's USph.
+// 2026-12-19 (iteration 274): retired: StageSign::Step calls Stage::CollectNearPoint(TriCollector*, SceneSphere*) on its stage (the query is
+// the TriCollector above, the sphere the SceneSphere: S414Sphere retired, include/unk_414330.h). Old line:
+#if 0
 struct U40A850Stage { void Collect(U40A850Query* q, float* sphere); }; // 0x4114c0
+#endif
 #if 0 // 2026-12-19 (iteration 273): StageSign (include/unk_40a7b0.h), see above
 struct U40A850Prop {
     char unk0[0x4c];

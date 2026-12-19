@@ -603,7 +603,10 @@ tail:
         ((RaceScene*)this)->CollectInSphere((TriCollector*)trace, (S6Sphere*)&sph);
 #endif
         // 2026-12-15 (iteration 234): AnimTrace / AnimSphere stay the stand-ins of TriCollector / S414Sphere (the sphere here has an empty dtor: EH state).
+#if 0 // 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (include/unk_414330.h). Old line:
         CollectInSphere((TriCollector*)trace, (S414Sphere*)&sph);
+#endif
+        CollectInSphere((TriCollector*)trace, (SceneSphere*)&sph);
 
         ModelObject* obj = owned13a4->owner;   // the animal's model part
         AnimVec a;

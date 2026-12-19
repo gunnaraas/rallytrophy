@@ -11,6 +11,7 @@
 #include "unk_474c50.h"
 #include "unk_472c90.h"
 #include "rallytrophy.h"
+#include "unk_419f00.h"   // 2026-12-19 (iteration 274): ColHolder (the body box is its SceneBounds)
 
 extern float DAT_004e13a0;
 
@@ -42,6 +43,10 @@ struct M2_Stage {
 };
 #endif
 
+// 2026-12-19 (iteration 274): retired: the box is the body's ColHolder SceneBounds (CarBody::attach->box: a / b at holder + 4 / + 0x10), the
+// body the CarBody (position, local, attach; CollideWith 0x41d7d0 is CarBody::CollideWith, the M2_Body declaration was a phantom), the car
+// the Car (body, stageRef.hits / applied / stage; vec1464 the query). Old text:
+#if 0
 // The local box of the body (body+0x234).
 struct M2_Box {
     BYTE unk0[4];
@@ -85,6 +90,7 @@ struct M2_Car {
 #endif
     Stage* stage;                      // 0x14fc
 };
+#endif
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -188,14 +194,16 @@ inline void Scale(Vec3& v, float s)
 // store after the erase through vec1464.limit (926 / 124: it sinks below the box copies, as does the _Last store); one `float t` for all
 // arms (94: y / z load e before the sign word), a pointer-select arm `*p = a + *p` (896 / 482). Sibling: U40A850Prop::Fn 0x40a850 (not exact)
 // has the same box-of-box block in the original (ax sum `fld mn; fadd e` hoisted, ay / az `fld e` before the test, the 0x11 store late).
+// 2026-12-19 (iteration 274): the body is the Car's CarBody and its box the holder's SceneBounds (M2_Car / M2_Body / M2_Box retired; previous
+// lines `M2_Car* v = (M2_Car*)this;`, `M2_Body* body = v->body;`, `const float* matrix = body->mat[0];`, `M2_Box* box = body->box;`,
+// `Vec3 lo(*(Vec3*)box->lo);`, `Vec3 hi(*(Vec3*)box->hi);`, `const float* trans = body->pos;`: commit 893319e).
 void Car::CollectNearbyGeometry()
 {
-    M2_Car* v = (M2_Car*)this;
-    M2_Body* body = v->body;
-    const float* matrix = body->mat[0];
-    M2_Box* box = body->box;
-    Vec3 lo(*(Vec3*)box->lo);
-    Vec3 hi(*(Vec3*)box->hi);
+    CarBody* body = this->body;
+    const float* matrix = body->local.m;
+    ColHolder* box = body->attach;
+    Vec3 lo(box->box.a);
+    Vec3 hi(box->box.b);
     lo.x -= 1.0f;
     lo.y -= 1.5f;
     lo.z -= 1.0f;
@@ -210,7 +218,7 @@ void Car::CollectNearbyGeometry()
     ax.z *= hi.x - lo.x;
     ay.x *= hi.y - lo.y;
     Vec3 mn;
-    const float* trans = body->pos;
+    const float* trans = &body->position.x;
     ay.y *= hi.y - lo.y;
     const float* point = (const float*)&lo;
     float* result = (float*)&mn;
@@ -260,7 +268,10 @@ void Car::CollectNearbyGeometry()
 #if 0 // 2026-12-19 (iteration 273): Car::stageRef.stage. Old line:
     v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
 #endif
+#if 0 // 2026-12-19 (iteration 274): CollectNearPoint takes the SceneSphere (S414Sphere retired). Old line:
     stageRef.stage->CollectNearPoint(q, (S414Sphere*)&sphere);
+#endif
+    stageRef.stage->CollectNearPoint(q, &sphere);
 }
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
@@ -268,24 +279,27 @@ void Car::CollectNearbyGeometry()
 // FUNCTION: RALLYTROPHY 0x458590
 // Box locals are typed `M2_Box*` (the +4 comes from passing `box->lo`), and `a` is declared before `b`.
 // History: analysis/history/unk_4581f0.md
+// 2026-12-19 (iteration 274): the bodies are the Cars' CarBody, the boxes the holders' SceneBounds, the counts Car::stageRef.hits (M2_Car /
+// M2_Body / M2_Box retired; previous lines `M2_Car* v = (M2_Car*)this;`, `M2_Body* a = v->body;`, `M2_Body* b = ((M2_Car*)other)->body;`,
+// `Vec3 d = *(Vec3*)a->pos;`, `d -= *(Vec3*)b->pos;`, `M2_Box* boxA = a->box;`, `M2_Box* boxB = b->box;`,
+// `if (FUN_004ad1d0(boxA->lo, boxB->lo, a->mat[0], b->mat[0], a->pos, b->pos)) {`, `v->hits++;`, `((M2_Car*)other)->hits++;`: commit 893319e).
 int Car::CollideWithCar(Car* other)
 {
-    M2_Car* v = (M2_Car*)this;
-    M2_Body* a = v->body;
-    M2_Body* b = ((M2_Car*)other)->body;
-    Vec3 d = *(Vec3*)a->pos;
-    d -= *(Vec3*)b->pos;
+    CarBody* a = body;
+    CarBody* b = other->body;
+    Vec3 d = a->position;
+    d -= b->position;
     float q = d.z * d.z;
     q = d.y * d.y + q;
     q = d.x * d.x + q;
     if (q <= DAT_004e13a0) {
-        M2_Box* boxA = a->box;
-        M2_Box* boxB = b->box;
-        if (FUN_004ad1d0(boxA->lo, boxB->lo, a->mat[0], b->mat[0], a->pos, b->pos)) {
+        ColHolder* boxA = a->attach;
+        ColHolder* boxB = b->attach;
+        if (FUN_004ad1d0(&boxA->box.a.x, &boxB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
             // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
             if (a->CollideWith(b, 1)) {
-                v->hits++;
-                ((M2_Car*)other)->hits++;
+                stageRef.hits++;
+                other->stageRef.hits++;
             }
         }
     }
@@ -295,16 +309,17 @@ int Car::CollideWithCar(Car* other)
 // Applies the collisions counted since the last call to the body.
 // FUNCTION: RALLYTROPHY 0x458690
 // original: FUN_00458690
+// 2026-12-19 (iteration 274): Car::stageRef (M2_Car retired; previous lines `M2_Car* v = (M2_Car*)this;`, `if (v->hits > 0) {`,
+// `v->applied = 1;`, `body->ResolveContacts(this, v->stage);`, `v->hits = 0;`: commit 893319e).
 void Car::ApplyCarCollisions()
 {
-    M2_Car* v = (M2_Car*)this;
-    if (v->hits > 0) {
-        v->applied = 1;
+    if (stageRef.hits > 0) {
+        stageRef.applied = 1;
         CarBody* body = this->body;
         // 2026-12-19 (iteration 272): ResolveContacts (previous line `body->FUN_0041fc60(this, v->stage);`: commit 3ac94a9).
-        body->ResolveContacts(this, v->stage);
+        body->ResolveContacts(this, stageRef.stage);
         body->Integrate();
-        v->hits = 0;
+        stageRef.hits = 0;
     }
 }
 

@@ -4,6 +4,10 @@
 #include <vector>
 #include "unk_481390.h"
 
+// 2026-12-19 (iteration 274): retired: the shared query U40A850Pool::Shared is the real TriCollector (include/unk_418570.h; 0x40b0f0 is its
+// inline constructor emitted out of line for the dynamic initialiser, the atexit destructor jumps to the shared ~vector 0x401bb0 as
+// QueryPtrVec's did; $E19 / 0x40b0f0 and Step's query stores identical). Old text:
+#if 0
 // ~vector stays a call (0x401bb0).
 struct QueryPtrVec : PlayerVector { ~QueryPtrVec(); };
 struct U40A850Query {
@@ -15,4 +19,5 @@ struct U40A850Query {
     void* sphere;                     // 0x2c
     int mode;                         // 0x30
 };
+#endif
 #endif

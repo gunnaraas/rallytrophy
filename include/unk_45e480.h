@@ -83,7 +83,11 @@ struct CarStageRef {
     CarStageRef() {}
     ~CarStageRef() {}
     float savedPos[3];                 // 0x00: copy of the body position (PhysicsStep restores it after a collision)
+#if 0 // 2026-12-19 (iteration 274): named (Car::CollideWithCar 0x458590 counts a body contact on both cars, StageSign::Step 0x40a850 a sign
+      // hit on the car, Car::ApplyCarCollisions 0x458690 resolves the contacts while it is > 0 and clears it; PhysicsStep / the reset clear it). Old line:
     int unk14f4;                       // 0x0c: Car+0x14f4
+#endif
+    int hits;                          // 0x0c: Car+0x14f4: body contacts (other cars, stage signs) since the last ApplyCarCollisions
     int applied;                       // 0x10: Car+0x14f8, contacts already applied to the body
     Stage* stage;                      // 0x14: Car+0x14fc
 };

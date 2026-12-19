@@ -369,8 +369,12 @@ public:
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
     // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_411170.cpp).
+#if 0 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (S414Sphere retired, include/unk_414330.h). Old lines:
     void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
+#endif
+    void CollectNearPoint(TriCollector* out, SceneSphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
+    void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
 #if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)

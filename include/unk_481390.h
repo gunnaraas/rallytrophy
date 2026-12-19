@@ -723,11 +723,16 @@ public:
 // A sound channel of the game object (0x150 bytes each).
 // 2026-12-15 (iteration 199): 0x70 bytes (Game's four SoundSource members at 0x139224 are 0x70 apart): it is SoundSource
 // (include/sound.h, Play 0x49b730). It stays a view here: embedding SoundSource in GameView flips SaveGame::LoadSlot 0x44d6a0.
+// 2026-12-19 (iteration 274): retired, unused: its only users are the GameView view above and MenuGame's Play in include/unk_450ee0.h,
+// both in `#if 0` blocks (the Game's sounds are SoundSource members; 0x49b730 is SoundSource::Play). fakematch: retired here to settle the
+// symbol-count tie of SnowFall 0x474c50 moved by SceneSphere::Contains / SetTriple (include/scene_object.h; NOTES iteration 274). Old text:
+#if 0
 class GameSound {
 public:
     void FUN_0049b730();
     BYTE unk0[0x70];
 };
+#endif
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
     char name[0x1e];                   // 0x00

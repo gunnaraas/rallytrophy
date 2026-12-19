@@ -1705,11 +1705,16 @@ void RaceMode::DrawLapCounter()
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
 }
 // Views of objects from other modules, spelled out as far as the menus below use them.
+// 2026-12-19 (iteration 274): MouseView retired onto the shared MouseInput (include/unk_481390.h, the same 0x4243c0 / 0x4b6d00 accessors, used by
+// unk_450ee0.cpp / unk_43f9e0.cpp / unk_441370.cpp); GetPosition returns the HudPoint, so the `*(HudPoint*)` casts at the cursor
+// draws are gone. Bytes identical. Old text:
+#if 0
 class MouseView {                      // DAT_0056b0c0 (hook state: 0x57ba00 position)
 public:
     float* GetPosition();              // 0x4243c0
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
+#endif
 // 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
 // struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
 //     int best;                          // +0x00 (the start time is read as the int at +0x04)
@@ -1779,7 +1784,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         unk24c = 0;
         pos.x = DAT_0056aea8 * 512.0f;
         pos.y = DAT_0056aeac * 280.0f;
-        ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
+        // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+        ((MouseInput*)DAT_0056b0c0)->SetPosition(&pos);
     }
     if (DAT_00501464 == 1 || DAT_00501464 == 0) {
         int stage = unk28;
@@ -1851,7 +1857,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 pos.y = DAT_0056aeac * 364.0f;
                 break;
             }
-            ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
+            // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+            ((MouseInput*)DAT_0056b0c0)->SetPosition(&pos);
         }
         if (DAT_0057ba28[VK_RETURN]) {
             enter = 1;
@@ -1978,8 +1985,9 @@ done:
             }
         }
     }
-    float* mouse = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    DrawCursor(*(HudPoint*)mouse);
+    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* mouse` from the MouseView view and `DrawCursor(*(HudPoint*)mouse)`; commit 893319e)
+    HudPoint* mouse = ((MouseInput*)DAT_0056b0c0)->GetPosition();
+    DrawCursor(*mouse);
     return result;
 }
 // The device in DAT_0056b0ac as the menus use it: a character queue (slot 8 reads one
@@ -2100,7 +2108,8 @@ int RaceMode::NameMenu(int reset)
                     mouse.y = ((float)(unk24c - 2) * 38.0f + 221.0f) * DAT_0056aeac;
                     break;
                 }
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         }
         if (DAT_0057ba28[VK_ESCAPE]) {
@@ -2118,7 +2127,8 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 256.0f;
                 }
                 mouse.y = DAT_0056aeac * 166.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
             }
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
@@ -2153,7 +2163,8 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 540.0f;
                 }
                 mouse.y = DAT_0056aeac * 221.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
                 break;
             case 1:
                 result = 1;
@@ -2254,8 +2265,9 @@ int RaceMode::NameMenu(int reset)
             DAT_0057ba24 = 0;
         }
     }
-    float* position = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    DrawCursor(*(HudPoint*)position);
+    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* position` from the MouseView view and `DrawCursor(*(HudPoint*)position)`; commit 893319e)
+    HudPoint* position = ((MouseInput*)DAT_0056b0c0)->GetPosition();
+    DrawCursor(*position);
     // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
     // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
     (void)M_TEXT.size();
@@ -3583,6 +3595,7 @@ typedef void Generated_48b050();
 // 2026-12-13 (iteration 128, rung 3b, ~65 compiles, NOT applied): from the iteration-127 steered lead (1418 bytes, 706 differing, 10 insdiff --norm lines). New finding on hunk (4): the original's dead `award` slot holds only the title fild temp, the header `sx * 184` CSE temp, the `points` _itoa buffer (lea [award]: a 12-byte buffer at the 4-byte arg slot) and the tail title temp; no named local. Ours lets `iw` take the slot and sy share it. `_itoa(..., (char*)&award, 10)` (pun, frame 0x58, sx/sy at the original 0x14/0x10, 1400 bytes, 688 differing, 10 lines; temps then stay out of the slot) is the only form that moved it; points as char[4]/char[8]/int/function-scope/other declaration spots, sx/sy/iw/ih declared at top, iw/ih in a block, one reused int, no iw/ih (1421 bytes, same 10 lines), award reused as done (sy/sx order right, done takes the slot) or result: no fix. (1) color store first: direct scaleX/scaleY stores, color before Draw, row after color, scale-first order unchanged or worse. (2) title.y: a `half` float split, `title.x -=`, double half, title.y after title.x unchanged or worse. (3) not re-tried beyond the notes.
 // 2026-12-14 (iteration 144, rung 3b, ~42 compiles): natural-only rework, 1427/829/274 insdiff lines -> 1422/772/175: ternary `scored = count < 6 ? count : 6`, row loop reads `(*pp)->` (no p local; cursor in edi), `int done = 0;` declared between sx and sy (done spilled like the original), `int row = 0` inside the if block as before. Steered p-local in the rank loop (1422/795/266) and `+=`/commuted award add (worse, 288) not kept. No effect: count/room/yHead/local/row placement, `++row` in _itoa, iw/ih dropped (181 lines, 1416). Still open: `this` is promoted to ebp (original spills it, count ebx, min ebp, award scratch edx/edi/ecx), header Prints 2/3 flags (xor ebp,ebp zero), color store order, tail device load order.
 // Merge review 2026-12-14 (iteration 144): the agent's file also had a one-use `Player* p = DAT_00565494[k];` in the rank loop (not in its report); removed: 1422/1422 bytes, 772 differing, 185 insdiff --norm lines (175 with it).
+// 2026-12-19 (iteration 274, ~12 compiles): KEPT the original's buffer sizes: `char points[4]` (was 12) and `char rank[32]` (was 28, the size of the exact siblings DrawStageResults 0x48a070 / DrawTotalResults 0x48a920): frame `sub esp,0x58` like the original (was 0x5c), 772 -> 766 differing at 1422 bytes, raw insdiff 375 -> 323 -/+ lines (--norm 185, unchanged); ehcheck: Color's state-0 offset -0x60 -> -0x5c (original -0x58). Frame map now (ebp-relative): original sy -100, sx -96, y -92, color -88, xCar -84, xPoints -80, this/local -76, iw-ih temp/yHead/xName -72, done -68, xRank -64, room -60, sxs -56, sy*6 -52, sy*28 -48, rank -44; points and the title / sx*184 / tail temps in the dead `award` slot. Ours: sy and iw in the award slot, everything below shifted one slot, points at -68. Left: why VC6 gives the dead argument slot to sy (ours) and not to points (original): points declared at function top, iw/ih dropped (sibling `float sx = GetWidth() * k` form: the two fild temps share one slot as in the original, but both temps and sy go to the award slot, 1425 / 849), done before sx (identical), `int row = 0` at function scope after sy (ebp = row/zero as the original, `this` then in ebx, 1420 / 838, header Prints 2 / 3 still `push 0`): not kept.
 int RaceMode::PointsScreen(int award)
 {
     WrappedGlyphFont* text = DAT_0056b0c8->text;
@@ -3630,8 +3643,14 @@ int RaceMode::PointsScreen(int award)
         int row = 0;
         Player** pp = DAT_00565494;
         do {
+#if 0 // 2026-12-19 (iteration 274): the buffer sizes of the original frame (0x58): points is 4 bytes (the original keeps it in the dead `award`
+      // argument slot, which has 4 bytes; a points total of up to 999 fits), rank is 32 bytes as in DrawStageResults / DrawTotalResults
+      // (exact). Old lines:
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
+#endif
+            char points[4];
+            char rank[32];
             color.value = *pp == local ? DAT_00508bf0 : 0xffffffff;
             text->color.value = color.value;
             _itoa((*pp)->unk1a54, points, 10);

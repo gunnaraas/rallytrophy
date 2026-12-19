@@ -182,7 +182,9 @@ void SceneSphere::SetPair(const ScenePoint* a, const ScenePoint* b)
     radius = length * kSphereHalf;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b4cd0
+// 2026-12-19 (iteration 274): TriangleCircumcircle::Calculate is SceneSphere::SetTriple (include/scene_object.h; the Welzl helper
+// SphereBoundary3 above calls it on its sphere). Old text:
+#if 0
 // Circumcenter and radius of a triangle; unchanged when degenerate.
 // The z term is accumulated into a double temp in the original's fld order (p1, p2, p0); a single expression made VC6 emit p2 first.
 void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const float* p2)
@@ -213,6 +215,40 @@ void TriangleCircumcircle::Calculate(const float* p0, const float* p1, const flo
         z += p0[2] * w0;
         center_radius[2] = (float)z;
         center_radius[3] = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    }
+}
+#endif
+// FUNCTION: RALLYTROPHY 0x4b4cd0
+// Circumcenter and radius of a triangle; unchanged when degenerate.
+// The z term is accumulated into a double temp in the original's fld order (p1, p2, p0); a single expression made VC6 emit p2 first.
+void SceneSphere::SetTriple(const ScenePoint* p0, const ScenePoint* p1, const ScenePoint* p2)
+{
+    double a[3], b[3], d[3];
+    a[0] = p0->x - p2->x;
+    a[1] = p0->y - p2->y;
+    a[2] = p0->z - p2->z;
+    b[0] = p1->x - p2->x;
+    b[1] = p1->y - p2->y;
+    b[2] = p1->z - p2->z;
+    double aa = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+    double ab = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+    double bb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+    double determinant = bb * aa - ab * ab;
+    if (fabs(determinant) > 0.000001) {
+        double half_inverse = 0.5 / determinant;
+        double w0 = (aa - ab) * half_inverse * bb;
+        double w1 = (bb - ab) * half_inverse * aa;
+        double w2 = (1.0 - w0) - w1;
+        d[0] = w0 * a[0] + w1 * b[0];
+        d[1] = w0 * a[1] + w1 * b[1];
+        d[2] = w0 * a[2] + w1 * b[2];
+        center.x = (float)(p0->x * w0 + p1->x * w1 + p2->x * w2);
+        center.y = (float)(p1->y * w1 + (p0->y * w0 + p2->y * w2));
+        double z = p1->z * w1;
+        z += p2->z * w2;
+        z += p0->z * w0;
+        center.z = (float)z;
+        radius = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }
 

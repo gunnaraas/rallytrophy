@@ -4,10 +4,14 @@ struct S414Vec3 {
     float x, y, z;
     void Sub(float* out, const float* other) const; // 0x414330 = ScenePoint::operator- (alias in unk_414330.cpp)
 };
+// 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (include/scene_object.h; Contains 0x414370 is SceneSphere::Contains(const
+// float*, float)): the callers of Stage::CollectNearPoint / CollectInSphere passed their SceneSphere through `(S414Sphere*)` casts. Old text:
+#if 0
 struct S414Sphere {
     float x, y, z, r;
     int Contains(const float* p, float extra) const; // 0x414370
 };
+#endif
 struct S414Node {
     S414Node* next;
     S414Node* prev;

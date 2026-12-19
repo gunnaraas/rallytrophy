@@ -767,7 +767,10 @@ void ViewManager::UpdatePose(float dt)
 #if 0 // 2026-12-15 (iteration 236): V (the G2_View cast of this) retired, the members are ViewManager's
             V->stage->CollectInSphere(trace, (S414Sphere*)&sph);   // 2026-12-15 (iteration 234): G2_Sphere (SceneSphere with the local's EH state) is the query sphere S414Sphere
 #endif
+#if 0 // 2026-12-19 (iteration 274): CollectInSphere takes the SceneSphere, G2_Sphere's base (S414Sphere retired). Old line:
             stage->CollectInSphere(trace, (S414Sphere*)&sph);
+#endif
+            stage->CollectInSphere(trace, &sph);
             float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
             if (t < 0.999f) {
                 Vec3 hit(p0);

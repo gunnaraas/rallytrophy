@@ -2,11 +2,16 @@
 #define UNK_40A7B0_H
 // Types for 0x40a7b0-0x40b4e0 helpers (layouts inferred from pseudocode).
 #include "scene_object.h"
+// 2026-12-19 (iteration 274): retired, unused: U40Mat4 / U40Vec3 appear only in the `#if 0` blocks below (the owner's pos / mat are
+// ScenePoint / SceneTransform since iteration 219). fakematch: retired here to settle the symbol-count tie of LoadConfig 0x411600 moved by
+// this round's header steps (S414Sphere retired, SceneSphere::Contains; NOTES iteration 274). Old text:
+#if 0
 struct U40Mat4 { float m[16]; };
 struct U40Vec3 {
     float x, y, z;
     U40Vec3& operator=(const U40Vec3& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
+#endif
 // 2026-12-15 (iteration 240): U40A7B0Target is the CarBody (include/unk_41b9e0.h): pos / mat are SceneNode::position / local and Refresh
 // 0x41be00 is CarBody::Reset; the Stage constructor news the CarBody of each sign and checkpoint into U40A7B0Owner::m_target. Old text:
 #if 0

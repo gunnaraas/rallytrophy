@@ -949,7 +949,8 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         memset(g_shadowRemap, 0xff, nv * 2);
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
-        float* cp = &table->records[i]->circle.center_radius[2];
+        // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
+        float* cp = &table->records[i]->circle.center.z;
         TriangleRecord* faces = table->records[i];
         for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
             TriangleRecord* f = &faces[j];

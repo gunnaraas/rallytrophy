@@ -56,14 +56,16 @@ int Holder6b0::Func414360()
 }
 
 // FUNCTION: RALLYTROPHY 0x414370
-int S414Sphere::Contains(const float* p, float extra) const
+// 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (previous lines `int S414Sphere::Contains(const float* p, float extra) const`,
+// `float rr = extra + r;`, `*(int*)&c.y = *(int*)&y;`, `float dx = x - p[0];`, `*(int*)&c.z = *(int*)&z;`: commit 893319e).
+int SceneSphere::Contains(const float* p, float extra) const
 {
-    float rr = extra + r;
+    float rr = extra + radius;
     struct V { int x; float y, z; } c;
-    *(int*)&c.y = *(int*)&y;
+    *(int*)&c.y = *(int*)&center.y;
     float rr2 = rr * rr;
-    float dx = x - p[0];
-    *(int*)&c.z = *(int*)&z;
+    float dx = center.x - p[0];
+    *(int*)&c.z = *(int*)&center.z;
     float dy = c.y - p[1];
     float dz = c.z - p[2];
     float d2 = dx * dx + dy * dy + dz * dz;

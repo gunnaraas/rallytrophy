@@ -85,12 +85,18 @@ struct ColPtr : ColPtrBase {
     ~ColPtr();                   // 0x41b990
 };
 #endif
+// 2026-12-19 (iteration 274): ColBox is the SceneBounds (include/scene_object.h): the ColHolder constructors copy the collision mesh's
+// bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it, the inline constructor clears its flags byte and the empty
+// destructor is the state-0 unwind at this+4; StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners
+// a / b (holder + 4 / + 0x10) as the body's local box (the U40A850Box / M2_Box views). Old text:
+#if 0
 struct ColBox {
     int f[11];
     char flag;
     ColBox() : flag(0) {}
     ~ColBox() {}
 };
+#endif
 // ColPtr is gone as a base: the original's ctors and the destructor 0x41b990 are one class (state 0 = the member at +4), named ColHolder.
 #if 0
 struct ColPtr {
@@ -102,7 +108,10 @@ struct ColHolder : ColPtr {      // 0x34 bytes
 #endif
 struct ColHolder {      // 0x34 bytes
     ColModel* p;
+#if 0 // 2026-12-19 (iteration 274): the SceneBounds (see above). Old line:
     ColBox box;                  // 0x04
+#endif
+    SceneBounds box;             // 0x04: the collision mesh's bounds (a / b = local box corners)
     ~ColHolder();                // 0x41b990
 #if 0 // 2026-12-15 (iteration 218): ColOwner is ModelObject
     ColHolder(ColOwner* o, int);                          // 0x41b7f0

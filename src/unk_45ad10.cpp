@@ -1692,7 +1692,8 @@ void Car::PhysicsStep(float dt)
         this->wheel[i].IntegrateSpin(dt);
     }
     this->drivetrain.Update(this->tractionMask, dt);
-    this->stageRef.unk14f4 = 0;
+    // 2026-12-19 (iteration 274): stageRef.hits (previous line `this->stageRef.unk14f4 = 0;`: commit 893319e).
+    this->stageRef.hits = 0;
 }
 
 
@@ -2058,7 +2059,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
         ring16[i] = 0;
     W7_Zero(ctrl0);
     airborne = 0;
-    stageRef.unk14f4 = 0;
+    // 2026-12-19 (iteration 274): stageRef.hits (previous line `stageRef.unk14f4 = 0;`: commit 893319e).
+    stageRef.hits = 0;
     skipInput = 0;
     throttle = 0;
     brake = 0;

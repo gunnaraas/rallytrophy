@@ -134,9 +134,11 @@ void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* contex
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // History: analysis/history/unk_411170.md
-void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)
+// 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)`,
+// `S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;`: commit 893319e).
+void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 {
-    S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;
+    S6Inner* in = (S6Inner*)&Cell(&pos->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         if (pos->Contains(&it->x, it->r))
@@ -148,20 +150,22 @@ struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
-void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)
+// 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)`,
+// `S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;`, `d.x = sph->x;`, `d.z = sph->z;`, `d.y = sph->y;`, `float r = sph->r;`: commit 893319e).
+void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
-    S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;
+    S6Inner* in = (S6Inner*)&Cell(&sph->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         S6Delta d;
-        d.x = sph->x;
-        d.z = sph->z;
-        d.y = sph->y;
+        d.x = sph->center.x;
+        d.z = sph->center.z;
+        d.y = sph->center.y;
         d.x -= it->x;
         d.y -= it->y;
         d.z -= it->z;
         float dist2 = d.z * d.z + d.x * d.x;
-        float r = sph->r;
+        float r = sph->radius;
         r += it->r;
         if (dist2 <= r * r)
             out->Gather(it->mesh);

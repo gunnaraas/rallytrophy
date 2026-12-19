@@ -22,7 +22,9 @@
 #include "unk_4303e0.h"
 #include "scene_object.h"
 #include "hud_layout.h"
+#if 0 // 2026-12-19 (iteration 274): U40A850Query retired (the shared query is the TriCollector). Old line:
 #include "unk_40a850_query.h"
+#endif
 #include "unk_40b560.h"
 
 extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
@@ -46,11 +48,15 @@ ScenePoint ScenePoint::operator*(float scale) const
     return ScenePoint(scale * x, scale * y, scale * z);
 }
 
-// FUNCTION: RALLYTROPHY 0x40b0f0
+// 2026-12-19 (iteration 274): 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared
+// query U40A850Pool::Shared (a TriCollector now); its marker moved to src/unk_40a640.cpp, where $E19 references it (the marker line
+// for 0x40b0f0 stood above this definition: match.py reads marker lines inside `#if 0` too). Old text:
+#if 0
 U40A850Query::U40A850Query()
 {
     mode = 0x11;
 }
+#endif
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in unk_4303e0.h).
