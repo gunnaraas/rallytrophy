@@ -138,8 +138,12 @@ extern float DAT_004e134c, DAT_004e138c, DAT_004e1408, DAT_004e1348;
 extern "C" char __cdecl fun_004b3ee0(float* pt, float* n, float* a, float* b, float* c); // point in triangle
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* t, float* hit); // sphere vs edge
 
+// 2026-12-19 (iteration 272): Cast's dead sweep sphere is the real SceneSphere (centre + radius, scene_object.h) and its state-7
+// placeholder a ScenePoint as in Closest; the two file-local stand-ins are unused. Old lines:
+#if 0
 struct SphY { Vec3 c; float d; ~SphY() {} };
 struct EmptyD { ~EmptyD() {} };
+#endif
 struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~SphX() {} };
 // NONMATCHING: RALLYTROPHY 0x418b90
 // reason: register rotation in loop 1 (this/begin/first in esi/edi/ebp) and the prologue schedule; EH map, frame and control flow match
@@ -162,8 +166,142 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // 2026-12-15 (iteration 225, 69 compiles): not count-sensitive: k = 0..63 unused typedefs at the TU top (64 compiles) and k = 1,9,17,33,50 right before the function all give 1626 differing; the 466 -> 1626 jump of iteration 224 is structural: it is the old 'sm/sph.c as ScenePoint' result (2050 bytes, 1626), now that Vec3 = ScenePoint the Vec3/ScenePoint split the 466 basin used is gone. insdiff --norm (435 lines): this/first rotation is edi/ebx/esi instead of esi/ebx/ebp, first=0 init and the sm sum schedule (orig keeps edx/eax copies in a different order, ours loads ebx fields first) differ from the prologue on.
 // 2026-12-15 (iteration 226, ~22 compiles incl. Sky's TU): call sequence equals the original (0x40b0c0 x3, 0x419f00, SweepSphereEdge x3). Removing Vec3's user-written operator= (header probe, restored) gives back exactly 466 (2054 bytes). It is a class-level effect: with every Vec3 assignment in this file spelled member-wise (`sph.c.x = sm.x; ...`, TriCollector's P.c / lo / hi / res from pos[] / cp fields; a private-operator= probe shows no other use in the TU) the user-operator= class still gives 1626, and the member-wise sph.c copy is byte-identical to `sph.c = sm`. Locally the original copies sph.c like the user operator= (fst / fstp floats; the implicit one copies through eax), so 466 was the better basin, not the local form. Not kept (no gain). Needs a header decision (NOTES iteration 226).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites: no change.
+// 2026-12-19 (iteration 272, ~75 compiles): 1626 -> 1009 differing (2050 -> 2058 bytes, original 2054), raw insdiff 351 -> 108 -/+ lines;
+// EH data now identical (ehcheck: same structure, no hints) and the loop-1 / loop-2 registers are the original's (this esi, begin edi,
+// org ebx, first ebp, t edx; loop 2 pa edi / pb esi / pc ebp). Levers, all plain source: `TVert* a, b, c` loaded in a, b, c order (the
+// c, a, b order put first in esi: the whole this/begin/first rotation came from it); the loop-1 cursor as Closest 0x4193a0 writes it
+// (`unsigned i = 0; Tri** it = hits.begin(); for (; ...; i++, it++)`: t in edx); sm copy-constructed from org then `sm.x += e.x; ...`
+// (y / z become the original's int copies; the inline `sm += e` loads e.y / e.z first); mn / mx as Closest's `lo = *(ScenePoint*)pos`
+// (identical); `ScenePoint e; e = org; e += dir;` (declare-then-assign: the pushes and e / dv copies in the original order); the unreferenced
+// state-7 local is `ScenePoint p` as in Closest (frame slot ebp-0xc like the original; EmptyD z7 gave -0x38); the dead sphere is
+// SceneSphere (identical bytes and EH); `ScenePoint& n = first->n` without the identity cast (identical). Left: the state-0 store /
+// `xor ebp,ebp` sits after the dv copies (original: first thing after the pushes), `n.x * org[0]` loads org first, and the tail: edge is
+// enregistered in edi from its init (`or edi,-1`, original immediate store) so outPt gets ebp (+1 byte per use) and the zero / copy
+// registers follow; vz / inv slots swapped. Tried (no gain): first / last before e or d2 (L5/L6 2007-2025 B), first/last after the cursor
+// (2032), separate loop-2 iterator (2025-2029), it / i declaration orders and for-scoped forms, hits[i] without it, names of sm / the state-7
+// local (bytes unchanged; the slot follows the name), sm declare-then-assign, `sm += e` (e first), first->n without n (2025 / 1681),
+// edge / bestT / bestTri orders, `*(ScenePoint*)outPt = hitPtV`, `*(ScenePoint*)outN = bestTri->n`, inv * v and x-first sqrt sums (identical).
+// Intermediate (kept here as a record): with the c, a, b order, sm / mn / mx forms and `it` between mn / mx and the compares: 2054 B, 421 differing, 299 lines.
 float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
+    float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    if (d2 == DAT_004e134c)
+        return Closest(r, org, outPt, outN);
+    ScenePoint e;
+    e = *(ScenePoint*)org;
+    e += *(ScenePoint*)dir;
+    ScenePoint dv = *(ScenePoint*)dir;
+    SceneSphere sph;
+    ScenePoint sm = *(ScenePoint*)org; sm.x += e.x; sm.y += e.y; sm.z += e.z;
+    sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;
+    sph.center = sm; sph.radius = (float)sqrt(d2) * 0.5f + r;
+    Tri* first = 0;
+    Tri* last = 0;
+    ScenePoint mn, mx;
+    mn = *(ScenePoint*)org;
+    mx = *(ScenePoint*)org;
+    if (e.x < mn.x) mn.x = e.x; else if (e.x > mx.x) mx.x = e.x;
+    if (e.y < mn.y) mn.y = e.y; else if (e.y > mx.y) mx.y = e.y;
+    if (e.z < mn.z) mn.z = e.z; else if (e.z > mx.z) mx.z = e.z;
+    mn.x -= r; mn.y -= r; mn.z -= r;
+    mx.x += r; mx.y += r; mx.z += r;
+    unsigned i = 0;
+    Tri** it = hits.begin();
+    for (; i < hits.size(); i++, it++) {
+        Tri* t = *it;
+        if (dv.x * t->n.x + dv.y * t->n.y + dv.z * t->n.z >= DAT_004e1408)
+            continue;
+        unsigned s = t->sel;
+        if (t->v[(s >> 6) & 3]->y < mn.y || t->v[(s >> 4) & 3]->y > mx.y)
+            continue;
+        if (t->v[(s >> 2) & 3]->x < mn.x || t->v[s & 3]->x > mx.x)
+            continue;
+        if (t->v[(s >> 10) & 3]->z < mn.z || t->v[(s >> 8) & 3]->z > mx.z)
+            continue;
+        *t->e[0] = 0;
+        *t->e[1] = 0;
+        *t->e[2] = 0;
+        t->next = 0;
+        if (first == 0)
+            first = t;
+        else
+            last->next = t;
+        last = t;
+    }
+    head = first;
+
+    float bestT = 1.0f;
+    int edge = -1;
+    Tri* bestTri = 0;
+    ScenePoint hitPtV;
+    ScenePoint p; // unreferenced (EH state 7, ebp-0xc in the original), declared as Closest 0x4193a0 declares its state-4 local
+    for (; first != 0; first = first->next) {
+        ScenePoint& n = first->n;
+        float den = n.z * dir[2];
+        den = n.y * dir[1] + den;
+        den = n.x * dir[0] + den;
+        float num = n.y * org[1];
+        num = n.z * org[2] + num;
+        num = n.x * org[0] + num;
+        num = first->d - num;
+        float tt = (num + r) / den;
+        if (tt < DAT_004e134c || tt >= bestT)
+            continue;
+        TVert* a = first->v[0];
+        TVert* b = first->v[1];
+        TVert* c = first->v[2];
+        float* pa = &a->x;
+        float* pb = &b->x;
+        float* pc = &c->x;
+        Vec3 e1(*(Vec3*)pb);
+        e1 -= *(Vec3*)pa;
+        Vec3 e2(*(Vec3*)pc);
+        e2 -= *(Vec3*)pa;
+        Vec3 e3(*(Vec3*)pc);
+        e3 -= *(Vec3*)pb;
+        ScenePoint q(*(ScenePoint*)org);
+        q += *(ScenePoint*)dir * tt;
+        q -= n * r;
+        if (fun_004b3ee0(&q.x, &n.x, pa, pb, pc)) {
+            bestT = tt;
+            bestTri = first;
+            edge = 0;
+            hitPtV.x = q.x; hitPtV.y = q.y; hitPtV.z = q.z;
+        } else {
+            if (*first->e[0] == 0) {
+                *first->e[0] = 1;
+                if (SweepSphereEdge(org, dir, r, pa, pb, &bestT, &hitPtV.x)) { bestTri = first; edge = 1; }
+            }
+            if (*first->e[1] == 0) {
+                *first->e[1] = 1;
+                if (SweepSphereEdge(org, dir, r, pb, pc, &bestT, &hitPtV.x)) { bestTri = first; edge = 2; }
+            }
+            if (*first->e[2] == 0) {
+                *first->e[2] = 1;
+                if (SweepSphereEdge(org, dir, r, pc, pa, &bestT, &hitPtV.x)) { bestTri = first; edge = 3; }
+            }
+        }
+    }
+
+    if (outPt != 0) {
+        outPt[0] = hitPtV.x; outPt[1] = hitPtV.y; outPt[2] = hitPtV.z;
+        if (outN != 0) {
+            if (edge == -1) {
+                outN[0] = 0.0f; outN[1] = 0.0f; outN[2] = 0.0f;
+            } else if (edge == 0) {
+                outN[0] = bestTri->n.x; outN[1] = bestTri->n.y; outN[2] = bestTri->n.z;
+            } else {
+                ScenePoint e = *(ScenePoint*)org + *(ScenePoint*)dir * bestT;
+                float vx = e.x - outPt[0], vy = e.y - outPt[1], vz = e.z - outPt[2];
+                float inv = DAT_004e1348 / (float)sqrt(vz * vz + vy * vy + vx * vx);
+                outN[0] = vx * inv; outN[1] = vy * inv; outN[2] = vz * inv;
+            }
+        }
+    }
+    return bestT;
+}
+#if 0 // 2026-12-19 (iteration 272): TriCollector::Cast body as of commit 3ac94a9 (replaced lines: e / sm / mn / mx / sph,
+      // the loop-1 cursor p, the EmptyD placeholder, the n cast and the c / a / b order). Old body:
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if (d2 == DAT_004e134c)
         return Closest(r, org, outPt, outN);
@@ -275,7 +413,7 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         }
     }
     return bestT;
-}
+#endif
 
 // Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
 struct Sph419 { ScenePoint c; float d; Sph419() {} ~Sph419() {} };

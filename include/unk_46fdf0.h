@@ -349,7 +349,12 @@ public:
     virtual ~ParallelShadow();         // 0x470560 (scalar deleting dtor 0x470540)
     void Create(ShadowEngine* engine, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4708e0 (slot 5)
+    // 2026-12-19 (iteration 272): the fourth parameter is the lead caster (Car::DrawCar passes the car body or its caster copy; Prepare
+    // hands it on to RenderToTexture / RasteriseSoftware as their lead), not a camera. Old line:
+#if 0
     void Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2); // 0x470940
+#endif
+    void Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2); // 0x470940
     // 2026-12-15 (iteration 226): the casters are ModelObjects (the partial ShadowCaster class is gone); old lines:
 #if 0
     void RasteriseSoftware(ShadowCaster* lead);   // 0x471650: software back end

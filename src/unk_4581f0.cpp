@@ -56,7 +56,10 @@ struct M2_Body {
     float mat[3][4];                   // 0x20 (rows 0x10 apart)
     BYTE unk50[0x234 - 0x50];
     M2_Box* box;                       // 0x234
+#if 0 // 2026-12-19 (iteration 272): CarBody::CollideWith (named at its definition). Old line:
     int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
+#endif
+    int CollideWith(M2_Body* other, int flag);      // 0x41d7d0: body collision (CarBody::CollideWith)
 #if 0 // 2026-12-15 (iteration 229): ApplyCarCollisions calls the real CarBody::FUN_0041fc60 / Integrate (0x41c010)
     void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
     void FUN_0041c010();                            // 0x41c010
@@ -262,7 +265,8 @@ int Car::CollideWithCar(Car* other)
         M2_Box* boxA = a->box;
         M2_Box* boxB = b->box;
         if (FUN_004ad1d0(boxA->lo, boxB->lo, a->mat[0], b->mat[0], a->pos, b->pos)) {
-            if (a->FUN_0041d7d0(b, 1)) {
+            // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
+            if (a->CollideWith(b, 1)) {
                 v->hits++;
                 ((M2_Car*)other)->hits++;
             }
@@ -280,7 +284,8 @@ void Car::ApplyCarCollisions()
     if (v->hits > 0) {
         v->applied = 1;
         CarBody* body = this->body;
-        body->FUN_0041fc60(this, v->stage);
+        // 2026-12-19 (iteration 272): ResolveContacts (previous line `body->FUN_0041fc60(this, v->stage);`: commit 3ac94a9).
+        body->ResolveContacts(this, v->stage);
         body->Integrate();
         v->hits = 0;
     }

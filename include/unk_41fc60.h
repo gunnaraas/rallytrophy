@@ -19,6 +19,9 @@ struct ImpStage {                     // object passed as param_1 (stage+0x1080 
     int surfaceActive[40];            // 0x4cc: per-surface flag
     char unk56c[0x1080 - 0x56c];
     float speedThreshold;             // 0x1080
+#if 0 // 2026-12-19 (iteration 272): unused: CarBody::ResolveContacts 0x41fc60 calls the real Car::AddContact 0x459890 (its first argument is
+      // the Car: speedThreshold 0x1080 is Car::damageSpeedMin); the surface tables above are the Stage's (RespBody::Respond). Old line:
     void AddContact(float* p, float* n, float strength);  // 0x459890
+#endif
 };
 #endif

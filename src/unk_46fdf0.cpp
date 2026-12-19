@@ -467,6 +467,9 @@ inline float Dot(const Vec3& a, const Vec3& b)
 }
 
 struct Quad4 { float a, b, c, d; };
+// 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
+static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
+
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
 // The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
@@ -493,7 +496,11 @@ struct Quad4 { float a, b, c, d; };
 // 2026-12-17 (iteration 256, math-level sweep): fabsf at the four fabs sites 404 -> 719 (size 3328), fabsf at the (float)fabs pair 756, at the compare pair 759; not kept.
 // 2026-12-18 (iteration 271): the leading empty `__asm { }` statement (byte-identical without it, see the 2026-12-05 line) is gone; previous text: da8e196.
 // 2026-12-18 (iteration 271, ~12 compiles, 404 unchanged, raw insdiff 76): (1) the fourth parameter is the lead caster, not a camera: Car::UpdateShadowTarget passes `target` = v->body / v->caster (src/unk_469630.cpp), and it is handed on to RenderToTexture / RasteriseSoftware as their ModelObject* lead. Prototype (header include/unk_46fdf0.h edited in a scratch run, then restored: not this agent's file): `ModelObject* lead` with a file-local `WorldRow(node, row)` accessor (the shape of Camera::Right / Up / Forward) for the three world rows, `lead->world` for the 0x5095c0 copy, X87Xform and Multiply, and RenderToTexture(lead) / RasteriseSoftware(lead) without the `(ModelObject*)camera` cast: byte-identical (404, raw 76); lead for the header owner. (2) push edi / pop esi: the register usage is identical to the original's (same esi / edi lines), only the save nesting differs (original edi outer, pushed before the ready `je`, esi inner, popped after the roots loop; ours esi outer, both after the `je`), and that one-byte shift is most of the 404. Not moved by `if (!ready) return;` (identical) or whole-Vec3 `c = camera->position;` in the six arms (406, raw 80, push placement unchanged), nor by one function-scope `int i` shared by the casters, corners and roots loops (the BuildColourLuts shape; `int i;` or `int i = 0;` with the casters loop continuing from it: identical, VC6 splits the webs).
-void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2)
+// 2026-12-19 (iteration 272): the fourth parameter is the lead caster `ModelObject* lead` (was `Camera* camera`): Car::DrawCar passes the car body
+// or its caster copy and the body hands it on to RenderToTexture / RasteriseSoftware (no `(ModelObject*)camera` cast left). Its rows are read
+// through WorldRow (the shape of Camera::Right / Up / Forward), its world matrix as lead->world; the retyped signature and body (every
+// `camera->` line) are in the previous text: 3ac94a9.
+void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
     if (ready) {
@@ -504,7 +511,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowTriangleCount = 0;
         Vec3 c;
         Vec3& dir = LightRow(2);
-        Vec3* fwd = &camera->Forward();
+        Vec3* fwd = &WorldRow(lead, 2);
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = fwd->z * dir.z;
         dt = fwd->y * dir.y + dt;
@@ -513,20 +520,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509500.x = fwd->x;
             DAT_00509500.y = fwd->y;
             DAT_00509500.z = fwd->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boundsA.b.z + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)fwd * (lead->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)fwd * (camera->boundsA.a.z - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
         }
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 
-        Vec3* up = &camera->Up();
+        Vec3* up = &WorldRow(lead, 1);
         float ut = up->z * dir.z;
         ut = up->y * dir.y + ut;
         ut = up->x * dir.x + ut;
@@ -534,23 +541,23 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509510.x = up->x;
             DAT_00509510.y = up->y;
             DAT_00509510.z = up->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boundsA.b.y + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)up * (lead->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)up * (camera->boundsA.a.y - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
         }
         float s1 = c.z * DAT_00509510.z;
         s1 += c.y * DAT_00509510.y;
         s1 += c.x * DAT_00509510.x;
         DAT_0050951c = s1;
 
-        Vec3* right = &camera->Right();
+        Vec3* right = &WorldRow(lead, 0);
         float dz = dir.z; float rt = dz * right->z;
         rt = right->y * dir.y + rt;
         rt = right->x * dir.x + rt;
@@ -558,20 +565,20 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509520.x = right->x;
             DAT_00509520.y = right->y;
             DAT_00509520.z = right->z;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boundsA.b.x + 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)right * (lead->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
-            c.x = camera->position.x;
-            c.y = camera->position.y;
-            c.z = camera->position.z;
-            c += *(ScenePoint*)right * (camera->boundsA.a.x - 0.01f);
+            c.x = lead->position.x;
+            c.y = lead->position.y;
+            c.z = lead->position.z;
+            c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
-        Vec3 lo = camera->boundsA.a;
-        Vec3 hi = camera->boundsA.b;
+        Vec3 lo = lead->boundsA.a;
+        Vec3 hi = lead->boundsA.b;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
@@ -589,8 +596,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.x *= 0.5f;
         half.y *= 0.5f;
         half.z *= 0.5f;
-        X87Xform(&g_shadowSphere.centre.x, &half.x, (const float*)&camera->Right());
-        DAT_005095c0 = *(SceneTransform*)&camera->Right();
+        X87Xform(&g_shadowSphere.centre.x, &half.x, lead->world.m);
+        DAT_005095c0 = lead->world;
         DAT_00509680.m[0] = lightMatrix.m[0];
         DAT_00509680.m[1] = lightMatrix.m[1];
         DAT_00509680.m[2] = lightMatrix.m[2];
@@ -612,7 +619,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-        DAT_00509600.Multiply((const SceneTransform*)&camera->Right(), &DAT_00509640);
+        DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -632,7 +639,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         DAT_005096e0 = maxX * 1.01f;
-        g_shadowSphere.radius = camera->boundsA.d;
+        g_shadowSphere.radius = lead->boundsA.d;
         DAT_00509570.x = lightMatrix.m[0];
         DAT_00509570.y = lightMatrix.m[1];
         DAT_00509570.z = lightMatrix.m[2];
@@ -739,9 +746,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             spriteB.unk24 = 1;
             spriteB.unk60[3] *= 0.9f;
             if (DAT_005012e4)
-                RenderToTexture((ModelObject*)camera);
+                RenderToTexture(lead);
             else
-                RasteriseSoftware((ModelObject*)camera);
+                RasteriseSoftware(lead);
         }
     }
 }

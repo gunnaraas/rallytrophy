@@ -100,6 +100,49 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 struct StVec3 { float x, y, z; ~StVec3() {} };
 struct StVec2 { StVec2() {} ~StVec2() {} float x, y; };
+// 2026-12-19 (iteration 272): the vector class of the roaming animal (Stage::UpdateAnimal 0x417540; was file-local in src/unk_416f30.cpp):
+// in-place operators and the length in the original's z / y / x reload order; ScenePoint operands for the animal's centre (vec1378) and
+// the path records' points. AnimVec adds the empty destructor (the update's locals: cleanup states; Stage::animalSide / animalDir).
+struct AVec {
+    float x, y, z;
+    void operator-=(const AVec& v)
+    {
+        x -= v.x;
+        y -= v.y;
+        z -= v.z;
+    }
+    void operator-=(const ScenePoint& v)
+    {
+        x -= v.x;
+        y -= v.y;
+        z -= v.z;
+    }
+    void operator+=(const AVec& v)
+    {
+        x += v.x;
+        y += v.y;
+        z += v.z;
+    }
+    void operator*=(float k)
+    {
+        x = k * x;
+        y = k * y;
+        z = k * z;
+    }
+    float Length() const
+    {
+        float c = z, b = y, a = x;
+        return (float)sqrt(a * a + b * b + c * c);
+    }
+};
+struct AnimVec : AVec {
+    AnimVec() {}
+    AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+    AnimVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
+    ~AnimVec() {}
+    AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; }
+    AnimVec& operator=(const ScenePoint& v) { x = v.x; y = v.y; z = v.z; return *this; }
+};
 struct StE10 { StE10() {} ~StE10() {} BYTE b[0x10]; };
 // 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
 // 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:
@@ -155,7 +198,15 @@ struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[
 // Collision query block: only its constructor (mode = 0x11) shows in Stage's constructor.
 struct StQuery {
     StQuery() { mode = 0x11; }
+#if 0 // 2026-12-19 (iteration 272): TriCollector's fields after its hit vector (the vector is Stage::ptrs13b8 at 0x13b8): Stage::UpdateAnimal writes the
+      // box (mn / mx at Stage + 0x13cc / 0x13d8) and the sphere (0x13e4) of its ground trace here. Old line:
     BYTE pad[0x20];
+#endif
+    // fakematch: 2026-12-19 (iteration 272): the four real fields replace the pad (+3 declarations) for the LoadConfig 0x411600 symbol-count
+    // tie (the StageScene animal members and the stage.h AVec / AnimVec moved it; typedef probes in src/unk_411170.cpp: exact at +1, +3).
+    Tri* head;                                    // +0x00 (Stage + 0x13c8)
+    float mn[3], mx[3];                           // +0x04, +0x10: the query box
+    SceneSphere* sphere;                          // +0x1c: the swept sphere
     int mode;                                     // +0x20 (Stage + 0x13e8)
     // 2026-12-15 (iteration 221): unk24 / unk28 (Stage + 0x13ec / 0x13f0) are the Stage's replay mode and save head (Stage::SetReplayMode / Save); old line:
 #if 0
@@ -442,8 +493,12 @@ public:
     int unk139c;                            // 0x139c
     int unk13a0;                            // 0x13a0
 #endif
+#if 0 // 2026-12-19 (iteration 272): AnimVec (UpdateAnimal's operators; empty destructor as StVec3's). Old lines:
     StVec3 animalSide;                      // 0x1384: up x animalDir (the model's first row)
     StVec3 animalDir;                       // 0x1390: unit direction of the walked record
+#endif
+    AnimVec animalSide;                     // 0x1384: up x animalDir (the model's first row)
+    AnimVec animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record
     float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
 #if 0
