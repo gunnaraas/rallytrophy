@@ -1212,6 +1212,7 @@ int ColBody::Collide(TriCollector* q, int unused)
 // real ColHolder (`attach->p`, was `*B1(x)->model`: same bytes); the contact array stays the BodyTail view (CarBody::elems is the opaque
 // BodyElem, CHit the contact layout). Retyped lines' previous text: 3ac94a9.
 // 2026-12-19 (iteration 277, ~6 compiles): BodyTail / B1 / FL / CPointVel retired (elems, contactCount, invMass, PointVel): 6023 / 5249 -> 6019 / 5284, raw 764 -> 768, only the invMass block differs (register tie: this ecx / other edx, original edx / ecx). Tried: `f * invMass` operand orders, `other->invMass + invMass` (canonicalised, identical), m1 / m2 locals (6026, raw 827).
+// 2026-12-20 (iteration 278, ~5 compiles): 6019 / 5284 -> 6023 / 5249 (raw 768 lines): f1 / f2 as `float f1 = invMass; f1 *= f;` (the exact sibling 0x453940's copy-then-scale; the invMass block now has the original's instruction shape, `this` in ecx vs the original's edx and the f2 / this slots -0x20 / -0x18 swapped remain). Tried: the shares with the common factor written out twice (CSE'd to the same code as f), c1 declared before c2 (6013 / 5258).
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
@@ -1339,8 +1340,13 @@ int CarBody::CollideWith(CarBody* other, int flag)
     Vec3 v2 = other->vel;
     // 2026-12-19 (iteration 277): invMass (was `FL(this, 0x130)` / `FL(other, 0x130)` in the three lines, previous commit f85f30c).
     float f = DAT_004e1348 / (invMass + other->invMass);
-    float f1 = invMass * f;
-    float f2 = other->invMass * f;
+    // 2026-12-20 (iteration 278): each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/unk_452b20.cpp,
+    // `float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130]; fmul st,st(1)`, then
+    // `fstp st(0)`) (previous lines `float f1 = invMass * f;` / `float f2 = other->invMass * f;`: commit d3332be).
+    float f1 = invMass;
+    f1 *= f;
+    float f2 = other->invMass;
+    f2 *= f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
         float* An = &A->n.x;

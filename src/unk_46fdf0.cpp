@@ -500,6 +500,23 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // or its caster copy and the body hands it on to RenderToTexture / RasteriseSoftware (no `(ModelObject*)camera` cast left). Its rows are read
 // through WorldRow (the shape of Camera::Right / Up / Forward), its world matrix as lead->world; the retyped signature and body (every
 // `camera->` line) are in the previous text: 3ac94a9.
+// 2026-12-20 (iteration 278, ~45 compiles): kept, 404 -> 199 differing (3336 B), raw insdiff 76 -> 98, and seven float sums now computed
+// in the original's association. (1) The edi / esi save nesting: the tail is `if (g_shadowTriangleCount == 0) return;` instead of an
+// `if (g_shadowTriangleCount != 0) { ... }` block. The early return reaches the function exit, so VC6 saves edi (used up to the end) in the
+// entry block before the ready test and restores esi (used up to the roots loop) right after the loop, as the original: 404 -> 115, raw 62.
+// Found by the shape: the original's !ready branch joins before `pop edi`, i.e. edi's save region is the whole function.
+// (2) Behaviour fix: insdiff and match.py mask relocated operands, so sums of globals compare equal whatever their order. Resolving
+// the relocations (objdump of the exe and of the object, scratch script) shows the original computes plane 0 (0x50950c) and the six
+// translation sums -(t . row) as (x + z) + y, while VC6 re-associated our unparenthesised `x + z + y` chains to (z + y) + x (a
+// different rounding). Explicit parentheses `(a + b) + c` keep the written association (VC6 respects them); only the operand order
+// inside the first pair is left (z first, original x first: value-identical). Cost in bytes (scheduling of the tail and of the corners
+// init): 115 -> 197. (3) Tail rewritten row by row with the zero column chained `m[3] = m[7] = m[11] = 0` (stores m[11], m[7], m[3] as
+// the original does in both blocks): every integer store of the tail is now in the original's order; 197 -> 199 bytes, but resolved
+// listing diff 209 -> 167 lines. The asm's own store order as source order: 227. Not kept: the translation sums through a statement
+// chain (`float s0 = x; s0 += z; s0 += y;`: x first as the original, one-use temp), a RowDot(const Vec3&, const float*) helper
+// (identical / raw 108), `y + (x + z)` / `(z + x) + y` (same as the kept form), an early return after RenderToTexture (3356 B).
+// Left: the first-pair operand order in the sums, the fstp placement of the three tail sums (each one or two stores early), the
+// Multiply argument interleave and the corners init schedule (moved by the block-1 parentheses), the sprite colour fstp placement.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -531,7 +548,13 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.z = lead->position.z;
             c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
         }
+        // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
+        // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
+        // only the resolved listing shows it). The same holds for the six translation sums below and two sums in ProjectMeshes. Old line:
+#if 0
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
+#endif
+        DAT_0050950c = (c.x * DAT_00509500.x + c.z * DAT_00509500.z) + c.y * DAT_00509500.y;
 
         Vec3* up = &WorldRow(lead, 1);
         float ut = up->z * dir.z;
@@ -611,6 +634,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509680.m[12] = g_shadowSphere.centre.x;
         DAT_00509680.m[13] = g_shadowSphere.centre.y;
         DAT_00509680.m[14] = g_shadowSphere.centre.z;
+        // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
+        // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum). Old lines:
+#if 0
         DAT_00509680.m[3] = 0.0f;
         DAT_00509680.m[7] = 0.0f;
         DAT_00509680.m[11] = 0.0f;
@@ -619,6 +645,13 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
+#endif
+        DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
+        DAT_00509680.m[15] = 1.0f;
+        DAT_00509640.SetInverseOf(DAT_00509680);
+        DAT_00509640.m[12] = -((DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2]) + DAT_00509680.m[13] * DAT_00509680.m[1]);
+        DAT_00509640.m[13] = -((DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6]) + DAT_00509680.m[13] * DAT_00509680.m[5]);
+        DAT_00509640.m[14] = -((DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10]) + DAT_00509680.m[13] * DAT_00509680.m[9]);
         DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
@@ -672,39 +705,48 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 }
             }
         }
-        if (g_shadowTriangleCount != 0) {
-            flags &= 0xfe;
-            mesh->vertexCount = g_shadowVertexCount;
-            mesh->primitiveCount = g_shadowTriangleCount;
-            DAT_00509680.m[0] = DAT_00509570.x;
-            DAT_00509680.m[1] = DAT_00509570.y;
-            DAT_00509680.m[2] = DAT_00509570.z;
-            *(Vec3*)&DAT_00509680.m[4] = -DAT_00509560;
-            __asm {
-                mov ecx, offset DAT_00509680
-                mov edx, offset DAT_00509680 + 0x10
-                mov eax, offset DAT_00509680 + 0x20
-                fld dword ptr [ecx+4]
-                fmul dword ptr [edx+8]
-                fld dword ptr [ecx+8]
-                fmul dword ptr [edx]
-                fld dword ptr [ecx]
-                fmul dword ptr [edx+4]
-                fld dword ptr [ecx+8]
-                fmul dword ptr [edx+4]
-                fld dword ptr [ecx]
-                fmul dword ptr [edx+8]
-                fld dword ptr [ecx+4]
-                fmul dword ptr [edx]
-                fxch st(2)
-                fsubp st(5), st
-                fsubp st(3), st
-                fsubp st(1), st
-                fxch st(2)
-                fstp dword ptr [eax]
-                fstp dword ptr [eax+4]
-                fstp dword ptr [eax+8]
-            }
+        // 2026-12-20 (iteration 278): the tail is an early return when no triangle was projected (was `if (g_shadowTriangleCount != 0) { ... }`
+        // around the same statements, one indent deeper; previous text: d3332be). The return reaches the function exit, which is why the
+        // original saves edi at entry (before the ready test) and restores esi right after the roots loop.
+        if (g_shadowTriangleCount == 0)
+            return;
+        flags &= 0xfe;
+        mesh->vertexCount = g_shadowVertexCount;
+        mesh->primitiveCount = g_shadowTriangleCount;
+        DAT_00509680.m[0] = DAT_00509570.x;
+        DAT_00509680.m[1] = DAT_00509570.y;
+        DAT_00509680.m[2] = DAT_00509570.z;
+        *(Vec3*)&DAT_00509680.m[4] = -DAT_00509560;
+        __asm {
+            mov ecx, offset DAT_00509680
+            mov edx, offset DAT_00509680 + 0x10
+            mov eax, offset DAT_00509680 + 0x20
+            fld dword ptr [ecx+4]
+            fmul dword ptr [edx+8]
+            fld dword ptr [ecx+8]
+            fmul dword ptr [edx]
+            fld dword ptr [ecx]
+            fmul dword ptr [edx+4]
+            fld dword ptr [ecx+8]
+            fmul dword ptr [edx+4]
+            fld dword ptr [ecx]
+            fmul dword ptr [edx+8]
+            fld dword ptr [ecx+4]
+            fmul dword ptr [edx]
+            fxch st(2)
+            fsubp st(5), st
+            fsubp st(3), st
+            fsubp st(1), st
+            fxch st(2)
+            fstp dword ptr [eax]
+            fstp dword ptr [eax+4]
+            fstp dword ptr [eax+8]
+        }
+        // 2026-12-20 (iteration 278): the light matrix's last column / translation and its inverse written row by row (the zero column
+        // chained as above): VC6 then stores every integer word in the original's order. The translation sums keep the original's
+        // association (x + z) + y (see the plane-0 sum). The old statements (store order found by a hill climb on the other association), one
+        // indent deeper inside the old `if (g_shadowTriangleCount != 0)`:
+#if 0
             DAT_00509640.m[8] = DAT_00509680.m[2];
             DAT_00509680.m[7] = 0.0f;
             DAT_00509640.m[12] = -(g_shadowSphere.centre.x * DAT_00509680.m[0] + g_shadowSphere.centre.z * DAT_00509680.m[2] + g_shadowSphere.centre.y * DAT_00509680.m[1]);
@@ -728,28 +770,49 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509640.m[14] = -(g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10] + g_shadowSphere.centre.y * DAT_00509680.m[9]);
             DAT_00509640.m[11] = 0.0f;
             DAT_00509640.m[15] = 1.0f;
-            *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
-            spriteB.unk60[0] *= 0.9f;
-            spriteB.unk40[0] = 0.0f;
-            spriteB.unk40[1] = 0.0f;
-            spriteB.unk40[2] = 0.0f;
-            spriteB.unk40[3] = 0.0f;
-            spriteB.unk60[1] *= 0.9f;
-            spriteB.unk98 = 0xf;
-            spriteB.unk9c = 2;
-            spriteB.unk70[0] = 0.0f;
-            spriteB.unk70[1] = 0.0f;
-            spriteB.unk70[2] = 0.0f;
-            spriteB.unk70[3] = 0.0f;
-            spriteB.unk20 = 3;
-            spriteB.unk60[2] *= 0.9f;
-            spriteB.unk24 = 1;
-            spriteB.unk60[3] *= 0.9f;
-            if (DAT_005012e4)
-                RenderToTexture(lead);
-            else
-                RasteriseSoftware(lead);
-        }
+#endif
+        DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
+        DAT_00509680.m[12] = g_shadowSphere.centre.x;
+        DAT_00509680.m[13] = g_shadowSphere.centre.y;
+        DAT_00509680.m[14] = g_shadowSphere.centre.z;
+        DAT_00509680.m[15] = 1.0f;
+        DAT_00509640.m[0] = DAT_00509680.m[0];
+        DAT_00509640.m[1] = DAT_00509680.m[4];
+        DAT_00509640.m[2] = DAT_00509680.m[8];
+        DAT_00509640.m[3] = 0.0f;
+        DAT_00509640.m[4] = DAT_00509680.m[1];
+        DAT_00509640.m[5] = DAT_00509680.m[5];
+        DAT_00509640.m[6] = DAT_00509680.m[9];
+        DAT_00509640.m[7] = 0.0f;
+        DAT_00509640.m[8] = DAT_00509680.m[2];
+        DAT_00509640.m[9] = DAT_00509680.m[6];
+        DAT_00509640.m[10] = DAT_00509680.m[10];
+        DAT_00509640.m[11] = 0.0f;
+        DAT_00509640.m[12] = -((g_shadowSphere.centre.x * DAT_00509680.m[0] + g_shadowSphere.centre.z * DAT_00509680.m[2]) + g_shadowSphere.centre.y * DAT_00509680.m[1]);
+        DAT_00509640.m[13] = -((g_shadowSphere.centre.x * DAT_00509680.m[4] + g_shadowSphere.centre.z * DAT_00509680.m[6]) + g_shadowSphere.centre.y * DAT_00509680.m[5]);
+        DAT_00509640.m[14] = -((g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10]) + g_shadowSphere.centre.y * DAT_00509680.m[9]);
+        DAT_00509640.m[15] = 1.0f;
+        *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
+        spriteB.unk60[0] *= 0.9f;
+        spriteB.unk40[0] = 0.0f;
+        spriteB.unk40[1] = 0.0f;
+        spriteB.unk40[2] = 0.0f;
+        spriteB.unk40[3] = 0.0f;
+        spriteB.unk60[1] *= 0.9f;
+        spriteB.unk98 = 0xf;
+        spriteB.unk9c = 2;
+        spriteB.unk70[0] = 0.0f;
+        spriteB.unk70[1] = 0.0f;
+        spriteB.unk70[2] = 0.0f;
+        spriteB.unk70[3] = 0.0f;
+        spriteB.unk20 = 3;
+        spriteB.unk60[2] *= 0.9f;
+        spriteB.unk24 = 1;
+        spriteB.unk60[3] *= 0.9f;
+        if (DAT_005012e4)
+            RenderToTexture(lead);
+        else
+            RasteriseSoftware(lead);
     }
 }
 
@@ -929,6 +992,10 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // 1779 / 1141 / 240 (i/zero to edi, obj to ebx); `for (; i < count;)` alone on the iteration-226 form: 1782 / 1083 / 240.
 // 2026-12-16 (iteration 246, ~9 compiles, nothing kept): read the head listing again: the original's first instruction is `xor ebp,ebp` and the same ebp is `push`ed for both At() calls, compared with `cmp ecx,ebp` (not `test`) for begin, stored as count in the empty arm, compared with `cmp [count],ebp` and stored as the i slot; ebp is only a shared zero (cp reuses it later), obj stays edi / list esi. Tried: begin compared against the zero variable (`begin() == (MeshChunk**)i ? i : size`) gives the original's je/jmp arm shape but folds the zero (1788 bytes, 1085 differing, insdiff 222); separate `unsigned z = 0` with At(z), `: z` arm, `!= (MeshChunk**)z`, `i = z` (1792 / 1059 / 218-220: z is constant-propagated, no register); `unsigned z = i` plus `for (; i < count;)` (1782 / 1082 / 236, i in esi, obj ebx); the first At() result bound to an unused node0 (insdiff 218, a one-use temp, not kept). The zero only stays a register when it is the loop's own i (then it out-ranks obj for edi/ebx); no spelling keeps it a separate register-allocated zero while i is homed in a slot.
 // 2026-12-18 (iteration 271, ~30 compiles, nothing kept; slot map read from the listing: frame offsets 0 dn/s/n0, 4 idx (shared with n1), 8 o, 0x14 f (records[i], then the f++ cursor), 0x18 count, 0x1c cp, 0x20 verts, 0x24 i, 0x28 nf countdown, 0x2c table, 0x30 d, 0x34 this, 0x38 chunks begin, 0x3c/0x48/0x54 the three EmitVertex dd, 0x60 operator* temp, 0x6c/0x78/0x84 the normal*0.005 temps; ours differs only in 0x04..0x38). Structural evidence found (each reproduces an original instruction shape): (a) `unsigned count = node->chunks.size();` (VC6's `_First == 0 ? 0 : _Last - _First`) gives the original's jne/jmp arm order, the begin reload `mov ecx,[eax+0x34]` after the count test and the begin home reloaded at the loop head (1791 B / 1084 / raw 335 / norm 229 alone); (b) with it, `TriangleRecord* f = table->records[i];` right after the kind1c test, the face loop `for (j...; j++, f++, idx += 3)` and `float* cp = &f->circle.center_radius[2];` per face give the records[i] slot store after the kind1c test, the cp induction pointer set after the nf guard (`lea reg,[f+..]`), nz / ny read through it and nx through the f slot: 1785 / 1106 / raw 314 / norm 204 (baseline 1792 / 1059 / 314 / 222); left on that form: i / nf / cp take esi / ebp / esi where the original has ebp / esi / ebp (every cp access differs in its modrm byte), our IV is anchored at +0x10 (&f->circle) where the original's is +0x18, the zero register, EmitVertex internals. Not kept (bytes). On (a)+(b): `v0 = verts + idx[0]` 1788 (= original size) / 1061 / raw 378 (drops the original's `mov eax,edx; and eax,0xffff` WORD conversion: a coincidence, not the original's shape); EmitVertex(unsigned vi) 1784 / 1064; i0 at mesh scope identical; `for (; i < count;)` 1790 / 1145 (threads the empty arm again); At(0) literals with a for-scoped i 1803 / 1129; nf/nv declaration swap identical; nf counted down (`for (; nf != 0; nf--, ...)`) 1803 / 1128; cp as a second cursor declared before the loop (`cp += 8`) 1782 / 1126; no cp, `f->circle.center_radius[k]` reads 1761 / 1109 (f gets a register). On the baseline: `*g_shadowIndexOut++ = n0..n2` (the original's three `add eax,2` stores) 1796 / 1087, and with (a)+(b) 1807 / 1132; `*slot = n = (WORD)g_shadowVertexBase` identical; `if (*slot == 0xffff) ... return *slot;` 1811 / 1151; __forceinline EmitVertex identical; f++ with cp per face on the begin ternary 1780 / 1119.
+// 2026-12-20 (iteration 278, ~4 compiles): kept (behaviour fix), 1792 / 1059 -> 1788 / 1080 (the original's size), raw insdiff 314 -> 324:
+// with relocations resolved the original computes dn as (z + y) + x and the v0 plane test as (x + y) + z, as written; VC6 had
+// re-associated ours to (x + z) + y and (z + y) + x. Parentheses keep the written association (see Prepare's 2026-12-20 line). The
+// v1 / v2 tests and the squared length already matched. dn alone: 1788 / 1082; v0 alone: 1792 / 1064.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
@@ -954,7 +1021,13 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         TriangleRecord* faces = table->records[i];
         for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
             TriangleRecord* f = &faces[j];
+            // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
+            // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x). Old lines:
+#if 0
             float dn = f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y + f->normal[0] * LightRow(2).x;
+                if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
+#endif
+            float dn = (f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y) + f->normal[0] * LightRow(2).x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
@@ -981,7 +1054,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             SceneVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
                 ShadowPlane* pl = &g_shadowPlanes[k];
-                if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
+                if ((pl->nx * v0->position.x + v0->position.y * pl->ny) + v0->position.z * pl->nz - pl->d > 0.0f
                     && v1->position.z * pl->nz + v1->position.y * pl->ny + pl->nx * v1->position.x - pl->d > 0.0f
                     && v2->position.z * pl->nz + v2->position.y * pl->ny + pl->nx * v2->position.x - pl->d > 0.0f) {
                     goto skip;

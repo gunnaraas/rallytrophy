@@ -61,7 +61,13 @@ public:
     // SetColor4), retired. Static: it takes the colour (unk40 / unk50 / unk60 / unk70 / unk88, or a SpriteColor like LoadingScreen::tint).
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
+    // 2026-12-20 (iteration 278): 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there
+    // (src/unk_4af230.cpp), the car and rally info photos keep InfoPhotoFull.tga there and free it with the first
+    // (StageScreen::LoadCars / Free, TrackSelectMenu), WaterAnimator::Update writes its animation frame there. Old line:
+#if 0
     int unk04;                         // 0x04
+#endif
+    Texture* texture2;                 // 0x04
     int unk08;                         // 0x08
     int unk0c;                         // 0x0c
     int unk10;                         // 0x10

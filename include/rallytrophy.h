@@ -110,10 +110,24 @@ public:
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
     virtual void vf35(class Sprite* material); // 0x8c: select the material
+    // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
+    // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
+    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
+    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+#if 0
     virtual void vf36();
+#endif
+    virtual void vf36(int mode, void* value, float a, float b, float c); // 0x90
     virtual void vf37();
     virtual void vf38(int value); // 0x98
+    // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
+    // it (DrawDevice::Slot9c).
+    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
+    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+#if 0
     virtual void vf39();
+#endif
+    virtual void vf39(void* light, int index); // 0x9c
 #if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
       // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
       // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
@@ -147,8 +161,16 @@ public:
     virtual const float* GetMatrixB(); // 0xe8: second matrix (4x4, row vectors; the view matrix's counterpart)
     virtual void vf59();
     virtual void vf60();
+    // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
+    // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
+    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
+    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+#if 0
     virtual void vf61();
     virtual void vf62();
+#endif
+    virtual void vf61(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
+    virtual void vf62(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
     virtual void vf64(class Mesh* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh

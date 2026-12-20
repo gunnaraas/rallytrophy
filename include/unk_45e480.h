@@ -789,8 +789,14 @@ public:
     int model;                         // 0x1ebc: arg c
     int slot;                          // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
+    // 2026-12-20 (iteration 278): the dashboard Sprites (LoadTextures `new Sprite` OverlayMetersKmh.tga / OverlayMetersMph.tga, DrawGauges
+    // selects them with RenderDevice::vf35). Old lines:
+#if 0
     int metersKmh;                     // 0x1ec8
     int metersMph;                     // 0x1ecc
+#endif
+    class Sprite* metersKmh;           // 0x1ec8
+    class Sprite* metersMph;           // 0x1ecc
     EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
     float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, unk_45e480.cpp)
     float overlaySpeedLocation[2];     // 0x1ee0

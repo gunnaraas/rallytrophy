@@ -612,6 +612,9 @@ public:
     ~RectArg() {}
     float v[4];
 };
+// 2026-12-20 (iteration 278): RaceDeviceSlots retired: every user calls the RenderDevice (include/rallytrophy.h): the last five
+// SetTexture (0x8c) calls pass Sprites (StageScreen::DrawBook, Car::DrawGauges) to RenderDevice::vf35. Old text:
+#if 0
 class RaceDeviceSlots {
 public:
     SLOTS(0)
@@ -686,6 +689,7 @@ public:
     virtual void DrawQuad(Vec2* position, Vec2* uv, Color color, float sx, float sy); // 0x108
     virtual void DrawRect(Vec2* position, Color color, float sx, float sy); // 0x10c: untextured quad
 };
+#endif
 #undef SLOTS
 
 // 2026-12-18 (iteration 264): SetRect had no caller left (every quad goes through SetQuad); retired. Its six symbols (name + five

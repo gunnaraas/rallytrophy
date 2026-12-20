@@ -786,8 +786,10 @@ void TrackSelectMenu::Setup(MenuGame* game)
             sp->texture = new Texture(full.c_str(), 0x841, 0);
             sp->texture->Upload(DAT_0056b0ac);
             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
-            *(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);
-            (*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);
+            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);`: commit d3332be).
+            sp->texture2 = new Texture(full.c_str(), 0x841, 0);
+            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
+            sp->texture2->Upload(DAT_0056b0ac);
             sp->unk40[0] = 1.0f;
             sp->unk40[1] = 1.0f;
             sp->unk40[2] = 1.0f;
@@ -929,7 +931,8 @@ void TrackSelectMenu::Release()
         for (r = 0; r < rallyCount; r++) {
             if (rally[r].photo) {
                 delete rally[r].photo->texture;
-                delete *(Texture**)&rally[r].photo->unk04;
+                // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `delete *(Texture**)&rally[r].photo->unk04;`: commit d3332be).
+                delete rally[r].photo->texture2;
             }
             delete rally[r].photo;
             int k;

@@ -124,6 +124,10 @@ public:
 
 // Polymorphic parts owned by a stage entry. The holders are the 0xd4-byte sprite (ctor 0x4a8580): Free deletes their
 // textures, then the holder itself (`delete` runs the out-of-line sprite destructor 0x4a86d0).
+// 2026-12-20 (iteration 278): retired: the holders are the Sprite (include/sprite.h; `new` 0xd4 bytes with ctor 0x4a8580, dtor
+// 0x4a86d0), Holder1::a / Holder2::a is Sprite::texture, Holder2::b Sprite::texture2 (both Texture: its virtual destructor is the
+// `push 1; call [edx]` Poly stood for). Old text:
+#if 0
 class Poly {
 public:
     virtual ~Poly();
@@ -139,6 +143,7 @@ public:
     Poly* a;
     Poly* b;
 };
+#endif
 
 // One stage entry (0xa8 bytes; ctor 0x421a80, dtor 0x421b80), elements of StageScreen::entries.
 class StageEntry {
@@ -160,8 +165,14 @@ public:
     std::string b;                     // 0x70
     std::string c;                     // 0x80
     std::string d;                     // 0x90
+    // 2026-12-20 (iteration 278): the two photos are Sprites (InfoPhotoWire / InfoPhotoFull and carbook.tga, built in LoadCars and
+    // selected with RenderDevice::vf35 in DrawPhoto / DrawBook). Old lines:
+#if 0
     Holder2* h0;                       // 0xa0
     Holder1* h1;                       // 0xa4
+#endif
+    Sprite* h0;                        // 0xa0: InfoPhotoWire.tga (texture2 InfoPhotoFull.tga)
+    Sprite* h1;                        // 0xa4: carbook.tga
 };
 
 // The StageScreen screen (Game+0x59e4, 0x24c bytes, vtable 0x4e14ac = {dtor 0x420730, Setup, Release, Slot3}).
@@ -201,8 +212,13 @@ public:
     struct { int car; int flag; } list[32]; // 0x12c: car id and availability flag
 
     int pairIndex;                     // 0x22c: index into pair[] (two-valued option of the chosen car)
+    // 2026-12-20 (iteration 278): Sprites (see StageEntry::h0). Old lines:
+#if 0
     Holder1* carBookNo;                // 0x230: carbook_no.tga item
     Holder1* carNo;                    // 0x234: car_no.tga item
+#endif
+    Sprite* carBookNo;                 // 0x230: carbook_no.tga item
+    Sprite* carNo;                     // 0x234: car_no.tga item
     // 2026-12-16 (iteration 246): was `int unk238;` (Start's player index; Layout prints "%s %i: %s" with it)
     int player;                        // 0x238: the player choosing a car (Start)
     int count;                         // 0x23c
@@ -228,6 +244,8 @@ struct IniFile {
     bool Load(const char* path, bool a, bool b, int c); // 0x406ce0
 };
 // UI sprite item (0xa0 bytes, ctor 0x4a8580): texture handles at +0/+4, fixed colour/flag words.
+// 2026-12-20 (iteration 278): a view of the Sprite (0xd4 bytes: tex[0] / tex[1] = texture / texture2, f[i] the word at 8 + 4 * i), kept
+// for StageScreen::LoadCars 0x420db0 only (see the note there: typed through the Sprite it is 1 byte off).
 struct UiItem {
     DWORD tex[2];
     DWORD f[0x26];

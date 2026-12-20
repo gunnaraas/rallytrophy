@@ -301,9 +301,26 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // the translation-row and s[13] + RAD operand orders, the final return's `mov ecx,[ebp-0xc]` placement.
 // 2026-12-18 (iteration 264): `std::vector<TraceTri*>* list` and `TraceTri* rec = (*list)[i];` (the header's real element type; the
 // `(TraceTri*)(*list)[i]` cast is gone; previous lines: commit 26f2d14).
+// 2026-12-20 (iteration 278, ~45 compiles): kept (readability, typed members): the node's bounding sphere is n->boundsA.c / .d and the
+// world matrix n->world.m (TraceNode is a SceneNode) instead of `float* nf = (float*)n` with the CC(k) / RAD raw-offset macros and
+// `nf + 0x18`; replaced lines: commit d3332be. 745 -> 756 differing (1630 B), raw insdiff 172 -> 174: the sphere-limit test now loads
+// s[13] first as the original (`fld [esi+0x34]; fadd [ebx+0xc4]`) and the loop's sd dot loads [edx] first, but the first sphere dot
+// flips to `fld dir[2]; fmul c.z` (commutative tie; `dir[k] * c.k`, a `const ScenePoint& c`, all identical). The `(&n->boundsA.c.x)[k]`
+// macro keeps 745 exactly (identical bytes), so the +11 is the named-member operand tie, not a different computation.
+// Size gap read again: the 5 missing bytes are the loop head's two reloads of the chunk pointer (+6: the original reads set->parts[i]
+// three times, ours CSEs it) and the den-fail pop placement (-1 net). Header lead (prototyped in a scratch copy, include/ not touched):
+// TraceNode is ModelObject (meshes 0x124 = MeshList, At = 0x4a6800 MeshList::At; triangleCache 0x128, whose records vector is the
+// triData list; TraceTri = TriangleRecord with circle (SceneSphere); TraceMeshSet = MeshNode, parts = chunks (MeshChunkVec, a
+// std::vector<MeshChunk*>), TraceMeshPart = MeshChunk: model = material (twoSided = material->flags & 1), verts = vertices, tris =
+// indices, nTris = triangleCount; TraceMat::SetInverseOf is SceneTransform's 0x472c90). With `TraceNodeSweep(ModelObject* n)`,
+// `MeshNode* set = n->meshes.At(0)` and `set->chunks[i]->...` the vector operator[] reproduces the original's three chunk loads exactly
+// (its by-value index parameter keeps VC6 from CSEing chunks[i] across the records[i] load), but the pooled zero in edi is lost (list
+// takes edi, i edx): 1642 / 1127. Not recovered by: the six per-iteration declaration orders (10 tried, 1636-1644 / 1154-1415), int /
+// size_t i, i declared outside / before best, set declared first (1380), begin()[i] for chunks and records (identical), a
+// MeshChunk* const* chunk alias, typed bounds (1122). Also: den test as `continue` (1629 B / 771), as an empty-then-else (756),
+// folded into the && chain (756). Lead: the zero/i web vs list in the real-type form.
 float __cdecl TraceNodeSweep(TraceNode* n)
 {
-    float* nf = (float*)n;
     TraceSeg loc;
     std::vector<TraceTri*>* list = n->triData;
     TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
@@ -313,7 +330,7 @@ float __cdecl TraceNodeSweep(TraceNode* n)
             if ((n->flags & 8) == 0)
                 return DAT_004e1348;
             TraceMat m;
-            float* w = nf + 0x18;
+            float* w = n->world.m;
             m.SetInverseOf(w);
             m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);
             m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);
@@ -324,16 +341,14 @@ float __cdecl TraceNodeSweep(TraceNode* n)
             seg = &loc;
         }
         float* s = (float*)seg;
-#define CC(k) (((float*)n)[0x2e+(k)])
-#define RAD (((float*)n)[0x31])
         float d;
-        float* dir = s + 9; d = CC(2) * dir[2]; d = CC(1) * dir[1] + d; d = CC(0) * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
-        if (-RAD <= d && d <= s[13] + RAD) {
+        float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d = n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
+        if (-n->boundsA.d <= d && d <= s[13] + n->boundsA.d) {
             Vec3 q = *(Vec3*)(s + 3);
             AddTo(q, d * *(Vec3*)(s + 9));
             Vec3 df;
-            Sub3(&df.x, &q.x, &CC(0));
-            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= RAD * RAD) {
+            Sub3(&df.x, &q.x, &n->boundsA.c.x);
+            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
                 float best = 1.0f;
                 for (unsigned i = 0; i < list->size(); i++) {
                     float* model = (float*)set->parts[i]->model;
