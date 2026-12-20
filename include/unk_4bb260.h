@@ -2,6 +2,10 @@
 // Sky ray tracing (cdecl), range 0x4bb260-0x4bbdef. Map: analysis/range-4b7a40.md.
 class DrawContext;
 class Vec3Slot;
+// 2026-12-20 (iteration 280): SkyShadeMap is VidImage (include/unk_4aaca0.h: width / height / pitch, data 0x18) and SkyTexOwner the
+// mesh chunk's MeshMaterial (texture 0x00 -> Texture::alphaImage 0x58, flags 0x9c); TraceNodeSweep calls the two samplers with
+// the chunk's material and vertices (they were declared a second time there as TriTestA / TriTestB). Old text:
+#if 0
 struct SkyShadeMap {                   // object at (*obj + 0x58): 1-bit-per-texel map
     int width, height, pitch;          // 0x00, 0x04, 0x08
     int unkc[3];
@@ -15,3 +19,9 @@ struct SkyTexOwner {                   // param_1 of the sample functions
 float TraceRay(DrawContext* world, const float* from, const float* to);                          // 0x4bb260
 int SkySampleBit(SkyTexOwner* t, const unsigned short* tri, int verts, float* point);        // 0x4bba10
 float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, float* point);  // 0x4bbb30
+#endif
+float TraceRay(DrawContext* world, const float* from, const float* to);                          // 0x4bb260
+struct MeshMaterial;
+struct SceneVertex;
+int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point);        // 0x4bba10
+float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point);  // 0x4bbb30

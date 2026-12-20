@@ -9056,3 +9056,114 @@ Leads of iteration 278. ~105 single-file compiles (about 45 on TraceNodeSweep, 5
   LEADS: Sky::Update's sum comes from Vec3::Length (include/vec3.h; `(x*x + y*y) + z*z` fixes it, but every Length() user needs a
   full-run check -- a header round); x87check renames locals per event, so sums of three plain locals stay invisible; TriTestA / TriTestB
   are SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared twice; LoadCars through Sprite; Particle views.
+
+## Iteration 280 (Vec3::Length association, Particle views) (2026-12-20)
+
+Leads of iteration 279. ~135 single-file compiles (about 45 of them reactor / tie probes) + 1 full run (on the final sources).
+- **Vec3::Length stays ungrouped (finding, behaviour checked).** `(float)sqrt((x * x + y * y) + z * z)` in include/vec3.h (trial, restored
+  byte-identical) breaks 14 exact users in 10 files (Car::UpdateVisuals 0x453940, CarInput::Update 0x458b30, Car::UpdateSounds 0x467440,
+  Drivetrain::SelectGear 0x46b020, CarEmitterB::SpawnCore1 0x4799f0, CarEmitterC::Emit 0x47bf80, CarParticles::SpawnCoreA / B / C,
+  SingleRace::Slot6 0x480ce0, AIDriver 0x49d060 / 0x49d720, CheckObstacles 0x49fee0, 0x4a0420). Their original chains (`fld z; fld y;
+  fld x; x*x; y*y; faddp; z*z; faddp`) are already (x*x + y*y) + z*z: VC6 evaluates the unparenthesised sum in the written order there,
+  and the parenthesised form only reschedules the loads -- so the original's Vec3::Length is the unparenthesised one. The grouped form
+  also gives NONMATCHING users wrong trees (x87check --sym --resolve before / after): CarBody::Respond 4 -> 20 differing events
+  (3318 -> 3332 B), ViewManager::UpdatePose 5 -> 8, ScanObstacles 193 -> 265 bytes. Sky::Update 0x475eb0 is the one site VC6 re-associates
+  (x*x + (y*y + z*z)); fixed there with a file-local `GroupedLength(const Vec3&)` (src/unk_4758b0.cpp): x87 events 1 -> 0, 47 -> 56
+  differing (1441 B). Its loads (y, x, z) are not the original's (z, y, x, the unparenthesised schedule), so the cause of the per-function
+  re-association is something else in Sky::Update (lead; iteration 257: without Vec3's user operator= the function was at 27).
+- **Particle views retired** (include/unk_47c460.h, dated `#if 0`): ParticleWheel / ParticleCar are the Wheel (position, tireRadius 0x264,
+  slipA / slipB, side 0x2a8 = the wheel's index: Car::Car sets `wheel[i].side = i`, UpdateForces flips the lateral force for 2 / 3, the
+  spawners test 1 / 2), ParticleBody the CarBody. The three spawner TUs (src/unk_47c460.cpp, unk_477370.cpp, unk_479170.cpp) keep
+  `static Wheel* s_wheel` / `static CarBody* s_body` (same addresses) and include unk_46c2c0.h; the Spawn functions take `Wheel* wheel`
+  (headers unk_47c460.h, unk_477370.h, unk_479170.h); Car::EmitEffects passes its wheel and body without casts. EmitBody / EmitWheel
+  (include/unk_469630.h) retired the same way: EmitCar::body is the CarBody (sprayLevel / sprayOrigin / sprayDir = bestWork / workPos /
+  workNormal), EmitCar::wheel the Car's `Wheel wheel[4]` (contact = active, slip = combinedSlip); Car::UpdateTyreTracks passes
+  `&v->body->Right()`. All 63 functions of the four files exact, no casts left at the call sites.
+  - **Finding: accessors are part of the code shape.** Wheel needs `TireRadius()` / `SlipA()` / `SlipB()` (the view's Radius / SlipA / SlipB:
+    `fld radius` first, kept across the subtraction, 15 bytes in SpawnCoreD), and CarBody `Right()` / `Forward()`: the same
+    `*(Vec3*)&s_body->local.m[k]` written at the call site (macro or a free inline helper taking the CarBody) flips the AddTo x add of
+    SpawnCoreD / SpawnCoreE (4 bytes each); through the member accessor both are exact. Cores A and C keep their BODY_RIGHT / BODY_FORWARD
+    macros (they were written through PBODY), now on s_body.
+- **Reactors:** after the header steps only SaveGame::LoadSlot 0x44d6a0 flipped (FUN_004a2440, LoadConfig, SnowFall, SunFactor,
+  CheckTriangles exact). Typedef probes at the views' place: LoadSlot exact for k = 7, 8, 9, 11, 13, 16, 20, 25 (off 1..6); the other four
+  exact at 7 and 8. Not settled by: Coord retirement (iteration 278 lead; LoadSlot back but FUN_004a2440, LoadConfig and SnowFall off),
+  moving unk_43f9e0.h or unk_439170.h before LoadSlot in its TU. Settled with real declarations, tagged fakematch for the choice:
+  RenderDevice 0x50 `SetPaused(int)`, 0xd0 `SetupFrustum(ViewFrustum*)`, 0x118 `DrawImage(ConfigImage*)` (include/rallytrophy.h; the
+  parameters found in iteration 278) and CarBody::Up() (the third row; read as `*(Vec3*)&body->local.m[4]` in src/unk_45ad10.cpp and
+  src/unk_41b9e0.cpp): all six reactors exact.
+- Result (full run on the final sources): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; the only NONMATCHING change against
+  the triage table is Sky::Update 47 -> 56 (behaviour fix); reloccheck 83 findings, 0 definite (analysis/reloc-findings.txt unchanged);
+  relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 474 -> 473 definite, no new row (gone: ParticleBody::PointVelocity;
+  analysis/phantom-findings.txt regenerated whole). Every `//` line of the main repo's versions of the changed files is present.
+- Changed: include/rallytrophy.h, unk_41b9e0.h, unk_469630.h, unk_46c2c0.h, unk_477370.h, unk_479170.h, unk_47c460.h; src/unk_469630.cpp,
+  unk_4758b0.cpp, unk_477370.cpp, unk_479170.cpp, unk_47c460.cpp; analysis/phantom-findings.txt; this section. include/vec3.h unchanged.
+- Leads: Sky::Update's re-association cause (the grouped helper is a correct-value fix, not the original's spelling); the per-file sprite /
+  sin-cos table externs of the effect files (DAT_00561ec0 as SinCos[] or float[], DAT_00561b98 / bb8 / cb8 ..) belong in the Effect header
+  once (InitTables 0x478f50 fills them); EmitCar / CarMixView are views of the Car itself; the remaining CarBody local.m[4] / [8] casts
+  (src/unk_45ad10.cpp, unk_41b9e0.cpp, unk_4563e0.cpp, unk_46a8a0.cpp) can use Right / Up / Forward where the bytes allow.
+
+## Iteration 280 (x87check locals, re-association sweep 2, TriTest) (2026-12-20)
+
+- **Tool: `x87check.py --sym --locals`** (with or without `--resolve`; default output byte-identical, checked on `--all --sym
+  [--resolve] [--list]`). Stack locals and call results keep one name for the whole function instead of L0 / R0 per event. Naming
+  by what a local is, not where it sits: in this mode a call forgets only the 12 bytes after a lea'd slot (was 0x40), so a temporary
+  spilled across a call stays its expression tree; a local struct read back (within 0x40 bytes after a lea'd slot) is
+  `V<n>+<offset>`, n = rank of its base's first lea in the code (calls pass them in program order, so the name does not depend on the
+  load order of the sum -- naming by first use, tried first, renames the terms together with the association and hides it again;
+  vote-mapping the two sides through the equal events was tried too and is self-confirming for the same reason); other locals
+  `S<n>` (first appearance), call results `R<n>` (call order). New per-function lists: `regrouped` (every sum / product of three or
+  more terms both sides compute but group differently, anywhere in the function, terms flattened) and `swapped` (`a - b` / `a / b`
+  taken the other way round); `--quiet` prints the counts. Checked on a trial compile (UpdatePredictedTarget's v0 length through
+  LengthXZYGrouped, restored): default 1 differing event, `--locals` 12 + 1 regrouped. Docs: tool help, tools/README.md.
+- **Sweep (all 58 NONMATCHING, `--all --sym --resolve --locals`; also a scratch pass with every local masked as one name, same
+  result).** Every regrouped / swapped row:
+
+  | Function | Place | Kind | Status |
+  |---|---|---|---|
+  | ShadowUpdater::Update 0x4b9d30 (unk_4b9d30.cpp) | vertex loop g1 / g2: original (cl[8]*z + cl[4]*y) + cl[0]*x (as written), ours (cl[0]*x + cl[8]*z) + cl[4]*y | re-associated sum of clip-matrix locals (hidden by per-event names) | fixed (parentheses), 1212 -> 1204 |
+  | Sky::Update 0x475eb0 (unk_4758b0.cpp) | `150.0f / (r - q).Length()` (x + y) + z vs (y + z) + x | re-associated (include/vec3.h) | listed (owner; iteration 279 text stands) |
+  | AIDriver::UpdatePredictedTarget 0x49e3d0 | steerOffset dot, y term 0 * forward.y | zero term | tie (iteration 279) |
+  | CarBody::Collide 0x41ca70 | (a - b)^2 vs (b - a)^2, three components | swapped inside a square | tie (same value) |
+
+  No other function has a regrouped or swapped row. The `--locals` event lists differ from the default ones in three more functions,
+  all alignment / naming noise, checked by hand: LobbyScreen::Draw 0x43b1d0 (scale * constant products spilled at other places, two-term
+  products), the 0x473470 sound-cone sums (pairs one event off: the same `M + (M + phi)` trees on both sides), UpdatePathTarget 0x49c130
+  (unreliable frame walk; its three-term local sums checked in the listing: `total = (len2 + len1) + len0` and the arm-3 `segmentPos =
+  ((t * len2 + len1) + len0) / total` use the same slots in the same order as the original, arm 2 `(t * len1) + len0` likewise).
+- **TriTestA / TriTestB (src/unk_4bb170.cpp): not applied (needs two header edits, include/ is the other agent's); verified by a trial
+  compile, then restored byte-identical (headers, source, object).** SkyShadeMap is VidImage (width / height / pitch, data 0x18) and
+  SkyTexOwner is the chunk's MeshMaterial (= the material Sprite: texture 0x00, Texture::alphaImage 0x58, flags 0x9c); TriTestA /
+  TriTestB are SkySampleBit / SkySampleBilinear. With the edits below all six MATCH functions of the file stay exact (SkySampleBit
+  284 B, SkySampleBilinear 646 B), TraceNodeSweep unchanged (1630 / 756), reloccheck findings unchanged (the two calls now resolve by
+  marker). The listing for the include/ owner:
+  - include/unk_4b8b10.h, MeshMaterial: `unsigned char pad[0x18];` -> `class Texture* texture;            // 0x00` +
+    `unsigned char pad04[0x18 - 0x04];` (old line in a dated `#if 0`). Reaches 8 files (model_triangle_cache.h, unk_46bb90.h,
+    unk_45e480.h; unk_41b7f0, unk_4af230, unk_4b9b20, unk_45e480, unk_4b8b10.cpp): needs a full run.
+  - include/unk_4bb260.h: SkyShadeMap, SkyTexOwner and the two SkyTexOwner prototypes into a dated `#if 0` (TraceRay stays), then
+    `struct MeshMaterial; struct SceneVertex;` and `int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
+    float* point);        // 0x4bba10`, `float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float*
+    point);  // 0x4bbb30`.
+  - then src/unk_4bb170.cpp (mine to apply once the headers land): both definitions take `(MeshMaterial* t, const unsigned short* tri,
+    SceneVertex* verts, float* point)`; `SkyShadeMap* m;` -> `VidImage* m;`; `if (t->obj != 0) m = t->obj->map;` -> `if (t->texture != 0)
+    m = t->texture->alphaImage;`; `float* a = (float*)(verts + tri[0] * 0x2c);` -> `float* a = &verts[tri[0]].position.x;` (b, c alike);
+    `m->bits[` -> `m->data[` (5 sites); the TriTestA / TriTestB declarations into a dated `#if 0`; the two calls `TriTestA(model, tri,
+    verts, &hit.x)` -> `SkySampleBit(...)`, `TriTestB(...)` -> `SkySampleBilinear(...)`; a dated pointer line naming 9fed5b1 at each
+    definition. Lead after that: SceneVertex u / v at 0x1c / 0x20 (the `a[7]` / `a[8]` reads) and MeshMaterial retired for Sprite.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0 (ShadowUpdater 1704 B, 1212 -> 1204); reloccheck 83
+  findings, 0 definite (the same 83 with the pre-iteration objects); relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 474
+  definite. analysis/*.txt unchanged. Every `//` line of the main repo's versions of the changed files is present.
+- Compiles: ~9 single-file (3 on unk_4b9d30.cpp, 3 for the unk_49b8e0.cpp tool trial, restored; 2 for the TriTest trial, restored)
+  + 1 full run.
+- Changed: tools/x87check.py, tools/README.md, src/unk_4b9d30.cpp, this section.
+- Leads: apply the TriTest listing once include/ lands it; Vec3::Length association (Sky::Update, header round); `--locals` on MATCH
+  functions is moot (frame offsets are compared exactly), but its regrouped list is the check to run after any float edit.
+- Merge review (iteration 280, 2026-12-20): both accepted. Vec3::Length stays ungrouped -- the grouped form breaks 14 exact
+  functions, so the original helper is the plain sum; Sky::Update alone re-associates and now uses a file-local GroupedLength (behaviour
+  fix, 47 -> 56; why VC6 regroups only there is a lead). Particle views (ParticleWheel / ParticleCar / ParticleBody / EmitBody /
+  EmitWheel) retired onto Wheel / CarBody; Wheel::TireRadius / SlipA / SlipB and CarBody::Right / Forward accessors (the row-as-Vec3
+  form predates this round, 26 uses in HEAD -- a Matrix row accessor is a lead); SaveGame::LoadSlot settled with real RenderDevice
+  slot parameters (tagged). x87check --locals keeps local identities across a function (regrouped / swapped lists); sweep 2 found one
+  more re-association, ShadowUpdater::Update g1 / g2 (behaviour fix, 1212 -> 1204). TriTestA / TriTestB retired at merge from w2's
+  verified trial (MeshMaterial::texture 0x00, SkyShadeMap = VidImage, SkyTexOwner = MeshMaterial; `* 0x2c` raw offsets gone); pointer
+  lines added for the retyped sampler bodies and renamed calls. LEADS: why VC6 groups Sky::Update's Length; Matrix row accessor for
+  the `*(Vec3*)&m[n]` pattern; LoadCars through Sprite; ScanObstacles 193; CollideWith 5249.

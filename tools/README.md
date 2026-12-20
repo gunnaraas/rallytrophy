@@ -78,6 +78,18 @@ They expect locally supplied game files and toolchain components; see
   or of a by-pointer argument shows up. Locals are still renamed per event
   (`L0`..): a sum of three plain locals stays invisible; compare its fsqrt /
   faddp chain in `insdiff.py --resolve` instead.
+  `--sym --locals` (2026-12-20, iteration 280) closes that gap: stack locals
+  and call results keep one name for the whole function (a temporary spilled
+  across a call stays its expression tree, since a call then forgets only the
+  12 bytes after a lea'd slot; a local struct read back is `V<n>+<offset>`, n
+  = rank of its base's first lea in the code, so the name does not depend on
+  the load order of a sum; other locals `S<n>`, call results `R<n>`). It
+  also prints, per function, every sum / product of three or more terms that
+  both sides compute but group differently (`regrouped`, terms flattened,
+  anywhere in the function) and every `a - b` / `a / b` taken the other way
+  round (`swapped`; `(a-b)^2` vs `(b-a)^2` has the same value); `--quiet`
+  gives the counts. `--all --sym --resolve --locals --quiet` is the
+  re-association sweep. Default output is unchanged.
 - [`insdiff.py`](insdiff.py): aligned instruction diff of one NONMATCHING
   function against the original (after `match.py` on its source).
   `--resolve` (2026-12-20) shows every relocated operand as its target

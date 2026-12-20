@@ -257,6 +257,7 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 // on an effect surface.
 // Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
 // History: analysis/history/unk_469630.md
+// 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::EmitEffects(float a, float b, float c)
 {
     EmitCar* v = (EmitCar*)this;
@@ -269,18 +270,18 @@ void Car::EmitEffects(float a, float b, float c)
                 // 2026-12-15 (iteration 219, EH findings C): unwind map order pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel); same bytes.
                 Vec3 pos;
                 Vec3 vel2;
-                EmitBody* bb = *(EmitBody* volatile*)&v->body;
-                const float* trans = (const float*)&bb->pos;
+                CarBody* bb = *(CarBody* volatile*)&v->body;
+                const float* trans = (const float*)&bb->position;
                 const float* in = (const float*)&v->exhaustPos;
-                const float* mat = bb->m;
+                const float* mat = bb->local.m;
                 float* out = (float*)&pos;
                 BODY_TRANSFORM();
-                EmitBody* body = v->body;
+                CarBody* body = v->body;
                 Vec3 vel = body->vel;
-                vel += body->PointVelocity(pos);
+                vel += body->PointVel(pos);
                 vel2 = vel * 0.9f;
                 float kk = (float)rand() * kInv32767 * 0.5f + level * 1.8f + 3.0f;
-                vel2 -= body->Forward40() * kk;
+                vel2 -= body->Forward() * kk;
                 vel2.y += ((float)rand() * kInv32767 + 1.0f) * 0.5f;
                 vel2.x += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.9f;
                 vel2.y += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.5f;
@@ -289,31 +290,31 @@ void Car::EmitEffects(float a, float b, float c)
             }
         }
         if (v->detail > 1) {
-            if (v->body->sprayLevel > 0.0f) {
+            if (v->body->bestWork > 0.0f) {
                 // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
                 Vec3 dir;
-                dir.x = v->body->sprayDir.x;
-                dir.y = v->body->sprayDir.y;
-                dir.z = v->body->sprayDir.z;
-                origin.x = v->body->sprayOrigin.x;
-                origin.y = v->body->sprayOrigin.y;
-                origin.z = v->body->sprayOrigin.z;
+                dir.x = v->body->workNormal.x;
+                dir.y = v->body->workNormal.y;
+                dir.z = v->body->workNormal.z;
+                origin.x = v->body->workPos.x;
+                origin.y = v->body->workPos.y;
+                origin.z = v->body->workPos.z;
                 v->debris.Emit(&origin, &dir, b, c);
             } else {
                 v->debris.SpawnOne(a, b, c);
                 v->debris.SpawnOne(0.0f, b, c);
             }
         }
-        EmitWheel* w = v->wheel; int* sp = v->surface;
+        Wheel* w = v->wheel; int* sp = v->surface;
         for (int i = 0; i < 4; i++, sp++, w++) {
-            if (w->contact) {
+            if (w->active) {
                 int type = v->surfaces->dust[*sp];
                 int effect = v->surfaces->smoke[*sp];
-                if (type) { v->dust.Spawn(type - 1, b, c, (Car*)w, (CarBody*)v->body); }
+                if (type) { v->dust.Spawn(type - 1, b, c, w, v->body); }
                 if (effect) {
-                    v->smokeB.Spawn(effect - 1, b, c, (Car*)w, (CarBody*)v->body);
-                    if (v->detail == 2) { v->spray.Spawn(effect - 1, b, c, (Car*)w, (CarBody*)v->body); }
+                    v->smokeB.Spawn(effect - 1, b, c, w, v->body);
+                    if (v->detail == 2) { v->spray.Spawn(effect - 1, b, c, w, v->body); }
                 }
             }
         }
@@ -383,25 +384,26 @@ void Car::UpdateSurfaceMix(float k)
 // Early-continue form: each arm leaves the pos scope on its own; read the track id into a local before the last call.
 // Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
 // History: analysis/history/unk_469630.md
+// 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::UpdateTyreTracks()
 {
     EmitCar* v = (EmitCar*)this;
     for (int i = 0; i < 4; i++) {
         int surf = v->surface[i];
-        if (!v->wheel[i].contact || !v->surfaces->trackMark[surf]) {
-            v->skid[i].AddSegment(0, &v->wheelAxis[i], (Vec3*)&v->body->m[0], 0.0f, 0);
+        if (!v->wheel[i].active || !v->surfaces->trackMark[surf]) {
+            v->skid[i].AddSegment(0, &v->wheelAxis[i], &v->body->Right(), 0.0f, 0);
             continue;
         }
         Vec3 pos;
-        const float* trans = (const float*)&v->body->pos;
-        const float* mat = v->body->m;
+        const float* trans = (const float*)&v->body->position;
+        const float* mat = v->body->local.m;
         const float* in = (const float*)&v->wheel[i].position;
         float* out = (float*)&pos;
         BODY_TRANSFORM();
         pos -= v->wheelAxis[i] * (v->groundOffset - 0.015f);
-        float slip = v->wheel[i].slip;
+        float slip = v->wheel[i].combinedSlip;
         if (slip < 2.5f) {
-            v->skid[i].AddSegment(0, &v->wheelAxis[i], (Vec3*)&v->body->m[0], 0.0f, 0);
+            v->skid[i].AddSegment(0, &v->wheelAxis[i], &v->body->Right(), 0.0f, 0);
             continue;
         }
         float alpha = (slip - 2.5f) * 0.1f;
@@ -409,7 +411,7 @@ void Car::UpdateTyreTracks()
             alpha = 1.0f;
         }
         int mark = v->surfaces->trackMark[surf];
-        v->skid[i].AddSegment(&pos, &v->wheelAxis[i], (Vec3*)&v->body->m[0], alpha, mark);
+        v->skid[i].AddSegment(&pos, &v->wheelAxis[i], &v->body->Right(), alpha, mark);
     }
 }
 

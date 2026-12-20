@@ -5,6 +5,7 @@
 #define UNK_47C460_H
 
 class Camera;
+class Wheel;                           // 2026-12-20 (iteration 280): include/unk_46c2c0.h (the Spawn functions' wheel)
 
 // One live particle (0x44 bytes), threaded through `next` either in an
 // emitter's live list or in the ParticlePool free list.
@@ -89,6 +90,11 @@ public:
 };
 #endif
 
+// 2026-12-20 (iteration 280): ParticleWheel and ParticleCar are the Wheel (include/unk_46c2c0.h: position 0x14, tireRadius 0x264, slipA / slipB
+// 0x288 / 0x28c, side 0x2a8 = the wheel's index on the car, Car::Car sets wheel[i].side = i; the spawners test index 1 / 2), ParticleBody is
+// the CarBody (include/unk_41b9e0.h: position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0); Car::EmitEffects passes the Car's wheel and
+// body. Old text:
+#if 0
 // The wheel (state) passed as the 4th argument of Spawn; slip values drive the emission.
 struct ParticleWheel {
     BYTE unk0[0x14];
@@ -129,6 +135,7 @@ struct ParticleCar {
     BYTE unk290[0x2a8 - 0x290];
     int surfaceKind;                   // 0x2a8
 };
+#endif
 
 // 2026-12-15 (iteration 237): Effect, Wheel, SkidMarks, CarRain and ParallelShadow derive SceneNode; EffectBase (the stand-in for SceneNode,
 // ctor 0x4b2830 / dtor 0x4b29c0) is left only under WindowRain and CityLight and moved to include/effect_base.h. Old text:
@@ -190,7 +197,10 @@ public:
     ~CarParticles();                   // 0x47c4e0 (scalar deleting dtor 0x47c4c0)
     void SetColor(const Vec3* rgb);    // 0x47c4f0
     void Update(float dt);             // 0x47c5a0
+#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old line:
     void Spawn(int type, float a, float b, Car* car, CarBody* body); // 0x47c790
+#endif
+    void Spawn(int type, float a, float b, Wheel* wheel, CarBody* body); // 0x47c790
     virtual void Render(RenderDevice* device, Camera* camera); // 0x47c8a0
 
     Particle* SpawnCoreA(float rate);  // 0x47cd60

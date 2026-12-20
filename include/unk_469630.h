@@ -295,6 +295,9 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
  * not restructured. Include after rallytrophy.h, unk_481390.h, unk_47c460.h and the emitter headers
  * unk_477370.h, unk_478020.h, unk_479170.h, unk_47b4c0.h, unk_4741a0.h, unk_46a8a0.h. */
 
+// 2026-12-20 (iteration 280): EmitBody is the CarBody (include/unk_41b9e0.h: position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0, Forward();
+// sprayLevel / sprayOrigin / sprayDir are bestWork / workPos / workNormal, the strongest friction contact of the step). Old text:
+#if 0
 // Car body as the effect code reads it: ParticleBody (position 0x14, matrix 0x20, velocity 0x1cc) plus the
 // exhaust-spray emission block.
 struct EmitBody : public ParticleBody {
@@ -304,6 +307,7 @@ struct EmitBody : public ParticleBody {
     Vec3 sprayDir;                     // 0x278
     Vec3& Forward40() { return *(Vec3*)&m[8]; }
 };
+#endif
 
 // The table object at Car+0x14fc: per surface id effect handles (1-based, 0 = none).
 struct EmitSurfaceTable {
@@ -313,6 +317,8 @@ struct EmitSurfaceTable {
     int smoke[20];                     // 0x60c: CarEmitterB / WheelSpray type
 };
 
+// 2026-12-20 (iteration 280): EmitWheel is the Wheel (include/unk_46c2c0.h: position 0x14, combinedSlip 0x294, active 0x298). Old text:
+#if 0
 // One wheel (0x330 bytes at Car+0x28): only the flag read here.
 struct EmitWheel {
     BYTE unk0[0x14];
@@ -322,12 +328,17 @@ struct EmitWheel {
     int contact;                       // 0x298
     BYTE unk29c[0x330 - 0x29c];
 };
+#endif
 
 // The Car as the effect code sees it.
 struct EmitCar {
     BYTE unk0[0x24];
+#if 0 // 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired). Old lines:
     EmitBody* body;                    // 0x24
     EmitWheel wheel[4];                // 0x28, stride 0x330
+#endif
+    CarBody* body;                     // 0x24
+    Wheel wheel[4];                    // 0x28, stride 0x330
     BYTE unkce8[0xdb8 - 0xce8];
     Drivetrain drive;                  // 0xdb8
     BYTE unkfa0[0x10fc - 0xfa0];

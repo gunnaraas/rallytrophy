@@ -57,6 +57,10 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed the dir normalisation's squared length added
 // (z + x) + y by VC6 where the original adds (y + z) + x; `x*x + (y*y + z*z)` keeps it. 1195 -> 1212 differing (1704 bytes), differing
 // x87 events 16 -> 3 (the rest are store-schedule pairs).
+// 2026-12-20 (iteration 280, 1 compile): behaviour fix: x87check --sym --resolve --locals (stack locals named per function) showed
+// the vertex loop's g1 / g2 re-associated: the original adds (cl[8]*z + cl[4]*y) + cl[0]*x as written, VC6 had turned ours into
+// (cl[0]*x + cl[8]*z) + cl[4]*y (the cl[] terms are clip-matrix locals, so the per-event local names hid it). Explicit parentheses
+// keep the written grouping: 1212 -> 1204 differing (1704 bytes), differing x87 events 3 -> 1, regrouped sums 2 -> 0.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -163,8 +167,9 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
         ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
-            float g1 = cl[8] * v->pos[2] + cl[4] * v->pos[1] + cl[0] * v->pos[0];
-            float g2 = cl[9] * v->pos[2] + cl[5] * v->pos[1] + cl[1] * v->pos[0];
+            // 2026-12-20 (iteration 280): g1 / g2 parenthesised (behaviour fix, note above Update); previous text: 9fed5b1.
+            float g1 = (cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0];
+            float g2 = (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0];
             float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
             float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
             v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;

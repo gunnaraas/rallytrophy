@@ -147,42 +147,46 @@ float TraceRay(DrawContext* world, const float* from, const float* to)
 
 // FUNCTION: RALLYTROPHY 0x4bba10
 // Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
-int SkySampleBit(SkyTexOwner* t, const unsigned short* tri, int verts, float* point)
+// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
+// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
+int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point)
 {
-    SkyShadeMap* m;
+    VidImage* m;
     m = 0;
-    if (t->obj != 0)
-        m = t->obj->map;
+    if (t->texture != 0)
+        m = t->texture->alphaImage;
     if (m == 0)
         return 1;
-    float* a = (float*)(verts + tri[0] * 0x2c);
-    float* b = (float*)(verts + tri[1] * 0x2c);
-    float* c = (float*)(verts + tri[2] * 0x2c);
+    float* a = &verts[tri[0]].position.x;
+    float* b = &verts[tri[1]].position.x;
+    float* c = &verts[tri[2]].position.x;
     Vec3Slot w;
     BarycentricWeights(a, b, c, point, &w);
     float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * m->width;
     float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * m->height;
     int u = (m->width - 1) & RoundF(fu);
     int v = (m->height - 1) & RoundF(fv);
-    return (m->bits[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
+    return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbb30
 // Bilinear filter of the 1-bit shade map: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy.
 // Why it matches: the tests read m->bits directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
 // History: analysis/history/unk_4bb260.md
-float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, float* point)
+// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
+// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
+float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point)
 {
-    SkyShadeMap* m;
+    VidImage* m;
     m = 0;
-    if (t->obj != 0)
-        m = t->obj->map;
+    if (t->texture != 0)
+        m = t->texture->alphaImage;
     if (m == 0)
         return DAT_004e1348;
     {
-        float* a = (float*)(verts + tri[0] * 0x2c);
-        float* b = (float*)(verts + tri[1] * 0x2c);
-        float* c = (float*)(verts + tri[2] * 0x2c);
+        float* a = &verts[tri[0]].position.x;
+        float* b = &verts[tri[1]].position.x;
+        float* c = &verts[tri[2]].position.x;
         Vec3Slot w;
         BarycentricWeights(a, b, c, point, &w);
         float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * (float)m->width - 0.5f;
@@ -215,13 +219,13 @@ float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, fl
         int r0 = m->pitch * row0;
         double acc = DAT_004e134c;
         int r1 = ((m->height - 1U) & (row0 + 1)) * m->pitch;
-        if (m->bits[r0 + (col0 >> 3)] & (1 << (col0 & 7)))
+        if (m->data[r0 + (col0 >> 3)] & (1 << (col0 & 7)))
             acc = (DAT_004e1348 - (double)fx) * (DAT_004e1348 - (double)fy);
-        if (m->bits[r0 + (u1 >> 3)] & (1 << (u1 & 7)))
+        if (m->data[r0 + (u1 >> 3)] & (1 << (u1 & 7)))
             acc = (DAT_004e1348 - (double)fy) * (double)fx + acc;
-        if (m->bits[r1 + (col0 >> 3)] & (1 << (col0 & 7)))
+        if (m->data[r1 + (col0 >> 3)] & (1 << (col0 & 7)))
             acc = (DAT_004e1348 - (double)fx) * (double)fy + acc;
-        if (m->bits[r1 + (u1 >> 3)] & (1 << (u1 & 7)))
+        if (m->data[r1 + (u1 >> 3)] & (1 << (u1 & 7)))
             acc = (double)fy * (double)fx + acc;
         return (float)acc;
     }
@@ -265,8 +269,12 @@ extern double DAT_004e2a98; // 0.0001
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
 #endif
 char __cdecl PointInTri(float* pt, float* n, float* a, float* b, float* c);   // original: FUN_004b3ee0
+// 2026-12-20 (iteration 280): TriTestA / TriTestB were this file's SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared
+// a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h). Old lines:
+#if 0
 int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
 float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
+#endif
 
 // NONMATCHING: RALLYTROPHY 0x4bb3a0
 // Logic complete; original keeps the node in ebx and 0 in edi, and orders the translation dot-products differently (1662 vs 1635 bytes).
@@ -408,11 +416,12 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                                         best = t;
                                                     break;
                                                 case 1:
-                                                    if (t < best && TriTestA(model, tri, verts, &hit.x))
+                                                    // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
+                                                    if (t < best && SkySampleBit(model, tri, verts, &hit.x))
                                                         best = t;
                                                     break;
                                                 case 2:
-                                                    DAT_00581e20 = TriTestB(model, tri, verts, &hit.x) + DAT_00581e20;
+                                                    DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit.x) + DAT_00581e20;
                                                     break;
                                                 }
                                                 if (DAT_00581e20 >= DAT_004e1348)

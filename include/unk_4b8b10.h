@@ -5,7 +5,13 @@
 #include "scene_object.h"
 
 struct MeshMaterial {
+    // 2026-12-20 (iteration 280): 0x00 is the material Sprite's texture (include/sprite.h: MeshMaterial is that Sprite); its alphaImage
+    // is the 1-bit map SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) sample. Old line:
+#if 0
     unsigned char pad[0x18];
+#endif
+    class Texture* texture;            // 0x00
+    unsigned char pad04[0x18 - 0x04];
     int kind18;                        // 0x18
     int kind1c;                        // 0x1c
     unsigned char pad20[0x60 - 0x20];
