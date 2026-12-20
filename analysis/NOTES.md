@@ -8758,3 +8758,102 @@ unk_474c50.cpp, unk_45dac0.cpp, model_triangle_cache.cpp; typedef probes appende
   verified). Phantoms 485 -> 481. LEADS: UpdateLookAheadTarget's loop -- the original's bottom test re-enters the header test (the
   post-loop block reached from a real loop header may be why VC6 keeps the y*y terms); CHit / ImpContact / ImpStage views; the
   RaceDeviceSlots DrawQuad users (Color by value vs DWORD).
+
+## Iteration 277 (contact views, device users, trace) (2026-12-19)
+
+Leads of iteration 276, header-first, reactors measured after each header step (src/winmain.cpp, unk_411170.cpp, unk_44d260.cpp,
+unk_474c50.cpp, unk_45dac0.cpp, model_triangle_cache.cpp; typedef probes at the top of src/unk_411170.cpp, scratch, restored).
+~105 single-file compiles (about 50 of them cheap LoadConfig probes) + 2 full runs.
+- **CarBody contact views retired** (src/unk_41b9e0.cpp; include/unk_41ca70.h CHit, unk_41d7d0.h CPointVel, unk_41fc60.h ImpContact / ImpStage,
+  all in dated `#if 0`).
+  - CollideWith 0x41d7d0: the BodyTail view / B1 / FL macros are gone: the records are `BodyElem* c1 = elems + contactCount` (c2 on `other`),
+    counts on contactCount, RECORD calls the real CarBody::PointVel on this / other (CPointVel was a view), the mass split reads invMass.
+    6023 / 5249 -> 6019 / 5284 differing (orig 6021), raw insdiff 764 -> 768: the only changed hunk is the invMass block, a register tie
+    (ours this in ecx / other in edx, the original edx / ecx; `fld [this]; fmul st(1)` vs ours `fld st0; fmul [this]`); every operand order
+    (`f * invMass`, `other->invMass + invMass`) is canonicalised to the same code; named m1 / m2 locals: 6026 / raw 827 (not kept).
+  - ResolveContacts 0x41fc60: `BodyElem* base = elems` (was `(ImpContact*)elems`), the Vec3 members read directly (no casts): identical bytes.
+  - Respond 0x41ef60 takes the **Stage**: `Respond(Car*, Stage*, int)` (callers pass Car::stageRef.stage / StageSign::Step's Stage*: no
+    caller edit). ImpStage's tables are the stage ini's per-surface values: bounce 0x29c = **StageScene::elasticity** (Elasticity), grip
+    0x42c = **Stage::bodyFriction** (BodyFriction), surfaceActive 0x4cc = **Stage::sparks** (Sparks: the friction work is kept where
+    sparks fly). Typed in include/unk_40c830.h (StageScene: dynamics 0xac, elasticity 0xfc) and include/stage.h (bodyFriction, roughness,
+    sparks); src/unk_41b9e0.cpp includes stage.h first (all 22 functions unchanged). Identical bytes (3318 / 1883).
+- **RenderDevice slot 0x108 is `DrawTexturedQuad(Vec2*, Vec2*, Color, float, float)`: the colour is a Color by value** (vf66's DWORD was
+  wrong). Evidence: with DWORD, Game::DrawMainLine 0x4355a0 and ~20 other exact users fold the colour to `push -1` while the original
+  copies the Color object (`or edi,-1; mov [color],edi; push edi`, 4 bytes off each). LoadScreen::Draw 0x403890 passes its Color `white`
+  (was `white.value`); TrailQueue::Draw 0x40b600 passes its colour entries, which are **Color** (`TrailQueue::color` was DWORD[4]; the queue is
+  Car::queue whose four 4-byte elements have the empty ctor / dtor, CarEventQueue::ids of include/unk_45e480.h; a DWORD argument builds a
+  Color temporary through an out-of-line ctor with an EH state, +11 B); the alpha writes are `color[k].a` (were `((BYTE*)&color[k])[3]`).
+  unk_40b560.h includes color.h (two TUs, unk_40c520 / unk_40c6f0, did not see Color: full run 1's 2 compile failures).
+  - The RaceDeviceSlots users moved onto DAT_0056b0ac / the RenderDevice (106 lines in 18 files, one pointer line each naming f85f30c):
+    DrawQuad -> DrawTexturedQuad, DrawRect, SetTexture -> vf35, Slot24 / Slot32 / SetMatrix (vf48) / SetClear (vf51) / Clear / Present /
+    SetRenderState, the `RaceDeviceSlots* device` locals of the mirror (src/unk_464ab0.cpp) are `RenderDevice*`. Game::GetMenuItems returns
+    the Sprite* it holds (include/unk_4303e0.h, was void*; the RaceMode menus pass it to vf35). Every function of every file identical.
+  - **Not retired:** RaceDeviceSlots stays for five SetTexture calls whose argument is not typed as the Sprite vf35 takes: StageScreen's
+    Holder1 (e->h1, carBookNo; src/unk_420490.cpp: Holder1 / Holder2 / UiItem are views of the Sprite, dtor 0x4a86d0) and Car::DrawGauges'
+    int texture handles (GaugeTextures view of the Game's indicators / gearFonts at 0x1390fc.., and Car::metersKmh / metersMph `int`,
+    FlareSprite* in src/unk_45e480.cpp; src/unk_469630.cpp). Leads: type those as Sprite*, then retire the class (mind its ~70 symbols).
+- **Stage::UpdateAnimal 0x417540's trace is a TriCollector** (src/unk_416f30.cpp: AnimTraceView keeps `TriCollector trace` at 0x13b8;
+  AnimTrace and include/unk_417540.h's AnimalTrace (Erase 0x484380 = TriVector::Erase, Cast 0x418b90 = TriCollector::Cast) in `#if 0`;
+  hits.Erase / limit / mn / mx / sphere / Cast, the `(TriCollector*)` and `(AnimalTrace*)` casts gone). Bytes 2332 / 1472 unchanged;
+  raw insdiff 221 -> 275 (the box stores through the float arrays schedule the push / register rotation differently from the AVec
+  members). Checked again: the Stage member stays the vector + StQuery. An out-of-line `~TriCollector();` (so ~Stage would call 0x401bb0 as
+  the original does for this member) changes Car::~Car 0x461a40 (2276 -> 2212) and ViewManager::~ViewManager 0x456620 (59 -> 85), which
+  inline the hit vector's destructor of their TriCollectors; without it ~Stage inlines it (iteration 272). Lead: what makes ~Stage call
+  0x401bb0 for all its pointer vectors (an explicit `template class std::vector<void*>` in the Stage TU, or the members as vector<void*>?).
+- **Reactors.** Only LoadConfig 0x411600 moved (6 B, from the Stage / StageScene members). Probes (k typedefs, top of unk_411170.cpp) after the
+  device step: exact at -5, +15, +20, +22..24, +27. Settled with real declarations, tagged fakematch for the choice: include/stage.h's
+  **StRecord24 retired** (unused since recs13a8 became std::vector<StageProp>, iteration 272; window then -5, -3..-1, +2, +4), plus the
+  stage ini's WeatherEffect / DriveLightIntensity (StageScene 0x8c / 0x90, Stage + 0x22c / 0x230) and Splash / Skidmark / Effect1 / Effect2
+  (Stage 0x51c..0x65c) typed (+4). All six exact.
+- Result: full run 1 MATCH 2023 / DIFF 4 / COMPILE FAILED 2 (unk_40b560.h without color.h, fixed); final full run (2): see the merge line
+  below. reloccheck 103 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 481 -> 478 definite, no new row
+  (gone: AnimalTrace::Erase / Cast, CPointVel::PointVel; analysis/phantom-findings.txt regenerated whole). Every `//` line of the main
+  repo's versions of the changed files is present. src/unk_45ad10.cpp / src/unk_49fee0.cpp (another agent's) need no edit (full runs).
+- Final full run (2): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0. NONMATCHING changes: CarBody::CollideWith 0x41d7d0
+  6023 / 5249 -> 6019 / 5284 (raw 764 -> 768, the invMass register tie above); every other NONMATCHING function identical (UpdateAnimal raw
+  only). Changed: include/rallytrophy.h, stage.h, unk_40b560.h, unk_40c830.h, unk_417540.h, unk_41b9e0.h, unk_41ca70.h, unk_41d7d0.h,
+  unk_41fc60.h, unk_4303e0.h; src/unk_403230, 409690, 40b0c0, 416f30, 41b9e0, 420490, 42c2b0, 4303e0, 437ea0, 43a390, 43d770, 441370,
+  445e80, 44ea60, 459230, 464ab0, 469630, 481390, 4856e0, 491fb0 (.cpp); analysis/phantom-findings.txt; this section.
+
+## Iteration 277 (UpdateWheelContact, ScanObstacles) (2026-12-19)
+
+- **AIDriver::ScanObstacles 0x49ffa0 (src/unk_49fee0.cpp): 518 -> 193 differing, 1144 -> 1142 B (original 1149), raw insdiff -/+ lines
+  119 -> 82.** Still NONMATCHING.
+  - **Lever (new, generic): a member address passed as a call argument and read again later forms one CSE web, and that web moves
+    register choices far from it.** r3's `ownBody->position + ownBody->vel` passes &ownBody->vel; the ownSpeed dot product read
+    `ownBody->vel.x` through the same expression, so VC6 kept the address as a CSE (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`: the
+    "lea CSE" of the earlier notes, 2 of the size gap) and gave the r3 argument a different register (`lea eax` where the original has
+    `lea ecx`), which rotated the call-argument registers of every later operator call. Probes: r3 removed -> no lea; only the dot's x
+    term read through `ownCar->body->vel` -> no lea (that is iteration 134's "steering" result). A variable (ownBody) and the expression
+    it was loaded from (`ownCar->body`) are different IL to the CSE pass, though VC6 value-numbers them into the same register (all
+    uses as `ownCar->body->`: identical to all uses through the local).
+  - Kept: both speed tests as `ForwardSpeed(fwd, car)`, a file-local inline helper reading `car->body->vel` (identical bytes to the two
+    blocks written out through `ownCar->body->` / `oc->body->`); the old blocks are in dated `#if 0`. Then otherFwd stored z, y, x: the
+    original's loads x, z, y (197 -> 193). Not a symbol-count tie (1-48 typedefs: identical). All tried forms are listed at the function.
+  - Left: the register of the result-temp address in r3's oc sum and v4's two calls (the original never reuses the register it has just
+    pushed: `lea eax,[esi+0x1cc]; push eax; lea edx,[esp+..]` where ours takes eax again) — probably the same web effect between r3's
+    `oc->body->vel` and the helper's `car->body->vel` with car = oc (reading the other car's speed through ocb instead webs it with v4's
+    argument: 630); v4's copy registers; unk568's int-copy register; the dead unk0.y copy with the +8 ob base, which still merges the two
+    valid = 0 exits in every form (u3 forms 1134-1135 B / 219-225).
+- **Car::UpdateWheelContact 0x45c700 (src/unk_45ad10.cpp): unchanged (1144 / 84, raw 30).** ehcheck --nonmatching: same structure; its
+  [frame] hint is the unreferenced `unused` Vec3 (state 1), which both builds overlap with a live Vec3 (original inside dir at -0x58,
+  ours inside world at -0x4c): no byte effect. The web lever has no candidate here (its call arguments are frame addresses and the
+  hit-array IVs). Identical: the normal copy through W5_Copy / a CopyVector(float*, const float*) helper (the exact sibling
+  Car::SetState 0x4658a0's spelling), `&body->local.m[0]`; worse: local copy-constructed from the wheel position with `local.y += radius`
+  (SetState's shape, 1138 / 520) or assigned (507-510). Left as before: prologue lea ebx/esi and matrix-pointer schedule, local.y
+  operand order, dir.x fstp before the state-3 store, `add ecx,0x5a` placement, latch IV order.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 103 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 481 definite (no write); analysis/*.txt identical to main. Changed: src/unk_49fee0.cpp
+  (ForwardSpeed helper, speed blocks and old text in dated `#if 0`, otherFwd order with a pointer line naming f85f30c, attempt line),
+  src/unk_45ad10.cpp (attempt line only), this section; include/ unchanged. Every `//` line of the main repo's versions is present.
+  ~100 single-file compiles + 1 full run.
+- Merge review (iteration 277, 2026-12-20): both accepted. CHit / CPointVel / ImpContact / ImpStage retired: CollideWith reads the
+  real CarBody (5249 -> 5284 from one register tie in the invMass block -- accepted for the real types, like iteration 268's Resize),
+  Respond takes Stage* with the stage ini's per-surface Elasticity / BodyFriction / Sparks tables; RenderDevice 0x108 is
+  DrawTexturedQuad(Vec2*, Vec2*, Color, float, float) (the DWORD signature folded the colour; 106 lines in 18 files moved, the
+  `*(Color*)&color` casts predate this round); the animal trace is a real TriCollector inside AnimTraceView (UpdateAnimal bytes same,
+  raw 221 -> 275); LoadConfig settled with real StageScene / Stage ini members (tagged). ScanObstacles 518 -> 193: ForwardSpeed(fwd,
+  car) reads car->body->vel in both speed tests -- the original recomputes that address (no lea CSE with the ownBody local), so the
+  spelling follows the asm; otherFwd stored z, y, x. Phantoms 481 -> 478. LEADS: Sprite* for the five SetTexture users (Holder1 /
+  Holder2 / UiItem in src/unk_420490.cpp, GaugeTextures / metersKmh / metersMph in src/unk_469630.cpp) to retire RaceDeviceSlots
+  (~70 symbols: a reactor event); ScanObstacles' r3 / v4 temp registers (same CSE effect).

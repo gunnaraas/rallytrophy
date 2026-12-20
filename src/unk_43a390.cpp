@@ -457,7 +457,8 @@ void LobbyScreen::BuildRects()
     pos[2].y = pos[3].y = DAT_0056aeac * 256.0f + y;
     white.value = -1;
     DAT_0056b0ac->vf35(unk24);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
     float w = DAT_0056aea8; w *= 512.0f;
     float h = DAT_0056aeac; h *= 256.0f;
     float x2 = DAT_0056aea8 * 432.0f;
@@ -467,7 +468,8 @@ void LobbyScreen::BuildRects()
     pos[1].x = pos[2].x = w + x2;
     pos[2].y = pos[3].y = h + y2;
     DAT_0056b0ac->vf35(unk28);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 #include "hud_pair.h"
@@ -659,7 +661,8 @@ void LobbyScreen::Draw(int noPresent)
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
                 pos[2].y = pos[3].y = hh + ly;
-                ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
                 big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
                 int msg = 0x12f;

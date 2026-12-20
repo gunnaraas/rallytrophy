@@ -130,7 +130,10 @@ public:
     int RunHighscores();               // 0x434df0
     void PlayVictoryVideo();           // 0x452530: unk_452530.cpp (2026-12-15, iteration 240: was the free PlayVictoryVideo())
     // 2026-12-15 (iteration 241): the GameView view of include/unk_481390.h is this class; its methods are Game's:
+#if 0 // 2026-12-19 (iteration 277): returns the Sprite member (its callers select it as the device material, RenderDevice::vf35). Old line:
     void* GetMenuItems();              // 0x432a00: returns menuItems
+#endif
+    Sprite* GetMenuItems();            // 0x432a00: returns menuItems
     void StartMusic();                 // 0x432aa0: starts music set 0 (was the free G5_beginFrame / FUN_00432aa0 stand-in)
     void SwitchMusic(int mode, int value); // 0x432b30
     void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)

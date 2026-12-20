@@ -232,8 +232,10 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             float scaled = t * 255.5f;
             int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);
-            ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);`: commit f85f30c).
+            DAT_0056b0ac->vf35(m_countdown);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+            DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
         }
     }
 }
@@ -1446,9 +1448,12 @@ int RaceSession::RunAttract(RaceMode* mode)
         }
     }
     {
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
+        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
+        DAT_0056b0ac->vf24(1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
+        DAT_0056b0ac->Present();
     }
     delete m_unk34;
     m_unk34 = 0;
@@ -1721,9 +1726,12 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
     }
     {
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
+        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
+        DAT_0056b0ac->vf24(1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
+        DAT_0056b0ac->Present();
     }
     delete m_unk34;
     m_unk34 = 0;

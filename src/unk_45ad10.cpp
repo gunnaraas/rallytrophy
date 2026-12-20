@@ -1833,6 +1833,15 @@ void Car::ApplySuspensionForces()
 // rebases them at spring+0x18 / wheel+0x128 (1141 / 561). Left (84): prologue lea ebx/esi and matrix pointer load scheduled early, the
 // local.y operand order, the dir.x fstp before the EH state-3 store, `add ecx,0x5a` of the tyre pointer one slot early, latch (the
 // original stores the surface IV before loading the normal IV, both in ecx).
+// 2026-12-19 (iteration 277, ~12 compiles; placed above the iteration-215 / 260 / 261 lines so the marker still finds the definition): no kept change (1144 / 84, raw 30). Frame / EH: ehcheck --nonmatching gives the same structure;
+// its [frame] hint is the unreferenced `unused` Vec3 (state 1): the original's cleanup addresses [ebp-0x58] (inside dir, -0x5c), ours
+// [ebp-0x4c] (inside world) - a zero-reference object VC6 overlaps with a live one in both builds; no byte effect. The ScanObstacles
+// finding of this iteration (a shared address expression forms a CSE web that rotates registers) has no candidate here (the call
+// arguments are frame addresses and the hit-array IVs). Tried, identical (84 / 30): the normal copy through W5_Copy(&wp[0x188 / 4], hitNormal[i]) and
+// through a CopyVector(float*, const float*) helper as in the exact sibling Car::SetState 0x4658a0 (same `add ecx,0x5a` placement);
+// `matrix = &body->local.m[0]`. Worse: `Vec3 local(*(Vec3*)&wp[-2]); local.y += radius;` (SetState's `Vec3 local(..); local.y -=`
+// shape: 1138 / 520), `local = *(Vec3*)&wp[-2]; local.y += radius;` (507-510). The split `local.y = wp[-1]; local.y += radius;` is
+// still 84 / 28 lines (not taken, as before).
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 // 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 #if 0

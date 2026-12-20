@@ -779,8 +779,10 @@ void RaceMode::DrawCursor(HudPoint mouse)
     position[3].y = position[2].y = p->y + DAT_0056aeac * 32.0f;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_cursor);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48e840
@@ -802,8 +804,10 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48e9b0
@@ -823,8 +827,10 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48eb20
@@ -842,14 +848,17 @@ void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
     position[3].y = position[2].y = p->y + h;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     uv[0].y = uv[1].y = 0.25f;
     uv[2].y = uv[3].y = 0.5f;
     float t = (n * 2.24f + 16.0f) * 0.00390625f;
     uv[1].x = uv[2].x = t;
     position[1].x = position[2].x = t * w + x;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48ecf0
@@ -893,8 +902,10 @@ void RaceMode::DrawBars()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_bars);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_bars);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_bars);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4873b0
@@ -912,8 +923,10 @@ void RaceMode::DrawBarsLeft()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_barsLeft);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_barsLeft);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_barsLeft);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x487b30
@@ -2837,7 +2850,8 @@ draw:
     float x234 = sx * 234.0f;
     float x510 = sx * 510.0f;
     float x894 = sx * 894.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+    DAT_0056b0ac->vf32(3);
     int refTime;
     if (DAT_00565490) {
         refTime = DAT_00565494[0]->GetStageTime();
@@ -2879,7 +2893,8 @@ draw:
             text->scaleX = sx85;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, DAT_00565494[i]->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             i++;
         } while (i < DAT_00565490);
     }
@@ -3002,7 +3017,8 @@ int RaceMode::DrawTotalResults(int sort)
             text->scaleX = sx85;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, DAT_00565494[i]->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             i++;
         } while (i < DAT_00565490);
     }
@@ -3691,7 +3707,8 @@ int RaceMode::PointsScreen(int award)
             text->scaleX = sxs;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             pp++;
         } while (row < DAT_00565490);
     }
@@ -3796,8 +3813,10 @@ int RaceMode::ReplayBar(int reset)
     position[0].y = position[1].y = DAT_0056aeac * 704.0f;
     position[2].y = position[3].y = DAT_0056aeac * 768.0f;
     position[0].x = position[3].x = DAT_0056aea8 * 1024.0f * 0.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);`: commit f85f30c).
+    DAT_0056b0ac->vf35(&m_sprite254);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawRect(position, color, 1.0f, 1.0f);
     color.value = 0xffffffff;
     Car* car = m_camera->target;
     if (car) {
@@ -3829,7 +3848,8 @@ int RaceMode::ReplayBar(int reset)
     Vec2 uv[4];
     position[0].y = position[1].y = DAT_0056aeac * 720.0f;
     position[2].y = position[3].y = DAT_0056aeac * 752.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);`: commit f85f30c).
+    DAT_0056b0ac->vf35(&m_replaySprite);
     for (int i = 0; i < 7; i++) {
         float v = i == unk24c ? 0.5f : 0.0f;
         uv[0].x = uv[3].x = DAT_004ff078[i] * 0.125f;
@@ -3839,7 +3859,8 @@ int RaceMode::ReplayBar(int reset)
         float x = DAT_004ff078[i] * 32.0f;
         position[0].x = position[3].x = (x + 710.0f) * DAT_0056aea8;
         position[1].x = position[2].x = (x + 742.0f) * DAT_0056aea8;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     HudPoint* cursor = DAT_0056b0c0->GetPosition();

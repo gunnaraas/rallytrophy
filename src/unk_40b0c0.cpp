@@ -186,7 +186,8 @@ void TrailQueue::Draw(int now)
                     scaled = scaled * DAT_004e13ac;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
-                    ((BYTE*)&color[k])[3] = alpha;
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = alpha;`: commit f85f30c).
+                    color[k].a = alpha;
                     total += alpha;
                 }
                 else if (age > 0x1194)
@@ -194,11 +195,13 @@ void TrailQueue::Draw(int now)
                     float scaled = (float)(age - 0x1194) * DAT_004e13b0;
                     scaled = scaled * DAT_004e13ac;
                     int delta = TrailFloatToInt(scaled);
-                    ((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).
+                    color[k].a = (BYTE)(0xff - delta);
                     total += 0x1fe - (BYTE)(0xff - delta);
                 }
                 else {
-                    ((BYTE*)&color[k])[3] = 0xff;
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = 0xff;`: commit f85f30c).
+                    color[k].a = 0xff;
                     total += 0xff;
                 }
                 alive++;
@@ -235,7 +238,8 @@ void TrailQueue::Draw(int now)
         if (used[i]) {
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
-            DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
+            DAT_0056b0ac->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }
         i = (i + 1) & 3;

@@ -182,7 +182,11 @@ public:
       // (Car::PhysicsStep passes `this`, StageSign::Step 0). Old line:
     void Respond(void* car, void* stage, int flag); // 0x41ef60 (defined as RespBody::Respond, a view of this class)
 #endif
+#if 0 // 2026-12-19 (iteration 277): the stage is the Stage (Car::PhysicsStep passes stageRef.stage, StageSign::Step its stage; the body reads
+      // the stage ini's per-surface Elasticity / BodyFriction / Sparks). Old line:
     void Respond(class Car* car, void* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
+#endif
+    void Respond(class Car* car, class Stage* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
     void SetCollision(ModelObject* part);  // 0x41c920
     void SetCollision2(ModelObject* part); // 0x41c990

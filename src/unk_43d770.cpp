@@ -601,7 +601,8 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     pos[3].y = pos[2].y = DAT_0056aeac * 24.0f + y;
     pos[3].x = x;
     device->vf35((Sprite*)material);
-    ((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x43f570
@@ -638,7 +639,8 @@ void PlayerNameMenu::DrawPlate(float x, float y)
     pos[1].x = pos[2].x = (x + 512.0f) * DAT_0056aea8;
     pos[2].y = pos[3].y = (y + 256.0f) * DAT_0056aeac;
     DAT_0056b0ac->vf35(plate);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x43f8b0

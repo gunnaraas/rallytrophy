@@ -130,12 +130,16 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.world.m[12] = s_view.position.x;
     s_view.world.m[13] = s_view.position.y;
     s_view.world.m[14] = s_view.position.z;
-    RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(s_view.world.m, 1);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    RenderDevice* device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
+    device->vf48(s_view.world.m, 1);
     SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     ((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(view->world.m, 1);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(view->world.m, 1);`: commit f85f30c).
+    device->vf48(view->world.m, 1);
     SetProjection(DAT_0056b0ac, view->fov, view->nearPlane, view->farPlane);
 }
 
@@ -193,7 +197,8 @@ void Car::DrawMirror(float dt)
     s_view.world.m[12] = s_view.position.x;
     s_view.world.m[13] = s_view.position.y;
     s_view.world.m[14] = s_view.position.z;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);`: commit f85f30c).
+    DAT_0056b0ac->SetRenderState(0xe, 1);
     s_context.ClearViews();
     FUN_0048e660_plain();
     MirrorStage* stage = (MirrorStage*)car->stage;
@@ -223,12 +228,17 @@ void Car::DrawMirror(float dt)
     int h = FloatToInt(s_mirrorSize.y * DAT_0056aeac);
     ((MirrorDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
     ((MirrorDevice*)DAT_0056b0ac)->SetViewport(x, y, w, h);
-    RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->Slot24(2);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    RenderDevice* device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot24(2);`: commit f85f30c).
+    device->vf24(2);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
     device->SetRenderState(1, 1);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->SetMatrix(s_view.world.m, 1);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
+    device->vf48(s_view.world.m, 1);
     SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     s_context.FUN_004b7c80(DAT_0056b0ac, &s_view);
@@ -250,21 +260,29 @@ void Car::DrawMirror(float dt)
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
 #endif
     DAT_00501450->DrawLightsExcept(&s_context, &s_view, (Car*)this);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
     device->SetRenderState(1, 1);
     DAT_00501450->DrawNameTags(&s_view);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->Slot32(3);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).
+    device->vf32(3);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);`: commit bed2c18).
     car->stage->UpdateWeather(DAT_0056b0ac, &s_view, &s_context, 0.0f);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
-    device->Slot32(3);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).
+    device->vf32(3);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
     device->SetRenderState(0xe, 0);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
     device->SetRenderState(1, 2);
     ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
-    device = (RaceDeviceSlots*)DAT_0056b0ac;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
+    device = DAT_0056b0ac;
     device->SetRenderState(0xd, 0);
 }
 

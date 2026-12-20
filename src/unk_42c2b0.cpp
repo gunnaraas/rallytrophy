@@ -698,8 +698,10 @@ void GameScreen1E9C::DrawRanking()
     pos[1].x = pos[2].x = (H4D_X0 + H4D_W) * DAT_0056aea8;
     pos[2].y = pos[3].y = (H4D_Y0 + H4D_H) * DAT_0056aeac;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
+    DAT_0056b0ac->vf35(box);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     text->color.value = color.value;
     float y = DAT_004e161c * DAT_0056aeac;
     float x = DAT_004e15f0 * DAT_0056aea8;
@@ -794,8 +796,10 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
     pos[0].y = pos[1].y = y;
     pos[2].x = pos[1].x = DAT_0056aea8 * 32.0f + x;
     pos[2].y = pos[3].y = DAT_0056aeac * 16.0f + y;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(flags);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(flags);`: commit f85f30c).
+    DAT_0056b0ac->vf35(flags);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x42e900

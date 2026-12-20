@@ -3,6 +3,7 @@
 // of unk_481390.h (reached by all files through rallytrophy.h) flips 242 functions, so the other users keep the partial view. `_$E` numbers renumbered (renum.py).
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/unk_41b9e0.h.
 // 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
+#include "stage.h"
 #include "unk_41b9e0.h"
 #include "mesh_list.h"
 #include "unk_402d70.h"
@@ -129,6 +130,9 @@ extern float DAT_004e1348;
 extern HashMap DAT_00508510;
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
 
+// 2026-12-19 (iteration 277): BodyTail was a view of the CarBody (model = attach, contacts = elems, cnt = contactCount) and FL(p, 0x130) its
+// invMass; CollideWith reads the real members now. Old text:
+#if 0
 struct BodyTail {                      // contact bookkeeping at the end of a body
     char u0[0x234];
     ColModel** model;                  // 0x234
@@ -137,6 +141,7 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 };
 #define B1(p) ((BodyTail*)(p))
 #define FL(p, o) (*(float*)((char*)(p) + (o)))
+#endif
 
 // Scales a vector in place.
 static inline void Scale(Vec3& v, float k)
@@ -149,10 +154,13 @@ static inline void Scale(Vec3& v, float k)
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
 #define DOT2_ZYX float dot2 = dv.z * Bn[2]; dot2 = dv.y * Bn[1] + dot2; dot2 = dv.x * Bn[0] + dot2;
 #define DOT2_XZY float dot2 = dv.x * Bn[0]; dot2 = dv.z * Bn[2] + dot2; dot2 = dv.y * Bn[1] + dot2;
+// 2026-12-19 (iteration 277): RECORD calls CarBody::PointVel 0x4204f0 on this / other and counts on contactCount (were
+// `((CPointVel*)this)->PointVel(hit)`, `((CPointVel*)other)->PointVel(hit)`, `B1(this)->cnt = B1(this)->cnt + 1;` and
+// `B1(other)->cnt = B1(other)->cnt + 1;`: previous commit f85f30c).
 #define RECORD(DOT2) \
     { \
-        Vec3 va = ((CPointVel*)this)->PointVel(hit); \
-        Vec3 vb = ((CPointVel*)other)->PointVel(hit); \
+        Vec3 va = PointVel(hit); \
+        Vec3 vb = other->PointVel(hit); \
         va.x = v1.x + va.x; va.y = v1.y + va.y; va.z = v1.z + va.z; \
         vb.x = v2.x + vb.x; vb.y = v2.y + vb.y; vb.z = v2.z + vb.z; \
         Vec3 dv = va; dv.x = va.x - vb.x; dv.y = va.y - vb.y; dv.z = va.z - vb.z; \
@@ -164,7 +172,7 @@ static inline void Scale(Vec3& v, float k)
             c1->v.x = dv.x; c1->v.y = dv.y; c1->v.z = dv.z; \
             Scale(c1->v, f1); \
             c1++; \
-            B1(this)->cnt = B1(this)->cnt + 1; \
+            contactCount = contactCount + 1; \
         } \
         if (flag != 0) { \
             dv = -dv; \
@@ -176,7 +184,7 @@ static inline void Scale(Vec3& v, float k)
                 c2->v.x = dv.x; c2->v.y = dv.y; c2->v.z = dv.z; \
                 Scale(c2->v, f2); \
                 c2++; \
-                B1(other)->cnt = B1(other)->cnt + 1; \
+                other->contactCount = other->contactCount + 1; \
             } \
         } \
         hits++; \
@@ -1203,6 +1211,7 @@ int ColBody::Collide(TriCollector* q, int unused)
 // prop (src/unk_40a640.cpp); Car::ApplyCarCollisions then resolves the contacts (ResolveContacts 0x41fc60). The model reads go through the
 // real ColHolder (`attach->p`, was `*B1(x)->model`: same bytes); the contact array stays the BodyTail view (CarBody::elems is the opaque
 // BodyElem, CHit the contact layout). Retyped lines' previous text: 3ac94a9.
+// 2026-12-19 (iteration 277, ~6 compiles): BodyTail / B1 / FL / CPointVel retired (elems, contactCount, invMass, PointVel): 6023 / 5249 -> 6019 / 5284, raw 764 -> 768, only the invMass block differs (register tie: this ecx / other edx, original edx / ecx). Tried: `f * invMass` operand orders, `other->invMass + invMass` (canonicalised, identical), m1 / m2 locals (6026, raw 827).
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
@@ -1319,16 +1328,19 @@ int CarBody::CollideWith(CarBody* other, int flag)
     tm->ClearInts();
     DAT_00508510.Init();
     CShape shA, shB;
-    CHit* c2 = B1(other)->contacts + B1(other)->cnt;
-    CHit* c1 = B1(this)->contacts + B1(this)->cnt;
+    // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
+    // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
+    BodyElem* c2 = other->elems + other->contactCount;
+    BodyElem* c1 = elems + contactCount;
     Vec3 v1 = vel;
     Tri* A = head;
     int hits = 0;
     int gen = 1;
     Vec3 v2 = other->vel;
-    float f = DAT_004e1348 / (FL(this, 0x130) + FL(other, 0x130));
-    float f1 = FL(this, 0x130) * f;
-    float f2 = FL(other, 0x130) * f;
+    // 2026-12-19 (iteration 277): invMass (was `FL(this, 0x130)` / `FL(other, 0x130)` in the three lines, previous commit f85f30c).
+    float f = DAT_004e1348 / (invMass + other->invMass);
+    float f1 = invMass * f;
+    float f2 = other->invMass * f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
         float* An = &A->n.x;
@@ -1482,7 +1494,12 @@ static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& p
 // 0x26c / 0x278 (were d268 / g26c / g278), FUN_004204f0 = PointVel, FUN_0041c010 = Integrate; the car is the Car (limit = damageSpeedMin
 // 0x1080, the RespCar view retired); the stage stays the ImpStage view (its surface tables are not yet Stage members). The old definition
 // follows the new one in a dated `#if 0`.
-void CarBody::Respond(Car* car, void* stage, int flag)
+// 2026-12-19 (iteration 277): the stage is the Stage (ImpStage retired, include/unk_41fc60.h): bounce = scene.elasticity (Stage + 0x29c), grip =
+// bodyFriction (0x42c), surfaceActive = sparks (0x4cc): the stage ini's per-surface Elasticity / BodyFriction / Sparks values, indexed by the
+// triangle's surface id. Previous lines (commit f85f30c): `void CarBody::Respond(Car* car, void* stage, int flag)`,
+// `float grip = ((ImpStage*)stage)->grip[SID(ct)] * 9.81f;`, `float bounce = imp * ((ImpStage*)stage)->bounce[SID(ct)];`,
+// `... float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];`, `if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ...`.
+void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {
         return;
@@ -1586,7 +1603,7 @@ void CarBody::Respond(Car* car, void* stage, int flag)
                     vel.z = inv * vel.z;
                     ct->len = tl;
                     ct->dir = vel;
-                    float grip = ((ImpStage*)stage)->grip[SID(ct)] * 9.81f;
+                    float grip = stage->bodyFriction[SID(ct)] * 9.81f;
                     float tg = tl * invDt;
                     float f = imp * invDt;
                     if (tg < grip) {
@@ -1602,7 +1619,7 @@ void CarBody::Respond(Car* car, void* stage, int flag)
                 } else {
                     ct->active = 0;
                 }
-                float bounce = imp * ((ImpStage*)stage)->bounce[SID(ct)];
+                float bounce = imp * stage->scene.elasticity[SID(ct)];
                 Vec3 F = ct->n;
                 F.x = F.x * bounce;
                 F.y = F.y * bounce;
@@ -1676,8 +1693,8 @@ void CarBody::Respond(Car* car, void* stage, int flag)
             m.y = m.y * d.y;
             m.z = m2 * d.z;
             Scale(m, ct->f);
-            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];
-            if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
+            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * stage->bodyFriction[SID(ct)];
+            if (stage->sparks[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;
                 workPos = ct->pt;
                 workNormal = ct->n;
@@ -1926,10 +1943,18 @@ typedef char ImpOffsetCheck[(offsetof(U40A850Body, pos) == 0x14 && offsetof(U40A
                              && offsetof(U40A850Body, maxImpact) == 0x240 && offsetof(U40A850Body, hitPos) == 0x244 && offsetof(U40A850Body, hitImpulse) == 0x250
                              && offsetof(U40A850Body, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
 #endif
+#if 0 // 2026-12-19 (iteration 277): ImpStage retired (its speedThreshold is Car::damageSpeedMin; the surface tables are Stage members). Old text:
 typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
                              && offsetof(CarBody, force2) == 0x1fc && offsetof(CarBody, torque2) == 0x208 && offsetof(CarBody, centre) == 0x224
                              && offsetof(CarBody, maxImpact) == 0x240 && offsetof(CarBody, hitPos) == 0x244 && offsetof(CarBody, hitImpulse) == 0x250
                              && offsetof(CarBody, hitNormal) == 0x25c && offsetof(ImpStage, speedThreshold) == 0x1080) ? 1 : -1];
+#endif
+typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
+                             && offsetof(CarBody, force2) == 0x1fc && offsetof(CarBody, torque2) == 0x208 && offsetof(CarBody, centre) == 0x224
+                             && offsetof(CarBody, maxImpact) == 0x240 && offsetof(CarBody, hitPos) == 0x244 && offsetof(CarBody, hitImpulse) == 0x250
+                             && offsetof(CarBody, hitNormal) == 0x25c && offsetof(Car, damageSpeedMin) == 0x1080
+                             && offsetof(Stage, scene.elasticity) == 0x29c && offsetof(Stage, bodyFriction) == 0x42c
+                             && offsetof(Stage, sparks) == 0x4cc) ? 1 : -1];
 #define BITS(x) (*(int*)&(x))
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one at the top of the file.
 #if 0
@@ -1977,20 +2002,20 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
-    ImpContact* base = (ImpContact*)elems;
-    ImpContact* c = base;
+    BodyElem* base = elems;
+    BodyElem* c = base;
     unsigned i;
     for (i = 0; i < cnt; i++, c = base + i) {
-        ScenePoint vv(*(ScenePoint*)c->v);
-        float dot = vv.y * c->n[1] + vv.z * c->n[2] + vv.x * c->n[0];
+        ScenePoint vv(c->v);
+        float dot = vv.y * c->n.y + vv.z * c->n.z + vv.x * c->n.x;
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
         } else {
             c->active = 1;
-            ScenePoint t(*(ScenePoint*)c->n);
+            ScenePoint t(c->n);
             Scale(t, dot);
-            *(ScenePoint*)c->v = vv;
-            *(ScenePoint*)c->imp = t;
+            c->v = vv;
+            c->imp = t;
             if (Bits(t.x) & 0x80000000) neg.x = neg.x + t.x; else pos.x = pos.x + t.x;
             if (Bits(t.y) & 0x80000000) neg.y = neg.y + t.y; else pos.y = pos.y + t.y;
             if (Bits(t.z) & 0x80000000) neg.z = neg.z + t.z; else pos.z = pos.z + t.z;
@@ -2012,34 +2037,34 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     c = base;
     for (unsigned k = 0; k < contactCount; k++, c++) {
         if (c->active != 0) {
-        const float* ip = c->imp;
-        Vec3 w(*(Vec3*)c->imp);
+        const float* ip = &c->imp.x;
+        Vec3 w(c->imp);
         float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
         float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
         float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
         w.x = tx * ip[0]; w.y = ty * ip[1]; w.z = tz * ip[2];
-        float pen = w.y * c->n[1]; pen = w.x * c->n[0] + pen; pen = w.z * c->n[2] + pen;
+        float pen = w.y * c->n.y; pen = w.x * c->n.x + pen; pen = w.z * c->n.z + pen;
         if ((pen = -pen) > DAT_004e134c) {
-        ScenePoint r(*(ScenePoint*)c->pt);
+        ScenePoint r(c->pt);
         Vec3 rn, av;
         r -= centre;
-        rn = CrossProduct(r, *(Vec3*)c->n);
+        rn = CrossProduct(r, c->n);
         Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
-        float inv = DAT_004e1348 / (rn.y * c->n[1] + rn.z * c->n[2] + rn.x * c->n[0] + invMass);
+        float inv = DAT_004e1348 / (rn.y * c->n.y + rn.z * c->n.z + rn.x * c->n.x + invMass);
         float jj = inv * pen + inv * pen;
-        ScenePoint j(*(ScenePoint*)c->n);
+        ScenePoint j(c->n);
         Scale(j, jj);
         force2 += j;
         {
-            ScenePoint r2(*(ScenePoint*)c->pt);
+            ScenePoint r2(c->pt);
             r2 -= centre;
             torque2 += CrossProduct(j, r2);
         }
         if (car != 0) {
-            float spd = c->n[1] * ip[1]; spd = c->n[0] * ip[0] + spd; spd = c->n[2] * ip[2] + spd;
+            float spd = c->n.y * ip[1]; spd = c->n.x * ip[0] + spd; spd = c->n.z * ip[2] + spd;
             if (thresh < (spd = -spd)) {
-                Vec3 d(*(Vec3*)c->pt);
+                Vec3 d(c->pt);
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
                 const float* m = local.m;
                 const float* p = &position.x;
@@ -2048,14 +2073,14 @@ void CarBody::ResolveContacts(Car* car, void* unused)
                 float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
                 float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
                 float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
-                ln.x = local.m[1] * c->n[1] + local.m[2] * c->n[2] + c->n[0] * local.m[0];
-                ln.y = c->n[0] * local.m[4] + (local.m[6] * c->n[2] + local.m[5] * c->n[1]);
-                ln.z = c->n[0] * local.m[8] + (local.m[10] * c->n[2] + local.m[9] * c->n[1]);
+                ln.x = local.m[1] * c->n.y + local.m[2] * c->n.z + c->n.x * local.m[0];
+                ln.y = c->n.x * local.m[4] + (local.m[6] * c->n.z + local.m[5] * c->n.y);
+                ln.z = c->n.x * local.m[8] + (local.m[10] * c->n.z + local.m[9] * c->n.y);
                 car->AddContact(&lp, &ln, spd);
                 if (maxImpact < spd * inv) {
-                    hitNormal.x = c->n[0];
-                    hitNormal.y = c->n[1];
-                    hitNormal.z = c->n[2];
+                    hitNormal.x = c->n.x;
+                    hitNormal.y = c->n.y;
+                    hitNormal.z = c->n.z;
                     float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; hitImpulse.x = s250;
                     float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; hitImpulse.y = s254;
                     float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; hitImpulse.z = s258;

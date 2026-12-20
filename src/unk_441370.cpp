@@ -1567,7 +1567,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     pos[2].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
     pos[3].x = DAT_0056aea8 * TF_PHOTOX;
     pos[3].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     DAT_0056b0ac->vf35(info.stageInfo[curStage]);
     a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
     if (a > 1.0f)
@@ -1579,7 +1580,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     if (slideDir == 0)
         a = 0.0f;
     color = TF_Color(1.0f, 1.0f, 1.0f, a);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
@@ -1611,7 +1613,8 @@ void TrackSelectMenu::DrawTrackBook()
     pos[2].y = bottom;
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
     pos[3].x = DAT_0056aea8 * TSB_BookX;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445e50

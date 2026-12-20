@@ -126,6 +126,8 @@ struct AnimSphere { float x, y, z, r; ~AnimSphere() {} };
 #if 0
 struct AnimDir { AVec Scale(float k) const; };          // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
 #endif
+// 2026-12-19 (iteration 277): AnimTrace is the TriCollector (include/unk_418570.h; AnimTraceView below). Old text:
+#if 0
 struct AnimTrace {                                      // the hit collector at Stage + 0x13b8 (AnimalTrace layout)
     int alloc;
     void* first;                                        // 0x04
@@ -138,6 +140,7 @@ struct AnimTrace {                                      // the hit collector at 
     SceneSphere* sphere;                                // 0x2c
     int mode;                                           // 0x30
 };
+#endif
 
 #if 0 // 2026-12-19 (iteration 272): unused (the records are StageProp). Old text:
 struct E24 { float f[9]; };
@@ -221,9 +224,18 @@ struct AnimStageView {
 // TriCollector member (what UpdateAnimal uses: hits.Erase, CollectInSphere, Cast) makes ~Stage 0x40ebc0 inline the hit vector's destructor
 // (2012 B, 770 differing; the original calls the out-of-line ~vector 0x401bb0 at 0x40efcd, as for its other pointer vectors), so the
 // Stage member stays as it is and the trace is reached through this view.
+#if 0 // 2026-12-19 (iteration 277): the trace is the TriCollector (AnimTrace / AnimalTrace retired: hits = first / last, mn / mx = lo / hi, limit =
+      // mode; Erase 0x484380 = TriVector::Erase, Cast 0x418b90 = TriCollector::Cast). The Stage member stays (see above; an out-of-line
+      // ~TriCollector, which would keep ~Stage's call to 0x401bb0, changes Car::~Car 0x461a40 and ViewManager::~ViewManager 0x456620, which
+      // inline the hit vector's destructor of their own TriCollectors). Old text:
 struct AnimTraceView {
     BYTE pad0[0x13b8];
     AnimTrace trace;                                    // 0x13b8
+};
+#endif
+struct AnimTraceView {
+    BYTE pad0[0x13b8];
+    TriCollector trace;                                 // 0x13b8
 };
 #define SV ((AnimTraceView*)this)
 #if 0 // 2026-12-15 (iteration 244): typed index (same bytes). Old line:
@@ -438,6 +450,7 @@ void Stage::Reset()
 // line replaced in the body is in the previous text: 3ac94a9.
 // 2026-12-19 (iteration 275, ~2 compiles): the hit sphere is the SceneSphere (AnimSphere in #if 0; centre + radius, the centre's ScenePoint
 // gives the empty-destructor EH state: ehcheck --nonmatching same structure), the CollectInSphere cast of it is gone. 2332 / 1472 unchanged.
+// 2026-12-19 (iteration 277, ~3 compiles): the trace typed TriCollector (AnimTrace / AnimalTrace retired): 2332 / 1472 unchanged, raw insdiff 221 -> 275 (the mn / mx float-array stores schedule the CollectInSphere push and registers differently from the AVec lo / hi). An out-of-line ~TriCollector to type the Stage member breaks Car::~Car / ViewManager::~ViewManager (NOTES iteration 277).
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
@@ -605,16 +618,20 @@ tail:
         sph.center.y = vec1378.y;
         sph.center.z = vec1378.z;
         sph.radius = rad;
-        AnimTrace* trace = &SV->trace;
-        ((AnimalTrace*)trace)->Erase(trace->first, trace->last);
-        trace->mode = 0xf;
+        // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
+        TriCollector* trace = &SV->trace;
+        // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
+        trace->hits.Erase(trace->hits.begin(), trace->hits.end());
+        // 2026-12-19 (iteration 277): the TriCollector (previous line `trace->mode = 0xf;`: commit f85f30c).
+        trace->limit = 0xf;
         SV->trace.sphere = &sph;
-        trace->lo.x = lo.x;
-        trace->lo.y = lo.y;
-        trace->lo.z = lo.z;
-        trace->hi.x = hi.x;
-        trace->hi.y = hi.y;
-        trace->hi.z = hi.z;
+        // 2026-12-19 (iteration 277): the TriCollector (previous lines `trace->lo.x = lo.x; trace->lo.y = lo.y; trace->lo.z = lo.z; trace->hi.x = hi.x; trace->hi.y = hi.y; trace->hi.z = hi.z;`: commit f85f30c).
+        trace->mn[0] = lo.x;
+        trace->mn[1] = lo.y;
+        trace->mn[2] = lo.z;
+        trace->mx[0] = hi.x;
+        trace->mx[1] = hi.y;
+        trace->mx[2] = hi.z;
 #if 0 // 2026-12-15 (iteration 234): RaceScene is the Stage, CollectInSphere is a Stage member; old line:
         ((RaceScene*)this)->CollectInSphere((TriCollector*)trace, (S6Sphere*)&sph);
 #endif
@@ -624,7 +641,8 @@ tail:
 #endif
         // 2026-12-19 (iteration 275): the sphere is the SceneSphere (previous line
         // `CollectInSphere((TriCollector*)trace, (SceneSphere*)&sph);`: commit 495f1c4).
-        CollectInSphere((TriCollector*)trace, &sph);
+        // 2026-12-19 (iteration 277): the TriCollector (previous line `CollectInSphere((TriCollector*)trace, &sph);`: commit f85f30c).
+        CollectInSphere(trace, &sph);
 
         ModelObject* obj = owned13a4->owner;   // the animal's model part
         AnimVec a;
@@ -642,8 +660,9 @@ tail:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
 #endif
         AnimVec ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
-        float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
-        float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
+        // 2026-12-19 (iteration 277): the TriCollector (previous lines `float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0); float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);`: commit f85f30c).
+        float h1 = trace->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
+        float h2 = trace->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
 #if 0 // 2026-12-15 (iteration 244): float word. Old line:
         (SV->animal)->Interp(SV->w13a0.f);
 #endif

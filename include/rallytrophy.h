@@ -154,7 +154,13 @@ public:
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
+#if 0 // 2026-12-19 (iteration 277): named, and the colour is a Color by value: the race-mode / menu / HUD callers (the RaceDeviceSlots
+      // view's DrawQuad) copy a Color object into the argument (`or edi,-1; mov [color],edi; push edi`, Game::DrawMainLine 0x4355a0: a
+      // DWORD argument folds to `push -1`, 4 bytes off in ~20 functions); LoadScreen::Draw passes its Color `white`, TrailQueue::Draw its
+      // Color entries (the queue's four 4-byte elements have the empty ctor / dtor: CarEventQueue::ids, include/unk_45e480.h). Old line:
     virtual void vf66(class Vec2* positions, class Vec2* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
+#endif
+    virtual void DrawTexturedQuad(class Vec2* positions, class Vec2* uvs, class Color color, float sx, float sy); // 0x108: textured quad
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf67();
 #endif

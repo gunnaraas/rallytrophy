@@ -125,13 +125,25 @@ public:
       // Stage + 0x234..0x248), read by Stage::UpdateAnimal 0x417540. Old line:
     BYTE pad8c[0x1a0 - 0x8c];
 #endif
+#if 0 // 2026-12-19 (iteration 277): the stage ini's WeatherEffect / DriveLightIntensity (StageConfigLoader::weatherEffect / driveLightIntensity,
+      // include/unk_411600.h: Stage + 0x22c / 0x230). fakematch: typed with the surface tables below for the LoadConfig 0x411600 symbol-count
+      // tie (NOTES iteration 277). Old line:
     BYTE pad8c[0x94 - 0x8c];
+#endif
+    int weatherEffect;                     // 0x8c (Stage + 0x22c): WeatherEffect (0 none, rain / snow)
+    float driveLightIntensity;             // 0x90 (Stage + 0x230): DriveLightIntensity
     float animalSpeed[2];                  // 0x94 (Stage + 0x234): AnimalSpeed ([0] walking, [1] inside the scare distance)
     float animalAnimationSpeed;            // 0x9c (Stage + 0x23c): AnimalAnimationSpeed (animation phase per unit walked, over animalSpeed[0])
     float animalActivateDistance;          // 0xa0 (Stage + 0x240): AnimalActivateDistance (spawn on a record within this distance of the player ...)
     float animalScareDistance;             // 0xa4 (Stage + 0x244): AnimalScareDistance (... and outside activate - scare)
     float animalPropability;               // 0xa8 (Stage + 0x248): AnimalPropability (sic; chance per spawn, 1023 = always)
+#if 0 // 2026-12-19 (iteration 277): the stage ini's per-surface Dynamics / Elasticity values (StageConfigLoader::dynamics / elasticity,
+      // include/unk_411600.h: Stage + 0x24c / 0x29c; CarBody::Respond 0x41ef60 scales the normal impulse by elasticity[tri->id]). Old line:
     BYTE padac[0x1a0 - 0xac];
+#endif
+    int dynamics[20];                      // 0xac (Stage + 0x24c): Dynamics per surface (R0-R4, T0-T9, S0-S4)
+    float elasticity[20];                  // 0xfc (Stage + 0x29c): Elasticity per surface (the contact bounce, CarBody::Respond)
+    BYTE pad14c[0x1a0 - 0x14c];
 };
 
 // 2026-12-15 (iteration 219): the methods below were declared on StageScene, but their `this` is the whole Stage (the offsets are Stage offsets: 0x2c / 0x3c scene and block

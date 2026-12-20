@@ -100,6 +100,22 @@ static inline void Normalize(Vec3& v)
 // ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
 static inline const ScenePoint& SP(const Vec3& v) { return v; }
 
+// The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
+// 2026-12-19 (iteration 277): reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb
+// locals: with the locals, VC6 shares the address &ownBody->vel between r3's operator+ argument and the dot product
+// (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`, 2 bytes) and rotates the call-argument registers after the `diff` call; the
+// original has neither (518 -> 197 differing).
+static inline float ForwardSpeed(const Vec3& fwd, Car* car)
+{
+    float s = 0;
+    if (car->body->vel.x * car->body->vel.x + car->body->vel.y * car->body->vel.y + car->body->vel.z * car->body->vel.z > 0.0f) {
+        s = fwd.y * car->body->vel.y;
+        s = fwd.z * car->body->vel.z + s;
+        s = fwd.x * car->body->vel.x + s;
+    }
+    return s;
+}
+
 // NONMATCHING: RALLYTROPHY 0x49ffa0
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
 // and drops rel.y in Length(), as ours does (checked in the listings). Tried: ob declared inside the branch (92 lines), diff = rel copy
@@ -167,6 +183,23 @@ static inline const ScenePoint& SP(const Vec3& v) { return v; }
 // r3 on ocb (562 / 107 insns), ocb after diff (748), direct-initialised diff (identical), rel on `own` (965); the u3 form
 // (`ob->unk0 = ocb->position; obstacles[i].unk0.y = 0;`) with the two Length() calls: 1137 B / 517, exits still merged, and the
 // call-argument register rotation after the `diff` call is unchanged by it (the +8 ob base and the dead y copy do not shift it).
+// 2026-12-19 (iteration 277, ~70 compiles): 518 -> 193 differing, 1144 -> 1142 B (original 1149), raw insdiff -/+ lines 119 -> 82. Both
+// speed tests are ForwardSpeed(fwd, car) calls (a file-local inline helper reading `car->body->vel`, not the loop's ownBody / ocb
+// locals). Cause found by probes: the address &ownBody->vel of r3's operator+ argument formed one CSE web with the ownSpeed dot
+// product (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`, the "lea CSE" of the notes above) and that web rotated the call-argument registers
+// after the `diff` call (`lea eax/ecx` where the original has ecx/edx). r3 removed (probe): no lea. The original's code has no such
+// web, so its speed tests do not read vel through the same expressions as r3 / v4: through `ownCar->body->` / `oc->body->` written
+// out (identical bytes to the helper) or the helper; through ocb or the ownBody local (as before) or a helper taking the CarBody*
+// (518), a helper with a `CarBody* b = car->body` local (630), only the own block via the car (630), the other car via
+// `listeners[i]->car->body` (709, 1225 B), r3 on ocb with ocb declared before it (261), v4 on oc->body (237), a helper taking
+// `const Vec3& vel` (523: the whole own body pointer becomes &vel, `add ebp,0x1cc`), the x term via vel.X() / vel[0] (460 / 518),
+// two-return or if/else helper bodies (916). Then otherFwd stored z, y, x (was x, y, z): the original's loads x, z, y and
+// registers (197 -> 193; x,z,y / z,x,y / y,x,z 197-199). Not a symbol-count tie (1-48 typedefs before the function: identical).
+// No gain on top: `ob->unk0 = ocb->position` (identical), the u3 dead-y-copy forms (`obstacles[i].unk0.y = 0`, with obstacles[i]
+// exits, ob declared in the success arm: 1134-1135 B / 219-225, the two valid = 0 exits still merge), `float ownSpeed; ownSpeed =`
+// and `ownSpeed = unk568 = ...` (identical). Left: the argument registers of r3's oc sum and of v4's operator+ / operator- calls
+// (the original does not reuse the register it just pushed for the result-temp address), v4's copy registers, unk568's int-copy
+// register (eax), the dead unk0.y copy with the +8 ob base and the separate exits.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -200,22 +233,29 @@ void AIDriver::ScanObstacles()
         along = diff.y * forward.y + along;
         along = diff.x * forward.x + along;
         Vec3 otherFwd;
-        otherFwd.x = ocb->local.m[8];
-        otherFwd.y = ocb->local.m[9];
+        // 2026-12-19 (iteration 277): stored z, y, x (was x, y, z at commit f85f30c): the original's loads x, z, y and registers (197 -> 193)
         otherFwd.z = ocb->local.m[10];
+        otherFwd.y = ocb->local.m[9];
+        otherFwd.x = ocb->local.m[8];
+#if 0 // 2026-12-19 (iteration 277): the speed tests are ForwardSpeed() calls (the helper above this function). Old text (commit f85f30c):
         float ownSpeed = 0;
         if (ownBody->vel.x * ownBody->vel.x + ownBody->vel.y * ownBody->vel.y + ownBody->vel.z * ownBody->vel.z > 0.0f) {
             ownSpeed = ownFwd.y * ownBody->vel.y;
             ownSpeed = ownFwd.z * ownBody->vel.z + ownSpeed;
             ownSpeed = ownFwd.x * ownBody->vel.x + ownSpeed;
         }
+#endif
+        float ownSpeed = ForwardSpeed(ownFwd, ownCar);
         unk568 = ownSpeed;
+#if 0 // 2026-12-19 (iteration 277): ForwardSpeed() call. Old text (commit f85f30c):
         float otherSpeed = 0;
         if (ocb->vel.x * ocb->vel.x + ocb->vel.y * ocb->vel.y + ocb->vel.z * ocb->vel.z > 0.0f) {
             otherSpeed = otherFwd.y * ocb->vel.y;
             otherSpeed = otherFwd.z * ocb->vel.z + otherSpeed;
             otherSpeed = otherFwd.x * ocb->vel.x + otherSpeed;
         }
+#endif
+        float otherSpeed = ForwardSpeed(otherFwd, oc);
         Obstacle* ob = &obstacles[i];
 #if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
         float distance;

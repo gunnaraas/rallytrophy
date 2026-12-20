@@ -126,7 +126,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     ctx->unk190 = ms->unk1cc;
     ctx->FUN_004b8310(0);
     int oldTarget = ((EnvDevice*)DAT_0056b0ac)->GetRenderState(0xb);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
+    DAT_0056b0ac->SetRenderState(0xb, 1);
     int count = 1;
     unsigned start = 0;
     int frame = car->frame;
@@ -145,7 +146,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     }
     for (unsigned face = start; face < 6; face += count) {
         ((EnvDevice*)DAT_0056b0ac)->BeginFace(car->target, face, 1, 1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
+        DAT_0056b0ac->vf24(2);
         Vec3 fwd, up;
         switch (face) {
         case 0:
@@ -224,9 +226,12 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         lv.local = *(SceneTransform*)m.m;
         lv.local.Multiply(&b);
         lv.world = lv.local;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).
+        DAT_0056b0ac->vf48(lv.world.m, 1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);`: commit f85f30c).
+        DAT_0056b0ac->vf51(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);`: commit f85f30c).
+        DAT_0056b0ac->SetRenderState(0xd, 0);
         // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
         s_context.FUN_004b7c80(DAT_0056b0ac, &lv);
         if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
@@ -238,7 +243,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         }
     }
     ((EnvDevice*)DAT_0056b0ac)->EndFrame();
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);`: commit f85f30c).
+    DAT_0056b0ac->SetRenderState(0xb, oldTarget);
     ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
     // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view). Old line:
 #if 0

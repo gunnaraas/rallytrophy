@@ -1211,7 +1211,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     } else {
         FColor color;
         DAT_0056b0ac->vf35((Sprite*)carNo);
@@ -1227,7 +1228,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     }
 }
 
@@ -1256,5 +1258,6 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     pos[3].x = x;
     uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }

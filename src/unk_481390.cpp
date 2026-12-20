@@ -1555,8 +1555,10 @@ void NetRace::DrawEntry(float x, float y, int kind)
     position[0].y = position[1].y = y;
     position[1].x = position[2].x = x + w;
     position[2].y = position[3].y = y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_pingSprite);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_pingSprite);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_pingSprite);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // Compiler-generated functions VC6 emits for this module. Each marker names

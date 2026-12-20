@@ -2,6 +2,10 @@
 #ifndef UNK_41FC60_H
 #define UNK_41FC60_H
 #include "unk_40a850.h"
+// 2026-12-19 (iteration 277): ImpContact is the CarBody's BodyElem (include/unk_41b9e0.h: the one 0x50-byte contact record) and ImpStage was
+// the Stage (bounce = StageScene::elasticity 0x29c, grip = Stage::bodyFriction 0x42c, surfaceActive = Stage::sparks 0x4cc, include/stage.h /
+// unk_40c830.h; speedThreshold = Car::damageSpeedMin): ResolveContacts / Respond read the real classes. Old text:
+#if 0
 struct ImpContact {                   // 0x50-byte contact record at body+0x238
     int active;                       // 0x00
     char u4[8];
@@ -24,4 +28,5 @@ struct ImpStage {                     // object passed as param_1 (stage+0x1080 
     void AddContact(float* p, float* n, float strength);  // 0x459890
 #endif
 };
+#endif
 #endif

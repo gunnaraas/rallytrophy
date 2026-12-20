@@ -701,7 +701,8 @@ HudPoint* Game::GetScale()
 
 // FUNCTION: RALLYTROPHY 0x432a00
 // 2026-12-15 (iteration 241): was `void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }` (GameView is this class).
-void* Game::GetMenuItems() { return menuItems; }
+// 2026-12-19 (iteration 277): returns the Sprite (previous line `void* Game::GetMenuItems() { return menuItems; }`: commit f85f30c).
+Sprite* Game::GetMenuItems() { return menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
 // 2026-12-16 (iteration 248): was `void MenuGame::UpdateVideo()` through `Game* g = (Game*)this;`.
@@ -2284,7 +2285,8 @@ void Game::DrawCursor(HudPoint p)
     color.value = 0xffffffff;
 
     DAT_0056b0ac->vf35(sprite1390d8);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4355a0
@@ -2305,7 +2307,8 @@ void Game::DrawMainLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390dc);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x435710
@@ -2326,7 +2329,8 @@ void Game::DrawQuitLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390e0);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x435880
@@ -2347,7 +2351,8 @@ void Game::DrawSelectLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390e4);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4359f0
@@ -2368,7 +2373,8 @@ void Game::DrawLongLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390e8);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x435b60
@@ -3062,7 +3068,8 @@ void Game::FUN_00437cc0(float x, float y, float size)
     positions[1].x = positions[2].x = right;
     positions[2].y = positions[3].y = h + y;
     DAT_0056b0ac->vf35(sprite1390dc);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x437e20
@@ -3128,7 +3135,8 @@ void Game::DrawLineBox(float x, float y)
     positions[1].x = positions[2].x = (x + 512.0f) * DAT_0056aea8;
     positions[2].y = positions[3].y = (y + 512.0f) * DAT_0056aeac;
     DAT_0056b0ac->vf35(sprite1390ec);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x435f50
@@ -3146,7 +3154,8 @@ void Game::DrawLineLoadSave(float x, float y)
     positions[1].x = positions[2].x = (x + 512.0f) * DAT_0056aea8;
     positions[2].y = positions[3].y = (y + 128.0f) * DAT_0056aeac;
     DAT_0056b0ac->vf35(sprite1390f0);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4360c0
@@ -3169,7 +3178,8 @@ void Game::FUN_004360c0(float x, float y, float w, float h, int flag)
     positions[2].x = positions[1].x = DAT_0056aea8 * w + x;
     positions[2].y = positions[3].y = DAT_0056aeac * h + y;
     DAT_0056b0ac->vf35(flags);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 extern DWORD DAT_00508bfc;
@@ -3235,5 +3245,6 @@ void Game::DrawConfirmBackground()
     positions[1].x = positions[2].x = DAT_0056aea8 * 768.0f;
     positions[2].y = positions[3].y = DAT_0056aeac * 448.0f;
     DAT_0056b0ac->vf35(sureBox);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }

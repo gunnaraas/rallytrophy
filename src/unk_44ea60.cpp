@@ -786,7 +786,8 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     pos[3].y = pos[2].y = DAT_0056aeac * 24.0f + y;
     pos[3].x = x;
     device->vf35((Sprite*)material);
-    ((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (A_TITLEX, 0x4e19dc), not A_LEFT.

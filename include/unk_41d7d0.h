@@ -19,7 +19,11 @@ struct CShape : TriangleProjection { // 0x34-byte triangle shape helper
     int Test(float* a, float* b, float* c, float* n, float dd);      // 0x4b59b0
     float Edge(float* a, float* b, float* hit, float* tmp);          // 0x4b6800
 };
+// 2026-12-19 (iteration 277): CPointVel was a view of the CarBody: 0x4204f0 is CarBody::PointVel (include/unk_41b9e0.h), which CollideWith
+// 0x41d7d0 calls on this / other. Old text:
+#if 0
 struct CPointVel {                    // body seen through 0x4204f0
     Vec3 PointVel(const Vec3& p);     // 0x4204f0
 };
+#endif
 #endif

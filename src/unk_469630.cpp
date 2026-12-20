@@ -433,7 +433,8 @@ void Car::DrawGauges()
     pos[0].y = pos[1].y = sy * dashPos.y;
     pos[2].y = pos[3].y = (256.0f + dashPos.y) * sy;
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)base);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawRect(pos, color, 1.0f, 1.0f);
     int ge = drivetrain.GetEngagedGear() + 1;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
@@ -455,7 +456,8 @@ void Car::DrawGauges()
         pos[i].y += ty;
     }
     ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)gear);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     if (!DAT_00501310) {
         return;
     }
@@ -479,7 +481,8 @@ void Car::DrawGauges()
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 0.5f;
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)needles);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
         float rpm = drivetrain.GetSmoothedRpm() / overlayRpmMax;
         if (*(int*)&rpm < 0) {
             rpm = 0.0f;
@@ -497,7 +500,8 @@ void Car::DrawGauges()
         uv[1].x = uv[2].x = 1.0f;
         uv[0].y = uv[1].y = 0.5f;
         uv[2].y = uv[3].y = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     }
 }
 
