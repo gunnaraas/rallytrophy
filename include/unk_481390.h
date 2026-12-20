@@ -501,15 +501,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#endif
+    void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     int trackNumber;                   // 0x00
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
@@ -538,6 +547,9 @@ public:
 // 2026-12-15 (iteration 238): Color and ColorArg are in include/color.h (included here, where they were).
 #include "color.h"
 
+// 2026-12-19 (iteration 275): Vec2 is in include/vec2.h (included here, where it was). Old text:
+#include "vec2.h"
+#if 0
 // A 2D point with empty out-of-line constructor/destructor (arrays of it
 // go through the EH vector constructor iterator; ctor folds to 0x490ad0,
 // dtor to 0x402c90).
@@ -557,6 +569,7 @@ public:
     float x;
     float y;
 };
+#endif
 
 // A HUD rectangle in 1024x768 screen units (floats at 0x565470 and 0x565460).
 
@@ -599,6 +612,9 @@ public:
     ~RectArg() {}
     float v[4];
 };
+// 2026-12-20 (iteration 278): RaceDeviceSlots retired: every user calls the RenderDevice (include/rallytrophy.h): the last five
+// SetTexture (0x8c) calls pass Sprites (StageScreen::DrawBook, Car::DrawGauges) to RenderDevice::vf35. Old text:
+#if 0
 class RaceDeviceSlots {
 public:
     SLOTS(0)
@@ -673,6 +689,7 @@ public:
     virtual void DrawQuad(Vec2* position, Vec2* uv, Color color, float sx, float sy); // 0x108
     virtual void DrawRect(Vec2* position, Color color, float sx, float sy); // 0x10c: untextured quad
 };
+#endif
 #undef SLOTS
 
 // 2026-12-18 (iteration 264): SetRect had no caller left (every quad goes through SetQuad); retired. Its six symbols (name + five
@@ -723,11 +740,16 @@ public:
 // A sound channel of the game object (0x150 bytes each).
 // 2026-12-15 (iteration 199): 0x70 bytes (Game's four SoundSource members at 0x139224 are 0x70 apart): it is SoundSource
 // (include/sound.h, Play 0x49b730). It stays a view here: embedding SoundSource in GameView flips SaveGame::LoadSlot 0x44d6a0.
+// 2026-12-19 (iteration 274): retired, unused: its only users are the GameView view above and MenuGame's Play in include/unk_450ee0.h,
+// both in `#if 0` blocks (the Game's sounds are SoundSource members; 0x49b730 is SoundSource::Play). fakematch: retired here to settle the
+// symbol-count tie of SnowFall 0x474c50 moved by SceneSphere::Contains / SetTriple (include/scene_object.h; NOTES iteration 274). Old text:
+#if 0
 class GameSound {
 public:
     void FUN_0049b730();
     BYTE unk0[0x70];
 };
+#endif
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
     char name[0x1e];                   // 0x00
@@ -1090,6 +1112,13 @@ public:
     unsigned int reserve;              // +0x0c
 };
 
+// 2026-12-19 (iteration 275): HudPoint is Vec2 (include/vec2.h), a typedef of it as ScenePoint is of Vec3. Evidence: the
+// mouse cursor MouseInput::cursor (0x57ba00, rallytrophy.h) is one object: GetPosition 0x4243c0 returns it as the HUD point
+// the menus test against their rectangles, SetPosition 0x4b6d00 takes the same pointer type (RaceMode's menus pass the
+// HudPoint copy of *GetPosition() back to it, and the warp temporaries are Vec2's (float, float) construction with the empty
+// destructor), and its static initialiser 0x4b6d40 is Vec2(0, 0). Same layout (x, y floats), the same member-wise copy
+// (0x424300 out of line) and the same empty destructor. Old text:
+#if 0
 // A 2D point with an empty destructor and an explicit copy constructor (the
 // original passes the second constructor argument through an out-of-line
 // copy, 0x424300).
@@ -1104,6 +1133,8 @@ public:
     ~HudPoint() {}
     float x, y;
 };
+#endif
+typedef Vec2 HudPoint;
 
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
@@ -1299,12 +1330,15 @@ public:
     void SaveReplay(Player* player);   // 0x48e1f0
 };
 
+// 2026-12-19 (iteration 275): MouseInput is the class of DAT_0056b0c0 in rallytrophy.h (was T_56b0c0 there). Old text:
+#if 0
 // The input object at DAT_0056b0c0 (module-local view of two of its methods).
 class MouseInput {
 public:
     class HudPoint* GetPosition();     // 0x4243c0 (returns &DAT_0057ba00)
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
+#endif
 
 // 2026-12-16 (iteration 246): OverlayImage is LoadingScreen (rallytrophy.h / include/loading_screen.h: same ctor 0x4a8ae0, dtor 0x4a8bb0, SetBlend 0x4a9280 = SetGrid,
 // Draw 0x4a92c0, 0x48 bytes); its users (Game, the repair screen, the country video, the race mode) call LoadingScreen. Old text:
@@ -1796,15 +1830,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
+#endif
+    void FUN_004b7c80(class RenderDevice* device, Camera* view); // 0x4b7c80
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
+#endif
+    void FUN_004b8160(class RenderDevice* device, Camera* view); // 0x4b8160
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
+#endif
+    void FUN_004b82f0(class RenderDevice* device, Camera* view); // 0x4b82f0
     // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
     // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
     // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing

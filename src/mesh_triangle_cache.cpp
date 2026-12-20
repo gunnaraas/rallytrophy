@@ -26,7 +26,10 @@ struct MeshSourceView {
 struct TriangleRecord {
     float normal[3];                       // 0x00
     float offset;                          // 0x0c
+#if 0 // 2026-12-19 (iteration 274): the SceneSphere (TriangleCircumcircle retired, include/scene_object.h). Old line:
     TriangleCircumcircle circle;           // 0x10
+#endif
+    SceneSphere circle;                    // 0x10
     TriangleRecord() {}
     ~TriangleRecord() {}
 };
@@ -57,7 +60,8 @@ MeshTriangleCache::MeshTriangleCache(const MeshSourceView* source)
             const ScenePoint& p0 = group->vertices[group->triangle_indices[next++]].position;
             const ScenePoint& p1 = group->vertices[group->triangle_indices[next++]].position;
             const ScenePoint& p2 = group->vertices[group->triangle_indices[next++]].position;
-            record->circle.Calculate(&p0.x, &p1.x, &p2.x);
+            // 2026-12-19 (iteration 274): SceneSphere::SetTriple (previous line `record->circle.Calculate(&p0.x, &p1.x, &p2.x);`: commit 893319e).
+            record->circle.SetTriple(&p0, &p1, &p2);
             X87Cross(record->normal, Floats(p1 - p0), Floats(p2 - p0));
             float inverse_length = 1.0f / (float)sqrt(record->normal[0] * record->normal[0] +
                                                       record->normal[1] * record->normal[1] +

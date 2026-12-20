@@ -108,6 +108,9 @@ Tools (from the workspace):
 - `python3 -I tools/insdiff.py --norm src/<file>.cpp 0xADDR`: aligned instruction diff. Start here.
 - `tools/sizegap.py`, `tools/slotmap.py`, `tools/calls.py`, `tools/ehmap.py`, `tools/try_variants.py`
   (set `RT_TRY_DIR` to a new empty subfolder of the workspace: the tool wipes that directory), `tools/idiom.py`: see tools/README.md.
+- `python3 -I tools/x87check.py --sym --resolve src/<file>.cpp:0xADDR` (2026-12-20): differing float expression trees with
+  globals named by address; any `(a + (b + c))` vs `(b + (a + c))` pair is a behaviour difference to fix (explicit
+  parentheses), and must stay fixed after every edit of the function (VC6 re-associates sums of one function together).
 
 Method: find the first differing hunk, form a hypothesis from the levers, test it, keep what lowers the differing
 bytes at the original size. At least 25 NEW compile cycles per function unless it goes exact; earlier

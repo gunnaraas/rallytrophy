@@ -296,7 +296,8 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
     DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // original: DrawCellB
@@ -321,7 +322,8 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
     DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x438700
@@ -386,7 +388,8 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     DAT_0056b0ac->vf35((Sprite*)cell->texture);
 #endif
     DAT_0056b0ac->vf35(cell->texture);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     x = DAT_0056aea8 * cell->width + x;
     DrawCellB(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon < b);
 }
@@ -559,11 +562,13 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
     DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;
     uv[1].x = uv[2].x = fill;
     uv[2].y = uv[3].y = 0.5f;
     pos[1].x = pos[2].x = fill * w + x;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }

@@ -71,8 +71,22 @@ They expect locally supplied game files and toolchain components; see
   are compared by value (exe `.rdata`, `__real@` literals, read-only object
   data, `DAT_xxxxxxxx` externs). `--sym --list` prints one line per differing
   event: `orig_addr | built_off | orig tree | built tree` (`-` = unpaired).
+  `--sym --resolve` (2026-12-20) names writable globals by their original
+  address (`@509630`) instead of `G`, resolving the object's relocations like
+  `reloccheck.py` (`insdiff.fill`), and also compares float stores into a local
+  Vec3 whose address is passed on (`&slot`), so a re-associated sum of globals
+  or of a by-pointer argument shows up. Locals are still renamed per event
+  (`L0`..): a sum of three plain locals stays invisible; compare its fsqrt /
+  faddp chain in `insdiff.py --resolve` instead.
 - [`insdiff.py`](insdiff.py): aligned instruction diff of one NONMATCHING
   function against the original (after `match.py` on its source).
+  `--resolve` (2026-12-20) shows every relocated operand as its target
+  (`@<original address>`, `imp:<API>`, `lit:<value>`, `?<symbol>`) instead of
+  0, so two listings differ where the referenced global differs (VC6
+  re-associates `a + b + c` of globals; the masked listing hides it).
+  `--resolve --hidden` prints only the pairs that align equal masked but
+  differ resolved; in shifted code check each against the full listing.
+  The resolver is shared with `relocset.py` (`reloccheck.resolver`).
 - [`calls.py`](calls.py): side-by-side call sequence of one NONMATCHING
   function (original vs build); the first `!` row is usually the structural
   difference (missing/extra inline expansion, wrong operand type, moved block).

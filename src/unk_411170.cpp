@@ -94,6 +94,45 @@ static inline float Fov(MirrorView* v) { return v->fov; }
 #endif
 
 // FUNCTION: RALLYTROPHY 0x411350
+// 2026-12-19 (iteration 276): the device is the RenderDevice (RaceDeviceSlots view): SetClear = vf51 (0xcc), Slot42 = vf42 (0xa8),
+// Slot32 = vf32 (0x80); the `(RenderDevice*)device` casts are gone. The three old definitions follow, disabled (previous commit bed2c18).
+void Stage::RenderSky(RenderDevice* device, Camera* view)
+{
+    obj18->position.x = view->position.x;
+    obj18->position.y = view->position.y;
+    obj18->position.z = view->position.z;
+    float saved = view->farPlane;
+    view->farPlane = 3000.0f;
+    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    SceneNode* obj = obj18;
+    device->SetRenderState(5, 0);
+    device->vf42(8);
+    obj->Slot1(0);
+    obj->Render(device, view);
+    if (sky != 0)
+        sky->Render((SkyDevice*)device, view);
+    device->vf32(3);
+    view->farPlane = saved;
+    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    device->SetRenderState(5, 1);
+    device->vf42(4);
+}
+
+// FUNCTION: RALLYTROPHY 0x411460
+void Stage::UpdateWeather(RenderDevice* device, Camera* view, DrawContext* context, float dt)
+{
+    if (obj6b0 != 0)
+        obj6b0->Update(device, view, (int)context, (int)this, dt);
+}
+
+// FUNCTION: RALLYTROPHY 0x411490
+void Stage::UpdateSky(RenderDevice* device, Camera* view, DrawContext* context, float dt)
+{
+    if (sky != 0)
+        sky->Update((SkyDevice*)device, view, (SkyWorld*)context, dt);
+}
+
+#if 0 // 2026-12-19 (iteration 276): the RaceDeviceSlots definitions (markers dropped: they stay with the new definitions above)
 void Stage::RenderSky(RaceDeviceSlots* device, Camera* view)
 {
     obj18->position.x = view->position.x;
@@ -116,27 +155,28 @@ void Stage::RenderSky(RaceDeviceSlots* device, Camera* view)
     device->Slot42(4);
 }
 
-// FUNCTION: RALLYTROPHY 0x411460
 void Stage::UpdateWeather(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (obj6b0 != 0)
         obj6b0->Update((RenderDevice*)device, view, (int)context, (int)this, dt);
 }
 
-// FUNCTION: RALLYTROPHY 0x411490
 void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (sky != 0)
         sky->Update((SkyDevice*)device, view, (SkyWorld*)context, dt);
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4114c0
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // History: analysis/history/unk_411170.md
-void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)
+// 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)`,
+// `S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;`: commit 893319e).
+void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 {
-    S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;
+    S6Inner* in = (S6Inner*)&Cell(&pos->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         if (pos->Contains(&it->x, it->r))
@@ -148,20 +188,22 @@ struct S6Delta : U40Empty { float x, y, z; };
 
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
-void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)
+// 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)`,
+// `S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;`, `d.x = sph->x;`, `d.z = sph->z;`, `d.y = sph->y;`, `float r = sph->r;`: commit 893319e).
+void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
-    S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;
+    S6Inner* in = (S6Inner*)&Cell(&sph->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
         S6Delta d;
-        d.x = sph->x;
-        d.z = sph->z;
-        d.y = sph->y;
+        d.x = sph->center.x;
+        d.z = sph->center.z;
+        d.y = sph->center.y;
         d.x -= it->x;
         d.y -= it->y;
         d.z -= it->z;
         float dist2 = d.z * d.z + d.x * d.x;
-        float r = sph->r;
+        float r = sph->radius;
         r += it->r;
         if (dist2 <= r * r)
             out->Gather(it->mesh);

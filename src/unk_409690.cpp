@@ -249,12 +249,14 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
         DAT_0056b0ac->vf35(self->slots[0].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         DAT_0056b0ac->vf35(self->slots[1].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
         if ((*self->slots[0].tex)->dirty == 0) {
             FillVideoTextures(this);
@@ -268,23 +270,27 @@ void BinkVideo::Render(RenderDevice* device)
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
         DAT_0056b0ac->vf35(self->slots[0].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         DAT_0056b0ac->vf35(self->slots[1].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
         DAT_0056b0ac->vf35(self->slots[2].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         DAT_0056b0ac->vf35(self->slots[3].sprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 

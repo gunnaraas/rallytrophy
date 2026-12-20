@@ -383,20 +383,23 @@ int LobbyScreen::Frame()
             m_selected = hit;
         }
         if (DAT_0057ba20) {
-            if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
-            if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
                 }
             }
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     NetRace* m2 = net;
@@ -454,7 +457,8 @@ void LobbyScreen::BuildRects()
     pos[2].y = pos[3].y = DAT_0056aeac * 256.0f + y;
     white.value = -1;
     DAT_0056b0ac->vf35(unk24);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
     float w = DAT_0056aea8; w *= 512.0f;
     float h = DAT_0056aeac; h *= 256.0f;
     float x2 = DAT_0056aea8 * 432.0f;
@@ -464,7 +468,8 @@ void LobbyScreen::BuildRects()
     pos[1].x = pos[2].x = w + x2;
     pos[2].y = pos[3].y = h + y2;
     DAT_0056b0ac->vf35(unk28);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 #include "hud_pair.h"
@@ -548,6 +553,13 @@ void LobbyScreen::Layout()
 // 2026-12-14 (iteration 161, rung 3b, ~32 compiles): C4_AppendEos without the `total` local (`Grow(s.len + length, false)` and `Eos(s.len + length)`, like std::string::append): built 4955 -> 5008 bytes (orig 5003, gap -48 -> +5), insdiff --norm 885 -> 787, differing bytes 2805 -> 3088 (alignment drift). Tried without gain: swapped host arms, folded id forms in case 1 (VC6 canonicalises), per-arm `const char* msg` (4967/933 again), title-print operand commutes (folded), `length != 0`/`>=`/`npos - length` guards, memcpy copy, AppendInline without total (5009/855), colD inline (5021/918). Left: ours holds colD in ebx across the lobby draw loop and spills big (orig big in ebx, colD read per use); case 1 arms merge their FUN tail (orig: host arm shares it with case 2, other arm and case 0 keep own).
 // 2026-12-15 (iteration 245, ~40 compiles): (1) `char buf[32]` (was 16): the original's itoa buffer starts at bottom+0x98 and the 16 bytes above it (0xa8..0xb8) are never addressed, so it is one 32-byte buffer: frame 0xa4 -> 0xb4 (orig 0xb8), EH states 1-3 (white, uv, pos) now at the original's frame offsets (-0x30 / -0x70 / -0x50); bytes unchanged (5008 / 3088). (2) Button loop in the sibling screens' idiom (`int selected = (j == m_selected); Color col; if (selected) ... else ...`, as in the exact menus of unk_43c590 / unk_43f9e0 / unk_4266c0 / unk_43d770 / unk_427600 / unk_4295c0): the sel/col block is now the original instruction for instruction (xor/sete/cmp eax,ebx, state 5 store between): 5008 -> 5015 bytes, insdiff --norm changed lines 787 -> 778, differing 3088 -> 3101. Left: the last 4 frame bytes come from slot sharing: the original's lobby `Color col` has its own slot (bottom+0x50) and hh shares rowTop's (0x30), ours col shares rowTop and hh colD (0x34), because ours keeps colD in ebx through the lobby loop where the original keeps big in ebx (loaded once after Unlock, through the loop and the session rows). Probes: without the trailing big->SetScale big gets a register in the loop (its function-long live range is what loses); with colD inlined ebx takes the pooled 0xffffffff instead, not big. Not kept: two-level append as <xstring> (`C4_AppendN(line, text, length(text))` with `if (0 < length && Grow(total = len + length, false)) { copy; Eos(total); }`): the original's lea/push-total shape but 4955 B / 885 / 2805 (= the 12-13 total form; total takes ebx and big is spilled, where the original spills text with length esi, total ebp, big ebx); per-arm `const char* msg` on this base 5024 / 897; case 1 as one Print with a `?:` of the two GetText calls 5036 / 802 (merges the call); ly before SetColor / scale stores before ly 3120 / 3104; m_game-> for game (identical).
 // 2026-12-17 (iteration 253, ~30 compiles): 5015 -> 5017 B (orig 5003), insdiff --norm 778 -> 757, differing 3101 -> 3097. Kept: (1) the uv stores in the original's order uv[0], uv[2], uv[1], uv[3] (its dword moves go to +0x54/+0x58, +0x64/+0x68, +0x5c/+0x60, +0x6c/+0x70 in that order); (2) the pos corners as chained assignments (`pos[0].x = pos[3].x = x0; pos[0].y = pos[1].y = ly; pos[1].x = pos[2].x = x1 + x0; pos[2].y = pos[3].y = hh + ly;`): the original stores pos[3].x before pos[0].x, pos[1].y before pos[0].y and uses fst/fstp pairs for the sums; with (1) the whole uv/pos/DrawQuad block is the original's instruction for instruction (only the col slot offset differs). Measured, not kept: per-arm `const char* state` for the lobby status column (`state = GetText(0x130)` / `GetText(0x12f)`, Print after the if): the lobby loop is then the original's shape (push imm; jmp; shared GetText call before the 1.0 pushes) except ebx = big, but the button loop then keeps j in ebx with no pooled zero (5034 B, 3378 differing, --norm 790); `int msg` + a separate `const char* state = GetText(msg)` (5017 / 3098 / 755, byte-neutral); text->SetColorObj(Color(DAT_00508bfc)) for the title colour (sibling idiom; rotates esi/edi/ebp from the prologue: 5021 / 3005 / 804); <xstring> two-level append (C4_AppendN with `Grow(total = len + length)` / `Eos(total)`, the original's lea/push-total rows) on this base 4962 / 2804 / 876 (total takes ebx); dropping the trailing big->SetScale 5025 / 3443; scale stores through game->rankText with big declared later (identical). Frame map (bottom-relative): orig line 0x00, colE/ly/i 0x10, colF 0x14, colD 0x18 (row text/total later), x0 0x1c, rowH 0x20, rowBot/button col 0x24, this 0x28, text 0x2c, rowTop/hh 0x30, string allocator temp 0x34, big 0x38, colC 0x3c, lineH 0x40, colA 0x44, colB 0x48, rowY 0x4c, lobby col 0x50, uv 0x54, pos 0x74, white 0x94, buf 0x98; ours this 0x14, big 0x18, colF 0x20, rowTop/lobby col 0x2c, colD/hh 0x34, text 0x4c, uv 0x50. The one decision left is still ebx in the lobby loop and the rows (orig big, ours colD / the row totals).
+// 2026-12-19 (iteration 274, ~6 compiles, nothing kept): sizegap: the +14 is not one block. The big hunks are re-alignments (the
+// second session row's `": "` append, -136 / +116 / +19, the original's `lea ebp,[len+length]` total pushed to both _Grow and _Eos), the
+// button case-1 tails (-51 / +16 / +9: the original keeps the two arms' Print tails apart) and the title Print's argument block (+12: the
+// two coordinate products and the device load scheduled in another order). The extra 4-byte local is still the slot sharing
+// of iteration 253 (frame 0xb4 vs 0xb8). Status case 1 as `if (m_joined) { if (host == 0) 0x11e else 0x11d } else 0x122` gives the
+// original's arm layout (0x11e, 0x11d, 0x122 push/jmp blocks; raw insdiff 1767 -> 1765, 5017 / 3097 unchanged): an arm-order change
+// without an exact sibling, not kept.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 // 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
 // - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/unk_4303e0.cpp:
@@ -649,7 +661,8 @@ void LobbyScreen::Draw(int noPresent)
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
                 pos[2].y = pos[3].y = hh + ly;
-                ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
                 big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
                 int msg = 0x12f;
@@ -760,7 +773,8 @@ void LobbyScreen::Draw(int noPresent)
             }
             by += DAT_0056aeac * 42.0f;
         }
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         if (noPresent != 1) {
             DAT_0056b0ac->Present();

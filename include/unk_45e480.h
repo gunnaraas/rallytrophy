@@ -83,7 +83,11 @@ struct CarStageRef {
     CarStageRef() {}
     ~CarStageRef() {}
     float savedPos[3];                 // 0x00: copy of the body position (PhysicsStep restores it after a collision)
+#if 0 // 2026-12-19 (iteration 274): named (Car::CollideWithCar 0x458590 counts a body contact on both cars, StageSign::Step 0x40a850 a sign
+      // hit on the car, Car::ApplyCarCollisions 0x458690 resolves the contacts while it is > 0 and clears it; PhysicsStep / the reset clear it). Old line:
     int unk14f4;                       // 0x0c: Car+0x14f4
+#endif
+    int hits;                          // 0x0c: Car+0x14f4: body contacts (other cars, stage signs) since the last ApplyCarCollisions
     int applied;                       // 0x10: Car+0x14f8, contacts already applied to the body
     Stage* stage;                      // 0x14: Car+0x14fc
 };
@@ -785,8 +789,14 @@ public:
     int model;                         // 0x1ebc: arg c
     int slot;                          // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
+    // 2026-12-20 (iteration 278): the dashboard Sprites (LoadTextures `new Sprite` OverlayMetersKmh.tga / OverlayMetersMph.tga, DrawGauges
+    // selects them with RenderDevice::vf35). Old lines:
+#if 0
     int metersKmh;                     // 0x1ec8
     int metersMph;                     // 0x1ecc
+#endif
+    class Sprite* metersKmh;           // 0x1ec8
+    class Sprite* metersMph;           // 0x1ecc
     EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
     float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, unk_45e480.cpp)
     float overlaySpeedLocation[2];     // 0x1ee0

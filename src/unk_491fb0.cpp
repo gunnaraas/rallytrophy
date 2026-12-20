@@ -232,8 +232,10 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             float scaled = t * 255.5f;
             int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);
-            ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);`: commit f85f30c).
+            DAT_0056b0ac->vf35(m_countdown);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+            DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
         }
     }
 }
@@ -258,20 +260,33 @@ struct VirtualObject {
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
 void FUN_0048e660_plain();
+// 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there). Old text:
+#if 0
 class DebugOverlay {
 public:
     void FUN_0048e660();               // 0x48e660 (empty)
     void FUN_004031e0(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
 };
+#endif
+#include "unk_402d70.h"
 extern DebugOverlay DAT_0056aeb0;
 
 // Sets the viewport clear/fog colour from a view (inlined at both draw passes).
+// 2026-12-19 (iteration 275): on the RenderDevice (slot 51 = the view's SetClear). Old text:
+#if 0
 inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 {
     device->SetClear(z, 1.0f, x, y, 1);
 }
+#endif
+inline void SetViewColor(RenderDevice* device, float z, float x, float y)
+{
+    device->vf51(z, 1.0f, x, y, 1);
+}
 
+#if 0 // 2026-12-19 (iteration 276): no user left (every DEVICE call goes through the RenderDevice DAT_0056b0ac). Old line:
 #define DEVICE ((RaceDeviceSlots*)DAT_0056b0ac)
+#endif
 
 // NONMATCHING: RALLYTROPHY 0x493650
 // Logic complete (all 11 menu states, replay commands, record/award flags, screenshots), ~87% of instructions
@@ -294,6 +309,13 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
 // 2026-12-14 (iteration 161, rung 3b, ~22 compiles): kept `first = 1; startPending = 1;` hoisted above the `if (demo)` state init (5688 -> 5680 bytes, 3496 -> 3476 differing; insdiff --norm lines 226 -> 246 because the arms no longer repeat the original's `mov eax,1` stores, so the size gain is partly accidental). Lead racesession_exits_fallthrough (exits falling into `if (awards)`) is 5712 here, 5700-5704 with the hoist: the 2-store first/view join is still copied. No effect/worse: wait/result/quit declared later (5684-5696; result before the loop gives 2183 differing bytes but 5692 and 295 lines), state=7 default plus demo override (5680/3471, 247 lines), single hoists of first or startPending or state (5688-5692), swapped arms (5680/251), `m_mode->m_localPlayer->unk24` direct. Left: the exits (+17), zero/demo scratch rotation (orig loads demo into ecx, then xor eax), esi reload at the latch.
 // 2026-12-14 merge review: NOT kept: hoisting first/startPending out of the arms departs from the original (which keeps them in each arm); the size only moved by accident and insdiff rose 226 -> 246.
 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call) (previous line `int RaceSession::FUN_00493650(int demo)`: commit bf7c959).
+// 2026-12-19 (iteration 274, ~6 compiles): nothing kept (5688 / 3496). Frame: per-slot machine references (original / ours) are equal for every slot except first -0x10 (36 / 38: the exits' own `first = 1`), the this spill (12 / 13: the extra esi reload at the loop head) and the view / bestPlace group (15 / 16), so the -0x1c / -0x20 swap is the exits, as iteration 153 found. Tried: (1) the pending replay command as its own `int replayCommand = -1` (view has two meanings: the start camera, then the replay bar's command; the original keeps both in -0x20 with bestPlace): 5688 / 3496 but raw insdiff 615 -> 669 (VC6 packs view with total at -0x2c and replayCommand with bestPlace at -0x28; this gets -0x1c, result -0x20): not kept; (2) `view = -1` hoisted next to `state = 9` and dropped from both exits and the join (same behaviour: view is not read in between): view's group falls to -0x2c (3463 differing, 713 lines): not kept; (3) the multi exit as the else arm of `if (bestPlace <= 6 || !DAT_00501480) { if (awards) state = 8; }` with the single branch's `if (awards)` in its own else arm (so the multi exit falls into the join): 5716, the r==1 head 59 bytes longer.
+// 2026-12-19 (iteration 275, ~4 compiles): views retired in the body, bytes unchanged (5688 / 3496): the DEVICE (RaceDeviceSlots) calls go
+// through the RenderDevice DAT_0056b0ac (rallytrophy.h now has GrabFrame 0x48 / ReleaseFrame 0x4c / vf32(int mode) with this function's
+// call sites as evidence; SetViewColor calls slot 51 vf51), DebugOverlay is the real class of DAT_0056aeb0 (include/unk_402d70.h, was
+// Zeroed403190). Left: DEVICE as the argument of Stage::RenderSky / UpdateWeather / UpdateSky and DrawContext::FUN_004b7c80 / 4b8160 /
+// 4b82f0 (their definitions take the RaceDeviceSlots view), the listener's sound.h Matrix / Vector3 casts (sound.h is in rallytrophy.h:
+// retyping them as SceneTransform / Vec3 touches every TU and the sound module's own uses).
 // Evidence: Run 0x4921d0 calls it for the drive and for the replay after it (its first branch logs "enter loop" before both calls)
 // and for the demo-mode replay, RunAttract 0x492e40 for the attract replay; it is the race's frame loop: PumpMessages until quit or phase 2, 4 ms steps (16 ms at the replay's quarter speed, x4 at its fast
 // forward) of RaceMode::Update, the camera / draw passes, the per-state menus (7 waiting, 2 replay bar, 1 in-game menu,
@@ -339,12 +361,18 @@ int RaceSession::RaceLoop(int demo)
     UpdateViewport(1);
     m_view->SelectView(view);
     m_view->PlaceCamera();
-    DEVICE->SetRenderState(1, 2);
-    SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);
-    DEVICE->Slot41(5, 0.04f, 0.49f);
-    DEVICE->SetRenderState(5, 1);
-    DEVICE->Slot42(4);
-    DEVICE->Slot23(1.0f);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(1, 2);`: commit 495f1c4).
+    DAT_0056b0ac->SetRenderState(1, 2);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);`: commit 495f1c4).
+    SetViewColor(DAT_0056b0ac, m_view->fov, m_view->nearPlane, m_view->farPlane);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot41(5, 0.04f, 0.49f);`: commit 495f1c4).
+    DAT_0056b0ac->vf41(5, 0.04f, 0.49f);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
+    DAT_0056b0ac->SetRenderState(5, 1);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
+    DAT_0056b0ac->vf42(4);
+    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot23(1.0f);`: commit 495f1c4).
+    DAT_0056b0ac->vf23(1.0f);
 
     int ringIndex = 0;
     float ring[8];
@@ -504,8 +532,10 @@ int RaceSession::RaceLoop(int demo)
                     }
                 }
             }
-            DEVICE->SetRenderState(0xd, 0);
-            DEVICE->Slot24(2);
+            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
+            DAT_0056b0ac->SetRenderState(0xd, 0);
+            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot24(2);`: commit 495f1c4).
+            DAT_0056b0ac->vf24(2);
             if (state != 0xb) {
                 HandleCameraKeys(m_view, demo);
             }
@@ -547,8 +577,10 @@ int RaceSession::RaceLoop(int demo)
             ViewManager* v = m_view;
             v->Slot1(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
             v->UpdateBasis();
-            SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
-            DEVICE->SetMatrix(v->world.m, 1);
+            // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
+            SetViewColor(DAT_0056b0ac, v->fov, v->nearPlane, v->farPlane);
+            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
+            DAT_0056b0ac->vf48(v->world.m, 1);
             DrawContext* ctx = m_unk0c;
             ctx->ClearViews();
             FUN_0048e660_plain();
@@ -583,17 +615,22 @@ int RaceSession::RaceLoop(int demo)
 #endif
             mode->DrawSetup(ctx, v);
             ctx->Slot1(v);
-            ctx->FUN_004b7c80(DEVICE, v);
+            // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b7c80(DEVICE, v);`: commit bed2c18).
+            ctx->FUN_004b7c80(DAT_0056b0ac, v);
             car->SetupMirrorCamera(v);
             // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
             mode->DrawCars((int)ctx, (int)v, dt);
 #endif
             mode->DrawCars(ctx, v, dt);
-            if (DEVICE->BeginScene()) {
-                DEVICE->SetMatrix(v->world.m, 1);
-                SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);
-                m_stage->RenderSky(DEVICE, v);
+            // 2026-12-19 (iteration 275): the RenderDevice (previous line `if (DEVICE->BeginScene()) {`: commit 495f1c4).
+            if (DAT_0056b0ac->BeginScene()) {
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
+                DAT_0056b0ac->vf48(v->world.m, 1);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
+                SetViewColor(DAT_0056b0ac, v->fov, v->nearPlane, v->farPlane);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
+                m_stage->RenderSky(DAT_0056b0ac, v);
                 mode->UpdateSounds(dt);
                 // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
 #if 0
@@ -604,25 +641,38 @@ int RaceSession::RaceLoop(int demo)
                 mode->DrawShadows((int)ctx, v);
 #endif
                 mode->DrawShadows(ctx, v);
-                ctx->FUN_004b8160(DEVICE, v);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
+                ctx->FUN_004b8160(DAT_0056b0ac, v);
                 // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
                 mode->DrawLights((int)ctx, (int)v);
 #endif
                 mode->DrawLights(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
-                DEVICE->Slot44(1);
-                DEVICE->Slot32(3);
-                m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
-                DEVICE->SetRenderState(5, 1);
-                DEVICE->Slot42(4);
-                ctx->FUN_004b82f0(DEVICE, v);
-                DEVICE->Slot32(3);
-                DEVICE->SetRenderState(5, 0);
-                DEVICE->Slot42(8);
-                DEVICE->SetRenderState(0xd, 0);
-                m_stage->UpdateSky(DEVICE, v, ctx, dtSec);
-                DEVICE->Slot32(3);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot44(1);`: commit 495f1c4).
+                DAT_0056b0ac->vf44(1);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
+                DAT_0056b0ac->vf32(3);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);`: commit bed2c18).
+                m_stage->UpdateWeather(DAT_0056b0ac, v, ctx, dtSec);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
+                DAT_0056b0ac->SetRenderState(5, 1);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
+                DAT_0056b0ac->vf42(4);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
+                ctx->FUN_004b82f0(DAT_0056b0ac, v);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
+                DAT_0056b0ac->vf32(3);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
+                DAT_0056b0ac->SetRenderState(5, 0);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(8);`: commit 495f1c4).
+                DAT_0056b0ac->vf42(8);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
+                DAT_0056b0ac->SetRenderState(0xd, 0);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateSky(DEVICE, v, ctx, dtSec);`: commit bed2c18).
+                m_stage->UpdateSky(DAT_0056b0ac, v, ctx, dtSec);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
+                DAT_0056b0ac->vf32(3);
                 if (!demo && !m_unk1b) {
                     car->DrawMirror(dtSec);
                     car->DrawGauges();
@@ -632,8 +682,10 @@ int RaceSession::RaceLoop(int demo)
                     }
                     mode->DrawCarMessage();
                 }
-                DEVICE->Slot32(3);
-                DEVICE->Slot38(0);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
+                DAT_0056b0ac->vf32(3);
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot38(0);`: commit 495f1c4).
+                DAT_0056b0ac->vf38(0);
                 float sum = 0.0f;
                 for (int i = 0; i < 8; i++) {
                     sum += ring[i];
@@ -653,7 +705,8 @@ int RaceSession::RaceLoop(int demo)
                 DAT_0056aeb0.FUN_0048e660();
                 DAT_0056aeb0.FUN_004031e0(text, 0, 0);
                 DAT_0056aeb0.FUN_0048e660();
-                DEVICE->Slot4();
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot4();`: commit 495f1c4).
+                DAT_0056b0ac->vf04();
                 if (state) {
                     switch (state) {
                     case 7:
@@ -986,10 +1039,12 @@ int RaceSession::RaceLoop(int demo)
                     }
                     }
                 }
-                DEVICE->EndScene();
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->EndScene();`: commit 495f1c4).
+                DAT_0056b0ac->EndScene();
                 if (DAT_0057ba28[VK_F12]) {
                     // 2026-12-15 (iteration 245): SessionObject is VidImage (frame, image and the new were SessionObject).
-                    VidImage* frame = DEVICE->GrabFrame();
+                    // 2026-12-19 (iteration 275): the RenderDevice (previous line `VidImage* frame = DEVICE->GrabFrame();`: commit 495f1c4).
+                    VidImage* frame = DAT_0056b0ac->GrabFrame();
                     if (frame) {
                         char name[0x100];
                         sprintf(name, "ScreenShots/rally_%i.tga", DAT_004ffaac);
@@ -998,10 +1053,12 @@ int RaceSession::RaceLoop(int demo)
                             DAT_004ffaac++;
                         }
                         delete image;
-                        DEVICE->ReleaseFrame();
+                        // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->ReleaseFrame();`: commit 495f1c4).
+                        DAT_0056b0ac->ReleaseFrame();
                     }
                 }
-                DEVICE->Present();
+                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Present();`: commit 495f1c4).
+                DAT_0056b0ac->Present();
             }
             if (DAT_0056b0b0) {
                 soundTimer -= dt;
@@ -1391,9 +1448,12 @@ int RaceSession::RunAttract(RaceMode* mode)
         }
     }
     {
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
+        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
+        DAT_0056b0ac->vf24(1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
+        DAT_0056b0ac->Present();
     }
     delete m_unk34;
     m_unk34 = 0;
@@ -1666,9 +1726,12 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
     }
     {
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->Present();
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
+        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
+        DAT_0056b0ac->vf24(1);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
+        DAT_0056b0ac->Present();
     }
     delete m_unk34;
     m_unk34 = 0;

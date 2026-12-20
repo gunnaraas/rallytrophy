@@ -183,15 +183,18 @@ int GameScreen2DD4::Frame()
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
-            if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 0) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 0) {
                 m_selected = 0;
                 m_game->Play(0);
             }
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 1) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 1) {
                 m_selected = 1;
                 m_game->Play(0);
             }
-            if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 2) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
                 m_game->Play(0);
             }
@@ -237,49 +240,59 @@ int GameScreen2DD4::Frame()
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
-        if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 0) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 0) {
             m_selected = 0;
             m_game->Play(0);
         }
-        if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 1) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 1) {
             m_selected = 1;
             m_game->Play(0);
         }
-        if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 2) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
         if (DAT_00501458 == 0) {
-            if (m_items[3]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 3) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
                 m_game->Play(0);
             }
         }
-        if (m_items[4]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 4) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 4) {
             m_selected = 4;
             m_game->Play(0);
         }
         if (DAT_0057ba20) {
-            if (m_items[4]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
                 done = 1;
                 continue;
             }
-            if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            if (m_items[3]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
@@ -316,7 +329,8 @@ int GameScreen2DD4::Frame()
                 }
             }
             DAT_0056b0c8->DrawMenuFrame(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }

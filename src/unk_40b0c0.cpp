@@ -22,7 +22,9 @@
 #include "unk_4303e0.h"
 #include "scene_object.h"
 #include "hud_layout.h"
+#if 0 // 2026-12-19 (iteration 274): U40A850Query retired (the shared query is the TriCollector). Old line:
 #include "unk_40a850_query.h"
+#endif
 #include "unk_40b560.h"
 
 extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
@@ -46,11 +48,15 @@ ScenePoint ScenePoint::operator*(float scale) const
     return ScenePoint(scale * x, scale * y, scale * z);
 }
 
-// FUNCTION: RALLYTROPHY 0x40b0f0
+// 2026-12-19 (iteration 274): 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared
+// query U40A850Pool::Shared (a TriCollector now); its marker moved to src/unk_40a640.cpp, where $E19 references it (the marker line
+// for 0x40b0f0 stood above this definition: match.py reads marker lines inside `#if 0` too). Old text:
+#if 0
 U40A850Query::U40A850Query()
 {
     mode = 0x11;
 }
+#endif
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in unk_4303e0.h).
@@ -180,7 +186,8 @@ void TrailQueue::Draw(int now)
                     scaled = scaled * DAT_004e13ac;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
-                    ((BYTE*)&color[k])[3] = alpha;
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = alpha;`: commit f85f30c).
+                    color[k].a = alpha;
                     total += alpha;
                 }
                 else if (age > 0x1194)
@@ -188,11 +195,13 @@ void TrailQueue::Draw(int now)
                     float scaled = (float)(age - 0x1194) * DAT_004e13b0;
                     scaled = scaled * DAT_004e13ac;
                     int delta = TrailFloatToInt(scaled);
-                    ((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).
+                    color[k].a = (BYTE)(0xff - delta);
                     total += 0x1fe - (BYTE)(0xff - delta);
                 }
                 else {
-                    ((BYTE*)&color[k])[3] = 0xff;
+                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = 0xff;`: commit f85f30c).
+                    color[k].a = 0xff;
                     total += 0xff;
                 }
                 alive++;
@@ -229,7 +238,8 @@ void TrailQueue::Draw(int now)
         if (used[i]) {
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
-            DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
+            DAT_0056b0ac->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }
         i = (i + 1) & 3;

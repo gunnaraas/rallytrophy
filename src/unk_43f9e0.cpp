@@ -243,7 +243,8 @@ int RaceOptionsMenu::Frame()
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
             for (int i = 0; i < 5; i++) {
-                if (m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                     m_selected = i;
                 }
             }
@@ -287,7 +288,8 @@ int RaceOptionsMenu::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 5; i++) {
-            if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -373,7 +375,8 @@ int RaceOptionsMenu::Frame()
                 }
             }
             DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }

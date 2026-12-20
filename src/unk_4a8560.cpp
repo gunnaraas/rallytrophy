@@ -47,7 +47,8 @@ static __forceinline void SetColor(float* c, float r, float g, float b, float a)
 void Sprite::InitDefaults()
 {
     texture = 0;
-    unk04 = 0;
+    // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `unk04 = 0;`: commit d3332be).
+    texture2 = 0;
     unk08 = 0;
     unk10 = 0;
     unk14 = 0;
@@ -89,7 +90,8 @@ Sprite::~Sprite()
 void Sprite::Assign(const Sprite* other)
 {
     texture = other->texture;
-    unk04 = other->unk04;
+    // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `unk04 = other->unk04;`: commit d3332be).
+    texture2 = other->texture2;
     unk08 = other->unk08;
     unk0c = other->unk0c;
     unk10 = other->unk10;

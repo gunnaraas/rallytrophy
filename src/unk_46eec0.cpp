@@ -22,6 +22,9 @@ __forceinline void CopyV(Vec3& d, const Vec3& s)
     *(int*)&d.z = z;
 }
 
+// 2026-12-19 (iteration 276): the source is the SceneNode (its local matrix 0x20, position 0x14); the struct below reads
+// c->local.m[] where it read c->matrix (LightSource view, include/unk_46eec0.h). Old struct (previous commit bed2c18):
+#if 0
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
 struct TmpLV : public SceneTransform {
@@ -47,11 +50,113 @@ struct TmpLV : public SceneTransform {
     }
 };
 
+#endif
+// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
+// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
+struct TmpLV : public SceneTransform {
+    TmpLV(SceneNode* c) {
+        m[0] = c->local.m[0];
+        m[1] = c->local.m[1];
+        m[2] = c->local.m[2];
+        m[3] = c->local.m[3];
+        m[4] = c->local.m[4];
+        m[5] = c->local.m[5];
+        m[6] = c->local.m[6];
+        m[7] = c->local.m[7];
+        m[8] = c->local.m[8];
+        m[9] = c->local.m[9];
+        m[10] = c->local.m[10];
+        m[11] = c->local.m[11];
+        *(volatile float*)&m[12] = c->local.m[12];
+        *(volatile float*)&m[13] = c->local.m[13];
+        *(volatile float*)&m[14] = c->local.m[14];
+        *(volatile float*)&m[15] = c->local.m[15];
+        m[12] = c->position.x;
+        *(volatile float*)&m[13] = c->position.y;
+    }
+};
+
+// 2026-12-19 (iteration 276): fakematch: the CityLight's store groups as inline helpers (the inline-helper lever), as the
+// exact constructor had them through the Point3 / CullSphere members of the old view (include/unk_46eec0.h `#if 0`). Measured
+// on SceneNode: plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (an out-of-line Vec3 assignment here) or a helper
+// on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
+// the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8), the translation copy reads the
+// matrix (not translation()) and the clear goes through a float pointer; with all four the constructor is exact.
+inline void CopyTranslation(Vec3& d, const SceneTransform& t) { d.x = t.m[12]; d.y = t.m[13]; d.z = t.m[14]; }
+inline void ClearTriple(float* p) { p[0] = p[1] = p[2] = 0; }
+inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
+{
+    b.flags &= ~2;
+    centre.x = 0;
+    centre.y = 0;
+    centre.z = 0;
+    b.d = r;
+    b.e = r;
+}
+inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
+
 // FUNCTION: RALLYTROPHY 0x46eec0
 // Shared `CullSphere bounds` (include/unk_46e880.h); every store group is an inline member of its sub-object
 // (position14.Set, matrix.translation.Clear, bounds.SetSphere, bounds.Enable); the double flags store is two RMWs
 // through inline helpers taking `BYTE&` (ClearBit/SetBitOn); plain float copies of position14.
 // History: analysis/history/unk_46eec0.md
+// 2026-12-19 (iteration 276): on the SceneNode (EffectBase / LightSource views retired) the four store groups are the file's
+// inline helpers above (CopyTranslation, ClearTriple, SetCullSphere(bounds, centre), EnableCull: tagged there); the name copy is the
+// std::string the SceneName stands in for (`name = source->name` through SceneName::operator= puts the source address in edx and
+// swaps the glow / flare stores, 25 B). Exact, EH unchanged (the SceneNode members are the base constructor's states).
+CityLight::CityLight(SceneNode* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
+{
+    id = 0;
+    // fakematch: SceneName (the std::string stand-in) copied as the string it stands for (see above).
+    *(std::string*)&name = *(const std::string*)&source->name;
+    const SceneTransform* sm = &source->local;
+    glow = glowSprite;
+    flare = flareSprite;
+    local = *sm;
+    local.m[12] = source->position.x;
+    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
+    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
+    int ty = *(int*)&source->position.y;
+    *(volatile int*)&type = 5;
+    *(int*)&local.m[13] = ty;
+    local.m[14] = source->position.z;
+    SceneNode* above = source->parent;
+    if (above) {
+        TmpLV tmp(above);
+        tmp.m[14] = above->position.z;
+        local.Multiply(&tmp);
+    }
+    CopyTranslation(position, local);
+    ClearTriple(&local.m[12]);
+    SetCullSphere(boundsA, boundsA.c, 3.0f);
+    EnableCull(boundsA);
+    if (loader) {
+        if (glow && glow->texture == 0) {
+            glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);
+        }
+        if (flare && flare->texture == 0) {
+            flare->texture = loader->Load("data/global/flares/cityflare.tga", 0x40);
+        }
+    }
+    exponent = 1.0f;
+    scale = 1.0f;
+    size = 1.5f;
+    bias = 0;
+    ScenePoint up = *(ScenePoint*)&local.m[4];
+    ScenePoint right = *(ScenePoint*)&local.m[0];
+    corner[0] = up * -0.75f;
+    corner[3] = up * -0.75f;
+    corner[1] = up * 0.75f;
+    corner[2] = up * 0.75f;
+    corner[0] += right * 1.5f;
+    corner[1] += right * 1.5f;
+    corner[2] -= right * 1.5f;
+    corner[3] -= right * 1.5f;
+}
+
+// 2026-12-19 (iteration 276): the constructor on the SceneNode (kind / unk8 = type / id, matrix = local, position14 = position,
+// bounds = boundsA's c / d / e / flags, Name() = name, the source's child = its parent). Old definition (previous commit bed2c18):
+#if 0
 CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     unk8 = 0;
@@ -100,6 +205,7 @@ CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSpr
     corner[2] -= right * 1.5f;
     corner[3] -= right * 1.5f;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x46f2e0
 // SYMBOL: ??_GCityLight@@UAEPAXI@Z
@@ -123,7 +229,12 @@ inline float Dot(const Vec3& a, const Vec3& b)
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
+// 2026-12-19 (iteration 275): ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one
+// expression (one CSE temp, one slot: the original's [ebp-0x38] in both calls). Old line:
+#if 0
 inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
+#endif
+inline void FlareUV(EffectVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
@@ -169,19 +280,52 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // to the same code), `d.y *= inv; d.z *= inv`, `float inv` declared before d, ls as `y*y + (z*z + x*x)` (VC6 still loads z*z first),
 // `float s` before R/U (1731 / 1200 but raw 224). Worse: pow(f, exponent) without the e local (1729 / 290 lines: e's memory copy is
 // the original's), the near test against camera->nearPlane without nearF (1752 / 161).
+// 2026-12-19 (iteration 275, ~45 compiles): 1204 -> 1200 differing (1759 / 1767 B), raw insdiff 152 -> 102, the FRAME NOW MATCHES
+// (every slot from -0x10 to -0x54 at the original's offset; c -0x44, depth -0x48, the `0.5f - ms` temp -0x38). Kept, plain code:
+// (1) the flare's second call through the same variables (`sn = -sn; nsn = -nsn; FlareUV(quad, cs, sn, nsn);`) with FlareUV's ms by
+// const reference: both inline expansions then read one symbol, so `0.5f - ms` is one CSE temp with one slot (the original's -0x38 in
+// both calls; ours had the second call's temp in the dead device slot [ebp+8], the frame 4 bytes small and every slot shifted);
+// (2) the squared length as statements in the spelling of the exact sibling 0x4a0420 (unk_49fee0.cpp `float sq = dir.x * dir.x;
+// sq += dir.z * dir.z; sq += dir.y * dir.y;`): loads x, z, y as the original (152 -> 144 alone; it flips the corner loop's += tie back,
+// 4 lines, still a net gain). Header lead (probe with a cast, not kept): the quad normal as one Vec3 store (`quad[i].normal = <axis as
+// Vec3>`) puts the init loop pointer on &normal.z as the original (102 -> 72 raw): axis (0x80) is SceneNode::world row 2 and position
+// (0x90) the world translation, so CityLight on the real SceneNode (`normal = Forward()`) is the fix; Point3 -> Vec3 members alone
+// break the ctor (Vec3's destructor adds EH state). No effect or worse: `d.Length()` and `(y*y + z*z) + x*x` (VC6 loads z, y, x),
+// `double inv` (y/z get the original's keep-and-pop but x flips, 1023 B / raw 146 at the old frame; type steering, not kept), the
+// exact sibling 0x45bc20's `d.x *= (inv = 1.0f / ..)` (no change), 1/sqrt(sq) written at each use (CSE, same consume), a named `hm`
+// in FlareUV (stored, worse), 1-8 unused locals or 1, 2, 3, 5, 8 typedefs before the function (no keep-and-pop; insensitive), FlareUV c / s
+// by value or by reference (identical), `quad[i].position = c` (98 lines but the loop pointer moves to position.x), the corner loop's
+// `quad[j].position = c` (100 / 1201), ScaleVec(R, size) (102 / 1201), `float s` + ScaleVec(R, s) (106). Left (8-byte size gap): the
+// two keep-and-pop sites (normalise y/z `fld d.y; fmul st,st(1)` ... `fstp st(0)` and R.x `fld s; fmul st,st(1)` ... `fstp st(0)`):
+// the original keeps every operand in source order there (also U.x `fld st(0); fmul U.x` and the Dot's first two terms), ours puts the
+// x87-held value first and consumes it at its last use; then the corner loop fadd tie and the second FlareUV call's push schedule.
+// 2026-12-19 (iteration 276, ~6 compiles): CityLight on the real SceneNode (include/unk_46eec0.h): axis (0x80) / position (0x90) are
+// Forward() / Position() (world row 2 / translation), and the quad normal is one Vec3 store, `quad[i].normal = Forward();` (was three
+// float copies): the init loop pointer is on &normal.z as in the original; raw insdiff 102 -> 68 -/+ lines (70 counting the header
+// lines), 1200 differing unchanged (1759 / 1767 B: the 8-byte gap is still the two keep-and-pop sites, every later byte shifted).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
+    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
     d.x = position.x;
     d.y = position.y;
     d.z = position.z;
+#endif
+    d.x = Position().x;
+    d.y = Position().y;
+    d.z = Position().z;
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
     if (d.x * camera->Forward().x + d.y * camera->Forward().y + d.z * camera->Forward().z <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
+    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
     float depth = ViewDepth(m, *(Vec3*)&position) - size;
+#endif
+    float depth = ViewDepth(m, Position()) - size;
     float n = camera->nearPlane;
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
@@ -190,17 +334,33 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float ls = (d.x * d.x + d.z * d.z) + d.y * d.y;
     float inv = 1.0f / (float)sqrt(ls);
 #endif
+#if 0 // 2026-12-19 (iteration 275): the squared length as statements, the spelling of the exact sibling 0x4a0420
+      // (src/unk_49fee0.cpp: `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`); it loads x, z, y as
+      // the original. Old line:
     float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
+#endif
+    float sq = d.x * d.x;
+    sq += d.z * d.z;
+    sq += d.y * d.y;
+    float inv = 1.0f / (float)sqrt(sq);
     d.x = inv * d.x;
     d.y = d.y * inv;
     d.z = d.z * inv;
     EffectVertex quad[4];
+    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
     Vec3 c = *(Vec3*)&position;
+#endif
+    Vec3 c = Position();
     c -= d * 1.0f;
     for (int i = 0; i < 4; i++) {
+        // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
         quad[i].normal.x = axis.x;
         quad[i].normal.y = axis.y;
         quad[i].normal.z = axis.z;
+#endif
+        quad[i].normal = Forward();
         quad[i].v2 = quad[i].u2 = 0;
         quad[i].position.x = c.x;
         quad[i].position.y = c.y;
@@ -227,7 +387,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].position -= R;
     quad[3].position -= U;
     device->DrawQuad(quad, glow, depth);
+    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
     float f = Dot(*(Vec3*)&axis, -d);
+#endif
+    float f = Dot(Forward(), -d);
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }
@@ -244,7 +408,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         } else if (a <= 0.001f) {
         return;
         }
+        // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
+#if 0 // old lines (previous commit bed2c18):
         c = *(Vec3*)&position;
+#endif
+        c = Position();
         int v = FloatToInt(a * 255.0f) & 0xff;
         DWORD col = (v << 8) | v;
         col = col | (col << 16);
@@ -270,7 +438,13 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         float nsn = -sn;
         FlareUV(quad, cs, sn, nsn);
         device->DrawQuad(quad, flare, depth);
+#if 0 // 2026-12-19 (iteration 275): the second flare turns the other way through the same two variables (the original
+      // spills -sn twice before the first DrawQuad: A = the new sn, B = nsn, and negates B for the second call). Old line:
         FlareUV(quad, cs, -sn, -nsn);
+#endif
+        sn = -sn;
+        nsn = -nsn;
+        FlareUV(quad, cs, sn, nsn);
         device->DrawQuad(quad, flare, depth);
     }
 }

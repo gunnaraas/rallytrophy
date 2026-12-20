@@ -208,6 +208,73 @@ def survey():
                 redirected=redirected, entries=entries, sites=sites, unchecked=unchecked, code_keys=code_keys, expected=expected)
 
 
+def resolver(S):
+    """Shared target resolution for a survey() result (relocset.py, insdiff.py --resolve, x87check.py --resolve).
+
+    Returns (built, original, place):
+      built(obj, info, code, off) -> key of the built relocated field at `off`:
+          ('addr', original va)  DAT_/marker/learned symbol + addend     ('api', name)  __imp_ operand
+          ('slot', symbol)       DAT_ named SecuROM import slot           ('literal', bytes, addend, symbol)
+          ('unknown', symbol)    no original address known                ('abs', value)  absolute (fs:0 ...)
+          ('inside', offset)     a label / jump table of the function itself (offset from its start)
+      original(r) -> key of the original's base-relocated field at va `r`: ('api', name) or ('addr', value)
+      place(want, addend, keys) -> the first ('addr', va) of `keys` whose original bytes at va - addend are `want`"""
+    pe, redirected, markers, expected = S["pe"], S["redirected"], S["markers"], S["expected"]
+
+    def u32(va):
+        return struct.unpack_from("<I", pe.b, pe.rva_to_off(va - IMAGE_BASE))[0]
+
+    slots = {}  # original IAT slot address -> API name, learned from the paired import sites
+    for s in S["sites"]:
+        if s[8] == "import" and s[9]:
+            slots[s[7]] = bare(s[9])
+    shared = {u32(va + 2) for va in redirected}  # the SecuROM slot behind every redirected import call
+
+    def built(obj, info, code, off):
+        rtype, value, secnum, sclass, symtype, data = info["relocs"][off]
+        symbol, addend = info["targets"][off], struct.unpack_from("<i", code, off)[0]
+        static = sclass in (3, 6) or symbol.startswith((".", "$", "??_C@", "__real@"))
+        key = (obj, symbol) if static else symbol
+        if symbol == "__except_list" or secnum == -1:
+            return ("abs", value + addend)
+        if secnum == info["secnum"] and 0 <= value + addend - info["start"] < len(code):
+            return ("inside", value + addend - info["start"])
+        if embedded_address(symbol) in shared:
+            return ("slot", symbol)
+        if embedded_address(symbol) is not None:
+            return ("addr", embedded_address(symbol) + addend)
+        if symbol.startswith("__imp_"):
+            return ("api", bare(symbol[6:]))
+        if key in markers:
+            return ("addr", markers[key] + addend)
+        if literal(symbol, data):
+            return ("literal", literal(symbol, data), addend, symbol)
+        if key in expected:
+            return ("addr", (expected[key] + addend) & 0xFFFFFFFF)
+        return ("unknown", symbol)
+
+    def original(r):
+        v = u32(r)
+        if r - 2 in redirected:
+            return ("api", bare(redirected[r - 2]))
+        if v in slots:
+            return ("api", slots[v])
+        return ("addr", v)
+
+    def place(want, addend, keys):
+        for k in keys:
+            if k[0] == "addr":
+                try:
+                    have = pe.b[pe.rva_to_off(k[1] - addend - IMAGE_BASE):][:len(want)]
+                except ValueError:
+                    continue
+                if have == want:
+                    return k
+        return None
+
+    return built, original, place
+
+
 def main(argv):
     quiet = "--quiet" in argv
     chosen = {os.path.relpath(os.path.abspath(a), ROOT) for a in argv if a != "--quiet"}

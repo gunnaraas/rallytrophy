@@ -1,5 +1,6 @@
 // 2026-12-14 (TU split, iteration 172): second TU of the split (0x40a640..0x40a850, pair 0x40b090): SceneXform::SceneXform, the owner-sync helpers and the prop-vs-cars physics step.
 // Small helpers 0x40a7b0-0x40b4e0 (owner sync, static float tables, slot release).
+#include "stage.h"        // 2026-12-19 (iteration 274): the full Stage (StageSign::Step calls Stage::CollectNearPoint 0x4114c0)
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -8,13 +9,16 @@
 #include "unk_45e480.h"   // 2026-12-19 (iteration 273): Car (StageSign::Step reads car->body / stageRef)
 #include "unk_409690.h"
 #include "unk_40a7b0.h"
+#include "unk_419f00.h"   // 2026-12-19 (iteration 274): ColHolder (the body box is its SceneBounds)
 #include "scene_object.h"
 #include "hud_layout.h"
 #include "unk_40a850_query.h"
 // Prop-vs-cars physics step (0x40a850).
 #include "unk_40a850.h"
 
+#if 0 // 2026-12-19 (iteration 274): Step's sphere is the SceneSphere (centre + radius; its ScenePoint keeps the EH state). Old line:
 struct USph { float x, y, z, r; USph() {} ~USph() {} };
+#endif
 struct UPod { float x, y, z; };
 UPod* __cdecl FUN_0040b0c0(Vec3* a, UPod* out, float s); // original: Vec3::operator*(float) at 0x40b0c0 (cdecl-looking in pseudocode)
 struct UV3 { float x, y, z; UPod Mul(float k) const; }; // Vec3::operator*(float) at 0x40b0c0, POD result
@@ -82,7 +86,16 @@ void Anchor40a650();
 
 // Shared free list (vector at +0), reserved to 0x200 entries on first use; ctor 0x40b0f0.
 // Compiler-generated $E initialiser, atexit registration and guarded destructor.
+#if 0 // 2026-12-19 (iteration 274): the shared query is the TriCollector (include/unk_40a850.h). Old line:
 U40A850Query U40A850Pool::Shared;
+#endif
+TriCollector U40A850Pool::Shared;
+
+// FUNCTION: RALLYTROPHY 0x40b0f0
+// SYMBOL: ??0TriCollector@@QAE@XZ
+// 2026-12-19 (iteration 274): TriCollector's inline constructor (include/unk_418570.h), emitted out of line for $E19 above (was
+// U40A850Query::U40A850Query in src/unk_40b0c0.cpp).
+void Anchor40b0f0();
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
 // 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform). Old text:
@@ -121,7 +134,8 @@ StageSign::StageSign()
     body = 0;
     Rest(mat);
     drag = 0;
-    U40A850Pool::Shared.v.reserve(0x200);
+    // 2026-12-19 (iteration 274): the shared query is the TriCollector (previous line `U40A850Pool::Shared.v.reserve(0x200);`: commit 893319e).
+    U40A850Pool::Shared.hits.reserve(0x200);
 }
 
 
@@ -203,6 +217,12 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // cmp [edx+0x40],2` (player pointer copied, state not CSE'd: the shape iteration 272 could not get through the view); left there:
 // the copy's register (edx, orig eax) and i in ebx (orig [ebp-0x70], with the item in ebx). The stage stays a view call (U40A850Stage,
 // include/unk_40a850.h: Stage::CollectNearPoint needs the query as a TriCollector). The race local was `carList`.
+// 2026-12-19 (iteration 274): the last cast is gone: the shared query is the TriCollector (U40A850Query retired), the sphere the
+// SceneSphere (USph retired; S414Sphere is the SceneSphere), the call `st->CollectNearPoint(&U40A850Pool::Shared, &sp)` on `Stage* st =
+// stage` (the original holds this->stage in edi for CollectNearPoint, ResolveContacts and Respond), the box the body holder's SceneBounds
+// (`bx->box.a` / `.b`, `&a->attach->box.a.x` for 0x4ad1d0; U40A850Box retired), the hit count Car::stageRef.hits. Previous lines in the
+// dated `#if 0` blocks / pointer lines in the body (commit 893319e). 2075 / 1616 -> 2075 / 1617: the byte moved with the header
+// retirements (U40A850Query, measured on the old body), not with the body; EH same structure.
 void StageSign::Step(int dt)
 {
     int hits = 0;
@@ -219,12 +239,15 @@ void StageSign::Step(int dt)
                 Vec3 d = a->position; d -= b->position;
                 float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
                 if (distSq <= 1000.0f) {
-                    if (FUN_004ad1d0((float*)a->attach + 1, (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
+                    // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
+                    // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
+                    if (FUN_004ad1d0(&a->attach->box.a.x, &b->attach->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
                         car->stageRef.applied = 1;
                         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
                         if (it->flagged == 0 && a->CollideWith(b, 1)) {
                             hits++;
-                            car->stageRef.unk14f4++;
+                            // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
+                            car->stageRef.hits++;
                         }
                     }
                 }
@@ -240,10 +263,16 @@ void StageSign::Step(int dt)
         CarBody* a = body;
         Vec3 v0 = a->vel;
         Vec3 w0 = a->angVel;
+#if 0 // 2026-12-19 (iteration 274): the box is the holder's SceneBounds (U40A850Box retired, include/unk_40a850.h). Old lines:
         U40A850Box* bx = (U40A850Box*)a->attach;
         float* m = a->local.m;
         Vec3 lo = *(Vec3*)bx->lo;
         Vec3 hi = *(Vec3*)bx->hi;
+#endif
+        ColHolder* bx = a->attach;
+        float* m = a->local.m;
+        Vec3 lo = bx->box.a;
+        Vec3 hi = bx->box.b;
         lo.x -= 0.1f; lo.y -= 0.1f; lo.z -= 0.1f;
         hi.x += 0.1f; hi.y += 0.1f; hi.z += 0.1f;
         Vec3 ax = *(Vec3*)m;
@@ -282,6 +311,7 @@ void StageSign::Step(int dt)
         s.x += mn.x;
         s.y += mn.y;
         s.z += mn.z;
+#if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
         U40A850Stage* st = (U40A850Stage*)stage; // the Stage through the 0x4114c0 view (U40A850Query / USph, include/unk_40a850.h)
@@ -294,6 +324,19 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.maxY = mx.y;
         U40A850Pool::Shared.maxZ = mx.z;
         st->Collect(&U40A850Pool::Shared, &sp.x);
+#endif
+        SceneSphere sp; sp.center.x = s.x; sp.center.y = s.y; sp.center.z = s.z; sp.radius = rad;
+        U40A850Pool::Shared.hits.Erase(U40A850Pool::Shared.hits.begin(), U40A850Pool::Shared.hits.end());
+        Stage* st = stage;
+        U40A850Pool::Shared.sphere = &sp;
+        U40A850Pool::Shared.mx[0] = mx.x;
+        U40A850Pool::Shared.mn[1] = mn.y;
+        U40A850Pool::Shared.mn[2] = mn.z;
+        U40A850Pool::Shared.limit = 0x11;
+        U40A850Pool::Shared.mn[0] = mn.x;
+        U40A850Pool::Shared.mx[1] = mx.y;
+        U40A850Pool::Shared.mx[2] = mx.z;
+        st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
         CarBody* c = body;
         c->dt = (float)dt * 0.001f;
@@ -322,8 +365,10 @@ void StageSign::Step(int dt)
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
         c->ResolveContacts(0, st);
         c->Integrate();
-        if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {
-            c->FUN_0041ef60(0, st, 1);
+        // 2026-12-19 (iteration 275): CarBody::Collide / Respond (previous lines `if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {`,
+        // `c->FUN_0041ef60(0, st, 1);`: commit 495f1c4).
+        if (c->Collide(&U40A850Pool::Shared, 0)) {
+            c->Respond(0, st, 1);
             c->Integrate();
         }
         c->FUN_0041c540();

@@ -370,13 +370,14 @@ static const float TSE_COUNTW = 130.0f; // 0x4e18a4
 // The slide animation length in milliseconds; a data object in the original (the division is not folded).
 static const float TSE_SLIDE_MS = 400.0f;
 
+// 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous text of TSE_WARP's SetPosition line: commit 495f1c4).
 #define TSE_WARP(items, sel, sx, sy)                                                                                  \
     do {                                                                                                             \
         float cx = (items)[sel]->GetTopLeft().x +                                                                    \
                    ((items)[sel]->GetBottomRight().x - (items)[sel]->GetTopLeft().x) * 0.5f;                          \
         float cy = (items)[sel]->GetTopLeft().y +                                                                    \
                    ((items)[sel]->GetBottomRight().y - (items)[sel]->GetTopLeft().y) * 0.5f;                          \
-        ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&TSE_WarpPoint(cx * (sx), cy * (sy)));                        \
+        DAT_0056b0c0->SetPosition((Vec2*)&TSE_WarpPoint(cx * (sx), cy * (sy)));                                      \
     } while (0)
 
 
@@ -785,8 +786,10 @@ void TrackSelectMenu::Setup(MenuGame* game)
             sp->texture = new Texture(full.c_str(), 0x841, 0);
             sp->texture->Upload(DAT_0056b0ac);
             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
-            *(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);
-            (*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);
+            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);`: commit d3332be).
+            sp->texture2 = new Texture(full.c_str(), 0x841, 0);
+            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
+            sp->texture2->Upload(DAT_0056b0ac);
             sp->unk40[0] = 1.0f;
             sp->unk40[1] = 1.0f;
             sp->unk40[2] = 1.0f;
@@ -928,7 +931,8 @@ void TrackSelectMenu::Release()
         for (r = 0; r < rallyCount; r++) {
             if (rally[r].photo) {
                 delete rally[r].photo->texture;
-                delete *(Texture**)&rally[r].photo->unk04;
+                // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `delete *(Texture**)&rally[r].photo->unk04;`: commit d3332be).
+                delete rally[r].photo->texture2;
             }
             delete rally[r].photo;
             int k;
@@ -1128,17 +1132,20 @@ int TrackSelectMenu::Run()
             DAT_0056b0bc->ClearKeys();
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
-            if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && DAT_00501464 >= 2) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && DAT_00501464 >= 2) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = 1;
                 }
                 m_selected = 1;
             }
-            if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 2) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
             }
-            if (m_items[3]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 3) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
             }
         }
@@ -1182,7 +1189,8 @@ int TrackSelectMenu::Run()
             }
             TSE_WARP(m_items, m_selected, sx, sy);
         }
-        if (m_items[0]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
                 if (DAT_00501464 >= 2) {
@@ -1195,7 +1203,8 @@ int TrackSelectMenu::Run()
             }
             m_selected = 0;
         }
-        if (m_items[1]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && DAT_00501464 >= 2) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && DAT_00501464 >= 2) {
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
@@ -1208,11 +1217,13 @@ int TrackSelectMenu::Run()
             }
             m_selected = 1;
         }
-        if (m_items[2]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 2) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
-        if (m_items[3]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition()) && m_selected != 3) {
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
             m_selected = 3;
             m_game->Play(0);
         }
@@ -1357,7 +1368,8 @@ int TrackSelectMenu::Run()
             DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }
@@ -1558,7 +1570,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     pos[2].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
     pos[3].x = DAT_0056aea8 * TF_PHOTOX;
     pos[3].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     DAT_0056b0ac->vf35(info.stageInfo[curStage]);
     a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
     if (a > 1.0f)
@@ -1570,7 +1583,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     if (slideDir == 0)
         a = 0.0f;
     color = TF_Color(1.0f, 1.0f, 1.0f, a);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
@@ -1602,7 +1616,8 @@ void TrackSelectMenu::DrawTrackBook()
     pos[2].y = bottom;
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
     pos[3].x = DAT_0056aea8 * TSB_BookX;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445e50

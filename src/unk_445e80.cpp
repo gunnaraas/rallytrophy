@@ -840,7 +840,8 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 mode = 0;
             } else if (mode == 2) {
                 int idx = rowRectFirst;
@@ -853,7 +854,8 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 mode = 1;
             }
         } else if (activate) {
@@ -879,7 +881,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     break;
                 }
                 }
@@ -891,7 +894,8 @@ int ServiceMenu::Frame()
                         int idx = tune[tuneRow] + tuneRectFirst;
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                        ((MouseInput*)DAT_0056b0c0)->SetPosition(
+                        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                        DAT_0056b0c0->SetPosition(
                             (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                     } else {
                         m_game->Play(3);
@@ -913,7 +917,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                 }
             }
         } else if (vert) {
@@ -952,7 +957,8 @@ int ServiceMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-                ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 0: {
@@ -967,7 +973,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     break;
                 }
                 case 1: {
@@ -982,7 +989,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     m_game->Play(0);
                     break;
                 }
@@ -998,7 +1006,8 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
                     m_game->Play(0);
                     break;
                 }
@@ -1011,7 +1020,8 @@ int ServiceMenu::Frame()
                     int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                    ((MouseInput*)DAT_0056b0c0)->SetPosition(
+                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                    DAT_0056b0c0->SetPosition(
                         (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
                 }
             }
@@ -1028,7 +1038,8 @@ int ServiceMenu::Frame()
                 }
             }
             float y = (SMD_TUNEY + 16.0f) * DAT_0056aeac;
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&SME_WarpPoint(x, y));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
@@ -1078,7 +1089,8 @@ void ServiceMenu::DrawInfo()
                 pos[0].y = pos[1].y = DAT_0056aeac * 239.0f;
                 pos[2].y = pos[3].y = DAT_0056aeac * 551.0f;
                 DAT_0056b0ac->vf35(&stageSprites[i]);
-                ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
                 color.value = DAT_00508c0c;
             } else {
                 color.value = DAT_00508c04;
@@ -1148,7 +1160,8 @@ void ServiceMenu::DrawInfo()
         pos[0].y = pos[1].y = DAT_0056aeac * 239.0f;
         pos[2].y = pos[3].y = DAT_0056aeac * 551.0f;
         DAT_0056b0ac->vf35(&infoMap);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
@@ -1197,7 +1210,8 @@ void ServiceMenu::DrawTune()
         static const int G_right[5] = { 0, 141, 143, 145, 147 };
         color = Color(0xFFFFFFFF);
         DAT_0056b0ac->vf35(&partSprites[G_icon[tuneRow]]);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
             bool selected = tuneRow == i;
             color.value = selected ? DAT_00508c0c : DAT_00508c04;
@@ -1219,7 +1233,8 @@ void ServiceMenu::DrawTune()
                 uv[0].y = uv[1].y = 0.0f;
                 uv[1].x = uv[2].x = 0.5f;
                 uv[2].y = uv[3].y = 0.5f;
-                ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
             }
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1234,7 +1249,8 @@ void ServiceMenu::DrawTune()
         uv[1].x = uv[2].x = 0.779296875f;
         uv[2].y = uv[3].y = 0.28125f;
         DAT_0056b0ac->vf35(&damageBar);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - DAT_0056aea8;
         pos[0].y = pos[1].y = y;
         pos[1].x = pos[2].x = DAT_0056aea8 * 403.0f + x;
@@ -1243,7 +1259,8 @@ void ServiceMenu::DrawTune()
         uv[0].y = uv[1].y = 0.5f;
         uv[1].x = uv[2].x = 0.787109375f;
         uv[2].y = uv[3].y = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         // selector marker for the original tuning
         x = ((float)tuneOrig[tuneRow] * 80.0f + 601.0f) * DAT_0056aea8;
         y = DAT_0056aeac * 551.0f;
@@ -1256,7 +1273,8 @@ void ServiceMenu::DrawTune()
         uv[1].x = uv[2].x = 0.5f;
         uv[2].y = uv[3].y = 0.5f;
         DAT_0056b0ac->vf35(&tuneSelectors);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         if (mode > 1) {
             uv[0].x = uv[3].x = 0.0f;
             uv[0].y = uv[1].y = 0.5f;
@@ -1275,7 +1293,8 @@ void ServiceMenu::DrawTune()
         pos[0].y = pos[1].y = y;
         pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         WrappedGlyphFont* bigText = m_game->rankText;
         y = DAT_0056aeac * 580.0f;
         color.value = 0xFF000000;
@@ -1348,7 +1367,8 @@ void ServiceMenu::DrawTune()
     } else {
         color = Color(0xFFFFFFFF);
         DAT_0056b0ac->vf35(&tuneSprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
@@ -1377,7 +1397,8 @@ void ServiceMenu::DrawRepair()
         int i;
         col.value = -1;
         DAT_0056b0ac->vf35(&partSprites[SMH_PartSprite[repairRow]]);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
             bool selected = (repairRow == i);
             col.value = selected ? DAT_00508c0c : DAT_00508c04;
@@ -1417,7 +1438,8 @@ void ServiceMenu::DrawRepair()
                 uv[0].y = uv[1].y = v;
                 uv[1].x = uv[2].x = u + 0.5f;
                 uv[2].y = uv[3].y = v + 0.5f;
-                ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
             }
             y = DAT_0056aeac * 42.0f + y;
         }
@@ -1438,7 +1460,8 @@ void ServiceMenu::DrawRepair()
         pos[1].x = pos[2].x = (d * DAT_0056aea8) * 402.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
         DAT_0056b0ac->vf35(&damageBar);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - DAT_0056aea8;
         pos[0].y = pos[1].y = y;
         uv[0].x = uv[3].x = 0.0f;
@@ -1447,7 +1470,8 @@ void ServiceMenu::DrawRepair()
         uv[2].y = uv[3].y = 1.0f;
         pos[1].x = pos[2].x = DAT_0056aea8 * 403.0f + x;
         pos[2].y = pos[3].y = DAT_0056aeac * 32.0f + y;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         col.value = 0xff000000;
         WrappedGlyphFont* text2 = m_game->rankText;
         y = DAT_0056aeac * 580.0f;
@@ -1490,7 +1514,8 @@ void ServiceMenu::DrawRepair()
     } else {
         col.value = -1;
         DAT_0056b0ac->vf35(&repairSprite);
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
     }
 }
 
@@ -1512,7 +1537,8 @@ void ServiceMenu::DrawSavePage()
     pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
     white.value = -1;
     DAT_0056b0ac->vf35(&loadSprite);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x44ae60
@@ -1533,7 +1559,8 @@ void ServiceMenu::DrawContinuePage()
     pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
     white.value = -1;
     DAT_0056b0ac->vf35(&startRace);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x44afd0
@@ -1671,7 +1698,8 @@ void ServiceMenu::Draw(int skipPresent)
                          player + 1, DAT_00501338[player]);
             text->SetScale(DAT_0056aea8, DAT_0056aeac);
         }
-        DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*DAT_0056b0c0->GetPosition());
         DAT_0056b0ac->EndScene();
         if (skipPresent != 1) {
             DAT_0056b0ac->Present();

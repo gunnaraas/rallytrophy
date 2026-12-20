@@ -37,7 +37,10 @@ struct MeshNode : public MeshModel {
 struct TriangleRecord {
     float normal[3];                   // 0x00: unit face normal
     float offset;                      // 0x0c: plane offset
+#if 0 // 2026-12-19 (iteration 274): the SceneSphere (TriangleCircumcircle retired, include/scene_object.h). Old line:
     TriangleCircumcircle circle;       // 0x10: centre and radius of the circumcircle
+#endif
+    SceneSphere circle;                // 0x10: centre and radius of the circumcircle (SceneSphere::SetTriple)
     TriangleRecord() {}
     ~TriangleRecord() {}
 };

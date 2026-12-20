@@ -123,7 +123,8 @@ void TriCollector::Gather(TriMesh* m)
     int c = m->count;
     for (; c != 0; c--) {
         if (t->id < limit && IN_BOX_XZY(t, t->sel)) {
-            InsN(hits.end(), 1, &t);
+            // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
+            hits.Insert(hits.end(), 1, t);
         }
         t++;
     }
@@ -182,15 +183,28 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // local (bytes unchanged; the slot follows the name), sm declare-then-assign, `sm += e` (e first), first->n without n (2025 / 1681),
 // edge / bestT / bestTri orders, `*(ScenePoint*)outPt = hitPtV`, `*(ScenePoint*)outN = bestTri->n`, inv * v and x-first sqrt sums (identical).
 // Intermediate (kept here as a record): with the c, a, b order, sm / mn / mx forms and `it` between mn / mx and the compares: 2054 B, 421 differing, 299 lines.
+// 2026-12-19 (iteration 276, ~30 compiles): 1009 -> 922 differing (2058 B, original 2054), raw insdiff 108 -> 96 -/+ lines; EH data
+// unchanged (ehcheck --nonmatching: same structure). Kept: e and dv declared together and assigned afterwards (`ScenePoint e, dv;
+// e = org; e += dir; dv = dir;`), the spelling of the exact sibling Closest 0x4193a0 (`ScenePoint lo, hi; lo = *(ScenePoint*)pos;
+// hi = ...`): the state-0 store and its `xor ebp,ebp` zero now come first after the pushes, as in the original (dv copy-initialised
+// later put them after the dv copies). Tried without gain: first / last declared between sph and sm (926 / 100), `org[0] * n.x`,
+// `((ScenePoint*)org)->x` reads in num, `ScenePoint* n = &first->n` (all identical: the x term still loads org first), `edge`
+// declared then assigned / renamed (hit, kind, side) and inv renamed (k, scale, il, f, rl): identical; `*(ScenePoint*)outN =
+// bestTri->n` identical; edge declared after hitPtV (907, but its store then follows bestTri's, against the original's order: not
+// kept). Left: the sm sum schedule (sm.z store before the e.x add), `n.x * org[0]` operand order, and the tail: edge in edi from
+// `or edi,-1` (original: immediate store, edge loaded late into ebp, outPt in edi, the zero in eax from the outPt test on, esi the
+// copy scratch), bestTri's reload in the loop latch instead of the exit block, vz / inv slots swapped.
 float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if (d2 == DAT_004e134c)
         return Closest(r, org, outPt, outN);
-    ScenePoint e;
+// 2026-12-19 (iteration 276): e and dv declared together as the exact sibling Closest 0x4193a0 declares lo / hi (previous lines
+// `ScenePoint e;` and `ScenePoint dv = *(ScenePoint*)dir;`: commit bed2c18): the state-0 store comes first, as in the original.
+    ScenePoint e, dv;
     e = *(ScenePoint*)org;
     e += *(ScenePoint*)dir;
-    ScenePoint dv = *(ScenePoint*)dir;
+    dv = *(ScenePoint*)dir;
     SceneSphere sph;
     ScenePoint sm = *(ScenePoint*)org; sm.x += e.x; sm.y += e.y; sm.z += e.z;
     sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;

@@ -33,6 +33,8 @@ struct A_Rect {
 
 // FUNCTION: RALLYTROPHY 0x4390a0
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
+// 2026-12-19 (iteration 275): HudPoint is a typedef of Vec2, so the parameter mangles as Vec2 (the line above is the old symbol):
+// SYMBOL: ??0A_Rect@@QAE@UPair@@VVec2@@@Z
 A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
 {
     left = topLeft.x;

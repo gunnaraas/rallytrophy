@@ -223,7 +223,8 @@ void LoadScreen::Draw(float t)
                 ((float*)front)[0xf] = t * scale + offset;
                 front->Draw(DAT_0056b0ac, 0);
                 DAT_0056b0ac->vf35((Sprite*)quad);
-                DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);
+                // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
+                DAT_0056b0ac->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
                 // fakematch: 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).

@@ -123,7 +123,7 @@ float TraceRay(DrawContext* world, const float* from, const float* to)
             sp = stack;
         while (node) {
             if (node->type == 1 && (node->boundsA.flags & 1)) {
-                TraceNodeSweep((TraceNode*)node);
+                TraceNodeSweep((ModelObject*)node);
                 if (!(DAT_00581e20 < 1.0f))
                     return 1.0f;
             }
@@ -233,6 +233,9 @@ float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, fl
 #include "unk_41d7d0.h"
 #include "unk_4bb3a0.h"
 
+// 2026-12-20 (iteration 279): TraceMat was a view of SceneTransform (include/scene_object.h: the same empty ctor / dtor, SetInverseOf
+// 0x472c90); TraceNodeSweep's inverse is a SceneTransform. Old text:
+#if 0
 class TraceMat {
 public:
     TraceMat() {}
@@ -240,6 +243,7 @@ public:
     void SetInverseOf(const float* src);   // original: FUN_00472c90
     float m[16];
 };
+#endif
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
 __forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
 #if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
@@ -256,7 +260,11 @@ struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; }
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
 extern float DAT_004e134c, DAT_004e1348;
 extern double DAT_004e2a98; // 0.0001
+// 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
+#if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
+#endif
+char __cdecl PointInTri(float* pt, float* n, float* a, float* b, float* c);   // original: FUN_004b3ee0
 int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
 float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
 
@@ -301,20 +309,49 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // the translation-row and s[13] + RAD operand orders, the final return's `mov ecx,[ebp-0xc]` placement.
 // 2026-12-18 (iteration 264): `std::vector<TraceTri*>* list` and `TraceTri* rec = (*list)[i];` (the header's real element type; the
 // `(TraceTri*)(*list)[i]` cast is gone; previous lines: commit 26f2d14).
-float __cdecl TraceNodeSweep(TraceNode* n)
+// 2026-12-20 (iteration 278, ~45 compiles): kept (readability, typed members): the node's bounding sphere is n->boundsA.c / .d and the
+// world matrix n->world.m (TraceNode is a SceneNode) instead of `float* nf = (float*)n` with the CC(k) / RAD raw-offset macros and
+// `nf + 0x18`; replaced lines: commit d3332be. 745 -> 756 differing (1630 B), raw insdiff 172 -> 174: the sphere-limit test now loads
+// s[13] first as the original (`fld [esi+0x34]; fadd [ebx+0xc4]`) and the loop's sd dot loads [edx] first, but the first sphere dot
+// flips to `fld dir[2]; fmul c.z` (commutative tie; `dir[k] * c.k`, a `const ScenePoint& c`, all identical). The `(&n->boundsA.c.x)[k]`
+// macro keeps 745 exactly (identical bytes), so the +11 is the named-member operand tie, not a different computation.
+// Size gap read again: the 5 missing bytes are the loop head's two reloads of the chunk pointer (+6: the original reads set->parts[i]
+// three times, ours CSEs it) and the den-fail pop placement (-1 net). Header lead (prototyped in a scratch copy, include/ not touched):
+// TraceNode is ModelObject (meshes 0x124 = MeshList, At = 0x4a6800 MeshList::At; triangleCache 0x128, whose records vector is the
+// triData list; TraceTri = TriangleRecord with circle (SceneSphere); TraceMeshSet = MeshNode, parts = chunks (MeshChunkVec, a
+// std::vector<MeshChunk*>), TraceMeshPart = MeshChunk: model = material (twoSided = material->flags & 1), verts = vertices, tris =
+// indices, nTris = triangleCount; TraceMat::SetInverseOf is SceneTransform's 0x472c90). With `TraceNodeSweep(ModelObject* n)`,
+// `MeshNode* set = n->meshes.At(0)` and `set->chunks[i]->...` the vector operator[] reproduces the original's three chunk loads exactly
+// (its by-value index parameter keeps VC6 from CSEing chunks[i] across the records[i] load), but the pooled zero in edi is lost (list
+// takes edi, i edx): 1642 / 1127. Not recovered by: the six per-iteration declaration orders (10 tried, 1636-1644 / 1154-1415), int /
+// size_t i, i declared outside / before best, set declared first (1380), begin()[i] for chunks and records (identical), a
+// MeshChunk* const* chunk alias, typed bounds (1122). Also: den test as `continue` (1629 B / 771), as an empty-then-else (756),
+// folded into the && chain (756). Lead: the zero/i web vs list in the real-type form.
+// 2026-12-20 (iteration 279, ~45 compiles): kept (views retired, bytes unchanged 756 / 1630 B, raw insdiff 174 -> 180): the node is the
+// ModelObject (n->triangleCache, n->meshes.At(0)), set the MeshNode, the parts its chunks (`MeshChunk** parts = set->chunks.begin()`
+// per outer iteration, then parts[i]->material / triangleCount / vertices / indices; twoSided = material->flags & 1), rec the
+// TriangleRecord (offset, circle.center / radius), the inverse a SceneTransform (TraceMat retired), PointInTri's corners the vertex
+// positions (float*, as the definition). Previous body: commit d8a61fb. Isolated: the 1642 / 1128 of iteration 278's prototype comes
+// from the chunk access alone -- set->chunks[i], begin()[i], *(begin() + i), (&front())[i], a MeshChunkVec& alias, a forceinline
+// ChunkAt helper (any inline member call on the vector) all give it; a raw pointer array gives back 756, and the parts local is that
+// array (+6 raw lines: the loop's s[9] * normal[0] and sd[0] * center.x operand ties, same bytes). On the operator[] form: early
+// `return` for the list / set test (1130), int i (1128), declared-then-assigned list / set (1128), records through a reference
+// (1124), i before best (1128): the zero / i web keeps losing edi to list. `MeshChunk* chunk = set->chunks[i]` once per iteration:
+// 1630 / 764 (raw 176). Not changed: the record field spellings ((&center.x)[k], a local TT view: identical), list as the
+// records vector pointer (identical).
+float __cdecl TraceNodeSweep(ModelObject* n)
 {
-    float* nf = (float*)n;
     TraceSeg loc;
-    std::vector<TraceTri*>* list = n->triData;
-    TraceMeshSet* set = ((TraceMeshOwner*)&n->pad124)->At(0);
+    MeshTriangleCache* list = n->triangleCache;
+    MeshNode* set = n->meshes.At(0);
     if (list != 0 && set != 0) {
         SegmentInfo* seg = &DAT_00581de8;
         if ((n->flags & 4) == 0) {
             if ((n->flags & 8) == 0)
                 return DAT_004e1348;
-            TraceMat m;
-            float* w = nf + 0x18;
-            m.SetInverseOf(w);
+            SceneTransform m;
+            float* w = n->world.m;
+            m.SetInverseOf(n->world);
             m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);
             m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);
             m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);
@@ -324,40 +361,39 @@ float __cdecl TraceNodeSweep(TraceNode* n)
             seg = &loc;
         }
         float* s = (float*)seg;
-#define CC(k) (((float*)n)[0x2e+(k)])
-#define RAD (((float*)n)[0x31])
         float d;
-        float* dir = s + 9; d = CC(2) * dir[2]; d = CC(1) * dir[1] + d; d = CC(0) * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
-        if (-RAD <= d && d <= s[13] + RAD) {
+        float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d = n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
+        if (-n->boundsA.d <= d && d <= s[13] + n->boundsA.d) {
             Vec3 q = *(Vec3*)(s + 3);
             AddTo(q, d * *(Vec3*)(s + 9));
             Vec3 df;
-            Sub3(&df.x, &q.x, &CC(0));
-            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= RAD * RAD) {
+            Sub3(&df.x, &q.x, &n->boundsA.c.x);
+            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
                 float best = 1.0f;
-                for (unsigned i = 0; i < list->size(); i++) {
-                    float* model = (float*)set->parts[i]->model;
-                    unsigned cnt = set->parts[i]->nTris;
-                    TraceTri* rec = (*list)[i];
-                    char* verts = (char*)set->parts[i]->verts;
-                    unsigned twoSided = ((int*)model)[0x27] & 1;
-                    unsigned short* tri = set->parts[i]->tris;
+                for (unsigned i = 0; i < list->records.size(); i++) {
+                    MeshChunk** parts = set->chunks.begin();
+                    MeshMaterial* model = parts[i]->material;
+                    unsigned cnt = parts[i]->triangleCount;
+                    TriangleRecord* rec = list->records[i];
+                    SceneVertex* verts = parts[i]->vertices;
+                    unsigned twoSided = model->flags & 1;
+                    unsigned short* tri = parts[i]->indices;
                     for (; cnt != 0; cnt--, rec++, tri += 3) {
                         if (twoSided != 0 || (d = rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)) {
-                            float r = rec->radius;
-                            float* sd = s + 9; d = sd[2] * rec->centre[2]; d = sd[1] * rec->centre[1] + d; d = sd[0] * rec->centre[0] + d; d = d - s[12];
+                            float r = rec->circle.radius;
+                            float* sd = s + 9; d = sd[2] * rec->circle.center.z; d = sd[1] * rec->circle.center.y + d; d = sd[0] * rec->circle.center.x + d; d = d - s[12];
                             if (-r <= d && d <= r + s[13]) {
                                 Vec3 w = *(Vec3*)(s + 3);
                                 AddTo(w, d * *(Vec3*)sd);
                                 Vec3 ef;
-                                Sub3(&ef.x, &w.x, rec->centre);
+                                Sub3(&ef.x, &w.x, &rec->circle.center.x);
                                 float t;
                                 float den;
                                 float t2;
                                 if (ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
-                                    && (t = (s[5] * rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->plane,
+                                    && (t = (s[5] * rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,
                                         t2 = s[8] * rec->normal[2], t2 = s[7] * rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,
-                                        (t2 - rec->plane) * t <= DAT_004e134c)
+                                        (t2 - rec->offset) * t <= DAT_004e134c)
                                     ) {
                                     den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] * rec->normal[0];
                                     if (DAT_004e2a98 <= (float)fabs(den)) {
@@ -365,7 +401,7 @@ float __cdecl TraceNodeSweep(TraceNode* n)
                                         if (t >= DAT_004e134c && t <= DAT_004e1348) {
                                             Vec3 hit = *(Vec3*)(s + 3);
                                             AddTo(hit, t * *(Vec3*)s);
-                                            if (PointInTri(&hit.x, rec->normal, verts + tri[0] * 0x2c, verts + tri[1] * 0x2c, verts + tri[2] * 0x2c)) {
+                                            if (PointInTri(&hit.x, rec->normal, &verts[tri[0]].position.x, &verts[tri[1]].position.x, &verts[tri[2]].position.x)) {
                                                 switch (DAT_00581e28) {
                                                 case 0:
                                                     if (t < best)

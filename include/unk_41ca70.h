@@ -20,6 +20,9 @@ struct CTri {                   // collision triangle, 0x40 bytes (same as Tri w
 };
 #endif
 
+// 2026-12-19 (iteration 276): CBox was the ColHolder (include/unk_419f00.h: model = p, mn / mx / ctr / rad = box.a / b / c / d); its only
+// user was ColBody (retired below). Old text:
+#if 0
 struct CBox {                   // object at body+0x234 (0x34 bytes)
     ColModel* model;            // 0x00
     float mn[3];                // 0x04
@@ -27,7 +30,11 @@ struct CBox {                   // object at body+0x234 (0x34 bytes)
     float ctr[3];               // 0x1c
     float rad;                  // 0x28
 };
+#endif
 
+// 2026-12-19 (iteration 277): CHit is the CarBody's BodyElem (include/unk_41b9e0.h); its last user, CarBody::CollideWith 0x41d7d0, records
+// into elems. Old text:
+#if 0
 struct CHit {                   // 0x50-byte contact record (array at body+0x238)
     char p0[8];
 #if 0 // 2026-12-15 (iteration 233): Tri
@@ -39,6 +46,7 @@ struct CHit {                   // 0x50-byte contact record (array at body+0x238
     Vec3 v;                     // 0x24 contact velocity (body-vs-body, 0x41d7d0)
     char p30[0x50 - 0x30];
 };
+#endif
 
 // 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
 #if 0
@@ -64,6 +72,9 @@ struct Tri3 {                   // 0x34-byte triangle helper (0x4b5920)
 
 extern struct HashMap DAT_00508510;   // edge-pair set (src/unk_41b9e0.cpp)
 
+// 2026-12-19 (iteration 276): ColBody was a view of the CarBody (include/unk_41b9e0.h): Collide 0x41ca70 is CarBody::Collide (pos =
+// position, ax / ay / az = local rows, box = attach, hits = elems, nHits = contactCount). Old text:
+#if 0
 class ColBody {                 // the car rigid body (CarBody in unk_41b9e0.h)
 public:
     char u0[0x14];
@@ -79,4 +90,5 @@ public:
     int nHits;                  // 0x23c
     int Collide(TriCollector* q, int unused); // 0x41ca70 (thiscall, ret 8; the second argument is 0 at both call sites)
 };
+#endif
 #endif

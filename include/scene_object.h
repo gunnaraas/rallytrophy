@@ -123,6 +123,10 @@ struct SceneSphere {
     void SetTriple(const ScenePoint* a, const ScenePoint* b, const ScenePoint* c); // original: FUN_004b4cd0
     void SetQuad(const ScenePoint* a, const ScenePoint* b, const ScenePoint* c, const ScenePoint* d); // original: FUN_004b4e80
     int Contains(const ScenePoint* point) const; // original: FUN_004b50c0
+    // 2026-12-19 (iteration 274): 0x414370 (was S414Sphere::Contains, include/unk_414330.h): every caller of Stage::CollectNearPoint /
+    // CollectInSphere passes the SceneSphere it also stores as the query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10,
+    // StageSign::Step 0x40a850), and 0x414370 reads it as centre (+0 / +4 / +8) and radius (+0xc).
+    int Contains(const float* p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
     ScenePoint center;
     float radius;
 };
@@ -209,9 +213,14 @@ public:
     SceneName name;                    // 0x114
 };
 
+// 2026-12-19 (iteration 274): TriangleCircumcircle is the SceneSphere: its Calculate 0x4b4cd0 is SceneSphere::SetTriple (the Welzl helper
+// SphereBoundary3 0x4b4bd0 calls it on the sphere it grows with SetPoint / SetPair / SetQuad, and it lies between SetPair 0x4b4c60 and
+// SetQuad 0x4b4e80); center_radius is centre + radius. TriangleRecord::circle is a SceneSphere. Old text:
+#if 0
 struct TriangleCircumcircle {
     float center_radius[4];
     void Calculate(const float* p0, const float* p1, const float* p2);
 };
+#endif
 
 #endif

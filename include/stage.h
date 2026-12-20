@@ -184,7 +184,12 @@ struct PlaceRec {
 };
 struct StStart { StStart() {} ~StStart() {} float position[3]; };
 // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
+// fakematch: 2026-12-19 (iteration 277): StRecord24 is unused (its only user, recs13a8, is std::vector<StageProp> since iteration 272;
+// the 0x4147a0 records are TrackPoint): retired; with StageScene::elasticity and Stage::bodyFriction / roughness / sparks typed it settles
+// the LoadConfig 0x411600 symbol-count tie (see NOTES iteration 277). Old line:
+#if 0
 struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
+#endif
 // 2026-12-15 (iteration 234): StRecord48 is TrackPoint (include/unk_414750.h; Stage::trackPoints at 0x9f0, Stage::AddPoint 0x4149d0); old line:
 #if 0
 struct StRecord48 { void Destroy(int flag); BYTE b[0x48]; };
@@ -344,15 +349,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#endif
+    void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
@@ -369,8 +383,12 @@ public:
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
     // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_411170.cpp).
+#if 0 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (S414Sphere retired, include/unk_414330.h). Old lines:
     void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
+#endif
+    void CollectNearPoint(TriCollector* out, SceneSphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
+    void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
 #if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
@@ -436,7 +454,19 @@ public:
     StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
     BYTE pad340[0x38c - 0x340];
     StVec2 vec2s[20];                       // 0x38c
+#if 0 // 2026-12-19 (iteration 277): the stage ini's per-surface BodyFriction / Roughness / Sparks values (StageConfigLoader, include/unk_411600.h;
+      // CarBody::Respond 0x41ef60 reads bodyFriction[tri->id] as the contact grip and keeps the strongest friction work where sparks[] is set). Old line:
     BYTE pad42c[0x65c - 0x42c];
+#endif
+    float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
+    float roughness[20];                    // 0x47c: Roughness per surface
+    int sparks[20];                         // 0x4cc: Sparks per surface (friction sparks on)
+    // fakematch: 2026-12-19 (iteration 277): the rest of the per-surface block typed (Splash / Skidmark / Effect1 / Effect2, StageConfigLoader
+    // include/unk_411600.h) for the LoadConfig 0x411600 symbol-count tie (NOTES iteration 277); was `BYTE pad51c[0x65c - 0x51c];`.
+    int splash[20];                         // 0x51c: Splash per surface
+    int skidmark[20];                       // 0x56c: Skidmark per surface
+    int effect1[20];                        // 0x5bc: Effect1 per surface
+    int effect2[20];                        // 0x60c: Effect2 per surface
     StE10 e10[4];                           // 0x65c
     int unk69c[4];                          // 0x69c
     Sky* sky;                               // 0x6ac

@@ -486,7 +486,8 @@ Sprite* ModelFile::ReadMaterial(File* file)
         }
         if (texture2 != "") {
             texture2.Prefix(0, path.Str(), 0, std::string::npos);
-            result->unk04 = (int)textures->Load(texture2.c_str(), 0x40);
+            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `result->unk04 = (int)textures->Load(texture2.c_str(), 0x40);`: commit d3332be).
+            result->texture2 = textures->Load(texture2.c_str(), 0x40);
         }
         if ((DAT_0057b95c & 1) && texture3 != "") {
             ((InsStr*)&texture3)->InsReal(path.Str());

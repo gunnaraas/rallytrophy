@@ -54,6 +54,9 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // 2026-12-17 (iteration 260): Mat4Local is SceneTransform and ShadowBody::matA / matB are SceneTransforms (include/unk_4b9d30.h): the matrix locals are SceneTransform, SetInverseOf takes the source matrix (body->matB, cam->matB, prod, axes) and Multiply its two operands by pointer (&body->matB, &invCam / &invAxes); bm / cm / matA reads go through .m. Same bytes (1704 B, 1195 differing, raw 366). Previous text: commit fe7f1da.
 // 2026-12-17 (iteration 261): ShadowBody is SceneNode (include/unk_4b9d30.h): body / cam are SceneNodes, matB = world, matA = local, pos = position (ScenePoint, so w is a ScenePoint and Set3 takes one; w - cam->position is ScenePoint::operator-, the same 0x414330). Same bytes (1704 B, 1195 differing, raw insdiff 366 identical); the other three TUs including unk_4b9d30.h identical per function.
 // 2026-12-18 (iteration 261 merge): ShadowBody retired for SceneNode (matB -> world, matA -> local, pos -> position, Vec3 w -> ScenePoint); the pre-retype lines are in git commit 52d9fe9.
+// 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed the dir normalisation's squared length added
+// (z + x) + y by VC6 where the original adds (y + z) + x; `x*x + (y*y + z*z)` keeps it. 1195 -> 1212 differing (1704 bytes), differing
+// x87 events 16 -> 3 (the rest are store-schedule pairs).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -100,7 +103,8 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 #endif
-    float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+    // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x (d8a61fb had none; VC6 computed (z + x) + y)
+    float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
     dir[0] = s * dir[0];
     dir[1] = dir[1] * s;
     dir[2] = dir[2] * s;

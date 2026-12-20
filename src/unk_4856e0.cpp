@@ -83,10 +83,13 @@ typedef void Generated_485a20();
 
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
 // this file: adding the constructor to HudPoint itself changes SnowFall::SnowFall (0x474c50) by 4 bytes.
+// 2026-12-19 (iteration 275): HudPoint is Vec2, whose (x, y) constructor this is: RM_Pt retired (OptionsMenu builds a Vec2). Old text:
+#if 0
 class RM_Pt : public HudPoint {
 public:
     RM_Pt(float a, float b) { x = a; y = b; }
 };
+#endif
 
 // FUNCTION: RALLYTROPHY 0x485f60
 // Adds a player to the race; a local player is also entered in the local list.
@@ -767,7 +770,8 @@ int RaceMode::GetStageValue()
 void RaceMode::DrawCursor(HudPoint mouse)
 {
     Vec2 uv[4]; Vec2 position[4]; Color color;
-    Vec2* p = (Vec2*)&mouse;
+    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `Vec2* p = (Vec2*)&mouse;`: commit 495f1c4).
+    Vec2* p = &mouse;
     SetQuad(uv, 0.01f, 0.01f, 0.99f, 0.99f);
     position[0] = *p;
     position[1].y = p->y;
@@ -775,8 +779,10 @@ void RaceMode::DrawCursor(HudPoint mouse)
     position[3].y = position[2].y = p->y + DAT_0056aeac * 32.0f;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_cursor);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48e840
@@ -798,8 +804,10 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48e9b0
@@ -819,8 +827,10 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48eb20
@@ -838,14 +848,17 @@ void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
     position[3].y = position[2].y = p->y + h;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
+    DAT_0056b0ac->vf35(DAT_0056b0c8->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     uv[0].y = uv[1].y = 0.25f;
     uv[2].y = uv[3].y = 0.5f;
     float t = (n * 2.24f + 16.0f) * 0.00390625f;
     uv[1].x = uv[2].x = t;
     position[1].x = position[2].x = t * w + x;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x48ecf0
@@ -889,8 +902,10 @@ void RaceMode::DrawBars()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_bars);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_bars);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_bars);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4873b0
@@ -908,8 +923,10 @@ void RaceMode::DrawBarsLeft()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_barsLeft);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_barsLeft);`: commit f85f30c).
+    DAT_0056b0ac->vf35(m_barsLeft);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x487b30
@@ -1705,11 +1722,16 @@ void RaceMode::DrawLapCounter()
     text->SetScale(DAT_0056aea8, DAT_0056aeac);
 }
 // Views of objects from other modules, spelled out as far as the menus below use them.
+// 2026-12-19 (iteration 274): MouseView retired onto the shared MouseInput (include/unk_481390.h, the same 0x4243c0 / 0x4b6d00 accessors, used by
+// unk_450ee0.cpp / unk_43f9e0.cpp / unk_441370.cpp); GetPosition returns the HudPoint, so the `*(HudPoint*)` casts at the cursor
+// draws are gone. Bytes identical. Old text:
+#if 0
 class MouseView {                      // DAT_0056b0c0 (hook state: 0x57ba00 position)
 public:
     float* GetPosition();              // 0x4243c0
     void SetPosition(Vec2* position);  // 0x4b6d00
 };
+#endif
 // 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
 // struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
 //     int best;                          // +0x00 (the start time is read as the int at +0x04)
@@ -1779,7 +1801,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         unk24c = 0;
         pos.x = DAT_0056aea8 * 512.0f;
         pos.y = DAT_0056aeac * 280.0f;
-        ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
+        // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition(&pos);
     }
     if (DAT_00501464 == 1 || DAT_00501464 == 0) {
         int stage = unk28;
@@ -1851,7 +1875,9 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 pos.y = DAT_0056aeac * 364.0f;
                 break;
             }
-            ((MouseView*)DAT_0056b0c0)->SetPosition(&pos);
+            // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition(&pos);
         }
         if (DAT_0057ba28[VK_RETURN]) {
             enter = 1;
@@ -1978,8 +2004,10 @@ done:
             }
         }
     }
-    float* mouse = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    DrawCursor(*(HudPoint*)mouse);
+    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* mouse` from the MouseView view and `DrawCursor(*(HudPoint*)mouse)`; commit 893319e)
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    HudPoint* mouse = DAT_0056b0c0->GetPosition();
+    DrawCursor(*mouse);
     return result;
 }
 // The device in DAT_0056b0ac as the menus use it: a character queue (slot 8 reads one
@@ -2100,7 +2128,9 @@ int RaceMode::NameMenu(int reset)
                     mouse.y = ((float)(unk24c - 2) * 38.0f + 221.0f) * DAT_0056aeac;
                     break;
                 }
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition(&mouse);
             }
         }
         if (DAT_0057ba28[VK_ESCAPE]) {
@@ -2118,7 +2148,9 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 256.0f;
                 }
                 mouse.y = DAT_0056aeac * 166.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition(&mouse);
             }
         } else if (DAT_0057ba28[VK_RETURN]) {
             if (m_editing) {
@@ -2153,7 +2185,9 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = DAT_0056aea8 * 540.0f;
                 }
                 mouse.y = DAT_0056aeac * 221.0f;
-                ((MouseView*)DAT_0056b0c0)->SetPosition((Vec2*)&mouse);
+                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
+                DAT_0056b0c0->SetPosition(&mouse);
                 break;
             case 1:
                 result = 1;
@@ -2254,8 +2288,10 @@ int RaceMode::NameMenu(int reset)
             DAT_0057ba24 = 0;
         }
     }
-    float* position = ((MouseView*)DAT_0056b0c0)->GetPosition();
-    DrawCursor(*(HudPoint*)position);
+    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* position` from the MouseView view and `DrawCursor(*(HudPoint*)position)`; commit 893319e)
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    HudPoint* position = DAT_0056b0c0->GetPosition();
+    DrawCursor(*position);
     // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
     // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
     (void)M_TEXT.size();
@@ -2814,7 +2850,8 @@ draw:
     float x234 = sx * 234.0f;
     float x510 = sx * 510.0f;
     float x894 = sx * 894.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+    DAT_0056b0ac->vf32(3);
     int refTime;
     if (DAT_00565490) {
         refTime = DAT_00565494[0]->GetStageTime();
@@ -2856,7 +2893,8 @@ draw:
             text->scaleX = sx85;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, DAT_00565494[i]->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             i++;
         } while (i < DAT_00565490);
     }
@@ -2979,7 +3017,8 @@ int RaceMode::DrawTotalResults(int sort)
             text->scaleX = sx85;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, DAT_00565494[i]->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             i++;
         } while (i < DAT_00565490);
     }
@@ -3202,11 +3241,15 @@ int RaceMode::FUN_0048cca0(int unused, int variant)
 
 // The mouse object DAT_0056b0c0 (input hooks): its accessors are tiny
 // functions at 0x4243c0 (position) and 0x4b6d00 (set the cursor position).
+// 2026-12-19 (iteration 275): MouseHud retired: DAT_0056b0c0 is the MouseInput (rallytrophy.h, was T_56b0c0) with these two
+// members, and HudPoint is Vec2. Old text:
+#if 0
 class MouseHud : public T_56b0c0 {
 public:
     HudPoint* GetPosition();                       // 0x4243c0: &DAT_0057ba00
     void SetPosition(HudPoint* position);          // 0x4b6d00
 };
+#endif
 extern DWORD DAT_00508bfc;             // menu text colour
 extern DWORD DAT_00508c04;             // menu entry colour
 extern DWORD DAT_00508c0c;             // selected menu entry colour
@@ -3235,7 +3278,8 @@ int RaceMode::OptionsMenu(bool init)
         DAT_0057ba20 = 0;
         DAT_0057ba24 = 0;
         for (i = 0; i < 5; i++) {
-            if (m_ui[i]->Contains(*((MouseHud*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+            if (m_ui[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 unk24c = i;
             }
         }
@@ -3266,11 +3310,14 @@ int RaceMode::OptionsMenu(bool init)
         }
         int x = (int)(m_ui[unk24c]->GetTopLeft().x + (m_ui[unk24c]->GetBottomRight().x - m_ui[unk24c]->GetTopLeft().x) * 0.5f);
         int y = (int)(m_ui[unk24c]->GetTopLeft().y + (m_ui[unk24c]->GetBottomRight().y - m_ui[unk24c]->GetTopLeft().y) * 0.5f);
-        ((MouseHud*)DAT_0056b0c0)->SetPosition(&RM_Pt(x * scaleX, y * scaleY));
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+        // 2026-12-19 (iteration 275): the Vec2 temporary (previous line `DAT_0056b0c0->SetPosition(&RM_Pt(x * scaleX, y * scaleY));`, this iteration).
+        DAT_0056b0c0->SetPosition(&Vec2(x * scaleX, y * scaleY));
     }
     for (i = 0; i < 5; i++) {
         if (unk24c != i) {
-            if (m_ui[i]->Contains(*((MouseHud*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+            if (m_ui[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 unk24c = i;
                 DAT_0056b0c8->soundMove.Play();
             }
@@ -3373,7 +3420,8 @@ int RaceMode::InGameMenu(int reset)
         unk24c = 0;
         position.x = DAT_0056aea8 * 512.0f;
         position.y = DAT_0056aeac * 280.0f;
-        ((MouseHud*)DAT_0056b0c0)->SetPosition(&position);
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition(&position);
     }
     smallText->scaleX = DAT_0056aea8 * 2.0f;
     smallText->SetColorObj(Color(DAT_00508bfc));
@@ -3427,7 +3475,8 @@ int RaceMode::InGameMenu(int reset)
             }
             break;
         }
-        ((MouseHud*)DAT_0056b0c0)->SetPosition(&position);
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition(&position);
     moved:
         if (DAT_0057ba28[0x0d]) {
             activate = 1;
@@ -3518,7 +3567,8 @@ done:
             }
         }
     }
-    HudPoint* mouse = ((MouseHud*)DAT_0056b0c0)->GetPosition();
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
+    HudPoint* mouse = DAT_0056b0c0->GetPosition();
     DrawCursor(*mouse);
     return result;
 }
@@ -3583,6 +3633,7 @@ typedef void Generated_48b050();
 // 2026-12-13 (iteration 128, rung 3b, ~65 compiles, NOT applied): from the iteration-127 steered lead (1418 bytes, 706 differing, 10 insdiff --norm lines). New finding on hunk (4): the original's dead `award` slot holds only the title fild temp, the header `sx * 184` CSE temp, the `points` _itoa buffer (lea [award]: a 12-byte buffer at the 4-byte arg slot) and the tail title temp; no named local. Ours lets `iw` take the slot and sy share it. `_itoa(..., (char*)&award, 10)` (pun, frame 0x58, sx/sy at the original 0x14/0x10, 1400 bytes, 688 differing, 10 lines; temps then stay out of the slot) is the only form that moved it; points as char[4]/char[8]/int/function-scope/other declaration spots, sx/sy/iw/ih declared at top, iw/ih in a block, one reused int, no iw/ih (1421 bytes, same 10 lines), award reused as done (sy/sx order right, done takes the slot) or result: no fix. (1) color store first: direct scaleX/scaleY stores, color before Draw, row after color, scale-first order unchanged or worse. (2) title.y: a `half` float split, `title.x -=`, double half, title.y after title.x unchanged or worse. (3) not re-tried beyond the notes.
 // 2026-12-14 (iteration 144, rung 3b, ~42 compiles): natural-only rework, 1427/829/274 insdiff lines -> 1422/772/175: ternary `scored = count < 6 ? count : 6`, row loop reads `(*pp)->` (no p local; cursor in edi), `int done = 0;` declared between sx and sy (done spilled like the original), `int row = 0` inside the if block as before. Steered p-local in the rank loop (1422/795/266) and `+=`/commuted award add (worse, 288) not kept. No effect: count/room/yHead/local/row placement, `++row` in _itoa, iw/ih dropped (181 lines, 1416). Still open: `this` is promoted to ebp (original spills it, count ebx, min ebp, award scratch edx/edi/ecx), header Prints 2/3 flags (xor ebp,ebp zero), color store order, tail device load order.
 // Merge review 2026-12-14 (iteration 144): the agent's file also had a one-use `Player* p = DAT_00565494[k];` in the rank loop (not in its report); removed: 1422/1422 bytes, 772 differing, 185 insdiff --norm lines (175 with it).
+// 2026-12-19 (iteration 274, ~12 compiles): KEPT the original's buffer sizes: `char points[4]` (was 12) and `char rank[32]` (was 28, the size of the exact siblings DrawStageResults 0x48a070 / DrawTotalResults 0x48a920): frame `sub esp,0x58` like the original (was 0x5c), 772 -> 766 differing at 1422 bytes, raw insdiff 375 -> 323 -/+ lines (--norm 185, unchanged); ehcheck: Color's state-0 offset -0x60 -> -0x5c (original -0x58). Frame map now (ebp-relative): original sy -100, sx -96, y -92, color -88, xCar -84, xPoints -80, this/local -76, iw-ih temp/yHead/xName -72, done -68, xRank -64, room -60, sxs -56, sy*6 -52, sy*28 -48, rank -44; points and the title / sx*184 / tail temps in the dead `award` slot. Ours: sy and iw in the award slot, everything below shifted one slot, points at -68. Left: why VC6 gives the dead argument slot to sy (ours) and not to points (original): points declared at function top, iw/ih dropped (sibling `float sx = GetWidth() * k` form: the two fild temps share one slot as in the original, but both temps and sy go to the award slot, 1425 / 849), done before sx (identical), `int row = 0` at function scope after sy (ebp = row/zero as the original, `this` then in ebx, 1420 / 838, header Prints 2 / 3 still `push 0`): not kept.
 int RaceMode::PointsScreen(int award)
 {
     WrappedGlyphFont* text = DAT_0056b0c8->text;
@@ -3630,8 +3681,14 @@ int RaceMode::PointsScreen(int award)
         int row = 0;
         Player** pp = DAT_00565494;
         do {
+#if 0 // 2026-12-19 (iteration 274): the buffer sizes of the original frame (0x58): points is 4 bytes (the original keeps it in the dead `award`
+      // argument slot, which has 4 bytes; a points total of up to 999 fits), rank is 32 bytes as in DrawStageResults / DrawTotalResults
+      // (exact). Old lines:
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
+#endif
+            char points[4];
+            char rank[32];
             color.value = *pp == local ? DAT_00508bf0 : 0xffffffff;
             text->color.value = color.value;
             _itoa((*pp)->unk1a54, points, 10);
@@ -3650,7 +3707,8 @@ int RaceMode::PointsScreen(int award)
             text->scaleX = sxs;
             DAT_0056b0c8->FUN_004360c0(DAT_0056aea8 * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->unk20);
             y += sy * 28.0f;
-            ((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);
+            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
+            DAT_0056b0ac->vf32(3);
             pp++;
         } while (row < DAT_00565490);
     }
@@ -3716,7 +3774,8 @@ int RaceMode::ReplayBar(int reset)
         unk24c = 6;
     } else if (step) {
         mouse.x = (DAT_004ff078[unk24c] * 32.0f + 726.0f) * DAT_0056aea8;
-        ((MouseInput*)DAT_0056b0c0)->SetPosition(&mouse);
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DAT_0056b0c0->SetPosition(&mouse);
     }
     int result = 0;
     if (DAT_0057ba28[VK_RETURN] || (over && DAT_0057ba20)) {
@@ -3754,8 +3813,10 @@ int RaceMode::ReplayBar(int reset)
     position[0].y = position[1].y = DAT_0056aeac * 704.0f;
     position[2].y = position[3].y = DAT_0056aeac * 768.0f;
     position[0].x = position[3].x = DAT_0056aea8 * 1024.0f * 0.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);`: commit f85f30c).
+    DAT_0056b0ac->vf35(&m_sprite254);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawRect(position, color, 1.0f, 1.0f);
     color.value = 0xffffffff;
     Car* car = m_camera->target;
     if (car) {
@@ -3787,7 +3848,8 @@ int RaceMode::ReplayBar(int reset)
     Vec2 uv[4];
     position[0].y = position[1].y = DAT_0056aeac * 720.0f;
     position[2].y = position[3].y = DAT_0056aeac * 752.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);`: commit f85f30c).
+    DAT_0056b0ac->vf35(&m_replaySprite);
     for (int i = 0; i < 7; i++) {
         float v = i == unk24c ? 0.5f : 0.0f;
         uv[0].x = uv[3].x = DAT_004ff078[i] * 0.125f;
@@ -3797,9 +3859,11 @@ int RaceMode::ReplayBar(int reset)
         float x = DAT_004ff078[i] * 32.0f;
         position[0].x = position[3].x = (x + 710.0f) * DAT_0056aea8;
         position[1].x = position[2].x = (x + 742.0f) * DAT_0056aea8;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     }
-    HudPoint* cursor = ((MouseInput*)DAT_0056b0c0)->GetPosition();
+    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+    HudPoint* cursor = DAT_0056b0c0->GetPosition();
     DrawCursor(*cursor);
     return result;
 }

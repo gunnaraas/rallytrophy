@@ -454,7 +454,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
-    v += PBODY->FUN_004204f0(p->position);
+    // 2026-12-19 (iteration 275): CarBody::PointVel (previous line `v += PBODY->FUN_004204f0(p->position);`: commit 495f1c4).
+    v += PBODY->PointVel(p->position);
     p->velocity.x = v.x;
     p->velocity.y = v.y;
     p->velocity.z = v.z;
@@ -757,7 +758,8 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float* out = (float*)&p->position;
     BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here (2026-12-06); A and B use the helper
     Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
-    vv += PBODY->FUN_004204f0(p->position);
+    // 2026-12-19 (iteration 275): CarBody::PointVel (previous line `vv += PBODY->FUN_004204f0(p->position);`: commit 495f1c4).
+    vv += PBODY->PointVel(p->position);
     p->velocity.x = vv.x;
     p->velocity.y = vv.y;
     p->velocity.z = vv.z;

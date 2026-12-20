@@ -250,12 +250,16 @@ struct CarQueue {
 #endif
 
 // The texture ids the game object (DAT_0056b0c8) hands to DrawGauges.
+// 2026-12-20 (iteration 278): retired: they are the Game's overlay Sprites (Game::indicators / gearFonts / meters, include/unk_4303e0.h),
+// which Car::DrawGauges reads directly. Old text:
+#if 0
 struct GaugeTextures {
     BYTE unk0[0x1390fc];
     int needles;                       // 0x1390fc
     int gear;                          // 0x139100
     int plain;                         // 0x139104
 };
+#endif
 
 #if 0 // 2026-12-15 (iteration 212): DrawGauges / FlushMessageQueue use the Car members (dashPos, overlay*, drivetrain, metersKmh/Mph, raceTime, queue)
 // The Car as DrawGauges and the message flush read it (0x46a200, 0x46a850).

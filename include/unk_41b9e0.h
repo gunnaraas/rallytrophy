@@ -29,8 +29,27 @@ struct BodyAttachRef {                  // holder whose first member points to a
 
 struct ColHolder;                       // collision model holder at body+0x234 (include/unk_419f00.h, ctors 0x41b7f0 / 0x41b8c0, dtor 0x41b990)
 
+// 2026-12-19 (iteration 276): BodyElem is the body's contact record: CarBody::Collide 0x41ca70 fills tri / pt / n (CHit, include/unk_41ca70.h),
+// CollideWith 0x41d7d0 also v, Respond 0x41ef60 reads them and writes active / v / imp / f / dir / len (RespContact, include/unk_41ef60.h),
+// ResolveContacts 0x41fc60 reads active / pt / n / v / imp (ImpContact, include/unk_41fc60.h): one 0x50-byte layout. Old text:
+#if 0
 struct BodyElem {                       // 0x50-byte element of the array at body+0x238 (ctor 0x490ad0)
     BYTE data[0x50];
+    BodyElem() {}
+    ~BodyElem() {}
+};
+#endif
+struct BodyElem {                       // 0x50-byte contact record of the array at body+0x238 (ctor 0x490ad0, empty)
+    int active;                         // 0x00: set by Respond when the contact closes
+    int u4;                             // 0x04
+    struct Tri* tri;                    // 0x08: the world triangle (its surface id selects the stage's grip / bounce)
+    Vec3 pt;                            // 0x0c: contact point
+    Vec3 n;                             // 0x18: contact normal
+    Vec3 v;                             // 0x24: contact velocity
+    Vec3 imp;                           // 0x30: clipped velocity impulse
+    float f;                            // 0x3c: friction force
+    Vec3 dir;                           // 0x40: sliding direction
+    float len;                          // 0x4c: sliding speed
     BodyElem() {}
     ~BodyElem() {}
 };
@@ -147,8 +166,27 @@ public:
 #endif
     int CollideWith(CarBody* other, int flag);  // 0x41d7d0: triangle model vs the other body's; records contacts on this (and on other if flag)
     void ResolveContacts(class Car* car, void* unused); // 0x41fc60: the recorded contacts into force2 / torque2, damage reports to car
+#if 0 // 2026-12-19 (iteration 275): named as their definitions (src/unk_41b9e0.cpp): 0x41ca70 tests the body's collision box against the
+      // query's triangles (TriCollector: Car::PhysicsStep passes Car::vec1464, StageSign::Step the shared query) and records the contacts
+      // at elems, returning whether any; 0x41ef60 answers them (impulses into force2 / torque2, called right after a hit with the
+      // Car and its stage, or 0 and the Stage for a sign). Old lines:
     int FUN_0041ca70(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide)
     void FUN_0041ef60(void* stage, void* owner, int flag); // 0x41ef60 (defined as RespBody::Respond)
+#endif
+#if 0 // 2026-12-19 (iteration 276): defined on this class (src/unk_41b9e0.cpp; the ColBody view retired); the query is the TriCollector
+      // (Car::vec1464 / the StageSign query), the second argument is 0 at both call sites. Old line:
+    int Collide(void* query, int flag); // 0x41ca70 (defined as ColBody::Collide, a view of this class)
+#endif
+    int Collide(struct TriCollector* query, int unused); // 0x41ca70: box vs the query's triangles; contacts into elems, 2 if any
+#if 0 // 2026-12-19 (iteration 276): defined on this class (src/unk_41b9e0.cpp; the RespBody view retired); the first argument is the Car
+      // (Car::PhysicsStep passes `this`, StageSign::Step 0). Old line:
+    void Respond(void* car, void* stage, int flag); // 0x41ef60 (defined as RespBody::Respond, a view of this class)
+#endif
+#if 0 // 2026-12-19 (iteration 277): the stage is the Stage (Car::PhysicsStep passes stageRef.stage, StageSign::Step its stage; the body reads
+      // the stage ini's per-surface Elasticity / BodyFriction / Sparks). Old line:
+    void Respond(class Car* car, void* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
+#endif
+    void Respond(class Car* car, class Stage* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
     void SetCollision(ModelObject* part);  // 0x41c920
     void SetCollision2(ModelObject* part); // 0x41c990
@@ -159,7 +197,10 @@ public:
 #if 0 // 2026-12-15 (iteration 217): ModelObject::meshes
     MeshList& Meshes() { return *(MeshList*)&meshHead; }
 #endif
+#if 0 // 2026-12-19 (iteration 275): defined as this member (was BodyAxis::PointVel); it is angVel x (point - centre). Old line:
     class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
+#endif
+    class Vec3 PointVel(const class Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
 
 #if 0 // 2026-12-15 (iteration 217): inherited from SceneNode / ModelObject (see above)
@@ -227,7 +268,12 @@ public:
     ScenePoint hitPos;                  // 0x244
     ScenePoint hitImpulse;              // 0x250
     ScenePoint hitNormal;               // 0x25c
+#if 0 // 2026-12-19 (iteration 276): named by Respond 0x41ef60: the strongest friction work of the step (a float) and its contact point /
+      // normal (the ctor, Reset and Car::PhysicsStep clear bestWork). Old lines:
     DWORD d268;
     ScenePoint g26c, g278;              // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
+#endif
+    float bestWork;                     // 0x268
+    ScenePoint workPos, workNormal;     // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
 };
 #endif

@@ -91,11 +91,14 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 // CrossAsm must take the result pointer first (inline params get slots in declaration order); returns ScenePoint
 // by value.
 // History: analysis/history/unk_420490.md
-ScenePoint BodyAxis::PointVel(const ScenePoint& point)
+// 2026-12-19 (iteration 275): CarBody::PointVel, the velocity of a world point: angVel x (point - centre) (BodyAxis retired;
+// previous lines `ScenePoint BodyAxis::PointVel(const ScenePoint& point)`, `rel -= pos;`, `float* o = &axis.x;`: commit 495f1c4).
+// Callers: the contact code of CarBody (RespBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
+ScenePoint CarBody::PointVel(const ScenePoint& point)
 {
     ScenePoint rel = point;
-    rel -= pos;
-    float* o = &axis.x;
+    rel -= centre;
+    float* o = &angVel.x;
     ScenePoint r;
     CrossAsm(&r.x, &rel.x, o);
     return r;
@@ -189,18 +192,22 @@ void StageScreen::Free()
     for (int i = 0; i < count; i++) {
         StageEntry* e = &entries[i];
         if (e->h0 != 0) {
-            delete e->h0->a;
-            delete e->h0->b;
+            // 2026-12-20 (iteration 278): the textures of the Sprites (previous lines `delete e->h0->a;` / `delete e->h0->b;` /
+            // `delete e->h1->a;`: commit d3332be).
+            delete e->h0->texture;
+            delete e->h0->texture2;
             delete e->h0;
-            delete e->h1->a;
+            delete e->h1->texture;
             delete e->h1;
         }
     }
     delete[] entries;
-    delete carBookNo->a;
+    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carBookNo->a;`: commit d3332be).
+    delete carBookNo->texture;
     delete carBookNo;
     carBookNo = 0;
-    delete carNo->a;
+    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carNo->a;`: commit d3332be).
+    delete carNo->texture;
     delete carNo;
     carNo = 0;
     m_state = 0;
@@ -479,8 +486,11 @@ void StageScreen::LoadCars()
             FUN_004c1902(ini.Find("Weight"), buf, 10);
             e->d = buf;
             e->d += " Kg";
+            // 2026-12-20 (iteration 278): built through the UiItem view of the Sprite: typed through the Sprite the function is 1 byte
+            // off (the Weight append's lea operand order; analysis/history/unk_420490.md). Lead.
             UiItem* wire = new UiItem;
-            e->h0 = (Holder2*)wire;
+            // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `e->h0 = (Holder2*)wire;`: commit d3332be).
+            e->h0 = (Sprite*)wire;
             { path = dir + "/InfoPhotoWire.tga";
             Texture* t0 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
@@ -499,7 +509,8 @@ void StageScreen::LoadCars()
             wire->f[0x26 - 2] = 0xf;
             SetQuad4(&wire->f[0x14 - 2], 0.0f);
             UiItem* book = new UiItem;
-            e->h1 = (Holder1*)book;
+            // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `e->h1 = (Holder1*)book;`: commit d3332be).
+            e->h1 = (Sprite*)book;
             { path = dir + "/carbook.tga";
             Texture* t2 = new Texture(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
@@ -509,13 +520,15 @@ void StageScreen::LoadCars()
     }
     UiItem* n0;
     Texture* n0t;
-    carBookNo = (Holder1*)(n0 = new UiItem);
+    // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carBookNo = (Holder1*)(n0 = new UiItem);`: commit d3332be).
+    carBookNo = (Sprite*)(n0 = new UiItem);
     n0->tex[0] = (DWORD)(n0t = new Texture("data/menu/carbook_no.tga", 0x841, 0));
     n0t->Upload(DAT_0056b0ac);
     SetItem(n0);
     UiItem* n1;
     Texture* n1t;
-    carNo = (Holder1*)(n1 = new UiItem);
+    // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carNo = (Holder1*)(n1 = new UiItem);`: commit d3332be).
+    carNo = (Sprite*)(n1 = new UiItem);
     n1->tex[0] = (DWORD)(n1t = new Texture("data/menu/car_no.tga", 0x841, 0));
     n1t->Upload(DAT_0056b0ac);
     SetItem(n1);
@@ -646,7 +659,8 @@ int StageScreen::Layout()
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
             for (int i = 0; i < 4; i++) {
-                if (m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                     m_selected = i;
                 }
             }
@@ -693,7 +707,8 @@ int StageScreen::Layout()
             int cx = (int)(m_items[m_selected]->GetTopLeft().x + (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y + (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             Vec2 p((float)cx * sx, (float)cy * sy);
-            ((MouseInput*)DAT_0056b0c0)->SetPosition(&p);
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition(&p);
         }
         int delta = 0;
         if (DAT_0057ba28[VK_LEFT]) {
@@ -703,16 +718,20 @@ int StageScreen::Layout()
             delta++;
         }
         if (DAT_0057ba20) {
-            if (m_items[4]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta--;
             }
-            if (m_items[5]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[5]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta++;
             }
-            if (m_items[6]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[6]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta--;
             }
-            if (m_items[7]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[7]->Contains(*DAT_0056b0c0->GetPosition())) {
                 delta++;
             }
             if (m_selected == 2) {
@@ -750,7 +769,8 @@ int StageScreen::Layout()
             }
         }
         for (int i = 0; i < 4; i++) {
-            if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -904,7 +924,8 @@ int StageScreen::Layout()
             }
             DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }
@@ -1187,7 +1208,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
             fade = 0.0f;
         }
         FColor color(fade);
-        DAT_0056b0ac->vf35((Sprite*)e->h0);
+        // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
+        DAT_0056b0ac->vf35(e->h0);
         pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
         pos[0].y = y = DAT_004e148c * DAT_0056aeac;
         c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
@@ -1200,10 +1222,12 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     } else {
         FColor color;
-        DAT_0056b0ac->vf35((Sprite*)carNo);
+        // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
+        DAT_0056b0ac->vf35(carNo);
         pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
         pos[0].y = y = DAT_004e148c * DAT_0056aeac;
         c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
@@ -1216,7 +1240,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     }
 }
 
@@ -1230,8 +1255,10 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     Vec2 pos[4];
     Vec2 uv[4];
     FColor color;
-    RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;
-    if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);
+    // 2026-12-20 (iteration 278): the RenderDevice (RaceDeviceSlots retired) (previous line `RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;`: commit d3332be).
+    RenderDevice* dev = DAT_0056b0ac;
+    // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
+    if (flag) dev->vf35(e->h1); else dev->vf35(carBookNo);
     float x, y;
     pos[0].x = x = DAT_004e1490 * DAT_0056aea8;
     pos[0].y = y = DAT_004e1494 * DAT_0056aeac;
@@ -1245,5 +1272,6 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     pos[3].x = x;
     uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-    ((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
+    DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }

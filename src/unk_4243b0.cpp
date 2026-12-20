@@ -55,10 +55,19 @@ void WrappedGlyphFont::SetColor(ColorArg c)
 }
 
 // FUNCTION: RALLYTROPHY 0x4243c0
+// 2026-12-19 (iteration 275): MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in
+// rallytrophy.h); the cursor 0x57ba00 is MouseInput's static cursor (declared in src/input_mouse.cpp's TU only, see there; its
+// first float is DAT_0057ba00). Old text below the function.
+Vec2* MouseInput::GetPosition()
+{
+    return (Vec2*)&DAT_0057ba00;
+}
+#if 0
 HudPoint* __stdcall GetMousePosition()
 {
     return (HudPoint*)&DAT_0057ba00;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4243d0
 HudPoint UIRect::GetTopLeft()
@@ -240,7 +249,8 @@ int MenuScreen8DC::Frame()
             DAT_0057ba20 = 0;
             DAT_0057ba24 = 0;
             for (int i = 0; i < 6; i++) {
-                if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                     m_selected = i;
                     m_game->Play(0);
                 }
@@ -282,10 +292,12 @@ int MenuScreen8DC::Frame()
                            (CI(m_selected)->GetBottomRight().x - CI(m_selected)->GetTopLeft().x) * 0.5f);
             int cy = (int)(CI(m_selected)->GetTopLeft().y +
                            (CI(m_selected)->GetBottomRight().y - CI(m_selected)->GetTopLeft().y) * 0.5f);
-            ((MouseInput*)DAT_0056b0c0)->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DAT_0056b0c0->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
         }
         for (int i = 0; i < 6; i++) {
-            if (m_selected != i && m_items[i]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) {
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -298,14 +310,22 @@ int MenuScreen8DC::Frame()
             dir++;
         }
         if (DAT_0057ba20) {
-            if (m_items[8]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir--;
-            if (m_items[6]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir--;
-            if (m_items[10]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir--;
-            if (m_items[12]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir--;
-            if (m_items[9]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir++;
-            if (m_items[7]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir++;
-            if (m_items[11]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir++;
-            if (m_items[13]->Contains(*((MouseInput*)DAT_0056b0c0)->GetPosition())) dir++;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[8]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[6]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[10]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[12]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[9]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[7]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[11]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            if (m_items[13]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
             if (m_selected == 0) {
                 m_game->Play(1);
                 clicked = 1;
@@ -371,7 +391,8 @@ int MenuScreen8DC::Frame()
                 }
             }
             DAT_0056b0c8->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
-            DrawCursor(*((MouseInput*)DAT_0056b0c0)->GetPosition());
+            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+            DrawCursor(*DAT_0056b0c0->GetPosition());
             DAT_0056b0ac->EndScene();
             DAT_0056b0ac->Present();
         }

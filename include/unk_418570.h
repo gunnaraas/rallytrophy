@@ -65,6 +65,8 @@ class TriVector : public std::vector<Tri*> {
 public:
     iterator Erase(iterator first, iterator last);
     void Reserve(unsigned int n);
+    // 2026-12-19 (iteration 275): was TriCollector::InsN (below); the vector's own member, as PlayerVector::Insert.
+    void Insert(iterator pos, unsigned int n, Tri* const& x); // the shared fill-insert instance (0x4bc680), out of line
 };
 struct TriCollector {
     TriCollector() { limit = 0x11; }
@@ -75,7 +77,9 @@ struct TriCollector {
     int limit;                   // 0x30
     float Cast(float r, float* org, float* dir, float* outPt, float* outN); // 0x418b90 (was SweepQuery::Cast)
     void Walk(TriNode* n);       // 0x418760
+#if 0 // 2026-12-19 (iteration 275): the insert is TriVector::Insert (called on hits, at offset 0 of the collector). Old line:
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
+#endif
     void Gather(TriMesh* m);     // 0x418a70
     float Closest(float r, float* pos, float* out, float* nrm);                          // 0x4193a0
     int Contact(float r, Vec3* pos, float* a, float* b, float* c, int* surf);            // 0x419770
