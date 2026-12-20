@@ -8659,3 +8659,102 @@ scratch, restored). ~95 single-file compiles plus ~420 cheap probe compiles of t
   in place (same role, the mirrored flare; the original stores -sn twice), the squared length as statements as in the exact sibling
   0x4a0420 (verified). Phantoms 488 -> 485. LEADS: CityLight on the real SceneNode (`quad[i].normal = Forward()`, raw 102 -> 72);
   Collide / Respond defined on CarBody; the remaining RaceDeviceSlots users; *(HudPoint*)&DAT_0057ba00 reads.
+
+## Iteration 276 (CityLight node, CarBody Collide / Respond, device) (2026-12-19)
+
+Leads of iteration 275, header-first, reactors measured after each header step (src/winmain.cpp, unk_411170.cpp, unk_44d260.cpp,
+unk_474c50.cpp, unk_45dac0.cpp, model_triangle_cache.cpp; typedef probes appended to include/rallytrophy.h, scratch, restored).
+~115 single-file compiles (about half of them cheap variant sweeps of the CityLight constructor) + ~60 reactor / probe compiles, 2 full runs.
+- **CityLight derives from SceneNode** (include/unk_46eec0.h; EffectBase / LightSource / Point3 / LightMatrix in dated `#if 0`). LightSource is
+  the SceneNode: the Stage constructor passes a type-2 / kind-2 node with `node->parent != 0`, the constructor reads its position 0x14,
+  local 0x20, parent 0x10c, name 0x114. kind / unk8 = type / id, position14 = position, matrix = local, axis 0x80 / position 0x90 =
+  Forward() / Position() (world row 2 / translation, as CarLight), bounds 0xb8 = boundsA's c / d / e / flags, nameStorage = name. The
+  SceneNode members carry their EH states in the base constructor, so the Vec3-destructor obstacle of iteration 275 does not arise.
+  - **Constructor 0x46eec0 stays exact (EH identical) with four file-local inline helpers, tagged fakematch** (measured on SceneNode:
+    plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (here an out-of-line Vec3 assignment, 1069 B) or helpers on the SceneBounds
+    alone: 2-38 B). Finding: **the base address of an inlined helper's reference matters**: the cull-sphere stores were exact through the
+    old CullSphere sub-object (base 0xb8) and 9-11 B off through a SceneBounds& (base 0xa0), whatever the store order; passing the centre as
+    its own reference, `SetCullSphere(boundsA, boundsA.c, 3.0f)`, restores it. With CopyTranslation(Vec3&, const SceneTransform&) and
+    ClearTriple(float*) (not translation() / not a SceneTransform& clear: 2-30 B, the corner fld/fadd tie flips) it is exact. Also: the
+    name copy through SceneName::operator= puts the source in edx and swaps the glow / flare stores (25 B): it is the std::string copy
+    the stand-in stands for (`*(std::string*)&name = *(const std::string*)&source->name`, tagged, as the other SceneName users).
+  - **Render 0x46f360: `quad[i].normal = Forward();`**: raw insdiff 102 -> 68 -/+ lines (the init loop pointer on &normal.z as the
+    original), 1200 differing unchanged (1759 / 1767 B). Every other position / axis read is Position() / Forward(). ehcheck: both MATCH
+    EH functions identical, Render same structure.
+- **CarBody::Collide 0x41ca70 / Respond 0x41ef60 defined on CarBody** (src/unk_41b9e0.cpp; ColBody / CBox (include/unk_41ca70.h) and
+  RespBody / RespContact / RespCar (include/unk_41ef60.h) in `#if 0`; old definitions in dated `#if 0` blocks after the new ones).
+  - **BodyElem is the contact record** (include/unk_41b9e0.h): active / u4 / Tri* tri / pt / n / v / imp / f / dir / len, the one 0x50-byte
+    layout that Collide (CHit: tri / pt / n), Respond (RespContact) and ResolveContacts (ImpContact) read; CarBody constructor (new
+    BodyElem[0x100]) and destructor exact, EH identical. Still views of it: CHit (CollideWith's B1 view, src/unk_41b9e0.cpp) and
+    ImpContact (ResolveContacts' `(ImpContact*)elems`, pre-existing): lead.
+  - Collide: box = attach (ColHolder: mn = box.a, model = p), ax / ay / az = `Axis(local, i)` (a file-local `Vec3& Axis(SceneTransform&,
+    int)` helper; reference locals `Vec3& ax = *(Vec3*)&local.m[0]` cost 3416 / 2393 -> 3410 / 2822), pos = position, hits = elems,
+    nHits = contactCount. Bytes identical (3416 / 3423, 2393 differing, raw 1259).
+  - Respond: `Respond(Car* car, void* stage, int flag)`: limit = car->damageSpeedMin (0x1080), car->AddContact, contacts = elems, m =
+    local.m, invInertia = invMass, inertia.m, hitPos / hitImpulse / hitNormal as the ScenePoints, PointVel, Integrate; CarBody d268 /
+    g26c / g278 are `float bestWork` / workPos / workNormal (the ctor, Reset and Car::PhysicsStep clear bestWork: identical bytes);
+    SID(c) = `c->tri->id`. 3318 / 1882 -> 3318 / 1883 differing (positional: the size is 1 byte short), raw insdiff 325 -> 321 (the
+    torque2 `fld [esi+0x208]; fadd [eax]` tie now as the original). The stage stays the ImpStage view (its surface tables 0x29c / 0x42c /
+    0x4cc are not Stage members yet): lead.
+- **Device:** Stage::RenderSky / UpdateWeather / UpdateSky (include/stage.h, include/unk_481390.h, src/unk_411170.cpp) and the
+  DrawContext view's FUN_004b7c80 / 4b8160 / 4b82f0 (include/unk_481390.h) take the RenderDevice; RenderSky calls vf51 / vf42 / vf32,
+  the `(RenderDevice*)device` casts are gone (SkyDevice casts stay); the callers in src/unk_464ab0.cpp, unk_459230.cpp, unk_491fb0.cpp
+  pass DAT_0056b0ac (13 sites, pointer lines); RaceLoop's DEVICE macro had no user left (`#if 0`). **RenderDevice 0x7c is
+  SetRenderTarget(Texture*, int face, int a, int b)** (the shadow's SetRenderTarget(spriteA.texture, 0, 0, 0) and the environment map's
+  BeginFace(car->target, face, 1, 1) through their device views). Left: RaceDeviceSlots stays for the DrawQuad (Color by value vs
+  vf66's DWORD) / SetTexture / Slot* users in ~20 files: lead.
+- **Reactors.** BodyElem typing: SnowFall 0x474c50 off (4 B); + the Stage / DrawContext parameter types: unchanged; + SetRenderTarget:
+  SnowFall back, LoadConfig 0x411600 off (3 B). Probes (k typedefs): exact at +1 only (0..8 tried). Settled with a real +1:
+  RenderDevice slot 40 (0xa0) declared with its parameter, `vf40(const Vec3* value)` (DrawContext::DrawViews 0x4b8160 calls it on the
+  device with &its ScenePoint 0x188: DrawDevice::Slota0 of include/unk_4b7a40.h), tagged fakematch for the choice. All six exact.
+- Result: full run 1 MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 103 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 485 -> 481 definite, no new row (gone: CarBody::Collide / Respond vs ColBody / RespBody,
+  RespBody::FUN_0041c010 / FUN_004204f0; analysis/phantom-findings.txt regenerated whole). NONMATCHING changes: CityLight::Render
+  (raw only), CarBody::Respond 1882 -> 1883 (raw 325 -> 321). src/unk_418760.cpp / src/unk_49b8e0.cpp (another agent's) need no edit:
+  they compile with the new headers with identical results (full runs). Every `//` line of the main repo's versions of the changed files
+  is present.
+- Leads: CHit / ImpContact as BodyElem (CollideWith, ResolveContacts); ImpStage as Stage members (bounce 0x29c, grip 0x42c,
+  surfaceActive 0x4cc); the DrawContext view (include/unk_481390.h) vs the real DrawContext of include/unk_4b7a40.h (DrawDevice is the
+  RenderDevice); RaceDeviceSlots::DrawQuad's Color argument vs vf66 (DWORD); WindowRain on SceneNode (EffectBase's last user); the
+  base-address lever above for other store groups that drifted when a view became the real class.
+
+## Iteration 276 (TriCollector::Cast, AIDriver look-ahead) (2026-12-19)
+
+- **TriCollector::Cast 0x418b90 (src/unk_418760.cpp): 1009 -> 922 differing (2058 B, original 2054), raw insdiff 108 -> 96 -/+ lines;
+  EH data unchanged (ehcheck --nonmatching: same structure).** `ScenePoint e, dv; e = org; e += dir; dv = dir;` -- e and dv declared
+  together and assigned afterwards, the spelling of the exact sibling Closest 0x4193a0 (`ScenePoint lo, hi; lo = *(ScenePoint*)pos;
+  hi = ...`): the EH state-0 store and its `xor ebp,ebp` zero come first after the pushes, as in the original (with dv copy-initialised
+  after e's sum VC6 put them after the dv copies). Observation: with both destructible locals default-constructed before any
+  assignment, the state store is scheduled ahead of the copies. Left: the sm sum schedule (sm.z store before the e.x
+  add), `n.x * org[0]` operand order (org loaded first; identical under `org[0] * n.x`, `((ScenePoint*)org)->x`, a `ScenePoint*` n), and
+  the tail: edge enregistered in edi from `or edi,-1` (original: immediate store, edge loaded late into ebp, outPt in edi, the zero in eax
+  from the outPt test on, esi the copy scratch), bestTri's reload in the loop latch instead of the exit block, vz / inv slots swapped.
+  Names (edge as Closest's `hit`, kind, side; inv as k, scale, il, f, rl) and `int edge; edge = -1;`: identical -- the register choice
+  is not a name / symbol-order tie.
+- **AIDriver::UpdateLookAheadTarget 0x49d970: no kept change (2616 B, 1312).** Finding: the original's loop is not the inverted `while`
+  VC6 makes of ours. Its bottom test (`fst acc; fcomp look; jne 0x49dc54`) jumps back to the header test (fld acc; fcomp look; je exit),
+  which the pre-loop path also falls into; ours jumps past it into the body (0x49dc67). So in the original the header test is a real loop
+  header joined by the back edge and the post-loop block is reached from it: with constant propagation that does not carry facts over the
+  back edge, dir.y / dir2.y are unknown there, which would explain the kept y*y terms of sl and len2 (and with them dir2's frame slot and
+  the 15-byte gap); ours leaves the loop only from the pre-loop test and the bottom, both right after a zero store. Every loop spelling
+  tried compiles to the same threaded shape (`for (;;)` + header break, an extra bottom break, `continue; break;`, a label + goto, a
+  volatile read in the condition); a bottom test on the assignment's value (`if ((acc += len) >= look) break;`) is kept but VC6 still adds
+  its own copy of the header test jumping to the body (2628 B, 1543). Not a reference / view / operator[] / struct-copy / candidate-count
+  effect either (probes in the attempt line). Lead: find what makes VC6 retarget the bottom test to the header (the original's header
+  block may have held IL removed later), or another path into the post-loop block that carries an unknown dir.y.
+- **AIDriver::UpdatePredictedTarget 0x49e3d0: no kept change (3586 / 1526).** The speed-cap arm keeps ONE x87 value on both paths into
+  the merge (speed on the else path, k after the fdivr on the if path) and pops it there; `speed = cap / speed` and the x, z, y order are
+  identical to the k form. The register rotation after the segment-index sum is a consistent eax -> ecx -> edx -> eax renaming of the
+  scratch registers (operand orders of the index sum are canonicalised).
+- Changed: src/unk_418760.cpp (Cast: e / dv declarations, pointer line naming bed2c18, attempt line), src/unk_49b8e0.cpp (attempt lines
+  only), this section. include/ unchanged. ~75 single-file compiles + 1 full run.
+- Merge review (iteration 276, 2026-12-20): both accepted. CityLight is built on the real SceneNode (EffectBase / LightSource / Point3 /
+  LightMatrix retired); its constructor stays exact through four tagged file-local helpers and a tagged SceneName std::string store;
+  Render writes `quad[i].normal = Forward()` (raw 102 -> 68, bytes 1200). Collide / Respond defined on CarBody with BodyElem typed
+  (ColBody / CBox / RespBody / RespContact / RespCar retired; Respond 1882 -> 1883 from one positional byte, raw 325 -> 321); the
+  remaining casts in their bodies (ImpStage, SkyDevice, FB compares, edge-set ints) predate this round. Stage sky / weather and the
+  DrawContext methods take RenderDevice*, slot 0x7c SetRenderTarget; reactors settled with the real device slot vf40 0xa0 (tagged).
+  TriCollector::Cast 1009 -> 922 (`ScenePoint e, dv;` declared then assigned, as the exact sibling Closest 0x4193a0's `lo, hi` --
+  verified). Phantoms 485 -> 481. LEADS: UpdateLookAheadTarget's loop -- the original's bottom test re-enters the header test (the
+  post-loop block reached from a real loop header may be why VC6 keeps the y*y terms); CHit / ImpContact / ImpStage views; the
+  RaceDeviceSlots DrawQuad users (Color by value vs DWORD).

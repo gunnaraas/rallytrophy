@@ -17,6 +17,9 @@ public:
 };
 #endif
 
+// 2026-12-19 (iteration 276): Point3 / LightMatrix were the old view's member types (position14, the matrix and its translation);
+// with CityLight on the SceneNode they are SceneNode::position (Vec3) and local (SceneTransform). Old text:
+#if 0
 // A plain float triple (no ctor/dtor, so that it adds no unwind state to the owner). Copies and clears go
 // through the inline members: with them VC6 keeps the original's store schedule in the CityLight ctor.
 struct Point3 {
@@ -31,7 +34,15 @@ struct LightMatrix {
     Point3 translation;                // 0x30: row 3
     float w;
 };
+#endif
 
+// 2026-12-19 (iteration 276): LightSource is the SceneNode and CityLight derives from SceneNode (EffectBase was its stand-in): the
+// Stage constructor 0x40c9b0 passes a type-2 / kind-2 scene node that has a parent (`node->parent != 0`); the constructor reads the
+// node's position (0x14), local matrix (0x20), parent (0x10c) and name (0x114). In the CityLight: kind / unk8 = type / id, position14 =
+// position, matrix = local (copied from the node, composed with the parent's), axis (0x80) / position (0x90) = world row 2 and the
+// world translation (Forward() / Position(), as CarLight's), bounds (0xb8..0xcc) = boundsA's c / d / e / flags, nameStorage = name.
+// The old declarations follow, disabled, with their member lines verbatim:
+#if 0
 // A scene object record of the Stage's object loader: only what the CityLight constructor reads.
 struct LightSource {
     BYTE unk0[0x14];
@@ -64,6 +75,26 @@ public:
     BYTE unkd0[0x114 - 0xd0];
     BYTE nameStorage[0x10];            // 0x114: std::string name (constructed by the base)
     std::string& Name() { return *(std::string*)nameStorage; }
+    Sprite* glow;                      // 0x124: the glow material (Stage+0x6b4), shared by all lamps
+    Sprite* flare;                     // 0x128: the flare material (Stage+0x788)
+    float exponent;                    // 0x12c: power on the facing for the flare brightness
+    float size;                        // 0x130: half size of the glow and offset of the depth
+    float scale;                       // 0x134
+    float bias;                        // 0x138
+    ScenePoint corner[4];                    // 0x13c: offsets of the four glow quad corners
+};
+
+#endif
+
+class CityLight : public SceneNode {
+public:
+    CityLight(SceneNode* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
+    ~CityLight();                      // 0x46f300 (scalar deleting dtor 0x46f2e0)
+    virtual void Render(RenderDevice* device, Camera* camera); // 0x46f360 (slot 5, SceneNode::Render)
+
+    const Vec3& Forward() const { return *(const Vec3*)&world.m[8]; }   // 0x80: facing of the lamp (the quad normal and the flare direction)
+    const Vec3& Position() const { return world.translation(); }        // 0x90: world position of the lamp
+
     Sprite* glow;                      // 0x124: the glow material (Stage+0x6b4), shared by all lamps
     Sprite* flare;                     // 0x128: the flare material (Stage+0x788)
     float exponent;                    // 0x12c: power on the facing for the flare brightness

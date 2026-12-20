@@ -3,6 +3,9 @@
 #define UNK_41EF60_H
 #include "unk_481390.h"
 
+// 2026-12-19 (iteration 276): RespBody was a view of the CarBody (include/unk_41b9e0.h; Respond 0x41ef60 is CarBody::Respond), RespContact
+// its contact record (BodyElem, the same 0x50-byte layout) and RespCar the Car (limit = Car::damageSpeedMin 0x1080). Old text:
+#if 0
 struct RespContact {            // 0x50-byte contact record
     int active;
     int u1;
@@ -62,4 +65,5 @@ public:
     void FUN_0041c010();                  // 0x41c010: integrate / clear forces
     void Respond(void* car, void* stage, int flag); // 0x41ef60
 };
+#endif
 #endif

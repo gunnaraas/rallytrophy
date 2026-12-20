@@ -344,15 +344,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#endif
+    void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects

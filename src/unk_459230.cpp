@@ -227,10 +227,13 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         ((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);
-        s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);
+        // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
+        s_context.FUN_004b7c80(DAT_0056b0ac, &lv);
         if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
-            stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);
-            s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);
+            // 2026-12-19 (iteration 276): the RenderDevice (previous line `stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
+            stage->RenderSky(DAT_0056b0ac, &lv);
+            // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
+            s_context.FUN_004b8160(DAT_0056b0ac, &lv);
             ((EnvDevice*)DAT_0056b0ac)->EndScene();
         }
     }

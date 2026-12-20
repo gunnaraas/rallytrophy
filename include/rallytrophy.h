@@ -97,7 +97,12 @@ public:
     virtual void EndScene(); // 0x70
     virtual void vf29();
     virtual void vf30();
+#if 0 // 2026-12-19 (iteration 276): slot 31 (0x7c) is the render-target select: the shadow's `SetRenderTarget(spriteA.texture, 0, 0, 0)`
+      // (include/unk_46fdf0.h, src/unk_46fdf0.cpp) and the environment map's `BeginFace(car->target, face, 1, 1)` (include/unk_459230.h,
+      // src/unk_459230.cpp) call it through device views of DAT_0056b0ac with a texture and three ints. Old line:
     virtual void vf31();
+#endif
+    virtual void SetRenderTarget(class Texture* target, int face, int a, int b); // 0x7c
 #if 0 // 2026-12-19 (iteration 275): RaceLoop pushes the mode (`push 3; call [eax+0x80]`, five sites). Old line:
     virtual void vf32();
 #endif
@@ -109,7 +114,13 @@ public:
     virtual void vf37();
     virtual void vf38(int value); // 0x98
     virtual void vf39();
+#if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
+      // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
+      // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
+      // exact at +1 symbol only: typedef probes 0..8). Old line:
     virtual void vf40();
+#endif
+    virtual void vf40(const class Vec3* value); // 0xa0
 #if 0 // 2026-12-17 (iteration 259): see vf23 above
     virtual void vf41();
 #endif

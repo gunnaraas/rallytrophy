@@ -282,7 +282,9 @@ inline void SetViewColor(RenderDevice* device, float z, float x, float y)
     device->vf51(z, 1.0f, x, y, 1);
 }
 
+#if 0 // 2026-12-19 (iteration 276): no user left (every DEVICE call goes through the RenderDevice DAT_0056b0ac). Old line:
 #define DEVICE ((RaceDeviceSlots*)DAT_0056b0ac)
+#endif
 
 // NONMATCHING: RALLYTROPHY 0x493650
 // Logic complete (all 11 menu states, replay commands, record/award flags, screenshots), ~87% of instructions
@@ -611,7 +613,8 @@ int RaceSession::RaceLoop(int demo)
 #endif
             mode->DrawSetup(ctx, v);
             ctx->Slot1(v);
-            ctx->FUN_004b7c80(DEVICE, v);
+            // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b7c80(DEVICE, v);`: commit bed2c18).
+            ctx->FUN_004b7c80(DAT_0056b0ac, v);
             car->SetupMirrorCamera(v);
             // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
@@ -624,7 +627,8 @@ int RaceSession::RaceLoop(int demo)
                 DAT_0056b0ac->vf48(v->world.m, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
                 SetViewColor(DAT_0056b0ac, v->fov, v->nearPlane, v->farPlane);
-                m_stage->RenderSky(DEVICE, v);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
+                m_stage->RenderSky(DAT_0056b0ac, v);
                 mode->UpdateSounds(dt);
                 // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
 #if 0
@@ -635,7 +639,8 @@ int RaceSession::RaceLoop(int demo)
                 mode->DrawShadows((int)ctx, v);
 #endif
                 mode->DrawShadows(ctx, v);
-                ctx->FUN_004b8160(DEVICE, v);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
+                ctx->FUN_004b8160(DAT_0056b0ac, v);
                 // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
                 mode->DrawLights((int)ctx, (int)v);
@@ -646,12 +651,14 @@ int RaceSession::RaceLoop(int demo)
                 DAT_0056b0ac->vf44(1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 DAT_0056b0ac->vf32(3);
-                m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);`: commit bed2c18).
+                m_stage->UpdateWeather(DAT_0056b0ac, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
                 DAT_0056b0ac->SetRenderState(5, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
                 DAT_0056b0ac->vf42(4);
-                ctx->FUN_004b82f0(DEVICE, v);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
+                ctx->FUN_004b82f0(DAT_0056b0ac, v);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 DAT_0056b0ac->vf32(3);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
@@ -660,7 +667,8 @@ int RaceSession::RaceLoop(int demo)
                 DAT_0056b0ac->vf42(8);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
                 DAT_0056b0ac->SetRenderState(0xd, 0);
-                m_stage->UpdateSky(DEVICE, v, ctx, dtSec);
+                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateSky(DEVICE, v, ctx, dtSec);`: commit bed2c18).
+                m_stage->UpdateSky(DAT_0056b0ac, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 DAT_0056b0ac->vf32(3);
                 if (!demo && !m_unk1b) {

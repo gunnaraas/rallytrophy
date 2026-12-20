@@ -1497,7 +1497,8 @@ void Car::Update(int dt)
             effectsTimer += 0.02f;
             if (slot)
                 EmitEffects(0.02f, dtClock, this->dtSec - dtClock);
-            b->d268 = 0;
+            // 2026-12-19 (iteration 276): CarBody::bestWork (previous line `b->d268 = 0;`: commit bed2c18).
+            b->bestWork = 0;
         }
         tracksTimer -= dtSec;
         if (tracksTimer <= 0) {

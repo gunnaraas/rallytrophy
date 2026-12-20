@@ -501,15 +501,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
+#endif
+    void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
+#endif
+    void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
     void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
+#endif
+    void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     int trackNumber;                   // 0x00
     int stageCount;                    // 0x04
     BYTE unk08[0x1a4 - 0x08];
@@ -1817,15 +1826,24 @@ public:
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
+#endif
+    void FUN_004b7c80(class RenderDevice* device, Camera* view); // 0x4b7c80
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
+#endif
+    void FUN_004b8160(class RenderDevice* device, Camera* view); // 0x4b8160
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
 #endif
+#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
+#endif
+    void FUN_004b82f0(class RenderDevice* device, Camera* view); // 0x4b82f0
     // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
     // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
     // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing

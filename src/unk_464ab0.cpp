@@ -230,7 +230,8 @@ void Car::DrawMirror(float dt)
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->SetMatrix(s_view.world.m, 1);
     SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
-    s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
+    s_context.FUN_004b7c80(DAT_0056b0ac, &s_view);
     // 2026-12-18 (iteration 265): the mirror's camera is passed as the Camera (was `(int)&s_view`). Old line:
 #if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
@@ -240,8 +241,10 @@ void Car::DrawMirror(float dt)
     DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, (Car*)this);
 #endif
     DAT_00501450->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
-    car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
-    s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
+    car->stage->RenderSky(DAT_0056b0ac, &s_view);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
+    s_context.FUN_004b8160(DAT_0056b0ac, &s_view);
     // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
@@ -252,7 +255,8 @@ void Car::DrawMirror(float dt)
     DAT_00501450->DrawNameTags(&s_view);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
-    car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);`: commit bed2c18).
+    car->stage->UpdateWeather(DAT_0056b0ac, &s_view, &s_context, 0.0f);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
     device->Slot32(3);
     device = (RaceDeviceSlots*)DAT_0056b0ac;
