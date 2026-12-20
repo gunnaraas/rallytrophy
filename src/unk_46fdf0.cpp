@@ -1132,9 +1132,12 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
     float* m = DAT_00509600.m;
-    g_origin.x = -(m[14] * m[2] + m[13] * m[1] + m[12] * m[0]);
-    g_origin.y = -(m[6] * m[14] + m[5] * m[13] + m[4] * m[12]);
-    g_origin.z = -(m[10] * m[14] + m[9] * m[13] + m[8] * m[12]);
+    // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
+    // VC6 re-associated ours (found with insdiff --resolve / x87check --resolve, iteration 279 sweep). Previous lines without the inner
+    // parentheses: commit d8a61fb.
+    g_origin.x = -((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0]);
+    g_origin.y = -((m[6] * m[14] + m[5] * m[13]) + m[4] * m[12]);
+    g_origin.z = -((m[10] * m[14] + m[9] * m[13]) + m[8] * m[12]);
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / DAT_005096e0;
@@ -1202,10 +1205,10 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             ProjVertex* p2 = &g_proj[idx[2]];
             if (p2->visited == 0) {
                 p2->visited = 1;
-                float x = m[4] * v2->y + m[0] * v2->x + m[8] * v2->z + m[12];
+                float x = (m[4] * v2->y + m[0] * v2->x) + m[8] * v2->z + m[12];
                 p2->x = x;
                 p2->fx = FloatToInt(x * kFixedOne);
-                float y = m[13] - (m[5] * v2->y + m[1] * v2->x + m[9] * v2->z);
+                float y = m[13] - ((m[5] * v2->y + m[1] * v2->x) + m[9] * v2->z);
                 p2->y = y;
                 p2->fy = FloatToInt(y * kFixedOne);
             }

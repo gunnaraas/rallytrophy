@@ -1505,6 +1505,8 @@ static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& p
 // triangle's surface id. Previous lines (commit f85f30c): `void CarBody::Respond(Car* car, void* stage, int flag)`,
 // `float grip = ((ImpStage*)stage)->grip[SID(ct)] * 9.81f;`, `float bounce = imp * ((ImpStage*)stage)->bounce[SID(ct)];`,
 // `... float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];`, `if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ...`.
+// 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed VC6 had re-associated q.y and the three hitImpulse
+// sums (z + y) + x to (z + x) + y; parentheses keep the original's association. 1883 -> 1884 differing (3318 bytes), differing events 8 -> 4.
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {
@@ -1647,7 +1649,8 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                         p.z = l.x * local.m[8] + l.y * local.m[9] + l.z * local.m[10];
                         Vec3 q;
                         q.x = local.m[2] * ct->n.z; q.x = local.m[1] * ct->n.y + q.x; q.x = ct->n.x * local.m[0] + q.x;
-                        q.y = local.m[6] * ct->n.z + local.m[5] * ct->n.y + ct->n.x * local.m[4];
+                        // 2026-12-20 (iteration 279): parentheses on q.y and the three hitImpulse sums keep the original's association (z + y) + x (d8a61fb had none; VC6 re-associated them)
+                        q.y = (local.m[6] * ct->n.z + local.m[5] * ct->n.y) + ct->n.x * local.m[4];
                         q.z = local.m[10] * ct->n.z + local.m[9] * ct->n.y + ct->n.x * local.m[8];
                         car->AddContact(&p, &q, depth);
                         float dk = depth * k;
@@ -1655,12 +1658,12 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                             hitNormal.x = ct->n.x;
                             hitNormal.y = ct->n.y;
                             hitNormal.z = ct->n.z;
-                            hitImpulse.x = F.z * local.m[2] + F.y * local.m[1] + F.x * local.m[0];
-                            hitImpulse.y = F.z * local.m[6] + F.y * local.m[5] + F.x * local.m[4];
+                            hitImpulse.x = (F.z * local.m[2] + F.y * local.m[1]) + F.x * local.m[0];
+                            hitImpulse.y = (F.z * local.m[6] + F.y * local.m[5]) + F.x * local.m[4];
                             hitPos.z = p.z;
                             hitPos.y = p.y;
                             hitPos.x = p.x;
-                            hitImpulse.z = F.z * local.m[10] + F.y * local.m[9] + F.x * local.m[8];
+                            hitImpulse.z = (F.z * local.m[10] + F.y * local.m[9]) + F.x * local.m[8];
                             maxImpact = dk;
                         }
                     }
@@ -1997,6 +2000,8 @@ struct V3 { float x, y, z; };
 // 0x458690 (this Car) and the tumbling prop (src/unk_40a640.cpp, no car). The first argument was read through the ImpStage view
 // (`ImpStage* st = (ImpStage*)stage;`, st->speedThreshold, st->AddContact(&lp.x, &ln.x, spd)); it is the real Car now. Previous text of
 // the retyped lines (`st` is `car` now): 3ac94a9.
+// 2026-12-20 (iteration 279, 1 compile): behaviour fix: the impulse denominator's dot (r x n) I^-1 x r . n was re-associated by VC6 to
+// (x + y) + z; the original adds (y + z) + x, as written: parentheses keep it. 1539 -> 1535 differing (1840 bytes), differing events 10 -> 4.
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
     unsigned cnt = contactCount;
@@ -2057,7 +2062,8 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         rn = CrossProduct(r, c->n);
         Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
-        float inv = DAT_004e1348 / (rn.y * c->n.y + rn.z * c->n.z + rn.x * c->n.x + invMass);
+        // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
+        float inv = DAT_004e1348 / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen + inv * pen;
         ScenePoint j(c->n);
         Scale(j, jj);

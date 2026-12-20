@@ -5,6 +5,11 @@
 #include "scene_object.h"
 #include "unk_4ba440.h"
 
+// 2026-12-20 (iteration 279): the node is the ModelObject (include/model_object.h: meshes 0x124 with MeshList::At 0x4a6800, triangleCache
+// 0x128 whose records vector is the triangle list), the mesh set its MeshNode (parts = chunks, std::vector<MeshChunk*> at 0x30), a part
+// the MeshChunk (model = material, verts = vertices, tris = indices, nTris = triangleCount), a record the TriangleRecord (plane offset,
+// circumcircle). TraceRay passes its type-1 nodes as ModelObjects. The views and the old prototype:
+#if 0
 struct TraceMeshPart { void* model; SceneVertex* verts; unsigned short* tris; unsigned short pad0c; unsigned short nTris; };
 struct TraceMeshSet { BYTE pad[0x34]; TraceMeshPart** parts; };
 class TraceMeshOwner { public: TraceMeshSet* At(int i); };   // original: FUN_004a6800
@@ -21,3 +26,7 @@ public:
     std::vector<TraceTri*>* triData;   // 0x128
 };
 float __cdecl TraceNodeSweep(TraceNode* n);   // original: FUN_004bb3a0
+#endif
+#include "model_object.h"
+#include "model_triangle_cache.h"
+float __cdecl TraceNodeSweep(ModelObject* n);   // original: FUN_004bb3a0

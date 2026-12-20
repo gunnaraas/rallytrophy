@@ -60,6 +60,10 @@ edit it from here. Source and tooling are GPL-3.0 (`LICENSE`).
 - Workspace edits by other workers are shared. Stage only your own verified
   files and preserve unrelated changes.
 - Commit messages are short and imperative ("Match <function> bytecode").
+- Relocated operands are masked by `match.py` and plain `insdiff.py` (2026-12-20): a float sum of globals in
+  another association, or a wrong global, looks equal there. Check NONMATCHING float code with
+  `python3 -I tools/x87check.py --sym --resolve SRC:0xADDR` and `python3 -I tools/insdiff.py --resolve [--hidden]`
+  (tools/README.md); a behaviour difference found there is fixed even at a byte cost.
 
 ## Source quality rules (2026-11-22)
 

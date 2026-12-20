@@ -26,7 +26,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match import ROOT  # noqa: E402
 from objcmp import IMAGE_BASE, disasm  # noqa: E402
-from reloccheck import DIR32, REL32, bare, embedded_address, literal, survey  # noqa: E402
+from reloccheck import DIR32, REL32, resolver, survey  # noqa: E402
 from triage import original_size  # noqa: E402
 
 
@@ -51,18 +51,13 @@ def main(argv):
     quiet, every = "--quiet" in argv, "--all" in argv
     chosen = {os.path.relpath(os.path.abspath(a), ROOT) for a in argv if not a.startswith("--")}
     S = survey()
-    pe, markers, expected, import_name = S["pe"], S["markers"], S["expected"], S["import_name"]
-    redirected = S["redirected"]
+    pe = S["pe"]
 
     def u32(va):
         return struct.unpack_from("<I", pe.b, pe.rva_to_off(va - IMAGE_BASE))[0]
 
-    slots = {}  # original IAT slot address -> API name, learned from the paired import sites
-    for s in S["sites"]:
-        if s[8] == "import" and s[9]:
-            slots[s[7]] = bare(s[9])
+    built_key, original_key, place = resolver(S)
     exe_relocs = S["exe_relocs"]
-    shared = {u32(va + 2) for va in redirected}  # the SecuROM slot behind every redirected import call
 
     reloc_set = set(exe_relocs)
     total = diffs = nfun = 0
@@ -82,11 +77,9 @@ def main(argv):
         orig = Counter()
         for r in exe_relocs:
             if address <= r < address + len(image) - 3:
-                v = u32(r)
-                if r - 2 in redirected:
-                    orig[("api", bare(redirected[r - 2]))] += 1
-                elif v in slots:
-                    orig[("api", slots[v])] += 1
+                v, k = u32(r), original_key(r)
+                if k[0] == "api":
+                    orig[k] += 1
                 elif not (address <= v < address + max(size, len(code)) + 15 and (v in reloc_set or v < address + size)):  # labels, jump tables (relocated slots)
                     orig[("addr", v)] += 1
         for a, text in disasm(image, address):
@@ -95,28 +88,16 @@ def main(argv):
                 orig[("addr", int(m.group(1), 16))] += 1
         # built side
         ours, pending = [], []  # resolved (key, label); content literals still to place
-        for off, (rtype, value, secnum, sclass, symtype, data) in sorted(info.get("relocs", {}).items()):
+        for off, (rtype, *_) in sorted(info.get("relocs", {}).items()):
             if rtype not in (DIR32, REL32):
                 continue
-            symbol, addend = info["targets"][off], struct.unpack_from("<i", code, off)[0]
-            static = sclass in (3, 6) or symbol.startswith((".", "$", "??_C@", "__real@"))
-            key = (obj, symbol) if static else symbol
-            if symbol == "__except_list" or secnum == -1 or (secnum == info["secnum"] and 0 <= value + addend - info["start"] < len(code)):
+            k = built_key(obj, info, code, off)
+            if k[0] in ("abs", "inside"):
                 continue  # fs:[0] offset, or inside the function
-            if embedded_address(symbol) in shared:  # DAT_ named import slot: which API is unknown here
-                ours.append((("slot", symbol), symbol))
-            elif embedded_address(symbol) is not None:
-                ours.append((("addr", embedded_address(symbol) + addend), symbol))
-            elif symbol.startswith("__imp_"):
-                ours.append((("api", bare(symbol[6:])), symbol))
-            elif key in markers:
-                ours.append((("addr", markers[key] + addend), symbol))
-            elif literal(symbol, data):
-                pending.append((literal(symbol, data), addend, symbol))
-            elif key in expected:
-                ours.append((("addr", (expected[key] + addend) & 0xFFFFFFFF), symbol))
+            if k[0] == "literal":
+                pending.append(k[1:])
             else:
-                ours.append((("unknown", symbol), symbol))
+                ours.append((k, info["targets"][off]))
         left = orig.copy()
         only_ours = []
         for k, label in ours:
@@ -127,16 +108,7 @@ def main(argv):
             else:
                 only_ours.append(label)
         for want, addend, symbol in pending:  # place literals on unclaimed original addresses with the same bytes
-            hit = None
-            for k, n in left.items():
-                if n > 0 and k[0] == "addr":
-                    try:
-                        have = pe.b[pe.rva_to_off(k[1] - addend - IMAGE_BASE):][:len(want)]
-                    except ValueError:
-                        continue
-                    if have == want:
-                        hit = k
-                        break
+            hit = place(want, addend, (k for k, n in left.items() if n > 0))
             if hit:
                 left[hit] -= 1
             else:

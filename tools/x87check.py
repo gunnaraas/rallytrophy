@@ -22,7 +22,14 @@ values that disagree where a jump meets fall-through become phi(..), and a call 
 slots within 0x40 bytes of any lea'd slot. A function whose esp or x87 depth disagrees at a jump
 target is marked 'unreliable'. Every event carries its address (original VA / object offset).
 
-usage: x87check.py [--all] [--quiet] [--sym [--list]] [SRC:ADDR ...]
+--resolve (with --sym, 2026-12-20) names writable globals by their original address (@<hex>) instead of 'G': the
+object's relocations are resolved the way reloccheck.py / relocset.py do (insdiff.fill), so a float sum of globals
+in another association, or a wrong global, shows as a differing event (VC6 re-associates `a + b + c`; the masked
+compare and 'G' hide it). It also takes float stores into a local Vec3 whose address is passed on (a frame slot
+within 12 bytes after a lea'd one) as '&slot' events, so sums written into p.x / q.y before Call(&p, &q) are
+compared too. Survey of build/obj first: ~15 s.
+
+usage: x87check.py [--all] [--quiet] [--sym [--list] [--resolve]] [SRC:ADDR ...]
   --all    every function listed in analysis/nonmatching-triage.md
   --quiet  one summary line per function (arithmetic chunks / differing events)
   --sym    compare expression trees of float stores and compares (see above)
@@ -131,6 +138,7 @@ class Sym:
         self.pushed = 0       # bytes pushed since the last call (its arguments)
         self.skip_add = 0     # the call just popped its arguments; ignore a cdecl `add esp`
         self.mem, self.st, self.ev = {}, [], []
+        self.fstores = []     # float stores to frame slots: (address, offset, value), see events(slots=True)
         self.ncall, self.bad = 0, 0
         self.saved = {}       # jump target -> (esp, ebp, x87 stack)
 
@@ -182,6 +190,8 @@ class Sym:
             self.ev.append((self.cur, self.name(k), v))
         elif isfloat and self.esp() <= k[1] < self.esp() + self.pushed:
             self.ev.append((self.cur, "arg", v))  # outgoing call argument
+        elif isfloat:
+            self.fstores.append((self.cur, k[1], v))
 
     def esp(self):
         b, o = self.ptr(self.reg["esp"])
@@ -372,13 +382,14 @@ def rdata(exe):
     return 0, 0
 
 
-def exe_const(exe, off, rd):
-    """Constant resolver for the original: .rdata float/double operands become their value."""
+def exe_const(exe, off, rd, resolve=False):
+    """Constant resolver for the original: .rdata float/double operands become their value.
+    Other absolute operands are 'G', or @<address> with `resolve`."""
     def const(addr, nxt, ops, va=None):
         m = re.search(r"ds:(0x[0-9a-f]+)", ops)
         va = int(m.group(1), 16) if va is None else va
         if not rd[0] <= va < rd[1] or not re.search(r"[DQ]WORD PTR", ops):
-            return "G"  # writable data (or an integer/80-bit operand): not a constant
+            return "@%x" % va if resolve else "G"  # writable data (or an integer/80-bit operand): not a constant
         q = "QWORD" in ops
         return label(struct.unpack_from("<d" if q else "<f", exe, off(va))[0], q)
     return const
@@ -419,8 +430,10 @@ def obj_const(targets, exe_c, rodata):
     return const
 
 
-def events(blob, const=None, base=0):
-    """Return ([(address, event string)], unreliability count) for one function's code."""
+def events(blob, const=None, base=0, slots=False):
+    """Return ([(address, event string)], unreliability count) for one function's code.
+    `slots`: float stores into a frame slot within 12 bytes after a lea'd one (a local Vec3 passed by pointer) are
+    events too, keyed '&slot'."""
     s = Sym(const) if const else Sym()
     prev = ""
     dis = disasm(blob)
@@ -435,7 +448,11 @@ def events(blob, const=None, base=0):
             names.setdefault(m, f"L{len(names)}" if m[0] == "l" else f"R{len(names)}")
         return re.sub(r"loc-0x[0-9a-f]+|\bret\d+", lambda m: names[m.group(0)], t)
     out = []
-    for a, k, v in s.ev:
+    ev = s.ev
+    if slots:
+        ev = sorted(ev + [(a, "&slot", v) for a, o, v in s.fstores if any(l <= o < l + 12 for l in s.leas)],
+                    key=lambda e: e[0])
+    for a, k, v in ev:
         if k == "cmp":
             out.append((a + base, "cmp " + " ? ".join(ren(x) for x in v)))
         else:
@@ -443,14 +460,28 @@ def events(blob, const=None, base=0):
     return out, s.bad
 
 
-def check_sym(exe, off, source, address, size):
-    """Return (orig count, built count, [(orig [(addr, ev)], built [(off, ev)])], unreliability)."""
+def check_sym(exe, off, source, address, size, survey=None):
+    """Return (orig count, built count, [(orig [(addr, ev)], built [(off, ev)])], unreliability).
+    With a reloccheck.survey() result, globals are compared by resolved address (--resolve)."""
     symbol = next((n for a, n, _ in marked_functions(os.path.join(ROOT, source)) if a == address), None)
     obj = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(source))[0] + ".obj")
-    exe_c = exe_const(exe, off, rdata(exe))
-    o, bad_o = events(exe[off(address):off(address) + size], exe_c, address)
+    exe_c = exe_const(exe, off, rdata(exe), survey is not None)
+    image = exe[off(address):off(address) + size]
     blob, _, targets = coff_function(obj, symbol)
-    b, bad_b = events(blob, obj_const(targets, exe_c, obj_rodata(obj)))
+    obj_c = obj_const(targets, exe_c, obj_rodata(obj))
+    if survey is not None:  # both sides with every relocated field holding its original target
+        from insdiff import fill
+        image, _, blob, bfields = fill(obj, symbol, survey["pe"], address, size, survey)
+        labels = {v: lab for v, lab in bfields.values() if not lab.startswith("@")}
+
+        def obj_c(addr, nxt, ops, plain=obj_c):
+            t = next((targets[k] for k in range(addr, nxt) if k in targets), "")
+            m = re.search(r"ds:(0x[0-9a-f]+)", ops)
+            if t.startswith("__real@") or not m:
+                return plain(addr, nxt, ops)
+            return labels.get(int(m.group(1), 16)) or exe_c(addr, nxt, ops)
+    o, bad_o = events(image, exe_c, address, survey is not None)
+    b, bad_b = events(blob, obj_c, 0, survey is not None)
     sm = difflib.SequenceMatcher(a=[e for _, e in o], b=[e for _, e in b], autojunk=False)
     diffs = [(o[i1:i2], b[j1:j2]) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
     return len(o), len(b), diffs, bad_o + bad_b
@@ -470,10 +501,14 @@ def main():
     sizes = {(s, a): n for s, a, n in triage()}
     todo = list(sizes) if "--all" in sys.argv else [(s, int(a, 16)) for s, a in (x.split(":") for x in args)]
     exe, off = pe_reader()
+    S = None
+    if "--sym" in sys.argv and "--resolve" in sys.argv:
+        from reloccheck import survey
+        S = survey()
     for source, address in todo:
         if "--sym" in sys.argv:
             try:
-                no, nb, diffs, bad = check_sym(exe, off, source, address, sizes[(source, address)])
+                no, nb, diffs, bad = check_sym(exe, off, source, address, sizes[(source, address)], S)
             except (OSError, KeyError, StopIteration, TypeError, ValueError, IndexError, SystemExit) as e:
                 print(f"0x{address:x} {source}: skipped ({type(e).__name__})")
                 continue

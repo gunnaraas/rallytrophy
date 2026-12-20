@@ -1092,6 +1092,10 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 struct AiVec3 : ScenePoint {
     AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }
     float LengthXZY() const { return (float)sqrt(x * x + z * z + y * y); } // Length() in this code's term order
+    // 2026-12-20 (iteration 279): n's length (the t /= n... divisors of UpdatePredictedTarget) is (x + z) + y in the original, but
+    // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
+    // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
+    float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
     float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
 };
 
@@ -1128,6 +1132,11 @@ struct AiVec3 : ScenePoint {
 // multiply cannot consume it (`fld p.z; fmul st,st(1)`); `speed = cap / speed` reusing speed for k, and x, z, y order: identical to
 // the k form (consumed + jmp). The register rotation from the segment-index sum on is a consistent eax -> ecx -> edx -> eax renaming
 // (scratch choice, LRU-like); `segmentIndex + 2 + i` / `2 + i + segmentIndex`: canonicalised (identical).
+// 2026-12-20 (iteration 279, ~4 compiles): behaviour fix: with relocations resolved (x87check --sym --resolve, fsqrt chains compared)
+// the three `t /= n.LengthXZY()` divisors add (x + z) + y in the original; VC6 had re-associated ours to (z + y) + x. They call the
+// parenthesised AiVec3::LengthXZYGrouped now; the v0 / v1 / v2 lengths keep LengthXZY (their chains already matched; parentheses
+// in LengthXZY itself broke them: 2167 differing). 1526 -> 1518 differing (3586 bytes). Left: steerOffset's dot adds (x + z) + y
+// where the original adds (y + z) + x, but its y term is 0 * forward.y (n.y = 0): the same value, a tie.
 float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;
@@ -1221,7 +1230,7 @@ float AIDriver::UpdatePredictedTarget()
         v0.y = DAT_004e134c;
         n = *(ScenePoint*)u0 - *(ScenePoint*)cur->a;
         float t = v0.LengthXZY();
-        t /= n.LengthXZY();
+        t /= n.LengthXZYGrouped();
         unk2c = t * len0 / total;
         sp.Set(t);
         pathWidth = sp.Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
@@ -1250,7 +1259,7 @@ float AIDriver::UpdatePredictedTarget()
         v1.y = DAT_004e134c;
         n = *(ScenePoint*)u1 - *(ScenePoint*)u0;
         float t = v1.LengthXZY();
-        t /= n.LengthXZY();
+        t /= n.LengthXZYGrouped();
         unk2c = (t * len1 + len0) / total;
         sp.Set(t);
         pathWidth = sp.Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
@@ -1279,7 +1288,7 @@ float AIDriver::UpdatePredictedTarget()
         v2.y = DAT_004e134c;
         n = *(ScenePoint*)cur->b - *(ScenePoint*)u1;
         float t = v2.LengthXZY();
-        t /= n.LengthXZY();
+        t /= n.LengthXZYGrouped();
         unk2c = (t * len2 + len1 + len0) / total;
         sp.Set(t);
         pathWidth = sp.Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
@@ -1357,7 +1366,8 @@ struct AiVelocity {
 };
 
 // by-value Length: with ax/ay as float locals, a.x stays on the FPU like the original
-static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.y * v.y + v.x * v.x); }
+// 2026-12-20 (iteration 279): parentheses in Len and q1 keep the original's (z + y) + x / (y + z) + x (d8a61fb had none; VC6 re-associated both)
+static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v.y * v.y) + v.x * v.x); }
 
 // NONMATCHING: RALLYTROPHY 0x49f1f0
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
@@ -1387,6 +1397,9 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt(v.z * v.z + v.
 // (speed ratio * closeness + 1) * 2 when ratio >= 1 and (speed1 > 5, speed1 > 2 with unk114 == 1, or the other is local), x1.25 on a hit. Its caller
 // AIDriver::FUN_004a0420 (src/unk_49fee0.cpp) clamps unk110 to +-0.1 when it returns 0 or the other player is not local.
 // 2026-12-18 (iteration 268): renamed FUN_0049f1f0 -> CanOvertake here, in include/unk_481390.h and at the two calls in src/unk_49fee0.cpp (previous text: commit fcea41e).
+// 2026-12-20 (iteration 279, ~5 compiles): behaviour fix: Len (speed1) and q1 were re-associated by VC6 to (x + z) + y; the original
+// adds (z + y) + x / (y + z) + x as written: parentheses keep it. 163 -> 310 differing, 522 -> 528 bytes (all of it from Len; a
+// statement-chain Len and x-first parentheses cost the same); differing x87 events 6 -> 0.
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
@@ -1407,7 +1420,7 @@ int AIDriver::CanOvertake(Player* other)
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
-    float q1 = a.y * a.y + a.z * a.z + ax * ax;
+    float q1 = (a.y * a.y + a.z * a.z) + ax * ax;
     float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
         result = 1;

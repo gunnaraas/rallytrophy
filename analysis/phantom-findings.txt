@@ -206,7 +206,6 @@ include/unk_4b8b10.h:67 [definite] declared MeshChunkVec::Ins, real vector::inse
 include/unk_4b8b10.h:80 [definite] declared MeshModel::MeshModel, real SceneEntry::SceneEntry @0x4b8640 (other class)
 include/unk_4b8b10.h:81 [definite] declared MeshModel::operator=, real SceneEntry::operator= @0x4b8680 (other class)
 include/unk_4b8b10.h:82 [definite] declared MeshModel::~MeshModel, real SceneEntry::~SceneEntry @0x4b89f0 (other class)
-include/unk_4bb3a0.h:10 [definite] declared TraceMeshOwner::At, real MeshList::At @0x4a6800 (other class)
 src/config.cpp:134 [definite] declared ConfigStringErase::Erase, real basic_string::erase @0x408de0 (undefined ?Erase@ConfigStringErase@@QAEAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z, called from Config::ParseString)
 src/scene_object.cpp:16 [definite] declared SceneStringView::Assign, real basic_string::assign @0x4024f0 (undefined ?Assign@SceneStringView@@QAEAAV1@ABV1@II@Z, called from SceneNode::CopyFrom)
 src/unk_401c10.cpp:37 [definite] declared MsgStr::~MsgStr, real MenuLabel::~MenuLabel @0x430720 (other class)
@@ -474,7 +473,6 @@ src/unk_4b8b10.cpp:382 [definite] declared RfDir::Scale, real Vec3::operator* @0
 src/unk_4b9b20.cpp:15 [definite] declared ChunkVec::Ucopy, real Fun_00424320 @0x424320 (other class)
 src/unk_4b9b20.cpp:16 [definite] declared ChunkVec::Ufill, real Fun_00424350 @0x424350 (other class)
 src/unk_4b9b20.cpp:19 [definite] declared ChunkVec::SizeCall, real DwordVec::Size @0x414460 (other class)
-src/unk_4bb170.cpp:240 [definite] declared TraceMat::SetInverseOf, real SceneTransform::SetInverseOf @0x472c90 (other class)
 include/effect_base.h:21 [suspect] declared EffectBase::Render, real SceneNode::Render @0x4b3000 (address in free text)
 include/effect_base.h:25 [suspect] declared EffectBase::Clear, real Effect::Clear @0x4790e0 (address in free text)
 include/hud_pair.h:16 [suspect] declared Pair::Pair, real Pair::Assign @0x424300 (same class, other name)
@@ -601,4 +599,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 476 definite (text 447, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 66 folded
+phantoms: 474 definite (text 445, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 66 folded

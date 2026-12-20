@@ -8964,3 +8964,95 @@ scratch, restored). ~100 single-file compiles + ~65 cheap reactor probe compiles
   `return` gives the original's edi / esi save placement), ProjectMeshes at the original size 1788 (1059 -> 1080 from the fix),
   TraceNodeSweep 745 -> 756 accepted for removing the raw-offset CC / RAD macros (operand tie). Phantoms 478 -> 476. LEADS: a
   resolved-relocation mode for insdiff / x87check; TraceNode is ModelObject (TraceNodeSweep(ModelObject*); edi tie); LoadCars typing.
+
+## Iteration 279 (TraceNode, LoadCars, Particle views) (2026-12-20)
+
+Leads of iteration 278. ~105 single-file compiles (about 45 on TraceNodeSweep, 50 on LoadCars, the rest checks) + 2 full runs.
+- **TraceNodeSweep 0x4bb3a0 (src/unk_4bb170.cpp, include/unk_4bb3a0.h): TraceNode / TraceMeshOwner / TraceMeshSet / TraceMeshPart / TraceTri
+  retired (header `#if 0`), and the file's TraceMat (a view of SceneTransform: same empty ctor / dtor, SetInverseOf 0x472c90). Bytes
+  unchanged: 1630 / 1635 B, 756 differing; raw insdiff 174 -> 180 (two record-dot operand ties, same bytes).** The function takes the
+  ModelObject (`TraceNodeSweep(ModelObject*)`; TraceRay passes its type-1 nodes as ModelObject*): list = n->triangleCache (its records
+  vector), set = n->meshes.At(0), `MeshChunk** parts = set->chunks.begin()` per outer iteration with parts[i]->material / triangleCount /
+  vertices / indices (twoSided = material->flags & 1), rec the TriangleRecord (offset, circle.center / radius), PointInTri's corners
+  `&verts[k].position.x` (float*, as the definition fun_004b3ee0). Previous body: commit d8a61fb.
+  - **Finding: iteration 278's 1642 / 1128 comes from the chunk access alone.** Any inline member call on the chunk vector
+    (operator[], begin()[i], *(begin() + i), (&front())[i], a MeshChunkVec& alias, a forceinline ChunkAt helper) gives it; a raw pointer
+    array (the old view, or the parts local) gives back 756. The record / list / material / vertex types are byte-neutral (isolated one
+    by one). On the operator[] form the zero / i web keeps losing edi to list: early `return` for the list / set test, int i, declared-
+    then-assigned list / set, a records reference, i before best all 1124-1130. `MeshChunk* chunk = set->chunks[i]` once: 1630 / 764.
+- **LoadCars 0x420db0 (src/unk_420490.cpp): unchanged (still built through UiItem, exact).** Typed through the Sprite, the inline budget is
+  the original's only with all four wire-block colours as Sprite::SetColor (0-3 SetColors: 3234 / 3205 / 3242), and then the Weight
+  append's lea byte is off; the ballast c_str() is needed for the budget there (without 3242, doubled 3278), while in the UiItem form it
+  is a pure lea switch (without it 3273 / 1 byte; after the Weight block 3242). Typedef probes (1-32) and unused locals do not move the
+  byte (not the symbol count); path.data() for any c_str() neither. Details in analysis/history/unk_420490.md.
+- **Particle views (include/unk_47c460.h): not done (budget).** Mapping read for the next round: ParticleWheel and ParticleCar are the
+  **Wheel** (include/unk_46c2c0.h: position 0x14, tireRadius 0x264, slipA / slipB 0x288 / 0x28c, side 0x2a8 -- the views call 0x2a8
+  mode / surfaceKind: check the name), not the Car; ParticleBody (and EmitBody, include/unk_469630.h) is the CarBody (position 0x14,
+  local 0x20, vel 0x1cc, PointVel 0x4204f0). About 145 sites in src/unk_47c460.cpp, unk_477370.cpp, unk_479170.cpp (s_car / s_body
+  statics, WCAR / PCAR macros); the header reaches ~35 TUs incl. the SnowFall reactor.
+- Reactors: include/unk_4bb3a0.h is included by src/unk_4bb170.cpp only; no shared header changed, so no reactor step.
+- Result (one full run, final): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0 (TraceNodeSweep 1630 / 756 as before; no other
+  NONMATCHING source changed); reloccheck 79 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 476 -> 474
+  definite, no new row (gone: TraceMeshOwner::At, TraceMat::SetInverseOf; analysis/phantom-findings.txt regenerated whole). Every `//`
+  line of the main repo's versions of the changed files is present.
+- Changed: include/unk_4bb3a0.h, src/unk_4bb170.cpp, analysis/history/unk_420490.md (LoadCars attempt line), analysis/phantom-findings.txt,
+  this section. src/unk_420490.cpp and include/unk_47c460.h unchanged.
+- Leads: the Particle views onto Wheel / CarBody (mapping above); TraceNodeSweep's TriTestA / TriTestB are this file's SkySampleBit /
+  SkySampleBilinear (0x4bba10 / 0x4bbb30) declared twice under other names and types (SkyTexOwner is then the chunk's MeshMaterial:
+  check its obj / flags fields against MeshMaterial before merging the declarations); LoadCars' budget-neutral lea switch.
+
+## Iteration 279 (resolved-relocation diff, re-association sweep) (2026-12-20)
+
+- **Tools.** `insdiff.py --resolve` shows every relocated operand as its target (`@<original address>`, `imp:<API>`, `lit:<value>`,
+  `?<symbol>` when unknown) on both sides; `--resolve --hidden` prints only the pairs that align equal masked but differ resolved.
+  `x87check.py --sym --resolve` names writable globals by address instead of `G` and adds float stores into an address-taken local
+  (`&slot`, e.g. `p` / `q` before `AddContact(&p, &q, ..)`) as events. Both resolve through `reloccheck.resolver(survey())`, which
+  `relocset.py` now uses too (its output is byte-identical, `--all` included). Default outputs unchanged. Docs: tools/README.md,
+  AGENTS.md (matching loop), LOOP.md (agent brief tools).
+- **Sweep (all 58 NONMATCHING).** `--hidden` found 17 functions with pairs; every one is an alignment artefact, a store-order tie, a
+  float constant at another address with the same value, a shifted jump-table label or the known g_shadowVertexCount / Base alias
+  (per-function multisets of resolved operands equal). The x87 trees (`--sym --resolve`, events whose operands are equal but whose
+  structure differs) found the real ones:
+
+  | Function | Place | Kind | Status |
+  |---|---|---|---|
+  | CarBody::Respond 0x41ef60 (unk_41b9e0.cpp) | q.y, hitImpulse.x / .y / .z: original (z + y) + x, ours (z + x) + y | re-associated member sums | fixed, 1883 -> 1884 |
+  | CarBody::ResolveContacts 0x41fc60 (unk_41b9e0.cpp) | impulse denominator dot: original (y + z) + x, ours (x + y) + z | re-associated | fixed, 1539 -> 1535 |
+  | AIDriver::UpdatePredictedTarget 0x49e3d0 (unk_49b8e0.cpp) | the three `t /= n.LengthXZY()`: original (x + z) + y, ours (z + y) + x | re-associated | fixed (LengthXZYGrouped at those sites), 1526 -> 1518 |
+  | same | steerOffset dot: original (y + z) + x, ours (x + z) + y; the y term is 0 * forward.y | zero term | tie, unchanged |
+  | AIDriver::CanOvertake 0x49f1f0 (unk_49b8e0.cpp) | Len (speed1) (z + y) + x and q1 (y + z) + x, ours (x + z) + y | re-associated | fixed, 163 -> 310, 522 -> 528 B |
+  | ShadowUpdater::Update 0x4b9d30 (unk_4b9d30.cpp) | dir normalisation: original (y + z) + x, ours (z + x) + y | re-associated | fixed, 1195 -> 1212 |
+  | ParallelShadow::RasteriseObject 0x4721b0 (unk_46fdf0.cpp) | g_origin.x / .y / .z (globals, hidden by the mask) | re-associated | listed (owner), see below |
+  | Sky::Update 0x475eb0 (unk_4758b0.cpp) | `150.0f / (r - q).Length()`: original (x + y) + z, ours (y + z) + x | re-associated (include/vec3.h) | listed (owner), see below |
+  | CarBody::Collide 0x41ca70 | squared distance terms (a - b)^2 vs (b - a)^2 | operand swap of a squared difference | tie (same value) |
+  | LobbyScreen::Draw 0x43b1d0 | scale * constant products, which one is computed inline | two-term products, schedule | tie |
+  | ParallelShadow::Prepare 0x470940 | first-pair operand order, zero-store order | commutative | tie (iteration 278) |
+
+  Listed, not edited (files of the include/ owner; old -> new text verified by a trial compile, then restored):
+  RasteriseObject needs all five lines, `-(m[14] * m[2] + m[13] * m[1] + m[12] * m[0])` -> `-((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0])`,
+  the same for g_origin.y (`m[6] * m[14] + m[5] * m[13]`) and .z (`m[10] * m[14] + m[9] * m[13]`), AND the v2 projection
+  `float x = m[4] * v2->y + m[0] * v2->x + m[8] * v2->z + m[12];` -> `float x = (m[4] * v2->y + m[0] * v2->x) + m[8] * v2->z + m[12];`
+  and `float y = m[13] - (m[5] * v2->y + m[1] * v2->x + m[9] * v2->z);` -> `float y = m[13] - ((m[5] * v2->y + m[1] * v2->x) + m[9] * v2->z);`:
+  differing x87 events 3 -> 0, 29 -> 47 differing bytes (1372 B). Sky::Update: `float Length() const { return (float)sqrt(x * x + y * y + z * z); }`
+  -> `(float)sqrt((x * x + y * y) + z * z)` in include/vec3.h fixes it (events 1 -> 0, 47 -> 56, the file's 13 MATCH stay) but every other
+  Length() user needs a full run.
+- **Finding (generic): VC6 re-associates float sums per function, not per expression.** (1) Parenthesising g_origin alone in
+  RasteriseObject made VC6 re-associate the v2 projection two statements later ((x + y) + z -> (x + z) + y; 3 -> 4 differing events), so
+  every fix is checked over the whole function, not at the edited line. (2) One inline helper is re-associated differently per call site:
+  AiVec3::LengthXZY (`x * x + z * z + y * y`) already matches the original's (re-associated) chains at the v0 / v1 / v2 sites but not at the
+  n sites; parentheses in the helper fixed n and broke v0 / v1 / v2 (1526 -> 2167), hence the second helper. (3) The operand order inside
+  the parenthesised pair is free (both orders gave identical bytes).
+- **Blind spot left:** x87check renames locals per event (L0, L1 ..), so a sum of three plain locals compares equal whatever its
+  association; read those as fsqrt / faddp chains in `insdiff --resolve` (how the LengthXZY sites were checked).
+- Compiles: ~22 single-file (incl. 5 trial compiles of owner files, restored byte-identical) + 1 full run.
+- Merge review (iteration 279, 2026-12-20): both accepted. TraceNodeSweep takes the real ModelObject (TraceNode / TraceMeshOwner /
+  TraceMeshSet / TraceMeshPart / TraceTri / TraceMat retired, bytes unchanged 756; the `parts` local is the chunk vector's raw array --
+  any inline vector member call costs ~370 bytes, recorded); LoadCars and the Particle views not done (mapping recorded: ParticleWheel /
+  ParticleCar are the Wheel, ParticleBody / EmitBody the CarBody). New tooling: insdiff --resolve [--hidden], x87check --sym --resolve,
+  one resolver in reloccheck shared with relocset. BEHAVIOUR FIXES (re-associated float sums the masked tools hid): CarBody::Respond,
+  ResolveContacts, UpdatePredictedTarget (LengthXZYGrouped: the original groups (x*x + z*z) + y*y at those three call sites only, while
+  its other LengthXZY sites match the ungrouped form), CanOvertake, ShadowUpdater::Update; RasteriseObject applied at merge from w2's
+  verified listing (five lines, 29 -> 47). Every edit is parenthesisation only (checked in the diff). Byte costs accepted for correctness.
+  LEADS: Sky::Update's sum comes from Vec3::Length (include/vec3.h; `(x*x + y*y) + z*z` fixes it, but every Length() user needs a
+  full-run check -- a header round); x87check renames locals per event, so sums of three plain locals stay invisible; TriTestA / TriTestB
+  are SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared twice; LoadCars through Sprite; Particle views.
