@@ -204,12 +204,19 @@ public:
     // 2026-12-20 (iteration 280): the body's right and forward axes, rows 0 and 2 of SceneNode::local (were ParticleBody::Right / Forward,
     // the particle spawners' view): through a member accessor the spawn cores add them in the original's operand order (the same
     // expression written at the call site flips the AddTo x add of CarParticles::SpawnCoreD / SpawnCoreE).
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Right() { return *(Vec3*)&local.m[0]; }
+#endif
+    Vec3& Right() { return local.Row(0); }
     // fakematch (2026-12-20, iteration 280): Up() is declared for the reactor settlement of the view retirement (with RenderDevice's
     // SetPaused / SetupFrustum / DrawImage, include/rallytrophy.h): SaveGame::LoadSlot 0x44d6a0's tie needs the count; the row is real
     // (src/unk_45ad10.cpp and src/unk_41b9e0.cpp read local.m[4] as the body's up axis).
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Up() { return *(Vec3*)&local.m[4]; }
     Vec3& Forward() { return *(Vec3*)&local.m[8]; }
+#endif
+    Vec3& Up() { return local.Row(1); }
+    Vec3& Forward() { return local.Row(2); }
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60
 
 #if 0 // 2026-12-15 (iteration 217): inherited from SceneNode / ModelObject (see above)

@@ -9167,3 +9167,103 @@ Leads of iteration 279. ~135 single-file compiles (about 45 of them reactor / ti
   verified trial (MeshMaterial::texture 0x00, SkyShadeMap = VidImage, SkyTexOwner = MeshMaterial; `* 0x2c` raw offsets gone); pointer
   lines added for the retyped sampler bodies and renamed calls. LEADS: why VC6 groups Sky::Update's Length; Matrix row accessor for
   the `*(Vec3*)&m[n]` pattern; LoadCars through Sprite; ScanObstacles 193; CollideWith 5249.
+
+## Iteration 281 (Matrix rows, CollideWith) (2026-12-20)
+
+Leads of iteration 280 (Matrix row accessor) and CollideWith's this register / slot. ~130 single-file compiles (about 55 of them reactor /
+typedef probes) + 2 full runs.
+- **SceneTransform::Row** (include/scene_object.h): `Vec3& Row(int i)` and `const Vec3& Row(int i) const` (row i = 0 right, 1 up, 2 forward,
+  3 translation; the matrix is four rows of Vec3 + float, so the one cast lives in the matrix type, as translation() already did). The row
+  accessors now read through it: CarBody::Right / Up / Forward (include/unk_41b9e0.h), CarLight::Right / Up / Forward / Position
+  (unk_46e880.h), CityLight::Forward (unk_46eec0.h), ParallelShadow::LightRow (unk_46fdf0.h), Camera::Right / Up / Forward (view_object.h);
+  old lines in dated `#if 0` blocks. Call sites: CarBody::Collide's file-local Axis(m, i) retired (`local.Row(n)`, src/unk_41b9e0.cpp),
+  CollideWith's six plane rows, ViewManager::UpdatePose `-body->Forward()` (src/unk_4563e0.cpp), Car::UpdateWheelContact `body->Up()`
+  (src/unk_45ad10.cpp; CarBody::Up, declared in iteration 280 for a reactor, now has a user), Drivetrain::SelectGear `&b->Forward()`
+  (src/unk_46a8a0.cpp), ParallelShadow::Prepare's file-local WorldRow retired (`&lead->world.Row(n)`) and `DAT_00509680.Row(1) = ...`
+  (src/unk_46fdf0.cpp), CarParticles' BODY_RIGHT / BODY_FORWARD macros (src/unk_47c460.cpp). Bytes identical everywhere (NONMATCHING
+  functions byte-hashed before / after: Collide, CollideWith, UpdateWheelContact, Prepare).
+  - **Finding (generic): a nested inline accessor moves operand ties like a call-site spelling does.** With CarBody::Right() returning
+    local.Row(0), CarParticles::SpawnCoreB 0x47d500's `p->velocity += s_body->Right() * lat * 0.1f` flips the x add (4 bytes; the
+    iteration-179/280 tie). Kept exact by reading the rows there as `s_body->local.Row(2)` / `Row(0)` (tagged fakematch, dated; one Row
+    level as the macros of cores A / C). CarRain::Render 0x46e430 (src/unk_46d830.cpp): `CopyBits(&liveHood.Row(3), hoodPos)` at both sites
+    flips the same kind of x add (4 bytes); either site alone stays exact (a parity tie), so both `(Vec3*)&liveHood.m[12]` casts are LEFT
+    (a mixed spelling would be pure steering).
+  - Not converted (other types or float* locals, not in the listed files): src/unk_40a640.cpp / unk_4581f0.cpp `*(Vec3*)(m + 4)` on a
+    `float* m` local, src/unk_4ba5f0.cpp camera `float*`, src/unk_464ab0.cpp AsVec3, src/unk_4af230.cpp `rec->transform.m[n]` (a 2-D
+    record matrix), src/unk_414870.cpp (a comment only). Leads.
+- **Reactors.** Row + Row const alone: SnowFall 0x474c50 off (its loop tie; `int j = n; while (j--)` exact again, tagged as in iterations
+  177-278). The accessor bodies through Row then flipped LoadConfig 0x411600 (each of unk_41b9e0.h / view_object.h alone keeps it: the
+  inline bodies weigh too, not only prototypes; three named SceneTransform rows Right / Up / Forward did not weigh like three typedefs).
+  k-probes (typedefs in SceneTransform): LoadConfig exact at +3, +5, +6, +7 (off +1, +2, +4, +8), the other five exact at +3, +6, +7 (SnowFall
+  off at +5). Settled in LoadConfig's own Stage view (include/unk_411600.h, one TU): the grid vectors vec170 / vec17c / vec188 typed
+  (include/stage.h's grid max / extent / cell size; LoadConfig does not read them), +3, tagged fakematch. All six reactors exact.
+- **CarBody::CollideWith 0x41d7d0 (src/unk_41b9e0.cpp): 6023 / 5249 -> 6013 / 5248, raw insdiff 768 -> 736 (--norm 460 -> 454).** `Tri* A =
+  head;` then c1 before c2 -- the original's store order (A right after Init, c1 from `this` in ebx before c2 from `other` in esi): `this`
+  takes the original's slot (-0x20, f2 -0x18) and the invMass block the original's registers (this edx, other ecx). Left: `other` is not
+  held in esi across the cull loops (reloaded for c2), tris in esi, 8 bytes short. No effect / worse: om declared at the top, the cull
+  section block-scoped (6030), `contactCount++`, A first with c2 before c1 (6023, raw 768), 1..8 typedefs before it (not a count tie).
+- Result (full run on the final sources): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; every NONMATCHING function equals the
+  triage table (+ iteration 280's Sky::Update 56 / ShadowUpdater 1204) except CollideWith 6023 / 5249 -> 6013 / 5248 (x87check --sym
+  --resolve --locals: 0 regrouped, 0 swapped); reloccheck 83 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502);
+  phantoms 473 definite, no new row (analysis/phantom-findings.txt regenerated whole: four scene_object.h line numbers moved). Every `//`
+  line of the main repo's versions of the changed files is present. Full run 1 (before the CollideWith step) gave the same totals.
+- Changed: include/scene_object.h, unk_411600.h, unk_41b9e0.h, unk_46e880.h, unk_46eec0.h, unk_46fdf0.h, view_object.h; src/unk_41b9e0.cpp,
+  unk_4563e0.cpp, unk_45ad10.cpp, unk_46a8a0.cpp, unk_46fdf0.cpp, unk_474c50.cpp, unk_47c460.cpp; analysis/phantom-findings.txt; this section.
+  src/unk_49fee0.cpp / unk_49b8e0.cpp need no edit (no row casts; identical results in both full runs).
+- Leads: CarRain::Render's two translation-row casts (parity tie of the nested Row); the float* row casts listed above; CollideWith's
+  `other` in esi across the cull loops (the original's c2 needs no reload) and the 8 bytes.
+
+## Iteration 281 (ScanObstacles, UpdateLookAheadTarget) (2026-12-20)
+
+- **AIDriver::UpdateLookAheadTarget 0x49d970 (src/unk_49b8e0.cpp): 1312 -> 406 differing, raw insdiff -/+ lines 340 -> 64; code up to
+  `ret` 2597 -> 2638 B (original 2631; match.py's built size 2616 -> 2656 includes the switch table).** Still NONMATCHING.
+  - **Lever (new, generic): VC6 rotates a `while` whose header is a plain relational test (copies the test to the bottom, back edge
+    into the body); a bool-valued header (`(bool)(a < b)`, `(a < b) != 0`, `a < b ? true : false`, an inline bool helper) is not
+    rotated.** The original's loop (bottom test `fst acc; fcomp look; jne header`, the header test re-run) is a non-rotated header plus
+    the body's own bottom test: `while ((bool)(acc < look)) { ...; acc += len; if (acc >= look) break; }` reproduces it exactly
+    (without the bottom break: `fstp acc; jmp header`; the bottom break with a plain header: three tests). Consequence, as diagnosed in
+    iterations 271 / 276: with the post-loop block reached from a real loop header, constant propagation no longer knows dir.y /
+    dir2.y = 0, the y*y terms of the length sums are kept and dir2 takes the original's slot (1312 -> 1251, raw 340 -> 114; EH frame
+    hints 3 -> 1). The `(bool)` is a stand-in for the original's unknown non-plain condition: flagged for review. Use: when the
+    original's bottom loop test jumps back to the header test instead of the body, look for a non-relational header.
+  - **Lever (new, generic): a value used several times as a repeated inline call (one CSE) is held on the x87 stack as copies
+    (`fld st(0); fld st(1)` ... `fstp st(0)`) and stored once; the same value in a named local is not.** The piece length as
+    `LenZXY(dir)` at each use (t, f1, u2; a file-local inline `(float)sqrt((z*z + x*x) + y*y)`, the original's order at all four
+    length sites: dir, dir2, lateral, sideways) gives the original's two copies before t, the store / reload of t, its spill slot
+    (`fst [esp+0x78]`, our old segLen) and the u2 arm's reload + `fxch` / `fstp st(0)` (iteration 119's segLenD pattern):
+    1250 -> 422, raw 115 -> 78. A double-returning helper spills the CSE as a QWORD (frame shifts, 1876).
+  - sideways through `CopyXZ(Vec3Slot&, const Vec3Slot&)` / `SubXZ(Vec3Slot&, const Vec3&)` (Vec3Slot forms of the loop's CopyXZ):
+    the original's int copy of unk48.z, x read from the member, and the held &car->body->position pointer (`add eax,0x14`):
+    422 -> 406, raw 78 -> 64 (CopyXZ alone 65). SubXZ is used once: flagged for review with the `(bool)`.
+  - **Behaviour fix:** u2 = `((u - 1.0f) * length) * f2` parenthesised: VC6 had re-associated `(u - 1.0f) * segLen * f2` to
+    ((u - 1) * f2) * segLen since at least 6c4453f. The masked tools hid it, and x87check --locals marked it only as differing events
+    (`unreliable`), not as regrouped, because the segLen / f2 slots swapped with the association. Read differing events in float code
+    even when the regrouped list is empty. x87check --sym --resolve --locals is now 0 differing events.
+  - Left: lateral.z kept by `fst` and squared against its memory copy (ours fstp + fld: the +7 bytes), the u2 arm's fxch / fstp st(0)
+    after the f2 multiply, pathWidth * lateral.x load order, unkc8 / unkd4 copy registers, the epilogue's `pop edi` placement. All the
+    tries are in the attempt line at the function.
+- **AIDriver::ScanObstacles 0x49ffa0 (src/unk_49fee0.cpp): unchanged (1142 / 193, raw 82).** The u3 form's exit merge is late
+  cross-jumping of identical code (both exits load the cursor into edx; the original's exit B uses ecx, freed by the constant-1 CSE).
+  So the u3 blocker is the same register-choice rotation as r3 / v4 / unk568, not block order. No gain from an inline `Ahead(CarBody*)` for the
+  sums (709) or from loop-top ownSpeed / otherSpeed declarations (identical). x87check: 0 differing events.
+- **AIDriver::UpdatePredictedTarget 0x49e3d0: not compiled.** Its do-while already has the original's shape, and its x87 trees
+  differ only by the known tie. No new lever applies.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 83 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 473 definite (no write); analysis/*.txt identical to main. Every `//` line of the main
+  repo's versions of the changed files is present. Changed: src/unk_49b8e0.cpp (UpdateLookAheadTarget loop, LenZXY / CopyXZ /
+  SubXZ helpers, u2 parentheses, pointer lines naming 6c4453f, attempt lines; UpdatePredictedTarget attempt line), src/unk_49fee0.cpp
+  (ScanObstacles attempt line), this section; include/ unchanged. ~70 single-file compiles + 1 full run.
+- Leads: other NONMATCHING loops whose original bottom test re-enters the header test (bool-header lever); repeated length calls
+  in place of named length locals wherever the original shows `fld st(0)` copies of a sqrt; UpdateLookAheadTarget's lateral.z
+  `fst` + memory-operand square.
+- Merge review (iteration 281, 2026-12-20): both accepted. SceneTransform::Row(int) replaces the row-as-Vec3 casts in the row
+  accessors and call sites (bytes identical; SpawnCoreB keeps its exact bytes with a tagged `local.Row(n)` spelling; CarRain::Render's
+  two casts stay -- converting both costs 4 bytes, one alone would be steering in a NONMATCHING function; float*-local row casts in
+  five files are leads); reactors settled (SnowFall loop form, LoadConfig's grid vectors, tagged). CollideWith 5249 -> 5248 with `this`
+  in the original's slot / register (declaration order = the original's store order). UpdateLookAheadTarget 1312 -> 406: NEW LEVER --
+  VC6 rotates a `while` with a plain relational header but not a bool-valued one; the original's bottom test re-enters the header, so
+  the loop is `while ((bool)(acc < look)) { ...; if (acc >= look) break; }` -- the bottom test is in the asm (not a dead statement),
+  the `(bool)` a stand-in for the unknown original condition (comment added at merge); NEW LEVER -- a repeated inline length call is one
+  CSE with the original's fld st(0) copies; SubXZ (one use) accepted as part of the file's XZ-helper family (CopyXZ has five uses);
+  behaviour fix: u2 association ((u - 1) * length) * f2. ScanObstacles unchanged (register rotation). LEADS: the bool-header lever for
+  other loops whose bottom test re-enters the header; the shared-length lever at other length sites; lateral.z fst vs fstp + fld.

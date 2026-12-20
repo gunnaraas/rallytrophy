@@ -1873,7 +1873,8 @@ void Car::UpdateWheelContact()
         const float* point = (const float*)&local;
         float* result = (float*)&world;
         W6_XFORM_ROW();
-        Vec3 dir = *(Vec3*)&body->local.m[4];
+        // 2026-12-20 (iteration 281): the up row through CarBody::Up() (was `*(Vec3*)&body->local.m[4]`, commit 6c4453f).
+        Vec3 dir = body->Up();
         float k;
         dir.x *= (k = -t);
         dir.y *= k;

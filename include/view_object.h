@@ -61,9 +61,14 @@ public:
     Camera();                       // 0x4b77b0
     virtual ~Camera();              // 0x4b78e0 (scalar deleting destructor 0x4b78c0)
     void UpdateBasis();             // 0x4b78f0
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Right() { return *(Vec3*)&world.m[0]; }   // 0x60: camera x axis
     Vec3& Up() { return *(Vec3*)&world.m[4]; }      // 0x70: camera y axis
     Vec3& Forward() { return *(Vec3*)&world.m[8]; } // 0x80: camera z axis
+#endif
+    Vec3& Right() { return world.Row(0); }   // 0x60: camera x axis
+    Vec3& Up() { return world.Row(1); }      // 0x70: camera y axis
+    Vec3& Forward() { return world.Row(2); } // 0x80: camera z axis
     // The projection getters (Stage::RenderSky passes them to the device: fld / fstp argument copies, where a plain member read is an
     // integer move).
     float NearPlane() { return nearPlane; }

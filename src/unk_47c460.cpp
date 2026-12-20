@@ -163,8 +163,12 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 #define BODY_FORWARD (*(Vec3*)&PBODY->local.m[8])
 #define BODY_VELOCITY (PBODY->vel)
 #endif
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
 #define BODY_RIGHT (*(Vec3*)s_body->local.m)
 #define BODY_FORWARD (*(Vec3*)&s_body->local.m[8])
+#endif
+#define BODY_RIGHT (s_body->local.Row(0))
+#define BODY_FORWARD (s_body->local.Row(2))
 #define BODY_VELOCITY (s_body->vel)
 
 // VC6 loads const float objects from memory instead of folding them, which
@@ -636,9 +640,11 @@ Particle* CarParticles::SpawnCoreB(float rate)
     p->velocity.y = v.y;
     p->velocity.z = v.z;
     float lon = s_wheel->slipA;
-    p->velocity -= s_body->Forward() * lon * 0.1f;
+    // fakematch: 2026-12-20 (iteration 281): the body's forward / right rows read as s_body->local.Row(2) / Row(0) (were s_body->Forward() /
+    // Right(), commit 6c4453f): since CarBody::Right / Forward return local.Row(n) the extra inline level flips the x add of the `+=` (4 bytes).
+    p->velocity -= s_body->local.Row(2) * lon * 0.1f;
     float lat = s_wheel->slipB;
-    p->velocity += s_body->Right() * lat * 0.1f;
+    p->velocity += s_body->local.Row(0) * lat * 0.1f;
     p->velocity.y = p->velocity.y + 1.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     Vec3 jit;

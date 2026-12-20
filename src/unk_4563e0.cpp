@@ -886,7 +886,8 @@ void ViewManager::UpdatePose(float dt)
                 const float* a = &body->local.m[8];
                 G2_CROSS_OF(row0, row2, a);
             } else {
-                Vec3 neg = -*(Vec3*)&body->local.m[8];
+                // 2026-12-20 (iteration 281): the forward row through CarBody::Forward() (was `-*(Vec3*)&body->local.m[8]`, commit 6c4453f).
+                Vec3 neg = -body->Forward();
                 const float* a = &neg.x;
                 G2_CROSS_OF(row0, row2, a);
             }

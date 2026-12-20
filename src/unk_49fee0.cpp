@@ -200,6 +200,13 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // and `ownSpeed = unk568 = ...` (identical). Left: the argument registers of r3's oc sum and of v4's operator+ / operator- calls
 // (the original does not reuse the register it just pushed for the result-temp address), v4's copy registers, unk568's int-copy
 // register (eax), the dead unk0.y copy with the +8 ob base and the separate exits.
+// 2026-12-20 (iteration 281, ~6 compiles): no kept change (1142 / 193, raw 82). The u3 form (`obstacles[i].unk0.y = 0`) read again
+// (1135 B / 221 / 91 lines): the merge of the two valid = 0 exits is late cross-jumping of identical code (both exits load the cursor
+// into edx there; the original's exit B uses ecx, freed by the constant-1 CSE), after which the success block becomes the fallthrough;
+// so the u3 blocker is the same register-choice rotation as r3 / v4 / unk568, not a block-order effect. Tried: an inline
+// `ScenePoint Ahead(CarBody*)` (position + vel) for r3's two sums and v4 (1119 B / 709 / 210: by-value returns add temporaries),
+// ownSpeed / otherSpeed declared at the top of the loop body and assigned later (identical). x87check --sym --resolve --locals:
+// 0 differing events (no hidden re-association). Left as iteration 277.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;

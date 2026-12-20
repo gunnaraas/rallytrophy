@@ -795,6 +795,17 @@ __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x
 #endif
 
 extern float DAT_004e1348, DAT_004e27c0;
+// 2026-12-20 (iteration 281): UpdateLookAheadTarget's vector helpers. LenZXY is the length in this code's term order ((z*z + x*x) +
+// y*y, the original's loads and association at all four of its sites: dir, dir2, lateral, sideways; a zero y is folded at the last
+// two). Called again at every use of a piece's length (t, f1, u2), VC6 forms ONE sqrt (a CSE), stores it once (the original's
+// `fst [esp+0x78]`, which was our segLen local) and makes the original's x87 copies of it (`fld st(0); fld st(1)` before t, the
+// reload + fxch / fstp st(0) in the u2 arm); a named local (double sl / float segLen, as before) gives neither. CopyXZ / SubXZ
+// (Vec3Slot forms of the loop's CopyXZ) copy and subtract through references: the original int-copies unk48.z, reads unk48.x
+// from the member and holds &car->body->position (`add eax,0x14`), as these do.
+static inline float LenZXY(const ScenePoint& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
+static inline float LenZXY(const Vec3Slot& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
+__forceinline static void CopyXZ(Vec3Slot& d, const Vec3Slot& s) { d.x = s.x; d.z = s.z; }
+__forceinline static void SubXZ(Vec3Slot& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
 // NONMATCHING: RALLYTROPHY 0x49d970
 // Now 2612 vs 2631 bytes (2026-12-09 iteration 119 line below). Older note:
 // 2560 vs 2631 bytes; logic complete (racing-line target: spline point, look-ahead point, lateral target, steer
@@ -848,6 +859,32 @@ extern float DAT_004e1348, DAT_004e27c0;
 // Also tried: the bottom test on the value of the assignment, `if ((acc += len) >= look) break;` (in the while and in `for (;;)`
 // with a header `if (acc >= look) break;`): VC6 keeps that test AND adds its own copy of the header test jumping to the body (2628 B,
 // 1543 / 654), y*y still folded; a volatile read of acc in the while condition: identical (the copy at the bottom compares the x87 value).
+// 2026-12-20 (iteration 281, ~45 compiles): 1312 -> 406 differing, raw insdiff -/+ lines 340 -> 64; match.py's built size 2616 ->
+// 2656 counts the switch table: the code up to `ret` is 2597 -> 2638 B (original 2631). The first 560 instructions are now the
+// original's; EH: states 3 / 8 at the original's frame offsets (left: a hint on the never-referenced `unused` Vec3Slot, no bytes).
+// (1) Loop: a bool-valued header (`while ((bool)(acc < look))`) is not rotated by VC6 (a plain relational header is copied to the
+// bottom and the back edge threaded into the body, as every spelling of iteration 276 was), and the bottom's own `if (acc >= look)
+// break;` becomes the original's `fst acc; fcomp look; jne header` (1312 -> 1251, raw 340 -> 114). Without the bottom break the bool
+// header gives `fstp acc; jmp header` (1647); the bottom break with a plain header gives three tests (iteration 276). With the post-loop
+// block reached from the real header, the y*y terms of the length sums are kept and dir2 takes the original's slot (0x2c): the
+// iteration 271 / 276 diagnosis confirmed. Identical bytes: `(acc < look) != 0`, `acc < look ? true : false`, an inline `bool
+// Short(float, float)`; not it: `while (look > acc)` (rotated, 1331), `while (!(acc >= look))` + bottom break (rotated, 1312), a `bool
+// more` flag (1285 / 345), `for (; acc < look; acc += ..)` (rotated), `do { if (!(acc < look)) break; ... } while (acc < look)`
+// (rotated), the same do-while with the bottom test on `(acc += ..) < look` (1543: VC6 adds its own header copy). The `(bool)` is a
+// stand-in: the original's header was some non-plain condition (its spelling is unknown); flagged for review. (2) Behaviour fix: u2's
+// product parenthesised (VC6 had re-associated it). (3) The piece length as LenZXY(dir) at each use (t, f1, u2: one CSE, the original's
+// x87 copies and segLen slot; 1250 -> 422, raw 115 -> 78), LenZXY for dir2 / lateral / sideways too (the original's z, x, y order at
+// all four; it also restores m's operand order). (4) sideways through CopyXZ / SubXZ (Vec3Slot forms): the original's z int copy,
+// x from the member and the &position pointer (422 -> 406, raw 78 -> 64; CopyXZ alone 65). Tried, no gain: `(segLen * (u - 1.0f)) *
+// f2` / `f2 * ((u - 1.0f) * segLen)` (1250), unparenthesised `segLen * (u - 1.0f) * f2` (re-associated, 1251); `unk11c * pathWidth`
+// (canonicalised); sl as float (1288; float sl + segLen = sl: 1287), `float segLen = sqrt; double sl = segLen` (identical), `double
+// over = acc - look` (1259: one copy, the original has two), an inline Fraction(double, double) for t (identical: parameters are
+// propagated), a double-returning LenZXY with segLen kept (556 / 100: the copies right, not the u2 arm), the double LenZXY with no
+// segLen (1876: the CSE spills as a QWORD, frame shifts); sideways = unk48 struct copy (958 / 155 lines), sideways.x = unk48.x - pos.x
+// with z copied first (134 lines), `const Vec3& pos` for the subtracts (369 / 82 lines), SubXZ alone (82 lines); lateral through a
+// PerpXZ(d, s) helper (444 / 78), `lateral.y = 0` first (identical), z before x (448 / 102). Left: lateral.z kept by `fst` and squared
+// against its memory copy in the original (ours fstp + fld: the +7 bytes), the u2 arm's fxch / fstp st(0) after the f2 multiply,
+// pathWidth * lateral.x load order in the else arm, unkc8 / unkd4 copy registers, the epilogue's `pop edi` placement.
 float AIDriver::UpdateLookAheadTarget()
 {
     Vec3Slot sideways;
@@ -910,7 +947,13 @@ float AIDriver::UpdateLookAheadTarget()
     int k1 = index + 1;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
     float acc = (DAT_004e1348 - (float)unkc4) * ls0;
-    while (acc < look) {
+    // 2026-12-20 (iteration 281): the loop as the original's control flow shows it: the header test is not copied to the bottom
+    // (it is a bool-valued condition, which VC6 does not rotate; every plain `acc < look` header was rotated, 12+ spellings in the
+    // attempt lines) and the bottom has its own test that jumps back to the header (`fst acc; fcomp look; jne header`). Previous
+    // lines `while (acc < look) {` and, at the bottom, `acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);` alone: commit 6c4453f.
+    // 2026-12-20 (iteration 281 merge): the `(bool)` is a stand-in -- the original's exact condition is unknown (a bool variable,
+    // `!= 0`, `?:` or an inline bool helper give the same bytes); what the asm fixes is only that the header test is not rotated.
+    while ((bool)(acc < look)) {
         phase++;
         if (phase > 2) {
             phase = 0;
@@ -936,14 +979,15 @@ float AIDriver::UpdateLookAheadTarget()
         dir.y = 0;
         dir2.y = 0;
         acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);
+        if (acc >= look) break;
     }
     // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `unk17c = (int)seg;`: commit da8e196).
     lookAheadSegment = seg;
     AiSegment* seg2 = path->At(index + 2);
-    float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;
-    double sl = sqrt(slq);
-    float segLen = (float)sl;
-    float t = (float)((sl - (acc - look)) / sl);
+    // 2026-12-20 (iteration 281): the piece's length as LenZXY(dir) at each use (one CSE, see the helper). Previous lines (commit 6c4453f):
+    // `float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;`, `double sl = sqrt(slq);`,
+    // `float segLen = (float)sl;`, `float t = (float)((sl - (acc - look)) / sl);`.
+    float t = (LenZXY(dir) - (acc - look)) / LenZXY(dir);
     if (t == DAT_004e134c) {
         t = 0.0f;
     }
@@ -985,9 +1029,10 @@ float AIDriver::UpdateLookAheadTarget()
         w[2] = next->offsetControl1; w[3] = next->b->offset;
         break;
     }
-    float f1 = (float)(DAT_00500cfc / sl);
-    float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;
-    float len2 = (float)sqrt(l2q);
+    // 2026-12-20 (iteration 281): LenZXY. Previous lines (commit 6c4453f): `float f1 = (float)(DAT_00500cfc / sl);`,
+    // `float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;`, `float len2 = (float)sqrt(l2q);`.
+    float f1 = DAT_00500cfc / LenZXY(dir);
+    float len2 = LenZXY(dir2);
     float f2 = DAT_00500cfc / len2;
 #if 0 // 2026-12-18 (iteration 271): the PathSpline view of unk134 is retired (unk134 is a Vec3Slot, whose Spline is 0x4a7f30: x, y, z = t, t^2, t^3). Old lines:
     unk134.x = t;
@@ -1028,7 +1073,11 @@ float AIDriver::UpdateLookAheadTarget()
         unk14c.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         unk14c.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
-        float u2 = (u - 1.0f) * segLen * f2;
+        // 2026-12-20 (iteration 281): behaviour fix: VC6 re-associated the unparenthesised product to ((u - 1) * f2) * segLen (hidden
+        // by the masked tools: the slots of segLen / f2 swap with it); the original multiplies ((u - 1) * length) * f2 (x87check
+        // --sym --resolve --locals: 0 differing events); the length is LenZXY(dir) (the helper's note). Previous line
+        // `float u2 = (u - 1.0f) * segLen * f2;`: commit 6c4453f.
+        float u2 = ((u - 1.0f) * LenZXY(dir)) * f2;
         spline->x = u2;
         spline->y = u2 * u2;
         spline->z = u2 * u2 * u2;
@@ -1046,7 +1095,9 @@ float AIDriver::UpdateLookAheadTarget()
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float len1 = (float)sqrt(lateral.z * lateral.z + lateral.x * lateral.x);
 #endif
-    float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);
+    // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
+    // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
+    float len1 = LenZXY(lateral);
     float inv = 1.0f / len1;
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -1060,15 +1111,17 @@ float AIDriver::UpdateLookAheadTarget()
     }
     unk48.z = m * lateral.z + unk140.z;
     sideways.y = 0;
-    sideways.x = unk48.x;
-    sideways.z = unk48.z;
-    sideways.x -= car->body->position.x;
-    sideways.z -= car->body->position.z;
+    // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
+    // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
+    CopyXZ(sideways, unk48);
+    SubXZ(sideways, car->body->position);
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
 #endif
-    float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);
+    // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
+    // (commit 6c4453f).
+    float inv2 = 1.0f / LenZXY(sideways);
     sideways.x = inv2 * sideways.x;
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;
@@ -1137,6 +1190,9 @@ struct AiVec3 : ScenePoint {
 // parenthesised AiVec3::LengthXZYGrouped now; the v0 / v1 / v2 lengths keep LengthXZY (their chains already matched; parentheses
 // in LengthXZY itself broke them: 2167 differing). 1526 -> 1518 differing (3586 bytes). Left: steerOffset's dot adds (x + z) + y
 // where the original adds (y + z) + x, but its y term is 0 * forward.y (n.y = 0): the same value, a tie.
+// 2026-12-20 (iteration 281, no compile): checked against the iteration 281 levers of UpdateLookAheadTarget: its do-while already has
+// the original's shape (bottom test back to the body top, 0x49e571), x87check --sym --resolve --locals: 1 differing event (the
+// steerOffset tie above), its lengths go through AiVec3 helpers already; no new lever applies, still parked.
 float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;

@@ -468,7 +468,9 @@ inline float Dot(const Vec3& a, const Vec3& b)
 
 struct Quad4 { float a, b, c, d; };
 // 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
+#if 0 // 2026-12-20 (iteration 281): SceneTransform::Row (include/scene_object.h) is this accessor; Prepare reads lead->world.Row(n). Old line:
 static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
+#endif
 
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
@@ -517,6 +519,9 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // (identical / raw 108), `y + (x + z)` / `(z + x) + y` (same as the kept form), an early return after RenderToTexture (3356 B).
 // Left: the first-pair operand order in the sums, the fstp placement of the three tail sums (each one or two stores early), the
 // Multiply argument interleave and the corners init schedule (moved by the block-1 parentheses), the sprite colour fstp placement.
+// 2026-12-20 (iteration 281, 1 compile): the lead's rows as `&lead->world.Row(n)` (were `&WorldRow(lead, n)`, the retired file-local
+// helper above) and the light matrix's up row as `DAT_00509680.Row(1) = -DAT_00509560;` (was `*(Vec3*)&DAT_00509680.m[4] = ...`;
+// previous text: commit 6c4453f): bytes identical (3336 / 199).
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -528,7 +533,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowTriangleCount = 0;
         Vec3 c;
         Vec3& dir = LightRow(2);
-        Vec3* fwd = &WorldRow(lead, 2);
+        Vec3* fwd = &lead->world.Row(2);
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = fwd->z * dir.z;
         dt = fwd->y * dir.y + dt;
@@ -556,7 +561,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 #endif
         DAT_0050950c = (c.x * DAT_00509500.x + c.z * DAT_00509500.z) + c.y * DAT_00509500.y;
 
-        Vec3* up = &WorldRow(lead, 1);
+        Vec3* up = &lead->world.Row(1);
         float ut = up->z * dir.z;
         ut = up->y * dir.y + ut;
         ut = up->x * dir.x + ut;
@@ -580,7 +585,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         s1 += c.x * DAT_00509510.x;
         DAT_0050951c = s1;
 
-        Vec3* right = &WorldRow(lead, 0);
+        Vec3* right = &lead->world.Row(0);
         float dz = dir.z; float rt = dz * right->z;
         rt = right->y * dir.y + rt;
         rt = right->x * dir.x + rt;
@@ -716,7 +721,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509680.m[0] = DAT_00509570.x;
         DAT_00509680.m[1] = DAT_00509570.y;
         DAT_00509680.m[2] = DAT_00509570.z;
-        *(Vec3*)&DAT_00509680.m[4] = -DAT_00509560;
+        DAT_00509680.Row(1) = -DAT_00509560;
         __asm {
             mov ecx, offset DAT_00509680
             mov edx, offset DAT_00509680 + 0x10

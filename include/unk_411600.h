@@ -25,7 +25,16 @@ public:
     // k-probes: exact at +5, +8, +10, off at +1..+4, +6, +7, +9.
     char pad1c[0x130 - 0x1c];
     float unk130;                      // 0x130
+#if 0 // 2026-12-20 (iteration 281): three real Stage words typed (see the fakematch line below). Old line:
     char pad134[0x194 - 0x134];
+#endif
+    // fakematch: 2026-12-20 (iteration 281): the grid vectors typed (include/stage.h: vec170 grid max, vec17c extent, vec188 cell size; LoadConfig
+    // does not read them), +3 declarations: SceneTransform::Row / Row const (include/scene_object.h) and the row accessors through them flipped
+    // LoadConfig 0x411600; k-probes: exact at +3, +5, +6, +7, off at +1, +2, +4, +8.
+    char pad134[0x170 - 0x134];
+    float vec170[3];                   // 0x170: grid max
+    float vec17c[3];                   // 0x17c: grid extent
+    float vec188[3];                   // 0x188: grid cell size
     int gridCols;                      // 0x194
     int gridRows;                      // 0x198
     class StageLoader* cells19c;       // 0x19c: grid cells
