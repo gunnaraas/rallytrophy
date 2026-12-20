@@ -537,6 +537,9 @@ public:
     void PlaceAt(const class Vec3& start, struct IdentityMatrix* world); // same function, start given as a temporary Vec3
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
+    // 2026-12-20 (iteration 282): the mirror's visibility test of another car's body (Car::DrawCar calls it on the viewer car; was
+    // declared on the MirrorCar / CarRenderView views):
+    int CanSee(class CarBody* body);     // 0x464ea0
     void DrawGauges();
     void FlushMessageQueue();
     void LoadReplay(const char* name);   // load the replay file

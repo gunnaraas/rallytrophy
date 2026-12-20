@@ -431,6 +431,11 @@ void CarRain::Update(float dt)
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x46e430
+// 2026-12-20 (iteration 282, 6 compiles): the hood matrix's translation row is named once (`Vec3& hoodTranslation = liveHood.Row(3)`,
+// SceneTransform::Row) and written in both fallback arms (exact). `CopyBits(&liveHood.Row(3), ...)` or `liveHood.Row(3) = ...` at both
+// sites flips the x add of the first and third vertex's AddRev (`fld [esi]; fadd [eax]`, 4 bytes; one Row expansion per site, iteration 281).
+// The count of Row expansions decides it (not parity alone): casts + CameraAxes exact; Row at both sites off; casts + camera->Right() /
+// Up() off; hoodTranslation + camera->Right() / Up() exact (kept: no casts left in the function).
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {
@@ -439,12 +444,16 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     const SceneTransform& bodyWorld = bodyObject->world; // 2026-12-17 (iteration 258): CarMatrix is SceneTransform
     SceneTransform* body = &liveBody;
     memcpy(body, &bodyWorld, sizeof(liveBody));
+    Vec3& hoodTranslation = liveHood.Row(3);
     CarBodyObject* hood = *(CarBodyObject* volatile*)&hoodObject;
     if (hood != 0) {
         memcpy(&liveHood, &hood->world, sizeof(liveHood));
     } else {
         memcpy(&liveHood, &savedHood, sizeof(liveHood));
+#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], hoodPos);
+#endif
+        CopyBits(&hoodTranslation, hoodPos);
         liveHood.Multiply(body);
     }
     if (trunkObject != 0) {
@@ -452,14 +461,22 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     } else {
         // The original builds the trunk matrix in the hood's matrix here (copy and paste slip).
         memcpy(&liveHood, &savedTrunk, sizeof(liveHood));
+#if 0 // 2026-12-20 (iteration 282): as above. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], trunkPos);
+#endif
+        CopyBits(&hoodTranslation, trunkPos);
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
     // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
     // camera->Right() / Up() 4 bytes differ); was `camera->right` / `camera->up` of the retired Camera field view.
+#if 0 // 2026-12-20 (iteration 282): the camera's own row accessors (Camera::Right / Up through SceneTransform::Row): exact together with
+// hoodTranslation (with the two `(Vec3*)&liveHood.m[12]` casts they flip the same AddRev x adds, 4 bytes). Old lines (f3876b9):
     Vec3 right = ((CameraAxes*)camera)->right;
     Vec3 up = ((CameraAxes*)camera)->up;
+#endif
+    Vec3 right = camera->Right();
+    Vec3 up = camera->Up();
     EffectVertex* v = mesh->vertices;
     Color color;
     color.value = 0xffffffff;

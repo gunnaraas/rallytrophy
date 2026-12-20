@@ -631,7 +631,10 @@ void ModelFile::ReadMesh(File* file)
     object->position = *(ScenePoint*)&record->first;
     memcpy(&object->local, &record->transform, sizeof(object->local));
     // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
+#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&object->local.m[12];
+#endif
+    ScenePoint& translation = object->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     object->position.x = record->first.x;
     object->position.y = record->first.y;
@@ -766,7 +769,10 @@ void ModelFile::ReadLight(File* file)
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
     // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
     // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
+#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&o->local.m[12];
+#endif
+    ScenePoint& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     o->boundsA.c = *(ScenePoint*)&rec->first;
     o->position.x = rec->first.x;
@@ -798,7 +804,10 @@ void ModelFile::ReadCamera(File* file)
     view->position = *(ScenePoint*)&rec->first;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
+#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
+#endif
+    ScenePoint& translation = view->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     view->position.x = rec->first.x;
     view->position.y = rec->first.y;
@@ -817,9 +826,15 @@ void ModelFile::ReadCamera2(File* file)
     view->flag = ReadModelInt(file) != 0;
     view->name.Assign(*(std::string*)&rec->name, 0, std::string::npos);
     view->position = *(ScenePoint*)&rec->first;
+#if 0 // 2026-12-20 (iteration 282): the camera's rows through SceneTransform::Row (bytes identical; the record's rows stay casts:
+// ModelPartRecord::transform is the 2-D Matrix of include/sound.h, which has no row accessor). Old lines (f3876b9):
     *(ScenePoint*)&view->local.m[0] = *(ScenePoint*)rec->transform.m[0];
     *(ScenePoint*)&view->local.m[4] = *(ScenePoint*)rec->transform.m[2];
     *(ScenePoint*)&view->local.m[8] = (ScenePoint&)-*(Vec3*)rec->transform.m[1];
+#endif
+    view->local.Row(0) = *(ScenePoint*)rec->transform.m[0];
+    view->local.Row(1) = *(ScenePoint*)rec->transform.m[2];
+    view->local.Row(2) = -*(Vec3*)rec->transform.m[1];
     view->local.m[12] = view->local.m[13] = view->local.m[14] = 0;
     view->position = *(ScenePoint*)&rec->first;
     Attach(view, rec->value);

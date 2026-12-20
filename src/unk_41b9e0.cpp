@@ -1522,6 +1522,12 @@ static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& p
 // `... float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];`, `if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ...`.
 // 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed VC6 had re-associated q.y and the three hitImpulse
 // sums (z + y) + x to (z + x) + y; parentheses keep the original's association. 1883 -> 1884 differing (3318 bytes), differing events 8 -> 4.
+// 2026-12-20 (iteration 282, 4 compiles, nothing kept, 3318 / 1884, raw insdiff 293): the shared-length lever on the friction
+// normalise (the original: `fcom K; fst [t2]`, tl = fsqrt of the held sum, then `fld [t2]; fsqrt` again and `fld st(0); fmul v.x`).
+// `if (vel.SquaredLength() > K)` with `sqrt(vel.SquaredLength())` for inv: the compare is the original's fcom, but tl and inv then
+// share ONE sqrt (3309 B, 1966); `float t2; if ((t2 = vel.SquaredLength()) > K)`: 3319 B (size exact), 1745 differing, but raw
+// 293 -> 523 (fst / fld / fcomp, and the fn / fp frame block 4 bytes off); `if (DAT_004e1444 < t2)`: 3319 / 1747, raw 511 (fld K;
+// fcomp [t2]); inv unnamed at its three uses (`(DAT_004e1348 / (float)sqrt(t2)) * vel.x` ...): 3318 / 1886, raw 315.
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {

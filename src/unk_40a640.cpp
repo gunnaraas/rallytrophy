@@ -223,6 +223,9 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // (`bx->box.a` / `.b`, `&a->attach->box.a.x` for 0x4ad1d0; U40A850Box retired), the hit count Car::stageRef.hits. Previous lines in the
 // dated `#if 0` blocks / pointer lines in the body (commit 893319e). 2075 / 1616 -> 2075 / 1617: the byte moved with the header
 // retirements (U40A850Query, measured on the old body), not with the body; EH same structure.
+// 2026-12-20 (iteration 282, 2 compiles): box axes as matrix rows. `Vec3 ax = a->local.Row(0)` (with `float* m` kept for XformT):
+// 2076 / 1600, raw insdiff 481 -> 559 lines (re-read through a). Kept: `SceneTransform& m = a->local;`, `m.Row(0..2)`, XformT on `m.m`:
+// raw insdiff identical (2075 / 1617, 481 lines; --resolve now names the 0x40b0c0 call the same on both sides).
 void StageSign::Step(int dt)
 {
     int hits = 0;
@@ -269,20 +272,31 @@ void StageSign::Step(int dt)
         Vec3 lo = *(Vec3*)bx->lo;
         Vec3 hi = *(Vec3*)bx->hi;
 #endif
-        ColHolder* bx = a->attach;
+#if 0 // 2026-12-20 (iteration 282): the body matrix as its SceneTransform (rows through SceneTransform::Row; bytes identical). Old line (f3876b9):
         float* m = a->local.m;
+#endif
+        ColHolder* bx = a->attach;
+        SceneTransform& m = a->local;
         Vec3 lo = bx->box.a;
         Vec3 hi = bx->box.b;
         lo.x -= 0.1f; lo.y -= 0.1f; lo.z -= 0.1f;
         hi.x += 0.1f; hi.y += 0.1f; hi.z += 0.1f;
+#if 0 // 2026-12-20 (iteration 282): the box axes are the matrix rows 0 / 1 / 2 (SceneTransform::Row). Old lines (f3876b9):
         Vec3 ax = *(Vec3*)m;
         Vec3 ay = *(Vec3*)(m + 4);
         Vec3 az = *(Vec3*)(m + 8);
+#endif
+        Vec3 ax = m.Row(0);
+        Vec3 ay = m.Row(1);
+        Vec3 az = m.Row(2);
         ax.x = (hi.x - lo.x) * ax.x; ax.y = (hi.x - lo.x) * ax.y; ax.z = (hi.x - lo.x) * ax.z;
         ay.x = (hi.y - lo.y) * ay.x; ay.y = (hi.y - lo.y) * ay.y; ay.z = (hi.y - lo.y) * ay.z;
         az.x = (hi.z - lo.z) * az.x; az.y = (hi.z - lo.z) * az.y; az.z = (hi.z - lo.z) * az.z;
         Vec3 mn;
+#if 0 // 2026-12-20 (iteration 282): m is the SceneTransform. Old line (f3876b9):
         XformT(&mn.x, &lo.x, m, &a->position.x);
+#endif
+        XformT(&mn.x, &lo.x, m.m, &a->position.x);
         float tx = mn.x + ax.x;
         Vec3 mx = mn;
         if (*(unsigned*)&ax.x & 0x80000000) mn.x = tx; else mx.x = tx;

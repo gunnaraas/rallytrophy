@@ -161,7 +161,9 @@ struct CarRenderView {
 #if 0 // 2026-12-15 (iteration 237): CarBody
     int CanSee(RenderBody* body);      // 0x464ea0: the viewer car's visibility test
 #endif
+#if 0 // 2026-12-20 (iteration 282): phantom (Car::CanSee 0x464ea0, called on the viewer Car). Old line (f3876b9):
     int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
+#endif
 #if 0 // 2026-12-18 (iteration 267): phantom (Car::Draw459270 0x459270, called on the Car as (view, context)). Old line:
     void Draw459270(int a, void* view); // 0x459270
 #endif

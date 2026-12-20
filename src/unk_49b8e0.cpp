@@ -311,6 +311,19 @@ static __forceinline void AddV(ScenePoint& v, const Vec3Slot& s)
 // (3838 / 3150 / 933), `unk20 = w = ...` (identical), unk134.x/y/z through ((AiSpline*)&unk134) in the arms (identical; the
 // original stores them through the Spline `this` in ecx). Left: w kept on the FPU across the il normalise (original
 // `fst [w]; fst unk20` then the k home), x/y spill pattern in the edge blocks, la/lb fxch+fdiv, P/Q tail.
+// 2026-12-20 (iteration 282, ~8 compiles): 3167 -> 2887 differing (3826 -> 3870 bytes, orig 3877), raw insdiff -/+ lines 925 -> 919, --norm
+// 227 -> 221. Kept: (1) the iteration-281 shared-length lever: dA / dB as `A.Length()` / `B.Length()` written at each use in the two
+// conditions (one CSE each) give the original's `fsqrt; fld st(0)` copy of |A|, `fst [dB]`, `fxch st(1); fcomp st(1); fstp st(0)` and
+// the else path's `fcomp [dB]` reload: 3167 -> 2652, raw 925 -> 915 (old lines in the #if 0 block at the conditions). (2) Behaviour fix:
+// `P.y *= ip` in the P normalise. The original stores the folded 0 * ip into P.y there (`mov [P.y],0` after the 1.0 load) and so keeps
+// the P.y * Q.y term of unk30's dot (fmul [P.y]); ours dropped it (VC6 propagated the earlier P.y = 0), which differs when Q.y is inf /
+// NaN. x87check --sym --resolve --locals: the unk30 event now equal (91 -> 90 differing events, 0 regrouped). Costs 2652 -> 2887
+// differing (positional: +36 bytes, size now 7 short), raw 915 -> 919, --norm 225 -> 221. Not kept: iq = 1 / Q.Length() (Vec3's
+// x, y, z order: x87check 1 regrouped, (x + y) + z where the original adds (y + z) + x; raw 913), the parenthesised one-expression
+// sqrt((Q.y*Q.y + Q.z*Q.z) + Q.x*Q.x) and a file-local inline LenYZX(Q) (both identical to the chained qs: the original's [z, y]
+// x87 holds do not appear). Left: the [esp+0x68] stores of |A| / |B| (the original writes the compared distance to one slot on
+// both paths: an inline by-value parameter home? `LongerXZ(const Vec3&, float d)` for the two C-length compares is copy-propagated,
+// identical bytes, not kept), the lp / P.z hold, the d1 / d2 tail, Q copy slots.
 #define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
@@ -347,10 +360,16 @@ float AIDriver::UpdatePathTarget()
     float len3 = (float)sqrt(D.z * D.z + D.x * D.x);
     float total = len2 + len1 + len0;
 
+#if 0 // 2026-12-20 (iteration 282): the edge distances as repeated Length() calls (one CSE each: the original's `fld st(0)` copy of
+      // |A|, `fst` of |B| and `fxch; fcomp st(1)`; see the attempt line above the function). Old lines (and the `else if` line below):
     double dA = A.Length();
     float dB = B.Length();
     float t;
     if (dA < dB && (float)sqrt(C.z * C.z + C.x * C.x) > dA) {
+    } else if ((float)sqrt(C.z * C.z + C.x * C.x) > dB) {
+#endif
+    float t;
+    if (A.Length() < B.Length() && (float)sqrt(C.z * C.z + C.x * C.x) > A.Length()) {
         // Nearest to the first edge (node a to the first corner point).
         unkc0 = 0;
         float inv0 = DAT_00500cfc / len0;
@@ -381,7 +400,7 @@ float AIDriver::UpdatePathTarget()
             unk14c.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);
             unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);
         }
-    } else if ((float)sqrt(C.z * C.z + C.x * C.x) > dB) {
+    } else if ((float)sqrt(C.z * C.z + C.x * C.x) > B.Length()) {
         // Nearest to the middle edge.
         unkc0 = 1;
         float inv1 = DAT_00500cfc / len1;
@@ -516,6 +535,7 @@ float AIDriver::UpdatePathTarget()
     if (lp != DAT_004e134c && ((Vec3*)&unk3c)->Length() != DAT_004e134c) {
         float ip = DAT_004e1348 / lp;
         P.x *= ip;
+        P.y *= ip; // 2026-12-20 (iteration 282): 0 * ip, as n.y *= il1 above: the original stores the folded 0 here and keeps P.y * Q.y in us
         P.z *= ip;
         // original recomputes |Q| here as (y*y + z*z) + x*x
         float qs = Q.y * Q.y + Q.z * Q.z;

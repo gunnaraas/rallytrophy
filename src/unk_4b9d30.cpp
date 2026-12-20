@@ -61,6 +61,11 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // the vertex loop's g1 / g2 re-associated: the original adds (cl[8]*z + cl[4]*y) + cl[0]*x as written, VC6 had turned ours into
 // (cl[0]*x + cl[8]*z) + cl[4]*y (the cl[] terms are clip-matrix locals, so the per-event local names hid it). Explicit parentheses
 // keep the written grouping: 1212 -> 1204 differing (1704 bytes), differing x87 events 3 -> 1, regrouped sums 2 -> 0.
+// 2026-12-20 (iteration 282, 4 compiles): raw insdiff -/+ lines 366 -> 354 (1704 bytes, 1204 differing unchanged, --norm 84). Kept:
+// the dir row assigned as `axes.Row(2) = w - cam->position` (SceneTransform::Row, iteration 281; the Set3 copy before) and its length
+// as `axes.Row(2).Length()` (Vec3::Length, the shared-length lever's inline member; the same expression tree, x87check 0 regrouped, the
+// 1 differing event is the clip-row event as before); Length alone 364. Not kept: the normalise multiplies through Row(2) members (364).
+// Left: the original's [z, y] x87 holds in that length (`fld z; fld y; fld st(1)`, fstp st(2) core) and z * inv from the held z.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -103,12 +108,19 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float* up = &axes.m[4];
     float* dir = &axes.m[8];
     float* eye = &axes.m[12];
+#if 0 // 2026-12-20 (iteration 282): the view-direction row assigned from ScenePoint::operator- through SceneTransform::Row and its length
+      // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
     Set3(dir, w - cam->position);
+#endif
+    axes.Row(2) = w - cam->position;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 #endif
     // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x (d8a61fb had none; VC6 computed (z + x) + y)
+#if 0 // 2026-12-20 (iteration 282): Row(2).Length() (x87check --sym --resolve --locals: the same (y + z) + x tree, 0 regrouped). Old line:
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
+#endif
+    float s = DAT_004e1348 / axes.Row(2).Length();
     dir[0] = s * dir[0];
     dir[1] = dir[1] * s;
     dir[2] = dir[2] * s;

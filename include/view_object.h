@@ -45,6 +45,8 @@ public:
 // Camera::Right() (an inline accessor), a cast float pointer, or a nested rows struct (`camera->world` seen as Vec3 rows) move one fadd
 // operand order (4 bytes; not count-driven: k-probes unchanged). Interim view (tagged at its two uses, CarRain::Render and
 // CityLight::Render); lead: SceneNode's world matrix declared with Vec3 row members.
+// 2026-12-20 (iteration 282): CarRain::Render reads camera->Right() / Up() (exact with its translation row named once); CityLight::Render
+// (src/unk_46eec0.cpp) is the one use left.
 struct CameraAxes {
     unsigned char unk0[0x60];
     Vec3 right;                     // 0x60: world row 0

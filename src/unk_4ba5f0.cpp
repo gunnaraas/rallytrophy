@@ -200,6 +200,10 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bad30
+// 2026-12-20 (iteration 282): the `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device
+// (FrustumDevice::GetCameraMatrix, slot 0xe8 = RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled),
+// not a SceneTransform member, so SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the
+// device's matrix type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {

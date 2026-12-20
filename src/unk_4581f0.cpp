@@ -197,10 +197,16 @@ inline void Scale(Vec3& v, float s)
 // 2026-12-19 (iteration 274): the body is the Car's CarBody and its box the holder's SceneBounds (M2_Car / M2_Body / M2_Box retired; previous
 // lines `M2_Car* v = (M2_Car*)this;`, `M2_Body* body = v->body;`, `const float* matrix = body->mat[0];`, `M2_Box* box = body->box;`,
 // `Vec3 lo(*(Vec3*)box->lo);`, `Vec3 hi(*(Vec3*)box->hi);`, `const float* trans = body->pos;`: commit 893319e).
+// 2026-12-20 (iteration 282, 2 compiles): the box axes as matrix rows. `Vec3 ax(body->local.Row(0))` with the float* matrix kept for the
+// x87 block: 175 differing (raw insdiff 28 -> 118 lines). Kept: `matrix` typed as the SceneTransform (the asm loads the same pointer) and
+// `matrix->Row(0..2)`: raw insdiff identical (923 / 83).
 void Car::CollectNearbyGeometry()
 {
     CarBody* body = this->body;
+#if 0 // 2026-12-20 (iteration 282): the matrix as its SceneTransform (rows through SceneTransform::Row). Old line (f3876b9):
     const float* matrix = body->local.m;
+#endif
+    const SceneTransform* matrix = &body->local;
     ColHolder* box = body->attach;
     Vec3 lo(box->box.a);
     Vec3 hi(box->box.b);
@@ -210,9 +216,14 @@ void Car::CollectNearbyGeometry()
     hi.x += 1.0f;
     hi.y += 1.0f;
     hi.z += 1.0f;
+#if 0 // 2026-12-20 (iteration 282): rows 0 / 1 / 2 through SceneTransform::Row. Old lines (f3876b9):
     Vec3 ax(*(Vec3*)(matrix));
     Vec3 ay(*(Vec3*)(matrix + 4));
     Vec3 az(*(Vec3*)(matrix + 8));
+#endif
+    Vec3 ax(matrix->Row(0));
+    Vec3 ay(matrix->Row(1));
+    Vec3 az(matrix->Row(2));
     ax.x *= hi.x - lo.x;
     ax.y *= hi.x - lo.x;
     ax.z *= hi.x - lo.x;

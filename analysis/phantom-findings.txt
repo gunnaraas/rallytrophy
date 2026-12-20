@@ -117,8 +117,7 @@ include/unk_45dac0.h:48 [definite] declared SunMeshList::At, real MeshList::At @
 include/unk_45e480.h:346 [definite] declared CarEventQueue::CarEventQueue, real U40B4E0::U40B4E0 @0x40b4e0 (other class)
 include/unk_45e480.h:347 [definite] declared CarEventQueue::Push, real TrailQueue::Push @0x40b580 (other class)
 include/unk_45e480.h:348 [definite] declared CarEventQueue::Flush, real TrailQueue::Draw @0x40b600 (other class)
-include/unk_464ab0.h:81 [definite] declared MirrorContext::FUN_004b8310, real DrawContext::Slot1 @0x4b8310 (other class)
-include/unk_464ab0.h:86 [definite] declared MirrorFrustum::TestSphere, real ViewFrustum::TestSphere @0x4ba830 (other class)
+include/unk_464ab0.h:95 [definite] declared MirrorFrustum::TestSphere, real ViewFrustum::TestSphere @0x4ba830 (other class)
 include/unk_4654f0.h:41 [definite] declared ReplayRecorder::Start, real RecPool::Start @0x401380 (other class)
 include/unk_4654f0.h:42 [definite] declared ReplayRecorder::Stop, real RecPool::Stop @0x4013b0 (other class)
 include/unk_4654f0.h:43 [definite] declared ReplayRecorder::Save, real RecPool::Save @0x401920 (other class)
@@ -146,7 +145,6 @@ include/unk_469630.h:20 [definite] declared CarShadow::Prepare, real ParallelSha
 include/unk_469630.h:21 [definite] declared CarShadow::SetLightMatrix, real ParallelShadow::SetLightMatrix @0x472c20 (other class)
 include/unk_469630.h:22 [definite] declared CarShadow::SetCaster, real ParallelShadow::SetCaster @0x472c40 (other class)
 include/unk_469630.h:118 [definite] declared ColourPart::SetColour, real MeshSet::Interp @0x4021b0 (other class)
-include/unk_469630.h:164 [definite] declared CarRenderView::CanSee, real MirrorCar::CanSee @0x464ea0 (other class)
 include/unk_46bb90.h:134 [definite] declared CarSnapView::ApplyWheel, real Car::ApplyWheel @0x45a7a0 (other class)
 include/unk_46c2c0.h:21 [definite] declared WheelNameString::Grow, real basic_string::_Grow @0x402980 (other class)
 include/unk_46c2c0.h:145 [definite] declared WheelBody::FUN_004204f0, real CarBody::PointVel @0x4204f0 (other class)
@@ -598,4 +596,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 473 definite (text 444, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 66 folded
+phantoms: 471 definite (text 442, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 66 folded

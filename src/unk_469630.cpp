@@ -97,7 +97,10 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
     CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
+#if 0 // 2026-12-20 (iteration 282): Car::CanSee (the CarRenderView::CanSee phantom is retired). Old line (f3876b9):
         if (((CarRenderView*)viewer)->CanSee(body)) {
+#endif
+        if (viewer->CanSee(body)) {
             visible = 1;
         }
     }

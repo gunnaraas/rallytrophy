@@ -9267,3 +9267,103 @@ typedef probes) + 2 full runs.
   CSE with the original's fld st(0) copies; SubXZ (one use) accepted as part of the file's XZ-helper family (CopyXZ has five uses);
   behaviour fix: u2 association ((u - 1) * length) * f2. ScanObstacles unchanged (register rotation). LEADS: the bool-header lever for
   other loops whose bottom test re-enters the header; the shared-length lever at other length sites; lateral.z fst vs fstp + fld.
+
+## Iteration 282 (row casts, CarRain, phantoms) (2026-12-20)
+
+Leads of iteration 281 (float* row casts, CarRain::Render's translation-row casts) and phantoms. ~45 single-file compiles + 2 full runs.
+- **Row casts onto SceneTransform::Row** (bytes identical everywhere; NONMATCHING functions compared by raw and --resolve insdiff):
+  - StageSign::Step 0x40a850 (src/unk_40a640.cpp): `SceneTransform& m = a->local;`, `m.Row(0..2)`, XformT on `m.m`. Reading
+    `a->local.Row(n)` with the float* m kept for XformT re-reads through a (2076 / 1600, raw insdiff 481 -> 559): not kept.
+  - Car::CollectNearbyGeometry 0x4581f0 (src/unk_4581f0.cpp): `const SceneTransform* matrix = &body->local;` (the asm block loads the
+    same pointer), `matrix->Row(0..2)`. `body->local.Row(n)` beside the float* matrix: 83 -> 175 differing, not kept.
+  - **Finding (generic): name the matrix (a SceneTransform reference / pointer local in place of the float* local), not the member
+    path: the row reads then stay on the held register and the bytes do not move.**
+  - Car::SetupMirrorCamera / DrawMirror (src/unk_464ab0.cpp): `s_view.local.Row(2) = -b->local.Row(2)` (and world); AsVec3 retired.
+  - ModelFile::ReadMesh / ReadLight / ReadCamera (src/unk_4af230.cpp): `ScenePoint& translation = X->local.Row(3)`; ReadCamera2's
+    three camera rows through Row (the record's rows stay casts: ModelPartRecord::transform is include/sound.h's 2-D Matrix).
+  - Left: ViewFrustum::TestSphereMargin's `*(const Vec3*)(cam + 12)` (src/unk_4ba5f0.cpp): the frustum's camera is the device's float
+    matrix (FrustumDevice::GetCameraMatrix = RenderDevice::GetMatrixB 0xe8, const float*), not a SceneTransform; a dated line says so.
+- **CarRain::Render 0x46e430 (src/unk_46d830.cpp, exact) has no casts left:** `Vec3& hoodTranslation = liveHood.Row(3);` named once
+  and written by both fallback arms, plus `camera->Right()` / `Up()` for the CameraAxes view (CityLight::Render is the one CameraAxes
+  use left). The AddRev x-add tie follows the number of Row expansions: casts + CameraAxes exact (0), one Row exact (1), Row at both
+  sites off (2, 4 bytes), casts + Right / Up off (2), hoodTranslation + Right / Up exact (3). `liveHood.Row(3) = hoodPos` at both
+  sites = the CopyBits form (4 bytes).
+- **Phantoms 473 -> 471** (definite, no new row): MirrorContext::FUN_004b8310 retired (0x4b8310 is DrawContext::Slot1(void* view):
+  `s_context.Slot1(0)` in Car::DrawMirror and the environment pass of src/unk_459230.cpp); CarRenderView::CanSee / MirrorCar::CanSee
+  retired: 0x464ea0 is `int Car::CanSee(CarBody* body)` (declared in include/unk_45e480.h; Car::DrawCar calls it on the viewer Car,
+  src/unk_469630.cpp `viewer->CanSee(body)`); MirrorObject was the SceneNode (flags 0x0c, world 0x60, boundsA 0xa0), so
+  MirrorFrustum::TestSphere now takes the SceneBounds as ViewFrustum::TestSphere does. Reactors: all six identical after the Car
+  prototype (+2); include/unk_464ab0.h / unk_469630.h reach no reactor.
+  - Not done (lead): the frustum family -- SkidFrustum (Init / Test), DrawFrustum (Construct / Init / TestSphere / TestBoundsA / B /
+    TestSized), MirrorFrustum::TestSphere are all ViewFrustum (0x118 bytes); the implicit ctor / dtor 0x4653f0 / 0x465460 iterate two
+    6-plane arrays, so the real ViewFrustum has planes of a class type with an empty ctor / dtor (SkidPlane) where ours has float[24]
+    (rewrite unk_4ba5f0.cpp's plane indexing, the SYMBOL lines of 0x4653f0 / 0x465460, src/unk_4741a0.cpp, src/unk_4b7a40.cpp; Init's
+    FrustumDevice is a RenderDevice view whose 0xd0 slot carries rallytrophy.h's reactor fakematch). WindowSource::GetMeshData is
+    ModelObject::meshes.At (MeshList, WindowMeshData = MeshModel: extraCount / extra), blocked by WindowRain::Init's block copy of
+    the bounds (MeshBounds int[11] vs SceneBounds' operator=).
+- For merge: src/unk_459230.cpp (`s_context.Slot1(0)`) and src/unk_469630.cpp (`viewer->CanSee(body)`), both with dated `#if 0`
+  blocks naming f3876b9; identical per-function results with them in place.
+
+## Iteration 282 (loop-shape and shared-length levers) (2026-12-20)
+
+Survey of iteration 281's two levers over the 55 NONMATCHING functions outside the other agent's six files (scripts in the session
+scratch: back-edge classification and the instructions after each `fsqrt`, original vs build). ~40 single-file compiles + 1 full run.
+- **Loop shape (lever a): no candidate.** Every function's backward branches classify the same in both listings (H = target block
+  starts with a test that exits the loop, R = target is the body; c / j = conditional / unconditional back edge), except four, none a
+  rotation difference: Stage::LoadEffect 0x410720 (ours has 3 extra back edges: a shared tail block placed early, layout / cross-jump),
+  RaceSession::RaceLoop 0x493650 (the original's extra `jmp` back is a cross-jump of the 0xe05 tail), Stage::Stage 0x40c9b0 (the sky
+  loop: the same non-rotated header, but the original compares a signed index against the inline size() with its null test, ours
+  unsigned: the known iteration-153 lead), FUN_004a2270 0x4a2270 (the 1-byte guard target; the original's adapter loop IS rotated, so a
+  bool header would contradict the asm). The only `Hc` loop (bottom test re-entering the header) is UpdateLookAheadTarget's, done.
+- **Shared length (lever b), by the post-fsqrt instructions (`fld st(0)` copies / `fst` spills of a sqrt or its reciprocal):**
+
+| Function | Original after the sqrt | Ours | Rank / result |
+|---|---|---|---|
+| AIDriver::UpdatePathTarget 0x49c130 | dA `fld st(0)`, dB `fst`, `fxch; fcomp st(1)` | named double dA / float dB | 1: **kept**, 3167 -> 2652 |
+| ShadowUpdater::Update 0x4b9d30 | dir length with [z, y] holds, `fstp st(2)` core | one explicit sqrt | 2: Row(2) / Length, raw 366 -> 354 |
+| CarBody::Respond 0x41ef60 | `fcom K; fst t2`, tl = sqrt(held), second sqrt of [t2] | `fld st(0); fst; fcomp` | 3: 4 forms, none kept |
+| Wheel::UpdateForces 0x46c790 | lon block: x*x spilled, [z, y, z] holds, y/z recomputed | lx2 + chained sum | 4: SquaredLength x2 worse (whole-sum CSE) |
+| ViewManager::UpdatePose 0x456b10 | `fst inv; fmulp` (x held) | `fstp inv; fmul [inv]` | operand tie (iterations 133-153), not compiled |
+| BarycentricWeights 0x4b3470 | `fld st(0); fmul ab.x` (inv first) | `fld ab.x; fmul st,st(1)` | operand tie (iterations 115-268), not compiled |
+| TriCollector::Cast 0x418b90 | `fdivr; fstp inv; fmul [inv]` | `fdivr; fst; fmul st,st(1)` | vz / inv slot swap (iteration 276), not compiled |
+| AIDriver::UpdatePredictedTarget 0x49e3d0 | v2 length keeps z (`fstp st(1)`) | `fld st(0); fmulp` | the lever is already applied there (2026-12-08); left |
+| Stage::UpdateAnimal, Car::PlaceAt, WindowRain | one `fld st(0)` operand order each | memory operand first | small ties, not compiled |
+
+- **AIDriver::UpdatePathTarget 0x49c130 (src/unk_49b8e0.cpp): 3167 -> 2887 differing (3826 -> 3870 bytes, orig 3877), raw insdiff -/+
+  lines 925 -> 919, --norm 227 -> 221.** (1) Lever (b): the edge distances as `A.Length()` / `B.Length()` at each use in the two
+  conditions (they were `double dA` / `float dB` locals): the original's copy of |A| right after its fsqrt, `fst [dB]`, `fxch st(1);
+  fcomp st(1); fstp st(0)` and the else path's `fcomp [dB]`: 3167 -> 2652, raw 925 -> 915. (2) **Behaviour fix:** `P.y *= ip` in the P
+  normalise of the tail. The original stores the folded 0 * ip there (`mov [P.y],0` after the 1.0 load) and so keeps the P.y * Q.y term
+  of unk30's dot (`fmul [P.y]`); ours had dropped the term (VC6 propagated the earlier `P.y = 0`), which differs for an inf / NaN Q.y.
+  x87check --sym --resolve --locals: the unk30 event is now equal (91 -> 90 differing events, 0 regrouped). It costs differing bytes
+  positionally (2652 -> 2887: +36 bytes, size now 7 short) and raw 915 -> 919, --norm 225 -> 221; kept as a behaviour fix (the n.y *= il1
+  idiom of the same function). Not kept: 1 / Q.Length() (Vec3's (x + y) + z: 1 regrouped against the original's (y + z) + x), the
+  parenthesised one-expression Q sum and a file-local LenYZX(Q) (identical bytes to the chained qs), a by-value inline LongerXZ(C, d)
+  for the two C-length compares (identical: the [esp+0x68] store of the compared distance on both paths is still open).
+- **ShadowUpdater::Update 0x4b9d30 (src/unk_4b9d30.cpp): raw 366 -> 354 (1704 bytes, 1204 differing, --norm 84 unchanged).** The view
+  row assigned as `axes.Row(2) = w - cam->position` (SceneTransform::Row of iteration 281; was Set3(dir, ...)) and its length as
+  `axes.Row(2).Length()`: x87check 0 regrouped (the same (y + z) + x tree as iteration 279's parenthesised sum). Length alone 364.
+  The original's [z, y] holds in this length (the fstp st(2) core) are still not produced.
+- **Generic finding:** lever (b) works where the original's value is a CSE over a branch (UpdatePathTarget's |A| across the `&&`), but
+  a repeated squared length that the original RECOMPUTES in the other arm (UpdateForces' lon block, Respond's second sqrt) must not be
+  spelled as one repeated call: VC6 then CSEs the whole sum (and Respond's tl / inv share one sqrt). The original's partial CSE there
+  (x*x spilled, y / z recomputed) is the shape of the matched FUN_0049d720's repeated `dir.Length()` on a ScenePoint assigned from
+  operator-; no spelling for it found here.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 83 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 473 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's versions
+  of the changed files is present. Changed: src/unk_49b8e0.cpp (UpdatePathTarget conditions + `#if 0` block, P.y line, attempt line),
+  src/unk_4b9d30.cpp (Row(2) lines + `#if 0` blocks, attempt line), src/unk_41b9e0.cpp (Respond attempt line), src/unk_46c2c0.cpp
+  (UpdateForces attempt line), this section; include/ unchanged.
+- Leads: UpdatePathTarget's [esp+0x68] store of the compared distance on both paths (an inline helper's parameter home that is not
+  copy-propagated?), the original's partial-CSE length shape (x*x spilled, [y, z] held, recomputed in the other arm) for UpdateForces'
+  lon block, Respond's two sqrts and ShadowUpdater's dir length.
+- Merge review (iteration 282, 2026-12-20): both accepted. Row casts retired in StageSign::Step, CollectNearbyGeometry,
+  unk_464ab0, unk_4af230 (a typed SceneTransform local keeps the bytes where the member path does not); TestSphereMargin's `cam + 12`
+  stays (a device float matrix, not a SceneTransform); CarRain::Render is exact and now cast-free (hoodTranslation names Row(3) for both
+  fallback arms). Phantoms 473 -> 471: DrawContext::Slot1, Car::CanSee (0x464ea0), MirrorObject = SceneNode; the two for-merge copies
+  (unk_459230.cpp, unk_469630.cpp) applied. Loop-shape survey: the bool-header lever has no other candidate (UpdateLookAheadTarget was the
+  only loop whose bottom test re-enters the header); shared-length lever: UpdatePathTarget 3167 -> 2887 with a behaviour fix (`P.y *= ip`:
+  the original scales the zeroed y like n.y above and keeps the P.y * Q.y term, which differs for inf / NaN Q.y), ShadowUpdater raw
+  366 -> 354. Process note: w2 ran one `git -C . status` in its workspace (not a repo, no effect) despite the brief. LEADS: the
+  Frustum views (SkidFrustum / DrawFrustum / MirrorFrustum = ViewFrustum, ~9 phantom rows); WindowSource::GetMeshData =
+  ModelObject::meshes.At; CityLight::Render via camera->Right() / Up() to retire CameraAxes.
