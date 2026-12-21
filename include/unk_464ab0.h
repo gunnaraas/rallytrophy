@@ -87,6 +87,9 @@ struct MirrorContext {
 #endif
 };
 
+// 2026-12-20 (iteration 283): the frustum static at 0x508f68 is ViewFrustum (include/view_frustum.h); MirrorFrustum was its view.
+// Old lines (6fad110):
+#if 0
 // The frustum static at 0x508f68 with the sphere test 0x4ba830 (SkidFrustum declares 0x4ba9d0 only).
 struct MirrorFrustum {
 #if 0 // 2026-12-20 (iteration 282): the sphere is the node's SceneBounds (ViewFrustum::TestSphere's parameter). Old line (f3876b9):
@@ -94,6 +97,7 @@ struct MirrorFrustum {
 #endif
     int TestSphere(const SceneBounds* bounds, const float* matrix); // 0x4ba830
 };
+#endif
 
 // 2026-12-20 (iteration 282): MirrorObject is the SceneNode (flags, world, boundsA); Car::CanSee reads the CarBody. Old text (f3876b9):
 #if 0

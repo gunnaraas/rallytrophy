@@ -9367,3 +9367,112 @@ scratch: back-edge classification and the instructions after each `fsqrt`, origi
   366 -> 354. Process note: w2 ran one `git -C . status` in its workspace (not a repo, no effect) despite the brief. LEADS: the
   Frustum views (SkidFrustum / DrawFrustum / MirrorFrustum = ViewFrustum, ~9 phantom rows); WindowSource::GetMeshData =
   ModelObject::meshes.At; CityLight::Render via camera->Right() / Up() to retire CameraAxes.
+
+## Iteration 283 (Frustum views, CameraAxes) (2026-12-20)
+
+Leads of iteration 282: the frustum family (SkidFrustum / DrawFrustum / MirrorFrustum = ViewFrustum) and CityLight::Render's CameraAxes view.
+~115 single-file compiles (about 40 of them reactor / tie probes) + 2 full runs.
+- **ViewFrustum is one class (include/view_frustum.h, new; split out of include/unk_4ba440.h so the users need not include the shadow / mesh /
+  animator types).** The planes are `FrustumPlane planes[6], tplanes[6]` (ScenePoint normal + float d, empty ctor / dtor: the implicit
+  ViewFrustum ctor / dtor 0x4653f0 / 0x465460 run the EH vector iterators with the shared empty 0x490ad0 / 0x402c90; was SkidPlane in
+  include/unk_4741a0.h and `float[24]` here); `camera` is `const float*` (RenderDevice::GetMatrixB); Init takes the RenderDevice (slot 0xd0
+  SetupFrustum, 0xe8 GetMatrixB; the FrustumDevice view is retired, unk_4ba5f0.cpp includes rallytrophy.h). Retired views: SkidFrustum,
+  SkidPlane, SkidSphere (include/unk_4741a0.h), DrawFrustum and `extern DrawFrustum DAT_0057bc88` (include/unk_4b7a40.h), MirrorFrustum
+  (include/unk_464ab0.h), FrustumDevice (include/unk_4ba440.h); every old block in a dated `#if 0`.
+  - src/unk_4ba5f0.cpp: Init on the typed planes (`planes[i].normal * planes[i].d`, `T->normal.x` ..., `planes[1].d`, `planes[2].normal.z`);
+    the loops' raw offsets retired (`(const char*)this + 0xe8` -> `&idx[6]`, `this + 100` -> `&tplanes[0].normal.y`) and `&tplanes[8] + 1`
+    -> `&tplanes[2].normal.y`; all 7 functions exact. **Not kept:** a FrustumPlane* walk in TestSphere's plane loop (`p->normal.z` ...):
+    VC6 re-associates the three-term sum to (z + y) + x (the original's (z + x) + y with the pointer on .y): 6 bytes and a rounding
+    difference, so the float* p on `.y` stays (it is the original's pointer).
+  - SkidMarks::Render 0x474a80 (src/unk_4741a0.cpp, includes view_frustum.h): `ViewFrustum frustum; SceneBounds sphere;` with
+    `frustum.TestBounds(&sphere)` (SceneBounds is SkidSphere's 0x30-byte layout: c 0x18, d 0x24, flags 0x2c; EH states unchanged).
+    **Finding:** the SceneBounds constructor's `flags = 0` made VC6 re-associate the depth sum to (z + y) + x (13 bytes, a rounding
+    difference; diagnosed with a file-local copy of SkidSphere whose ctor zeroes the byte: the same 13). `sphere.flags |= 1` (the exact
+    CarLight::CarLight 0x46e8e0 spelling after the same constructor) keeps the original's ((y + x) + z) and the bytes: exact. Parenthesising
+    the sum instead fixes the association but puts x first in the pair (25 bytes; both pair orders identical), not kept.
+  - The mirror (src/unk_464ab0.cpp): `static ViewFrustum s_frustum`, `s_frustum.Init(DAT_0056b0ac)`, `s_frustum.TestSphere(&body->boundsA,
+    body->world.m)` (casts retired); the SYMBOL lines of 0x4653f0 / 0x465460 are ??0ViewFrustum / ??1ViewFrustum (old lines in `#if 0`).
+  - DrawContext (src/unk_4b7a40.cpp): the frustum at 0x57bc88 is a file-scope `static ViewFrustum s_cullFrustum` defined after
+    ~DrawContext: the compiler generates 0x4b7c40 (init entry, _$E22), 0x4b7c50 (ctor call, _$E19), 0x4b7c60 (atexit, _$E21), 0x4b7c70
+    (dtor thunk, _$E20) as the original's layout shows (the hand-written InitDrawFrustum / RegisterDrawFrustumExit / Thunk_004b7c70 stand-ins
+    are in `#if 0`; 0x4b7c50 / 0x4b7c60 keep their markers with SYMBOL lines, both exact). CullViews takes the RenderDevice (its callers pass
+    DAT_0056b0ac; the device only reaches ViewFrustum::Init); TestBoundsA / TestSized -> TestBounds / TestSphereMargin, `&node->world` ->
+    `node->world.m`. 13/13 exact.
+- **CameraAxes retired (include/view_object.h):** CityLight::Render 0x46f360 reads `camera->Right()` / `Up()` as CarRain::Render does:
+  1200 differing unchanged, raw insdiff identical (68 lines), x87check --sym --resolve --locals 0 differing events -- no byte cost.
+- **Reactors.** Frustum steps (A-D): FUN_004a2440 (winmain) flipped after the unk_4741a0.h / view_frustum.h step, exact again after the
+  FrustumDevice retirement (all six exact, nothing settled). CameraAxes retirement flipped LoadConfig 0x411600 (3 bytes) and SnowFall
+  0x474c50 (4): k-probes (typedefs at CameraAxes' place) LoadConfig exact at +1, +5, +6, +8 (off +2, +3, +4, +7, +9), SnowFall off at +1..+9.
+  Settled, tagged fakematch: SnowFall's loop back to `for (int j = n; j > 0; j--)` (the iteration 177-281 tie); LoadConfig's own Stage view
+  (include/unk_411600.h) types the real grid origin `vec164` (include/stage.h StVec3 0x164; +1). All six exact.
+- Result (full run 1, every file; full run 2 --quiet on the final sources): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; every
+  NONMATCHING function equals the triage table plus iterations 280-282's known changes (Sky::Update 56, ShadowUpdater 1204, CollideWith
+  6013 / 5248, UpdatePathTarget 2887, UpdateLookAheadTarget 406); CityLight::Render 1200 unchanged. reloccheck 83 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite (504 / 502, the known two); phantoms 471 -> 462 definite, no new row (the nine frustum rows gone;
+  analysis/phantom-findings.txt regenerated whole). Every `//` line of the main repo's versions of the changed files is present.
+  src/unk_49b8e0.cpp needs no edit (no frustum / CameraAxes use; identical results).
+- Changed: include/view_frustum.h (new), unk_4ba440.h, unk_4741a0.h, unk_464ab0.h, unk_4b7a40.h, view_object.h, unk_411600.h, rallytrophy.h
+  (a dated comment line at SetupFrustum); src/unk_4ba5f0.cpp, unk_4741a0.cpp, unk_464ab0.cpp, unk_4b7a40.cpp, unk_4654c0.cpp (comment),
+  unk_46eec0.cpp, unk_474c50.cpp; analysis/phantom-findings.txt; this section.
+- Not done (budget): more phantom rows. Leads: DrawNameString::Grow / SkStr::Tidy / Copy (std::string internals through views),
+  DrawVec::Size / Erase, DrawFill::Fill (vector views), the DrawContext caller views' FUN_004b7c80 (= DrawContext::CullViews, now taking the
+  RenderDevice) and DrawDevice (a RenderDevice view used by DrawContext / DrawQueue / SceneNode::Draw); TestSphere's plane loop keeps the
+  original's float* on the plane's .y (a typed FrustumPlane walk re-associates the sum).
+
+## Iteration 283 (UpdateLookAheadTarget, UpdatePathTarget) (2026-12-20)
+
+Leads of iterations 281-282 in src/unk_49b8e0.cpp (only that file edited). ~75 single-file compiles + 1 full run.
+- **AIDriver::UpdateLookAheadTarget 0x49d970: 2656 / 406 -> 2648 / 84 differing (match.py's size is now the original's; code to `ret`
+  2631 B as the original), raw insdiff -/+ lines 64 -> 52; x87check --sym --resolve --locals 0 differing events.**
+  - **Lever (new, generic): a store is kept on the x87 stack (`fst m; fmul m`) only when the statement right after it reads it; an
+    unrelated store in between (here the int zero stores `lateral.y = 0; unk48.y = 0`) makes VC6 emit `fstp m; fld m`.** Writing the
+    zeros before `lateral.x / z` gives the original's `fst lateral.z; fmul [lateral.z]` (the +7 bytes of iteration 281) and removes the
+    u2-arm shift. The converse holds in UpdatePredictedTarget: `n.y = 0` placed after the swap makes the scaled n.z stored and reloaded
+    for the dot as in the original. Use: where the original has `fst` + reuse and ours `fstp` + `fld` (or the reverse), move the
+    neighbouring int / zero stores, which the scheduler places freely.
+  - Left: the u2 arm pops the length copy after `* f2` (original before), the else arm loads lateral.x before pathWidth (the same hunk
+    is in UpdatePredictedTarget), the unkc8 / unkd4 address chains are a register rotation (UpdatePredictedTarget's identical SetV lines
+    match), the epilogue's `fld` placement. 1-8 typedefs before the function: identical (no symbol-count tie). The full tries are in the
+    attempt line at the function.
+- **AIDriver::UpdatePathTarget 0x49c130: 3870 / 2887 -> 3882 / 2786 differing (orig 3877), raw insdiff -/+ lines 919 -> 568, --norm
+  221 -> 174; x87check 0 regrouped.** sizegap first: the missing computation was the original's `mov [diff.y],0`.
+  - **Lever (new, generic): a POD result initialised from an out-of-line operator (`PV diff = (const PV&)a - (const PV&)b;`) is built in
+    the variable itself, so later stores into it stay; assigned through SubV (a temp + copy) VC6 drops the copy and the stores.** (+8 B.)
+  - **Lever (new, generic): the [z, y] x87 holds with `fstp st(2)` after the fsqrt (`fld z; fld y; fld st(0); fmul st,st(1); fld st(2);
+    fmul st,st(3); faddp; fld x; fmul x`) are Vec3::Length() on a local Vec3 copy: VC6 re-associates x*x + y*y + z*z to (y*y + z*z) +
+    x*x there.** idiom.py -e found it in the exact FUN_0049d060 (`vel.Length()`). Q as a copy of unk3c (`Vec3 Q = *(Vec3*)&unk3c`, the
+    original's int copy) and iq = 1 / Q.Length(): raw 920 -> 575 (iteration 282's 1 / Q.Length() regrouped because Q was built by the
+    float constructor). ShadowUpdater::Update's dir length has the same holds (lead).
+  - n declared before flat (n is the original's EH state 5 at esp+0x18, flat state 6; bytes identical); `n -= flat` at both edges (flat.y
+    is 0: y - 0 folds, exact for every y) gives the original's stored x / held y / held z edge blocks; `float w = unk20 = ...` gives
+    float stores (`fst unk20; fstp w`) where `unk20 = w;` was an int copy (2842 -> 2786).
+  - **Lead (rule-blocked, not kept): P is the original's n.** P's slot is n's (esp+0x18, EH state 5); with `n = unk3c - *POS; n.y = 0;`
+    and n for P in the tail the build gets the original's P.y = 0 store before the if, no y copy, and P.z stored / reloaded (raw 568 ->
+    451, 3850 B / 2908; with `lp = n.Length()` 444, but lp's z hold still differs). It reuses one variable for a second meaning (n already
+    serves the two edge offsets and the sideways unit vector by earlier merges), so it is for the reviewer.
+  - Left: scalar slots (len / car / il / w homes), the zero held in st(0) from C.y, w held across the il normalise with the scale's own
+    home [esp+0x10] (shared with il1 / il2: an inline scale with a by-value parameter? ScaleK(n, w) is copy-propagated, identical).
+- **AIDriver::UpdatePredictedTarget 0x49e3d0: 3586 / 1518 -> 3590 / 1519 differing (orig 3592), raw 520 -> 503.** **Behaviour fix:**
+  steerOffset's dot parenthesised `(n.y * forward.y + n.z * forward.z) + n.x * forward.x`: VC6 had re-associated it to (z + x) + y
+  (x87check --sym --resolve --locals: 1 regrouped -> 0 differing events; iteration 279 had called it a tie since the y term is 0 *
+  forward.y). Plus `n.y = 0` after the swap (lever above). Left: n's squares (`fld st(1); fmul st,st(2)` ... `fstp st(1)`: z kept; ours
+  consumes z, although side's identical-looking LengthXZ matches), the else arm's pathWidth operand order.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 83 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 471 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's version
+  of src/unk_49b8e0.cpp is present. Other functions of the file keep their results (CanOvertake 528 / 310). Changed:
+  src/unk_49b8e0.cpp (the lines above with dated pointer lines naming 6fad110, attempt lines at the three functions), this section.
+- Leads: the zero-store placement lever at other `fst` / `fstp + fld` hunks; Vec3::Length() on a local copy wherever the original shows
+  the [z, y] holds (ShadowUpdater::Update's dir length); the P = n reuse decision for UpdatePathTarget; the inline-scale parameter home
+  [esp+0x10] of UpdatePathTarget's edge blocks.
+- Merge review (iteration 283, 2026-12-21): both accepted. ViewFrustum is real (include/view_frustum.h; FrustumDevice /
+  SkidFrustum / SkidPlane / SkidSphere / DrawFrustum / MirrorFrustum retired; typed planes, raw `this + 0xe8` offsets gone; DrawContext's
+  s_cullFrustum a real file-scope static whose _$E init functions match); SkidMarks' `sphere.flags |= 1` verified against the exact
+  CarLight constructor (src/unk_46e880.cpp); CameraAxes retired at no cost; reactors settled (tagged). Phantoms 471 -> 462.
+  UpdateLookAheadTarget 406 -> 84 at the original size (NEW LEVER: VC6 keeps a just-stored float with `fst` only when the next
+  statement reads it -- an int zero store in between gives fstp + fld; the y = 0 stores placed where the original does them);
+  UpdatePathTarget 2887 -> 2786 (a missing `diff.y = 0` store restored by the exact FUN_0049d060's PV spelling; Length() on a local
+  copy reproduces the [z, y] hold); BEHAVIOUR FIX: UpdatePredictedTarget's steerOffset dot is (y + z) + x like the original (iteration
+  279 had called it a tie; x87check --locals shows the regrouping). The four new `(const PV&)` / `(Vec3*)` casts follow the file's
+  existing vector punning (PV / ScenePoint / Vec3Slot are layout-identical) -- LEAD: unify the AI vector types onto Vec3 to retire the
+  punning; rule-blocked lead: P in the original's n slot (would reuse a variable for a second meaning, not taken). Process: w2 ran
+  ehcheck --nonmatching without a file once and restored eh-nonmatching.txt (checksum verified).

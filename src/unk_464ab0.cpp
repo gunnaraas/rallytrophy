@@ -17,7 +17,12 @@ static Vec2 s_mirrorSize(320.0f, 80.0f);
 static DrawContext s_context;       // 0x509250
 // 2026-12-15 (iteration 236): was `static MirrorView s_view;           // 0x509080` (MirrorView is the Camera)
 static Camera s_view;               // 0x509080
+// 2026-12-20 (iteration 283): the frustum is ViewFrustum (include/view_frustum.h; SkidFrustum / MirrorFrustum were views of it).
+// Old line (6fad110):
+#if 0
 static SkidFrustum s_frustum;       // 0x508f68
+#endif
+static ViewFrustum s_frustum;       // 0x508f68
 
 // 2026-12-15 (iteration 218): the mirror reads the CarBody (MirrorBody was a view): its eye is SceneNode::boundsA.c (0xb8) with the front z / blended
 // height from boundsA.b (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at 0x60 / 0x70 / 0x80.
@@ -144,7 +149,8 @@ void Car::SetupMirrorCamera(ViewManager* view)
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
     device->vf48(s_view.world.m, 1);
     SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
-    ((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);
+    // 2026-12-20 (iteration 283): ViewFrustum::Init (previous line `((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);`: commit 6fad110).
+    s_frustum.Init(DAT_0056b0ac);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = DAT_0056b0ac;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(view->world.m, 1);`: commit f85f30c).
@@ -173,7 +179,9 @@ int Car::CanSee(CarBody* body)
 {
     int visible = 0;
     if (DAT_00501308 && DAT_0050146c && !(body->flags & 3)) {
-        if (((MirrorFrustum*)&s_frustum)->TestSphere(&body->boundsA, body->world.m)) {
+        // 2026-12-20 (iteration 283): ViewFrustum::TestSphere (previous line
+        // `if (((MirrorFrustum*)&s_frustum)->TestSphere(&body->boundsA, body->world.m)) {`: commit 6fad110).
+        if (s_frustum.TestSphere(&body->boundsA, body->world.m)) {
             visible = 1;
         }
     }
@@ -413,11 +421,19 @@ typedef void Generated_4653e0();
 
 // The implicit SkidFrustum constructor and destructor (two vector iterators over the 6-plane arrays); the
 // second SkidFrustum static of the 0x4b7xxx file uses the same bodies.
+// 2026-12-20 (iteration 283): they are ViewFrustum's (include/view_frustum.h): the FrustumPlane arrays, the 0x4b7xxx static is the
+// DrawContext file's ViewFrustum. The old SYMBOL lines (6fad110) are kept in the `#if 0` blocks.
 
 // FUNCTION: RALLYTROPHY 0x4653f0
+#if 0
 // SYMBOL: ??0SkidFrustum@@QAE@XZ
+#endif
+// SYMBOL: ??0ViewFrustum@@QAE@XZ
 typedef void Generated_4653f0();
 
 // FUNCTION: RALLYTROPHY 0x465460
+#if 0
 // SYMBOL: ??1SkidFrustum@@QAE@XZ
+#endif
+// SYMBOL: ??1ViewFrustum@@QAE@XZ
 typedef void Generated_465460();

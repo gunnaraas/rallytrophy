@@ -159,6 +159,7 @@ public:
     virtual void vf52();
 #endif
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
+    // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void vf53();
     virtual void vf54();
     virtual void vf55();

@@ -47,12 +47,15 @@ public:
 // CityLight::Render); lead: SceneNode's world matrix declared with Vec3 row members.
 // 2026-12-20 (iteration 282): CarRain::Render reads camera->Right() / Up() (exact with its translation row named once); CityLight::Render
 // (src/unk_46eec0.cpp) is the one use left.
+// 2026-12-20 (iteration 283): CityLight::Render reads camera->Right() / Up() too (bytes unchanged); the view is retired. Old lines (6fad110):
+#if 0
 struct CameraAxes {
     unsigned char unk0[0x60];
     Vec3 right;                     // 0x60: world row 0
     float rightW;
     Vec3 up;                        // 0x70: world row 1
 };
+#endif
 
 // The camera: a scene node whose world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
 // position (the translation row). The camera step (ViewManager::FUN_00456b10) keeps the previous frame's pose at

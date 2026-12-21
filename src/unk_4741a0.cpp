@@ -6,6 +6,7 @@
 #include "unk_47c460.h"
 #include "unk_4741a0.h"
 #include "unk_479170.h"
+#include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
 
 extern int DAT_00501428; // render quality, 2 = high
 extern float DAT_004e1b9c;
@@ -382,19 +383,36 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     if (count < n)
         n = count;
     const float* view = device->GetViewMatrix();
+    // 2026-12-20 (iteration 283): ViewFrustum and its SceneBounds argument (were the SkidFrustum / SkidSphere views). Old lines (6fad110):
+#if 0
     SkidFrustum frustum;
     SkidSphere sphere;
     sphere.flag = 1;
     sphere.radius = 0.75f;
     frustum.Init(device);
+#endif
+    ViewFrustum frustum;
+    SceneBounds sphere;
+    // The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,
+    // src/unk_46e880.cpp, `boundsA.flags |= 1` after the SceneBounds constructor): `= 1` re-associates
+    // the depth sum below to (z + y) + x (13 bytes).
+    sphere.flags |= 1;
+    sphere.d = 0.75f;
+    frustum.Init(device);
     SkidSeg* s = seg;
     for (int i = 0; i < n; i++, s++) {
         EffectVertex* quad = s->v;
         const Vec3& q = quad->position;
+#if 0 // 2026-12-20 (iteration 283): see above. Old lines (6fad110):
         sphere.center[0] = q.x;
         sphere.center[1] = q.y;
         sphere.center[2] = q.z;
         if (frustum.Test(&sphere)) {
+#endif
+        sphere.c.x = q.x;
+        sphere.c.y = q.y;
+        sphere.c.z = q.z;
+        if (frustum.TestBounds(&sphere)) {
             float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;
             depth += view[14];
             device->DrawQuad(quad, texture, depth);

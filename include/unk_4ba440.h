@@ -28,6 +28,9 @@ public:
     ShadowCaster();                    // original: FUN_004ba5a0
 };
 
+// 2026-12-20 (iteration 283): ViewFrustum::Init takes the RenderDevice (include/rallytrophy.h: SetupFrustum 0xd0, GetMatrixB 0xe8);
+// FrustumDevice was its view. Old lines (6fad110):
+#if 0
 // Render device vtable slots used by the frustum (0xd0 and 0xe8).
 class FrustumDevice {
 public:
@@ -91,7 +94,12 @@ public:
     virtual void W04();
     virtual float* GetCameraMatrix();                  // slot 0xe8
 };
+#endif
 
+// 2026-12-20 (iteration 283): the class is in include/view_frustum.h (FrustumPlane planes, RenderDevice parameter); SkidFrustum
+// (include/unk_4741a0.h), DrawFrustum (include/unk_4b7a40.h) and MirrorFrustum (include/unk_464ab0.h) were per-file views of it.
+// Old lines (6fad110):
+#if 0
 class ViewFrustum {
 public:
     void Init(FrustumDevice* device);                            // original: FUN_004ba620
@@ -107,6 +115,8 @@ public:
     float farD;                        // 0xcc
     int idx[18];                       // 0xd0
 };
+#endif
+#include "view_frustum.h"
 
 // DynamicMesh: include/dynamic_mesh.h (2026-12-14, iteration 175).
 
