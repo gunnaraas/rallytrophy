@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "unk_4b7a40.h"
+#include "view_frustum.h"           // 2026-12-20 (iteration 283): the culling frustum
 
 DrawQueue DAT_0057bda0;
 
@@ -14,7 +15,9 @@ public:
     virtual void Draw(DrawDevice* device, int flag, DrawQueue* queue);
 };
 
+#if 0 // 2026-12-20 (iteration 283): the destructor thunk is compiler-generated (s_cullFrustum below). Old line (6fad110):
 extern "C" void __cdecl Thunk_004b7c70();
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4b7a10
 // SYMBOL: _$E14
@@ -60,28 +63,42 @@ DrawContext::~DrawContext()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x4b7c50
+// 2026-12-20 (iteration 283): the frustum at 0x57bc88 is a file-scope ViewFrustum: 0x4b7c40 (init-table entry), 0x4b7c50 (constructor
+// call), 0x4b7c60 (atexit registration) and 0x4b7c70 (destructor thunk) are its compiler-generated pieces, as for the queue above. The
+// hand-written stand-ins called the DrawFrustum view's Construct (the implicit constructor 0x4653f0). Old lines (6fad110):
+#if 0
 void __stdcall InitDrawFrustum()
 {
     DAT_0057bc88.Construct();
 }
 
-// FUNCTION: RALLYTROPHY 0x4b7c60
 void __stdcall RegisterDrawFrustumExit()
 {
     atexit((void(__cdecl*)())Thunk_004b7c70);
 }
+#endif
+static ViewFrustum s_cullFrustum;   // 0x57bc88
+
+// FUNCTION: RALLYTROPHY 0x4b7c50
+// SYMBOL: _$E19
+typedef void Generated_4b7c50();
+
+// FUNCTION: RALLYTROPHY 0x4b7c60
+// SYMBOL: _$E21
+typedef void Generated_4b7c60();
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
 // The three lists are reset through the inline DrawArray::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/unk_4b7a40.md
-void DrawContext::CullViews(DrawDevice* device, int)
+// 2026-12-20 (iteration 283): RenderDevice (previous line `void DrawContext::CullViews(DrawDevice* device, int)`: commit 6fad110).
+void DrawContext::CullViews(RenderDevice* device, int)
 {
     solids.Clear();
     normals.Clear();
     specials.Clear();
-    DAT_0057bc88.Init(device);
+    // 2026-12-20 (iteration 283): ViewFrustum (previous line `DAT_0057bc88.Init(device);`: commit 6fad110).
+    s_cullFrustum.Init(device);
     DAT_00502470++;
     for (int i = 0; i < roots.m_count; i++) {
         SceneNode* node = roots.m_data[i];
@@ -94,8 +111,10 @@ void DrawContext::CullViews(DrawDevice* device, int)
             switch (node->type) {
             case 1:
                 if (node->flags & 4) {
-                    if (node->firstChild == 0 || DAT_0057bc88.TestBoundsB(&node->boundsB)) {
-                        if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {
+                    // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (node->firstChild == 0 || DAT_0057bc88.TestBoundsB(&node->boundsB)) {`: commit 6fad110).
+                    if (node->firstChild == 0 || s_cullFrustum.TestBoundsB(&node->boundsB)) {
+                        // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
+                        if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             solids.Add(node);
                             node->stamp = DAT_00502470;
                         }
@@ -104,13 +123,15 @@ void DrawContext::CullViews(DrawDevice* device, int)
                     }
                 } else if (node->flags & 2) {
                     skip = 1;
-                } else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {
+                // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
+                } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                     normals.Add(node);
                     node->stamp = DAT_00502470;
                 }
                 break;
             case 2:
-                if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {
+                // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
+                if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->boundsA, node->world.m, 25.0f)) {
                     specials.Add(node);
                     node->stamp = DAT_00502470;
                 }
@@ -121,11 +142,13 @@ void DrawContext::CullViews(DrawDevice* device, int)
             default:
                 if ((node->flags & 3) == 0) {
                     if (node->flags & 4) {
-                        if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {
+                        // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
+                        if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             normals.Add(node);
                             node->stamp = DAT_00502470;
                         }
-                    } else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {
+                    // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
+                    } else if (s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                         normals.Add(node);
                         node->stamp = DAT_00502470;
                     }

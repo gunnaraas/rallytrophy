@@ -169,6 +169,16 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // in eax and one load ahead: the original's shape is a compiler-generated struct copy, but no typed source for it found).
 // 2026-12-18 (iteration 266, 2 compiles, nothing kept): centre copy as `centers[i] = *(ColLocal*)tr->center;` (a struct copy from the
 // record's own centre): 2401 B / 811 (the cast also moves the frame); budget went to the shadow-context typing. Left (18) as above.
+// 2026-12-21 (iteration 286, ~12 compiles, nothing kept: 18): the centre copy as the exact sibling 0x41a890 writes it, Vec3::operator=
+// (`*(Vec3*)&centers[i] = *(const Vec3*)tris[i].c`, probe with the casts): the copy takes the original's shape (x and y loaded ahead
+// of the first store), but with ecx / edx swapped, and `this` reaches the normalise join in ecx (radius branch `mov ecx,[ebp-0x10];
+// xor eax,eax`, the normalise branch's `mov eax,ecx` gone): 2383 B / 600. The same ecx / edx swap as MeshSet::Load 0x401cf0's Vec3
+// copy (iteration 286): the original's centre copy is that assignment, what is left is a register preference, not the copy form.
+// Also measured: a ColLocal struct copy `centers[i] = *(const ColLocal*)tris[i].c` (2387 / 586: VC6's block copy copies the source
+// pointer, `mov eax,esi`, and loads nothing ahead), `ColLocal* cs = centers; cs[i].x = ...` (41: centers loaded into eax first as
+// in the original, but indexed stores), `ColLocal& cs = centers[i]` (598), the centre copy before PlaneD (599), the copy first in
+// the loop body (737), PlaneD over a `const ColVert&` overload (`PlaneD(verts[a], n)`, no VP cast: 624, lea still [verts + a*16]),
+// PlaneD's line removed (probe: the copy stays unhoisted, 843).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;

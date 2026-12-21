@@ -396,7 +396,10 @@ public:
     BYTE ready;                        // 0x32d: Create succeeded
     BYTE unk32e[2];
 
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& LightRow(int i) { return *(Vec3*)&lightMatrix.m[i * 4]; } // rows right/up/forward (row 2 = light direction)
+#endif
+    Vec3& LightRow(int i) { return lightMatrix.Row(i); } // rows right/up/forward (row 2 = light direction)
 };
 
 void FillTriangle(ProjVertex** tri);      // 0x472710 (cdecl, 16-bit pixels)

@@ -73,10 +73,16 @@ public:
     void SetSize(float s);             // 0x46ea00
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46ea20 (slot 5, SceneNode::Render)
 
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Right() { return *(Vec3*)&world.m[0]; }      // the lamp's world axes (rows of its matrix)
     Vec3& Up() { return *(Vec3*)&world.m[4]; }
     const Vec3& Forward() const { return *(const Vec3*)&world.m[8]; }    // the lamp's axis
     Vec3& Position() { return *(Vec3*)&world.m[12]; }
+#endif
+    Vec3& Right() { return world.Row(0); }      // the lamp's world axes (rows of its matrix)
+    Vec3& Up() { return world.Row(1); }
+    const Vec3& Forward() const { return world.Row(2); }    // the lamp's axis
+    Vec3& Position() { return world.Row(3); }
 
     void* texture;                     // 0x124: glow texture of the light kind
     float exponent;                    // 0x128: falloff exponent of the facing term

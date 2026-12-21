@@ -87,7 +87,9 @@ public:
 TmpString FlarePath(const char* prefix, const FlareString& name); // 0x408fd0: operator+(const char*, string)
 #endif
 
-TmpString MissingText2(const FlareString& prefix, const char* name); // 0x409130
+// 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
+// TmpString MissingText2(const FlareString& prefix, const char* name);
+TmpString MissingText2(const struct StPath& prefix, const char* name); // 0x409130
 
 #if 0 // 2026-12-15 (iteration 234): SceneSetup is the Stage (Stage::InitEnvironment, include/stage.h)
 class SceneSetup {

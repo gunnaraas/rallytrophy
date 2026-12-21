@@ -4,13 +4,19 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_46c2c0.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
 #include "unk_479170.h"
 #include <math.h>
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn cores.
+#if 0 // 2026-12-20 (iteration 280): the Wheel (position 0x14, slipA / slipB 0x288 / 0x28c, tireRadius 0x264; EmitEffects passes the Car's wheel)
+      // and the CarBody (position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0). Old lines:
 static ParticleCar* s_car;   // 0x563f40
 static ParticleBody* s_body; // 0x563f3c
+#endif
+static Wheel* s_wheel;   // 0x563f40
+static CarBody* s_body; // 0x563f3c
 
 struct SinCos { float cos, sin; };
 extern SinCos DAT_00561ec0[1024]; // cos at +0, sin at +4
@@ -122,12 +128,18 @@ void CarEmitterB::Update(float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x479490
-// Emits particles of the given kind (0..4); returns the emission ratio of the core.
+#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old lines:
 float CarEmitterB::Spawn(int type, float scale, float age, Car* car, CarBody* body)
 {
     s_car = (ParticleCar*)car;
     s_body = (ParticleBody*)body;
+#endif
+// FUNCTION: RALLYTROPHY 0x479490
+// Emits particles of the given kind (0..4); returns the emission ratio of the core.
+float CarEmitterB::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
+{
+    s_wheel = wheel;
+    s_body = body;
     switch (type) {
     case 0:
         return SpawnCore1(scale, age);
@@ -285,6 +297,7 @@ static const float C1_SLIP2_LO = 4.0f, C1_SLIP2_HI = 35.0f;   // 0x4e219c, 0x4e2
 // Spawn core 1: emits one particle with a probability from the slips and the body speed.
 // slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/unk_479170.md
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float CarEmitterB::SpawnCore1(float scale, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
@@ -293,7 +306,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     int n1 = 0;
     int n2 = 0;
     int n3 = 0;
-    float sv = (float)fabs(s_car->slipLong);
+    float sv = (float)fabs(s_wheel->slipA);
     if (sv < C1_SLIP_HI) {
         if (sv > C1_SLIP_LO) {
             n1 = FloatToInt((sv - C1_SLIP_LO) * kSlip * 256.0f);
@@ -309,7 +322,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     } else {
         n2 = 256;
     }
-    sv = (float)fabs(s_car->slipLat);
+    sv = (float)fabs(s_wheel->slipB);
     if (sv < C1_SLIP2_HI) {
         if (sv > C1_SLIP2_LO) {
             n3 = FloatToInt((sv - C1_SLIP2_LO) * kSlip2 * 256.0f);
@@ -347,24 +360,24 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
-    Vec3 local = s_car->position;
+    Vec3 local = s_wheel->position;
     float jx = (rand() & 0xff) * 0.00039062500582f;
-    if (s_car->position.x > 0.0f) {
+    if (s_wheel->position.x > 0.0f) {
         jx = -jx;
     }
     local.x += jx;
-    const float* trans = (const float*)&s_body->pos;
-    const float* matrix = s_body->m;
+    const float* trans = (const float*)&s_body->position;
+    const float* matrix = s_body->local.m;
     const float* point = (const float*)&local;
     float* result = (float*)&p->position;
     TRANSFORM_POINT();
     Vec3 v = s_body->vel * 0.85f;
-    v += s_body->PointVelocity(p->position) * 0.85f;
+    v += s_body->PointVel(p->position) * 0.85f;
     Vec3* vel = &p->velocity;
     vel->x = v.x;
     vel->y = v.y;
     vel->z = v.z;
-    float sl = s_car->slipLong;
+    float sl = s_wheel->slipA;
     *vel -= s_body->Forward() * sl * 0.15f;
     float yv = p->velocity.y * 0.5f;
     p->velocity.y = yv;
@@ -411,6 +424,7 @@ static const float C3_mixB = 0.00253906241f, C3_mixA = 0.00134765625f; // 0x4e22
 // Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
 // Plain float j1, double j2, and the velocity.y store written twice so j1/j2 are evaluated at their definitions.
 // History: analysis/history/unk_479170.md
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float CarEmitterB::SpawnCore2(float a, float b)
 {
     static float inv0 = 1.0f / (C2_hi0 - C2_lo0);
@@ -418,7 +432,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     static float inv2 = 1.0f / (C2_hi2 - C2_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_car->slipLong);
+    v = (float)fabs(s_wheel->slipA);
     if (v < C2_hi0) {
         if (v > C2_lo0) {
             n0 = FloatToInt((v - C2_lo0) * inv0 * 256.0f);
@@ -434,7 +448,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_car->slipLat);
+    v = (float)fabs(s_wheel->slipB);
     if (v < C2_hi2) {
         if (v > C2_lo2) {
             n2 = FloatToInt((v - C2_lo2) * inv2 * 256.0f);
@@ -471,24 +485,24 @@ float CarEmitterB::SpawnCore2(float a, float b)
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
-    Vec3 local = s_car->position;
+    Vec3 local = s_wheel->position;
     float off = (float)(rand() & 0xff) * C_off;
-    if (s_car->position.x > 0.0f) {
+    if (s_wheel->position.x > 0.0f) {
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->pos;
-    const float* matrix = s_body->m;
+    const Vec3* trans = &s_body->position;
+    const float* matrix = s_body->local.m;
     const Vec3* point = &local;
     Vec3* result = &p->position;
     TRANSFORM_POINT();
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVelocity(p->position) * 0.85f;
+    vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_car->slipLong;
+    float slip = s_wheel->slipA;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     float yv = p->velocity.y + 0.1f;
     p->velocity.y = yv;
@@ -515,6 +529,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47a4c0
 // Spawn core 3: like core 2 with longer slow particles (size 0.5, no y jitter).
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float CarEmitterB::SpawnCore3(float a, float b)
 {
     static float inv0 = 1.0f / (C3_hi0 - C3_lo0);
@@ -522,7 +537,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     static float inv2 = 1.0f / (C3_hi2 - C3_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_car->slipLong);
+    v = (float)fabs(s_wheel->slipA);
     if (v < C3_hi0) {
         if (v > C3_lo0) {
             n0 = FloatToInt((v - C3_lo0) * inv0 * 256.0f);
@@ -538,7 +553,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_car->slipLat);
+    v = (float)fabs(s_wheel->slipB);
     if (v < C3_hi2) {
         if (v > C3_lo2) {
             n2 = FloatToInt((v - C3_lo2) * inv2 * 256.0f);
@@ -575,24 +590,24 @@ float CarEmitterB::SpawnCore3(float a, float b)
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;
-    Vec3 local = s_car->position;
+    Vec3 local = s_wheel->position;
     float off = (float)(rand() & 0xff) * C_off;
-    if (s_car->position.x > 0.0f) {
+    if (s_wheel->position.x > 0.0f) {
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->pos;
-    const float* matrix = s_body->m;
+    const Vec3* trans = &s_body->position;
+    const float* matrix = s_body->local.m;
     const Vec3* point = &local;
     Vec3* result = &p->position;
     TRANSFORM_POINT();
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVelocity(p->position) * 0.85f;
+    vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_car->slipLong;
+    float slip = s_wheel->slipA;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     p->velocity.y = p->velocity.y * 0.1f;
     p->velocity.x = (float)((rand() & 0x3fff) - 0x1fff) * C3_jit + p->velocity.x;
@@ -612,7 +627,9 @@ float CarEmitterB::SpawnCore3(float a, float b)
 }
 
 // Cores 4 and 5 were drafted against the ParticleWheel view of the car state.
+#if 0 // 2026-12-20 (iteration 280): s_wheel is the Wheel itself. Old line:
 #define WCAR ((ParticleWheel*)s_car)
+#endif
 
 static const float F4_lo0 = 1.0f, F4_hi0 = 5.0f, F4_lo1 = 5.0f, F4_hi1 = 30.0f, F4_lo2 = 2.0f, F4_hi2 = 8.0f;
 
@@ -620,13 +637,14 @@ static const float F4_lo0 = 1.0f, F4_hi0 = 5.0f, F4_lo1 = 5.0f, F4_hi1 = 30.0f, 
 // The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
 // FUNCTION: RALLYTROPHY 0x47aa00
 // Spawn core 4: decides from wheel slip and body speed whether to emit; fills a particle.
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float CarEmitterB::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
     static float inv1 = 1.0f / (F4_hi1 - F4_lo1);
     static float inv2 = 1.0f / (F4_hi2 - F4_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(WCAR->slipA);
+    float v = (float)fabs(s_wheel->slipA);
     if (v < F4_hi0) {
         if (v > F4_lo0) {
             c0 = FloatToInt((v - F4_lo0) * inv0 * 256.0f);
@@ -642,7 +660,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(WCAR->slipB);
+    v = (float)fabs(s_wheel->slipB);
     if (v < F4_hi2) {
         if (v > F4_lo2) {
             c2 = FloatToInt((v - F4_lo2) * inv2 * 256.0f);
@@ -678,25 +696,25 @@ float CarEmitterB::SpawnCore4(float a, float b)
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 1.0f;
-    Vec3 local = WCAR->pos;
-    local.y -= WCAR->Radius();
+    Vec3 local = s_wheel->position;
+    local.y -= s_wheel->TireRadius();
     float side = (float)(rand() & 0xff) * 0.00039062501f;
-    if (WCAR->pos.x > 0) {
+    if (s_wheel->position.x > 0) {
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->pos;
-    const float* matrix = s_body->m;
+    const Vec3* trans = &s_body->position;
+    const float* matrix = s_body->local.m;
     const Vec3* point = &local;
     Vec3* result = &p->position;
     TRANSFORM_POINT();
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVelocity(p->position) * 0.85f;
+    vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * WCAR->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
     p->velocity.y *= 0.05f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
@@ -719,13 +737,14 @@ static const float F5_lo0 = 1.0f, F5_hi0 = 4.0f, F5_lo1 = 2.0f, F5_hi1 = 30.0f, 
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47af50
 // Spawn core 5: decides from wheel slip and body speed whether to emit; fills a particle.
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float CarEmitterB::SpawnCore5(float a, float b)
 {
     static float inv0 = 1.0f / (F5_hi0 - F5_lo0);
     static float inv1 = 1.0f / (F5_hi1 - F5_lo1);
     static float inv2 = 1.0f / (F5_hi2 - F5_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(WCAR->slipA);
+    float v = (float)fabs(s_wheel->slipA);
     if (v < F5_hi0) {
         if (v > F5_lo0) {
             c0 = FloatToInt((v - F5_lo0) * inv0 * 256.0f);
@@ -741,7 +760,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(WCAR->slipB);
+    v = (float)fabs(s_wheel->slipB);
     if (v < F5_hi2) {
         if (v > F5_lo2) {
             c2 = FloatToInt((v - F5_lo2) * inv2 * 256.0f);
@@ -777,24 +796,24 @@ float CarEmitterB::SpawnCore5(float a, float b)
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;
-    Vec3 local = WCAR->pos;
+    Vec3 local = s_wheel->position;
     float side = (float)(rand() & 0xff) * 0.00039062501f;
-    if (WCAR->pos.x > 0) {
+    if (s_wheel->position.x > 0) {
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->pos;
-    const float* matrix = s_body->m;
+    const Vec3* trans = &s_body->position;
+    const float* matrix = s_body->local.m;
     const Vec3* point = &local;
     Vec3* result = &p->position;
     TRANSFORM_POINT();
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVelocity(p->position) * 0.85f;
+    vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * WCAR->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
     p->velocity.y *= 0.1f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;

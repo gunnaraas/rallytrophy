@@ -124,7 +124,10 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     ctx->unk188 = ms->unk1c4;
     ctx->unk18c = ms->unk1c8;
     ctx->unk190 = ms->unk1cc;
+#if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
+#endif
+    s_context.Slot1(0);
     int oldTarget = ((EnvDevice*)DAT_0056b0ac)->GetRenderState(0xb);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
     DAT_0056b0ac->SetRenderState(0xb, 1);

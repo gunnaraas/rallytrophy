@@ -30,6 +30,9 @@ class PlayerSample;
 class AiPath;
 class Vec3;
 struct RotMatrix;                      // 4x4 rotation about an axis (ctor 0x4b5760)
+// 2026-12-21 (iteration 284): Vec3Slot stays a class of its own beside Vec3 (include/vec3.h): the same x / y / z layout and empty
+// ctor / dtor, but it carries Spline (0x4a7f30, the AI driver's spline parameter block unk134) and no operators or user copy
+// constructor. The AI driver's other vectors (AIDriver, Obstacle, AiSegment::control) are Vec3 now.
 class Vec3Slot {
 public:
     Vec3Slot() {}
@@ -51,9 +54,12 @@ struct Obstacle {
     int leftDone;                      // 0x1c: left-hand pass already steered around (0x4a0420); cleared by FUN_0049ffa0
     int rightDone;                     // 0x20: right-hand pass already steered around
     int side;                          // 0x24: 1 = in path, 2 = left, 3 = right of the lateral axis
-    Vec3Slot unk28, unk34, unk40, unk4c; // 0x28, 0x34, 0x40, 0x4c
+    // 2026-12-21 (iteration 284): the obstacle's vectors are Vec3 (as unk0; the empty ctor / dtor give the same code and EH data), the corner
+    // casts retired. Previous line (commit f1e7bcc): `Vec3Slot unk28, unk34, unk40, unk4c; // 0x28, 0x34, 0x40, 0x4c` / `BYTE unk58[0x5c -
+    // 0x58];` / `Vec3Slot corners[8];               // 0x5c`.
+    Vec3 unk28, unk34, unk40, unk4c;   // 0x28, 0x34, 0x40, 0x4c
     BYTE unk58[0x5c - 0x58];
-    Vec3Slot corners[8];               // 0x5c
+    Vec3 corners[8];                   // 0x5c
 };
 // The computer-driver of a Player (formerly PlayerSound), 0x574 bytes, owned by Player::ai (0x1a80).
 // Members of Vec3 type carry an empty ctor/dtor; their offsets come from the EH unwind tables.
@@ -108,7 +114,10 @@ public:
     float unk30;                       // 0x30
     float steerOffset;                 // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
-    Vec3Slot unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78
+    // 2026-12-21 (iteration 284): the path vectors are Vec3 (the AI code reads them through Vec3's operators; Vec3Slot is kept for
+    // unk134, the spline parameter block whose Spline is 0x4a7f30). Previous line (commit f1e7bcc):
+    // `Vec3Slot unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78`.
+    Vec3 unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78
     float unk78;                       // 0x78
     float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
     float pathWidth;                   // 0x80: interpolated path width
@@ -125,9 +134,11 @@ public:
     int unkbc, unkc0;                  // 0xbc
     int unkc4;                         // 0xc4
     // 2026-12-15 (iteration 231): unkd4 is a Vec3 (lateral axis); was `Vec3Slot unkc8, unkd4;`
-    Vec3Slot unkc8;                    // 0xc8
+    // 2026-12-21 (iteration 284): unkc8 and forward are Vec3 as unkd4. Previous lines (commit f1e7bcc): `Vec3Slot unkc8;`,
+    // `Vec3Slot forward;` (same comments).
+    Vec3 unkc8;                        // 0xc8
     Vec3 unkd4;                        // 0xd4
-    Vec3Slot forward;                  // 0xe0: normalised heading of the car (y = 0)
+    Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
     int unkec;                         // 0xec
     int unkf0;                         // 0xf0
     int unkf4;                         // 0xf4
@@ -143,7 +154,11 @@ public:
     float unk11c;                      // 0x11c
     float unk120;                      // 0x120
     float unk124, unk128, unk12c, unk130; // 0x124: steering wander
-    Vec3Slot unk134, unk140, unk14c;   // 0x134, 0x140, 0x14c
+    // 2026-12-21 (iteration 284): unk140 / unk14c (the target and look-ahead points) are Vec3; unk134 stays the Vec3Slot spline
+    // parameter block (x, y, z = t, t^2, t^3; Vec3Slot::Spline 0x4a7f30). Previous line (commit f1e7bcc):
+    // `Vec3Slot unk134, unk140, unk14c;   // 0x134, 0x140, 0x14c`.
+    Vec3Slot unk134;                   // 0x134
+    Vec3 unk140, unk14c;               // 0x140, 0x14c
     int stuckState;                    // 0x158: stuck state 1..4 (FUN_0049f560)
     float stuckTime;                   // 0x15c: time in the stuck state (ms)
     float stuckCooldown;               // 0x160: stuck cooldown (ms)
@@ -1985,11 +2000,16 @@ public:
 
 // AI racing line (0x49f910-0x49fedf, nodes 0x4a14e0, segments 0x4a1530), loaded
 // from "<stage>.ai". Owned by Stage+0x1368. Non-polymorphic.
+// 2026-12-21 (iteration 284): the node's position (0x00, read from the file as 12 bytes) is a Vec3 member: the AI code uses it as a
+// Vec3 (the segment start of FUN_004b3dd0, an operand of Vec3::operator- 0x414330), where the casts `(Vec3*)seg->a` /
+// `*(ScenePoint*)seg->a` stood. (A Vec3 base gives the same code but moves the LoadConfig 0x411600 symbol-count tie; the member
+// keeps all six reactors.) Previous lines (commit f1e7bcc): `class AiNode {                         // 0x30 bytes`,
+// `float x, y, z;                     // 0x00: position` (after the destructor).
 class AiNode {                         // 0x30 bytes
 public:
     AiNode();                          // 0x4a14e0
     ~AiNode();                         // empty; folded with 0x48e660 (called, never inlined)
-    float x, y, z;                     // 0x00: position
+    Vec3 position;                     // 0x00
     BYTE unkc[0x1c - 0xc];
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
@@ -2010,7 +2030,9 @@ public:
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];
-    Vec3Slot control[2];               // 0x28, 0x34
+    // 2026-12-21 (iteration 284): the two corner points of the segment are Vec3 (the AI code subtracts them with Vec3::operator- 0x414330).
+    // Previous line (commit f1e7bcc): `Vec3Slot control[2];               // 0x28, 0x34`.
+    Vec3 control[2];                   // 0x28, 0x34
     float offsetControl0;              // 0x40
     float offsetControl1;              // 0x44
     Vec2 unk48[2];                     // 0x48

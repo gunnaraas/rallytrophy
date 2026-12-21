@@ -134,6 +134,9 @@ public:
     int frame;                                          // 0x24 (after the vptr: this+0x24)
 };
 
+// 2026-12-20 (iteration 283): the frustum at 0x57bc88 is a ViewFrustum (include/view_frustum.h), defined in src/unk_4b7a40.cpp with
+// its compiler-generated initialiser; DrawFrustum was its view (Construct = the implicit constructor 0x4653f0). Old lines (6fad110):
+#if 0
 // The view-frustum helper (global 0x57bc88) and the transparent-pass queue (global 0x57bda0).
 class DrawFrustum {
 public:
@@ -144,6 +147,8 @@ public:
     int TestBoundsB(SceneBounds* bounds);               // 0x4bab80
     int TestSized(SceneBounds* bounds, SceneTransform* world, float size); // 0x4bad30
 };
+#endif
+// The transparent-pass queue (global 0x57bda0).
 // 2026-12-14 (iteration 175): the one definition (was DrawQueueX in unk_4bc680.h, defined as the 0x57bda0 global in
 // view_static_init.cpp; here only Flush/Begin were visible). The vectors a/b/c are the opaque, transparent and overlay lists.
 class DrawQueue {
@@ -180,7 +185,9 @@ public:
 extern DrawVec DAT_00581db4;
 extern DrawFill DAT_00581dc4;
 extern DrawFill DAT_00581dd4;
+#if 0 // 2026-12-20 (iteration 283): file-scope in src/unk_4b7a40.cpp (s_cullFrustum). Old line (6fad110):
 extern DrawFrustum DAT_0057bc88;
+#endif
 extern DrawQueue DAT_0057bda0;
 class DrawContext;
 extern DrawContext* DAT_00581de4;
@@ -213,7 +220,10 @@ public:
     DrawContext();                                      // 0x4b7a40
     virtual ~DrawContext();                             // 0x4b7bd0 (scalar deleting), body 0x4b7bf0
     virtual void Slot1(void* view);                     // 0x4b8310
+#if 0 // 2026-12-20 (iteration 283): the device is the RenderDevice (the callers pass DAT_0056b0ac; it only reaches ViewFrustum::Init). Old line (6fad110):
     void CullViews(DrawDevice* device, int unused);     // 0x4b7c80 (ret 8; the callers pass a second pointer it never reads)
+#endif
+    void CullViews(class RenderDevice* device, int unused); // 0x4b7c80 (ret 8; the callers pass a second pointer it never reads)
     void DrawViews(DrawDevice* device, void* view);                 // 0x4b8160
     void BeginQueue(DrawDevice* device, int unused);    // 0x4b82f0
     void StampVisible();                                // 0x4b8340

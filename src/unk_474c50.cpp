@@ -51,6 +51,13 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     int j = n;
     while (j--) {
 #endif
+#if 0 // 2026-12-20 (iteration 281): the while form below (SceneTransform::Row / Row const declared, include/scene_object.h; see the dated lines above SnowFall::SnowFall)
+    for (int j = n; j > 0; j--) {
+#endif
+#if 0 // 2026-12-20 (iteration 283): the for form below (CameraAxes retired from include/view_object.h; see the dated lines above SnowFall::SnowFall)
+    int j = n;
+    while (j--) {
+#endif
     for (int j = n; j > 0; j--) {
         *pColor = -1;
         pColor += 11;
@@ -136,6 +143,10 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // SetBlend 0x4a9280); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 // fakematch: 2026-12-20 (iteration 278): RaceDeviceSlots left include/unk_481390.h (its users call the RenderDevice) and four RenderDevice slots
 // gained their parameters; `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-20 (iteration 281): SceneTransform::Row / Row const are declared for every matrix user (include/scene_object.h, the
+// `*(Vec3*)&m[n]` row casts retired); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-20 (iteration 283): the CameraAxes view left include/view_object.h (CityLight::Render reads camera->Right() / Up());
+// `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {

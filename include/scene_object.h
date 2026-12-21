@@ -69,6 +69,10 @@ struct SceneTransform {
         m[12] = m[13] = m[14] = 0;
     }
     const ScenePoint& translation() const { return *(const ScenePoint*)&m[12]; } // row 3
+    // 2026-12-20 (iteration 281): row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the 4x4 matrix is four rows of
+    // Vec3 + float; the users' `*(Vec3*)&m[i * 4]` casts read the rows through these.
+    Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
+    const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
     float m[16];
 };
 

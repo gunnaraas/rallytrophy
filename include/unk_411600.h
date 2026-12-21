@@ -25,7 +25,23 @@ public:
     // k-probes: exact at +5, +8, +10, off at +1..+4, +6, +7, +9.
     char pad1c[0x130 - 0x1c];
     float unk130;                      // 0x130
+#if 0 // 2026-12-20 (iteration 281): three real Stage words typed (see the fakematch line below). Old line:
     char pad134[0x194 - 0x134];
+#endif
+    // fakematch: 2026-12-20 (iteration 281): the grid vectors typed (include/stage.h: vec170 grid max, vec17c extent, vec188 cell size; LoadConfig
+    // does not read them), +3 declarations: SceneTransform::Row / Row const (include/scene_object.h) and the row accessors through them flipped
+    // LoadConfig 0x411600; k-probes: exact at +3, +5, +6, +7, off at +1, +2, +4, +8.
+#if 0 // 2026-12-20 (iteration 283): one more real Stage word typed (see the fakematch line below). Old line (6fad110):
+    char pad134[0x170 - 0x134];
+#endif
+    // fakematch: 2026-12-20 (iteration 283): the grid origin typed (include/stage.h: vec164 0x164, the StVec3 before the grid max; LoadConfig
+    // does not read it), +1 declaration: the CameraAxes view left include/view_object.h and flipped LoadConfig 0x411600; k-probes then:
+    // exact at +1, +5, +6, +8, off at +2, +3, +4, +7, +9.
+    char pad134[0x164 - 0x134];
+    float vec164[3];                   // 0x164
+    float vec170[3];                   // 0x170: grid max
+    float vec17c[3];                   // 0x17c: grid extent
+    float vec188[3];                   // 0x188: grid cell size
     int gridCols;                      // 0x194
     int gridRows;                      // 0x198
     class StageLoader* cells19c;       // 0x19c: grid cells

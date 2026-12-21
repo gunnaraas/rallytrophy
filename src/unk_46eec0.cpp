@@ -303,6 +303,9 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // Forward() / Position() (world row 2 / translation), and the quad normal is one Vec3 store, `quad[i].normal = Forward();` (was three
 // float copies): the init loop pointer is on &normal.z as in the original; raw insdiff 102 -> 68 -/+ lines (70 counting the header
 // lines), 1200 differing unchanged (1759 / 1767 B: the 8-byte gap is still the two keep-and-pop sites, every later byte shifted).
+// 2026-12-20 (iteration 283, 1 compile): R / U read through camera->Right() / Up() (Camera's row accessors, SceneTransform::Row) instead of
+// the CameraAxes view, which is retired (include/view_object.h): 1200 differing, raw insdiff identical (68 -/+ lines), x87check --sym
+// --resolve --locals 0 differing events; no byte cost (the iteration-236 note's 1209 was measured before the frame and Row changes).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -371,8 +374,13 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
     // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
     // camera->Right() / Up() 1209 instead of 1208 differing bytes); was `camera->right` / `camera->up` of the retired Camera field view.
+#if 0 // 2026-12-20 (iteration 283): the camera's own row accessors (Camera::Right / Up, SceneTransform::Row); CameraAxes is retired.
+      // Old lines (6fad110):
     Vec3 R = ((CameraAxes*)camera)->right;
     Vec3 U = ((CameraAxes*)camera)->up;
+#endif
+    Vec3 R = camera->Right();
+    Vec3 U = camera->Up();
     float s = size;
     R.x = s * R.x;
     R.y *= s;

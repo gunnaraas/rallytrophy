@@ -203,6 +203,14 @@ static __forceinline void Normalize(Vec3& v)
     v.z = inv * v.z;
 }
 
+// 2026-12-20 (iteration 280): the length of Sky::Update's `r - q`. The original sums (x*x + y*y) + z*z there (resolved
+// x87 trees); Vec3::Length's unparenthesised sum is re-associated by VC6 in this function to x*x + (y*y + z*z), while
+// its other users keep the written order (parentheses in Vec3::Length change the schedule of 14 exact users in 9 files).
+static inline float GroupedLength(const Vec3& v)
+{
+    return (float)sqrt((v.x * v.x + v.y * v.y) + v.z * v.z);
+}
+
 // NONMATCHING: RALLYTROPHY 0x475eb0
 // 1437 vs 1441 bytes, 57 insns differ (was 105); call sequence, FPU algorithm and all 18 EH states match.
 // Levers 2026-11-17: k reuses prev's slot (one variable), pow exponent copied to a local `e`.
@@ -248,6 +256,22 @@ static __forceinline void Normalize(Vec3& v)
 // 2026-12-15 (iteration 226, ~22 compiles incl. Cast's TU): operator forms are not the lever: calls.py gives the original's call sequence exactly (0x419f00 +, 0x414330 - x2, 0x420430 k*v, all out of line, none inline). The 66-byte build comes back byte-for-byte when Vec3's user-written operator= is removed from include/vec3.h (header probe, restored): the only class-level difference from the old separate Vec3. The `r = q + sc * d` copy itself is identical either way (dword movs into r); what moves is the Length sum order and the point/d, tx/ty slot ties. void-returning operator= (probe): 786. Needs a header decision (NOTES iteration 226), no source spelling in this file found.
 // 2026-12-17 (iteration 256, math-level sweep): (float)fabs for fabsf(n.z) kept (1443 -> 1441 B = original, 786 -> 79), cosf 79 -> 62, sinf 62 -> 57; sqrtf at the len site 802 (worse); powf: no change.
 // 2026-12-17 (iteration 257, ~100 compiles): 57 -> 33 differing, raw insdiff 62 -> 14 lines (1441 = original). Kept: file-local Normalize(Vec3&) (n.y operand order, 57 -> 55); the y half-extent reuses v (`v = y * s`, like prev for the x scale: y dt / v-s-extent world / cs h / color camera slots as in the original, 55 -> 41); point -> sun, vw/vh -> wide/high (name-keyed equal-weight frame ties, 41 -> 37 -> 33; renames tried in NOTES iteration 257). No gain / worse: `s = y * s` / `s *= y` 54 (color/s swap camera/world), y0+y split 199, extent inlined twice 426, hit/px-py/ar/sc/len inlined 529-1026, point as a temporary 1099, const Vec3& d (breaks _$E28), Color(~0) ctor 60, color.a test, (float)vh, vw/vh declaration order or placement, unused typedefs in the function (1-3) or at file scope (1/5/17/32), quad declared after last 582, direct-init r/d, Vec2 A; Vec2 B;. Left: the (r - q).Length() sum order (without Vec3's user operator= in include/vec3.h: 27), the state-6 store one lea late after r = q + direction, the quad[1].y store scheduled after the next call's leas.
+// 2026-12-20 (iteration 280, 5 compiles): behaviour fix: `150.0f / (r - q).Length()` summed x*x + (y*y + z*z) (VC6 re-associated Vec3::Length's sum in this function; resolved x87 trees), the original (x*x + y*y) + z*z: now the file-local GroupedLength(r - q), x87 events 1 -> 0, 47 -> 56 differing (1441 B; the original's loads z, y, x and x*x first: the unparenthesised form's schedule at Vec3::Length's exact users, so this function's re-association has another cause, not found). Parentheses in Vec3::Length itself break 14 exact users (10 files, NOTES iteration 280); the pair's operand order and z*z first give the same bytes.
+// 2026-12-21 (iteration 284, ~16 compiles, 56 unchanged, raw 48): WHY VC6 regroups the length only here: the function's one use of
+// Vec3's user-written operator= (`r = q + sc * d`). Header probe (include/vec3.h without operator=, restored byte-identical): the plain
+// `(r - q).Length()` then gives the original's (x*x + y*y) + z*z with its z, y, x loads, x87check 0 regrouped, 41 differing; a scratch
+// probe that keeps the operator but drops its use (the result in a new local, not kept: other code) is not regrouped either. The same
+// Length on an operator- temporary keeps the written order in the exact SingleRace::Slot6 0x480ce0 (src/unk_4807d0.cpp). So
+// GroupedLength stays (behaviour) until the include/ owner decides operator= (iteration 226 lead); with it removed GroupedLength can go.
+// Not kept: `(float)sqrt((r - q).SquaredLength())` (regrouped, 767), a named len (regrouped), GroupedLength as `float s = x*x + y*y;
+// return sqrt(s + z*z)` (804) or on float copies z, y, x (761), Normalize's sum written x, y, z (Length still regrouped), 1-5 typedefs
+// before the function (no change), renames y -> aspect / ey / sy, ty -> hy / ey, cs -> co, v -> alpha, s -> size (identical: the
+// y / v-s-ty / cs slot hunks are not name-keyed ties).
+// 2026-12-21 (iteration 285, ~8 compiles, nothing kept, 56 unchanged): Vec3's user-written operator= STAYS (include/vec3.h): a count-neutral
+// full run without it breaks 41 exact functions (NOTES iteration 285), so GroupedLength stays as the behaviour fix. With the operator kept:
+// the plain `(r - q).Length()` is 47 differing but regrouped ((y*y + z*z) + x*x, the original (x*x + y*y) + z*z); a new local
+// `Vec3 end = q + sc * d` for the trace end is not regrouped but 1421 B / 874 (the original copies the + result into r's slot
+// -0x7c: an assignment); operator= declared const-returning or __forceinline: 47, still regrouped.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;
@@ -293,7 +317,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
+#if 0 // 2026-12-20 (iteration 280): behaviour fix, the original's (x*x + y*y) + z*z (GroupedLength above). Old line:
     float sc = 150.0f / (r - q).Length();
+#endif
+    float sc = 150.0f / GroupedLength(r - q);
     r = q + sc * d;
     float hit = TraceRay(world, &q, &r);
     float t = 1.0f - hit;

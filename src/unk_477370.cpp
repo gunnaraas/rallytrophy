@@ -4,13 +4,19 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_46c2c0.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
 #include "unk_477370.h"
 #include <math.h>
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn core.
+#if 0 // 2026-12-20 (iteration 280): the Wheel (position 0x14, slipA / slipB 0x288 / 0x28c; EmitEffects passes the Car's wheel) and the CarBody
+      // (position 0x14, local 0x20, vel 0x1cc). Old lines:
 static ParticleCar* s_car;   // 0x561b64
 static ParticleBody* s_body; // 0x561b60
+#endif
+static Wheel* s_wheel;   // 0x561b64
+static CarBody* s_body; // 0x561b60
 
 extern float DAT_00561ec0[]; // (cos, sin) pairs
 extern float DAT_00561b78[];
@@ -207,12 +213,18 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x477b60
-// Emits spray for kind 0 only.
+#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old lines:
 void WheelSpray::Spawn(int type, float scale, float age, Car* car, CarBody* body)
 {
     s_car = (ParticleCar*)car;
     s_body = (ParticleBody*)body;
+#endif
+// FUNCTION: RALLYTROPHY 0x477b60
+// Emits spray for kind 0 only.
+void WheelSpray::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
+{
+    s_wheel = wheel;
+    s_body = body;
     if (type == 0) {
         SpawnCore(scale, age);
     }
@@ -272,6 +284,7 @@ static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 // FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
 // History: analysis/history/unk_477370.md
+// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 void WheelSpray::SpawnCore(float scale, float age)
 {
     static float kInvLong = 1.0f / (kLongHi - kLongLo);
@@ -287,7 +300,7 @@ void WheelSpray::SpawnCore(float scale, float age)
         } else {
             a = (t - kSpeedLo) * kMax * kInvSpeed;
         }
-        t = (float)fabs(s_car->slipLat);
+        t = (float)fabs(s_wheel->slipB);
         if (t > kLatLo) {
             if (t > kLatHi) {
                 b = kMax;
@@ -295,7 +308,7 @@ void WheelSpray::SpawnCore(float scale, float age)
                 b = (t - kLatLo) * kMax * kInvLat;
             }
         }
-        t = (float)fabs(s_car->slipLong);
+        t = (float)fabs(s_wheel->slipA);
         if (t > kLongLo) {
             if (t > kLongHi) {
                 c = kMax;
@@ -317,9 +330,9 @@ void WheelSpray::SpawnCore(float scale, float age)
             Particle* p = DAT_0056ae90.head;
             DAT_0056ae90.head = p->next;
             Vec3 world;
-            const Vec3* trans = &s_body->pos;
-            const float* matrix = s_body->m;
-            const Vec3* point = &s_car->position;
+            const Vec3* trans = &s_body->position;
+            const float* matrix = s_body->local.m;
+            const Vec3* point = &s_wheel->position;
             Vec3* result = &world;
             TRANSFORM_POINT();
             Vec3 vel = s_body->vel * 0.75f;

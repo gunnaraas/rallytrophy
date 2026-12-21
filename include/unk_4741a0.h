@@ -13,6 +13,10 @@ struct SkidSeg {
     EffectVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
 };
 
+// 2026-12-20 (iteration 283): the frustum is ViewFrustum (include/unk_4ba440.h: Init 0x4ba620, TestBounds 0x4ba9d0, planes
+// FrustumPlane) and the sphere argument the SceneBounds TestBounds takes (the same 0x30 bytes: centre c at 0x18, radius d at 0x24,
+// flags at 0x2c). Old lines (6fad110):
+#if 0
 // One clip plane (normal and distance); arrays of it go through the EH vector iterators.
 struct SkidPlane {
     SkidPlane() {}
@@ -43,6 +47,7 @@ public:
     const float* view;                 // 0xc0
     BYTE unkc4[0x118 - 0xc4];
 };
+#endif
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0xcc is boundsA.flags,
 // the name at 0x114 is SceneNode::name. Old lines:

@@ -56,13 +56,16 @@ struct MirrorCar {
     class CarBody* body;               // 0x24
     BYTE unk28[0x14fc - 0x28];
     Stage* stage;                      // 0x14fc
+#if 0 // 2026-12-20 (iteration 282): Car::CanSee (include/unk_45e480.h). Old line (f3876b9):
     int CanSee(struct MirrorObject* object); // 0x464ea0 (declared as CarRenderView::CanSee elsewhere)
+#endif
 };
 
 // MirrorView (the view helper static at 0x509080, 0x1cc bytes) moved to include/unk_481390.h: ViewManager derives from it.
 
 // The draw context static at 0x509250 (DrawContext, 0x194 bytes) as the mirror fills it, plus the
 // method 0x4b8310 that DrawContext does not declare.
+// 2026-12-20 (iteration 282): DrawContext declares 0x4b8310 (Slot1, the view broadcast to its roots); the method is retired here.
 struct MirrorContext {
     BYTE unk0[0x124];
 #if 0 // 2026-12-18 (iteration 266): NodeArray (the DrawContext's scene roots). Old line:
@@ -78,14 +81,26 @@ struct MirrorContext {
     int unk188;
     int unk18c;
     int unk190;
+#if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1(void* view) (include/unk_4b7a40.h, src/unk_4b7a40.cpp); the callers call it on
+// the DrawContext statics. Old line (f3876b9):
     void FUN_004b8310(int arg);        // 0x4b8310
+#endif
 };
 
+// 2026-12-20 (iteration 283): the frustum static at 0x508f68 is ViewFrustum (include/view_frustum.h); MirrorFrustum was its view.
+// Old lines (6fad110):
+#if 0
 // The frustum static at 0x508f68 with the sphere test 0x4ba830 (SkidFrustum declares 0x4ba9d0 only).
 struct MirrorFrustum {
+#if 0 // 2026-12-20 (iteration 282): the sphere is the node's SceneBounds (ViewFrustum::TestSphere's parameter). Old line (f3876b9):
     int TestSphere(const float* sphere, const float* matrix); // 0x4ba830
+#endif
+    int TestSphere(const SceneBounds* bounds, const float* matrix); // 0x4ba830
 };
+#endif
 
+// 2026-12-20 (iteration 282): MirrorObject is the SceneNode (flags, world, boundsA); Car::CanSee reads the CarBody. Old text (f3876b9):
+#if 0
 // A scene object as the visibility test reads it: flags at +0xc, matrix at +0x60, sphere at +0xa0.
 struct MirrorObject {
     BYTE unk0[0xc];
@@ -94,6 +109,7 @@ struct MirrorObject {
     float matrix[16];                  // 0x60
     float sphere[4];                   // 0xa0
 };
+#endif
 
 // The renderer's viewport slots (0x38 set, 0x3c get), which RaceDeviceSlots leaves as filler.
 #define MIRROR_SLOT(n) virtual void slot##n();

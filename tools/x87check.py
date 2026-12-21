@@ -29,12 +29,31 @@ compare and 'G' hide it). It also takes float stores into a local Vec3 whose add
 within 12 bytes after a lea'd one) as '&slot' events, so sums written into p.x / q.y before Call(&p, &q) are
 compared too. Survey of build/obj first: ~15 s.
 
-usage: x87check.py [--all] [--quiet] [--sym [--list] [--resolve]] [SRC:ADDR ...]
+--locals (with --sym, 2026-12-20) gives stack locals and call results one name for the whole function instead of
+renaming them per event (L0, R0 restart in every event), so a sum of three plain locals, or of one member through
+three local pointers, compares by its grouping. The frame layouts differ, so a local is named by what it is, not
+where it sits: a call forgets only the 12 bytes after a lea'd slot (a local Vec3 passed by pointer), so a
+temporary spilled across a call stays its expression tree; a local struct read back (a slot within 0x40 bytes
+after a lea'd one) is V<n>+<offset>, n = rank of its base's first lea in the code; any other
+local read before a write is S<n> (first appearance), call results R<n> (call order among those that reach an
+event). Commutative operands are re-sorted after renaming; '&slot' events are keyed by the offset in their local
+only ('&slot+0x4'). It also lists, per function, every sum or product of three or more terms that both sides
+compute but group differently, anywhere in the function ('regrouped': orig address | built offset | orig grouping
+| built grouping, each term flattened; --quiet: the counts), which is the re-association check, and every a - b
+or a / b that one side computes as b - a / b / a ('swapped'; (a - b)^2 vs (b - a)^2 is such a pair with the same
+value); a grouping one side has at several sites is paired with each of the other side's. Shortcuts: a struct
+larger than 12 bytes filled by a call reads back the value stored before the call (if any), and a scalar local
+inside a struct's 0x40-byte window is named from that struct -- read such pairs in insdiff. Default output
+(without --locals) is unchanged.
+
+usage: x87check.py [--all] [--quiet] [--sym [--list] [--resolve] [--locals]] [SRC:ADDR ...]
   --all    every function listed in analysis/nonmatching-triage.md
   --quiet  one summary line per function (arithmetic chunks / differing events)
   --sym    compare expression trees of float stores and compares (see above)
   --list   with --sym: one line per differing event, `orig_addr | built_off | orig tree | built tree`
            (aligned pairs in order; an unpaired side is '-')
+  --locals with --sym: one name per stack local / call result for the whole function, plus the
+           'regrouped' / 'swapped' lists (see above)
 """
 import difflib
 import math
@@ -126,11 +145,13 @@ class Sym:
     Integer values that may be addresses are ('@', base, offset); esp starts as the frame
     pointer, so ebp and esp frames give the same slot names (offsets from the entry esp)."""
 
-    def __init__(self, const=lambda addr, nxt, ops: "G"):
+    def __init__(self, const=lambda addr, nxt, ops: "G", stable=False):
         self.const = const    # (insn address, next address, operand text) -> constant label or 'G'
+        self.stable = stable  # --locals: a call forgets only the 12 bytes after a lea'd local (stable_events)
         self.cur = self.nxt = 0
         self.prologue = True
         self.leas = set()     # frame offsets whose address was taken (lea)
+        self.lea_order = []   # the same in order of their first lea in the code (--locals)
         self.msaved = {}      # jump target -> frame/field memory at the jump
         self.reg = {r: ("@", r + "0", 0) for r in REGS}
         self.reg["ecx"] = ("@", "this", 0)
@@ -266,9 +287,10 @@ class Sym:
             for r in ("eax", "ecx", "edx"):
                 self.reg[r] = f"ret{self.ncall}"
             # shortcut: a lea'd slot is assumed to cover 0x40 bytes; track object sizes if that bites
+            # (--locals: only a local struct's 12 bytes, so a temporary spilled across the call keeps its value)
             self.mem = {k: v for k, v in self.mem.items()
-                        if k[0] == "frame" and not any(o <= k[1] < o + 0x40 and (k[1] < 0) == (o < 0)
-                                                       for o in self.leas)}
+                        if k[0] == "frame" and not any(o <= k[1] < o + (12 if self.stable and k[1] < 0 else 0x40)
+                                                       and (k[1] < 0) == (o < 0) for o in self.leas)}
         elif op == "leave":
             self.reg["esp"] = self.reg["ebp"]
             self.reg["ebp"] = self.mem.get(("frame", self.esp()), "popped")
@@ -290,6 +312,8 @@ class Sym:
             k = self.key(args[1])
             self.reg[args[0]] = ("@",) + k
             if k[0] == "frame":
+                if k[1] not in self.leas:
+                    self.lea_order.append(k[1])
                 self.leas.add(k[1])
         elif op == "and" and args and args[0] == "esp":
             return  # aligned frame (and esp,-8): keep entry-esp offsets; esp slots are off by the padding only
@@ -430,11 +454,9 @@ def obj_const(targets, exe_c, rodata):
     return const
 
 
-def events(blob, const=None, base=0, slots=False):
-    """Return ([(address, event string)], unreliability count) for one function's code.
-    `slots`: float stores into a frame slot within 12 bytes after a lea'd one (a local Vec3 passed by pointer) are
-    events too, keyed '&slot'."""
-    s = Sym(const) if const else Sym()
+def walk(blob, const=None, slots=False, stable=False):
+    """The symbolic walk of one function: (Sym, [(address, key, tree, slot offset or None)])."""
+    s = Sym(const, stable) if const else Sym(stable=stable)
     prev = ""
     dis = disasm(blob)
     for i, (addr, op, ops) in enumerate(dis):
@@ -442,17 +464,25 @@ def events(blob, const=None, base=0, slots=False):
             break  # end of the body: what follows (EH funclets, padding) is not this function
         s.step(addr, op, ops, prev in ("jmp", "ret"), dis[i + 1][0] if i + 1 < len(dis) else len(blob))
         prev = op
+    ev = [(a, k, v, None) for a, k, v in s.ev]
+    if slots:
+        ev = sorted(ev + [(a, "&slot", v, o) for a, o, v in s.fstores if any(l <= o < l + 12 for l in s.leas)],
+                    key=lambda e: e[0])
+    return s, ev
+
+
+def events(blob, const=None, base=0, slots=False):
+    """Return ([(address, event string)], unreliability count) for one function's code.
+    `slots`: float stores into a frame slot within 12 bytes after a lea'd one (a local Vec3 passed by pointer) are
+    events too, keyed '&slot'."""
+    s, ev = walk(blob, const, slots)
     def ren(t):  # stack slots and call numbers differ between builds: name them by first use in the event
         t, names = text(t), {}
         for m in re.findall(r"loc-0x[0-9a-f]+|\bret\d+", t):
             names.setdefault(m, f"L{len(names)}" if m[0] == "l" else f"R{len(names)}")
         return re.sub(r"loc-0x[0-9a-f]+|\bret\d+", lambda m: names[m.group(0)], t)
     out = []
-    ev = s.ev
-    if slots:
-        ev = sorted(ev + [(a, "&slot", v) for a, o, v in s.fstores if any(l <= o < l + 12 for l in s.leas)],
-                    key=lambda e: e[0])
-    for a, k, v in ev:
+    for a, k, v, _ in ev:
         if k == "cmp":
             out.append((a + base, "cmp " + " ? ".join(ren(x) for x in v)))
         else:
@@ -460,9 +490,155 @@ def events(blob, const=None, base=0, slots=False):
     return out, s.bad
 
 
-def check_sym(exe, off, source, address, size, survey=None):
+LOCAL = re.compile(r"loc-0x[0-9a-f]+|\bret\d+")
+
+
+def parts(k, v, o):
+    """The raw texts of one event's key / value (or a compare's two operands)."""
+    if k == "cmp":
+        return [text(x) for x in v]
+    return [text(k) if o is None else "&" + Sym.name(("frame", o)), text(v)]
+
+
+def stable_events(so, eo, sb, eb, base):
+    """--locals: both sides' events as (address, string) with one name per local / call result for the function.
+
+    The walk (Sym.stable) keeps spilled temporaries across calls, so the locals left are read before any write:
+    a slot within 0x40 bytes after a lea'd one is (nearest lea'd base, offset), V<n>+<offset>, the bases numbered
+    by the order of the first lea of each lea'd slot in the code (calls pass them in program order, so it does not
+    depend on the load order of a sum); any other local is S<n> by first appearance; call results are R<n> by
+    call order among those that reach an event. '&slot' events (stores into a lea'd local) are keyed by the offset
+    in that local only ('&slot+0x4')."""
+    def side(sym, ev):
+        rets = sorted({int(n[3:]) for _, k, v, o in ev for p in parts(k, v, o) for n in LOCAL.findall(p)
+                       if n[0] == "r"})
+        singles, memo = [], {}
+
+        def lea_base(o, size=12):
+            cands = [l for l in sym.leas if l <= o < l + size]
+            return max(cands) if cands else None
+
+        def nm(n):
+            if n not in memo:
+                o = int(n[3:], 16) if n[0] == "l" else 0
+                l = lea_base(o, 0x40) if n[0] == "l" else None
+                if n[0] == "r":
+                    memo[n] = "R%d" % rets.index(int(n[3:]))
+                elif l is None:
+                    singles.append(n)
+                    memo[n] = "S%d" % (len(singles) - 1)
+                else:
+                    memo[n] = f"V{sym.lea_order.index(l)}" + (f"{o - l:+#x}" if o != l else "")
+            return memo[n]
+
+        def canon(t):  # rename the leaves, then sort commutative operands by their new names
+            if not isinstance(t, tuple) or t[0] == "@":
+                return LOCAL.sub(lambda m: nm(m.group(0)), text(t))
+            if len(t) == 2:
+                return (t[0], canon(t[1]))
+            a, b = canon(t[1]), canon(t[2])
+            if t[0] in ("+", "*"):
+                a, b = sorted((a, b), key=repr)
+            return (t[0], a, b)
+        out = []
+        for a, k, v, o in ev:
+            if k == "cmp":
+                xs = sorted((canon(x) for x in v), key=repr)
+                e = Event("cmp " + " ? ".join(text(x) for x in xs))
+            else:
+                l = lea_base(o) if o is not None else None
+                key = canon(k) if o is None else "&slot" + (f"{o - l:+#x}" if l is not None and o != l else "")
+                xs = [canon(v)]
+                e = Event(f"{text(key)} = {text(xs[0])}")
+            e.chains = [c for x in xs for c in chains(x)]
+            out.append((a, e))
+        return out
+    return [(a + base, e) for a, e in side(so, eo)], side(sb, eb)
+
+
+class Event(str):
+    """An event string (--locals) that also carries `chains`: [(terms, grouping)] for every sum / product of three
+    or more terms in it (see chains)."""
+    chains = ()
+
+
+def flat(t):
+    """Text of a tree with every sum / product chain flattened into one sorted operand list."""
+    if not isinstance(t, tuple):
+        return t
+    if len(t) == 2:
+        return f"{t[0]}({flat(t[1])})"
+    if t[0] not in ("+", "*"):
+        return f"({flat(t[1])} {t[0]} {flat(t[2])})"
+    return "{" + f" {t[0]} ".join(sorted(flat(x) for x in terms(t))) + "}"
+
+
+def terms(t):
+    """The operands of the maximal + or * chain rooted at t."""
+    out, todo = [], [t]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, tuple) and len(x) == 3 and x[0] == t[0]:
+            todo += [x[1], x[2]]
+        else:
+            out.append(x)
+    return out
+
+
+def chains(t):
+    """[(terms key, grouping text)] for every + / * chain of three or more terms in a canonical tree, and for every
+    - / division (key: both operands, grouping: their order). The grouping shows the chain's own parentheses with
+    each term flattened, so an inner chain's grouping does not repeat in the outer one."""
+    if not isinstance(t, tuple):
+        return []
+    if len(t) == 2:
+        return chains(t[1])
+    out = []
+    if t[0] in ("+", "*"):
+        ts = terms(t)
+        if len(ts) >= 3:
+            def shape(x):
+                if isinstance(x, tuple) and len(x) == 3 and x[0] == t[0]:
+                    a, b = sorted((shape(x[1]), shape(x[2])))
+                    return f"({a} {t[0]} {b})"
+                return flat(x)
+            out.append((t[0] + " " + " , ".join(sorted(flat(x) for x in ts)), shape(t)))
+        for x in ts:
+            out += chains(x)
+        return out
+    if t[0] in ("-", "/"):
+        a, b = flat(t[1]), flat(t[2])
+        out.append((t[0] + " " + " , ".join(sorted((a, b))), f"({a} {t[0]} {b})"))
+    return out + chains(t[1]) + chains(t[2])
+
+
+def regrouped(o, b):
+    """--locals: [(kind, orig address, built offset, orig grouping, built grouping)] for each sum / product of three
+    or more terms that both sides compute but group differently ('regrouped') and each difference or quotient of
+    the same two operands taken in the other order ('swapped'), anywhere in the function, not only in differing
+    events; the first address of each grouping is given."""
+    def table(ev):
+        t = {}
+        for a, e in ev:
+            for key, shape in e.chains:
+                t.setdefault(key, {}).setdefault(shape, a)
+        return t
+    to, tb = table(o), table(b)
+    out = []
+    for key in to:
+        if key in tb and set(to[key]) != set(tb[key]):  # a grouping one side lacks, against the other's
+            only_o, only_b = set(to[key]) - set(tb[key]), set(tb[key]) - set(to[key])
+            for so in sorted(only_o or to[key]):
+                for sb in sorted(only_b or tb[key]):
+                    if so != sb:
+                        out.append(("swapped" if key[0] in "-/" else "regrouped", to[key][so], tb[key][sb], so, sb))
+    return sorted(out, key=lambda r: r[1:])
+
+
+def check_sym(exe, off, source, address, size, survey=None, stable=False):
     """Return (orig count, built count, [(orig [(addr, ev)], built [(off, ev)])], unreliability).
-    With a reloccheck.survey() result, globals are compared by resolved address (--resolve)."""
+    With a reloccheck.survey() result, globals are compared by resolved address (--resolve). With `stable`
+    (--locals) the events use function-wide local names and a fifth item is the regrouped() list."""
     symbol = next((n for a, n, _ in marked_functions(os.path.join(ROOT, source)) if a == address), None)
     obj = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(source))[0] + ".obj")
     exe_c = exe_const(exe, off, rdata(exe), survey is not None)
@@ -480,10 +656,18 @@ def check_sym(exe, off, source, address, size, survey=None):
             if t.startswith("__real@") or not m:
                 return plain(addr, nxt, ops)
             return labels.get(int(m.group(1), 16)) or exe_c(addr, nxt, ops)
-    o, bad_o = events(image, exe_c, address, survey is not None)
-    b, bad_b = events(blob, obj_c, 0, survey is not None)
+    if stable:
+        so, eo = walk(image, exe_c, survey is not None, True)
+        sb, eb = walk(blob, obj_c, survey is not None, True)
+        o, b = stable_events(so, eo, sb, eb, address)
+        bad_o, bad_b = so.bad, sb.bad
+    else:
+        o, bad_o = events(image, exe_c, address, survey is not None)
+        b, bad_b = events(blob, obj_c, 0, survey is not None)
     sm = difflib.SequenceMatcher(a=[e for _, e in o], b=[e for _, e in b], autojunk=False)
     diffs = [(o[i1:i2], b[j1:j2]) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
+    if stable:
+        return len(o), len(b), diffs, bad_o + bad_b, regrouped(o, b)
     return len(o), len(b), diffs, bad_o + bad_b
 
 
@@ -508,12 +692,18 @@ def main():
     for source, address in todo:
         if "--sym" in sys.argv:
             try:
-                no, nb, diffs, bad = check_sym(exe, off, source, address, sizes[(source, address)], S)
+                no, nb, diffs, bad, *rg = check_sym(exe, off, source, address, sizes[(source, address)], S,
+                                                    "--locals" in sys.argv)
             except (OSError, KeyError, StopIteration, TypeError, ValueError, IndexError, SystemExit) as e:
                 print(f"0x{address:x} {source}: skipped ({type(e).__name__})")
                 continue
             n = sum(max(len(x), len(y)) for x, y in diffs)
-            print(f"0x{address:x} {source}: events {no}/{nb}, {n} differ" + (", unreliable" if bad else ""))
+            print(f"0x{address:x} {source}: events {no}/{nb}, {n} differ" + (", unreliable" if bad else "")
+                  + (f", {sum(r[0] == 'regrouped' for r in rg[0])} regrouped, "
+                     f"{sum(r[0] == 'swapped' for r in rg[0])} swapped" if rg else ""))
+            if rg and "--quiet" not in sys.argv:  # --locals: 3+ term sums / products grouped differently, a-b vs b-a
+                for kind, oa, ba, og, bg in rg[0]:
+                    print(f"  {kind} {oa:#x} | {ba:#x} | {og} | {bg}")
             if "--list" in sys.argv:  # one line per differing event, paired in order; '-' = unpaired
                 for oc, bc in diffs:
                     for i in range(max(len(oc), len(bc))):

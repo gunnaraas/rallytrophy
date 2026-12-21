@@ -203,6 +203,7 @@ public:
     ModelObject tire;                  // 0x134 (size 0x12c): the tyre model ("tire mesh")
     float radius;                      // 0x260: 0.3
     float tireRadius;                  // 0x264
+    float TireRadius() const { return tireRadius; } // 2026-12-20 (iteration 280): the particle spawners read it through this accessor (was ParticleWheel::Radius(): `fld radius` first, kept across the subtraction)
     float rollRadius;                  // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
     float invRadius;                   // 0x26c
     float inertia;                     // 0x270: wheel inertia (divisor in IntegrateSpin)
@@ -213,12 +214,16 @@ public:
     float spin;                        // 0x284: angular velocity
     float slipA;                       // 0x288
     float slipB;                       // 0x28c
+    float SlipA() const { return slipA; } // 2026-12-20 (iteration 280): accessors of the particle spawners (were ParticleWheel::SlipA / SlipB)
+    float SlipB() const { return slipB; }
     float angle;                       // 0x290: spin angle
     float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
     int active;                        // 0x298: CarWheel.active
     int touching;                      // 0x29c: CarWheel.touching
     float brakeDamage;                 // 0x2a0
     float steer;                       // 0x2a4: steer angle in units of 5 degrees
+    // 2026-12-20 (iteration 280): side is the wheel's index on the car (Car::Car sets wheel[i].side = i; UpdateForces flips the lateral force for 2 / 3, the
+    // particle spawners test 1 / 2; ParticleWheel::mode / ParticleCar::surfaceKind were views of it).
     int side;                          // 0x2a8
     float load;                        // 0x2ac
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)

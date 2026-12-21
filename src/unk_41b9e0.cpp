@@ -776,7 +776,9 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 
 // 2026-12-19 (iteration 276): row i of a rotation matrix as a vector (CarBody::Collide reads the body's axes, SceneNode::local rows
 // 0 / 1 / 2, where the ColBody view had Vec3 members ax / ay / az at 0x20 / 0x30 / 0x40).
+#if 0 // 2026-12-20 (iteration 281): SceneTransform::Row (include/scene_object.h) is this helper; Collide reads local.Row(n). Old line:
 inline Vec3& Axis(SceneTransform& m, int i) { return *(Vec3*)&m.m[i * 4]; }
+#endif
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
@@ -817,6 +819,8 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // 2026-12-19 (iteration 276): defined on CarBody (the ColBody view of include/unk_41ca70.h is retired): box = attach (the ColHolder: mn =
 // box.a, model = p), ax / ay / az = the rows of SceneNode::local (references to local.m[0] / [4] / [8], as CollideWith's), pos =
 // position, hits = elems (BodyElem is the contact record), nHits = contactCount. The old definition follows the new one in a dated `#if 0`.
+// 2026-12-20 (iteration 281, 2 compiles): the axes as local.Row(0 / 1 / 2) (were Axis(local, n), the retired helper above; previous
+// text: commit 6c4453f): bytes identical (3416 / 2393).
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -825,9 +829,9 @@ int CarBody::Collide(TriCollector* q, int unused)
         return 0;
     }
     float* bp = &b->box.a.x;
-    Vec3 ex = Axis(local, 0);
-    Vec3 ey = Axis(local, 1);
-    Vec3 ez = Axis(local, 2);
+    Vec3 ex = local.Row(0);
+    Vec3 ey = local.Row(1);
+    Vec3 ez = local.Row(2);
     Vec3 mn, mx;
     ex.x = (bp[3] - bp[0]) * ex.x;
     ex.y = (bp[3] - bp[0]) * ex.y;
@@ -838,7 +842,7 @@ int CarBody::Collide(TriCollector* q, int unused)
     ez.x = (bp[5] - bp[2]) * ez.x;
     ez.y = (bp[5] - bp[2]) * ez.y;
     ez.z = (bp[5] - bp[2]) * ez.z;
-    Xform(&mn.x, bp, &Axis(local, 0).x, &position.x);
+    Xform(&mn.x, bp, &local.Row(0).x, &position.x);
     mx = mn;
     if (NEG(ex.x)) mn.x = mn.x + ex.x; else mx.x = mn.x + ex.x;
     if (NEG(ex.y)) mn.y = mn.y + ex.y; else mx.y = mn.y + ex.y;
@@ -889,25 +893,25 @@ int CarBody::Collide(TriCollector* q, int unused)
             CPlane pl[6];
             ScenePoint pt;
             Vec3 pp = position;
-            Xform(&sph.n.x, bp + 6, &Axis(local, 0).x, &position.x);
+            Xform(&sph.n.x, bp + 6, &local.Row(0).x, &position.x);
             sph.d = bp[9];
-            pl[0].n = Axis(local, 2);
-            pt = bp[2] * Axis(local, 2) + pp;
-            pl[0].d = pt.x * Axis(local, 2).x + pt.y * Axis(local, 2).y + pt.z * Axis(local, 2).z;
-            pt = bp[5] * Axis(local, 2) + pp;
-            pl[1].n = -Axis(local, 2);
+            pl[0].n = local.Row(2);
+            pt = bp[2] * local.Row(2) + pp;
+            pl[0].d = pt.x * local.Row(2).x + pt.y * local.Row(2).y + pt.z * local.Row(2).z;
+            pt = bp[5] * local.Row(2) + pp;
+            pl[1].n = -local.Row(2);
             pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
-            pt = bp[0] * Axis(local, 0) + pp;
-            pl[2].n = Axis(local, 0);
-            pl[2].d = pt.x * Axis(local, 0).x + pt.y * Axis(local, 0).y + pt.z * Axis(local, 0).z;
-            pt = bp[3] * Axis(local, 0) + pp;
-            pl[3].n.x = -Axis(local, 0).x; pl[3].n.y = -Axis(local, 0).y; pl[3].n.z = -Axis(local, 0).z;
+            pt = bp[0] * local.Row(0) + pp;
+            pl[2].n = local.Row(0);
+            pl[2].d = pt.x * local.Row(0).x + pt.y * local.Row(0).y + pt.z * local.Row(0).z;
+            pt = bp[3] * local.Row(0) + pp;
+            pl[3].n.x = -local.Row(0).x; pl[3].n.y = -local.Row(0).y; pl[3].n.z = -local.Row(0).z;
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
-            pt = bp[1] * Axis(local, 1) + pp;
-            pl[4].n = Axis(local, 1);
+            pt = bp[1] * local.Row(1) + pp;
+            pl[4].n = local.Row(1);
             pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
-            pt = bp[4] * Axis(local, 1) + pp;
-            pl[5].n = -Axis(local, 1);
+            pt = bp[4] * local.Row(1) + pp;
+            pl[5].n = -local.Row(1);
             pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 
             // keep the triangles not entirely outside one of the planes
@@ -935,7 +939,7 @@ int CarBody::Collide(TriCollector* q, int unused)
                 return 0;
             }
             ColModel* model = attach->p;
-            model->Transform(&Axis(local, 0).x, &position.x);
+            model->Transform(&local.Row(0).x, &position.x);
             model->ClearInts();
             DAT_00508510.Init();
             int result = 0;
@@ -1213,6 +1217,27 @@ int ColBody::Collide(TriCollector* q, int unused)
 // BodyElem, CHit the contact layout). Retyped lines' previous text: 3ac94a9.
 // 2026-12-19 (iteration 277, ~6 compiles): BodyTail / B1 / FL / CPointVel retired (elems, contactCount, invMass, PointVel): 6023 / 5249 -> 6019 / 5284, raw 764 -> 768, only the invMass block differs (register tie: this ecx / other edx, original edx / ecx). Tried: `f * invMass` operand orders, `other->invMass + invMass` (canonicalised, identical), m1 / m2 locals (6026, raw 827).
 // 2026-12-20 (iteration 278, ~5 compiles): 6019 / 5284 -> 6023 / 5249 (raw 768 lines): f1 / f2 as `float f1 = invMass; f1 *= f;` (the exact sibling 0x453940's copy-then-scale; the invMass block now has the original's instruction shape, `this` in ecx vs the original's edx and the f2 / this slots -0x20 / -0x18 swapped remain). Tried: the shares with the common factor written out twice (CSE'd to the same code as f), c1 declared before c2 (6013 / 5258).
+// 2026-12-20 (iteration 281): the six plane rows as `const Vec3& m = local.Row(n);` (were `*(Vec3*)&local.m[4 * n]` casts; previous text:
+// commit 6c4453f): bytes identical (6023 / 5249).
+// 2026-12-20 (iteration 281, ~10 compiles): 6023 / 5249 -> 6013 / 5248, raw insdiff 768 -> 736 lines (--norm 460 -> 454): `Tri* A = head;` then c1
+// before c2 (the original's order: it stores A first and builds c1 from `this` in ebx before c2 from `other` in esi). With it `this` is
+// in the original's slot (-0x20, f2 at -0x18) and the invMass block has the original's registers (this edx, other ecx). Left: `other` is
+// no longer held in esi across the cull loops (reloaded from [ebp+8] for c2; the original keeps it in esi with om / ntris in ebx), tris
+// in esi (original edx -> ebx), 8 bytes short. No effect / worse: `ColModel* om;` declared at the top (identical), the cull section in
+// its own block with head / tail before it (6030 / 4938, raw 771), `contactCount++` (identical), A first with c2 before c1 (6023,
+// raw 768), 1..8 typedefs before the function (identical: not a symbol-count tie).
+// 2026-12-21 (iteration 286, ~20 compiles): which copies the iteration-285 probe (no user Vec3::operator=: 5248 -> 4664, raw insdiff
+// 734 -> 488) moves. Per-group probes with a scratch POD block copy (`*(PodV3*)&x = (const PodV3&)y`, not kept): the six `p = bx[k] * m
+// + position` and the six `dv = -dv`: 734 (no effect); the three negated plane normals `N = -m` (planes 1 / 3 / 5): 488, the whole
+// probe result. No assignment in the original is a rep movsd or a base-pointer mov run: every Vec3 copy reads the operator result
+// through [eax] into the destination's own slots under both operator= forms, and what moves is the frame layout (XformT argument homes
+// -0xc8 / -0x58 -> the original's -0x54 / -0x5c, the operator temp -0xd4 -> -0xd0) and the cull-loop registers. The effect is
+// cumulative: one or two of the three normals as block copies give 734 / 738, all three 488. Member-wise copies in every spelling give
+// 734: `planes[k].n = -m` without the N reference, void AssignV(Vec3&, const Vec3&), Vec3&-returning AssignR, float* source, PodV3*
+// destination with Vec3 source reads. So the original assigned the three negated rows through a trivially assignable type, while
+// Vec3 keeps its proven user operator= (iteration 285) and the implicit operator= of a struct holding a Vec3 (CPlane) would still call it.
+// Not landed: 0x4203b0's result is Vec3 and no honest local type gives the block copy. Lead: the class of 0x4203b0 / 0x4203e0 / 0x420430
+// (iteration 223: these were the pre-merge Vec3's, which had no user operator=; ScenePoint had it) for CPlane::n and the negated rows.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
@@ -1226,7 +1251,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     XformT(&cc.x, bx + 7, local.m, &position.x);
         cc.r = bx[10];
     {
-        const Vec3& m = *(Vec3*)&local.m[8];
+        const Vec3& m = local.Row(2);
         p = bx[3] * m + position;
         Vec3& N = planes[0].n;
         N.x = m.x;
@@ -1236,7 +1261,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         planes[0].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&local.m[8];
+        const Vec3& m = local.Row(2);
         p = bx[6] * m + position;
         Vec3& N = planes[1].n;
         N = -m;
@@ -1244,7 +1269,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         planes[1].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)local.m;
+        const Vec3& m = local.Row(0);
         p = bx[1] * m + position;
         Vec3& N = planes[2].n;
         N.x = m.x;
@@ -1254,7 +1279,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         planes[2].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)local.m;
+        const Vec3& m = local.Row(0);
         p = bx[4] * m + position;
         Vec3& N = planes[3].n;
         N = -m;
@@ -1262,7 +1287,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         planes[3].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&local.m[4];
+        const Vec3& m = local.Row(1);
         p = bx[2] * m + position;
         Vec3& N = planes[4].n;
         N.x = m.x;
@@ -1272,7 +1297,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         planes[4].d = d;
     }
     {
-        const Vec3& m = *(Vec3*)&local.m[4];
+        const Vec3& m = local.Row(1);
         p = bx[5] * m + position;
         Vec3& N = planes[5].n;
         N = -m;
@@ -1331,10 +1356,12 @@ int CarBody::CollideWith(CarBody* other, int flag)
     CShape shA, shB;
     // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
     // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
-    BodyElem* c2 = other->elems + other->contactCount;
-    BodyElem* c1 = elems + contactCount;
-    Vec3 v1 = vel;
+    // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
+    // order c2, c1, v1, A: commit 6c4453f).
     Tri* A = head;
+    BodyElem* c1 = elems + contactCount;
+    BodyElem* c2 = other->elems + other->contactCount;
+    Vec3 v1 = vel;
     int hits = 0;
     int gen = 1;
     Vec3 v2 = other->vel;
@@ -1507,6 +1534,12 @@ static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& p
 // `... float work = w0 * ((ImpStage*)stage)->grip[SID(ct)];`, `if (((ImpStage*)stage)->surfaceActive[SID(ct)] != 0 && ...`.
 // 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed VC6 had re-associated q.y and the three hitImpulse
 // sums (z + y) + x to (z + x) + y; parentheses keep the original's association. 1883 -> 1884 differing (3318 bytes), differing events 8 -> 4.
+// 2026-12-20 (iteration 282, 4 compiles, nothing kept, 3318 / 1884, raw insdiff 293): the shared-length lever on the friction
+// normalise (the original: `fcom K; fst [t2]`, tl = fsqrt of the held sum, then `fld [t2]; fsqrt` again and `fld st(0); fmul v.x`).
+// `if (vel.SquaredLength() > K)` with `sqrt(vel.SquaredLength())` for inv: the compare is the original's fcom, but tl and inv then
+// share ONE sqrt (3309 B, 1966); `float t2; if ((t2 = vel.SquaredLength()) > K)`: 3319 B (size exact), 1745 differing, but raw
+// 293 -> 523 (fst / fld / fcomp, and the fn / fp frame block 4 bytes off); `if (DAT_004e1444 < t2)`: 3319 / 1747, raw 511 (fld K;
+// fcomp [t2]); inv unnamed at its three uses (`(DAT_004e1348 / (float)sqrt(t2)) * vel.x` ...): 3318 / 1886, raw 315.
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {

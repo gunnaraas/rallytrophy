@@ -31,7 +31,9 @@ void AiPath::Load(const char* path)
     file->Read(&nodeCount, 4);
     for (i = 0; i < nodeCount; i++) {
         AiNode* node = new AiNode;
-        file->Read(node, 12);
+        // 2026-12-21 (iteration 284): the 12 bytes are the node's Vec3 position (include/unk_481390.h). Previous line (commit f1e7bcc):
+        // `file->Read(node, 12);`.
+        file->Read(&node->position, 12);
         node->index = i;
         file->Read(&node->width, 4);
         file->Read(&node->unk28, 4);

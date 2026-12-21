@@ -20,7 +20,10 @@ public:
     CarEmitterB();                     // 0x479170 (scalar deleting dtor 0x479220)
     ~CarEmitterB();                    // 0x479240
     void Update(float dt);             // 0x479250
+#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel; read as the Wheel). Old line:
     float Spawn(int type, float scale, float age, Car* car, CarBody* body); // 0x479490
+#endif
+    float Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body); // 0x479490
     virtual void Render(RenderDevice* device, Camera* camera); // 0x479530
 
     // The five spawn cores; each returns the emission ratio (0..1) it computed.

@@ -17,7 +17,7 @@ Instruction-multiset view: 17 functions are pure register/scheduling permutation
 | 0x401cf0 | src/unk_401c10.cpp | MeshSet::Load | order+registers | 1213 | 1213 | 6 | 0 | `mov    edx,DWORD PTR [edx]` | `mov    ecx,DWORD PTR [edx]` |  |
 | 0x403ca0 | src/unk_403c90.cpp | ?Load@ReplayFiles@@QAE_NH@Z | other | 1117 | 1117 | 27 | 4 | `push   0x1d4` | `mov    esi,eax` |  |
 | 0x408fd0 | src/config.cpp | ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z | size | 328 | 347 | 48 | 10 | `je     0x409116` | `je     0x409103` |  |
-| 0x40a850 | src/unk_40a640.cpp | StageSign::Step | size | 2075 | 2098 | 1616 | 49 | `sub    esp,0xc4` | `sub    esp,0xc0` |  |
+| 0x40a850 | src/unk_40a640.cpp | StageSign::Step | size | 2075 | 2098 | 1617 | 49 | `sub    esp,0xc4` | `sub    esp,0xc0` |  |
 | 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8644 | 8656 | 4880 | 34 | `mov    DWORD PTR [ebx+0x13e8],0x11` | `push   0x0` |  |
 | 0x40f390 | src/unk_40c790.cpp | StageGrid::FillCells | size | 2349 | 2340 | 1693 | 18 | `sub    esp,0x78` | `sub    esp,0x7c` |  |
 | 0x40fcc0 | src/unk_40c790.cpp | StageGrid::Build | other | 1716 | 1716 | 12 | 4 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x34],esi` |  |
@@ -25,12 +25,12 @@ Instruction-multiset view: 17 functions are pure register/scheduling permutation
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x414dc0 | src/unk_414870.cpp | Stage::NearestCheckpoint | order+registers | 478 | 478 | 8 | 0 | `mov    edi,DWORD PTR [edi+0xa04]` | `mov    ecx,eax` |  |
 | 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | other | 2332 | 2332 | 1472 | 25 | `jne    0x417863` | `jne    0x41786b` |  |
-| 0x418b90 | src/unk_418760.cpp | TriCollector::Cast | size | 2058 | 2054 | 1009 | 16 | `jmp    0x41937e` | `jmp    0x419382` |  |
+| 0x418b90 | src/unk_418760.cpp | TriCollector::Cast | size | 2058 | 2054 | 922 | 16 | `jmp    0x41937e` | `jmp    0x419382` |  |
 | 0x419f30 | src/unk_419f00.cpp | ??0ColModel@@QAE@PAXH@Z | order+registers | 2386 | 2386 | 18 | 0 | `fld    DWORD PTR [edi+ecx*1+0xc]` | `fld    DWORD PTR [ecx+edi*1+0xc]` |  |
-| 0x41ca70 | src/unk_41b9e0.cpp | ColBody::Collide | size | 3416 | 3423 | 2393 | 61 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
+| 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3416 | 3423 | 2393 | 61 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | size | 6023 | 6021 | 5249 | 28 | `mov    DWORD PTR [ebp-0x20],ebx` | `mov    DWORD PTR [ebp-0x18],ebx` |  |
-| 0x41ef60 | src/unk_41b9e0.cpp | RespBody::Respond | size | 3318 | 3319 | 1882 | 53 | `je     0x41fc46` | `je     0x41fc45` |  |
-| 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1840 | 1861 | 1539 | 49 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
+| 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1884 | 45 | `je     0x41fc46` | `je     0x41fc45` |  |
+| 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1840 | 1861 | 1535 | 53 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
 | 0x433bc0 | src/unk_4303e0.cpp | Game::RunArcade | other | 1848 | 1848 | 1091 | 19 | `xor    ebx,ebx` | `xor    ebp,ebp` |  |
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5017 | 5003 | 3097 | 101 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
@@ -45,23 +45,23 @@ Instruction-multiset view: 17 functions are pure register/scheduling permutation
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
 | 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3553 | 3573 | 2280 | 38 | `je     0x46d4f3` | `je     0x46d4e1` |  |
 | 0x46d830 | src/unk_46d830.cpp | CarRain::CarRain | size | 1073 | 1048 | 341 | 28 | `mov    DWORD PTR [esi+0x250],eax` | `mov    DWORD PTR [esi+0x2e8],edi` |  |
-| 0x46f360 | src/unk_46eec0.cpp | CityLight::Render | size | 1759 | 1767 | 1204 | 14 | `jne    0x46fa0a` | `jne    0x46fa02` |  |
-| 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 404 | 24 | `push   edi` | `mov    BYTE PTR [ebx+0xc],cl` |  |
-| 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | size | 1792 | 1788 | 1059 | 54 | `push   ebp` | `push   esi` |  |
-| 0x4721b0 | src/unk_46fdf0.cpp | ParallelShadow::RasteriseObject | order+registers | 1372 | 1372 | 29 | 0 | `fld    DWORD PTR ds:0x0` | `push   0x0` |  |
+| 0x46f360 | src/unk_46eec0.cpp | CityLight::Render | size | 1759 | 1767 | 1200 | 8 | `jne    0x46fa0a` | `jne    0x46fa02` |  |
+| 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 199 | 24 | `fld    DWORD PTR [ebx+0x230]` | `fld    DWORD PTR [edi]` |  |
+| 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | other | 1788 | 1788 | 1080 | 54 | `push   ebp` | `push   esi` |  |
+| 0x4721b0 | src/unk_46fdf0.cpp | ParallelShadow::RasteriseObject | order+registers | 1372 | 1372 | 47 | 0 | `fmul   DWORD PTR ds:0x0` | `push   0x0` |  |
 | 0x473470 | src/unk_472c90.cpp | RainEffect::Update | size | 3304 | 3324 | 2747 | 30 | `mov    DWORD PTR [ebp-0x124],ebx` | `je     0x474147` |  |
 | 0x475030 | src/unk_474c50.cpp | ?InitParticles@SnowFall@@QAEXXZ | other | 372 | 372 | 15 | 0 | `mov    DWORD PTR [ebp-0x10],eax` | `mov    DWORD PTR [ebp-0x8],eax` |  |
 | 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | other | 1441 | 1441 | 47 | 16 | `mov    BYTE PTR [ebp-0x4],0x6` | `lea    ecx,[ebp-0x54]` |  |
 | 0x4766d0 | src/unk_4766d0.cpp | WindowRain::WindowRain | size | 934 | 924 | 338 | 15 | `jle    0x4769e5` | `jle    0x4769ef` |  |
-| 0x48b080 | src/unk_4856e0.cpp | RaceMode::PointsScreen | other | 1422 | 1422 | 772 | 13 | `sub    esp,0x58` | `sub    esp,0x5c` |  |
+| 0x48b080 | src/unk_4856e0.cpp | RaceMode::PointsScreen | other | 1422 | 1422 | 766 | 13 | `push   edi` | `mov    ebp,ecx` |  |
 | 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5688 | 5672 | 3496 | 11 | `mov    DWORD PTR [ebp-0x1c],esi` | `mov    DWORD PTR [ebp-0x20],esi` |  |
 | 0x496b30 | src/unk_495640.cpp | ControllerInput::Poll | order | 1128 | 1128 | 8 | 0 | `mov    eax,DWORD PTR [esp+0x34]` | `mov    edx,DWORD PTR [esp+0x2c]` |  |
 | 0x499f80 | src/sound.cpp | T_56b0b0::Update | other | 1298 | 1298 | 60 | 0 | `mov    edi,DWORD PTR [ebp-0x4]` | `fld    DWORD PTR [ebx+0x18]` |  |
 | 0x49c130 | src/unk_49b8e0.cpp | AIDriver::UpdatePathTarget | size | 3826 | 3877 | 3167 | 71 | `mov    DWORD PTR [esp+0x64],eax` | `mov    DWORD PTR [esp+0x68],eax` |  |
 | 0x49d970 | src/unk_49b8e0.cpp | AIDriver::UpdateLookAheadTarget | size | 2616 | 2631 | 1312 | 20 | `lea    eax,[esp+0x48]` | `lea    eax,[esp+0x3c]` |  |
-| 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::UpdatePredictedTarget | size | 3586 | 3592 | 1526 | 26 | `fld    DWORD PTR [esp+0x48]` | `fmul   DWORD PTR [esp+0x48]` |  |
-| 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::CanOvertake | other | 522 | 522 | 163 | 16 | `fld    DWORD PTR [eax+0x1cc]` | `mov    edx,DWORD PTR [eax+0x1d0]` |  |
-| 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::ScanObstacles | size | 1144 | 1149 | 518 | 9 | `lea    eax,[edi+0x1b0]` | `lea    eax,[edi+0x1ac]` |  |
+| 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::UpdatePredictedTarget | size | 3586 | 3592 | 1518 | 26 | `fld    DWORD PTR [esp+0x48]` | `fmul   DWORD PTR [esp+0x48]` |  |
+| 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::CanOvertake | size | 528 | 522 | 310 | 14 | `fld    DWORD PTR [eax+0x1cc]` | `mov    edx,DWORD PTR [eax+0x1d0]` |  |
+| 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::ScanObstacles | size | 1142 | 1149 | 193 | 6 | `lea    eax,[edi+0x1b0]` | `lea    eax,[edi+0x1ac]` |  |
 | 0x4a2270 | src/winmain.cpp | FUN_004a2270 | other | 461 | 461 | 1 | 0 | `jle    0x4a22eb` | `jle    0x4a232f` |  |
 | 0x4a97f0 | src/unk_4aa430.cpp | WrappedGlyphFont::PrintWide | other | 782 | 782 | 9 | 0 | `mov    DWORD PTR [esp+0x5c],ecx` | `mov    DWORD PTR [esp+0xc],ecx` |  |
 | 0x4ab010 | src/unk_4aaca0.cpp | ConvertImageFormat | size | 2282 | 2302 | 1241 | 23 | `je     0x4ab8f9` | `je     0x4ab8e5` | eh 1,3,2,5,4,7,6,9,8,11,10,13,12 vs 1,0,3,2,5,7,6,9,11,10,13 |
@@ -70,5 +70,5 @@ Instruction-multiset view: 17 functions are pure register/scheduling permutation
 | 0x4ac920 | src/unk_4aaca0.cpp | BitmapOps::Resize | size | 1088 | 1080 | 884 | 3 | `je     0x4acd4f` | `je     0x4acd57` |  |
 | 0x4ad1d0 | src/unk_4acd60.cpp | FUN_004ad1d0 | order | 3131 | 3131 | 21 | 0 | `fadd   DWORD PTR [esi+0xc]` | `mov    ecx,DWORD PTR [esi+0x4]` |  |
 | 0x4b3470 | src/unk_4b3470.cpp | BarycentricWeights | other | 902 | 902 | 11 | 4 | `fld    st(0)` | `fld    DWORD PTR [esp+0x28]` |  |
-| 0x4b9d30 | src/unk_4b9d30.cpp | ShadowUpdater::Update | size | 1704 | 1750 | 1195 | 36 | `mov    DWORD PTR [ebp-0x64],ecx` | `mov    DWORD PTR [ebp-0x54],ecx` |  |
-| 0x4bb3a0 | src/unk_4bb170.cpp | TraceNodeSweep | size | 1630 | 1635 | 745 | 12 | `je     0x4bb9ec` | `je     0x4bb9e7` |  |
+| 0x4b9d30 | src/unk_4b9d30.cpp | ShadowUpdater::Update | size | 1704 | 1750 | 1212 | 40 | `mov    DWORD PTR [ebp-0x64],ecx` | `mov    DWORD PTR [ebp-0x54],ecx` |  |
+| 0x4bb3a0 | src/unk_4bb170.cpp | TraceNodeSweep | size | 1630 | 1635 | 756 | 8 | `je     0x4bb9ec` | `je     0x4bb9e7` |  |

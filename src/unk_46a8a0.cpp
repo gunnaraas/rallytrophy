@@ -287,7 +287,8 @@ int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
     Vec3 v(*(const Vec3*)&b->vel);
-    const Vec3* fwd = (const Vec3*)&b->local.m[8];
+    // 2026-12-20 (iteration 281): the forward row through CarBody::Forward() (was `(const Vec3*)&b->local.m[8]`, commit 6c4453f).
+    const Vec3* fwd = &b->Forward();
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)
         v -= *fwd * dot;

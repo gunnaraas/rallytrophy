@@ -2,6 +2,7 @@
 // 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4ba5f0..0x4bad30 (pair 0x4baf10): the ShadowObject destructor (COMDAT-able virtual dtor, linker-placed here) and the view frustum.
 #include <string>
 #include "unk_4ba440.h"
+#include "rallytrophy.h"
 #include <math.h>
 #include <string.h>
 
@@ -27,6 +28,9 @@ struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c
 // FUNCTION: RALLYTROPHY 0x4ba620
 // FrW (ctor z=1.0f, inline operator*=, Len() = y*y + z*z, then + x*x), then f = sqrt(w.Len()); radius = f.
 // History: analysis/history/unk_4ba440.md
+// 2026-12-20 (iteration 283): the planes are FrustumPlane (normal, d) and the device the RenderDevice (SetupFrustum 0xd0, GetMatrixB 0xe8).
+// Old lines (6fad110):
+#if 0
 void ViewFrustum::Init(FrustumDevice* device)
 {
     ViewFrustum* self = this;
@@ -48,6 +52,33 @@ void ViewFrustum::Init(FrustumDevice* device)
     farD = -planes[7];
     nearD = planes[3];
     FrW w(planes[10], planes[18], 1.0f);
+    float f = farD;
+    w *= f;
+    f = (float)sqrt(w.Len());
+    radius = f;
+}
+#endif
+void ViewFrustum::Init(RenderDevice* device)
+{
+    ViewFrustum* self = this;
+    device->SetupFrustum(this);
+    camera = device->GetMatrixB();
+    for (int i = 0; i < 6; i++) {
+        ScenePoint t = planes[i].normal * planes[i].d;
+        XformSelf(&t.x, &t.x, self->camera);
+        FrustumPlane* P = &planes[i]; FrustumPlane* T = &tplanes[i];
+        Rot(&tplanes[i].normal.x, &planes[i].normal.x, self->camera);
+        float q = t.y * T->normal.y;
+        q = t.z * T->normal.z + q;
+        q = t.x * T->normal.x + q;
+        T->d = q;
+        if (T->normal.x < DAT_004e134c) idx[i] = 0; else idx[i] = 3;
+        if (T->normal.y < DAT_004e134c) idx[i+6] = 1; else idx[i+6] = 4;
+        if (T->normal.z < DAT_004e134c) idx[i+12] = 2; else idx[i+12] = 5;
+    }
+    farD = -planes[1].d;
+    nearD = planes[0].d;
+    FrW w(planes[2].normal.z, planes[4].normal.z, 1.0f);
     float f = farD;
     w *= f;
     f = (float)sqrt(w.Len());
@@ -82,7 +113,8 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        const float* p = &tplanes[8] + 1;
+        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
+        const float* p = &tplanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             if (pt.z * p[1] + pt.x * p[-1] + pt.y * p[0] + b->d < p[2])
                 return 0;
@@ -123,7 +155,8 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        const float* p = &tplanes[8] + 1;
+        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
+        const float* p = &tplanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             float t = p[-1] * b->c.x;
             t = p[1] * b->c.z + t;
@@ -136,8 +169,10 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     if (b->flags & 2) {
         volatile float* vb = (volatile float*)bf;
         int i = 0;
-        const int* e = (const int*)((const char*)this + 0xe8);
-        const float* p = (const float*)((const char*)this + 100);
+        // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
+        const int* e = &idx[6];
+        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
+        const float* p = &tplanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
             float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
             float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
@@ -159,8 +194,10 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
     const float* bf = (const float*)b;
     if (b->flags & 2) {
         int i = 0;
-        const int* e = (const int*)((const char*)this + 0xe8);
-        const float* p = (const float*)((const char*)this + 100);
+        // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
+        const int* e = &idx[6];
+        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
+        const float* p = &tplanes[0].normal.y;
         volatile float* vb = (volatile float*)bf;
         for (; i < 6; i++, e++, p += 4) {
             float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
@@ -191,7 +228,8 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        const float* p = &tplanes[8] + 1;
+        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
+        const float* p = &tplanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             { float t = b->c.z * p[1]; t = b->c.x * p[-1] + t; if (t + b->c.y * p[0] + b->d < p[2]) return 0; }
         }
@@ -200,6 +238,10 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bad30
+// 2026-12-20 (iteration 282): the `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device
+// (FrustumDevice::GetCameraMatrix, slot 0xe8 = RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled),
+// not a SceneTransform member, so SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the
+// device's matrix type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {
@@ -220,7 +262,8 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
             if (f > rr + farD)
                 return 0;
             int i = 0;
-            const float* p = &tplanes[8] + 1;
+            // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
+            const float* p = &tplanes[2].normal.y;
             for (; i < 4; i++, p += 4) {
                 if (pt.y * p[0] + pt.x * p[-1] + pt.z * p[1] + rr < p[2])
                     return 0;

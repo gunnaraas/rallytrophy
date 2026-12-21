@@ -76,7 +76,10 @@ public:
 #endif
     virtual class VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame();         // 0x4c
+#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x50 is SetPaused(int) (src/unk_495640.cpp's RenderDeviceSlots view: InputConfig pauses / resumes the device). Old line:
     virtual void vf20();
+#endif
+    virtual void SetPaused(int paused); // 0x50
     virtual void vf21();
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
@@ -152,7 +155,11 @@ public:
 #endif
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
     virtual void vf51(float a, float b, float c, float d, int flag); // 0xcc
+#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0xd0 is SetupFrustum(ViewFrustum*) (include/unk_4ba440.h's FrustumDevice view). Old line:
     virtual void vf52();
+#endif
+    virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
+    // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void vf53();
     virtual void vf54();
     virtual void vf55();
@@ -189,7 +196,10 @@ public:
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
+#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
+#endif
+    virtual void DrawImage(class ConfigImage* image); // 0x118
     virtual void vf71();
     virtual void vf72();
     virtual void vf73();

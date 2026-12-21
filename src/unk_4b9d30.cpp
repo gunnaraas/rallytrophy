@@ -57,6 +57,32 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // 2026-12-20 (iteration 279, 1 compile): behaviour fix: x87check --sym --resolve showed the dir normalisation's squared length added
 // (z + x) + y by VC6 where the original adds (y + z) + x; `x*x + (y*y + z*z)` keeps it. 1195 -> 1212 differing (1704 bytes), differing
 // x87 events 16 -> 3 (the rest are store-schedule pairs).
+// 2026-12-20 (iteration 280, 1 compile): behaviour fix: x87check --sym --resolve --locals (stack locals named per function) showed
+// the vertex loop's g1 / g2 re-associated: the original adds (cl[8]*z + cl[4]*y) + cl[0]*x as written, VC6 had turned ours into
+// (cl[0]*x + cl[8]*z) + cl[4]*y (the cl[] terms are clip-matrix locals, so the per-event local names hid it). Explicit parentheses
+// keep the written grouping: 1212 -> 1204 differing (1704 bytes), differing x87 events 3 -> 1, regrouped sums 2 -> 0.
+// 2026-12-20 (iteration 282, 4 compiles): raw insdiff -/+ lines 366 -> 354 (1704 bytes, 1204 differing unchanged, --norm 84). Kept:
+// the dir row assigned as `axes.Row(2) = w - cam->position` (SceneTransform::Row, iteration 281; the Set3 copy before) and its length
+// as `axes.Row(2).Length()` (Vec3::Length, the shared-length lever's inline member; the same expression tree, x87check 0 regrouped, the
+// 1 differing event is the clip-row event as before); Length alone 364. Not kept: the normalise multiplies through Row(2) members (364).
+// Left: the original's [z, y] x87 holds in that length (`fld z; fld y; fld st(1)`, fstp st(2) core) and z * inv from the held z.
+// 2026-12-21 (iteration 284, ~20 compiles, nothing kept, 1204 / raw 354 / --norm 84 unchanged): the iteration-283 lever (Vec3::Length on a
+// local copy gives the [z, y] holds) does not reach the dir row: `Vec3(axes.Row(2)).Length()` (1202, raw 364), a named `Vec3 dd = axes.Row(2)`
+// copy (copy-propagated back onto the row, raw 351 / --norm 123, + an EH state), `Vec3& dv = axes.Row(2)` for the assignment, length and
+// scale (raw 364), the length on `axes.m[8..10]` (raw 366): z alone is held. FINDING (diagnostic, not kept): the holds come when the rows are
+// Vec3 MEMBERS of the local, not elements of SceneTransform's float m[16]: a scratch struct { Vec3 side; float; Vec3 up; float; Vec3 dir;
+// float; Vec3 eye; float; } for axes gives the original's `fld z; fld y; ... fsqrt; fstp st(2); fstp st(0)` dir core with the same EH
+// structure (1729 B, 1159 differing, raw 356, --norm 88); with POD rows (no ctor) it does not (raw 380). Lead for the include/ owner: a
+// matrix whose rows are Vec3 members (the original's -0x4c..-0x10 block). Also found: the original computes the X87Cross argument homes
+// (lea dir / up / side) AFTER the operator- call, as address expressions at each call, not from the side / up / dir pointer locals
+// (those rows passed as `&axes.m[0]` .. at the calls: the leas move after the call as in the original, 1722 B, but 1217 differing, raw 362,
+// --norm 98: not kept). No effect: the p[] zero stores after the z read (the iteration-283 zero-store lever), renames ang -> angle /
+// phase / u0, f4 -> u0, len -> d, z / x -> cz / cx (identical bytes: the ang / f4 slot is not a name-keyed tie).
+// 2026-12-21 (iteration 285, 3 compiles, nothing kept, 1204 unchanged): SceneTransform with Vec3 row members (include/scene_object.h probe,
+// restored: `float m[16]` -> a member struct {Vec3 right; float; Vec3 up; float; Vec3 forward; float; Vec3 pos; float;} with operator[] /
+// float* conversion, so the m[k] users compile unchanged): 1824 B / 1496 differing, and no `fstp st(2)` hold; the same wrapper over a
+// plain float v[16] is 1704 / 1220 (the wrapper itself is near-neutral, the Vec3 rows cost). The rows also turn every matrix copy
+// member-wise (Vec3's user operator=): SceneNode::CopyFrom 0x4b2a10 257 -> 407 B (the original copies local / world with rep movsd).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -99,12 +125,19 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float* up = &axes.m[4];
     float* dir = &axes.m[8];
     float* eye = &axes.m[12];
+#if 0 // 2026-12-20 (iteration 282): the view-direction row assigned from ScenePoint::operator- through SceneTransform::Row and its length
+      // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
     Set3(dir, w - cam->position);
+#endif
+    axes.Row(2) = w - cam->position;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
     float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 #endif
     // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x (d8a61fb had none; VC6 computed (z + x) + y)
+#if 0 // 2026-12-20 (iteration 282): Row(2).Length() (x87check --sym --resolve --locals: the same (y + z) + x tree, 0 regrouped). Old line:
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
+#endif
+    float s = DAT_004e1348 / axes.Row(2).Length();
     dir[0] = s * dir[0];
     dir[1] = dir[1] * s;
     dir[2] = dir[2] * s;
@@ -163,8 +196,9 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
         ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
-            float g1 = cl[8] * v->pos[2] + cl[4] * v->pos[1] + cl[0] * v->pos[0];
-            float g2 = cl[9] * v->pos[2] + cl[5] * v->pos[1] + cl[1] * v->pos[0];
+            // 2026-12-20 (iteration 280): g1 / g2 parenthesised (behaviour fix, note above Update); previous text: 9fed5b1.
+            float g1 = (cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0];
+            float g2 = (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0];
             float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
             float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
             v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;

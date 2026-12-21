@@ -45,12 +45,17 @@ public:
 // Camera::Right() (an inline accessor), a cast float pointer, or a nested rows struct (`camera->world` seen as Vec3 rows) move one fadd
 // operand order (4 bytes; not count-driven: k-probes unchanged). Interim view (tagged at its two uses, CarRain::Render and
 // CityLight::Render); lead: SceneNode's world matrix declared with Vec3 row members.
+// 2026-12-20 (iteration 282): CarRain::Render reads camera->Right() / Up() (exact with its translation row named once); CityLight::Render
+// (src/unk_46eec0.cpp) is the one use left.
+// 2026-12-20 (iteration 283): CityLight::Render reads camera->Right() / Up() too (bytes unchanged); the view is retired. Old lines (6fad110):
+#if 0
 struct CameraAxes {
     unsigned char unk0[0x60];
     Vec3 right;                     // 0x60: world row 0
     float rightW;
     Vec3 up;                        // 0x70: world row 1
 };
+#endif
 
 // The camera: a scene node whose world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
 // position (the translation row). The camera step (ViewManager::FUN_00456b10) keeps the previous frame's pose at
@@ -61,9 +66,14 @@ public:
     Camera();                       // 0x4b77b0
     virtual ~Camera();              // 0x4b78e0 (scalar deleting destructor 0x4b78c0)
     void UpdateBasis();             // 0x4b78f0
+#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Right() { return *(Vec3*)&world.m[0]; }   // 0x60: camera x axis
     Vec3& Up() { return *(Vec3*)&world.m[4]; }      // 0x70: camera y axis
     Vec3& Forward() { return *(Vec3*)&world.m[8]; } // 0x80: camera z axis
+#endif
+    Vec3& Right() { return world.Row(0); }   // 0x60: camera x axis
+    Vec3& Up() { return world.Row(1); }      // 0x70: camera y axis
+    Vec3& Forward() { return world.Row(2); } // 0x80: camera z axis
     // The projection getters (Stage::RenderSky passes them to the device: fld / fstp argument copies, where a plain member read is an
     // integer move).
     float NearPlane() { return nearPlane; }
