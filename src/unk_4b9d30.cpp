@@ -66,6 +66,18 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // as `axes.Row(2).Length()` (Vec3::Length, the shared-length lever's inline member; the same expression tree, x87check 0 regrouped, the
 // 1 differing event is the clip-row event as before); Length alone 364. Not kept: the normalise multiplies through Row(2) members (364).
 // Left: the original's [z, y] x87 holds in that length (`fld z; fld y; fld st(1)`, fstp st(2) core) and z * inv from the held z.
+// 2026-12-21 (iteration 284, ~20 compiles, nothing kept, 1204 / raw 354 / --norm 84 unchanged): the iteration-283 lever (Vec3::Length on a
+// local copy gives the [z, y] holds) does not reach the dir row: `Vec3(axes.Row(2)).Length()` (1202, raw 364), a named `Vec3 dd = axes.Row(2)`
+// copy (copy-propagated back onto the row, raw 351 / --norm 123, + an EH state), `Vec3& dv = axes.Row(2)` for the assignment, length and
+// scale (raw 364), the length on `axes.m[8..10]` (raw 366): z alone is held. FINDING (diagnostic, not kept): the holds come when the rows are
+// Vec3 MEMBERS of the local, not elements of SceneTransform's float m[16]: a scratch struct { Vec3 side; float; Vec3 up; float; Vec3 dir;
+// float; Vec3 eye; float; } for axes gives the original's `fld z; fld y; ... fsqrt; fstp st(2); fstp st(0)` dir core with the same EH
+// structure (1729 B, 1159 differing, raw 356, --norm 88); with POD rows (no ctor) it does not (raw 380). Lead for the include/ owner: a
+// matrix whose rows are Vec3 members (the original's -0x4c..-0x10 block). Also found: the original computes the X87Cross argument homes
+// (lea dir / up / side) AFTER the operator- call, as address expressions at each call, not from the side / up / dir pointer locals
+// (those rows passed as `&axes.m[0]` .. at the calls: the leas move after the call as in the original, 1722 B, but 1217 differing, raw 362,
+// --norm 98: not kept). No effect: the p[] zero stores after the z read (the iteration-283 zero-store lever), renames ang -> angle /
+// phase / u0, f4 -> u0, len -> d, z / x -> cz / cx (identical bytes: the ang / f4 slot is not a name-keyed tie).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

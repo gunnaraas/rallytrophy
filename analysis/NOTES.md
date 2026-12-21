@@ -9476,3 +9476,88 @@ Leads of iterations 281-282 in src/unk_49b8e0.cpp (only that file edited). ~75 s
   existing vector punning (PV / ScenePoint / Vec3Slot are layout-identical) -- LEAD: unify the AI vector types onto Vec3 to retire the
   punning; rule-blocked lead: P in the original's n slot (would reuse a variable for a second meaning, not taken). Process: w2 ran
   ehcheck --nonmatching without a file once and restored eh-nonmatching.txt (checksum verified).
+
+## Iteration 284 (AI vector types) (2026-12-21)
+
+Lead of iteration 283's merge review: unify the AI vector types onto the real Vec3 and retire the punning casts of src/unk_49b8e0.cpp.
+~35 single-file compiles + 1 full run. Every function of src/unk_49b8e0.cpp, unk_49fee0.cpp, unk_49f910.cpp, unk_4a1530.cpp, unk_4a14e0.cpp
+and of the six reactor TUs was compared after each step by a byte + relocation-target hash (label numbers and the known aliases of
+0x414330 / the empty Vec3 ctor-dtor normalised): identical everywhere at the end.
+- **Types.** ScenePoint is already a typedef of Vec3 (iteration 223): its casts were identity or member puns. Vec3Slot is a class of its own
+  (same layout and empty ctor / dtor, but Spline 0x4a7f30 and no operators / user copy ctor): it stays for AIDriver::unk134 (the spline
+  parameter block) and its users in other modules. PV (file-local POD twin of Vec3, operator- aliased to 0x414330, no destructor) stays
+  where it is measured (below). AiVelocity (CanOvertake's POD) stays: `Vec3 b = theirs->body->vel` gives 534 / 326 (528 / 310).
+- **include/unk_481390.h:** AIDriver unk3c / unk48 / unk54 / unk60 / unk6c / unkc8 / forward / unk140 / unk14c, Obstacle unk28..unk4c /
+  corners[8] and AiSegment::control[2] are Vec3 (were Vec3Slot); AiNode's position is a `Vec3 position` member (was float x, y, z). A
+  Vec3 BASE of AiNode gives the same code but flips LoadConfig 0x411600 (9 bytes, a symbol-count tie: the base adds implicit members);
+  the member keeps all six reactors, so no reactor needed settling. The eh vector constructor iterators of Obstacle / AiSegment now name
+  ??0Vec3 / ??1Vec3 (same original targets: reloccheck 0 definite, ehcheck identical).
+- **src/unk_49b8e0.cpp:** every `*(ScenePoint*)&member`, `(Vec3*)&member`, `(Vec3*)seg->a`, `*(ScenePoint*)seg->b`, control-point and
+  identity cast retired (`seg->control[0] - seg->a->position`, `&seg->a->position`, `SetV(unk60, unk14c - unk140)`, ...); both `PV diff =
+  (const PV&)... - (const PV&)...` are `Vec3 diff = ... - ...` (FUN_0049d060 exact with identical EH data; UpdatePathTarget identical);
+  the AiSpline view and the `sp` macro are a free `SetSpline(Vec3Slot&, float)`; Normalize / AddV / SubXZ take Vec3, the Vec3Slot
+  overloads of LenZXY / CopyXZ are gone, UpdateLookAheadTarget's sideways / lateral / unused are Vec3, ScenePoint locals spelled Vec3.
+  src/unk_49fee0.cpp: forward / corners casts retired, XformInPlace takes Vec3*. src/unk_49f910.cpp: `file->Read(&node->position, 12)`.
+- **Kept on PV, measured:** UpdatePathTarget's P as a Vec3 adds an EH state (maxState 9, original 8; 3892 / 2797); SubV through a Vec3
+  overload (A / B / C / nearest from Vec3 temps) gives 2784 differing but raw insdiff 568 -> 578, --norm 174 -> 184 and x87check --sym
+  --resolve --locals 1 regrouped (Q's length re-associated: a behaviour difference), so SubV and P stay PV (the three PV casts inside
+  SubV are the last). UpdatePredictedTarget: SubV through Vec3 identical, `v0 = n - p` 1738 (worse), so it keeps SubV.
+- **Cast counts (active code, not comments / `#if 0`):** src/unk_49b8e0.cpp `(ScenePoint*)` 49 -> 0, `(Vec3*)` 34 -> 0, PV casts 7 -> 3
+  (inside SubV), `(AiSpline*)` 7 -> 0; src/unk_49fee0.cpp `(Vec3*)` 4 -> 0. Left: SubV's PV casts, CanOvertake's `*(AiVelocity*)&vel`,
+  FUN_0049d060's `*(float*)&last->unk14` (AiSegment::unk14 is read as int and float: not a vector).
+- NONMATCHING results unchanged: UpdatePathTarget 3882 / 2786, UpdateLookAheadTarget 2648 / 84, UpdatePredictedTarget 3590 / 1519,
+  CanOvertake 528 / 310, ScanObstacles 1142 / 193 (bytes and relocation targets identical; no cost for any retired cast).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 83 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502, the known two); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main
+  repo's versions of the changed files is present. Changed: include/unk_481390.h; src/unk_49b8e0.cpp, unk_49fee0.cpp, unk_49f910.cpp;
+  this section. No for-merge copy (the other agent's files use none of these types).
+- Leads: Vec3Slot users elsewhere (WrappedGlyphFont::DrawNameTag's `*(const Vec3*)position` in src/unk_4aa430.cpp, src/unk_4bb170.cpp /
+  unk_4b3470.cpp BarycentricWeights' out, unk_4856e0.cpp, unk_40c790.cpp, unk_401c10.cpp) -- check which are Vec3; AiSegment::unk68[4]
+  (still Vec3Slot, unused here); AiSegment::unk14 (int copy to unkec, float read as the curve).
+
+## Iteration 284 (ShadowUpdater, Sky, RasteriseObject) (2026-12-21)
+
+Targets in src/unk_4b9d30.cpp, src/unk_4758b0.cpp, src/unk_46fdf0.cpp (only these files edited). ~75 single-file compiles + 1 full run.
+- **ParallelShadow::RasteriseObject 0x4721b0: 47 -> 14 differing (1372 B), raw insdiff -/+ lines 52 -> 4, --norm 12 -> 4; x87check --sym
+  --resolve --locals 0 regrouped.** (1) The v2 projection as the accumulator chains the v0 / v1 blocks of the same function already use
+  (`qe = m[4] * v2->y; qe = m[0] * v2->x + qe; qe = m[8] * v2->z + qe;`): the original loads m[4] * y first, the iteration-279 parenthesised
+  `(m[4] * v2->y + m[0] * v2->x) + ...` loaded m[0] * x first; the trees are the same (47 -> 34 alone). The exact 0x454d10
+  (src/unk_452b20.cpp) spells its row dots the same way (`float q = v.y * r.y; q = v.z * r.z + q; d.x = v.x * r.x + q;`). (2) **Lever (generic, confirmed
+  again): equal-count frame-slot ties are broken by the names.** e1 / e2 (equal reference counts, iteration 140) -> edge1 / edge2 give the
+  original's -0x58 / -0x64 (47 -> 27 alone; edgeA / edgeB the same; u/v, ab/ac, s1/s2, e01/e02, da/db, a1/a2 keep ours). Left: `push 0` /
+  `lea ecx` of the At() call above the m[12] fld. The g_origin products' operand order (original m[14] / m[13] / m[12] first in .x) is a
+  relocation-masked commutative tie that ignores the written order (no bytes).
+- **Sky::Update 0x475eb0: 56 unchanged (raw 48). Finding: why VC6 regroups the length only here.** It is the function's one use of
+  Vec3's user-written operator= (`r = q + sc * d`): with include/vec3.h's operator= removed (header probe, restored byte-identical) the
+  plain `(r - q).Length()` gives the original's (x*x + y*y) + z*z with its z, y, x loads, x87check 0 regrouped, 41 differing; keeping the
+  operator but not using it (the result in a new local, scratch only) is not regrouped either; the same Length on an operator- temporary
+  keeps the written order in the exact SingleRace::Slot6 0x480ce0. So GroupedLength (iteration 280) stays as the behaviour fix until the
+  include/ owner decides Vec3::operator= (iteration 226 lead); if it goes, GroupedLength goes and Sky::Update is at 41. Left with
+  GroupedLength: its y, x, z load order (no helper spelling gives z, y, x: two-statement and float-copy forms 761-804), the state-6 store,
+  the y / v-s-ty / cs slot hunks (renames of y / ty / cs / v / s: identical, not name-keyed).
+- **ShadowUpdater::Update 0x4b9d30: 1204 unchanged (raw 354, --norm 84).** The iteration-283 Length-on-a-local-copy lever does not reach the
+  dir row (temp copy, named copy, `Vec3&`, `axes.m[8..10]`: z alone held). **Finding: VC6 holds [z, y] (the `fstp st(2)` core) when the
+  vector is a Vec3 MEMBER of the local, not elements of a float array:** a scratch `struct { Vec3 side; float; Vec3 up; float; Vec3 dir;
+  float; Vec3 eye; float; }` for axes gives the original's dir core with the same EH structure (1729 B, 1159 differing, raw 356); POD rows
+  (no ctor) do not (raw 380). Lead for the include/ owner: the original's matrix rows are Vec3 members (SceneTransform's float m[16] cannot
+  hold them in a union while Vec3 has constructors). Also: the original computes the X87Cross argument homes after the operator- call
+  (address expressions at each call, not the side / up / dir pointer locals); passing `&axes.m[0]` .. at the calls reproduces that (1722 B)
+  but is worse overall (1217, raw 362), not kept. Zero-store placement around the z read and renames (ang, f4, len, z / x): identical.
+- **ParallelShadow::Prepare 0x470940: 199 unchanged (raw 98).** Frame and EH equal the original's; x87check 0 differing events; the hunks are
+  relocation-masked operand-order ties and their schedule fallout; renaming c (6 names) is byte-identical (not name-keyed).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite (analysis/reloc-findings.txt
+  unchanged); relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged; ProjectMeshes 1080
+  and every MATCH of the three files unchanged. Every `//` line of the main repo's versions of the three files is present. Changed: src/unk_46fdf0.cpp (RasteriseObject v2 chains + `#if 0`, edge1 / edge2 with a
+  pointer line naming f1e7bcc, attempt lines at RasteriseObject and Prepare), src/unk_4758b0.cpp and src/unk_4b9d30.cpp (attempt lines only),
+  this section; include/ unchanged.
+- Leads: Vec3::operator= (Sky::Update 56 -> 41 and GroupedLength retired; iteration 226 lists the users that need it); a SceneTransform
+  with Vec3 row members (ShadowUpdater's [z, y] holds); name-keyed slot ties at other equal-count pairs (RasteriseObject's edges).
+- Merge review (iteration 284, 2026-12-21): both accepted. AI vector types: ScenePoint was already Vec3; the AIDriver /
+  Obstacle / AiSegment members are Vec3 (Vec3Slot stays a real separate class with Spline 0x4a7f30), AiNode holds `Vec3 position`;
+  live casts in src/unk_49b8e0.cpp 97 -> 3 (SubV's PV, kept because P / SubV as Vec3 changes the EH state count or regroups Q's length),
+  every NONMATCHING function byte-identical. RasteriseObject 47 -> 14: the v2 projection as accumulator chains (verified: the same
+  function's v0 / v1 blocks and the exact 0x454d10, src/unk_452b20.cpp) and e1 / e2 renamed edge1 / edge2 -- a more descriptive name
+  that also breaks VC6's equal-reference slot tie by name (names are not evidence; recorded as such). Sky::Update: VC6 regroups the
+  length only because the function uses Vec3's user-written operator=; removing it (include/vec3.h) gives the original's tree -- LEAD
+  for a header round (check iteration 226's operator= users). ShadowUpdater: the original's [z, y] hold appears when the matrix rows
+  are Vec3 members -- LEAD (SceneTransform rows as Vec3). Prepare 199: operand-order ties only.

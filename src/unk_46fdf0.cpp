@@ -522,6 +522,13 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // 2026-12-20 (iteration 281, 1 compile): the lead's rows as `&lead->world.Row(n)` (were `&WorldRow(lead, n)`, the retired file-local
 // helper above) and the light matrix's up row as `DAT_00509680.Row(1) = -DAT_00509560;` (was `*(Vec3*)&DAT_00509680.m[4] = ...`;
 // previous text: commit 6c4453f): bytes identical (3336 / 199).
+// 2026-12-21 (iteration 284, ~7 compiles, 199 unchanged, raw 98): ehcheck: frame and EH states equal the original's (no hint);
+// x87check --sym --resolve --locals 0 differing events. The left hunks are relocation-masked operand-order ties (the x terms of the
+// first dot and the plane sums: the original loads the local / row operand first, ours the global; the tail translation sums: the
+// original's x pair centre-first and z / y terms row-first, ours centre-first throughout) and their schedule fallout (Multiply
+// argument interleave, tail fstp placement). The RasteriseObject levers of this iteration (accumulator chains in the original's load
+// order, name-keyed slot ties) do not apply: the frame already matches and the tied sums are already the original's trees. The
+// operand-order ties are not name-keyed: c renamed p / pos / centre / origin / anchor / q gives identical bytes (199, raw 98).
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -1130,6 +1137,15 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
 // 2026-12-17 (iteration 250, ~45 compiles): KEPT (natural, removes a pun): the typed node `MeshNode* node = obj->meshes.At(0)` with `node->chunks.size()` / `node->chunks[i]` instead of the raw ShadowMeshNodeRaw view: 38 -> 29 differing bytes, insdiff --norm 22 -> 4 lines; mesh edx / clear pointer esi now match the original. Left: `push 0` and `lea ecx` of the At() call sit before the m12 `fld` (original after the m12 store; with the lever-(k) volatile m12 store the push moves right and only lea/fadd [h] order is left, insdiff 2; steering not kept in a NONMATCHING function). No effect on the typed base: At(0) before/after m12/m13/m13Scaled/at function top (worse, 1381-1383), g_scanline/g_pitch before m12/m13 or before the call (705-759), m13 after the call, m13 first (8 lines), node const / const-first / u suffix / i outside the loop (33) / double At(), chunks.size() vs begin?end-begin:0 in the loop (51) or as a count local (1395), int i (1375), h declared after t/a/b (635), m12 temp / `m[12] = m[12] + h`, volatile h reads (m13 read 1376, m12 read 25 bytes / 8 lines), MeshList* local, comma forms (same as plain).
 // 2026-12-18 (iteration 271, ~3 compiles, nothing kept): `Vec3 e1; e1 = *v1;` (one more e1 reference, e2 unchanged): slots unchanged (e1 still -0x64), the e1 block's schedule changes, 48 differing. The push 0 / lea of the At() call sit above the m12 store because nothing orders them after it; in the original they follow `fstp m12` as if the m12 store were issued first (cf. the iteration-258 finding: stores through an inlined helper's reference parameter issue first), but no natural helper here is evidenced.
+// 2026-12-21 (iteration 284, ~14 compiles): 47 -> 14 differing (1372 B), raw insdiff -/+ lines 52 -> 4, --norm 12 -> 4; x87check
+// --sym --resolve --locals 0 regrouped. Kept: (1) the v2 projection as the v0 / v1 accumulator chains (`qe = m[4] * v2->y; qe = m[0] *
+// v2->x + qe; ...`, the original loads m[4] * y first; the iteration-279 parenthesised form loaded m[0] * x first; the exact 0x454d10
+// spells its row dots as the same chain, src/unk_452b20.cpp): 47 -> 34 alone;
+// (2) e1 / e2 -> edge1 / edge2, a name-keyed frame tie between the equally counted edges (u/v, ab/ac, s1/s2, e01/e02, da/db, a1/a2
+// keep ours; edge1/edge2 and edgeA/edgeB give the original's -0x58 / -0x64): 47 -> 27 alone, both 14. Not kept: the v2 pairs swapped
+// inside the parentheses (identical bytes), the g_origin product operands swapped (`m[2] * m[14]` ...: identical; the original loads
+// m[14] / m[13] / m[12] first in .x and m[13] / m[12] in .y / .z, ours the row element: a relocation-masked commutative tie, no bytes).
+// Left: `push 0` / `lea ecx` of the At() call above the m[12] fld (original after the m[12] store).
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
@@ -1172,15 +1188,18 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             const Vec3* v0 = &verts[idx[0]].position;
             const Vec3* v1 = &verts[idx[1]].position;
             const Vec3* v2 = &verts[idx[2]].position;
-            Vec3 e1 = *v1;
-            e1.x -= v0->x;
-            e1.y -= v0->y;
-            e1.z -= v0->z;
-            Vec3 e2 = *v2;
-            e2.x -= v0->x;
-            e2.y -= v0->y;
-            e2.z -= v0->z;
-            X87Cross(&cross.x, &e1.x, &e2.x);
+            // 2026-12-21 (iteration 284): e1 / e2 renamed edge1 / edge2 (the two triangle edges from v0); previous lines: commit f1e7bcc.
+            // The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide /
+            // high, NOTES iteration 257): edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.
+            Vec3 edge1 = *v1;
+            edge1.x -= v0->x;
+            edge1.y -= v0->y;
+            edge1.z -= v0->z;
+            Vec3 edge2 = *v2;
+            edge2.x -= v0->x;
+            edge2.y -= v0->y;
+            edge2.z -= v0->z;
+            X87Cross(&cross.x, &edge1.x, &edge2.x);
             float ly = g_lightDir.y, lz = g_lightDir.z; float d = cross.x * g_lightDir.x + lz * cross.z + ly * cross.y;
             if (*(int*)&d > 0) {
                 continue;
@@ -1210,10 +1229,17 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             ProjVertex* p2 = &g_proj[idx[2]];
             if (p2->visited == 0) {
                 p2->visited = 1;
+#if 0 // 2026-12-21 (iteration 284): the v2 projection as the accumulator chains of the v0 / v1 blocks above (qa..qd), in the
+      // original's load order (m[4] * y first); the same (a + b) + c trees (x87check --sym --resolve --locals 0 regrouped). Old line:
                 float x = (m[4] * v2->y + m[0] * v2->x) + m[8] * v2->z + m[12];
+#endif
+                float qe = m[4] * v2->y; qe = m[0] * v2->x + qe; qe = m[8] * v2->z + qe; float x = qe + m[12];
                 p2->x = x;
                 p2->fx = FloatToInt(x * kFixedOne);
+#if 0 // 2026-12-21 (iteration 284): as x above. Old line:
                 float y = m[13] - ((m[5] * v2->y + m[1] * v2->x) + m[9] * v2->z);
+#endif
+                float qf = m[5] * v2->y; qf = m[1] * v2->x + qf; qf = m[9] * v2->z + qf; float y = m[13] - qf;
                 p2->y = y;
                 p2->fy = FloatToInt(y * kFixedOne);
             }

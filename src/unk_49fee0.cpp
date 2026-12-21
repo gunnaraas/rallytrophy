@@ -207,6 +207,8 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // `ScenePoint Ahead(CarBody*)` (position + vel) for r3's two sums and v4 (1119 B / 709 / 210: by-value returns add temporaries),
 // ownSpeed / otherSpeed declared at the top of the loop body and assigned later (identical). x87check --sym --resolve --locals:
 // 0 differing events (no hidden re-association). Left as iteration 277.
+// 2026-12-21 (iteration 284, AI vector types): 1142 / 193 unchanged (bytes and relocation targets identical) with forward a Vec3
+// (`Vec3 dir(forward)`, cast retired).
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -223,7 +225,9 @@ void AIDriver::ScanObstacles()
     ownFwd.y = own->local.m[9];
     unkbc = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
-        Vec3 dir(*(Vec3*)&forward);
+        // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3
+        // dir(*(Vec3*)&forward);`.
+        Vec3 dir(forward);
         Normalize(dir);
         Car* oc = listeners[i]->car;
         CarBody* ownBody = ownCar->body;
@@ -588,7 +592,9 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     lat.y *= inv;
     lat.z *= inv;
     for (int i = 0; i < 8; i++) {
-        Vec3 t = *(Vec3*)&ob->corners[i] - own->position;
+        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 t =
+        // *(Vec3*)&ob->corners[i] - own->position;`.
+        Vec3 t = ob->corners[i] - own->position;
         float d = t.y * lat.y;
         d = t.z * lat.z + d;
         d = t.x * lat.x + d;
@@ -700,7 +706,9 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
     perp.y = 0;
     perp.z = -forward.x;
     for (int i = 0; i < 8; i++) {
-        Vec3 t = *(Vec3*)&ob->corners[i] - car->body->position;
+        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 t =
+        // *(Vec3*)&ob->corners[i] - car->body->position;`.
+        Vec3 t = ob->corners[i] - car->body->position;
         float d = t.z * perp.z + t.x * perp.x;
         if (side) {
             if (d < best) {
@@ -714,7 +722,9 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
             }
         }
     }
-    Vec3 e = *(Vec3*)&ob->corners[idx] - c;
+    // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 e =
+    // *(Vec3*)&ob->corners[idx] - c;`.
+    Vec3 e = ob->corners[idx] - c;
     float inv = 1.0f / (float)sqrt(e.x * e.x + e.z * e.z + e.y * e.y);
     e.x *= inv;
     e.y *= inv;
@@ -736,7 +746,9 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 // original: FUN_004a1390
 // In-place x87 transform of *point by the body matrix (TRANSFORM_IN_PLACE above); as an inline function its asm
 // forces the ebp frame and memory homes of the original.
-inline void XformInPlace(Vec3Slot* point, const float* matrix)
+// 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `inline void XformInPlace(Vec3Slot*
+// point, const float* matrix)`.
+inline void XformInPlace(Vec3* point, const float* matrix)
 {
     TRANSFORM_IN_PLACE();
 }
@@ -758,7 +770,9 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
     for (int i = 0; i < 8; i++) {
-        Vec3Slot* p = &ob->corners[i];
+        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3Slot* p =
+        // &ob->corners[i];`.
+        Vec3* p = &ob->corners[i];
         XformInPlace(p, src->local.m);
         Vec3* pos = &src->position;
         p->x += pos->x;
