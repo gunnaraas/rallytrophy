@@ -954,7 +954,10 @@ Stage::Stage(int a, int b, int c, int d)
     DEBUG_LOG("init environment");
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
-    InitEnvironment(*(const FlareString*)&texDir);
+    // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
+    // 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
+    // InitEnvironment(*(const FlareString*)&texDir);
+    InitEnvironment(texDir);
     AiPath* path = new AiPath;
     aiPath = path;
     if (d != 0) {
@@ -1889,7 +1892,16 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // budget (one setter fewer, Live() as casts, Sprite::SetColor __forceinline) expands the CarBodyEnv temporary's _Tidy (0x742) first
 // (2912 / 888, 2936 / 900, 2939 / 916); `=` vs `assign`, `+=` vs `append` at any of the sites: no change. So skid / env stay
 // FlareStringInl + MissingText2 for now. Scheduling: particles b colour before the ints, or 0x1c after it: no change (63).
-void Stage::InitEnvironment(const FlareString& dir)
+// 2026-12-21 (iteration 286, ~8 compiles, nothing kept: 63): glow constants: `sprite6b4.unk3c = 1;` first in its block gives the
+// original's registers (0xb in edx, 1 in ecx) but loads 1 first and stores 0x6f0 before 0x74c (90); unk3c at the other positions of
+// sprite6b4 / sprite788 (after the colour 161, 2-4: 90-93, before unk9c 68, sprite788 first 79, both first 161). x87check --sym
+// --resolve --locals and relocset: no difference. The texDir cast at the call in Stage::Stage needs include/: stage.h declares the
+// parameter as FlareString. Header prototype (scratch copy): `InitEnvironment(const struct StPath& dir)` in stage.h,
+// `MissingText2(const struct StPath& prefix, const char* name)` in unk_4137c0.h, `InitEnvironment(texDir)` and this definition
+// on `const StPath&`: all 42 functions of this file (relocation counts too) and the 110 of the twelve other stage.h TUs identical
+// (NOTES iteration 286). A real std::string parameter needs texDir, i.e. Stage::name, as std::string (iteration 262: ~Stage breaks).
+// 2026-12-21 (iteration 286): parameter was `const FlareString& dir` (commit b870862); StPath is the caller's texDir type.
+void Stage::InitEnvironment(const StPath& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)

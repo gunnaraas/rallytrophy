@@ -9632,3 +9632,79 @@ Targets in src/unk_46fdf0.cpp and src/unk_49b8e0.cpp (only these files edited). 
   1204 -> 1496 and the matrix copies turn member-wise -- rejected. RasteriseObject 14: the one-use m13Scaled retired (same float
   rounding, same bytes, verified); open lead: the original's `fadd [h]` waits for the m[12] store (h aliased / address-taken?).
   UpdateLookAheadTarget 84: operand tie-breaks here are count-sensitive (one extra copy flips the if arm); ~25 forms recorded.
+
+## Iteration 286 (RasteriseObject h, CollideWith copies) (2026-12-21)
+
+Leads of iteration 285. ~45 single-file compiles + 1 full run. Only comments changed (attempt lines in src/unk_46fdf0.cpp and
+src/unk_41b9e0.cpp, this section); include/ unchanged.
+- **ParallelShadow::RasteriseObject 0x4721b0: 14 unchanged.** h is a plain local: the original writes it with `fst [ebp-0x10]` right after
+  the fild of half (half in obj's dead parameter home [ebp+8]), reads it only in the two `fadd [ebp-0x10]`, and reuses the slot for the
+  triangle counter afterwards (`mov [ebp-0x10],0` at 0x4723ac), so it is neither a member / global / reference nor address-taken (the callers
+  pass only obj). Probe: h address-taken through a real call after the At() call (every m store may then alias h): push / lea still sit
+  right after the m[9] store, so h aliasing does not explain the original's placement after the m[12] store. Identical 14: m declared before
+  Multiply, `float* const m`, node declared at the top, surf read after the call, by-value / __forceinline ShiftXY(float*, dx, dy),
+  Shift(float*, d), ShiftXY(SceneTransform&, dx, dy). Left: the push / lea placement.
+- **CarBody::CollideWith 0x41d7d0: 5248 unchanged (raw insdiff 734).** The iteration-285 probe (no user operator=: 4664, raw 488) traced
+  to one site group: with a scratch POD block copy (not kept) the three negated plane normals `N = -m` (planes 1 / 3 / 5) give 488 alone;
+  the six `p = bx[k] * m + position` and the six RECORD `dv = -dv` give 734 (no effect). No original assignment is a rep movsd or a
+  base-pointer mov run: each copy reads the operator result through [eax] into the destination slots in both forms; what moves is the
+  frame layout (XformT argument homes ours -0xc8 / -0x58, original -0x54 / -0x5c; operator temp -0xd4 vs -0xd0) and the cull-loop registers.
+  Cumulative: one or two of the three as block copies 734 / 738, all three 488. Every member-wise spelling is 734 (planes[k].n = -m without
+  the N reference, void / Vec3&-returning assign helpers, pointer-read forms). So the original assigned the negated rows through a
+  trivially assignable type; Vec3's user operator= stays (iteration 285), and a struct holding a Vec3 (CPlane's implicit operator=) would
+  still call it. Not landed: 0x4203b0 returns Vec3 and no honest local type gives the copy. LEAD (header round): the class of 0x4203b0 /
+  0x4203e0 / 0x420430 -- iteration 223's pre-merge Vec3, which had no user operator= while ScenePoint had it -- as CPlane::n's type; check
+  Collide 0x41ca70 (its negated normals: block copy no effect; its positive `pl[k].n = Row(k)` as block copies 1259 -> 1280 raw, worse).
+- Reactors: no header change; in the final run FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50,
+  Car::SunFactor 0x45dac0 and ModelObject::CheckTriangles 0x4a7920 exact.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's versions of
+  the changed files is present. Changed: src/unk_46fdf0.cpp, src/unk_41b9e0.cpp (attempt lines only), this section. No for-merge copy.
+
+## Iteration 286 (MeshSet::Load, ColModel, InitEnvironment) (2026-12-21)
+
+Targets in src/unk_401c10.cpp, src/unk_419f00.cpp and src/unk_40c790.cpp (only these sources edited; include/ untouched).
+~60 single-file compiles in the workspace and a scratch copy, plus small scratch TUs, + 1 full run.
+- **One cause behind MeshSet::Load's hunk 1 and its old store-order fit: an ecx / edx preference flip.** Written naturally,
+  `owner = new ModelObject(file->parts[0]); tint = owner->position; MeshNode* sl = owner->meshes.At(0);`, the Vec3::operator= copy
+  takes the original's shape (x and y loaded ahead of the first store, 0x401d62), and the store order is decided by the registers
+  alone: ours x -> edx, y -> ecx, z -> edx (y must be stored before At's `lea ecx,[eax+0x124]`, z goes last), the original
+  x -> ecx, y -> edx, z -> ecx (z second, y last = the x, z, owner, y order the int* bit copies reproduced). The ModelObject
+  argument (ours ecx, original edx) is the same swap. **Kept:** the natural form (int* casts, the steering placement and the
+  `first` local in a dated `#if 0`): 6 -> 12 differing at 1213 B (the block's swap shows in full instead of being fitted by
+  placement; the other hunk, the latch reload order idx / i, unchanged). Not the flip (all 12): front() / *begin() / an inline
+  accessor for parts[0] and parts[k], a static_cast through SceneNode*, a hand-written vector view (moves the begin / deref
+  registers only), chained `first = owner = new`, early return, an `int n` size copy, declaration moves, a DEBUG_LOG or dead
+  statement at the top, an unused function compiled before Load, and (scratch copy of include/vec3.h) operator= returning void /
+  const Vec3& / __forceinline. The latch and hunk 1 are not symbol-count ties either (iteration 254).
+- **ColModel::ColModel 0x419f30: 18 unchanged; the centre copy is Vec3::operator= with the same flip.** The exact sibling 0x41a890's
+  spelling (`*(Vec3*)&centers[i] = *(const Vec3*)tris[i].c`, probe) gives the original's copy shape (two loads ahead) but with
+  ecx / edx swapped, and `this` reaches the normalise join in ecx instead of eax (2383 B / 600). A ColLocal struct copy is a block
+  copy (VC6 copies the source pointer first, `mov eax,esi`, and loads nothing ahead: 586); component copies never load ahead. So
+  the original's centre copy is that assignment; what is left in both functions is a register preference after an inlined
+  Vec3::operator=, not the copy's spelling. Lead (not settled): find what makes VC6 prefer edx for the first scratch temp in these
+  blocks (it does not follow preceding code, dead statements or file-scope symbol counts here).
+- **Stage::InitEnvironment 0x4137c0: 63 unchanged.** Glow constants: `sprite6b4.unk3c = 1` first gives the original's registers (0xb
+  edx, 1 ecx) but loads 1 first and moves the 0x6f0 store before 0x74c (90); other placements 68-161. x87check and relocset clean.
+- **The texDir cast (`InitEnvironment(*(const FlareString*)&texDir)` in Stage::Stage) needs a header change; prototype measured.**
+  StPath (Stage::Stage's path stand-in) and FlareString are stand-ins of one std::string; the parameter only reaches MissingText2
+  (operator+ 0x409130, out of line), so its stand-in type does not touch InitEnvironment's inline code. Header lead (scratch
+  copy, not applied: include/ is another agent's), four lines:
+  - include/stage.h: `void InitEnvironment(const struct StPath& dir); // 0x4137c0 ...` (was `const class FlareString&`; same symbol
+    weight in every TU: one forward-declared name each).
+  - include/unk_4137c0.h: `TmpString MissingText2(const struct StPath& prefix, const char* name); // 0x409130`.
+  - src/unk_40c790.cpp: `InitEnvironment(texDir);` and `void Stage::InitEnvironment(const StPath& dir)`.
+  Measured: all 42 marked functions of src/unk_40c790.cpp identical (bytes and relocation counts) and the 110 of the twelve other
+  TUs that include stage.h (unk_403c90, 40a640, 411170 with LoadConfig, 414870, 414fe0, 416240, 416e70, 416f30, 41b9e0, 4563e0,
+  4581f0, 491fb0) identical; reloccheck on the file 0 definite. FlareString then has no user (FlareStringBase / Inl stay). A real
+  std::string parameter needs texDir, i.e. Stage::name, as std::string, which iteration 262 measured breaking ~Stage 0x40ebc0.
+- Merge review (iteration 286, 2026-12-21): both accepted. MeshSet::Load 6 -> 12 ACCEPTED as a quality trade: the old body copied
+  tint through `int*` bit casts in a hand-picked x, z, owner, y store order -- unrelated-type casts plus steering in a NONMATCHING
+  function, both against AGENTS.md; `tint = owner->position` (Vec3::operator=) gives the original's copy shape, and what is left is
+  an ecx / edx preference swap (the same swap ColModel 0x419f30 shows under the sibling 0x41a890's operator= spelling). Old lines in
+  `#if 0`. Header patch from w2's prototype applied at merge: Stage::InitEnvironment and MissingText2 take `const StPath&`, the
+  `*(const FlareString*)&texDir` cast at Stage::Stage's call is retired (w2 measured all 42 functions of src/unk_40c790.cpp and 110
+  in the 12 other stage.h TUs identical; full run below). RasteriseObject: h is a plain local (its slot is reused by the triangle
+  counter) -- the aliasing idea is ruled out. CollideWith LEAD: the three negated plane normals (planes 1 / 3 / 5) are block copies
+  in the original (POD probe 734 -> 488 raw insdiff lines); type CPlane::n and the 0x4203b0 / 0x4203e0 / 0x420430 results as a
+  vector class without a user operator= -- a header round.

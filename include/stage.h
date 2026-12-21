@@ -397,7 +397,9 @@ public:
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
     void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets (2026-12-15, iteration 240: was StageSoundLoader::LoadSounds)
-    void InitEnvironment(const class FlareString& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
+    // 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
+    // void InitEnvironment(const class FlareString& dir);
+    void InitEnvironment(const struct StPath& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
     // 2026-12-15 (iteration 237): the StageSounds view (include/unk_414fe0.h) is retired: these were its methods (src/unk_414fe0.cpp), `this` is the Stage.
     void AddStart(PlaceObj* o);            // 0x414fe0: a "start" object's position into starts[digit]
     void AddSplit(PlaceObj* o);            // 0x4150b0: a "split" object's gate into splits[number]

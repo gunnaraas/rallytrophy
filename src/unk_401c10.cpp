@@ -129,10 +129,29 @@ MeshSet::~MeshSet()
 // 2026-12-17 (iteration 254, ~16 compiles): MeshPoint and MV are Vec3 (include/mesh_set.h, unk_401cf0.h): `new Vec3[frames]` and `d->a[idx] = vp->position; d->b[idx] = vp->normal;` (Vec3::operator=), CopyPoint and the casts retired: same 6 bytes. Tried for the 2 hunks, no change: a non-const ModelObject* copy-ctor parameter and a `const ModelObject&` overload with `*file->parts[0]` (header probes: ecx still), 1..8 / 12 / 16 typedefs before the function (not a symbol-count tie: 6 throughout), `for (int m = ...)` vertex loop, a while form of the subs loop (6), a separate `unsigned j` subs index (9: the idx / s slots swap and the latch reloads s, idx, j; base reloads idx, i, s; the original i, idx, s).
 // 2026-12-18 (iteration 266, 2 compiles, nothing kept): a `const std::vector<ModelObject*>& parts = file->parts;` reference for
 // size(), parts[0] and parts[k]: 1203 B / 946 (the reference lives across the function and takes a register). Left (6) as above.
+// 2026-12-21 (iteration 286, ~30 compiles + scratch TUs): 6 -> 12 differing (1213 B), kept for the source: `owner = new
+// ModelObject(file->parts[0]); tint = owner->position; MeshNode* sl = owner->meshes.At(0);` (Vec3::operator=; the int* bit copies
+// and the `first` local in a dated #if 0). Finding: with Vec3::operator= VC6 emits the original's copy shape (x and y loaded ahead
+// of the first store), and the store order only follows the registers: ours x -> edx, y -> ecx, z -> edx (y stored before the
+// `lea ecx,[eax+0x124]` of At, z last), the original x -> ecx, y -> edx, z -> ecx (z second, y last). The ModelObject argument
+// (ours ecx, original edx) is the same swap, so hunk 1 and the old x, z, owner, y store fit are ONE ecx / edx preference flip in
+// the block after `new`; the latch reload order (idx before i) is the other hunk. Not the flip (all 12 with the new form): the
+// argument as front() / *begin() / an inline PartAt(file, k) accessor (parts[0] and parts[k]) / a static_cast through SceneNode*
+// / a hand-written vector view's operator[] (probe: moves the begin / deref registers, not the copy), `ModelObject* first = owner
+// = new ...` (12; a `first` local with `owner = first` after the copy 15), an early `if (frames == 0) return;`, an `int n` copy of
+// size(), i / sl declared at the top, a DEBUG_LOG or a dead statement first, an unused function compiled before Load (no
+// preceding-code tie), and in a scratch copy of include/vec3.h Vec3::operator= returning void / const Vec3& / __forceinline
+// (identical; a body through float temporaries 896, a by-value parameter 962).
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
+        // 2026-12-21 (iteration 286): the first frame part is copied straight into owner and its position into tint with
+        // Vec3::operator=, the original's copy shape (x and y loaded ahead of the stores, as at 0x401d62). The int* bit copies in
+        // the original's store order (x, z, owner, y) were a fit to the register order, which follows from the same ecx / edx
+        // choice as the ModelObject argument (see the attempt line): casts and placement retired, 6 -> 12 differing bytes.
+        // Old lines (commit b870862):
+#if 0
         ModelObject* first = new ModelObject(file->parts[0]);
         int* pv = (int*)&first->position;
         int px = pv[0];
@@ -146,6 +165,10 @@ void MeshSet::Load(ModelFile* file)
         owner = first;
         t[1] = py;
         MeshNode* sl = first->meshes.At(0);
+#endif
+        owner = new ModelObject(file->parts[0]);
+        tint = owner->position;
+        MeshNode* sl = owner->meshes.At(0);
         unsigned i;
         for (i = 0; i < sl->chunks.size(); i++)
             count += sl->chunks[i]->count;

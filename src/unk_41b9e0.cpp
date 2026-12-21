@@ -1226,6 +1226,18 @@ int ColBody::Collide(TriCollector* q, int unused)
 // in esi (original edx -> ebx), 8 bytes short. No effect / worse: `ColModel* om;` declared at the top (identical), the cull section in
 // its own block with head / tail before it (6030 / 4938, raw 771), `contactCount++` (identical), A first with c2 before c1 (6023,
 // raw 768), 1..8 typedefs before the function (identical: not a symbol-count tie).
+// 2026-12-21 (iteration 286, ~20 compiles): which copies the iteration-285 probe (no user Vec3::operator=: 5248 -> 4664, raw insdiff
+// 734 -> 488) moves. Per-group probes with a scratch POD block copy (`*(PodV3*)&x = (const PodV3&)y`, not kept): the six `p = bx[k] * m
+// + position` and the six `dv = -dv`: 734 (no effect); the three negated plane normals `N = -m` (planes 1 / 3 / 5): 488, the whole
+// probe result. No assignment in the original is a rep movsd or a base-pointer mov run: every Vec3 copy reads the operator result
+// through [eax] into the destination's own slots under both operator= forms, and what moves is the frame layout (XformT argument homes
+// -0xc8 / -0x58 -> the original's -0x54 / -0x5c, the operator temp -0xd4 -> -0xd0) and the cull-loop registers. The effect is
+// cumulative: one or two of the three normals as block copies give 734 / 738, all three 488. Member-wise copies in every spelling give
+// 734: `planes[k].n = -m` without the N reference, void AssignV(Vec3&, const Vec3&), Vec3&-returning AssignR, float* source, PodV3*
+// destination with Vec3 source reads. So the original assigned the three negated rows through a trivially assignable type, while
+// Vec3 keeps its proven user operator= (iteration 285) and the implicit operator= of a struct holding a Vec3 (CPlane) would still call it.
+// Not landed: 0x4203b0's result is Vec3 and no honest local type gives the block copy. Lead: the class of 0x4203b0 / 0x4203e0 / 0x420430
+// (iteration 223: these were the pre-merge Vec3's, which had no user operator=; ScenePoint had it) for CPlane::n and the negated rows.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;

@@ -1155,6 +1155,15 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // and `float*` aliases of h, an inline FirstNode(obj) for the At() call, by-reference Shift(x, y, d) / Shift(m, const float& d)
 // helpers: all identical. Probe only: the volatile m[12] store puts push after it but lea after the next fadd [h] (9 differing):
 // in the original the fadd waits, as if the h load depended on the m[12] store. Left: the push / lea position.
+// 2026-12-21 (iteration 286, ~12 compiles): 14 differing unchanged, nothing kept. How h reaches the function: a plain local of this
+// function, not a member, global or reference: the original writes it with `fst [ebp-0x10]` straight after the fild of half (half
+// itself in obj's dead parameter home [ebp+8]) and reads it only in the two `fadd [ebp-0x10]`; the slot is reused afterwards for the
+// triangle counter (`mov [ebp-0x10],0` at 0x4723ac), so h is dead after the m block and not address-taken (callers pass only obj:
+// RasteriseObject(lead) / RasteriseObject(casters[i])). Probe: h address-taken through a real call (`ProbeUse(&h)` after the At() call)
+// makes every m store a possible alias of h, but push / lea stay right after the m[9] store, so h aliasing is not what holds them
+// in the original. No effect (identical 14): m declared before Multiply, `float* const m`, node declared at the top, surf read after
+// the call, by-value ShiftXY(float*, dx, dy) inline / __forceinline, Shift(float*, d), ShiftXY(SceneTransform&, dx, dy); h after a / b
+// 1380 B / 677. Left: the push / lea position (a scheduler placement no aliasing or helper form reproduces).
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
