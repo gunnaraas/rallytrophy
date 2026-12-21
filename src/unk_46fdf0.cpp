@@ -1146,6 +1146,15 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // inside the parentheses (identical bytes), the g_origin product operands swapped (`m[2] * m[14]` ...: identical; the original loads
 // m[14] / m[13] / m[12] first in .x and m[13] / m[12] in .y / .z, ours the row element: a relocation-masked commutative tie, no bytes).
 // Left: `push 0` / `lea ecx` of the At() call above the m[12] fld (original after the m[12] store).
+// 2026-12-21 (iteration 285, ~30 compiles): 14 differing unchanged (1372 B, raw insdiff 4). Kept (byte-identical, readability): the
+// one-use temp m13Scaled dropped, `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` (VC6 forwards the first m[13] store into the add;
+// `m[13] *= -b` and `-m[13] * b` give the same bytes). The push / lea of the At() call stay right after the m[9] store whatever the
+// m block looks like: one-expression `-(b * m[13]) + h` is folded to `h - b * m[13]` (fsubr, 1360-1362 B), m12 first (1360), m13 fully
+// first (13 differing, fp order moved), the m13 read before m[9] / m[1] (1382-1388), an unrelated global in place of m[13] (push still
+// after m[9]: not an m9 -> m13 alias stall), DAT_00509600.m[..] spellings, Row(3).x / .y and a `Vec3&` Row(3) alias, `const float&`
+// and `float*` aliases of h, an inline FirstNode(obj) for the At() call, by-reference Shift(x, y, d) / Shift(m, const float& d)
+// helpers: all identical. Probe only: the volatile m[12] store puts push after it but lea after the next fadd [h] (9 differing):
+// in the original the fadd waits, as if the h load depended on the m[12] store. Left: the push / lea position.
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
@@ -1170,9 +1179,15 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     m[1] *= b;
     m[5] *= b;
     m[9] *= b;
+#if 0 // 2026-12-21 (iteration 285): the one-use temp m13Scaled dropped; the y row scale and the translation are written as the
+      // scale-then-shift they are (identical bytes: VC6 forwards the m[13] store into the `+= h`). Old lines (commit 58c078a):
     float m13Scaled = -(b * m[13]);
     m[12] += h;
     m[13] = m13Scaled + h;
+#endif
+    m[13] = -(b * m[13]);
+    m[12] += h;
+    m[13] += h;
     MeshNode* node = obj->meshes.At(0);
     g_scanline = surf->bits;
     g_pitch = surf->pitch;

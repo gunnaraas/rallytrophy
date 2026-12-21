@@ -9561,3 +9561,74 @@ Targets in src/unk_4b9d30.cpp, src/unk_4758b0.cpp, src/unk_46fdf0.cpp (only thes
   length only because the function uses Vec3's user-written operator=; removing it (include/vec3.h) gives the original's tree -- LEAD
   for a header round (check iteration 226's operator= users). ShadowUpdater: the original's [z, y] hold appears when the matrix rows
   are Vec3 members -- LEAD (SceneTransform rows as Vec3). Prepare 199: operand-order ties only.
+
+## Iteration 285 (Vec3 operator=, SceneTransform rows) (2026-12-21)
+
+Leads of iteration 284's merge review. ~13 single-file compiles + 2 full runs (one probe, one on the final sources). Nothing but
+comments changed.
+- **Vec3's user-written operator= stays (decided on evidence).** Probe: include/vec3.h with `operator=` renamed to an unused inline
+  member of the same shape (`CountKeep`, count-neutral, as iteration 227), full match.py (non-quiet), header restored byte-identical
+  afterwards. 1986 / 2027 MATCH: 41 exact functions in 19 TUs need the user operator= (iteration 227: 33 in 16; new since then:
+  SceneNode::CopyFrom 0x4b2a10, the ColHolder ctors 0x41b7f0 / 0x41b8c0, Car::Update 0x45b900, CarRain::SetBounds 0x46e1a0,
+  ModelFile::ReadBatch / ReadBatchSmall 0x4b1af0 / 0x4b1ec0, SweepSphereEdge 0x4b4090 (exact since), MeshModel::SetDeformSource /
+  Repair); CheckTriangles 0x4a7920 is the 4-byte tie among them. No exact function needs it absent. Full list (differing bytes):
+  ModelObject::UpdateBoundsFromMesh 0x4a6dc0 (0 -> 110); ModelObject::CheckTriangles 0x4a7920 (0 -> 4); ModelObject 0x4a6ac0 (0 -> 298); ModelObject::SetBaked 0x4a75a0 (0 -> 533); SceneNode::CopyFrom 0x4b2a10 (0 -> 192); SceneNode::Slot3 0x4b2d50 (0 -> 533); UpdateSceneWorldTransforms 0x4b2c30 (0 -> 207); SceneSphere::SetPoint 0x4b4c40 (0 -> 26); StageSign::Sync 0x40a7f0 (0 -> 53); Stage::NearSphere 0x417e60 (0 -> 106); BoundsNode::Split 0x418430 (0 -> 244); TriCollector::Closest 0x4193a0 (0 -> 874); TriCollector::Contact 0x419770 (0 -> 955); TriCollector::ContactList 0x419be0 (0 -> 626); ColModel 0x41a890 (0 -> 1408); ColHolder 0x41b7f0 (0 -> 168); ColHolder 0x41b8c0 (0 -> 173); CarBody::CarBody 0x41bab0 (0 -> 352); CarBody::Integrate 0x41c010 (0 -> 453); CarBody::Damp 0x41c220 (0 -> 199); CarBody::UpdateDerived 0x41c390 (0 -> 203); CarBody::FUN_0041c540 0x41c540 (0 -> 749); Car::Update 0x45b900 (0 -> 412); CarRain::SetBounds 0x46e1a0 (0 -> 237); CarLight::CarLight 0x46e8e0 (0 -> 113); CityLight::CityLight 0x46eec0 (0 -> 561); AIDriver::FUN_0049d720 0x49d720 (0 -> 109); ModelFile::ReadMesh 0x4b0e90 (0 -> 906); ModelFile::ReadMeshChunk 0x4b13c0 (0 -> 469); ModelFile::ReadLight 0x4b1640 (0 -> 177); ModelFile::ReadCamera 0x4b18b0 (0 -> 90); ModelFile::ReadCamera2 0x4b19b0 (0 -> 223); ModelFile::ReadBatch 0x4b1af0 (0 -> 562); ModelFile::ReadBatchSmall 0x4b1ec0 (0 -> 575); SpecialsMask 0x4b3050 (0 -> 792); FUN_004b3dd0 0x4b3dd0 (0 -> 113); ?SweepSphereEdge@@YADPAM0M0000@Z 0x4b4090 (0 -> 649); MeshModel::ComputeBounds 0x4b8b10 (0 -> 274); MeshModel::ComputeBoundsAndSphere 0x4b8c30 (0 -> 156); MeshModel::SetDeformSource 0x4b91c0 (0 -> 658); MeshModel::Repair 0x4b9530 (0 -> 160).
+- Why (SceneNode::CopyFrom, insdiff of the probe object): the original copies `position` (+0x14) component by component at its own
+  offsets, interleaved with the neighbouring scalar copies, and only the two matrices with `rep movsd`; the implicit operator= copies
+  the Vec3 as one block through a base pointer (`lea edx, [ebp+0x14]; mov ecx, [edx]; lea eax, [ebx+0x14]; ...`). The same shape
+  decides the other 40 (iteration 227's description).
+- NONMATCHING under the probe (against the final run's objects): better without: CarBody::CollideWith 0x41d7d0 5248 -> 4664, Stage::Stage 0x40c9b0 4880 -> 4864, ShadowUpdater::Update 0x4b9d30 1204 -> 1186 (size 1704 -> 1710, original 1750), DecodeArgb32 0x4ab910 38 -> 37; worse: MeshSet::Load 6 -> 478, Stage::InitEnvironment 63 -> 1808, ColModel 0x419f30 18 -> 1728, BarycentricWeights 11 -> 746, ParallelShadow::Prepare 199 -> 1191, UpdateLookAheadTarget 85 -> 1894, ScanObstacles 193 -> 727, Car::PlaceAt 143 -> 653, UpdateWheelContact 84 -> 164, ViewManager::UpdatePose 863 -> 1912, SweepQuery/TriCollector::Cast 922 -> 1757, CarBody::Respond 1884 -> 2714, Collide 2393 -> 2407, ResolveContacts 1535 -> 1595, Wheel::UpdateForces 2280 -> 2375, CityLight::Render 1200 -> 1344, UpdatePredictedTarget 1519 -> 2285; the other 37 identical. Sky::Update stays 56 under the probe because its source keeps GroupedLength (iteration 284: plain spelling 41).
+- **Sky::Update 0x475eb0 stays at 56 with GroupedLength** (the behaviour fix of iteration 280). With the operator kept: plain
+  `(r - q).Length()` is 47 differing but regrouped ((y*y + z*z) + x*x; x87check --sym --resolve --locals 1 regrouped), so it is not
+  taken; `Vec3 end = q + sc * d` (new local for the trace end, no operator= use) is not regrouped but 1421 B / 874 and contradicted by
+  the original, which copies the + result (dword movs from [eax]) into r's own slot -0x7c, i.e. an assignment; operator= declared
+  const-returning or `__forceinline` (Sky TU only): 47, still regrouped. Why VC6 regroups the sum when the inline operator= is used stays
+  open (LEAD); the original evidently had the user operator= and the (x*x + y*y) + z*z tree together.
+- **SceneTransform rows as Vec3 members: not landed (measured worse).** VC6 rejects class members with constructors in a union, so the
+  only form that keeps the ~990 `m[k]` / `.m` users unchanged is a member struct (`m` = {Vec3 right; float; Vec3 up; float; Vec3
+  forward; float; Vec3 pos; float;} with `operator[]` and float* conversions). Header probe (restored byte-identical): ShadowUpdater::Update
+  0x4b9d30 1704 B / 1204 -> 1824 / 1496 and no `fstp st(2)` hold; the same wrapper over a plain `float v[16]` is 1704 / 1220, so the cost
+  is the Vec3 rows, not the wrapper. scene_object.cpp: SceneNode::CopyFrom 257 -> 407 B and UpdateSceneWorldTransforms 273 -> 468 B: with
+  Vec3 (user operator=) rows the implicit SceneTransform::operator= is member-wise, while the original copies matrices with `rep movsd`
+  (a trivial copy). A SceneTransform::operator= doing a memcpy brings the sizes back (257 / 39, 273 / 56 differing) but is a made-up
+  member and leaves ShadowUpdater at 1824 / 1496. So the original's matrix is not four Vec3 rows of today's Vec3: a trivially assignable
+  matrix (float m[16] or POD rows); iteration 284's [z, y] hold from a file-local struct of Vec3 rows stays a diagnostic.
+- Reactors: no header code changed (vec3.h comment only), measured in the final run: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0 and ModelObject::CheckTriangles 0x4a7920 exact.
+- Result (final full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged; NONMATCHING bytes unchanged (comment-only edits). Every `//` line of the main repo's versions of the changed files is present.
+- Changed: include/vec3.h (dated comment at operator=), src/unk_4758b0.cpp and src/unk_4b9d30.cpp (dated attempt lines), this section.
+  No for-merge copy.
+
+## Iteration 285 (RasteriseObject, UpdateLookAheadTarget) (2026-12-21)
+
+Targets in src/unk_46fdf0.cpp and src/unk_49b8e0.cpp (only these files edited). ~85 single-file compiles + 1 full run.
+- **ParallelShadow::RasteriseObject 0x4721b0: 14 differing unchanged (1372 B, raw insdiff -/+ 4).** Kept, byte-identical (readability):
+  the one-use temp m13Scaled is gone, `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` (VC6 forwards the first m[13] store into the
+  add; `m[13] *= -b` gives the same bytes). **Finding: the push / lea of the At() call land right after the m[9] store in every non-volatile
+  form of the m block**, and the position does not depend on the m[13] load (an unrelated global there: same place), on how m, h or the
+  translation row is spelled (DAT_00509600.m, Row(3), `Vec3&` / `const float&` / `float*` aliases, by-reference Shift helpers), or on
+  the call (`obj->meshes.At(0)` through an inline accessor). VC6 folds `-(b * m[13]) + h` written as one expression to `h - b * m[13]`
+  (fsubr), so the original had the negation and the add in separate statements. Probe only (volatile m[12] store, 9 differing): push
+  follows the store but lea comes after the next `fadd [h]`; in the original lea precedes it, as if that h load waited for the m[12]
+  store. m13 fully first (13 differing but raw 6: fp order moved) not kept.
+- **AIDriver::UpdateLookAheadTarget 0x49d970: 2648 / 84 unchanged (raw 52).** u2 arm: the tree is canonical (operand orders and the
+  `(float)` cast identical; a float / double `len` local in the arm identical / 88). `(float)((u - 1.0f) * (double)LenZXY(dir)) * f2`
+  moves the length pop to the original's place (as iteration 119's segLenD did) but adds a copy and flips the if arm's `pathWidth *
+  unk11c` order (2652 / 553). That flip shows the x87 operand tie-break here is count-sensitive, so the else arm's `pathWidth *
+  lateral.x` (lateral.x loaded first, also in UpdatePredictedTarget) is likely a tie too: the spellings (sum order, `*=` normalise,
+  `m = pathWidth` first, 1-3 unused initialised locals as a probe) do not flip it alone. unkc8 / unkd4: `unkc8 = ...` / `unkd4 = ...`
+  through Vec3::operator= are byte-identical to SetV (not kept: operator= is the iteration-284 header lead to retire). The epilogue
+  `fld` placement does not move with pts / w and the body in an inner block that closes before `return 0.0f` (probe).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's versions
+  of the two files is present; every other function of both files keeps its result. Changed: src/unk_46fdf0.cpp (m13 lines + `#if 0`
+  naming 58c078a, attempt line), src/unk_49b8e0.cpp (attempt line only), this section; include/ unchanged.
+- Leads: RasteriseObject: what makes the original's `fadd [h]` wait for the m[12] store (h address-taken / aliased in the original?);
+  UpdateLookAheadTarget: the operand tie-break count (find which real local or temp the original has more or fewer of; D2's cast
+  flipped the if arm), the u2 arm's double-typed length.
+- Merge review (iteration 285, 2026-12-21): both accepted; no byte changes. Vec3::operator= is real: renaming it (symbol count
+  kept) drops MATCH to 1986 -- 41 exact functions in 19 TUs need the user operator= (SceneNode::CopyFrom 0x4b2a10 copies position
+  component-wise among the scalars, the matrices by rep movsd). Sky::Update keeps GroupedLength (the plain spelling is regrouped =
+  a different sum; a fresh local contradicts the asm's store into r's own slot). SceneTransform rows as Vec3 members: ShadowUpdater
+  1204 -> 1496 and the matrix copies turn member-wise -- rejected. RasteriseObject 14: the one-use m13Scaled retired (same float
+  rounding, same bytes, verified); open lead: the original's `fadd [h]` waits for the m[12] store (h aliased / address-taken?).
+  UpdateLookAheadTarget 84: operand tie-breaks here are count-sensitive (one extra copy flips the if arm); ~25 forms recorded.

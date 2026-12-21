@@ -78,6 +78,11 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // (those rows passed as `&axes.m[0]` .. at the calls: the leas move after the call as in the original, 1722 B, but 1217 differing, raw 362,
 // --norm 98: not kept). No effect: the p[] zero stores after the z read (the iteration-283 zero-store lever), renames ang -> angle /
 // phase / u0, f4 -> u0, len -> d, z / x -> cz / cx (identical bytes: the ang / f4 slot is not a name-keyed tie).
+// 2026-12-21 (iteration 285, 3 compiles, nothing kept, 1204 unchanged): SceneTransform with Vec3 row members (include/scene_object.h probe,
+// restored: `float m[16]` -> a member struct {Vec3 right; float; Vec3 up; float; Vec3 forward; float; Vec3 pos; float;} with operator[] /
+// float* conversion, so the m[k] users compile unchanged): 1824 B / 1496 differing, and no `fstp st(2)` hold; the same wrapper over a
+// plain float v[16] is 1704 / 1220 (the wrapper itself is near-neutral, the Vec3 rows cost). The rows also turn every matrix copy
+// member-wise (Vec3's user operator=): SceneNode::CopyFrom 0x4b2a10 257 -> 407 B (the original copies local / world with rep movsd).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

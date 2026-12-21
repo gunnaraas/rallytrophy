@@ -1034,6 +1034,16 @@ __forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z
 // (car eax -> ecx, body ecx -> edx, temp edx -> eax; UpdatePredictedTarget's identical SetV lines match), the epilogue fld placement.
 // 2026-12-21 (iteration 284, AI vector types): 2648 / 84 unchanged (bytes and relocation targets identical) with sideways / lateral /
 // unused as Vec3 (were Vec3Slot), the members' casts retired, dir / dir2 spelled Vec3 and the Vec3Slot overloads of LenZXY / CopyXZ gone.
+// 2026-12-21 (iteration 285, ~25 compiles): 2648 / 84 unchanged (raw insdiff 52), nothing kept. u2 arm (pop of the length copy after
+// the f2 multiply): `(LenZXY(dir) * (u - 1.0f)) * f2`, `f2 * (...)`, `(float)((u - 1.0f) * LenZXY(dir)) * f2`, a float or double `len`
+// local in the arm: identical (double len 88); `(double)LenZXY(dir)` in the product 2640 B / 554, cast back to float 2652 / 553 (the
+// arm's pop moves to the original's place but adds `fld st(1); fmulp` and flips the if arm's pathWidth * unk11c order: the operand
+// tie-break is count-sensitive here); the f2 quotient inline (a different association, 265). Else arm (`pathWidth * lateral.x` loads
+// lateral.x): `unk140.x + pathWidth * lateral.x`, `lateral.x *= inv` normalise: identical; `m = pathWidth` first 2644 / 327; 1 unused
+// initialised int (probe, lever s): identical, 2-3: 2656 / 407; `(&pathOffset)[1]` probe: identical (folded to the same tree). unkc8 /
+// unkd4 (the original stores the first copy x, z, y and rotates eax / ecx / edx the other way): `unkc8 = ...` and both through Vec3's
+// operator=: identical (not kept: operator= is a header lead to retire). Epilogue fld: pts / w and the body in an inner block ending
+// before `return 0.0f` (probe): identical. Left as before: the four hunks.
 float AIDriver::UpdateLookAheadTarget()
 {
     // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):

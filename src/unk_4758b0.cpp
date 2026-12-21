@@ -267,6 +267,11 @@ static inline float GroupedLength(const Vec3& v)
 // return sqrt(s + z*z)` (804) or on float copies z, y, x (761), Normalize's sum written x, y, z (Length still regrouped), 1-5 typedefs
 // before the function (no change), renames y -> aspect / ey / sy, ty -> hy / ey, cs -> co, v -> alpha, s -> size (identical: the
 // y / v-s-ty / cs slot hunks are not name-keyed ties).
+// 2026-12-21 (iteration 285, ~8 compiles, nothing kept, 56 unchanged): Vec3's user-written operator= STAYS (include/vec3.h): a count-neutral
+// full run without it breaks 41 exact functions (NOTES iteration 285), so GroupedLength stays as the behaviour fix. With the operator kept:
+// the plain `(r - q).Length()` is 47 differing but regrouped ((y*y + z*z) + x*x, the original (x*x + y*y) + z*z); a new local
+// `Vec3 end = q + sc * d` for the trace end is not regrouped but 1421 B / 874 (the original copies the + result into r's slot
+// -0x7c: an assignment); operator= declared const-returning or __forceinline: 47, still regrouped.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

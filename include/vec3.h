@@ -30,6 +30,10 @@ public:
     Vec3 operator-(const Vec3& o) const; // 0x414330 (out of line, returns through a hidden pointer)
     Vec3 operator*(float k) const;     // 0x40b0c0 (out of line)
     Vec3 operator-() const;            // 0x4203b0 (out of line, negated copy through a hidden pointer)
+    // 2026-12-21 (iteration 285): the user-written operator= is the original's (re-measured: a count-neutral full run without it
+    // breaks 41 exact functions in 19 TUs; the original copies a Vec3 member component by component at its own offsets, e.g.
+    // SceneNode::CopyFrom 0x4b2a10's position, where the implicit one copies through a base pointer). Sky::Update 0x475eb0 keeps
+    // its file-local GroupedLength. NOTES iteration 285.
     Vec3& operator=(const Vec3& other)
     {
         x = other.x;
