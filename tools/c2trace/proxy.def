@@ -1,0 +1,3 @@
+EXPORTS
+_AbortCompilerPass@4=_AbortCompilerPass@4 @1
+_InvokeCompilerPass@12=_InvokeCompilerPass@12 @2

@@ -153,3 +153,5 @@ They expect locally supplied game files and toolchain components; see
   executable's import-call dispatcher.
 - [`ghidra/`](ghidra/): scripts for exporting function inventories and
   decompilation ranges from a local Ghidra project.
+- [`c2trace/`](c2trace/): traces the VC6 back end while it compiles a file (instruction lists per phase, operand sort
+  keys, write watches) and documents the c2.dll functions read so far.

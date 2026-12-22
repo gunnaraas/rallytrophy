@@ -10814,3 +10814,36 @@ and this section changed, include/ untouched, no for-merge copy. ~95 single-file
   it at equal bytes without that evidence). Lead: the induction-variable base follows the second float-read spring / wheel field in
   source order (original bases at vel +0x28 and vec124.z +0x12c). CityLight::Render 82 unchanged (the -d operand is an out-of-line
   operator-() result, outside the rule).
+
+## Iteration 300 (reading c2.dll: the commutative operand order is a sort) (2026-12-22)
+
+Method: c2.dll 12.0.8966 decompiled (2473 functions; assert strings name 48 source modules) and traced live with
+`tools/c2trace/` (instruction list per phase, write watches). Tracing does not change the generated code.
+
+**The rule (c2 0x1070d7dd -> 0x1070f584 sort, 0x1070f6ae compare, 0x1070da9a key).** The operands of every commutative operation
+(opcodes 16d, 16f, 172-174, 17e, 17f; 16d is add, 16f multiply) are sorted by an unsigned 32-bit key, larger first:
+
+- bits 24-31: expression depth (+7 / +5 for two node kinds, 0xe and 0x12); bits 16-23: node count (constants 0, other leaves 1);
+- bits 0-15: a hash. Temp (storage type 3) number i: `i << 6`. Other symbol: `((h << 5) >> 16) ^ ((h & 0x7ff) << 5)` with
+  h = `(i >> 16) ^ (i & 0xffff)`. Memory read: `disp + (op - 0x145) + (key(base) << 8)`. A symbol with a single definition uses
+  the hash of the defining expression, not its number.
+- The sort runs again in later passes, after loads have been folded into operands, so an order seen early can flip.
+
+This is what the "expression > global > frame leaf > pointer leaf / later-first-named first" rule (iterations 293-299) was
+measuring from outside. Checked against the trace of unk_44ea60.cpp: 11464 of 13067 leaf keys predicted from the number alone;
+the rest are taken to be single-definition symbols (read from the code, not checked one by one).
+
+**Numbers.** Symbols come from pools of 32 (0x107079c3), renumbered per function in c2: unused externs, typedefs and locals never
+reach it (22 declaration-count variants: no change). Dead assignments move only the named-local numbers. Temps are numbered in the
+shared-expression pass (0x107130cb), so only expressions that survive to that pass move them. A temp's key as a memory base depends
+on its number mod 4 only.
+
+**SlotMenu::Frame 0x44ed90 (still 1 byte).** `ptr + n` of the last _Eos: n is number 1167 (key 91e0), the ptr address temp is 1787
+(1787 mod 4 = 3, key c007), so ptr sorts first; with 0, 1 or 2 mod 4 the original `[edi+ecx]` results. Shown causal: one extra
+surviving expression before the letter loop (probe only, changes behaviour) gives 1788 and flips this store and neither sibling.
+So the original has a different number of surviving expressions between the _Eos in EraseFromA (temp 1724) and this one, or before
+both. About 250 spellings tried (helpers' compare / argument / local forms, loop and legal-character forms, discarded reads): none
+exact. `ResizeA(length() - 1)` without the n local flips it but changes the c == 8 block and the fill's len/ptr load; `int c`
+flips it but changes the frame. Kept: EraseAll and EraseFromA use EosInline(n) like the append (one _Eos form; no byte change).
+
+Next: read color.c / regasg.c (register ties), schedmd.c (scheduling), stack.c (slots), inline.c (inline budget) the same way.

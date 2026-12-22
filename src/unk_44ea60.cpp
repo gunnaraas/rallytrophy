@@ -199,7 +199,7 @@ struct C_Str {
             std::char_traits<char>::move(ptr, ptr + m, len - m);
             unsigned int n = len - m;
             if (Grow(n, false)) {
-                ptr[len = n] = 0;
+                EosInline(n);
             }
         }
     }
@@ -218,7 +218,7 @@ struct C_Str {
             std::char_traits<char>::move(ptr + pos, ptr + pos + m, len - pos - m);
             unsigned int n = len - m;
             if (Grow(n, false)) {
-                ptr[len = n] = 0;
+                EosInline(n);
             }
         }
     }
@@ -340,6 +340,9 @@ static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((Men
 // slot hunk; n block-scoped was tried 2026-12-15; no second quantity). Exe scan: Frame's three _Eos stores (0x44f745, 0x44f7f3,
 // 0x44f9b5) are all n base in the original (ours: the two Erase sites are, this one is not); the other expanded append(1, c) in the
 // exe (0x48c4b0) is ptr base, with ptr loaded before len.
+// 2026-12-22 (iteration 300, ~250 compiles, c2.dll read and traced): the store order is a sort on symbol-number hashes: the ptr
+// address temp is number 1787 (mod 4 = 3) and must be 0, 1 or 2 mod 4, so the original has a different count of expressions that
+// survive to the shared-expression pass before it (NOTES "Iteration 300"; tools/c2trace). EraseAll / EraseFromA now use EosInline.
 // original: FUN_0044ed90
 int SlotMenu::Frame()
 {
