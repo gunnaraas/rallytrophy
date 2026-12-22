@@ -10108,3 +10108,84 @@ single-file compiles + 1 full run.
   vector scale `p *= cap / speed` through an inline AiVec3::operator*=(float), p onto AiVec3 like n / v0 -- same computation, more
   readable; the byte gain is a tie inside the function (unused-local probes flip it), NOT evidence of the original's spelling.
   Header lead: Vec3 lacks operator*=(float). PointsScreen 766 unchanged (`this` register home, not a symbol-count tie).
+
+## Iteration 292 (UpdatePredictedTarget, Vec3 scale) (2026-12-22)
+
+Targets AIDriver::UpdatePredictedTarget 0x49e3d0 (src/unk_49b8e0.cpp) and the Vec3 `operator*=(float)` header lead. ~75 single-file
+compiles + 1 full run. Only an attempt block in src/unk_49b8e0.cpp and this section changed; include/ untouched.
+- **What is left in 0x49e3d0 (3592 / 1339) is commutative operand order plus the integer rotation.** Diffed with eax / ecx / edx
+  renamed to one register: 140 changed lines in 35 hunks (raw 486). Every x87 hunk is the order of a commutative operand pair: the cap
+  arm keeps k to the merge only because the original loads p.z first (`fld p.z; fmul st,st(1)`); the two v2.LengthXZ compares and arm
+  3's LengthXZY keep z (`fld st(1); fmul st,st(2)` ... `fstp st(1)`) only because the original evaluates x * x first; the six
+  `v.x = p.x + v.x` adds and the else arm's pathWidth * side. The callee-saved homes (esi this, edi player / cur, ebp path / u1, ebx
+  segment index / car / i / u0 / &unk134) are already the original's.
+- **Naming lever (new).** Which operand of `p.x + v0.x` VC6 loads first follows whether p.x / p.z are named directly before it: with
+  `p.x = body->vel.x ...` (or the speed's `p.x * p.x`) at the top, v is loaded first for x, y and z; with `p = body->vel; p.y = 0;
+  float speed = p.LengthXZ();` (p reached only through inline members until the arms; `p.y = 0` named) all six adds come out as the
+  original's (p first for x / z, v first for y). The body local stays: `p = car->body->vel` copies through a base pointer (`add
+  eax,0x1cc`), the local keeps the original's direct offsets. So the original most likely did not name p.x / p.z before the arms.
+  Not kept: it also moves the top's x * x-first schedule (only the one-use `xx` reproduces it) and the n-normalise tie (3590 / 1561, raw
+  483); with `float k = cap / speed; p *= k;` the cap arm matches too (3590 / 1557, raw 481, renamed diff 135) while p.x * k flips.
+- **Where the tie sits.** One dead store (int or float, any constant) anywhere from the function top to arm 1's inner-else
+  SetSpline flips the tie (1519); after that call, or an unused uninitialised local anywhere, nothing changes; two dead stores 1738
+  and 4 / 16 / 48 the same 1738, so it is not a symbol count mod 64. In the vel spelling dead stores change nothing. Arm locals moved to
+  function scope (t / t2, then the steps): 2571 / 2733 (the per-arm scopes are right). A scratch TU (8 small functions) shows the
+  `x * x + z * z` order depending on both the store order of the fields and the source order; inside 0x49e3d0 the source order of
+  LengthXZ is canonicalised (identical bytes), and z, y, x copies give x first only by storing in that order (1380).
+- Also measured: speed as `(float)sqrt(p.x * p.x + p.z * p.z)` without `xx` 1377 (same tie state, only the top schedule; `xx` is a
+  one-use temp worth 38 bytes); `p.Length()` with p.y = 0 = LengthXZ (y folded); `SetSpline(unk134, (t2 - 1) * len0 * step1)` in place of
+  the reused t2: arm 1 only 1339 / raw 488, all arms 1539; `v0 += p` / `v1 += p` 1519 (the adds stay v-first while p.x is named).
+- **Vec3::operator*=(float): not added.** No out-of-line in-place scale exists: 0x40b0c0 is `operator*(float) const` (result through a
+  hidden pointer), 0x420430 k * v (calls 0x40b0c0), 0x4203b0 negation, 0x4203e0 cross; a byte search of the exe for `fmul [ecx]; fstp
+  [ecx]` / `+4` / `+8` finds one site, an inline 4-component normalise at 0x41c79f. About 80 component-wise scales of 3-float vectors
+  exist in src/ (many uniform `v.x *= k`), so an inline member is plausible, but the probe (inline `Vec3& operator*=(float)` in
+  include/vec3.h) turns StageConfigLoader::LoadConfig 0x411600 to DIFF (6 bytes, the iteration-199 residue); FUN_004a2440, LoadSlot,
+  SnowFall, Car::SunFactor and CheckTriangles stay exact. No asm evidence and a reactor flip: vec3.h restored byte-identical; AiVec3
+  keeps its local operator*=. A later header round could add it with a residue plan.
+- Result (one full run, no WARNING lines): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reactors FUN_004a2440, LoadConfig
+  0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0, CheckTriangles 0x4a7920 exact; reloccheck 79 findings,
+  0 definite; relocset 6 of 58; ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged; every `//` line of the
+  main repo's versions present. Changed: src/unk_49b8e0.cpp (attempt block only), this section. No for-merge copy.
+
+## Iteration 292 (StageSign::Step, CityLight::Render) (2026-12-22)
+
+Brief: fix the frame and the missing code first. Finding for both: there is NO missing code. `insdiff --resolve --hidden` lists no
+call, import or global the original has and we lack (Step's two lines were a store-order pair, fixed below; Render none); x87check
+--sym --resolve --locals unchanged (Step: the 5 known same-expression slot / result-pointer events; Render 0). ~75 single-file compiles.
+- **StageSign::Step 0x40a850 (src/unk_40a640.cpp): 2075 / 1617 differing unchanged, raw insdiff 481 -> 477, --hidden 2 -> 0.** Kept:
+  the query box stores in the original's sequence (sphere, mn[0..2], mx[0], limit, mx[1..2]; old lines in a dated `#if 0`, ed21027);
+  all-mn-then-mx with limit last gives 479 / 1614.
+  - Frame census (orig 0xc4, ours 0xc0; the frame bottom is ebp-0xd0 = the operator* result temp in both): the original's loop holds
+    six scalar homes -- hits -0x28, this -0x44, race -0x54, i -0x70, a's box pointer -0x8c, player -0x90 -- and i's slot is shared with
+    nothing (the other five share with XformT's p / m / o / t pointers and `this` is the same variable later); ours has five, i sharing
+    the out-pointer slot. So the extra dword = the spilled `&a->attach->box` (the original computes it first, before the position
+    pushes, and reloads it for the last push) together with i being memory-resident (the original never caches i in a callee-saved
+    register: every use reloads [ebp-0x70] into a scratch register; it caches the player in ebx across Slot14 instead). Ours caches
+    i in ebx. The 23-byte gap is slot layout: the original's ay / az and the loop homes sit at disp32 offsets, its ay / az corner
+    updates hoist `mov ecx,[ay]; fld [ay]` above the sign test (source operand order kept), ours `test [ay],eax` then `fld mn; fadd ay`.
+  - Box-pointer forms (all measured): the exact sibling Car::CollideWithCar 0x458590's `ColHolder* boxA = a->attach; ColHolder* boxB =
+    b->attach;` gives identical bytes (both substituted into the call); one `SceneBounds*` / `float*` / `SceneBounds&` local for A only:
+    identical (substituted); both as SceneBounds* or references, either order: real locals, the second-declared gets edi and evicts
+    car (2062 / 1666, raw 518-520); boxA before the distance test: 2064 / 1659-1665; inline accessors for box / matrix arguments are
+    transparent. Lead: a form where boxA is a real local but boxB is not, with car keeping edi -- needs i memory-resident first.
+  - Also: k = 1, 2, 4, 8, 16, 32 typedefs before the function (identical bytes: not the mod-64 symbol tie); i declared inside the size
+    guard (i = 0 then stored after the Size call; the original stores it before: i is function scope); ternary corner updates (2105 /
+    1598, raw 491: no hoist, an `and eax,ecx` re-test per site); `#pragma optimize("a", off)` (2074 / 1651, raw 631). Probe, not kept: an
+    inline `At(PlayerVector&, const int& i)` accessor gives the state test's pointer copy the original's eax (raw 473), i stays cached.
+- **CityLight::Render 0x46f360 (src/unk_46eec0.cpp): no gain, 1759 / 1200, raw 68.** The 8 bytes are the two keep-and-pop sites
+  (normalise y / z, R.x). Reading across both targets: at every remaining x87 site the original evaluates commutative operands in
+  source order and pops a held value afterwards (`inv * d.x`, `d.y * inv`, `d.z * inv` = ScaleVec's order; `s * R.x`; ScaleVec(U)'s
+  `k * U.x`; Step's `ay.x + mn.x`), ours swaps the pair so the held value is consumed (or, for U.x, loads U.x first). Same tie class as
+  iteration 291's UpdatePredictedTarget. Tried: k = 4, 13, 21, 32, 47, 58 typedefs (identical), ScaleVec(d, 1.0f / sqrt(sq)) and a
+  `const float& k` ScaleVec for the normalise (1201 / 72), `const float` inv / s (identical), `#pragma optimize` "a" off / "w" on (1741 /
+  97), "t" off (1494), "y" off (identical).
+- Changed: src/unk_40a640.cpp (Step's store order, `#if 0` old lines, attempt lines), src/unk_46eec0.cpp (attempt line only), this
+  section. include/ untouched.
+- Merge review (iteration 292, 2026-12-22): both accepted; no byte-count changes. Vec3::operator*=(float) NOT added: the exe has
+  no out-of-line in-place scale (0x40b0c0 returns a new vector; 0x420430 / 0x4203b0 / 0x4203e0 are k*v, negate, cross) and an
+  inline one flips LoadConfig (6 B). UpdatePredictedTarget 1339: every remaining x87 hunk is a commutative operand order; naming
+  p.x / p.z before the arms reverses the six adds (lead: the original likely did not name them; costs 2 B as tried). StageSign::Step:
+  query box stores now in the original's store order (sphere, mn[0..2], mx[0], limit, mx[1..2]; --resolve --hidden 2 -> 0, same
+  values; reloccheck 79 -> 77 findings); no missing code -- the 0xc4 frame and 23 B are slot placement (original keeps i in a stack
+  slot, player in ebx, and spills a's box pointer). CityLight::Render: no missing code; the 8 B are two held x87 values popped
+  after use (operand order kept by the original) -- same tie class as 291.

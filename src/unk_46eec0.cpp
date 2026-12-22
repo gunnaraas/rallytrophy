@@ -306,6 +306,14 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 2026-12-20 (iteration 283, 1 compile): R / U read through camera->Right() / Up() (Camera's row accessors, SceneTransform::Row) instead of
 // the CameraAxes view, which is retired (include/view_object.h): 1200 differing, raw insdiff identical (68 -/+ lines), x87check --sym
 // --resolve --locals 0 differing events; no byte cost (the iteration-236 note's 1209 was measured before the frame and Row changes).
+// 2026-12-22 (iteration 292, ~20 compiles): no gain, 1759 / 1200 differing, raw insdiff 68 unchanged; --resolve --hidden: no call or
+// global the original has and we lack (the 8 bytes are the two keep-and-pop sites, no missing code); x87check 0 differing. Reading:
+// at every site left the original evaluates commutative operands in source order (normalise `inv * d.x`, `d.y * inv`, `d.z * inv`
+// = ScaleVec's order; `s * R.x`; ScaleVec(U)'s `k * U.x`; Step 0x40a850's `ay.x + mn.x` corner updates the same) and pops the held
+// value afterwards, ours swaps the pair so the held value is consumed (or, for U.x, loads U.x first). Tried: k = 4, 13, 21, 32, 47,
+// 58 typedefs before the function (identical: not the mod-64 symbol tie), ScaleVec(d, 1.0f / sqrt(sq)) (1201 / 72), a file-local
+// ScaleVec with `const float& k` for the normalise (1201 / 72), `const float inv`, `const float s` (identical), `#pragma optimize`
+// "a" off / "w" on (1741 / 97), "t" off (1494), "y" off (identical).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

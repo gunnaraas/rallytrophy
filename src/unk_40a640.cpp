@@ -226,6 +226,23 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // 2026-12-20 (iteration 282, 2 compiles): box axes as matrix rows. `Vec3 ax = a->local.Row(0)` (with `float* m` kept for XformT):
 // 2076 / 1600, raw insdiff 481 -> 559 lines (re-read through a). Kept: `SceneTransform& m = a->local;`, `m.Row(0..2)`, XformT on `m.m`:
 // raw insdiff identical (2075 / 1617, 481 lines; --resolve now names the 0x40b0c0 call the same on both sides).
+// 2026-12-22 (iteration 292, ~35 compiles here): FRAME: the original's 0xc4 frame has one more dword than ours (0xc0); slot
+// census: the original's loop keeps six scalar homes (hits -0x28, this -0x44, race -0x54, i -0x70, a's box pointer -0x8c, the player
+// -0x90; i's slot is used by nothing else), ours five (i shares XformT's out pointer slot): the extra dword is the spilled
+// `&a->attach->box` (computed first, before the position pushes, like a local) plus i being memory-resident (never cached in a
+// callee-saved register; ours caches i in ebx, the original the player). The 23-byte gap is slot layout, not missing code:
+// --resolve --hidden shows no call or global the original has and we lack; the original's ay / az / scalar homes sit at disp32
+// offsets (-0x80 .. -0x90) where ours sit at disp8, and its ay / az corner updates hoist `fld ay` (4 bytes, 6 sites). Tried:
+// the exact sibling Car::CollideWithCar 0x458590's `ColHolder* boxA = a->attach; ColHolder* boxB = b->attach;` (identical bytes,
+// both substituted), `SceneBounds* boxA` / `float* boxA` / `SceneBounds& boxA` alone (substituted, identical), both boxes as
+// SceneBounds* / references in either order (real locals but the second takes edi and evicts car: 2062 / 1666, raw 518-520),
+// boxA before the distance test (2064 / 1659-1665), inline accessors for the box / matrix arguments (transparent, identical),
+// k = 1, 2, 4, 8, 16, 32 typedefs before the function (identical: not the mod-64 symbol tie), i declared inside the size guard (i = 0
+// is then stored after the Size call; the original stores it before), ternary corner updates (2105 / 1598, raw 491: no hoist, an
+// `and eax,ecx` sign re-test per site). Kept: the query's box stores in mn[0..2], mx[0], limit, mx[1..2] order (the original's
+// store sequence): raw insdiff 481 -> 477, 1617 differing unchanged, --resolve --hidden 2 -> 0 lines (mn[0] / mx[0] order);
+// all-mn-then-mx with limit last: 479 / 1614. Probe (not kept, steering): an inline `At(PlayerVector&, const int& i)` accessor gives
+// the state test's pointer copy the original's eax (raw 473) but does not uncache i.
 void StageSign::Step(int dt)
 {
     int hits = 0;
@@ -342,12 +359,23 @@ void StageSign::Step(int dt)
         SceneSphere sp; sp.center.x = s.x; sp.center.y = s.y; sp.center.z = s.z; sp.radius = rad;
         U40A850Pool::Shared.hits.Erase(U40A850Pool::Shared.hits.begin(), U40A850Pool::Shared.hits.end());
         Stage* st = stage;
+#if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
+      // showed mn[0] / mx[0] swapped). Old lines (ed21027):
         U40A850Pool::Shared.sphere = &sp;
         U40A850Pool::Shared.mx[0] = mx.x;
         U40A850Pool::Shared.mn[1] = mn.y;
         U40A850Pool::Shared.mn[2] = mn.z;
         U40A850Pool::Shared.limit = 0x11;
         U40A850Pool::Shared.mn[0] = mn.x;
+        U40A850Pool::Shared.mx[1] = mx.y;
+        U40A850Pool::Shared.mx[2] = mx.z;
+#endif
+        U40A850Pool::Shared.sphere = &sp;
+        U40A850Pool::Shared.mn[0] = mn.x;
+        U40A850Pool::Shared.mn[1] = mn.y;
+        U40A850Pool::Shared.mn[2] = mn.z;
+        U40A850Pool::Shared.mx[0] = mx.x;
+        U40A850Pool::Shared.limit = 0x11;
         U40A850Pool::Shared.mx[1] = mx.y;
         U40A850Pool::Shared.mx[2] = mx.z;
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
