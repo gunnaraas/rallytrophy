@@ -179,6 +179,16 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // in the original, but indexed stores), `ColLocal& cs = centers[i]` (598), the centre copy before PlaneD (599), the copy first in
 // the loop body (737), PlaneD over a `const ColVert&` overload (`PlaneD(verts[a], n)`, no VP cast: 624, lea still [verts + a*16]),
 // PlaneD's line removed (probe: the copy stays unhoisted, 843).
+// 2026-12-22 (iteration 287, ~40 compiles, 18 unchanged): kept (same bytes): the normalisation as the sibling 0x41a890's
+// `ColVec& m = tris[i].n; m *= ...` (old lines in #if 0). The centre copy: every form that names the destination (Vec3::operator=,
+// a free __forceinline SetV / SetC with reference or pointer parameters, `ColLocal& ce = centers[i]`, `ColLocal* cs = centers`
+// anywhere in the body plus the copy, `centers + i` / `i + centers`) flips `this` at the radius / normalise join to ecx (radius
+// branch `mov ecx,[ebp-0x10]; xor eax,eax`): 598-604. Only the component stores keep the join in eax. `ColLocal* cs = centers;
+// cs[i].x = ...` gives the original's in-place `mov eax,[eax+0x1c]` (41: indexed stores, one load ahead), as MeshSet::Load's named
+// deref does (iteration 287 there); the original's `add eax,edx` (centers + offset into centers' register) and the two-ahead copy
+// need a named destination, so the original must also have something that keeps the join in eax (not found). Same 600 with a
+// source pointer variable, a `vs = verts` PlaneD variable or both; a POD struct copy is a block copy (586, `mov eax,esi`);
+// tr->center as the source 808.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -330,10 +340,17 @@ ColModel::ColModel(void* meshp, int)
             // Previous line: commit 2bc50c0 (`X87Cross(tr->n, ...)`).
             float* n = tr->n;
             X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
+            // 2026-12-22 (iteration 287): the normalisation as the exact sibling 0x41a890 writes it (`ColVec& m = tris[i].n;
+            // m *= ...`, typed ColTri::n instead of the ColTriRaw view): same bytes, same sum order (x87check: only the
+            // PlaneD address operand order differs, as before). Old lines (commit b6aa6b0):
+#if 0
             float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
             TR.n[0] = kk * TR.n[0];
             TR.n[1] = kk * TR.n[1];
             TR.n[2] = kk * TR.n[2];
+#endif
+            ColVec& m = tris[i].n;
+            m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         }
         // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
         // vertex before the normal: 761 -> 645 differing). Old lines:

@@ -142,6 +142,19 @@ MeshSet::~MeshSet()
 // size(), i / sl declared at the top, a DEBUG_LOG or a dead statement first, an unused function compiled before Load (no
 // preceding-code tie), and in a scratch copy of include/vec3.h Vec3::operator= returning void / const Vec3& / __forceinline
 // (identical; a body through float temporaries 896, a by-value parameter 962).
+// 2026-12-22 (iteration 287, ~45 compiles, nothing kept: 12): the copy's ecx / edx order is not decided by the copy. It follows the
+// register of the parts[0] deref before it: with no deref at all (probe `new ModelObject(0)`) the copy already takes the original's
+// x -> ecx, y -> edx, z -> ecx. The original loads the deref in place (`mov edx,[edx]; push edx`), ours into a fresh register
+// (`mov ecx,[edx]; push ecx`), and the next free register then rotates the copy. VC6 reuses the base register in place when the
+// loaded value is a NAMED variable rather than an expression temporary: `ModelObject* fp; owner = new ModelObject(fp =
+// file->parts[0]);` or an inline helper whose body is `ModelObject* p = f->parts[i]; return p;` both give the original's deref AND
+// copy (12 -> 4, raw insdiff 2 lines: only the latch hunk left). Both are steering in a NONMATCHING function: not kept. Same 12:
+// `int k0 = 0; parts[k0]`, an `unsigned i = 0` index, `*&parts[0]`, a CopyPart(part) inline (evaluates the deref before the new,
+// 941), `ModelObject* first = parts[0]` before the new (941, hoisted), tint copied after At (932), component copies (943). Latch
+// (with the fp form, all 4 / raw 2 unless noted): idx / fp / i declared at the top, idx before i or in the k scope, a dead local,
+// `const int idx`, `++i`, `for (int m = ...)`, d before s (20), j for the count loop only or the e loop only (4), j for both loops
+// (i only in the subs loop: 7, the idx / s slots swap and the reloads become s, idx, i). In 39 of 44 exact-corpus latches the
+// incremented variable is reloaded first; here it is second in every form found.
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();

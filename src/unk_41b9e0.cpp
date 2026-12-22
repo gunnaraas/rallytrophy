@@ -821,6 +821,10 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // position, hits = elems (BodyElem is the contact record), nHits = contactCount. The old definition follows the new one in a dated `#if 0`.
 // 2026-12-20 (iteration 281, 2 compiles): the axes as local.Row(0 / 1 / 2) (were Axis(local, n), the retired helper above; previous
 // text: commit 6c4453f): bytes identical (3416 / 2393).
+// 2026-12-22 (iteration 287, probe only, nothing kept): CPlane::n as a trivially assignable 3-float base of Vec3 (`struct Vec3Pod
+// { float x, y, z; }; class Vec3 : public Vec3Pod`, include/ scratch copy; the CollideWith lead): 3416 / 2393 -> 3421 / 2407, raw insdiff
+// 1259 -> 1242 lines, --norm 725 -> 690. Locally contradicted: `pl[0].n = local.Row(2)` becomes a block copy hoisted above the k * v call,
+// while the original copies the positive rows z / y / x interleaved with the d products (member-wise shape, as CollideWith's planes 0 / 2 / 4).
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -1238,6 +1242,16 @@ int ColBody::Collide(TriCollector* q, int unused)
 // Vec3 keeps its proven user operator= (iteration 285) and the implicit operator= of a struct holding a Vec3 (CPlane) would still call it.
 // Not landed: 0x4203b0's result is Vec3 and no honest local type gives the block copy. Lead: the class of 0x4203b0 / 0x4203e0 / 0x420430
 // (iteration 223: these were the pre-merge Vec3's, which had no user operator=; ScenePoint had it) for CPlane::n and the negated rows.
+// 2026-12-22 (iteration 287, ~20 compiles + 1 full probe run): the plane-normal type lead, decided: no second class, nothing kept. Evidence:
+// 0x4203b0 stores the never-read return flag (`mov [esp],0`), so its result class has a destructor, and its 33 call sites (Collide,
+// CollideWith x9, Respond, ViewManager::UpdatePose, the mirror camera, CarLight / CityLight, ParallelShadow::Prepare, SnowFall `-Up() * s`
+// into 0x40b0c0, DrawNameTagWide, ReadCamera2) all use it as today's Vec3 (dv = -dv here, Vec3 rows elsewhere); the six exact callers are
+// indifferent to the user operator=. CPlane has no other user than Collide / CollideWith. A trivial CPlane::n is only reachable without
+// casts as a POD base of Vec3 (`class Vec3 : public Vec3Pod`, CPlane::n a Vec3Pod; scratch probe): here 5248 -> 4664 (6017 B, raw 488),
+// Collide lines better but its positive copies locally wrong; full run: every other function identical, two reactors flip
+// (FUN_004a2440, LoadConfig) and the asm-kept 0x4b5850 does not compile (`fstp r.x` cannot name an inherited member in VC6 inline asm).
+// The original's copies of the negated rows are the same instructions under both operator= forms (iteration 286), so the gain is a
+// frame / register basin, not a copy shape: no type landed. NOTES iteration 287.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     float* bx = (float*)attach;
