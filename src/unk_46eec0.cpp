@@ -232,12 +232,23 @@ inline float Dot(const Vec3& a, const Vec3& b)
 
 // 2026-12-22 (iteration 293): the length summed x, z, y as statements (the original's order and association in Render's normalise;
 // the squared sum is the exact sibling 0x4a0420's `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`, src/unk_49fee0.cpp).
+#if 0 // 2026-12-22 (iteration 294): no user left (Render's normalise takes the sqrt of SquaredLengthXZY). Old lines (commit c36370d):
 inline float LengthXZY(const Vec3& v)
 {
     float sq = v.x * v.x;
     sq += v.z * v.z;
     sq += v.y * v.y;
     return (float)sqrt(sq);
+}
+#endif
+
+// 2026-12-22 (iteration 294): the squared length in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp,
+// W5_LengthSqN: x and z squared into locals, then y * y + (x + z)); the same sum, (x + z) + y, as LengthXZY above (x87check: 0 regrouped).
+inline float SquaredLengthXZY(const Vec3& v)
+{
+    float a = v.x * v.x;
+    float c = v.z * v.z;
+    return v.y * v.y + (a + c);
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
@@ -338,6 +349,20 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // expression (x*x + z*z) + y*y helper 94 / 52 (z loaded first), the statement sum inside the old direct spelling 1204 (y / z named before
 // inv). Left: the corner-update schedule after `+= R` (mov / push / fstp placement), Dot(Forward(), -d)'s operand order (the -d temp
 // loaded first; both indirect), the sq sum's faddp one push early, one jl target.
+// 2026-12-22 (iteration 294, ~46 compiles): 1767 / 96 -> 1767 / 82 differing, raw insdiff 40 -> 30 -/+ lines; x87check --sym --resolve
+// --locals 0 differing, --resolve --hidden empty. Kept, in order: (1) `Dot(-d, Forward())`, the argument order of the exact sibling
+// CarLight::Render 0x46ea20: the x term loads the -d temporary first as in the original (96 -> 90); (2) a clamped as f is (`< 0` -> 0,
+// `> 1` -> 1) and one `a <= 0.001f` return: the original's a < 0 test jumps to that return's cleanup block (VC6 threads the stored 0
+// into the test), the jl target now matches (90 -> 89; same behaviour: a < 0 and a <= 0.001 return, a > 1 becomes 1; the rest of the
+// body is no longer nested); (3) the corner loop's centre copy as one Vec3 store, `quad[j].position = c;` (the corner fld follows the
+// x store, 89 -> 85); (4) the normalise line of Car::PhysicsStep 0x45bc20, `1.0f / (float)sqrt(SquaredLengthXZY(d))` with its
+// W5_LengthSqN spelling (x * x, z * z into locals, y * y + (a + c); the same (x + z) + y sum): the sq faddp after the constructor's
+// last push (85 -> 82). Left: the first DrawQuad's argument pushes / fstp interleave after `+= R` (two slots), the flare Dot's z / y
+// terms (the original loads Forward() first; the argument order moves only the x term; Dot bodies in 12 spellings, by-value / pointer
+// helpers, Forward() named in the init loop or not at all: no change or worse), the second flare call's mov / pushes one slot early.
+// No gain: LengthXZY bodies (`sq = sq + ..`, sqrtf, `sqrt(sq + y*y)`, one-expression `x*x + z*z` then `+= y*y`: 89-95),
+// world.translation() for Position() at any of the four sites (identical), `nsn = -nsn` before `sn = -sn` (1776 / 231), the init loop's
+// `quad[i].position = c` (91), the near test as Dot(camera->Forward(), d) (identical), `if (a < 0) return;` early-return forms (217).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -394,7 +419,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.z = d.z * inv;
 #endif
     float inv;
+#if 0 // 2026-12-22 (iteration 294): the normalise line of the exact sibling Car::PhysicsStep 0x45bc20 (`vel.x *= (inv = 1.0f / (float)sqrt(
+      // W5_LengthSqN(vel)));`): the sq sum's faddp now sits after the quad constructor's last push as in the original. Old line (commit c36370d):
     d.x *= (inv = 1.0f / LengthXZY(d));
+#endif
+    d.x *= (inv = 1.0f / (float)sqrt(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
     EffectVertex quad[4];
@@ -461,7 +490,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #if 0 // old lines (previous commit bed2c18):
     float f = Dot(*(Vec3*)&axis, -d);
 #endif
+#if 0 // 2026-12-22 (iteration 294): the arguments in the order of the exact sibling CarLight::Render 0x46ea20 (`float t = Dot(-v, Forward());`,
+      // src/unk_46e880.cpp): the x term now loads the -d temporary first as in the original. Old line (commit c36370d):
     float f = Dot(Forward(), -d);
+#endif
+    float f = Dot(-d, Forward());
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }
@@ -472,51 +505,67 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     float e = exponent;
     float a = (float)pow(f, e) * scale + bias;
+#if 0 // 2026-12-22 (iteration 294): a clamped as f is (the same two tests), then one return below 0.001: in the original a < 0 jumps
+      // straight to that return's cleanup block (VC6 threads the stored 0 into the 0.001 test), not to the function end; the same
+      // behaviour (a < 0 and a <= 0.001 return, a > 1 becomes 1). The block below was nested under this if, one level deeper.
+      // Old lines (commit c36370d):
     if (*(int*)&a >= 0) {
         if (*(int*)&a > 0x3f800000) {
             a = 1.0f;
         } else if (a <= 0.001f) {
         return;
         }
+#endif
+    if (*(int*)&a < 0) {
+        a = 0;
+    } else if (*(int*)&a > 0x3f800000) {
+        a = 1.0f;
+    }
+    if (a <= 0.001f) {
+        return;
+    }
         // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
 #if 0 // old lines (previous commit bed2c18):
         c = *(Vec3*)&position;
 #endif
-        c = Position();
-        int v = FloatToInt(a * 255.0f) & 0xff;
-        DWORD col = (v << 8) | v;
-        col = col | (col << 16);
-        for (int j = 0; j < 4; j++) {
-            quad[j].position.x = c.x;
-            quad[j].position.y = c.y;
-            quad[j].position.z = c.z;
-            quad[j].position += corner[j];
-        }
-        quad[0].color = col;
-        quad[1].color = col;
-        quad[2].color = col;
-        quad[3].color = col;
-        float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
-        float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
-        float ang = rightAngle + upAngle;
-        ang = ang * 3.1415927f;
+    c = Position();
+    int v = FloatToInt(a * 255.0f) & 0xff;
+    DWORD col = (v << 8) | v;
+    col = col | (col << 16);
+    for (int j = 0; j < 4; j++) {
+#if 0 // 2026-12-22 (iteration 294): the centre copied as one Vec3 (operator=): the loop's corner fld now follows the x store as in
+      // the original. Old lines (commit c36370d):
+        quad[j].position.x = c.x;
+        quad[j].position.y = c.y;
+        quad[j].position.z = c.z;
+#endif
+        quad[j].position = c;
+        quad[j].position += corner[j];
+    }
+    quad[0].color = col;
+    quad[1].color = col;
+    quad[2].color = col;
+    quad[3].color = col;
+    float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
+    float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
+    float ang = rightAngle + upAngle;
+    ang = ang * 3.1415927f;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
         float cs = (float)cos(ang) * 0.5f;
 #endif
-        float cs = cosf(ang) * 0.5f;
-        float sn = (float)sin(ang) * 0.5f;
-        float nsn = -sn;
-        FlareUV(quad, cs, sn, nsn);
-        device->DrawQuad(quad, flare, depth);
+    float cs = cosf(ang) * 0.5f;
+    float sn = (float)sin(ang) * 0.5f;
+    float nsn = -sn;
+    FlareUV(quad, cs, sn, nsn);
+    device->DrawQuad(quad, flare, depth);
 #if 0 // 2026-12-19 (iteration 275): the second flare turns the other way through the same two variables (the original
       // spills -sn twice before the first DrawQuad: A = the new sn, B = nsn, and negates B for the second call). Old line:
         FlareUV(quad, cs, -sn, -nsn);
 #endif
-        sn = -sn;
-        nsn = -nsn;
-        FlareUV(quad, cs, sn, nsn);
-        device->DrawQuad(quad, flare, depth);
-    }
+    sn = -sn;
+    nsn = -nsn;
+    FlareUV(quad, cs, sn, nsn);
+    device->DrawQuad(quad, flare, depth);
 }
 
 // Module end: the STL header statics guard and its atexit registration (the stub of this file).

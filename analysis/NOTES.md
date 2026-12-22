@@ -10324,3 +10324,83 @@ Targets in src/unk_4b9d30.cpp and src/unk_416f30.cpp (only these files and this 
   commutative) -- accepted as one meaning, unlike iteration 151's angle-into-z reuse. Lead (not kept): binding the operator-
   temporary to a block-scoped name puts every slot at the original's offset (1038) but is a one-use name. Leads from the rule:
   BarycentricWeights 0x4b3470 keep-and-pop normalise; UpdatePose's multiplier as the newer leaf.
+
+## Iteration 294 (BarycentricWeights, UpdatePose) (2026-12-22)
+
+Targets in src/unk_4b3470.cpp and src/unk_4563e0.cpp (only these files and this section edited; no header change, no for-merge copy).
+~50 single-file compiles + 1 full run. The iteration-293 operand-order rule was applied to every commutative hunk; per change, whether it predicted it:
+- **BarycentricWeights 0x4b3470: 11 -> 9 differing (902 B both), raw insdiff 16 -> 12; x87check --sym --resolve --locals 0 differing,
+  --resolve --hidden empty.** Kept: u's components written through Vec3::operator[] (`u[0] = ab[0] * inv; ...`). Rule 5 (fields reached only
+  through an inline helper are late leaves) predicted the class change; which late leaf ranks first is the optimizer's, measured: u.y / u.z now
+  rank above ap.y / ap.z, so the first dot's y / z terms load u first as the original. Left: the three x terms, each opposite to its y / z terms
+  (u.x: inv first; dot1: ap.x first; dot2: u.x first). Measured ages from the probes: the original needs ac.x < u.x < ap.x but ap.y < u.y < ac.y,
+  which no assignment of direct / late naming gives (u.x must be named after ac.x yet before ap.x, and ap is computed before ac).
+  - Keep-and-pop prediction (rule 2): RIGHT for hunk 1 -- `u.x = ab.x * (inv = 1.0f / Length(ab))` gives the original's `fld st(0); fmul ab.x`
+    in every spelling (member, indexed, `(inv = ..) * ab.x`, `u = ab; u.x *= (inv = ..)` with Length(ab) or Length(u), ab.Length(),
+    sqrt(ab.SquaredLength()), inv declared first), and u.x member + u[1] / u[2] with it fixes the first dot completely -- but every f-form moves
+    two tail schedules (the r load before the r * vc push, the register order of the den vector copy): 57-61. Not count-keyed (1, 2, 3, 7, 16,
+    33 typedefs before the function: identical), not the named q (62 / 64), not den / ratio / out->y spellings. Not kept.
+  - No gain: Dot argument swaps (identical), explicit dot2 sums (68 / 412 B at 906).
+- **ViewManager::UpdatePose 0x456b10: 616 -> 612 differing (3492 / 3489), raw insdiff 93 -> 85, --norm 67 unchanged.** Kept: the chase block's
+  `d -= p0` as per-field subtracts (the exact sibling SweepSphereEdge 0x4b4090's `e.x -= va.x; ...`), so p0's fields are named before c's and
+  `c += p0` loads c.y / c.z first (`fld c.y; fadd p0.y`) as the original. PREDICTED by rule 4 / 5 (p0 was a late leaf, written only by the
+  asm transform and inline operators; c named directly; naming p0 first makes c the newer leaf). x87check: only the known third-branch neg
+  operand (eax pointer vs local), --hidden empty.
+  - Multiplier-as-newer-leaf prediction (iteration 293, for the view 6 / look-at `inv * y`): WRONG as stated. An unnamed CSE'd reciprocal
+    (`float len = sqrt(..); p[i] *= 1.0f / len;`) still loads the y / z forwarding temps first (and loses the x-held form: 3500 / 880).
+    Named component locals in G2_Normalize (`float z = p[2], y = p[1], x = p[0]`, f-form or not) DO load inv first (rule 4: inv named after
+    them) but VC6 then drops the row's intermediate stores and rebuilds the frame (3487-3516 B, 2168-2183); the same inside G2_UnitDir 3480 /
+    1990. So the original's y / z values are forwarding temps of the row stores (kept), yet inv outranks them; open.
+  - Not rule-reachable: zoneFov fld / fstp, the d / lo / hi copy schedules, the look-at inv / z slot swap, the third-branch neg lea (+3 B),
+    `look += d * t`'s x term (the count tie of iteration 291: still look-first in the original, temp-first here).
+- Observation (both targets): the original's x terms are repeatedly opposite to its y / z terms (BarycentricWeights' three, `look += d * t`),
+  where ours are uniform. Field x sits at offset 0 (its address is the object's); a lead for a later round: whether VC6 gives an offset-0
+  field accessed through an inline helper the object's own age.
+
+## Iteration 294 (UpdatePredictedTarget, CityLight::Render) (2026-12-22)
+
+Targets in src/unk_49b8e0.cpp and src/unk_46eec0.cpp (only these files and this section edited). ~64 single-file compiles + 1 full run.
+Rule = NOTES "Iteration 293 (VC6 x87 operand order)".
+- **CityLight::Render 0x46f360: 1767 / 96 -> 1767 / 82 differing, raw insdiff 40 -> 30; x87check 0 differing, --resolve --hidden empty.**
+  - `Dot(-d, Forward())` (exact sibling CarLight::Render 0x46ea20's argument order): x term temp first (96 -> 90). Rule: PREDICTED for x
+    (call arguments are named right to left, so the -d temporary is the newer leaf); NOT for z / y, which stay temp-first in every
+    spelling (the original loads Forward() first there; CarLight's original has the mirror pattern, z / y temp first, x Forward() first).
+    Both operands are late leaves (inline-only accesses), so by rule 5 their order is the optimizer's; unresolved.
+  - Alpha clamped as f is (`< 0` -> 0, `> 1` -> 1) then one `a <= 0.001f` return (90 -> 89): the original's a < 0 test jumps straight to the
+    0.001 return's cleanup block, i.e. VC6 threaded the stored 0 into the test. Same behaviour. Not a rule case (control flow). Lever
+    (generic): a conditional jump into another return's cleanup block can be a clamp whose constant VC6 propagated into the next test.
+  - Corner loop `quad[j].position = c;` (one Vec3 store, 89 -> 85): a schedule change, not predicted by the rule.
+  - Normalise `1.0f / (float)sqrt(SquaredLengthXZY(d))`, the full line and squared-length spelling of exact sibling Car::PhysicsStep
+    0x45bc20 (x * x, z * z into locals, `y * y + (a + c)`; the same (x + z) + y sum; 85 -> 82): the sq faddp after the constructor's last
+    push. Schedule, not predicted by the rule (operand orders were already right).
+  - Left (82 B): first DrawQuad's push / fstp interleave after `+= R`, the Dot z / y terms, the second flare call's mov / pushes one slot early.
+- **AIDriver::UpdatePredictedTarget 0x49e3d0: 3592 / 1339 -> 3592 / 1330, raw 486 -> 480; x87check 0 differing, EH same structure.**
+  - Kept: `p = body->vel; p.y = 0; speed = HorizontalLength(p);` (statement sum, x * x first without naming p's fields; the one-use xx is
+    gone; the one-use `body` has the exact sibling 0x49fee0's spelling `CarBody* body = car->body; Vec3 v(body->vel);`) and the cap as
+    PhysicsStep's `p.x *= (k = cap / speed); p.y = p.y * k; p.z = p.z * k;`: cap arm + merge `fstp st(0)` now the original's. PREDICTED
+    (iteration 293's prediction for the f-form: x operand is the assignment expression, p.z first named after k). The six adds stay
+    v-first because the cap names p.x / p.z (predicted too).
+  - Finding: top + cap + arms together. The cap through Vec3::operator[] (`p[0] *= (k = ..); p[1] = p[1] * k; p[2] = p[2] * k;`) keeps
+    every p field unnamed until the arms: top, cap and all six adds come out as the original's (p, v, p / p, v, p / p, p), as the rule
+    predicts (operator[] is an inline access, so p's fields are late and rank first in the adds; k is an expression at x and older than
+    late p.z at z). But it is 3590 B (1514, raw 473): the late-leaf ties at the n normalise squares and the v2 length sites flip.
+    Not kept (byte loss at a tie; the indexing is also less natural than .x / .y / .z). So the original most likely reached p's
+    fields only through inline code before the arms -- an accessor- or index-style vector API -- and that is the spelling to look for
+    once the tie sites are understood.
+  - Also measured: free ScaleW(Vec3&, const float&) 1339 / raw 460 (adds and cap z right, cap x p.x-first: a const-ref k is a frame leaf
+    older than late p.x -- predicted); the f-form inside a helper with its own local k (z consumes k: inline locals rank above late
+    fields, a refinement of rule 5); AiVec3::LengthXZ as statements breaks the CSE'd y / z holds of every other site (3578 / 2666).
+  - Integer rotation after the loop: not reached; body-free copy (3591 / 2965) confirms the body local is needed.
+- Result (one full run, no WARNING lines): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 77 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the
+  main repo's versions of both files is present. Changed: src/unk_49b8e0.cpp, src/unk_46eec0.cpp, this section. No header change.
+- Merge review (iteration 294, 2026-12-22): both accepted; the operand-order rule applied to four functions, no new exact.
+  CityLight::Render 96 -> 82: Dot(-d, Forward()) (exact sibling CarLight::Render 0x46ea20 writes `Dot(-v, Forward())`, verified);
+  the alpha clamp now mirrors f's (a < 0 -> 0, a > 1 -> 1, then one `a <= 0.001f` return) -- reviewed equivalent to the old
+  nesting for every a (a < 0 rendered nothing before and returns now); the corner centre stored as one Vec3; the normalise in the
+  PhysicsStep W5_LengthSqN spelling (sum (x + z) + y unchanged). UpdatePredictedTarget 1339 -> 1330: vel copy + HorizontalLength
+  (one-use xx gone), PhysicsStep-form cap (AiVec3::operator*= retired). Lead: the cap through Vec3::operator[] gets top, cap and
+  all six adds right as the rule predicts, at 3590 B (other tie sites flip). BarycentricWeights 11 -> 9 via Vec3::operator[] for
+  u (late leaves); UpdatePose 616 -> 612 via per-field `d -= p0` (exact sibling SweepSphereEdge 0x4b4090's `e.x -= va.x;` lines,
+  verified). Rule limits found: the `inv * y` prediction failed in UpdatePose; in both w1 functions the original's x terms run
+  opposite to its y / z terms (lead: x at offset 0 shares the object's address).

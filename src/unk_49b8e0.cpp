@@ -1340,8 +1340,20 @@ struct AiVec3 : Vec3 {
     float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
     // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
     // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
+#if 0 // 2026-12-22 (iteration 294): no user left (the cap is the PhysicsStep spelling). Old line (commit c36370d):
     void operator*=(float k) { x *= k; y *= k; z *= k; }
+#endif
 };
+
+// 2026-12-22 (iteration 294): the horizontal length as statements, x * x first (the spelling of the exact sibling 0x4a0420's
+// `float sq = dir.x * dir.x; sq += dir.z * dir.z;`, src/unk_49fee0.cpp); AiVec3::LengthXZ loads z * z first here, and a direct
+// `sqrt(p.x * p.x + p.z * p.z)` names p.x / p.z before the cap (NOTES "Iteration 293 (VC6 x87 operand order)").
+inline float HorizontalLength(const Vec3& v)
+{
+    float sq = v.x * v.x;
+    sq += v.z * v.z;
+    return (float)sqrt(sq);
+}
 
 // NONMATCHING: RALLYTROPHY 0x49e3d0
 // 3680 vs 3592 bytes; logic complete (control flow, calls and constants checked against the disassembly; not tuned). Finds the AiSegment the car is on from the p 1.43 s
@@ -1421,6 +1433,19 @@ struct AiVec3 : Vec3 {
 // function scope (t / t2, steps): 2571 / 2733. xx removed (`sqrt(p.x * p.x + p.z * p.z)`): 1377, same tie state, only the top's
 // x-first schedule lost; copies in z, y, x order give x first but store in that order (1380). `SetSpline(unk134, (t2 - 1) * len0 *
 // step1)` for the reused t2: arm 1 only 1339 (raw 488), all three arms 1539. Body-free `p = car->body->vel`: base-pointer copy (2992).
+// 2026-12-22 (iteration 294, ~18 compiles): 3592 / 1339 -> 3592 / 1330 differing, raw insdiff 486 -> 480 -/+ lines; x87check --sym
+// --resolve --locals 0 differing, --resolve --hidden empty, ehcheck same structure. Kept: `p = body->vel; p.y = 0; speed =
+// HorizontalLength(p);` (a statement sum: x * x first without naming p.x / p.z, the one-use xx gone) and the cap as Car::PhysicsStep
+// 0x45bc20's `p.x *= (k = cap / speed); p.y = p.y * k; p.z = p.z * k;`: the cap arm and the merge `fstp st(0)` are now the original's
+// (AiVec3::operator*= retired). The six arm adds stay v-first (the cap names p.x / p.z before the arms). Finding (not kept, 3590 B):
+// the same cap through Vec3::operator[] (`p[0] *= (k = ..); p[1] = p[1] * k; p[2] = p[2] * k;`, or `p[1] *= k`) leaves p's fields
+// unnamed: the top, the cap AND all six adds come out as the original's (p, v, p / p, v, p / p, p), but the late-leaf ties at the n
+// normalise squares and the v2 length sites flip (3590 / 1514, raw 473): the first spelling found that satisfies top + cap + arms.
+// Also measured: free ScaleW(Vec3&, const float& k) for the cap 3592 / 1339, raw 460 (adds and cap z right, cap x loads p.x first);
+// AiVec3::operator*=(const float&) 3590 / 1523; the f-form inside a helper with its own k (z consumes k, 3590 / 1527); LengthXZ
+// (z * z first, 1561); `a = x*x; c = z*z; sqrt(a + c)` or `(c + a)` (an fxch / fadd form, 3596 / 2900); a member statement length
+// (2397 / 2401); AiVec3::LengthXZ itself as statements (3578 / 2666: the CSE'd y / z holds elsewhere are lost); no body local (3591 /
+// 2965). The integer rotation after the loop: not changed (tie-driven, iteration 291).
 float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;
@@ -1440,12 +1465,20 @@ float AIDriver::UpdatePredictedTarget()
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
+#if 0 // 2026-12-22 (iteration 294): the velocity copied whole (Vec3::operator=, the original's int copies) from the named body, as the
+      // exact sibling AIDriver 0x49fee0 does (src/unk_49fee0.cpp: `CarBody* body = car->body; .. Vec3 v(body->vel); v.y = 0;`; without
+      // the local the copy goes through a base pointer, 3591 / 2965), its horizontal length through HorizontalLength (x * x first as in
+      // the original, without the one-use xx). Old lines (commit c36370d):
     p.x = body->vel.x;
     float xx = p.x * p.x;
     p.y = body->vel.y;
     p.z = body->vel.z;
     p.y = 0;
     float speed = (float)sqrt(xx + p.z * p.z);
+#endif
+    p = body->vel;
+    p.y = 0;
+    float speed = HorizontalLength(p);
     if (speed > DAT_00500d08) {
 #if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
       // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
@@ -1455,7 +1488,15 @@ float AIDriver::UpdatePredictedTarget()
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
 #endif
+#if 0 // 2026-12-22 (iteration 294): the cap in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp, `vel.x *=
+      // (inv = ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`): k held for x (`fld st(0); fmul p.x`), p.z loaded first, k popped
+      // at the merge, as in the original. Old line (commit c36370d):
         p *= DAT_00500d08 / speed;
+#endif
+        float k;
+        p.x *= (k = DAT_00500d08 / speed);
+        p.y = p.y * k;
+        p.z = p.z * k;
     }
     p = car->body->position + p * DAT_00500d00;
     p.y = 0;

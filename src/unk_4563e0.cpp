@@ -701,6 +701,11 @@ inline float G2_NormLen(float* p)
 // the look copies (also with a (float) cast) is still an int copy and drops the [ebp+8] reload (3488 / 3489 B, 2120-2561 B). worldUp
 // scoped to the look-at cross (identical). Left: zoneFov fld / fstp, the neg lea (+3 B), chase lo / hi / box / hit schedules and
 // c += p0 order, the look-at inv / z temp slots (-0x10 / -0x20 swapped) and its row0 home store, view 6 / look-at `inv * y` order.
+// 2026-12-22 (iteration 294, ~15 compiles, VC6 x87 operand-order rule of iteration 293): 616 -> 612 differing (3492 / 3489), raw insdiff
+// 93 -> 85. Kept: `d -= p0` per field (c += p0 now loads c first, predicted). `inv * y`: an unnamed CSE'd reciprocal `p[i] *= 1.0f / len`
+// still loads the forwarding temps first (3500 / 880); component locals in G2_Normalize or G2_UnitDir load inv first but drop the row's
+// intermediate stores (3480-3516 B, 1990-2183). Left as before: zoneFov fld / fstp, copy schedules, look-at inv / z slots, neg lea, the
+// `look += d * t` x tie. NOTES iteration 294.
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;
@@ -784,8 +789,18 @@ void ViewManager::UpdatePose(float dt)
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
+            // 2026-12-22 (iteration 294): d subtracts p0 per field, as the exact sibling SweepSphereEdge 0x4b4090 (src/unk_4b3470.cpp:
+            // `e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`). p0's fields are then named before c's, so in `c += p0` c is the newer
+            // leaf and is loaded first (`fld c.y; fadd p0.y`), as the original (VC6 x87 operand-order rule, NOTES iteration 293).
+            // Same values. Old lines (commit c36370d):
+#if 0
             Vec3 d(look);
             d -= p0;
+#endif
+            Vec3 d(look);
+            d.x -= p0.x;
+            d.y -= p0.y;
+            d.z -= p0.z;
             Vec3 c;
             c.x = d.x * 0.5f;
             c.y = d.y * 0.5f;

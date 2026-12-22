@@ -293,6 +293,14 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // form is not CSE'd, iteration 267), so the u.x / dot hunks stay.
 // 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
 // `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
+// 2026-12-22 (iteration 294, ~30 compiles, VC6 x87 operand-order rule of iteration 293): 11 -> 9 differing (902 B), raw insdiff 16 -> 12.
+// Kept: u's components written through operator[] (dot1's y / z terms now load u first). Left: the three x terms (u.x: inv first;
+// dot1: ap.x first; dot2: u.x first), each the opposite of its y / z terms. The f-form `u.x = ab.x * (inv = 1.0f / Length(ab))`
+// (rule 2) gives hunk 1 in every spelling (member, indexed, `(inv = ..) * ab.x`, `u = ab; u.x *= (inv = ..)`, ab.Length(),
+// sqrt(SquaredLength()), inv declared first; 57-61) but always moves two tail schedules (the r load before the k * v push, the
+// register order of the den vector copy); not count-keyed (1..33 typedefs before the function: identical), not the named q
+// (62 / 64), not den / ratio / out->y spellings. u.x member + u[1] / u[2] with the f-form fixes dot1 completely (57: tail + dot2 x).
+// Explicit dot2 sums 68 / 412, Dot argument swaps identical.
 void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* out)
 {
     const ScenePoint& va = *(ScenePoint*)a;
@@ -304,9 +312,17 @@ void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* ou
     ab -= va;
     ScenePoint u;
     float inv = 1.0f / Length(ab);
+    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
+    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
+    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
+#if 0
     u.x = ab.x * inv;
     u.y = ab.y * inv;
     u.z = ab.z * inv;
+#endif
+    u[0] = ab[0] * inv;
+    u[1] = ab[1] * inv;
+    u[2] = ab[2] * inv;
     ScenePoint ap;
     ap = vp;
     ap -= va;
