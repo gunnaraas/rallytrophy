@@ -84,7 +84,11 @@ struct EdgeEnt { int lo, hi, id; };
 // Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper.
 struct LV { int pad; float x, y, z; LV() {} ~LV() {} };
 struct LT { char pad[0x40]; LT() {} ~LT() {} };
+// 2026-12-22 (iteration 290): LL retired: the centres are allocated as Vec3 (include/unk_419f00.h, ColModel::centers).
+// Old line (commit a82c2e9):
+#if 0
 struct LL { float x, y, z; LL() {} ~LL() {} };
+#endif
 
 // tris[i] re-read through this->tris (the original reloads it after SetTriple/Sub/X87Cross).
 #define TR (((ColTriRaw*)tris)[i])
@@ -179,6 +183,44 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // in the original, but indexed stores), `ColLocal& cs = centers[i]` (598), the centre copy before PlaneD (599), the copy first in
 // the loop body (737), PlaneD over a `const ColVert&` overload (`PlaneD(verts[a], n)`, no VP cast: 624, lea still [verts + a*16]),
 // PlaneD's line removed (probe: the copy stays unhoisted, 843).
+// 2026-12-22 (iteration 287, ~40 compiles, 18 unchanged): kept (same bytes): the normalisation as the sibling 0x41a890's
+// `ColVec& m = tris[i].n; m *= ...` (old lines in #if 0). The centre copy: every form that names the destination (Vec3::operator=,
+// a free __forceinline SetV / SetC with reference or pointer parameters, `ColLocal& ce = centers[i]`, `ColLocal* cs = centers`
+// anywhere in the body plus the copy, `centers + i` / `i + centers`) flips `this` at the radius / normalise join to ecx (radius
+// branch `mov ecx,[ebp-0x10]; xor eax,eax`): 598-604. Only the component stores keep the join in eax. `ColLocal* cs = centers;
+// cs[i].x = ...` gives the original's in-place `mov eax,[eax+0x1c]` (41: indexed stores, one load ahead), as MeshSet::Load's named
+// deref does (iteration 287 there); the original's `add eax,edx` (centers + offset into centers' register) and the two-ahead copy
+// need a named destination, so the original must also have something that keeps the join in eax (not found). Same 600 with a
+// source pointer variable, a `vs = verts` PlaneD variable or both; a POD struct copy is a block copy (586, `mov eax,esi`);
+// tr->center as the source 808.
+// 2026-12-22 (iteration 289, ~45 compiles, 18 unchanged): kept (same bytes, readability): `ColTri* tr = &tris[i]` (the record's own
+// type, as the sibling's `ColTri* t`) instead of the ColTriRaw view (old lines in #if 0). Where the named-destination forms differ
+// (Vec3::operator= as the sibling writes it, 604): after the join the original has this, centers and the destination in eax
+// (centers loaded in place, `add eax,edx` adds the i*12 offset in edx), verts in ecx; with operator= the destination coalesces with
+// the OFFSET instead (offset / verts / destination eax, this ecx, centers edx), so `this` leaves eax. The exact sibling 0x41a890 also
+// adds offset-first (`mov eax,esi; add eax,ebx`). Probe without `pad24 = 0` (this reloaded after the join): still ecx (755), so the
+// post-join code decides, not the branches. operator= also flips the weld loop's [eax+edi-0xc] stores to [edi+eax-0xc] (a tie in
+// earlier code). Same 604 (not a tie): 1-6 dead int statements at the function top, before SetTriple, PlaneD or the edge table; 1-4
+// extra no-op inline calls; a separate class with its own operator= (user, `{ Vec3 p; }`, `: Vec3`); `centers + i` / `i + centers`;
+// `Vec3* cs = (Vec3*)centers` named at the copy, before PlaneD or declared at the function top; the radius branch through tris[i]
+// (610); n via &tris[i].n.x; ColTri* tr; `pa = &VP(&verts[a])` before PlaneD (36 component / 604). Component forms: `(centers + i)->x`
+// and a `(const Vec3*)` source 18; `tr->center[k]` 782; `vv = verts` before PlaneD 18; weld copies component-wise 1274 / 1279.
+// A __forceinline helper taking the base, the index and the source (`*(Vec3*)&c[k] = v`: 604; component stores through the named
+// base c: 45, centers in place but indexed stores, as the named `cs` of iteration 287).
+// Corpus: a register-to-register copy loading two ahead occurs in 2 of 1508 exact functions, both member copies (Pair::Assign
+// 0x424300 `a = o->a; b = o->b;`, StageConstructPair 0x40c4a0 `new (p) StagePair(v)`): the centre copy is a member operator= / copy.
+// Lead: a source form where the strength-reduced i*12 offset is the SECOND operand of the destination add.
+// 2026-12-22 (iteration 290, ~25 compiles, 18 unchanged): kept (same bytes in all seven ColModel functions and in the ten other
+// TUs that include unk_419f00.h): ColModel::centers is Vec3* (every user: eh vector ctor / delete[] with the folded empty Vec3
+// ctor 0x490ad0 / dtor 0x402c90 and element size 0xc, Vec3::operator= in the sibling 0x41a890, a 3-float point in Transform
+// 0x41b270); `new Vec3[n]` replaces `(ColLocal*)new LL[n]`, the sibling's copy loses its destination cast. The component
+// copy stays (18). Not the add order (all 604 with Vec3::operator=, offset still the add's first operand): a ColModel
+// accessor `Vec3& Center(int)`, a vector-like `Vec3* Begin()` + `*(Begin() + (unsigned)k)`, a 4-byte wrapper member with
+// operator[] (int, or unsigned through begin()), `(*&centers)[i]`, `centers[(unsigned)i]`, a byte-offset form, operator=
+// returning void (scratch vec3.h). Worse: `Vec3(tr->c[0], ..)` temp (824, 2413 B), `Vec3(*(const Vec3*)tris[i].c)` (634),
+// `((SceneSphere*)tr)->center` (812), a FinishTri(ColTri&, Vec3& centre, const ScenePoint&) helper for PlaneD + copy (645).
+// Corpus: base-first `add` of a member base and a strength-reduced offset in memory appears only under std::vector::operator[]
+// (T_56b0b4::ReleaseDevices / CreateEffects); raw member pointers give offset-first (CarRain::Render `&drops[i]`).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -244,7 +286,10 @@ ColModel::ColModel(void* meshp, int)
     ColVert* V = verts = (ColVert*)new LV[nVerts];
     ColVert* W = wverts = (ColVert*)new LV[nv];
     tris = (ColTri*)new LT[nTris];
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     centers = (ColLocal*)new LL[nTris];
+#endif
+    centers = new Vec3[nTris];
     { int i;
     for (i = 0; i < VM->nVerts; i++) {
         int id = remap[i];
@@ -301,7 +346,13 @@ ColModel::ColModel(void* meshp, int)
     { int i;
     for (i = 0; i < nTris; i++) {
         int a = TR.v[0]; int c = TR.v[2]; int b = TR.v[1];
+        // 2026-12-22 (iteration 289): tr is the triangle record's own type ColTri (as the exact sibling 0x41a890's
+        // `ColTri* t = &tris[i];`), not the ColTriRaw view: same bytes. The a / b / c reads keep TR (the v slots still hold
+        // vertex indices here). Old line (commit bb307e9):
+#if 0
         ColTriRaw* tr = &TR;
+#endif
+        ColTri* tr = &tris[i];
         // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
         // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
         // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
@@ -320,20 +371,35 @@ ColModel::ColModel(void* meshp, int)
         if (tr->radius == DAT_004e134c) {
             tr->id = 0x13;
             pad24 = 0;
+#if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
             tr->n[0] = 0;
             tr->n[1] = 1.0f;
             tr->n[2] = 0;
+#endif
+            tr->n.x = 0;
+            tr->n.y = 1.0f;
+            tr->n.z = 0;
         } else {
             // 2026-12-18 (iteration 265): the normal pointer is named before the cross product, as in the exact sibling 0x41a890
             // (`float* n = &tris[i].n.x;`, load-bearing there: 33 differing bytes without it, measured). The original stores
             // it to X87Cross's output home before the first operator- call (`add esi,0x18; mov [ebp-0x30],esi`): 55 -> 22.
             // Previous line: commit 2bc50c0 (`X87Cross(tr->n, ...)`).
+#if 0 // 2026-12-22 (iteration 289): old line (commit bb307e9):
             float* n = tr->n;
+#endif
+            float* n = &tr->n.x;
             X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
+            // 2026-12-22 (iteration 287): the normalisation as the exact sibling 0x41a890 writes it (`ColVec& m = tris[i].n;
+            // m *= ...`, typed ColTri::n instead of the ColTriRaw view): same bytes, same sum order (x87check: only the
+            // PlaneD address operand order differs, as before). Old lines (commit b6aa6b0):
+#if 0
             float kk = DAT_004e1348 / (float)sqrt(TR.n[2] * TR.n[2] + TR.n[1] * TR.n[1] + TR.n[0] * TR.n[0]);
             TR.n[0] = kk * TR.n[0];
             TR.n[1] = kk * TR.n[1];
             TR.n[2] = kk * TR.n[2];
+#endif
+            ColVec& m = tris[i].n;
+            m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         }
         // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
         // vertex before the normal: 761 -> 645 differing). Old lines:
@@ -396,7 +462,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVert* V = (ColVert*)new LV[8]; verts = V;
         wverts = (ColVert*)new LV[8];
         ColTri* TT = (ColTri*)new LT[12]; tris = TT;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[12];
+#endif
+        centers = new Vec3[12];
         float* vf = (float*)V;
         vf[1] = vf[0xd] = vf[0x11] = vf[0x1d] = p[0];
         vf[5] = vf[9] = vf[0x15] = vf[0x19] = p[3];
@@ -489,7 +558,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVert* V = (ColVert*)new LV[6]; verts = V;
         wverts = (ColVert*)new LV[6];
         ColTri* TT = (ColTri*)new LT[8]; tris = TT;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[8];
+#endif
+        centers = new Vec3[8];
         float* vf = (float*)V;
         vf[1] = vf[9] = vf[0x11] = p[0];
         vf[5] = vf[0xd] = vf[0x15] = p[3];
@@ -566,7 +638,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVec& m = tris[i].n;
         m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);
+#if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
+#endif
+        centers[i] = *(ScenePoint*)tris[i].c;
     }
     ClearInts();
 }
@@ -684,7 +759,10 @@ void ColModel::Transform(float* m, float* t)
         }
     }
     ColTri* tr = tris;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     ColLocal* c = centers;
+#endif
+    Vec3* c = centers;
     for (int i = nTris; i != 0; i--) {
         ColVert** v = tr->v;
         float* p1 = &v[1]->x;

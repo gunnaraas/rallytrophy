@@ -576,7 +576,8 @@ static inline void NormalizeXZ(Vec3* v)
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 {
-    Vec3Slot box[4];
+    // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
+    Vec3 box[4];
     float hi = -100.0f;
     float lo = 100.0f;
     Car* car = player->car;
@@ -666,7 +667,8 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // History: analysis/history/unk_49fee0.md
 float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
 {
-    Vec3Slot box[4];
+    // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
+    Vec3 box[4];
     Car* car = player->car;
     CarBody* own = car->body;
     Vec3 c;

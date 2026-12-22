@@ -1,7 +1,7 @@
 #pragma once
 // Sky ray tracing (cdecl), range 0x4bb260-0x4bbdef. Map: analysis/range-4b7a40.md.
 class DrawContext;
-class Vec3Slot;
+// 2026-12-22 (iteration 288): no Vec3Slot user here (the weights of src/unk_4bb170.cpp are Vec3). Previous line (commit 616d4ef): `class Vec3Slot;`.
 // 2026-12-20 (iteration 280): SkyShadeMap is VidImage (include/unk_4aaca0.h: width / height / pitch, data 0x18) and SkyTexOwner the
 // mesh chunk's MeshMaterial (texture 0x00 -> Texture::alphaImage 0x58, flags 0x9c); TraceNodeSweep calls the two samplers with
 // the chunk's material and vertices (they were declared a second time there as TriTestA / TriTestB). Old text:

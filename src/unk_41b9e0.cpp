@@ -128,7 +128,10 @@ inline void Rot(float* o, const float* p, const float* m)
 
 extern float DAT_004e1348;
 extern HashMap DAT_00508510;
+// 2026-12-22 (iteration 288): 0x41ba60 is CarBody::PlaneMask (defined below); CollideWith's cells go through VertMask. Old line:
+#if 0
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
+#endif
 
 // 2026-12-19 (iteration 277): BodyTail was a view of the CarBody (model = attach, contacts = elems, cnt = contactCount) and FL(p, 0x130) its
 // invMass; CollideWith reads the real members now. Old text:
@@ -267,6 +270,9 @@ struct SphC {
         return *(int*)&d2 <= *(int*)&rr2;
     }
 };
+// 2026-12-22 (iteration 288): CollideWith 0x41d7d0 calls Collide's VertMask(TVert*, const CPlane*) (same bytes; retires the
+// `(float*)planes` / `(float*)(cell + 1)` casts and the FUN_0041ba60 alias). Old helper:
+#if 0
 static inline unsigned int Mask(int* cell, CPlane* planes)
 {
     unsigned int m = *cell;
@@ -277,6 +283,7 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
     }
     return m & 0x3f;
 }
+#endif
 
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E19
@@ -767,7 +774,9 @@ static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 {
     unsigned int c = v->pad;
     if (c == 0) {
-        c = CPMask::Mask(&pl[0].n.x, &v->x);
+        // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
+        // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
+        c = CarBody::PlaneMask(&pl[0].n.x, &v->x);
         v->pad = c | 0x100;
         return c;
     }
@@ -821,6 +830,13 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // position, hits = elems (BodyElem is the contact record), nHits = contactCount. The old definition follows the new one in a dated `#if 0`.
 // 2026-12-20 (iteration 281, 2 compiles): the axes as local.Row(0 / 1 / 2) (were Axis(local, n), the retired helper above; previous
 // text: commit 6c4453f): bytes identical (3416 / 2393).
+// 2026-12-22 (iteration 287, probe only, nothing kept): CPlane::n as a trivially assignable 3-float base of Vec3 (`struct Vec3Pod
+// { float x, y, z; }; class Vec3 : public Vec3Pod`, include/ scratch copy; the CollideWith lead): 3416 / 2393 -> 3421 / 2407, raw insdiff
+// 1259 -> 1242 lines, --norm 725 -> 690. Locally contradicted: `pl[0].n = local.Row(2)` becomes a block copy hoisted above the k * v call,
+// while the original copies the positive rows z / y / x interleaved with the d products (member-wise shape, as CollideWith's planes 0 / 2 / 4).
+// 2026-12-22 (iteration 288, shared-cause check for CollideWith's frame layout, no compile of its own): Collide's plane copies are not
+// count-sensitive the way CollideWith's are (iteration 286: its negated normals as block copies change nothing). Kept, same bytes: VertMask
+// calls the real CarBody::PlaneMask (was the CPMask view; the call now resolves to 0x41ba60). 3416 / 2393, raw insdiff 1259 unchanged.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -1238,21 +1254,50 @@ int ColBody::Collide(TriCollector* q, int unused)
 // Vec3 keeps its proven user operator= (iteration 285) and the implicit operator= of a struct holding a Vec3 (CPlane) would still call it.
 // Not landed: 0x4203b0's result is Vec3 and no honest local type gives the block copy. Lead: the class of 0x4203b0 / 0x4203e0 / 0x420430
 // (iteration 223: these were the pre-merge Vec3's, which had no user operator=; ScenePoint had it) for CPlane::n and the negated rows.
+// 2026-12-22 (iteration 287, ~20 compiles + 1 full probe run): the plane-normal type lead, decided: no second class, nothing kept. Evidence:
+// 0x4203b0 stores the never-read return flag (`mov [esp],0`), so its result class has a destructor, and its 33 call sites (Collide,
+// CollideWith x9, Respond, ViewManager::UpdatePose, the mirror camera, CarLight / CityLight, ParallelShadow::Prepare, SnowFall `-Up() * s`
+// into 0x40b0c0, DrawNameTagWide, ReadCamera2) all use it as today's Vec3 (dv = -dv here, Vec3 rows elsewhere); the six exact callers are
+// indifferent to the user operator=. CPlane has no other user than Collide / CollideWith. A trivial CPlane::n is only reachable without
+// casts as a POD base of Vec3 (`class Vec3 : public Vec3Pod`, CPlane::n a Vec3Pod; scratch probe): here 5248 -> 4664 (6017 B, raw 488),
+// Collide lines better but its positive copies locally wrong; full run: every other function identical, two reactors flip
+// (FUN_004a2440, LoadConfig) and the asm-kept 0x4b5850 does not compile (`fstp r.x` cannot name an inherited member in VC6 inline asm).
+// The original's copies of the negated rows are the same instructions under both operator= forms (iteration 286), so the gain is a
+// frame / register basin, not a copy shape: no type landed. NOTES iteration 287.
+// 2026-12-22 (iteration 288, ~95 single-file compiles in a scratch copy): the frame layout of the POD probe, without changing the copy type.
+// Finding: it follows the NUMBER of block copies into planes[], not which ones and not the copy instructions: with any three of the six
+// plane normals as block copies (scratch casts: planes 1 / 3 / 5, or 0 + 1 + 3, or 0 + 4 + 5, or 0 / 2 / 4) the XformT homes go to the
+// original's -0x54 / -0x5c, the operator temp to -0xd0 and `other` to esi (planes 0 + 4 + 5: 6021 B / 2266, raw 548; 1 / 3 / 5: raw 488);
+// one or two copies change nothing, four to six keep only other = esi. Dropping six reads of planes[] elsewhere (probe: d of planes 0 / 2
+// from m) also gives other = esi, so the lever is the IL reference count of planes[] (refs through `Vec3& N`, a `CPlane*` pointer or
+// helper parameters are counted the same after propagation). No natural spelling with Vec3's user operator= removes them: identical
+// (734): `N = m` for the positive rows, no N references, one function-scope d, a `CPlane* box = planes` pointer for the masks, a
+// WorldSphere(SphC&, ...) wrapper around XformT (reference, SceneBounds and pointer forms), Mask as VertMask(TVert*) or reading t->v[k]
+// (VC6 keeps the cell in ebx across the call; the original re-reads [ebx+0x28] only because t holds ebx), t / c / i / tm declared at
+// function scope, 0..8 temporaries in a function compiled before this one (not a TU-level count). Worse: `Vec3 neg = -m; N = neg;`
+// (2162), `q = -m; N = q;` (q is not the negated row: 1604), copy before p (880), d as one expression (786), head / tail first (722
+// raw but 6017 B / 5298), the masks in one TriMask(t, planes) helper (952). So the original's three negated normals are block copies
+// (their local shape equals the member-wise one, the positive rows' does not), i.e. the copy type is the cause; see NOTES iteration 288.
+// Kept (same bytes and relocations): the box read through the typed ColHolder (`col->box.a / b / c / d`, no float* cast or raw
+// indices) and Collide's VertMask for the cell masks.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
-    float* bx = (float*)attach;
-    if (bx == 0) {
+    // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was
+    // `float* bx = (float*)attach;` with bx[1..10] (bx + 7, bx[10], bx[3] / bx[6] / bx[1] / bx[4] / bx[2] / bx[5]), previous commit 616d4ef.
+    // Same bytes.
+    ColHolder* col = attach;
+    if (col == 0) {
         return 0;
     }
     SphC cc;
     CPlane planes[6];
     ScenePoint p;
     Vec3 q;
-    XformT(&cc.x, bx + 7, local.m, &position.x);
-        cc.r = bx[10];
+    XformT(&cc.x, &col->box.c.x, local.m, &position.x);
+        cc.r = col->box.d;
     {
         const Vec3& m = local.Row(2);
-        p = bx[3] * m + position;
+        p = col->box.a.z * m + position;
         Vec3& N = planes[0].n;
         N.x = m.x;
         N.y = m.y;
@@ -1262,7 +1307,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     {
         const Vec3& m = local.Row(2);
-        p = bx[6] * m + position;
+        p = col->box.b.z * m + position;
         Vec3& N = planes[1].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1270,7 +1315,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     {
         const Vec3& m = local.Row(0);
-        p = bx[1] * m + position;
+        p = col->box.a.x * m + position;
         Vec3& N = planes[2].n;
         N.x = m.x;
         N.y = m.y;
@@ -1280,7 +1325,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     {
         const Vec3& m = local.Row(0);
-        p = bx[4] * m + position;
+        p = col->box.b.x * m + position;
         Vec3& N = planes[3].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1288,7 +1333,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     {
         const Vec3& m = local.Row(1);
-        p = bx[2] * m + position;
+        p = col->box.a.y * m + position;
         Vec3& N = planes[4].n;
         N.x = m.x;
         N.y = m.y;
@@ -1298,7 +1343,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     {
         const Vec3& m = local.Row(1);
-        p = bx[5] * m + position;
+        p = col->box.b.y * m + position;
         Vec3& N = planes[5].n;
         N = -m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
@@ -1328,9 +1373,10 @@ int CarBody::CollideWith(CarBody* other, int flag)
             int near1 = cc.Contains(t->c, t->r);
             if (near1) {
                 unsigned int c = ~0u; // outcode bits shared by all three vertices
-                c &= Mask(&t->v[0]->pad, planes);
-                c &= Mask(&t->v[1]->pad, planes);
-                c &= Mask(&t->v[2]->pad, planes);
+                // 2026-12-22 (iteration 288): Collide's VertMask (was `c &= Mask(&t->v[k]->pad, planes);`, previous commit 616d4ef).
+                c &= VertMask(t->v[0], planes);
+                c &= VertMask(t->v[1], planes);
+                c &= VertMask(t->v[2], planes);
                 if (c == 0) {
                     t->next = 0;
                     if (head != 0) {

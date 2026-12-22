@@ -9708,3 +9708,324 @@ Targets in src/unk_401c10.cpp, src/unk_419f00.cpp and src/unk_40c790.cpp (only t
   counter) -- the aliasing idea is ruled out. CollideWith LEAD: the three negated plane normals (planes 1 / 3 / 5) are block copies
   in the original (POD probe 734 -> 488 raw insdiff lines); type CPlane::n and the 0x4203b0 / 0x4203e0 / 0x420430 results as a
   vector class without a user operator= -- a header round.
+
+## Iteration 287 (CollideWith plane-normal type) (2026-12-22)
+
+Lead of iteration 286: did the original type CPlane::n and the results of 0x4203b0 / 0x4203e0 / 0x420430 as a second vector class without
+a user operator=? ~20 single-file compiles + 2 full runs (one probe, one on the final sources). **Decided: no; nothing but comments kept.**
+- What the helpers return: 0x4203b0 (`-v`, thiscall) and 0x4203e0 (CrossProduct) store the never-read return flag `mov [esp],0`, so their
+  result class has a destructor; 0x420430 (k * v) returns 0x40b0c0's result directly (no conversion). Callers in the original (rel32
+  scan): 0x4203b0 33 sites (Collide 3, CollideWith 9 = three plane normals + six `dv = -dv`, Respond, ViewManager::UpdatePose 2, mirror
+  camera 4, CarLight / CityLight::Render, ParallelShadow::Prepare 5, SnowFall::Update 2 as `-Up() * s` = the result's member 0x40b0c0,
+  DrawNameTagWide 4, ReadCamera2); 0x4203e0 15 (Respond, ResolveContacts, Car::Draw459270, Car steering / physics / suspension,
+  Wheel::UpdateForces);
+  0x420430 25. Every site uses the result as today's Vec3 (dv = -dv assigns it back to the Vec3 it negated; SnowFall calls a Vec3
+  member on it); the six exact callers of 0x4203b0 are indifferent to the user operator= (none is in iteration 285's 41). No evidence of a
+  second class at the helpers.
+- What CPlane::n is: CPlane (0x10 bytes; eh vector ctor with the shared `mov eax,ecx; ret` 0x490ad0 and the folded empty dtor 0x402c90)
+  has no user but Collide 0x41ca70 and CollideWith. EH structure of CollideWith equals the original's (ehcheck --nonmatching: frame hints
+  only); the `-m` temporaries take no state in either (nothing throws before their destruction), so EH cannot type them.
+- The only cast-free form with a trivial CPlane::n copy is a POD base of Vec3 (`struct Vec3Pod { float x, y, z; }; class Vec3 : public
+  Vec3Pod`, CPlane::n a Vec3Pod, `Vec3Pod& N`; scratch probe, restored byte-identical): CollideWith 6013 / 5248 -> 6017 / 4664 (raw
+  insdiff 734 -> 488, the iteration-286 POD-probe result without a cast); Collide 3416 / 2393 -> 3421 / 2407 (raw 1259 -> 1242, --norm
+  725 -> 690). Full run of the probe: every other function identical; FUN_004a2440 (1973) and LoadConfig 0x411600 (9) flip (symbol
+  count); src/unk_4b5360.cpp (asm-kept Vec3::operator*(SceneTransform) 0x4b5850) does not compile: VC6 inline asm cannot name an
+  inherited member (`fstp r.x`, C2411).
+- Why not landed: (1) the copies of the negated rows are the same instructions under both operator= forms (iteration 286), so the gain
+  is a frame / register basin, the "type chosen for a register basin" iteration 227 rejected; (2) Collide contradicts it locally: with a
+  trivial CPlane::n its positive `pl[k].n = local.Row(k)` copies become block copies hoisted above the k * v call, while the original
+  copies the positive rows z / y / x interleaved with the d products (member-wise shape, as CollideWith's planes 0 / 2 / 4); (3) no other
+  function anywhere reacts to the base, and nothing in the binary (no D3D import in the exe, no RTTI / strings) shows a 3-float POD type
+  under Vec3; (4) the asm-kept 0x4b5850 would need its `r.x` operands rewritten.
+- Open for CollideWith (5248): the frame / register layout that the trivial copy reaches (XformT argument homes -0x54 / -0x5c, the
+  operator temp -0xd0, other in esi with om / ntris in ebx through the cull). Find the natural source of that layout without changing
+  the copy type (e.g. an inline-call or temporary count in the plane block; iteration 286's helper forms all stayed at 734).
+- Reactors: no header change kept; in the final run FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50,
+  Car::SunFactor 0x45dac0 and ModelObject::CheckTriangles 0x4a7920 exact.
+
+## Iteration 287 (ecx / edx under operator= copies) (2026-12-22)
+
+Targets MeshSet::Load 0x401cf0 (src/unk_401c10.cpp) and ColModel::ColModel 0x419f30 (src/unk_419f00.cpp), treated as one problem.
+~95 single-file compiles + 1 full run. Only these two sources edited; include/ untouched.
+- **The copy does not pick its registers; the code before it does.** MeshSet::Load: with the parts[0] deref removed (probe
+  `new ModelObject(0)`) the `tint = owner->position` copy already takes the original's x -> ecx, y -> edx, z -> ecx. The original loads
+  the deref IN PLACE (`mov edx,[edi+0x2c]; mov edx,[edx]; push edx`), ours into a fresh register (`mov ecx,[edx]; push ecx`), and the
+  copy's first temp then lands on the other register. So candidates 2-5 of the brief (fresh `new` result vs member, destination order,
+  a clobbering call, operator= inline depth) are not the cause; the preceding allocation is.
+- **Lever: VC6 reuses the base register in place when the loaded value is a NAMED variable, not an expression temporary.**
+  `ModelObject* fp; owner = new ModelObject(fp = file->parts[0]);`, or an inline helper whose body is `ModelObject* p = f->parts[i];
+  return p;` (the inlined local is a variable), give the original's deref and copy: 12 -> 4 (raw insdiff 2 lines, only the latch).
+  Not kept: both are steering in a function that stays NONMATCHING. A helper without the local (`return parts[i];`), `int k0 = 0`,
+  `*&parts[0]`, an inline CopyPart(part) (evaluates the deref before operator new: 941), `ModelObject* first = parts[0]` before the
+  new (hoisted, 941) do not do it. Exact corpus: `mov R,[..]; mov R,[R]; push R` with R != eax occurs 0 times in 1508 functions
+  (the one eax case, Game 0x434300, is `Car* localCar = local->car;` -- a named local), so the shape is rare and needs a variable.
+  LEAD (header round): an inline ModelFile accessor that returns through a named local would be the natural source of it; no such
+  accessor is known from other users (they write `ModelObject* part = file.parts[i];` before any call).
+- **MeshSet::Load latch (idx reloaded before i): not settled.** In 39 of 44 exact-corpus latches the incremented variable is reloaded
+  first; here i is second in every form: declaration places of idx / i / fp, a dead local, `const int idx`, `++i`, `for (int m ...)`,
+  separate j indices for the count loop or the e loop (4); j for both (i only in the subs loop) rotates the order to s, idx, i and swaps
+  the idx / s slots (7). The original's order (i, idx, s) is not a rotation of ours (idx, i, s).
+- **ColModel 0x419f30: 18 unchanged; the same lever explains half of it.** `ColLocal* cs = centers; cs[i].x = ...` gives the
+  original's in-place `mov eax,[eax+0x1c]` (41, indexed stores). But every form that names the destination (Vec3::operator= as the
+  sibling 0x41a890 spells it, free __forceinline SetV / SetC with reference or pointer parameters, `ColLocal& ce = centers[i]`, a
+  `cs` variable plus the copy anywhere in the loop body, `centers + i`) moves `this` at the radius / normalise join from eax to ecx
+  (radius branch `mov ecx,[ebp-0x10]; xor eax,eax`): 598-604. Extra source / PlaneD variables do not move it back (600), a POD copy is
+  a block copy (586). The original has the named destination (its `add eax,edx` reuses centers' register and the copy is two loads
+  ahead) and still keeps `this` in eax: something else in its loop body differs; not found.
+- Kept (byte-identical, readability): ColModel's normalisation as the exact sibling 0x41a890 writes it, `ColVec& m = tris[i].n;
+  m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);` (typed ColTri::n, no ColTriRaw view; old lines in `#if 0`
+  naming b6aa6b0). Every function of the file has identical bytes and relocation offsets (only EH label names renumber); x87check
+  unchanged (only the PlaneD address operand order, as before).
+- Merge review (iteration 287, 2026-12-22): both accepted; no byte changes. CollideWith: there was no second vector class -- the
+  negate / cross / scale helpers 0x4203b0 / 0x4203e0 / 0x420430 return today's Vec3 at all 73 call sites; a POD base of Vec3
+  (CollideWith 5248 -> 4664) is a register-allocation type (iteration 227), Collide contradicts it, it flips FUN_004a2440 / LoadConfig
+  and breaks the asm-kept 0x4b5850 -- rejected; open lead: a natural source of the probe's frame layout. ecx / edx: MeshSet::Load's
+  copy follows the register of the parts[0] deref before it; VC6 reuses the base register when the loaded value is a NAMED variable
+  (12 -> 4 with a named local -- steering in a NONMATCHING function, not kept); header LEAD: an inline ModelFile accessor returning
+  through a named local. ColModel: the normalisation now uses the exact sibling 0x41a890's `ColVec& m = tris[i].n; m *= ...`
+  spelling (verified: src/unk_419f00.cpp, same file) on the typed ColTri::n instead of the ColTriRaw view; bytes identical.
+
+## Iteration 288 (ModelFile accessor, Vec3Slot users) (2026-12-22)
+
+Leads of iteration 287 (a ModelFile accessor behind MeshSet::Load's named deref) and iteration 284 (Vec3Slot users that are Vec3).
+~45 single-file compiles + 1 full run.
+- **ModelFile accessor: decided no, not landed.** Readers of ModelFile::parts: MeshSet::Load 0x401cf0 (parts[0], parts[k]),
+  Car::LoadDriver 0x455070 (driver / coDriver), the Car ctor 0x45e480 (modelFile / collisionFile); Stage::Stage reads its StModelFile
+  view (not ModelFile). The original's loops all keep begin from the size() test and load the part into a callee-saved register
+  (`mov edi,[ecx+ebp*4]`, MeshSet::Load `mov esi,[ecx+ebp*4]`): a named local in every form, so they cannot show the in-place shape.
+  Probe (include/unk_4af950.h; none of its 8 TUs is a reactor): `ModelObject* Part(int i) const { ModelObject* part = parts[i]; return
+  part; }` at all six sites: MeshSet::Load 12 -> 4, Car::LoadDriver and every other function of the 8 TUs identical, but the Car ctor 8622
+  -> 8624: two `xor esi,esi` placements in its parts loop that the base has right move away (the accessor declared but unused there:
+  8622; the expression accessor `return parts[i];` used there: 8622). The one other user that reacts contradicts the named-local
+  accessor, and its body is the iteration-287 steering spelling, so MeshSet::Load stays at 12 with the plain `file->parts[0]`.
+  Latch (idx reloaded before i) on the 12 form: `name[5] * 10 + name[6] - ('0' * 10 + '0')`, `s->chunks.operator[](i)` 12; `m != 0` 13.
+- **Vec3Slot users moved onto Vec3 (all byte-identical; every function of each touched TU compared with match.py, reloccheck / ehcheck /
+  relocset per file, the six reactors after each header step):**
+  - include/glyph_font.h, src/unk_4aa430.cpp: WrappedGlyphFont::DrawNameTag 0x4a9b00 / DrawNameTagWide 0x4a9b40 take `Vec3* position`;
+    `Vec3 cursor = *(const Vec3*)position` is `Vec3 cursor = *position` (the same Vec3 copy ctor). src/unk_4856e0.cpp RaceMode::DrawNameTags
+    0x488880: `Vec3 positions[6]`, `Vec3& p` (component stores kept).
+  - include/unk_4b3050.h, src/unk_4b3470.cpp, src/unk_4bb170.cpp: BarycentricWeights 0x4b3470 writes a `Vec3* out` (Car::SunFactor's
+    declaration already passes a Vec3); SkySampleBit 0x4bba10 / SkySampleBilinear 0x4bbb30 `Vec3 w`; include/unk_4bb260.h's unused
+    `class Vec3Slot;` retired. BarycentricWeights stays 902 / 11.
+  - src/unk_40c790.cpp 0x40f390: the X87XformT result `Vec3 p` (NONMATCHING count unchanged). src/unk_49fee0.cpp 0x4a0e60 / 0x4a1050:
+    the unused `Vec3 box[4]` (exact).
+  - include/unk_481390.h: AiSegment::unk68[4] is Vec3 like control[2] (unused; the ctor's eh vector iterator passes the folded
+    0x490ad0 / 0x402c90 for both types, so the binary does not tell them apart: chosen by the neighbours).
+  - Kept on Vec3Slot (Spline 0x4a7f30 users): AIDriver::unk134 and src/unk_49b8e0.cpp's SetSpline / AiSpline, MeshSet::Interp's `sp`,
+    src/unk_46a8a0.cpp's SplineParam.
+- **Counts (active code, comments and `#if 0` excluded):** `Vec3Slot` mentions in the 13 files 25 -> 8 (all Spline users and the class);
+  `(const Vec3*)` casts on a Vec3Slot 1 -> 0 (DrawNameTagWide). No other cast was a Vec3Slot pun.
+- Reactors: after each header step (glyph_font.h, unk_4b3050.h / unk_4bb260.h, unk_481390.h) FUN_004a2440, LoadConfig 0x411600,
+  SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0 and ModelObject::CheckTriangles 0x4a7920 unchanged.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's versions
+  of the changed files is present. Changed: include/glyph_font.h, unk_481390.h, unk_4b3050.h, unk_4bb260.h; src/unk_401c10.cpp (attempt
+  line only), unk_40c790.cpp, unk_49fee0.cpp, unk_4aa430.cpp, unk_4856e0.cpp, unk_4b3470.cpp, unk_4bb170.cpp; this section. No
+  for-merge copy (src/unk_41b9e0.cpp uses none of the changed declarations).
+
+## Iteration 288 (CollideWith frame layout) (2026-12-22)
+
+Lead of iteration 287: a natural source for the POD probe's frame layout of CarBody::CollideWith 0x41d7d0 (XformT homes -0x54 / -0x5c,
+operator temp -0xd0, `other` in esi) without changing the copy type. ~95 single-file compiles in a scratch copy + 1 full run. Only
+src/unk_41b9e0.cpp edited; include/ untouched.
+- **The layout follows the number of block copies into planes[], not which ones.** Scratch cast probes (`*(PodV3*)&N = ...`, not
+  kept): any three of the six plane normals as block copies give the probe's frame and other = esi (1 / 3 / 5: raw insdiff 488; 0 + 1 + 3:
+  539; 0 + 4 + 5: 548 at 6021 B / 2266 differing; 0 / 2 / 4: 671); one or two change nothing (734 / 738); four to six keep only other =
+  esi (884-888). Six fewer reads of planes[] elsewhere (probe: d of planes 0 / 2 from the row m) also flip other to esi. So the lever is
+  the IL reference count of the planes array after propagation: refs through `Vec3& N`, a `CPlane*` local or helper parameters count
+  the same (removing N, `CPlane* box = planes` for the masks: identical bytes). It is not a TU-level count (0..8 temporaries in a function
+  compiled before CollideWith: identical) and not a named-symbol count (one function-scope d instead of six: identical).
+- **No natural spelling moves it** (all identical, 734): `N = m` for the positive rows, scope of t / c / i / tm, a WorldSphere(SphC&, ...)
+  wrapper around XformT (reference / SceneBounds / pointer forms), the cell masks as VertMask(TVert*) or re-reading t->v[k] (VC6 keeps
+  the cell pointer in ebx across the PlaneMask call; the original's `mov edx,[ebx+0x28]` reload after the call is a consequence of t
+  holding ebx, not of the source). Worse: `Vec3 neg = -m; N = neg;` (2162), `q = -m; N = q;` (1604: the dead `Vec3 q`, EH state 3,
+  shares v1's slot -0x68 in the original because it has no references, it is not the negated row), the copy before p (880), d as one
+  expression (786), head / tail declared before om (722 raw but 6017 B / 5298), the three masks in one TriMask helper (952).
+- **Conclusion:** the positive rows' local shape is member-wise in the original and the negated rows' is identical either way, and the
+  frame needs exactly three fewer element-wise copies into planes[]; so the original's three negated normals were block copies, i.e. the
+  copy TYPE is the cause (iteration 286/287 lead), not scope, temporaries or helpers. Header lead for the include/ owner (not prototyped
+  here beyond iteration 287's POD base): a CPlane::n type with a trivial operator= that still takes the Vec3 result of 0x4203b0 without a
+  cast; iteration 287's objections stand (asm-kept 0x4b5850, two reactors), and the 41 exact functions that need Vec3's user operator=
+  (iteration 285) should be checked for being pre-223 ScenePoint users -- if they all were, two classes (ScenePoint with the user operator=,
+  a trivially assignable Vec3) are the original's and iteration 223's merge is the thing to revisit.
+- **Collide 0x41ca70 (2393): no shared cause found.** Its negated normals as block copies change nothing (iteration 286); its plane
+  frame is not count-sensitive in the same way.
+- Kept (same bytes and relocation targets; readability): CollideWith reads the box through the typed ColHolder (`col->box.a / b / c / d`;
+  retires `float* bx = (float*)attach` and the raw bx[1..10] indices) and uses Collide's VertMask(TVert*, const CPlane*) for the cell
+  masks (retires the Mask(int*, CPlane*) helper with its `(float*)planes` / `(float*)(cell + 1)` casts and the FUN_0041ba60 alias);
+  VertMask calls the real CarBody::PlaneMask instead of the CPMask view (Collide's bytes identical; its call now resolves to 0x41ba60
+  under `insdiff --resolve`). Old lines in dated `#if 0` blocks / pointer lines naming 616d4ef.
+- Merge review (iteration 288, 2026-12-22): both accepted; no byte changes. ModelFile::Part accessor REJECTED on evidence (MeshSet::Load
+  12 -> 4 but the Car constructor 0x45e480 8622 -> 8624: the one other reacting user contradicts the named-local form). Vec3Slot
+  retired where it is no spline block (17 uses -> Vec3: DrawNameTag / DrawNameTagWide take Vec3*, BarycentricWeights takes Vec3*,
+  SkySample w, RaceMode positions[6], AiSegment::unk68[4]; one cast gone; Spline users keep Vec3Slot). w1 ran `git -C . status` once
+  in the non-repo workspace (no effect; brief rule). CollideWith: the probe's frame layout follows the NUMBER of block-copied plane
+  normals (any three give the original's homes) -- a reference-count effect, so the copy type is the cause after all; LEAD: check
+  whether the 41 exact functions needing Vec3's user operator= were all ScenePoint users before iteration 223 (the ScenePoint / Vec3
+  merge may need revisiting). Typed rewrites kept (bytes and relocations identical, verified): CollideWith reads the box through
+  ColHolder (`col->box.a / b / c / d`, the (float*)attach cast and bx[k] indices retired) and uses Collide's VertMask / the real
+  CarBody::PlaneMask (CPMask view and its float* casts retired).
+
+## Iteration 289 (ScenePoint / Vec3 split) (2026-12-22)
+
+Lead of iteration 288: was the original's 3-float vector two classes, one with the user-written operator= (pre-223 ScenePoint)
+and one with only the implicit copy (pre-223 Vec3, the class of 0x4203b0 / 0x4203e0 / 0x420430 and of CPlane::n)? **Decided: no,
+the split is not consistent; nothing but this section changed.** ~23 single-file compiles (19 TU compiles of an access probe in a
+scratch include copy, 2 count-neutral operator= probes, 2 baseline re-checks) + 1 full run. Pre-223 types read from an
+iteration-221 snapshot of src/ and include/ (session scratch, Dec 15 11:06; same text as the history before iteration 223).
+- **Where the user operator= is used (step 1).** Probe: a scratch include copy with Vec3::operator= private, the 19 TUs of
+  iteration 285's 41 compiled against it; every C2248 site mapped to its function. Destination types of the 41 in the pre-223
+  sources: 36 copy into pre-223 ScenePoint objects (SceneBounds a / b / c, SceneNode / ModelObject / SceneSphere members, CarBody
+  vel / centre / position / linMom, CityLight corner[], MeshModel posA / nrmA, TriCollector / SweepSphereEdge / ModelFile reader
+  views through `*(ScenePoint*)` casts). Not (only) ScenePoint: Car::Update 0x45b900 (`ctrl2 = body->vel - ctrl2`; Car::ctrl2 0x139c was
+  `Vec3`), AIDriver::FUN_0049d720 / FUN_004b3dd0 (AI Vec3 data viewed through `(ScenePoint*)` / `(Vec3*)&dir` casts both ways),
+  ModelFile::ReadCamera2 0x4b19b0 (`(ScenePoint&)-*(Vec3*)...`: a Vec3 negation result cast to ScenePoint for the copy) and
+  CheckTriangles 0x4a7920 (Vec3 edge; the 4-byte tie). The ScenePoint majority is partly by construction: pre-223 agents retyped
+  locals to ScenePoint where it matched (iteration 94, "the ScenePoint lever").
+- **CollideWith side (step 2).** Pre-223 CPlane::n was `Vec3` (include/unk_41ca70.h) and the helpers were Vec3's, as the lead says;
+  but the same pre-223 CollideWith needed `p = *(ScenePoint*)&(bx[3] * m) + position` -- a pun exactly where the two classes meet.
+- **Operators in the original (step 3).** 0x419f00 / 0x414330 / 0x40b0c0 / 0x4203b0 / 0x4203e0 / 0x420430 each occur once in the exe
+  (byte search for a second identical body: none), so the out-of-line set is neutral (one class, or folded twins). Calls of the
+  vector operators in the original: the 41 call only 0x419f00 / 0x414330 / 0x40b0c0 / 0x4b5850, except ReadCamera2 (0x4203b0);
+  the better-without group calls the old-Vec3 helpers (CollideWith / Collide k*v + neg, Sky k*v, UpdateForces cross / k*v,
+  ViewManager neg) -- a correlation, but not a boundary.
+- **The contradiction (asm, CollideWith 0x41d8d0 .. 0x41d990).** `lea edi,[ebx+0x14]` (CarBody::position) at 0x41d836; per plane:
+  `call 0x420430` (k, row ebx) -> its result is `this` of `call 0x419f00` with edi = &position as the argument; then `call 0x4203b0`
+  with ecx = ebx, the same row. No conversion temporary anywhere. 0x420430 returns 0x40b0c0's result unconverted, so with
+  natural operators the row m, the k*v / -m results and CarBody::position are ONE class. That class has the user operator=:
+  count-neutral probe (operator= renamed to an unused member, restored after): CarBody::FUN_0041c540 `centre = position`
+  (+0x14 -> +0x224) and the CarBody ctor's `centre = position + up * local` (0x419f00 called with `lea ecx,[esi+0x14]`) turn from
+  the original's direct-offset copies into base-pointer copies (`lea edi,[esi+0x224]; mov eax,edi; mov [eax],ecx`). Likewise
+  ReadCamera2's copy of the 0x4203b0 result into local.m[8..10] is the user-operator= form (probe: `lea ecx,[esi+0x40]`). So the
+  negation result is the user-operator= class, and `N = -m` can only be a block copy if CPlane::n is a class that receives it with
+  no temporary: a base of it (iteration 287's POD base, rejected), never a sibling class. A sibling Vec3 would need a converting
+  copy (an extra temporary the original lacks) or Vec3 would need the user operator= itself (then no block copy).
+- **Conclusion.** Pre-223 typing split the class only through casts at the meeting points (CollideWith's `*(ScenePoint*)&(k * m)`,
+  ReadCamera2's `(ScenePoint&)-v`, AIDriver's `(Vec3*)&dir`); the original's call chains join them without conversions. One class
+  with the user operator= stays (iterations 223 / 227 / 285). CollideWith's three block-copied negated normals (iteration 288) stay
+  open: the frame effect is real, the copy type is not a second vector class. Remaining candidates are not a class split (e.g. a
+  CPlane / plane-building helper the original inlined whose copy VC6 lowers differently); the reactors were not touched.
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. include/vec3.h restored byte-identical
+  after both probes. Changed: this section only. No for-merge copy.
+
+## Iteration 289 (ColModel, RasteriseObject) (2026-12-22)
+
+Targets ColModel::ColModel 0x419f30 (src/unk_419f00.cpp) and ParallelShadow::RasteriseObject 0x4721b0 (src/unk_46fdf0.cpp); only these
+two sources edited, include/ untouched. ~90 single-file compiles + 1 full run.
+- **ColModel 0x419f30: 18 unchanged.** Kept (built listing identical, verified line by line): `ColTri* tr = &tris[i]` (the record's own
+  type, as the exact sibling 0x41a890's `ColTri* t`) instead of the ColTriRaw view for the radius test, the flat-normal stores and the
+  X87Cross output (`&tr->n.x`); the a / b / c index reads keep TR (the v slots still hold indices there). Old lines in `#if 0` naming bb307e9.
+- **Where the named-destination forms differ (finding).** After the radius / normalise join the original keeps `this`, `centers` and the
+  copy destination in ONE register (eax: `mov eax,[eax+0x1c]` loads centers in place, `add eax,edx` adds the i*12 offset held in edx),
+  verts in ecx. With Vec3::operator= (the sibling's spelling, 604) VC6 coalesces the destination with the OFFSET instead (offset, verts
+  and destination eax; this ecx; centers edx), so `this` leaves eax; the sibling 0x41a890 also adds offset-first (`mov eax,esi; add
+  eax,ebx`). A probe without `pad24 = 0` (this reloaded after the join) still takes ecx (755): the post-join code decides, not the
+  branches. operator= also flips an earlier tie (the weld loop's `[eax+edi-0xc]` stores become `[edi+eax-0xc]`).
+- Not a tie: 604 with 1-6 dead int statements at four positions, 1-4 extra no-op inline calls, a separate class with its own operator=
+  (user-written, `{ Vec3 p; }`, `: Vec3`), `centers + i` / `i + centers`, a named `Vec3* cs` at three declaration points, the radius
+  branch through tris[i], ColTri* tr, a __forceinline (base, index, source) helper. Component forms stay 18 / 45 / 782 (see the source).
+- Corpus: a register-to-register copy loading two ahead (the original's centre copy shape) occurs in 2 of 1508 exact functions, both
+  member copies (Pair::Assign 0x424300, StageConstructPair 0x40c4a0 placement copy); component copies load ahead only with distinct
+  named bases (ServiceMenu::Run 0x447c70 `tuneOrig[k] = car->setup[k]`). LEAD: a source form whose strength-reduced i*12 offset is the
+  second operand of the destination add (centers first), e.g. a different centres type or index expression; a header round.
+- **RasteriseObject 0x4721b0: 14 unchanged, nothing kept.** The At() call: inline accessor returning through a named local (18, also moves
+  the node reload at the chunk-loop latch) or without (14), node declared at the function top, a dead `node = 0` or a `MeshList* list`
+  between the m[12] and m[13] adds, const h, operand orders of the scale rows and of the translation adds: all 14. Probe (m[9] scaling
+  dropped): push / lea move to after the m13 `fchs`, so their place is latency-driven fill, not tied to a statement or IL position;
+  the original's fp stream and integer ops are identical to ours, so the difference is an invisible dependence or priority of the fp
+  ops (the relocation-masked g_origin operand orders, original m[14] / m[13] / m[12] first, are the other visible sign; spelling g_origin
+  through `DAT_00509600.translation()` re-associates the sums: a behaviour difference, not usable).
+- Checks: full match.py MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged; every `//` line of the main versions present. Changed: src/unk_419f00.cpp (ColTri tr + attempt lines), src/unk_46fdf0.cpp (attempt
+  lines only), this section.
+- Merge review (iteration 289, 2026-12-22): both accepted; no byte changes. ScenePoint / Vec3 split DISPROVED: 36 of the 41
+  operator= users were old ScenePoint users, but CollideWith's original asm chains the 0x420430 result straight into 0x419f00 with
+  &CarBody::position and runs 0x4203b0 on the same row with no conversion temporaries -- row, k*v / -m results and position are one
+  class, and that class needs the user operator= (centre copies in 0x41c540 and the constructor, ReadCamera2). One Vec3 stays;
+  CollideWith's block-copied normals stay open (not a class split). ColModel: `ColTri* tr = &tris[i]` replaces the ColTriRaw view
+  (the exact sibling 0x41a890 writes `ColTri* t`; listing identical); the 18 is VC6 merging the copy destination with the i*12
+  offset instead of with `centers` -- LEAD: a centres type / index form where the offset is the second operand of the add (header
+  round). RasteriseObject 14: our x87 and integer streams equal the original's; push / lea fill x87 latency gaps -- a hidden fp
+  dependence or priority, not a statement order.
+
+## Iteration 290 (ColModel centres, UpdatePose) (2026-12-22)
+
+Targets ColModel::ColModel 0x419f30 (src/unk_419f00.cpp, include/unk_419f00.h) and ViewManager::UpdatePose 0x456b10
+(src/unk_4563e0.cpp). ~75 single-file compiles + 1 full run.
+- **ColModel::centers is Vec3* (retyped from every user; bytes identical).** Both constructors allocate the centres through the eh
+  vector constructor iterator with element size 0xc, ctor 0x490ad0 and dtor 0x402c90 (the folded empty `Vec3()` / `~Vec3()`);
+  ~ColModel 0x41b190 and FreeVerts 0x41b530 free them with dtor 0x402c90, size 0xc; the exact box constructor 0x41a890 copies a
+  centre with Vec3's user operator= (x and y loaded ahead); Transform 0x41b270 reads each as a 3-float point. The ColLocal / LL
+  stand-ins had the same layout and are retired (`new Vec3[n]` for `(ColLocal*)new LL[n]`; the sibling's copy is
+  `centers[i] = *(ScenePoint*)tris[i].c`, its destination cast gone). All seven ColModel functions and every function of the ten
+  other TUs that include unk_419f00.h (40a640, 40c790, 418760, 41b7f0, 41b9e0, 4581f0, 4b2530, 4b5920, 4b69f0, 4bb170) keep their
+  bytes; no reactor TU includes the header.
+- **ColModel 0x419f30: 18 unchanged; the add order is not a type or accessor effect.** With Vec3::operator= every form stays at 604
+  with the offset as the add's first operand: a ColModel `Vec3& Center(int)`, a vector-like `Begin()` + `*(Begin() + (unsigned)k)`,
+  a 4-byte wrapper member with operator[] (int, or unsigned through begin()), `(*&centers)[i]`, `centers[(unsigned)i]`, a byte-offset
+  form, operator= returning void (scratch vec3.h). Worse: Vec3 temporaries (634-824), `((SceneSphere*)tr)->center` (812), a
+  FinishTri(ColTri&, Vec3&, const ScenePoint&) helper for PlaneD + copy (645). Corpus (1508 exact functions): a base-first add of a
+  member base and an offset in memory occurs only under std::vector::operator[] (T_56b0b4::ReleaseDevices / CreateEffects); raw
+  member pointers give offset-first (CarRain::Render `&drops[i]`). ColModel's 4-byte member freed by delete[] is no std::vector,
+  and a hand-written wrapper does not reproduce it. Note: PlaneD's `[a*16 + verts]` lea and the centre add are BOTH reversed
+  against the original in every form (ours `[verts + a*16]`, `off + centers`), so one ordering cause may sit behind both.
+- **UpdatePose 0x456b10: 863 -> 779 differing (3491 / 3489), raw insdiff 294 -> 132 lines; the frame is the original's.** Lever
+  (iteration 275's lead): view 6 and the look-at tail build their forward row the same way (row2 = eye - position, normalised);
+  written once as an inline `G2_UnitDir(float* row, const Vec3& from, const Vec3& to)` used by both, the this home moves to the
+  original's [ebp-0x1c] and the asm-operand groups to -0x10 / -0x14 / -0x18 (152 lines; the helper in one block only: 141 / 151 at
+  3493 B, so it is the two expansions together). View 6 then declares its rows in build order (row2, row0, row1): 152 -> 132 (any
+  order without row0 first 132; the look-at's rows in another order 134-136). x87check summary unchanged (5 differ, 0 regrouped,
+  0 swapped). Identical: Vec3& vs float* parameters, worldUp at the look-at top or after the call, view 8's f before rows. Worse:
+  view 6's nearPlane after the call (178). Not kept: G2_Normalize as `p[0] *= (inv = 1.0f / len)` (129 lines but 1021 B; not the
+  exact sibling 0x45bc20's spelling, which inlines the sqrt: 166, 3493 B). Left: zoneFov fld / fstp, chase-block d / c schedules,
+  view 8's f[3] at -0x54 (original -0x48; moved with the helper), view 6's first row2 store through the pointer, x-held inv.
+- Reactors: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0 and
+  ModelObject::CheckTriangles 0x4a7920 exact in the full run (the only header change, include/unk_419f00.h, reaches none of their TUs).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of
+  58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's
+  versions of the changed files is present. Changed: include/unk_419f00.h, src/unk_419f00.cpp, src/unk_4563e0.cpp, this section.
+  No for-merge copy (src/unk_4aaca0.cpp does not include unk_419f00.h).
+
+## Iteration 290 (image module) (2026-12-22)
+
+- **TOOL TRAP: match.py's marker window.** `marked_functions` skips the marker's comment block, then looks for the definition in the
+  next 15 lines only. A probe that puts 15 or more non-comment lines (typedefs, externs, prototypes, a macro) between the comment block
+  and the definition makes the marker resolve to nothing or to the wrong line: the function then prints neither DIFF nor MATCH (a
+  macro line prints "NONMATCHING <macro> not found"), and the summary only shows one NONMATCHING fewer ("10/10 marked functions match
+  (3 NONMATCHING)"). Probes that grep match.py output for DIFF lines read that as "exact". This session first read "DecodeArgb32 and
+  LoadTga (switch) go exact with >= 15 typedef lines before them" -- all of it was this artifact; nothing of it is kept. Put probe
+  declarations ABOVE the marker comment block, and check the NONMATCHING count. (A warning in match.py for a marker without a
+  definition in the window would catch it; tools are not this module's.)
+- Real measurements (probes above the window or under 15 lines): DecodeArgb32 0x4ab910 stays 1556 / 37 for 1-14 typedef lines right
+  before the definition, 20 typedef / extern lines at the file top or before ConvertImageFormat, 20 unused locals in ConvertImageFormat,
+  an unused TgaHeader struct, an 8-value format enum, and with the unused `extern float DAT_004e138c` dropped. Its three ties (case 1 /
+  case 5 row-end reload orders, case 6 OR order) are not a declaration-count tie on the evidence so far.
+- **DecodeArgb32: 1556 / 37 unchanged; case 6 respelled (same bytes).** The asm's masks are VC6 folds: `and 0xfffff000; shl 16` is
+  `(v >> 12) << 28`, and the masked sum `(r & 0xff00000 | a & 0xf000000f | g & 0xff000 | b) >> 4` is the per-channel
+  `((x >> 4) & byte mask)` copies with the shift hoisted (mask' = rotl(mask, 4): rotl(0xff000000, 4) = 0xf000000f). Same lever
+  probably explains case 1 / 2's 0xffe0001f (= rotl(0xffff0000, 5)); not respelled. Same 37: case 1 for-increment order, case 1
+  counted up with walking s, split declarations, no v / no pal locals; worse: case 6 declared v, a, r, g, b (61), case 0 palette
+  reads in place (1336).
+- **LoadTga 0x4abf30: 2034 / 474 unchanged.** First hunk: the original's format dispatch is a switch (cmp/je 16 / 24 / 32, default
+  store first, cases in reverse order); our if chain computes the same, no behaviour difference. The switch today is 1904 / 818
+  (site 3's string ctor and logic_error copy go out of line); a `first` colour-map local 1903 / 1442. All throw relocation targets
+  resolve to the original's (insdiff --resolve --hidden empty). Observation: in every function of this TU the throw site that inlines
+  more than its siblings is the LAST one (ConvertImageFormat site 7 inlines the string ctor that sites 1-6 call at 0x404ba0; LoadTga
+  site 3 inlines the logic_error copy assign that sites 1-2 call at 0x4024f0): consistent with the budget being spent from the end of
+  the function (iteration 85: inline calls after site 3 shrink it). LEAD: what the original has after site 3 that is not an inline
+  call, or less than ours there.
+- BitmapOps::Resize / ConvertImageFormat: not attempted (budget); 20-300 typedef lines above the marker of either changed nothing.
+- Checks: full match.py MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged; every `//` line of the main version present. Changed:
+  src/unk_4aaca0.cpp (case 6 spelling + attempt lines), this section.
+- Merge review (iteration 290, 2026-12-22): both accepted. UpdatePose 863 -> 779 (frame now the original's): view 6 and the
+  look-at tail build their forward row through one shared inline G2_UnitDir(row, eye, position) (row = eye - position, normalised;
+  two real uses, same computation -- reviewed) and view 6 declares its rows in build order. ColModel::centers is Vec3* (both ctors
+  allocate 0xc elements with the folded Vec3 ctor / dtor, the destructor frees with the Vec3 dtor, the exact sibling 0x41a890 copies
+  with Vec3::operator=); ColLocal / LL retired, bytes identical. DecodeArgb32: case 6 respelled as per-channel shifts / masks (bytes
+  identical, so the same values). LoadTga's first hunk is a switch in the original (same values as our if-chain; the switch form
+  costs the inline budget at the last throw site). TOOL TRAP (w2): match.py only looks 15 lines past a marker's comment block for
+  the definition -- a function whose definition is pushed further silently drops out of the report (NONMATCHING count falls by
+  one, no DIFF). The merge gate's MATCH / NONMATCHING totals catch it; a match.py warning for a marker without a definition is a
+  tools lead.

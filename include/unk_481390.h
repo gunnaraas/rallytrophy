@@ -2037,7 +2037,9 @@ public:
     float offsetControl1;              // 0x44
     Vec2 unk48[2];                     // 0x48
     Vec2 unk58[2];                     // 0x58
-    Vec3Slot unk68[4];                 // 0x68..0x98
+    // 2026-12-22 (iteration 288): unk68 is Vec3 like control (no Spline user; the ctor's eh vector iterator passes the folded empty
+    // ctor / dtor 0x490ad0 / 0x402c90 either way). Previous line (commit 616d4ef): `Vec3Slot unk68[4];                 // 0x68..0x98`.
+    Vec3 unk68[4];                     // 0x68..0x98
 };
 class AiPath {                         // 0x54 bytes
 public:

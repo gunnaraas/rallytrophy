@@ -291,7 +291,9 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // inv's declaration only: `const float inv`, `float inv; inv = ...` (declared then assigned) and inv declared before `ScenePoint u;` with the
 // assignment after it: all 11; `float inv = ...` before `ScenePoint u;` 898 / 636. inv cannot become a CSE temp (Length is a call: the unnamed
 // form is not CSE'd, iteration 267), so the u.x / dot hunks stay.
-void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)
+// 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
+// `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
+void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* out)
 {
     const ScenePoint& va = *(ScenePoint*)a;
     const ScenePoint& vb = *(ScenePoint*)b;

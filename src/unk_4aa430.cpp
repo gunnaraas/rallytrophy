@@ -236,7 +236,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
 
 // FUNCTION: RALLYTROPHY 0x4a9b00
 // original: FUN_004a9b00 (the caller declares TextRenderer::DrawNameTag with the Player; the 4th argument is really the name)
-void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale)
+// 2026-12-22 (iteration 288): position is a Vec3*. Previous line (commit 616d4ef): `void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale)`.
+void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
     AnsiToWide(DAT_0057a7d8, name, -1);
     DrawNameTagWide(device, camera, position, DAT_0057a7d8, scale);
@@ -247,7 +248,10 @@ void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slo
 // assignments. Keep all four colour stores before the normals, u2 stores before v2, and `if (count > 0) for (...)`
 // around the loop. Draws a wide string as camera-facing glyph quads (a player's name tag), one DrawQuad per glyph.
 // History: analysis/history/text_renderer_name_tag.md
-void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,
+// 2026-12-22 (iteration 288): position is a Vec3* and the cursor a plain copy of it. Previous lines (commit 616d4ef):
+// `void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,` and
+// `    Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3`.
+void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3* position,
                                        const unsigned short* text, float scale)
 {
     int count = (int)wcslen((const wchar_t*)text);
@@ -260,7 +264,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     int mirrored = device->GetRenderState(0xe);
     const float* m = device->GetViewMatrix();
     float depth = m[6] * position->y + m[10] * position->z + m[2] * position->x + m[14];
-    Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3
+    Vec3 cursor = *position;
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
     // 2026-12-15 (iteration 238): was `const BYTE* argb = (const BYTE*)&color;` and argb[2] / argb[1] / argb[0] (color is Color).

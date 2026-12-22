@@ -11,7 +11,9 @@ class RenderDevice;
 class Camera;
 class VidImage;
 class Vec2;
-class Vec3Slot;
+// 2026-12-22 (iteration 288): the name-tag position is a Vec3 (DrawNameTagWide copies it with Vec3's copy constructor; Vec3Slot is
+// the spline parameter block). Previous line (commit 616d4ef): `class Vec3Slot;`.
+class Vec3;
 struct FontGlyph;
 // 2026-12-15 (iteration 238): GlyphColor is Color (include/color.h: the same ARGB word with the empty out-of-line dtor 0x402c90; its
 // operator unsigned moved there). Old text:
@@ -53,8 +55,13 @@ public:
     void CreateTexture(RenderDevice* device, VidImage* image);   // 0x4a9660
     void Printf(RenderDevice* device, float x, float y, const char* format, ...); // 0x4a9740 (cdecl)
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
+#if 0 // 2026-12-22 (iteration 288): the position is a Vec3 (commit 616d4ef). Old lines:
     void DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale); // 0x4a9b00
     void DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,
+                         const unsigned short* text, float scale); // 0x4a9b40: camera-facing billboard text
+#endif
+    void DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale); // 0x4a9b00
+    void DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3* position,
                          const unsigned short* text, float scale); // 0x4a9b40: camera-facing billboard text
     void PrintWrapped(RenderDevice* device, float x, float y,
                       const unsigned short* text, int flags, float sx, float sy); // 0x4aa690
