@@ -26,3 +26,6 @@ Functions of c2.dll 12.0.8966 (image base 0x10700000) known so far:
 | 0x10733b7b | stack.c, frame layout (not read yet) |
 
 `DumpAll.java` is the headless Ghidra script that writes the decompilation (`c2.c`) and the function index.
+
+`show.py` prints a trace compactly; `vscan.py` compiles a dictionary of source variants in parallel (about 0.2 s each) and scores
+one function against the original executable.

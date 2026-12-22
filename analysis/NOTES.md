@@ -10847,3 +10847,18 @@ exact. `ResizeA(length() - 1)` without the n local flips it but changes the c ==
 flips it but changes the frame. Kept: EraseAll and EraseFromA use EosInline(n) like the append (one _Eos form; no byte change).
 
 Next: read color.c / regasg.c (register ties), schedmd.c (scheduling), stack.c (slots), inline.c (inline budget) the same way.
+
+## Iteration 301 (ColModel ctor 0x419f30 with the sort key) (2026-12-22)
+
+Both leftover hunks are the iteration-300 sort. PlaneD's `verts + a*16`: the `this + 0x10` address temp is 1115 (3 mod 4, key
+c007) and a*16 is 1289 (4240), so verts sorts first; the original has a*16 first. The centre address: `this + 0x1c` temp is 1136
+(0 mod 4, key 0007), below the i*12 temp (7900); the original has centers first. One shift of 2 mod 4 of both numbers satisfies both.
+Shown with a probe before the allocations (`int next = 1;`; two extra surviving expressions = +6): both adds flip as computed. A
+probe after the allocations moves neither number: the address temps are numbered at their first use (the `new` stores).
+
+With that shift and the sibling's whole-vector copy `centers[i] = *(ScenePoint*)tris[i].c;` the centre block equals the original
+instruction for instruction (stack offsets masked), so the copy is the right source form; it was rejected before because it
+scores worse alone (105 diff lines against 22). With the copy the numbers are 1083 / 1104 and a*16 is 1257 (one pool block
+lower), so the verts order also needs a*16 >= 1281. Conditions with the copy form: (verts number, centers number) = (1 mod 4,
+2 mod 4) and a*16 >= 1281; or verts 0 mod 4 with centers 2 or 3 mod 4.
+464 single and paired natural variants of the code before the allocations: none meets them. Source unchanged (still 18 bytes).
