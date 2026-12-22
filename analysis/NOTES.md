@@ -10588,3 +10588,68 @@ Targets CityLight::Render 0x46f360 (src/unk_46eec0.cpp) and ColModel::ColModel 0
   Sky::Update 56: the trigger is Vec3's user operator= itself (memcpy / copy-constructor copies give the original's length code); no
   honest spelling. CityLight::Render 82 and ColModel 18 unchanged (attempts recorded; ColModel's reversed adds pair a this-member
   with an optimizer temp, outside the naming rule). w1 ran one `git -C . status` in the non-repo workspace (no effect).
+
+## Iteration 297 (near-exact sweep A) (2026-12-22)
+
+Targets MeshSet::Load 0x401cf0 (src/unk_401c10.cpp, 12), StageGrid::Build 0x40fcc0 and Stage::InitEnvironment 0x4137c0
+(src/unk_40c790.cpp, 12 / 63), SnowFall::InitParticles 0x475030 (src/unk_474c50.cpp, 15). ~100 single-file compiles + 1 full run.
+Only attempt lines in the three sources and this section changed; include/ untouched, no for-merge copy. Nothing kept: no target
+moved with an honest spelling.
+
+**New lever (measured): a count tie on redundant float parentheses, period 4.** In StageGrid::Build the loop-3 / loop-4 base forms
+(folded `mov eax,[base]; add eax,[iv]` vs `mov reg,[base]; mov eax,[iv]; add eax,reg`) follow the number of redundant parenthesis
+pairs around FLOAT sub-expressions, modulo 4, wherever they sit (Draw fractions, the len sum, nested pairs, two places split 1 + 2 or
+3 + 0: all the same). Today's source: + 0 / + 4 pairs exact loops (12), + 1 / + 3 loop 4 folds (356). The iteration-228 loop-2
+counter `q` (fixes loop 2's `push ecx`) at + 0: both loops swapped (371); + 1 / + 2 both folded (352); + 3, 7, 11 .. 31: both
+right, 8 differing (1716 B; left: the two fild temps at -0x34 vs -0x14 and the two `sub eax,4`). The three pairs can be the
+readable `(d.z * d.z) + (d.y * d.y) + (d.x * d.x)` (parenthesised products as in exact CarEmitterB::Render 0x479530), x87check 0.
+Not kept: pairs chosen for a residue are steering in a non-exact function (lead file stagegrid_q_parens_8bytes.cpp in the session's
+w1-scratch/leads). No count: declarations, `!x` vs `== 0`, `x = x - y` vs `-=`, a pair around a leaf or an integer expression (MeshSet
+idx, a Vec3 copy source, an InitEnvironment colour argument, SnowFall's fall product: unchanged). A pair around a float initialiser
+copied as ints (`{ (s2.values[0]), .. }`) turns the int copy into fld / fstp (InitEnvironment 86): parentheses are real IL nodes
+for float values. Use: when a NONMATCHING float function has a register / fold hunk that flips between spellings with no
+operand-order reason, sweep 1-3 redundant pairs on a probe copy; if one residue fixes it, look for the honest spelling that
+carries the same count (or keep the pairs with `// fakematch:` if the function goes exact).
+
+- **MeshSet::Load: 12 unchanged.** On the iteration-287 `fp` form (4 B, latch only): 15 IL-only respellings before the subs loop
+  (window lever) and 6 paren probes give 4; drastic probes (no count loop / e loop / throw / DEBUG_LOG) keep the idx-first reload,
+  so the latch is no window boundary. Corpus scan: 19 of 25 exact latches with >= 2 reloads before an inc reload the incremented
+  variable first. Open.
+- **StageGrid::Build: 12 unchanged** (above). GridInsert `d = v->last; f = d - 1` at residues 0-3: 463-603 (`add eax,-4` stays out
+  of reach); fild slots unchanged at residues 3 .. 31.
+- **Stage::InitEnvironment: 63 unchanged.** Window-lever probes before the skid block (string `=` / `+=` as assign / append at four
+  sites, sky direction via a reference, loader cast, case break) all 63. The skid hunk and the particles-b hunk are one w-store
+  question in opposite directions (original hoists unk70.w above y / z; ours hoists b->unk60.w above unk98..unk1c).
+- **SnowFall::InitParticles: 15 unchanged** (3 paren probes; slot packing does not follow the count). SnowFall 0x474c50 exact.
+
+## Iteration 297 (near-exact sweep B) (2026-12-22)
+
+Targets ServiceMenu::Init 0x4470a0 (src/unk_445e80.cpp, 25), ReplayFiles::Load 0x403ca0 (src/unk_403c90.cpp, 27), Car::LoadTextures
+0x463940 (src/unk_45e480.cpp, 35), MenuScreen2A8::ApplyDetailSettings 0x42a210 (src/unk_4295c0.cpp, 38). ~58 single-file compiles + 1 full
+run; only dated attempt lines in the four sources and this section changed, include/ untouched. All four unchanged; nothing kept.
+The x87 operand-order rule (iterations 293 / 295) does not reach any of them: no commutative x87 hunk (Load's only x87 difference is the
+fld / fstp float copy, a copy form, not an operand order). Each was tested against iteration 296's scheduling-window lever instead.
+- **The window lever is not an instruction-count effect across blocks here.** Probe stores (removed) shift every later instruction:
+  Init 1-6 stores at the function top leave its preheader (R before the IV start, IV in esi) as it is; LoadTextures 1-8 stores before
+  the light block and 1-4 inside it leave the 1.0f load at the block top. Both residuals are decided before scheduling (Init: register
+  allocation sees R first) or by the block-local scheduler alone. Commuted / chained / accessor spellings of earlier code: unchanged.
+- **NEW (Load): scratch-register rotation.** With the `float d` copy (fld / fstp as the original) the loop block's scratch registers are
+  the original's rotated back by one (ours lea eax, lea ecx, mov edx; original ecx, edx, eax), and the `mov esi,eax` placement follows from
+  it. A load / store probe at the loop top rotates it into place (the 2026-12-04 finding); the same probe right after the ternary does not.
+  A `RaceMode* race` local used for the two header stores sinks `mov esi,eax` to the call as in the original but gives race edi and
+  rotates the block by two (1118 B). So VC6 hands out eax / ecx / edx in turn, and the original spent one more turn at the loop top or in
+  the preheader on a value that leaves no instruction. Lead: find that value (a loop-top temporary that is coalesced away).
+- LoadTextures: natural store order 18, 1c, 98, a0, 9c, 60 gives 2924 B (2 and 1.0f share ecx, 0xf in edx) with or without the accessors,
+  and load / store probes at three positions do not change that register choice (not a rotation phase either).
+- ApplyDetailSettings: the struct-copy form that keeps `and 0xff` (163 / 49) keeps the value in eax with a probe before it or between
+  its declarations (not rotation); in that form the [6] load is hoisted above the e4 store and takes ecx first, while the original keeps
+  it after the store.
+- Result (one full run, no WARNING lines): MATCH 2029 / NONMATCHING 56 / DIFF 0 / COMPILE FAILED 0; reloccheck 63 findings, 0 definite;
+  relocset 6 of 56; ehcheck 2 definite (506 / 504; eh-findings.txt restored); phantoms 462 definite (no write); analysis/*.txt unchanged.
+  Every `//` line of the main repo's versions of the four files is present. Changed: src/unk_445e80.cpp, src/unk_403c90.cpp,
+  src/unk_45e480.cpp, src/unk_4295c0.cpp (one attempt line each), this section. No for-merge copy (no header change).
+- Merge review (iteration 297, 2026-12-22): both accepted; comment-only (dated attempt lines), no byte changes. Neither new lever
+  reached the eight near-exact targets: none has a commutative x87 hunk, and window-shift probes moved nothing. New tie classes
+  recorded: StageGrid::Build's loop-3 / loop-4 base forms follow the count of redundant parenthesis pairs mod 4 (with the iteration-228
+  `q` counter plus 3 pairs: 8 bytes -- steering in a non-exact function, not kept); ReplayFiles::Load's scratch registers look like a
+  round-robin eax / ecx / edx hand-out one step behind the original. MeshSet::Load's latch reload order is not a window boundary.

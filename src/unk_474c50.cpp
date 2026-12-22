@@ -250,6 +250,8 @@ static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
 // 2026-12-13 (iteration 142, rung 3b, ~46 compiles): still 15 (size 372 exact), slot sets unchanged. New: lever s (extra initialised int/float/two ints: no effect, no x87 order hunk here), lever t float accumulated c/s (`c *= ..`, one or both, reused angle: 15/17), lever o split-arm u/v and else-zero arms (163), int home via separate fild counter k (15), pointer-walk/q-alias/descending sway loops (85-107), (double)i angle (16), double-evaluated angle (60), int c/s named results (15), dead angle store (15), swapped u/v stores (21), cos-first/sin-first named floats (15/77): 15 or worse. Source unchanged.
 // SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
 // Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
+// 2026-12-22 (iteration 297, 3 compiles): 1-3 redundant parenthesis pairs around the fall product (the period-4 paren count tie
+// of StageGrid::Build, src/unk_40c790.cpp): 15 each, slot sets unchanged; the frame packing does not follow that count.
 void SnowFall::InitParticles()
 {
     for (int i = 0; i < count; i++) {

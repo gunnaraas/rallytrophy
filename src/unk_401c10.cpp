@@ -164,6 +164,16 @@ MeshSet::~MeshSet()
 // the Car ctor at 8622 and does not change this function (iteration 287). So the original's other user contradicts the named-local
 // accessor: not landed. Latch (on the 12 form): idx as `name[5] * 10 + name[6] - ('0' * 10 + '0')`, `s->chunks.operator[](i)`: 12;
 // `m != 0` 13 (and not the original's signed test).
+// 2026-12-22 (iteration 297, ~35 compiles, nothing kept: 12): on the iteration-287 `fp` form (4 B, only the latch left), the
+// scheduling-window lever of iteration 296 (IL-only respellings before the subs loop): `strlen(name) > 6` (cmp 6 / jbe), idx
+// parenthesised / `10 *` first / terms swapped / through a `name + 5` pointer, `!(idx >= 0 && idx < frames)`, `count = count + ..`,
+// `(float*)&v->position`, `!strnicmp`, `chunks.begin()[i]` at each of the three chunk reads, `operator=` call syntax for the
+// vertex copies, the c_str ternary in an inline NameOf(const SceneName&), `MsgStr msg = MsgStr();`: all 4 B, latch unchanged.
+// Drastic probes (count loop, e loop, throw block or DEBUG_LOG removed: 828-1213 B) keep the idx-first reload too, so it is not
+// a window boundary counted from the function start. Redundant parentheses (1-3 pairs around idx or a Vec3 copy source): 4 (no
+// float arithmetic here, so no paren count tie as in StageGrid::Build). Corpus scan (exact functions, a back branch followed by
+// >= 2 frame reloads and an inc/dec/add of one of them): 19 of 25 reload the incremented variable first; the 6 others are asm-kept
+// or reload a value the latch block uses first (Game::FUN_00434300). Open.
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();

@@ -1369,6 +1369,17 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // Progress(label, done, total, phase) (Stage::Stage's helper) for both draws: 817 (float args) / 471 (int args); f or cell declared at the loop-body top: no change,
 // d there: 1693. StageGrid -> Stage member conversion not attempted: Build reads Stage's preloadObjs (StVecD<int>), gridEntries/objs144, loadingLabel (int) and
 // npfRecs, which need retyping first, and declaring Build in stage.h moves LoadConfig's symbol count (unk_411170.cpp includes stage.h).
+// 2026-12-22 (iteration 297, ~30 compiles, nothing kept: 12): NEW, the loop-3 / loop-4 base forms (folded `mov eax,[base]; add
+// eax,[iv]` vs `mov reg,[base]; mov eax,[iv]; add eax,reg`) are a COUNT TIE on redundant float parentheses, period 4 and
+// independent of where the pairs sit: this source + 1 or 3 pairs (the Draw fraction `((float)++i / (float)n) * span`, the len sum)
+// folds loop 4 (1714 B / 356), + 4 pairs is 12 again. The iteration-228 loop-2 counter (`int q; for (q = 0; q < nodes.size(); )
+// { nodes[q]..; (float)++q .. }`, loops 3-4 on i) fixes loop 2's `push ecx` but flips both loops (371); q + 3 pairs (Draw
+// fractions, nested, or `(d.z * d.z) + (d.y * d.y) + (d.x * d.x)`, the parenthesised-product style of exact CarEmitterB::Render
+// 0x479530; also 7, 11 .. 31 pairs) gives 8 (1716 B, raw insdiff 12 lines, x87check 0 differing): only the two fild temps
+// (-0x34 vs -0x14) and the two `sub eax,4` are left. Not kept: parentheses picked for a count residue are steering in a
+// non-exact function (lead: w1-scratch/leads/stagegrid_q_parens_8bytes.cpp of the iteration-297 session). Do not move the
+// count: declarations (`for (int q ..)`, `int i, q;`), `!x` / `== 0`, `d.x = d.x - p.x`, a paren around a leaf. GridInsert
+// `int* d = v->last; int* f = d - 1;` at residues 0-3: 463-603 (load lands in d). Residues 3 .. 31: fild slots and sub unchanged.
 void StageGrid::Build()
 {
     int i;
@@ -1902,6 +1913,14 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // on `const StPath&`: all 42 functions of this file (relocation counts too) and the 110 of the twelve other stage.h TUs identical
 // (NOTES iteration 286). A real std::string parameter needs texDir, i.e. Stage::name, as std::string (iteration 262: ~Stage breaks).
 // 2026-12-21 (iteration 286): parameter was `const FlareString& dir` (commit b870862); StPath is the caller's texDir type.
+// 2026-12-22 (iteration 297, ~13 compiles, nothing kept: 63): all three hunks are scheduling / register ties, so the window lever
+// (iteration 296) and the paren count tie (StageGrid::Build) were probed: `path.assign(..)`, `layer.append(glow)`, `layer.assign(path)`,
+// `layer.append(map)`, the sky direction through a `Vec3&`, the skid Load through the written-out loader cast, the snow case without
+// its break: 63 each; 1-3 paren pairs around a colour argument: 63 (no float arithmetic in the function, so no paren count);
+// `ConfigVector2 size = { (s2.values[0]), (s2.values[1]) }` copies through fld / fstp (86); the switch without its `weather != 0`
+// guard 1310, digits as `'0' + i / 10` 1607 (code changes). Observation: the skid hunk and the particles-b hunk are the same
+// w-store question in opposite directions (the original hoists unk70.w 0x984 above y / z, ours hoists b->unk60.w 0x6c above
+// unk98..unk1c).
 void Stage::InitEnvironment(const StPath& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
