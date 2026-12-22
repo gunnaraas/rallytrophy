@@ -7,14 +7,16 @@ static unsigned addrs[256]; static unsigned char saved[256]; static int n; stati
 #define W(p,o) (*(unsigned*)((char*)(p)+(o)))
 #define B(p,o) (*(unsigned char*)((char*)(p)+(o)))
 #define H(p,o) (*(unsigned short*)((char*)(p)+(o)))
-static int bad(unsigned p){ return p<0x10000 || IsBadReadPtr((void*)p,0x30); }
+static int bad(unsigned p){ return p<0x10000 || IsBadReadPtr((void*)p,0x10); }
 static void opnd(unsigned o,int d){
   int k; if(bad(o)||d>6){fprintf(out,"?%x",o);return;}
   k=B(o,8);
-  if(k==1||k==2){ unsigned y=W(o,0x14); fprintf(out,"%s%x:%x",k==1?"t":"r",y,W(o,4)); if(!bad(y))fprintf(out,"{%d/%d}",W(y,0x1c),B(y,4)); }
+  if(k==1||k==2){ unsigned y=W(o,0x14); fprintf(out,"%s%x:%x",k==1?"t":"r",y,W(o,4)); if(!bad(y))fprintf(out,"{%d/%d",W(y,0x1c),B(y,4)); if(!bad(y)&&!bad(W(y,8))&&W(y,8)!=y)fprintf(out,"^%d",W(W(y,8),0x1c)); if(!bad(y))fprintf(out,"}"); }
   else if(k==7) fprintf(out,"#%x",W(o,0x18));
   else if(k==6){ fprintf(out,"[%x sym%x +%x",W(o,4),W(o,0x14),W(o,0x24));
     if(W(o,0x28)){fprintf(out," B=");opnd(W(o,0x28),d+1);} if(W(o,0x2c)){fprintf(out," I=");opnd(W(o,0x2c),d+1);} fprintf(out," s%x]",W(o,0x30)); }
+  else if(k==11&&W(o,4)==0x159){ unsigned l=((unsigned(__fastcall*)(unsigned))0x10703686)(W(o,0x14)); int c=0; fprintf(out,"<set %x:",W(o,0x14)); /* 2026-12-22 (iteration 302): the symbols an asm or call operand stands for */
+    for(;l&&!bad(l)&&c<40;l=W(l,0),c++) if(!bad(W(l,4))&&B(W(l,4),4)==12){ unsigned g=W(W(l,4),0x30); fprintf(out," ("); for(;g&&!bad(g)&&c<40;g=W(g,0),c++) if(!bad(W(g,4))) fprintf(out," %d/%d",W(W(g,4),0x1c),B(W(g,4),4)); fprintf(out,")"); } else if(!bad(W(l,4))) fprintf(out," {%d/%d^%d}",W(W(l,4),0x1c),B(W(l,4),4),bad(W(W(l,4),8))?-1:(int)W(W(W(l,4),8),0x1c)); fprintf(out,">"); }
   else fprintf(out,"<k%d op%x %x %x>",k,W(o,4),W(o,0x14),W(o,0x18));
   fprintf(out,".%x~%x",H(o,0xa),W(o,0xc));
 }
@@ -31,10 +33,44 @@ static void dump(unsigned f,unsigned at){
     fprintf(out,"\n"); }
   fflush(out);
 }
+/* iteration 302: stack.c. Hook 1074b617 lists the slot candidates in allocation order (size, reference count, interference set);
+   hook 10733ce3 (the return from it) lists the slots with their members and the offset each symbol got. */
+static unsigned fn;
+static void bits(unsigned set){ unsigned w; int i; if(bad(set))return; for(w=W(set,0);w&&!IsBadReadPtr((void*)w,12);w=W(w,4)) for(i=0;i<32;i++) if(W(w,8)>>i&1)fprintf(out," %d",W(w,0)*32+i); }
+static void slots(int done){
+  unsigned s,k,i; if(bad(fn))return; fprintf(out,"@S %s line %d flags %x total %d\n",done?"slots":"candidates",W(fn,0x24),W(fn,0x34),W(0x1079f1fc,0));
+  if(!done) for(s=W(0x1079f220,0);s&&!bad(s);s=W(s,0x2c)){ fprintf(out,"  %d sym{%d/%d} size %d refs %d il %x x:",W(s,0x38),W(s,0x1c),B(s,4),W(s,0x20),W(s,0x34),W(s,0)); bits(W(W(0x1079f204,0)+4*W(s,0x38),0)); fprintf(out,"\n"); }
+  else for(k=0;k<W(0x1079f224,0);k++){ s=W(0x1079f228,0)+k*0x14; fprintf(out,"  slot %d size %d refs %d members:",k,W(s,8),W(s,12)); bits(W(s,0)); fprintf(out,"\n"); }
+  if(done) for(s=W(0x1079f220,0);s&&!bad(s);s=W(s,0x2c)) fprintf(out,"  %d sym{%d/%d} at %d\n",W(s,0x38),W(s,0x1c),B(s,4),(!bad(W(s,0))&&B(s,4)==4)?W(W(s,0),0xc):W(s,0x28));
+  fflush(out);
+}
+/* iteration 302: the list scheduler. Hook 1073b176 (one call per cycle, cycle number in ecx) prints the ready list in pick order:
+   priority now/original, earliest cycle, input order, instruction. Only lines lo..hi of the function given to 10733b7b. */
+static void ready(unsigned cyc){
+  unsigned n,t,o; int c=0,ln; n=W(0x1079f278,0); fprintf(out,"@R %u:",cyc);
+  for(;n&&!bad(n)&&c<40;n=W(n,0x10),c++){ t=W(n,0x1c); if(!t){fprintf(out," | end");continue;}
+    fprintf(out," | p%u/%u e%u #%u %x op%x",W(n,0x2c),W(n,0x28),W(n,0x30),H(n,0x36),t,W(t,4));
+    if(B(t,9)&1){ fprintf(out," "); if(W(t,0x1c))opnd(W(t,0x1c),4); fprintf(out,"<-"); for(o=W(t,0x18);o&&!bad(o);o=W(o,0))opnd(o,4); } }
+  fprintf(out,"\n"); fflush(out);
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
-  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
+  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b)fn=e->ContextRecord->Ecx; if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
+        fprintf(out,"@L reload {%d/%d^%d} web %d\n",W(e->ContextRecord->Ecx,0x1c),B(e->ContextRecord->Ecx,4),bad(W(e->ContextRecord->Ecx,8))?-1:(int)W(W(e->ContextRecord->Ecx,8),0x1c),W(e->ContextRecord->Edx,0x1c)); }
+      else if(a==0x1073c97c){ /* iteration 302: block-local scratch register request; ecx = operand, edx = instruction; free registers and the eax/ecx/edx rotor before the pick */
+        unsigned o=e->ContextRecord->Ecx,w=W(o,0x18),r=W(0x1079d710,0),i=e->ContextRecord->Edx; int j; static const char ord[]={1,2,3,7,8,4,6};
+        fprintf(out,"@T ask web %x hint %d rotor %d mode %d free:",w,bad(W(w,0x2c))?0:(int)W(W(w,0x2c),0x1c),bad(r)?-1:(int)W(r,0),(int)W(0x107ac0b4,0));
+        for(j=0;j<7;j++){ unsigned t=W(0x1079d6ec,4*ord[j]),q=bad(W(0x1079d6c8,4*ord[j]))?0:W(W(0x1079d6c8,4*ord[j]),0),x=W(w,0x1c); int in=0; for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==(x&~31u)&&(W(q,8)>>(x&31)&1))in=1; if(!t&&!in)fprintf(out," %d",ord[j]); }
+        { unsigned d=W(i,0x18),g=0; if(!bad(d)&&B(d,8)==1&&!bad(W(d,0x18))&&!bad(W(W(d,0x18),8)))g=W(W(W(d,0x18),8),0x1c); if(W(i,4)==0x12&&!bad(d)&&B(d,8)==5&&!bad(W(d,0x28))&&!W(d,0x20)&&(!W(d,0x2c)||(!(B(d,0x10)&15)&&!W(d,0x24)))){ g=W(W(d,0x28),0x18); g=bad(g)?0:W(g,0x1c); } fprintf(out," op %x line %d dest %d\n",W(i,4),(int)*(unsigned short*)(i+0x10),(int)g); } }
+      else if(a==0x1073cc74) fprintf(out,"@T got web %x = %d\n",e->ContextRecord->Edx,(int)e->ContextRecord->Ecx);
+      else if(a==0x107330fd){ /* iteration 302: register choice. [esp+0x14] = web, edi = the register chosen: priority, weight, allowed registers, cost of each (lowest wins, first of 1 2 3 7 8 4 6 on a tie) */
+        static const char ord[]={1,2,3,7,8,4,6}; unsigned w=W(e->ContextRecord->Esp,0x14),y=W(w,0),q; int j,best=0,bc=0;
+        fprintf(out,"@C {%d/%d} web %d prio %d second %u weight %d allowed:",bad(y)?-1:(int)W(y,0x1c),bad(y)?-1:B(y,4),W(w,0x1c),W(w,0xc),W(w,0x40),W(w,0x3c));
+        for(j=0;j<7;j++){ int in=0; for(q=W(W(w,0x20),0);q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==0&&(W(q,8)>>ord[j]&1))in=1; if(in){ int c=(int)W(0x1079d868,4*ord[j]); fprintf(out," %d:%d",ord[j],c); if(!best||c<bc){best=ord[j];bc=c;} } }
+        fprintf(out," predict %d got %d\n",best,(int)e->ContextRecord->Edi); }
+      else if(a==0x107237f9||a==0x10724a85){ unsigned w=e->ContextRecord->Ecx,y=W(w,0); fprintf(out,"@L %s {%d/%d} web %d from",a==0x107237f9?"new":"free",bad(y)?-1:(int)W(y,0x1c),bad(y)?-1:B(y,4),W(w,0x1c)); { unsigned* q=(unsigned*)e->ContextRecord->Esp; int j,k=0; for(j=0;j<120&&k<5;j++) if(!IsBadReadPtr(q+j,4)&&q[j]>0x10701000&&q[j]<0x10798400&&B(q[j]-5,0)==0xe8){fprintf(out," %x",q[j]);k++;} fprintf(out,"\n"); } } /* web created / returned to the LIFO pool of web numbers */
+      else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
   if(c==EXCEPTION_SINGLE_STEP&&(e->ContextRecord->Dr6&1)){ unsigned* sp=(unsigned*)e->ContextRecord->Esp; int j,k=0;
     fprintf(out,"W%d eip=%x val=%x stk:",wcount,e->ContextRecord->Eip,*(unsigned*)watch); for(j=0;j<160&&k<14;j++){ if(IsBadReadPtr(sp+j,4))break; if(sp[j]>0x10701000&&sp[j]<0x10798400&&B(sp[j]-5,0)==0xe8){fprintf(out," %x",sp[j]);k++;} }
     if(*(unsigned*)watch&&!bad(*(unsigned*)watch)){fprintf(out," | ");opnd(*(unsigned*)watch,0);if(W(*(unsigned*)watch,0)){fprintf(out," , ");opnd(W(*(unsigned*)watch,0),0);}} fprintf(out,"\n"); fflush(out);

@@ -11,14 +11,16 @@
 
 extern int DAT_00501428; // graphics quality: 0 = effects off, 2 = high
 
-static const float kFixedScale = 3.9999390f;       // 0x4e2008: 16383 * this = 65535
-static const float kInvFixed = 1.0f / 65535.0f;    // 0x4e2010 (0x37800080, not 1/65536)
-static const float kMaxFixed = 65535.0f;           // 0x4e2040
-static const float kTwoPiOver1024 = 0.0061359233f; // 0x4e2044
-static const float kOnePointFive = 1.5f;
-static const float kZeroPointSeven = 0.7f;
-static const float kHalf = 0.5f;
-static const float kPointTwo = 0.2f;
+// 2026-12-22 (iteration 302): macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
+// Previous lines: commit 00cef655 (`static const float kFixedScale = 3.9999390f;` ...).
+#define kFixedScale 3.9999390f       // 0x4e2008: 16383 * this = 65535
+#define kInvFixed (1.0f / 65535.0f)    // 0x4e2010 (0x37800080, not 1/65536)
+#define kMaxFixed 65535.0f           // 0x4e2040
+#define kTwoPiOver1024 0.0061359233f // 0x4e2044
+#define kOnePointFive 1.5f
+#define kZeroPointSeven 0.7f
+#define kHalf 0.5f
+#define kPointTwo 0.2f
 
 extern "C" long __cdecl _ftol(void);
 
@@ -58,7 +60,11 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
     int j = n;
     while (j--) {
 #endif
+#if 0 // 2026-12-22 (iteration 302): the while form below (this file's float constants are macros now; see the dated lines above SnowFall::SnowFall)
     for (int j = n; j > 0; j--) {
+#endif
+    int j = n;
+    while (j--) {
         *pColor = -1;
         pColor += 11;
         pNormal[0] = 0;
@@ -147,6 +153,8 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // `*(Vec3*)&m[n]` row casts retired); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 // fakematch: 2026-12-20 (iteration 283): the CameraAxes view left include/view_object.h (CityLight::Render reads camera->Right() / Up());
 // `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
+// fakematch: 2026-12-22 (iteration 302): the file's float constants are macros (InitParticles 0x475030 reads literals), eight symbols fewer;
+// `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
@@ -220,45 +228,21 @@ SnowFall::~SnowFall()
     delete material;
 }
 
-static const float kInv16384 = 1.0f / 16384.0f; // 0x4e1b40
+// 0x4e1b40: 1.0f / 16384.0f, the compiler's reciprocal of `/ 16384.0f` (was `static const float kInv16384`)
 
 // original: FUN_00475030
-// NONMATCHING: RALLYTROPHY 0x475030
-// 2026-12-04 (rung 10): 21 -> 15 differing. The flake loop indexes `flakes[i]` (no hand-walked `p`): with the member
-// re-read per store VC6 no longer pulls `p->v = v` up into the second `if`, so the u copy (mov eax / mov) now precedes
-// the v fstp as in the original. All 15 left are frame-slot numbers, no instruction differs: the original has
-// {u, cos value} at -4, the first fistp int alone at -8, {v, i home, angle, sin value} at -0xc, {rand fild temp, second
-// fistp int} at -0x10; ours has {u, i, angle} at -4, {rand temp, first int} at -8, {v, both values} at -0xc. 432 scripted
-// variants (every merge of u/v/angle/cos value/sin value into shared named floats, rand temp named or shared with
-// either fistp int, function-level vs block locals, on both loop forms) and ~25 FloatToInt/helper/struct forms: none
-// gives that layout. Model that fits ours: variables sorted by reference count (ties: first referenced), each takes
-// the lowest free existing slot; the original needs the first fistp int allocated before angle, which no form gave.
-// 2026-12-04 (rung 7): still 21 differing. Whole flake loop in a forceinline helper (with/without the n>0 guard, left-counter form) is worse (esi push hoisted into the prologue); u/v pick in a helper (SetUV, RandHalf x2), int-bit u store, float uv[2], *q alias, volatile u, v-first declaration: no change or worse.
-// 2026-12-03 later: plain copy `float uu = u; p->u = uu;` 21 -> 18 differing (dummy copy, not kept) (still 3 slots; store order of v/u still swapped). Also tried: double u/v temps (393 bytes), double dv, vv copy, float* q, 3-float struct/array with u,v at +8/+0, extra function-level float, fall as float/double local: no slot change.
-// Before 2026-12-03: 369 vs 372 (ternary folded the zero to fldz and shifted the slots). Now 372/372, 21 differing: two separate `if (rand() & 1) v = 0.5f;`
-// ifs with u/v as zero-initialised locals give the original's memory slots and merge. Remaining: the original has a 4th
-// frame slot (fild temp at ebp-0x10, ebp-8 unused; ours reuses ebp-8) and loads v (fld) before copying u via eax, then
-// fstp p->v last; ours fstp's v first. Tried: u/v/vv/w declaration orders and positions (function-level too), float w[3],
-// ternary forms (368 bytes), store order swaps, dummy third local: slot count and store order did not move.
-// 2026-12-06 (rung 10, last mile): still 15, ~350 compiles, layout read from every variant. The slot sets are invariant under: a separate `j`/block-scoped counter for the sway loop, do/while/while loops, angle scope, cos/cosf/(float)cos and sin forms, explicit `__asm fld/fistp` on named block or function locals in all 24 declaration orders and with shared/separate floats and ints, 12 FloatToInt bodies, RandFixed/Rand14 helpers and named rand ints. Probes: with the sway loop compiled FIRST the rand temp joins the second fistp int and u/v land at -4/-0xc as in the original (so the original ranks the sway-loop variables above the flake-loop ones); reusing function-scope u for the cos value gives the original {u, cos} slot (19 bytes, other slots off). Not kept: no readable form reaches the original order cos, int1, i.
-// 2026-12-06 (rung 1 pass): 6 more compiles, named cos/sin floats and named fistp ints in the sway loop (both, one, split), a pre-store of sway[1][i]: 15 -> 15 or worse (22-84); slot layout unchanged.
-// 2026-12-08 (rung 10, ~110 /FAs probe compiles): still 15. Slot sets (ours {i,u,angle} {rand,int1} {v,cos,sin} {int2}, orig {u,cos} {int1} {v,i,angle,sin} {rand,int2}) are invariant under copies/self-assignments (dropped before packing), decl order/scope of u/v/angle/j, loop1 do/while/while/`SnowFlake* p = &flakes[i]`, sway loop in a forceinline helper, block-scoped or function-scope asm ints (h1), a later dead address-taken local, cos/sin split into blocks or a comma, RTM compiler. Only real memory refs move it (extra v stores, named int r). Closest: function-scope `float a` reused for u and the cos value gives the original {u,cos} slot at -4 (17); also reusing `b` for v and angle gives the original {v,i,angle,sin} set (19) but the rand temp still pairs with int1 and int1/that set swap places. A greedy packer (refs desc, most recent free slot) fits ours and 4 probes but no ref/tie order gives the original.
-// 2026-12-08 (iteration 73 pass, 11 compiles): per-iteration int* locals at the sway loop top (both, cos-only, sin-only), named ci/si ints, float c/s temps (named, split, double cos/sin), do/while sway counter, named rand ints in the flake loop (one r, r0..r3, with p=&flakes[i]): all 15 (or worse 20-79); slot sets unchanged.
-// 2026-12-09 (slot-packing pass, ~40 compiles): named int c for the cos store, v-before-u, function-scope ci/u,v/angle/i, separate j counter, brace blocks around loops/uv/sin store, named c/s floats (368, 79), double angle (26), static SwayEntry helper (17), int* sx/sz (105), a/b float reuse (19-24), else-forms and store reorders of u/v (21-171): none under 15. Slot sets unchanged. Slot-order reading: orig allocates cos value to the u slot (-4) before i/angle, i.e. the cos temp ranks above i; ours ranks i/angle above it, and rand pairs with int1 instead of int2. slotmap.py --lines is empty here (ebp frame); the build/slotmap/*.asm listing was used.
-// 2026-12-09 (iteration 115, rung 1b): double cos/sin accumulated form (double angle, c *= scale; c *= kMaxFixed, same for sin): 26 differing (worse than 15), slot sets unchanged; call fence/volatile/inline-budget levers do not apply (all 15 bytes are frame-slot numbers, no instruction differs).
-// 2026-12-13 (iteration 123, rung 3b, ~41 compiles): still 15 (size 372 exact), slot sets unchanged. New: named c/s floats or doubles (a,k,z: 15/80/15), sc/ss hoisted scale locals (82/95), (float)i, kTwoPiOver1024*i, const angle, ++i, 1024>i, do/while and while counters, separate k counter, function-scope angle/u/v/i in 5 orders, u/v decl interleaved (35/168), ternary u/v (163), cached count/flakes ptr (15/245), fall split (157), speed/phase *65536 and named sp, operand-order swaps of the sway and fall products: 15 or worse. Kept source unchanged.
-// 2026-12-13 (iteration 142, rung 3b, ~46 compiles): still 15 (size 372 exact), slot sets unchanged. New: lever s (extra initialised int/float/two ints: no effect, no x87 order hunk here), lever t float accumulated c/s (`c *= ..`, one or both, reused angle: 15/17), lever o split-arm u/v and else-zero arms (163), int home via separate fild counter k (15), pointer-walk/q-alias/descending sway loops (85-107), (double)i angle (16), double-evaluated angle (60), int c/s named results (15), dead angle store (15), swapped u/v stores (21), cos-first/sin-first named floats (15/77): 15 or worse. Source unchanged.
-// SYMBOL: ?InitParticles@SnowFall@@QAEXXZ
-// Evidence: ev_800dc7eb32cefe8ec2cfa162ec766301b81de8754818d99bd94b0ab089235d9d.
-// 2026-12-22 (iteration 297, 3 compiles): 1-3 redundant parenthesis pairs around the fall product (the period-4 paren count tie
-// of StageGrid::Build, src/unk_40c790.cpp): 15 each, slot sets unchanged; the frame packing does not follow that count.
+// FUNCTION: RALLYTROPHY 0x475030
+// 2026-12-22 (iteration 302): exact. The constants are literals. A `static const float` that is read as an object joins the
+// compiler's "other memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so
+// the FloatToInt locals rank above i and the rand temps when frame slots are handed out. See NOTES, iteration 302.
+// History: analysis/history/unk_474c50.md
 void SnowFall::InitParticles()
 {
     for (int i = 0; i < count; i++) {
         flakes[i].x = (int)((rand() & 0x3fff) * kFixedScale);
         flakes[i].y = (int)((rand() & 0x3fff) * kFixedScale);
         flakes[i].z = (int)((rand() & 0x3fff) * kFixedScale);
-        flakes[i].fall = (rand() & 0x3fff) * kInv16384 * kOnePointFive + kZeroPointSeven;
+        flakes[i].fall = ((rand() & 0x3fff) / 16384.0f) * kOnePointFive + kZeroPointSeven;
         float u = 0.0f;
         float v = 0.0f;
         if (rand() & 1)
@@ -272,8 +256,8 @@ void SnowFall::InitParticles()
     }
     for (i = 0; i < 1024; i++) {
         float angle = i * kTwoPiOver1024;
-        sway[0][i] = FloatToInt(cos(angle) * (kPointTwo / box.x) * kMaxFixed);
-        sway[1][i] = FloatToInt(sin(angle) * (kPointTwo / box.z) * kMaxFixed);
+        sway[0][i] = FloatToInt((float)cos(angle) * (kPointTwo / box.x) * kMaxFixed);
+        sway[1][i] = FloatToInt((float)sin(angle) * (kPointTwo / box.z) * kMaxFixed);
     }
 }
 

@@ -1380,6 +1380,8 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // non-exact function (lead: w1-scratch/leads/stagegrid_q_parens_8bytes.cpp of the iteration-297 session). Do not move the
 // count: declarations (`for (int q ..)`, `int i, q;`), `!x` / `== 0`, `d.x = d.x - p.x`, a paren around a leaf. GridInsert
 // `int* d = v->last; int* f = d - 1;` at residues 0-3: 463-603 (load lands in d). Residues 3 .. 31: fild slots and sub unchanged.
+// 2026-12-22 (iteration 302, c2 slot rule, NOTES): the first loop's fild temp has 2 references and is placed last (-0x34); the original's
+// -0x14 is the slot right after the 3-reference group (made, this), so it needs 3 counted references. No natural source found.
 void StageGrid::Build()
 {
     int i;

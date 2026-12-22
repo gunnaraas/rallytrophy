@@ -29,3 +29,18 @@ Functions of c2.dll 12.0.8966 (image base 0x10700000) known so far:
 
 `show.py` prints a trace compactly; `vscan.py` compiles a dictionary of source variants in parallel (about 0.2 s each) and scores
 one function against the original executable.
+
+## Added 2026-12-22 (iteration 302)
+
+Extra hooks; always list `10733b7b` too, it gives the function:
+
+- `1074b617,10733ce3`: stack-slot candidates (size, references, interference), then the slots with members and offsets (`@S`).
+- `1073b176`: the scheduler's ready list per cycle in pick order (`@R`): priority, earliest cycle, input position.
+- `10724985`: reloads put on block edges (`@L reload`). `107237f9,10724a85`: register webs created and freed (`@L new` / `free`).
+- `107330fd`: global register choice (`@C`): web, priority, allowed registers with cost, predicted and chosen register.
+- `1073c97c,1073cc74`: block-local scratch registers (`@T`): hint, rotor position, free registers, then the register taken.
+
+Register numbers: 1 eax, 2 ecx, 3 edx, 4 ebx, 6 ebp, 7 esi, 8 edi. Let one trace finish building the proxy before starting others in
+parallel. The rules read with these hooks are in analysis/NOTES.md, iteration 302.
+
+c2 0x10707e22 numbers the shared-expression temps: one per distinct (opcode, type, operands), in block-walk order.

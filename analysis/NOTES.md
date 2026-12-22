@@ -10862,3 +10862,83 @@ scores worse alone (105 diff lines against 22). With the copy the numbers are 10
 lower), so the verts order also needs a*16 >= 1281. Conditions with the copy form: (verts number, centers number) = (1 mod 4,
 2 mod 4) and a*16 >= 1281; or verts 0 mod 4 with centers 2 or 3 mod 4.
 464 single and paired natural variants of the code before the allocations: none meets them. Source unchanged (still 18 bytes).
+
+## Iteration 302 (reading c2.dll: stack slots, registers, scheduling) (2026-12-22)
+
+"Trace" = confirmed with tools/c2trace; "read" = only read from the decompiled code.
+
+### 1. Stack slots (trace, except where marked)
+
+- Candidate list, 0x10733e75 -> 0x1073c7e4: size ascending, then reference count descending; on a tie, the symbol that reached the
+  count first. References are counted operand by operand in block order (uses 0x10793c6f and defs 0x10793cd9 for asm).
+- Packing, 0x1074b617: each local in list order tries the parameter home slots in ascending order (fits, no interference), then
+  the other slots from the last created back to the first (0x1074bae6; size <= 2 * slot size), otherwise it opens a new slot.
+- Offsets, 0x10703f31 / 0x10703f7b: with an ebp frame the first slot has the highest address; with an esp frame the lowest.
+- Read: with an esp frame, if a parameter slot was used and the total exceeds 0x6f, packing restarts without parameter slots. Above
+  0x80 the slots are sorted by refs * 1000 / size, descending (0x10761bf0).
+- Named-constant quirk: an asm operand's symbol set starts with a group of the float globals / `static const float` objects the
+  function reads. If that group is empty the walker counts the following members twice, so each asm operand gets 3 references, not 2.
+  So literals versus named constants change the slots of FloatToInt-style functions.
+- Evidence: the traced candidates and slots of InitParticles, PrintWide and StageGrid::Build. For InitParticles the layout was computed
+  from the rule first, then the literal version gave it: 15 differing bytes -> exact.
+
+### 2. Registers
+
+#### 2a. Global webs (trace: 1828 of 1828 choices predicted, in unk_401c10, unk_414870, unk_495640, unk_40c790)
+
+- Choice, 0x10732f7c (hook 0x107330fd): the allowed register with the lowest cost; on a tie the first of
+  eax, ecx, edx, esi, edi, ebx, ebp (table 0x107a09e8).
+- Cost: + the preference count of every not yet coloured interfering web for that register; + 100 * the weight of a neighbour whose only
+  remaining register it is; - the web's own preference count. A preference is a register copy to or from an already coloured web
+  (0x107257e9). (Formula read; the traced costs are its result.)
+- Order of colouring (read), 0x10731d21: list sorted by priority (web +0xc) descending, then web +0x40 descending; on a full tie the web
+  inserted last comes first. Colouring can split webs and rebuild the list. How +0xc and +0x40 are computed was not read.
+
+#### 2b. Block-local scratch registers (trace: 1518 of 1518 picks predicted, same files)
+
+- 0x1073c97c. First a hint register if it is free: the target of a copy into a fixed register, or for `lea` the register of the base.
+- Otherwise a rotor (0x1079d710) over eax, ecx, edx: the first free one from the rotor on; the rotor then moves to the one after it. It is
+  reset to eax once per function (0x107336f4), not per block. Hint picks do not move it.
+- If none of the three is free: the first free one of the order in 2a. After that it spills (read).
+- So one extra or missing scratch pick shifts all later eax/ecx/edx picks of the function.
+
+#### 2c. Reloads on block edges and web numbers (trace)
+
+- 0x10724689 emits an edge's reloads in ascending web number.
+- A new web takes the most recently freed number (list 0x107ae038), otherwise the next counter (0x10723758). Each splitting round makes
+  new webs in the old order and then frees the old ones, so the order depends on how many webs were freed before.
+- Read: constants and symbol addresses sit in a 64-bucket hash (0x10727f41) by value or symbol number modulo 64. Likely the source of the
+  known "symbol count mod 64" ties; not tested.
+
+### 3. Scheduling (trace)
+
+- The scheduler is 0x1073af90 / 0x1073b176. 0x10751ea0 only fixes addresses on an edge.
+- Ready list: priority descending, then input position ascending (0x1073b147, 0x1073b107).
+- Read: the priority (0x1073a684) is a weighted sum with critical path height; the weights were not read.
+- Two equal reloads therefore keep the order the register allocator gave them (2c). Evidence: Poll, both loads priority 35840, inputs 4, 5.
+
+### Test functions
+
+- SnowFall::InitParticles 0x475030: 15 -> 0, exact (float constants as literals). The change flipped SnowFall::SnowFall 0x474c50 by a web
+  number tie; FillSnowVerts' loop form restores it (dated fakematch line).
+- ControllerInput::Poll 0x496b30: 8 -> 0, exact (literal 1.0f instead of the extern DAT_004e1348).
+- PrintWide 0x4a97f0 (9), StageGrid::Build 0x40fcc0 (12), MeshSet::Load 0x401cf0 (12), NearestCheckpoint 0x414dc0 (8): unchanged; what each needs
+  is in its comment.
+- Lead: a pooled float constant declared as an extern or a `static const float` changes slots and web numbers. Try the literal first.
+
+## Iteration 302 (expression numbering; ColModel ctor and SlotMenu::Frame exact) (2026-12-22)
+
+2033 / 52. Four functions exact from rules read out of c2.dll: SnowFall::InitParticles, ControllerInput::Poll (section above, natural
+code), ColModel ctor 0x419f30 and SlotMenu::Frame 0x44ed90 (one fakematch each).
+
+- Temp numbering (c2 0x10707e22, traced): one number per distinct (opcode, type, operands) in block-walk order, from a pool that
+  starts on a multiple of 32; copies are numbered after all other expressions. So number mod 4 depends only on the count of distinct
+  expressions before it, and the block base on how full the other pools are.
+- Levers that moved numbers without changing instructions: an explicit float conversion on an inline return (+1), reading a member
+  back after storing it, `tris[i].x` instead of a cached pointer.
+- ColModel ctor: whole-vector centre copy, V / W read back from the members, tris[i] spellings of the sibling, typed edge pointers.
+  Fakematch: EdgeLengthSq (Vec3::SquaredLength with a float conversion). In the class itself the conversion changes only
+  LoadConfig 0x411600 (exact -> 3 bytes); if LoadConfig is retuned the helper can go.
+- SlotMenu::Frame: `len = n; assign(ptr[len], char(0))` in EosInline; xstring has `_Ptr[_Len = _N]`, so probably not the original text.
+- ehcheck baseline is now 3 definite: ColModel ctor's state 0 funclet (~CStr against 0x430720), visible since the function is exact.
+- Lead: other float constants held as externs or `static const float` where the original has literals (Poll and InitParticles).

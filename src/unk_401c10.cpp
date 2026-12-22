@@ -174,6 +174,9 @@ MeshSet::~MeshSet()
 // float arithmetic here, so no paren count tie as in StageGrid::Build). Corpus scan (exact functions, a back branch followed by
 // >= 2 frame reloads and an inc/dec/add of one of them): 19 of 25 reload the incremented variable first; the 6 others are asm-kept
 // or reload a value the latch block uses first (Game::FUN_00434300). Open.
+// 2026-12-22 (iteration 302, c2 scratch-register rule, NOTES): the ecx / edx swap is the block-local rotor over eax, ecx, edx (0x1073c97c). At
+// the ModelObject argument ours stands at eax (busy, so ecx); the original stood at edx, so one more pick (ecx) came earlier. 63 variants of
+// the lines before it did not produce it.
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();

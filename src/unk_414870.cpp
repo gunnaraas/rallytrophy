@@ -144,6 +144,8 @@ struct CpStage {
 // `CpCell* cell = &st->Find(position)->cell;`: 8. /FAs: st is copy-propagated into `this` (home -16, edi in the first region),
 // and the guard's count is a one-use temp web that takes eax once `mov ecx,eax` frees it. Levers (a) / (b) / (d): no slot hunk,
 // no commutative operand pair, and count / i as one variable was tried (the count def stays its own web).
+// 2026-12-22 (iteration 302, c2 register rule, NOTES): a web takes the cheapest allowed register, first of eax ecx edx esi edi ebx ebp on a
+// tie. The count in edi needs either the four before it taken, or a copy preference for edi. 9 more variants did not produce it.
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static TrackPoint def;
