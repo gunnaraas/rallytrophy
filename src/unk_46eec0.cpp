@@ -377,6 +377,13 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 82 / raw 30 (no tie). Second flare call: `FlareUV(quad, cs, sn, -nsn)` 116, `FlareUV(quad, cs, sn = -sn, nsn = -nsn)` 1776 / 224,
 // `sn = -sn; FlareUV(quad, cs, sn, nsn = -nsn);` identical. The two schedule hunks: in both our block issues its integer argument
 // work (depth / glow / vtable loads, pushes) one x87 instruction earlier than the original; the x87 streams are identical.
+// 2026-12-22 (iteration 299, ~10 compiles, nothing kept: 1767 / 82, raw 30). Dot z / y terms again under the refined rule (an inline-only
+// `this` read outranks a named frame leaf): the -d operand is not a frame leaf but the out-of-line operator-() result read through eax, so
+// that clause does not apply; naming Forward()'s fields in the init loop (`quad[i].normal.x = Forward().x; ...` in x, y, z or z, y, x
+// order: 98 / 99, the loop moves its pointer base) leaves the Dot temporary-first at y / z. Scheduling window: the first DrawQuad's integer
+// work starts 2 instructions early with identical instruction streams before it, so a window boundary would be an IL-count fact; IL-only
+// respellings before it do not move it: the chained u / v stores split (95 / 114, the hunk stays), `v2 = u2 = 0` split (identical),
+// 1-3 redundant parenthesis pairs in ViewDepth (82, 82, 86: the hunk stays).
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

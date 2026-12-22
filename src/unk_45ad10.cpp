@@ -1842,6 +1842,20 @@ void Car::ApplySuspensionForces()
 // `matrix = &body->local.m[0]`. Worse: `Vec3 local(*(Vec3*)&wp[-2]); local.y += radius;` (SetState's `Vec3 local(..); local.y -=`
 // shape: 1138 / 520), `local = *(Vec3*)&wp[-2]; local.y += radius;` (507-510). The split `local.y = wp[-1]; local.y += radius;` is
 // still 84 / 28 lines (not taken, as before).
+// 2026-12-22 (iteration 299, ~75 compiles; operand-order rule of NOTES iterations 293-298): kept the split `local.y = wp[-1]; local.y +=
+// radius;` (84 differing unchanged, raw insdiff 30 -> 28; x87check --sym --resolve --locals 0 differing, --resolve --hidden empty). It is
+// the only x87 operand-order hunk: the rule ranks the frame leaf radius above the pointer leaf wp[-1], so the one-expression sum loads radius
+// first in every spelling (`radius + wp[-1]` identical); a statement chain keeps its own order (rule 6) and gives the original's `fld
+// [esi-4]; fadd radius`; `W6_Rd(&wp[-1]) + radius` (inline-only read outranks the frame leaf) gives the same bytes but is a one-site
+// steering read. The other four hunks are schedules (prologue leas, matrix pointer load, dir.x fstp vs EH state 3, `add ecx,0x5a`, latch).
+// IV-base finding (per-iteration `float* r = &spring[i].vel; float* wp = &wheel[i].vec124.z;` probe, 1141 / 561, leas after the slot IVs
+// as the original): VC6 bases the spring IV at the SECOND spring field read as float in source order (r[-2] rideTop, r[-4] rest -> 0x18;
+// without the r[-2] read or without the r[-4] read the base moves to r[-7] springConst 0xc; without r[-7] it stays at 0x18; int-read
+// fields r[-1] / r[0] / r[1] are skipped), the wheel IV at wp[-1] (0x128, the only one); the original's vel / vec124.z bases need another
+// read set. Not moved by: the damping as if/else or `r[0] * (?:)`, sign test on V or as `r[0] < 0.0f`, no V local, V after s, split
+// local.y. No gain (84 unless noted): split + matrix at the loop top (103), split + local.y before t (81 but raw 36), redundant parentheses
+// (1-4) on local.y / t / rideTop (84 / 87), on radius (103-105: the loadForce operands flip), radius through W7_kTyreScale (121), `(float)`
+// casts, loadForce through body->Up().y, as a `*= 9.81f` chain or with inner parentheses (84-94).
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 // 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
 #if 0
@@ -1868,7 +1882,9 @@ void Car::UpdateWheelContact()
         local.x = wp[-2];
         local.z = wp[0];
         float t = W7_kOne + rideTop;
-        local.y = wp[-1] + radius;
+        // 2026-12-22 (iteration 299): a statement chain (was `local.y = wp[-1] + radius;`, commit cfdcb39): the original's fld wp[-1]; fadd radius
+        local.y = wp[-1];
+        local.y += radius;
         const float* matrix = body->local.m;
         const float* point = (const float*)&local;
         float* result = (float*)&world;

@@ -10741,3 +10741,76 @@ sources and this section changed, include/ untouched, no for-merge copy. ~95 sin
   (edge in edi), not a count tie. UpdateLookAheadTarget: a `this` member read only through an inline function outranks a named frame
   leaf (84 -> 77 with a one-arm WidthOf helper -- not kept, steering in a non-exact function); header LEAD for the next include/
   owner: an inline AIDriver::PathWidth() accessor used at every pathWidth read (UpdatePredictedTarget has the same hunk).
+
+## Iteration 299 (pathWidth accessor, AI targets) (2026-12-22)
+
+Lead from iteration 298: an inline `AIDriver::PathWidth()` accessor at every read of pathWidth (only src/unk_49b8e0.cpp reads it:
+3 reads in UpdateLookAheadTarget 0x49d970, 3 in UpdatePredictedTarget 0x49e3d0; the 5 writes stay direct). ~110 single-file compiles
++ 1 full run. **Not kept**: include/unk_481390.h restored byte-identical; only attempt lines in src/unk_49b8e0.cpp and this section.
+- `float PathWidth() const { return pathWidth; }` at all six reads: 0x49d970 84 -> 374 (2644 B), 0x49e3d0 1330 -> 1496 (3590 B). The
+  member alone (no call) changes nothing in the file. Other spellings: non-const and `return this->pathWidth` identical;
+  `const float& PathWidth() const` identical to the direct reads (84 / 1330): a reference return names the field like a direct read.
+- **New (generic): a by-value inline read is loaded at the head of its block.** In 0x49d970 the if arm's `PathWidth() * unk11c` is
+  loaded before `(1 - unk11c) * unk88` (fxch later); with the else arm also starting with it, VC6 hoists one load above the `je` and
+  keeps m register-held (the original reloads pathWidth after the unk48.x store). Per-read table (if / else.x / m read): direct /
+  accessor / either = 77 (the original's else arm, iteration 298's WidthOf); accessor / direct / x = 357. Operand swaps and parentheses
+  of the blend: all 374. So the original's if-arm read is not a by-value inline read.
+- A two-use member `float BlendedWidth() const { return (1.0f - unk11c) * unk88 + pathWidth * unk11c; }` (the blend of both functions;
+  the 1.0f is DAT_004e1348 in both) + PathWidth() at the else reads keeps the blend in order: 0x49d970 77 (left: the u2 pop, the
+  unkc8 / unkd4 register chain, the epilogue fld). Written with PathWidth() inside: 374 again.
+- **0x49e3d0: any by-value inline read of pathWidth flips late-leaf ties far from it.** One else-arm read, both, the if arm, or a probe
+  store `unk78 = PathWidth()` at the top or at the end (direct `unk78 = pathWidth` does not): the three `t /= n.LengthXZYGrouped()`
+  sums load the CSE'd n.z copy ([esp+0x10]) before n.x, and the n normalise consumes n.z (`fld st(0); fmulp`, 2 B short). Typedefs
+  before the body: no effect; 2-3 initialised dummy ints: flip too (an IL temp tie, not a symbol count). Not moved by: the n swap as
+  `pz = n.z; n.z = -n.x; n.x = pz`, `n[0]` in the swap, SetV(n, ..) for the arm copies, a combined `n = unk48 - pos`, no lenN, the
+  accessor's place in the class or an out-of-class inline definition. Recovered by the statement rule (iteration 293 rule 6):
+  LengthXZYGrouped as `float s = x * x; s += z * z; return sqrt(s + y * y);` (same (x + z) + y association) fixes the three sums, and
+  lenN through LengthXZYGrouped (n.y = 0 there: the y term folds, size back to 3592) fixes the normalise; left extra: the third arm's
+  v2.LengthXZY order, its SetSpline store schedule (window shift), the blend's operand order or the epilogue move. Best 3592 / 1353
+  with the if arm written out (inconsistent with 0x49d970's BlendedWidth), 3592 / 1357 with BlendedWidth in both; the same two length
+  changes without the accessor 1371. A SetPathWidth() setter for the writes: 77 / 1547.
+- Verdict: the accessor gives 0x49d970 -7 and costs 0x49e3d0 at least +23; the rule "keep only if every function gains or holds"
+  rejects it. The else-arm order of both functions is still the inline-read rank (iteration 298); the original reached it without
+  disturbing 0x49e3d0's n ties, so its read is likely not a plain by-value accessor (or the function around it differs elsewhere).
+
+## Iteration 299 (UpdateWheelContact, CityLight::Render) (2026-12-22)
+
+Targets Car::UpdateWheelContact 0x45c700 (src/unk_45ad10.cpp) and CityLight::Render 0x46f360 (src/unk_46eec0.cpp); only these two sources
+and this section changed, include/ untouched, no for-merge copy. ~95 single-file compiles + 1 full run. Rule = NOTES iterations 293-298.
+- **UpdateWheelContact: 84 differing unchanged (1144 B both), raw insdiff 30 -> 28; x87check --sym --resolve --locals 0 differing,
+  `--resolve --hidden` empty, ehcheck --nonmatching only the known [frame] / [order] hints of the unreferenced `unused` Vec3.**
+  - Rule check: the only x87 operand-order hunk is local.y (original `fld [esi-4]; fadd radius`). PREDICTED: radius is a frame leaf and
+    outranks the pointer leaf wp[-1], so the one-expression sum loads radius first in either written order; kept the statement chain
+    `local.y = wp[-1]; local.y += radius;` (rule 6; same single add). `W6_Rd(&wp[-1]) + radius` gives the same bytes (an inline-only read
+    outranks the frame leaf, as iteration 298 found) but is a one-site steering read. Earlier merge reviews declined the chain at equal
+    bytes; it is now the rule's spelling of the original's order -- reviewer's call.
+  - The other hunks are schedules in which ours issues integer work earlier (prologue leas of r / wp, the matrix pointer load, `add
+    ecx,0x5a`, the latch's IV reload) plus the dir.x fstp vs the EH state-3 store. Parenthesis sweeps (1-4 pairs on local.y / t /
+    rideTop / radius), `(float)` casts, W7_kTyreScale, body->Up().y and chained loadForce: no move (84-121).
+  - IV-base finding (lead): with per-iteration pointers (`float* r = &spring[i].vel; float* wp = &wheel[i].vec124.z;`) the r / wp leas
+    are scheduled after the slot IVs as in the original, but VC6 rebases them. Probes (behaviour-changing, scratch only) show the spring
+    IV takes the SECOND spring field read as a float in source order, int-read fields skipped: r[-2] rideTop then r[-4] rest -> base 0x18;
+    without the r[-2] read or without the r[-4] read -> r[-7] springConst (0xc); without r[-7] -> still 0x18. The wheel IV takes wp[-1]
+    (0x128). The original's bases (vel 0x28, vec124.z 0x12c) are fields our code reads as ints (sign test, local.z copy), so the original
+    reads a different set or order; damping if/else, sign test on V or as a float compare, no V, the split local.y: base unchanged.
+    Lever for the next attempt: find the read set that puts vel second (ApplySuspensionForces 0x45c400 got vel from its if/else damping).
+- **CityLight::Render: 82 unchanged (1767 B), nothing kept.**
+  - The refined clause (an inline-only `this` read outranks a named frame leaf) does not reach the Dot's z / y terms: the -d operand is
+    the out-of-line operator-() result read through eax (indirect), not a frame leaf. Naming Forward()'s fields in the init loop
+    (per-component copies, x, y, z or z, y, x) leaves the Dot temporary-first at y / z (98 / 99: the loop pointer base moves too).
+  - Scheduling window: the first DrawQuad's integer argument work starts 2 instructions earlier than the original's after byte-identical
+    code, so if it is a window boundary it is an IL-count fact. IL-only respellings before it (chained u / v stores split, `v2 = u2 = 0`
+    split, 1-3 redundant parenthesis pairs in ViewDepth) never move it; the hunk holds at 209 in every probe.
+- Run line (one full run, no WARNING lines): MATCH 2029 / NONMATCHING 56 / DIFF 0 / COMPILE FAILED 0; reloccheck 63 findings, 0 definite;
+  relocset 6 of 56; ehcheck 2 definite (506 / 504; eh-findings.txt restored); phantoms 462 definite (no write); analysis/*.txt unchanged.
+  Every `//` line of the main repo's versions of both files is present. Car::PhysicsStep 0x45bc20 and the file's other functions keep
+  their results (PlaceAt 143). Changed: src/unk_45ad10.cpp, src/unk_46eec0.cpp (attempt lines only), this section.
+- Merge review (iteration 299, 2026-12-22): both accepted. pathWidth accessor REJECTED on measurement (at all six reads:
+  UpdateLookAheadTarget 84 -> 374, UpdatePredictedTarget 1330 -> 1496); new finding: VC6 loads a by-value inline read at the head
+  of its block (hoisted above a branch when both arms start with it), and any by-value inline read in UpdatePredictedTarget flips
+  distant late-leaf ties (an IL-temp tie, not a symbol count). UpdateWheelContact: `local.y = wp[-1]; local.y += radius;` kept --
+  same single add; the rule now explains it (frame leaf radius outranks the pointer leaf in one expression; a statement chain keeps
+  its order) and it removes the function's only x87 operand-order hunk (x87check 0, raw 30 -> 28; the 2026-12-14 reviews declined
+  it at equal bytes without that evidence). Lead: the induction-variable base follows the second float-read spring / wheel field in
+  source order (original bases at vel +0x28 and vec124.z +0x12c). CityLight::Render 82 unchanged (the -d operand is an out-of-line
+  operator-() result, outside the rule).
