@@ -189,6 +189,23 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // need a named destination, so the original must also have something that keeps the join in eax (not found). Same 600 with a
 // source pointer variable, a `vs = verts` PlaneD variable or both; a POD struct copy is a block copy (586, `mov eax,esi`);
 // tr->center as the source 808.
+// 2026-12-22 (iteration 289, ~45 compiles, 18 unchanged): kept (same bytes, readability): `ColTri* tr = &tris[i]` (the record's own
+// type, as the sibling's `ColTri* t`) instead of the ColTriRaw view (old lines in #if 0). Where the named-destination forms differ
+// (Vec3::operator= as the sibling writes it, 604): after the join the original has this, centers and the destination in eax
+// (centers loaded in place, `add eax,edx` adds the i*12 offset in edx), verts in ecx; with operator= the destination coalesces with
+// the OFFSET instead (offset / verts / destination eax, this ecx, centers edx), so `this` leaves eax. The exact sibling 0x41a890 also
+// adds offset-first (`mov eax,esi; add eax,ebx`). Probe without `pad24 = 0` (this reloaded after the join): still ecx (755), so the
+// post-join code decides, not the branches. operator= also flips the weld loop's [eax+edi-0xc] stores to [edi+eax-0xc] (a tie in
+// earlier code). Same 604 (not a tie): 1-6 dead int statements at the function top, before SetTriple, PlaneD or the edge table; 1-4
+// extra no-op inline calls; a separate class with its own operator= (user, `{ Vec3 p; }`, `: Vec3`); `centers + i` / `i + centers`;
+// `Vec3* cs = (Vec3*)centers` named at the copy, before PlaneD or declared at the function top; the radius branch through tris[i]
+// (610); n via &tris[i].n.x; ColTri* tr; `pa = &VP(&verts[a])` before PlaneD (36 component / 604). Component forms: `(centers + i)->x`
+// and a `(const Vec3*)` source 18; `tr->center[k]` 782; `vv = verts` before PlaneD 18; weld copies component-wise 1274 / 1279.
+// A __forceinline helper taking the base, the index and the source (`*(Vec3*)&c[k] = v`: 604; component stores through the named
+// base c: 45, centers in place but indexed stores, as the named `cs` of iteration 287).
+// Corpus: a register-to-register copy loading two ahead occurs in 2 of 1508 exact functions, both member copies (Pair::Assign
+// 0x424300 `a = o->a; b = o->b;`, StageConstructPair 0x40c4a0 `new (p) StagePair(v)`): the centre copy is a member operator= / copy.
+// Lead: a source form where the strength-reduced i*12 offset is the SECOND operand of the destination add.
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -311,7 +328,13 @@ ColModel::ColModel(void* meshp, int)
     { int i;
     for (i = 0; i < nTris; i++) {
         int a = TR.v[0]; int c = TR.v[2]; int b = TR.v[1];
+        // 2026-12-22 (iteration 289): tr is the triangle record's own type ColTri (as the exact sibling 0x41a890's
+        // `ColTri* t = &tris[i];`), not the ColTriRaw view: same bytes. The a / b / c reads keep TR (the v slots still hold
+        // vertex indices here). Old line (commit bb307e9):
+#if 0
         ColTriRaw* tr = &TR;
+#endif
+        ColTri* tr = &tris[i];
         // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
         // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
         // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
@@ -330,15 +353,23 @@ ColModel::ColModel(void* meshp, int)
         if (tr->radius == DAT_004e134c) {
             tr->id = 0x13;
             pad24 = 0;
+#if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
             tr->n[0] = 0;
             tr->n[1] = 1.0f;
             tr->n[2] = 0;
+#endif
+            tr->n.x = 0;
+            tr->n.y = 1.0f;
+            tr->n.z = 0;
         } else {
             // 2026-12-18 (iteration 265): the normal pointer is named before the cross product, as in the exact sibling 0x41a890
             // (`float* n = &tris[i].n.x;`, load-bearing there: 33 differing bytes without it, measured). The original stores
             // it to X87Cross's output home before the first operator- call (`add esi,0x18; mov [ebp-0x30],esi`): 55 -> 22.
             // Previous line: commit 2bc50c0 (`X87Cross(tr->n, ...)`).
+#if 0 // 2026-12-22 (iteration 289): old line (commit bb307e9):
             float* n = tr->n;
+#endif
+            float* n = &tr->n.x;
             X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
             // 2026-12-22 (iteration 287): the normalisation as the exact sibling 0x41a890 writes it (`ColVec& m = tris[i].n;
             // m *= ...`, typed ColTri::n instead of the ColTriRaw view): same bytes, same sum order (x87check: only the

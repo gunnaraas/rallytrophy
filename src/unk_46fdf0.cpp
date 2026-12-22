@@ -1164,6 +1164,14 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // in the original. No effect (identical 14): m declared before Multiply, `float* const m`, node declared at the top, surf read after
 // the call, by-value ShiftXY(float*, dx, dy) inline / __forceinline, Shift(float*, d), ShiftXY(SceneTransform&, dx, dy); h after a / b
 // 1380 B / 677. Left: the push / lea position (a scheduler placement no aliasing or helper form reproduces).
+// 2026-12-22 (iteration 289, ~16 compiles, 14 unchanged, nothing kept): the At() call: an inline accessor returning through a named
+// local (`MeshNode* n = o->meshes.At(0); return n;`, 18: also moves the node reload at the chunk-loop latch) or without it (14);
+// node declared at the function top (14); a dead `MeshNode* node = 0;` or a `MeshList* list = &obj->meshes;` between the m[12] and
+// m[13] adds (14: the call setup does not follow IL position); const h (14); scale rows as `m = b * m`, `m = m * b`, `m = a * m`,
+// `m = m * a` (14 each); `h + m[k]` and `m[13] = m[13] + h` (14). Probe (m[9] scaling dropped): push / lea move to after the m13
+// fchs, so the placement is latency-driven fill, not anchored to a statement; the original's fp stream is identical to ours, so
+// what differs is an invisible dependence or priority of the fp ops. Probe: g_origin through `const ScenePoint& p =
+// DAT_00509600.translation()` re-associates the sums (behaviour difference: not usable).
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
