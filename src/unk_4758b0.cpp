@@ -272,6 +272,17 @@ static inline float GroupedLength(const Vec3& v)
 // the plain `(r - q).Length()` is 47 differing but regrouped ((y*y + z*z) + x*x, the original (x*x + y*y) + z*z); a new local
 // `Vec3 end = q + sc * d` for the trace end is not regrouped but 1421 B / 874 (the original copies the + result into r's slot
 // -0x7c: an assignment); operator= declared const-returning or __forceinline: 47, still regrouped.
+// 2026-12-22 (iteration 295, ~16 compiles, nothing kept, 56 unchanged): EH data equal (ehcheck same structure). The first hunk is the
+// state-6 store scheduled after the `lea` of q for `r - q` (the original stores it first): scheduling; the temporaries live as in the
+// original (state 7 = d, state 8 = the (r - q) temporary, never stored because no call runs while it is alive, its slot -0xdc reused
+// by the `sc * d` temporary). Operand-order rule (NOTES iteration 293): the only x87 hunk is the length. With Vec3::Length VC6 sorts
+// the sum to (y*y + z*z) + x*x whatever the written order (4 orders of the three terms: identical), i.e. x ranks below y / z, and
+// GroupedLength's explicit (x*x + y*y) + z*z loads y, x, z where the original loads z, y, x; a file-local
+// SetV(Vec3&, const Vec3&) copy for `r = q + sc * d` (fields x, y, z or z, y, x) regroups the same, so an inline member-wise copy of
+// the returned temporary is the trigger (the implicit struct copy of iteration 284's header probe is not). No gain: X() / Y() / Z()
+// or xx / yy / zz locals in GroupedLength (1455 / 1439 B, ~800), const d / const q (identical), ty after sn (114: cs then takes the
+// original's -0x14 and ty s's slot, but ty's code moves), ty inlined twice as (y * s) (1438 / 427). Left as before: the length
+// (include/vec3.h's user operator=), the state-6 schedule, the loop slots (the `v = y * s` reuse is steering), the quad[1].y store.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

@@ -15,16 +15,16 @@ _Updated 2026-12-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2027 / 2085 (97.22%) | 599,566 / 742,384 (80.76%) |
-| &nbsp;&nbsp;of which C++ | 1992 / 2085 (95.54%) | 565,136 / 742,384 (76.12%) |
+| Byte-exact | 2028 / 2085 (97.27%) | 600,468 / 742,384 (80.88%) |
+| &nbsp;&nbsp;of which C++ | 1993 / 2085 (95.59%) | 566,038 / 742,384 (76.25%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 34 | 34,418 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 58 | 142,818 |
+| Written, not yet exact | 57 | 141,916 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████░░░░░░░ 76.12% of code bytes
-exact   ████████████████████████░░░░░░ 80.76% of code bytes
+C++     ███████████████████████░░░░░░░ 76.25% of code bytes
+exact   ████████████████████████░░░░░░ 80.88% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -121,7 +121,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 68 / 73 / 73 | 68.9% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
-| Collision geometry | `0x4b3050`–`0x4b44e0` | 5 / 6 / 6 | 82.3% | 100.0% | `████████████` |
+| Collision geometry | `0x4b3050`–`0x4b44e0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Transform math and message pump | `0x4b5140`–`0x4b6ac0` | 18 / 18 / 18 | 100.0% | 100.0% | `████████████` |
 | Keyboard/mouse input hooks | `0x4b6ac0`–`0x4b7390` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

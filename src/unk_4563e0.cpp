@@ -706,6 +706,10 @@ inline float G2_NormLen(float* p)
 // still loads the forwarding temps first (3500 / 880); component locals in G2_Normalize or G2_UnitDir load inv first but drop the row's
 // intermediate stores (3480-3516 B, 1990-2183). Left as before: zoneFov fld / fstp, copy schedules, look-at inv / z slots, neg lea, the
 // `look += d * t` x tie. NOTES iteration 294.
+// 2026-12-22 (iteration 295, no compile of this function, analysis only): the offset-0 naming rule (NOTES iteration 295) does not reach
+// the `look += d * t` x term: both operands are indirect (look through ebx, the operator's result through eax) and look.x / .y / .z are
+// all named directly, so the rule gives one order for x, y and z (ours: the result first). The original's x-only flip stays the count
+// tie of iterations 270 / 291. No other x-term hunk here (the `inv * y` hunks are y terms).
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;

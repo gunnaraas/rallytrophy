@@ -10404,3 +10404,108 @@ Rule = NOTES "Iteration 293 (VC6 x87 operand order)".
   u (late leaves); UpdatePose 616 -> 612 via per-field `d -= p0` (exact sibling SweepSphereEdge 0x4b4090's `e.x -= va.x;` lines,
   verified). Rule limits found: the `inv * y` prediction failed in UpdatePose; in both w1 functions the original's x terms run
   opposite to its y / z terms (lead: x at offset 0 shares the object's address).
+
+## Iteration 295 (operand-order rule: offset-0 / x terms) (2026-12-22)
+
+Research question: why the original's x terms run opposite to its y / z terms in BarycentricWeights 0x4b3470 and UpdatePose 0x456b10 while
+ours are uniform (lead: x at offset 0 shares the object's address). ~45 toy compiles (scratch only: m1-m9 micro TUs, several functions
+each; b*/d*/e*/u*/v*/w* = copies of BarycentricWeights with `#include "vec3.h"`, which reproduce the project build byte for byte, 9
+differing) + ~5 project compiles + 2 full runs. Project flags (`/O2 /Oa /G6 /W3 /GX`). Changed: src/unk_4b3470.cpp, analysis/history/
+unk_4b3470.md (new), this section.
+
+**Refinement of rule 4 / 5 (iteration 293), measured.** Local (frame) struct fields only; leaves through pointers / references are rule 3.
+1. A field reached ONLY through inline helpers (operator=, operator-=, the copy constructor, Dot(const Vec3&, ..), an inline member such as
+   `u.DotM(v)`, a free helper writing through a reference or pointer) is a late leaf. At offset 0 such a field gets an age: it ranks by
+   the order its inline accesses first appear (newer first, as rule 4). At offsets 4 / 8 it stays in rule 5's unordered late class (the
+   optimizer's order, which moves with the helper's argument order and with which value is still on the x87 stack).
+   - m1 f1 / f3: u, v filled by `= ; -=`, `Dot(u, v)`: the x term loads the vector filled later (v in f1, u in f3); y / z load v in both.
+   - m1 f2 / f4: the same with x at offset 4 (`struct P4 { float pad; float x, y, z; }`): x behaves like y / z (v in both). So it is the
+     offset, not the name: the access `this->x` / `a.x` is `*(&obj)` after inlining.
+   - m2 g1: `Vec3 u, v;` declared together, v filled first: as f3 (declarations do not count, rule 4).
+2. A field NAMED directly in the function body (a read or write of `v.x`, `v.y`, `v.z`, even a discarded `(void)v.x;`) is an ordinary
+   named leaf: it ranks below every inline-only leaf, and named leaves rank by their first naming (newer first). The naming may sit
+   anywhere, even after the use: the leaf exists from the parse, before inlining.
+   - m3 h1 / h2, m9 z1 / z4: one extra `g = u.x` / `(void)u.x` after the dot flips that x term (u.x now ranks below inline-only v.x).
+     m9 z2 / z3: naming both, the later-named one loads first. m9 z5: naming u.y / u.z leaves y / z where they were (v first).
+   - Per-field subtracts of ab (`ab.x -= va.x; ...`, SweepSphereEdge's spelling) name all three: inv then loads first at x, y and z
+     (b-toy e1, 606 B); the original has that only at x.
+3. NOT a naming: the address of the object or of the field (`Clear(&v)`, `ClearF(&v.x)`, `LengthF(&ab.x)` / `DotF(&ac.x, &u.x)` into
+   inline `const float*` helpers: m2 g2, m3 h3, w1-w3 identical), a reference variable bound to the object (m5 c2 / c8), a chained
+   `(u = a) -= c` (c3), the copy constructor (c9), and stores through Vec3::operator[] (`u[0] = ..`, `(&x)[axis]`: m4 k1 / k3 / k4 --
+   the x leaf is then first created by the next inline read, e.g. inside Dot).
+4. Through a pointer / reference (both operands indirect: m4 k5 / k6) x, y and z are uniform: no offset-0 effect.
+5. Not explained: m6 n1 -- v filled by a free helper `SubR(v, b, c)` (writes through a reference) BEFORE u is filled by `= ; -=`: the
+   x term loads v first (and y / z flip to u); the other orders (n2-n4: SubR after operator=, SubR vs SubQ either way) follow 1.
+
+**BarycentricWeights 0x4b3470: EXACT (9 -> 0, 902 B).** The original's three x terms need: ab.x named before inv (`u.x = inv * ab.x`
+loads inv first, `fld st(0); fmul ab.x`), u.x named (dot1 then loads the inline-only ap.x first) but only after ac.x is named (dot2
+loads u.x first), and no y / z field named. The b-toy predicted it (v1 / v2: 0) and the project build confirms it: `(void)ab.x;` before
+the inv line and `(void)ac.x; (void)u.x;` after the second dot, tagged `// fakematch:` (they emit nothing). The u stores stay indexed
+(iteration 294): `u.x = ..` there would name u.x before ac.x (b1: 7, dot2 stays ac-first). No real spelling found that names only the x
+fields: per-field subtracts name y / z too (e1-e3: 252-606), addresses do not count (w1-w3: 9), a ScaleTo(u, ab, k) helper moves dot1's
+y / z (u1-u4: 6-13). So the original most likely read those x fields somewhere the optimizer dropped (a debug check compiled to a discarded
+expression, a coordinate the code once used); the discarded reads stand in for it.
+
+**Corpus cross-check** (build/idiom/corpus.json copied from main): every exact function with a frame-struct x / y / z product triple
+(AIDriver::FUN_004a0e60 0x4a0e60, TriangleProjection::Contains 0x4b65d0, SweepSphereEdge 0x4b4090 twice) names all three fields of both
+vectors directly and is uniform, as point 2 predicts; no exact function has an x term opposite to its y / z terms (only 0x4b3470 itself,
+indexed there from an older build). No exact keep-and-pop normalise with an inline-only vector exists to test point 1 further.
+
+**UpdatePose 0x456b10: not changed (612).** Its x-term hunk is `look += d * t` (original `fld [ebx] look.x; fadd [eax] tmp.x`, y / z
+tmp first). Both operands are indirect (look through ebx = this + 0x1fc, the operator's result through eax), and look.x / .y / .z are
+all named directly (`look.x = zone->position.x`, `pos[0] = look.x`, `hit.y = look.y`), so points 2 / 4 give a uniform order (ours: tmp
+first everywhere). The original's x-only flip is the count tie recorded in iterations 270 / 291 (two unused locals flip it back), not the
+offset-0 effect; nothing in the naming rule reaches it. The view 6 / look-at `inv * y` hunks are y terms (iteration 294).
+
+**Use:** for an x term opposite to its y / z terms over local vectors, list which fields the body names directly (point 2) and which are
+reached only through helpers (point 1); the x fields' first namings decide. Discarded `(void)v.x;` reads are steering (fakematch, exact
+functions only), and the first thing to probe in a toy copy of the function.
+
+## Iteration 295 (Sky::Update, CanOvertake) (2026-12-22)
+
+Targets in src/unk_4758b0.cpp and src/unk_49b8e0.cpp (CanOvertake only; only these files and this section edited, no header change).
+~85 single-file compiles + 1 full run. Rule = NOTES "Iteration 293 (VC6 x87 operand order)"; per change, whether it predicted it:
+- **AIDriver::CanOvertake 0x49f1f0: 528 / 310 -> 520 / 333 differing (positional; the size is now 2 under the original's 522), raw insdiff
+  92 -> 61, --norm 34 -> 25; x87check 0 regrouped; `--resolve --hidden` empty before and after (no hidden target difference).**
+  - `a.z = va.z; a.y = va.y;` (was y then z): PREDICTED. q1 = (a.y * a.y + a.z * a.z) + ax * ax loaded a.z first because a.z was the
+    leaf named later; now a.y is, and the original's `fld a.y; fmul a.y; fld a.z ...` comes out; the a loads also follow the original's
+    x, z, y order. q2 written `b.z * b.z + b.y * b.y + b.x * b.x`: PREDICTED (b's fields are first named in q2 itself, b.Length() being
+    inline, so the right-hand / later-named y square loads first as in the original; same (y + z) + x tree, the pair commuted). Each
+    is worth 6 raw lines, also after the speed1 change (measured by reverting each: 61 -> 67).
+  - `t.y = a.y` dropped (t = a copies it already): with the two rule edits everything after speed1 is the original's except shifted
+    jump targets. Then speed1 = `Len(AiVelocity(ax, a.y, a.z))` (constructors added to the file-local AiVelocity): x is never stored
+    (the original never stores it either), 528 -> 520 B, raw 65 -> 61; the one-use t is gone. Not a rule case (copy structure).
+  - Left: the a block. The original fld's va.y and stores it twice (fst a.y, fstp a scalar temp [0x14]) and int-copies a.z into
+    [0x10]: a materialised, scalarised copy whose squares are not CSE'd with q1's. No source form found: chained `t.y = a.y = va.y`
+    puts y on the FPU as the original but CSEs y*y with q1 (525 / raw 102); member-wise or Len(a) forms scalarise and CSE (471-493);
+    a constructor taking const float& 493; Len's pair written y first flips speed1's squares (the original's z-first is Len's
+    written order, so Len stays).
+- **Sky::Update 0x475eb0: 56 differing, unchanged (1441 B both; nothing kept, ~16 compiles).**
+  - EH check first: ehcheck same structure; the first hunk (`mov BYTE PTR [ebp-0x4],0x6` vs `lea ecx,[ebp-0x54]`) is the state-6 store
+    scheduled after the lea of q for `r - q` instead of before it. Temporaries live as in the original: state 7 = d (-0xd0), state 8 =
+    the (r - q) temporary (-0xdc), never stored because no call runs while it is alive, its slot reused by the `sc * d` temporary.
+    So it is a scheduling tie, not a construction / destruction order difference.
+  - The only x87 hunk is the length. With Vec3::Length, VC6 sorts the sum to (y*y + z*z) + x*x for every written order of the three
+    terms (4 orders, identical bytes): x ranks below y and z. In the original the sum keeps its written (x*x + y*y) + z*z with the
+    z, y, x loads. GroupedLength gives the original's tree but loads y, x, z (X() / Y() / Z() or xx / yy / zz locals inside it: 1439-1455
+    B, ~800). The trigger, refined from iteration 284: a file-local SetV(Vec3&, const Vec3&) member-wise copy for `r = q + sc * d` (field
+    order x, y, z or z, y, x) regroups exactly like Vec3's user operator=, while the implicit struct copy (iteration 284's header
+    probe) does not, so it is an inline member-wise float copy out of the returned temporary later in the body. NOT predicted by the
+    rule as stated (a later access changes the rank of an earlier sum); a lead for the rule's "first named" clause: a temporary's x
+    field (offset 0) may share its leaf with the later copy's reads. Header-bound (include/vec3.h), no in-file spelling.
+  - Loop slots: ty moved after sn gives cs the original's -0x14 and ty s's slot (consistent with "the newer local is coloured first")
+    but moves ty's code (114); ty inlined twice as (y * s) 427; const d / const q identical. Left as before: the length, the state-6
+    schedule, the loop slots (the `v = y * s` reuse is steering until exact), the quad[1].y store.
+- Result (one full run, no WARNING lines): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 77 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. The file's other
+  functions keep their results (UpdatePathTarget 3882 / 2786, UpdateLookAheadTarget 84, UpdatePredictedTarget 1330; Sky's 13 MATCH).
+  Every `//` line of the main repo's versions of both files is present. Changed: src/unk_49b8e0.cpp, src/unk_4758b0.cpp (attempt
+  line only), this section.
+- Merge review (iteration 295, 2026-12-22): both accepted. BarycentricWeights 0x4b3470 EXACT (2028 / 57): the refined
+  operand-order rule (offset-0 fields reached only through inline helpers get an age; a directly named field -- even a discarded
+  read -- ranks below every inline-only leaf; taking an address does not name) predicted the three discarded reads `(void)ab.x;`,
+  `(void)ac.x; (void)u.x;`; they emit no code and are dated `// fakematch:` steering in an exact function (allowed; no natural
+  spelling found). History moved to analysis/history/unk_4b3470.md. CanOvertake 528 -> 520 B (orig 522), raw insdiff 92 -> 61:
+  a.z named before a.y and q2 written z, y, x (same (y + z) + x sum with one commutative pair swapped -- exact in float), speed1
+  from AiVelocity(ax, a.y, a.z) -- the same values the old `t` copy held (reviewed). Sky::Update 56: the length regroup is caused
+  by any inline field-wise copy out of the returned temporary (a later statement regrouping an earlier sum -- outside the rule).

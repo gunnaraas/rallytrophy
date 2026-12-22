@@ -1719,7 +1719,10 @@ void AIDriver::UpdateStuck()
     UpdateStuckState(lastDt);
 }
 
+// 2026-12-22 (iteration 295): constructors added for CanOvertake's speed1 operand (an empty default one keeps a / b uninitialised as before).
 struct AiVelocity {
+    AiVelocity() {}
+    AiVelocity(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
     float x, y, z;
 };
@@ -1761,6 +1764,17 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v
 // statement-chain Len and x-first parentheses cost the same); differing x87 events 6 -> 0.
 // 2026-12-21 (iteration 284, AI vector types, 1 compile): `Vec3 b = theirs->body->vel;` in place of the AiVelocity view: 534 / 326
 // (528 / 310 before), not kept: the AiVelocity POD (no destructor) and its cast stay.
+// 2026-12-22 (iteration 295, ~50 compiles): 528 / 310 -> 520 / 333 differing (positional; size now 2 under), raw insdiff 92 -> 61,
+// --norm 34 -> 25; x87check 0 regrouped (its 2 built-only events are the constructed operand's stores of va.y / va.z: same values);
+// --resolve --hidden empty before and after. Operand-order rule (NOTES iteration 293): a.z named before a.y and q2 written
+// `b.z * b.z + b.y * b.y + ..` -- both PREDICTED (the y squares are then the newer leaves and load first, as in the original; 6 raw
+// lines each); with `t.y = a.y` dropped everything after speed1 is the original's but the shifted jump targets. speed1 now takes a
+// constructed AiVelocity(ax, a.y, a.z) (x never stored, as in the original). Left: the a block. The original fld's va.y and stores it
+// to a.y (fst) and to a scalar temp [0x14], int-copies a.z to [0x10] (a materialised, scalarised copy not CSE'd with q1); ours
+// int-copies a.y and builds the constructed operand at [0x40] / [0x44] by fld / fstp. No gain: `t.y = a.y = va.y` chained (y on the
+// FPU as the original, but y*y CSE'd with q1: 525 / raw 102), member-wise t before or after b (scalarised and CSE'd, 493),
+// Len(a) with a.x (471-479), LenX(v, x) helpers (493, or identical when nested), `t = a` before b (526 / raw 87), the constructor by
+// const float& (493) or storing z, y, x (raw 63), Len's pair y first (speed1's squares flip, norm 29).
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
@@ -1776,13 +1790,25 @@ int AIDriver::CanOvertake(Player* other)
         closeness = 1.0f;
     }
     const Vec3& va = me->car->body->vel;
+#if 0 // 2026-12-22 (iteration 295): a.z named before a.y (operand-order rule: q1's a.y * a.y, now the newer leaf, is loaded first as in
+      // the original; also the original's load order x, z, y). Old line (commit e19f143):
     float ax = va.x; AiVelocity a; a.y = va.y; a.z = va.z;
+#endif
+    float ax = va.x; AiVelocity a; a.z = va.z; a.y = va.y;
     AiVelocity b = *(AiVelocity*)&theirs->body->vel;
+#if 0 // 2026-12-22 (iteration 295): speed1 from a constructed AiVelocity (x = ax, y / z = a.y / a.z: the values of the old
+      // copy-then-override t, which also copied the never-written a.x; the one-use t is gone). Old line (commit e19f143):
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
+#endif
+    float speed1 = Len(AiVelocity(ax, a.y, a.z));
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
     float q1 = (a.y * a.y + a.z * a.z) + ax * ax;
+#if 0 // 2026-12-22 (iteration 295): b.z named before b.y (rule: b.y * b.y loaded first as in the original; same (y + z) + x sum,
+      // the pair commuted). Old line (commit e19f143):
     float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
+#endif
+    float q2 = b.z * b.z + b.y * b.y + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
         result = 1;
     }
