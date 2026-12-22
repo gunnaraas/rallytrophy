@@ -283,6 +283,14 @@ static inline float GroupedLength(const Vec3& v)
 // or xx / yy / zz locals in GroupedLength (1455 / 1439 B, ~800), const d / const q (identical), ty after sn (114: cs then takes the
 // original's -0x14 and ty s's slot, but ty's code moves), ty inlined twice as (y * s) (1438 / 427). Left as before: the length
 // (include/vec3.h's user operator=), the state-6 schedule, the loop slots (the `v = y * s` reuse is steering), the quad[1].y store.
+// 2026-12-22 (iteration 296, ~10 compiles, nothing kept, 56 unchanged): which copy disturbs the length (probes with the plain
+// `(r - q).Length()`, file-local helpers, header restored byte-identical after each): `r = q + sc * d` as a memcpy block copy gives the
+// original's length code exactly (z, y, x loads, (x*x + y*y) + z*z; 41 differing, as iteration 284's header probe), and so does a
+// copy through the copy constructor (placement new, probe only: 1448 B for its null test), while every assignment-operator form
+// regroups: Vec3::operator= returning void (47), `r = Vec3(q + sc * d)` (47), `&(r = q + sc * d)` as TraceRay's argument (1445 B, an
+// extra EH state); operator=(Vec3) by value fixes the length but changes the copy (1440 B / 831). So the trigger is the user operator=
+// itself, not a member-wise copy (the copy constructor's identical field copies do not regroup: NOTES 295 point 3, c9). Read-side /
+// write-side split helpers through float[3] arrays: 1471 B, not informative. Left as before.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

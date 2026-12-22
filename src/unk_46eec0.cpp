@@ -363,6 +363,20 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // No gain: LengthXZY bodies (`sq = sq + ..`, sqrtf, `sqrt(sq + y*y)`, one-expression `x*x + z*z` then `+= y*y`: 89-95),
 // world.translation() for Position() at any of the four sites (identical), `nsn = -nsn` before `sn = -sn` (1776 / 231), the init loop's
 // `quad[i].position = c` (91), the near test as Dot(camera->Forward(), d) (identical), `if (a < 0) return;` early-return forms (217).
+// 2026-12-22 (iteration 296, ~40 compiles, nothing kept: 1767 / 82, raw insdiff 30). Refined operand-order rule (NOTES iteration 295)
+// applied to the flare Dot: both operands are indirect (the -d temporary through the operator's eax result, Forward() through this).
+// Finding: with the init loop's `quad[i].normal = Forward();` removed (probe) the Dot's x term flips to Forward() first, y / z stay
+// temporary-first: the loop's inline-only read gives Forward().x (offset 0 of the row) an age, as point 1 says for frame fields, here
+// through a this-relative reference too; the y / z terms are the unordered late class. Same 82 / identical Dot: body spellings
+// `a.x * b.x + b.y * a.y + b.z * a.z` and CarLight's `(a.y * b.y + a.z * b.z) + b.x * a.x`; `world.Row(2)` / `*(const Vec3*)&world.m[8]`
+// for Forward(); Dot(Forward(), -d) (88: x Forward() first, y / z still temporary-first); `quad[0].normal` as the second argument (87:
+// frame leaf ranks first at y / z, but it reads the quad copy). Inline locals of b in the helper (`float bz = b.z, by = b.y;`, rule:
+// inline locals rank above late fields) DO load Forward().y / .z first, but VC6 hoists both loads ahead of the products (fxch, 1769 /
+// 676; one local only 672 / 673; statement-chain form 667): steering, not kept. `const Vec3& nd = -d;` with a written sum copies the
+// temporary into the frame (1799 / 792). Typedef counts 1, 3, 6, 9, 14, 19, 24, 29, 35, 40, 45, 50, 55, 61 before ViewDepth: all
+// 82 / raw 30 (no tie). Second flare call: `FlareUV(quad, cs, sn, -nsn)` 116, `FlareUV(quad, cs, sn = -sn, nsn = -nsn)` 1776 / 224,
+// `sn = -sn; FlareUV(quad, cs, sn, nsn = -nsn);` identical. The two schedule hunks: in both our block issues its integer argument
+// work (depth / glow / vtable loads, pushes) one x87 instruction earlier than the original; the x87 streams are identical.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

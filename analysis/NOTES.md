@@ -10509,3 +10509,82 @@ Targets in src/unk_4758b0.cpp and src/unk_49b8e0.cpp (CanOvertake only; only the
   a.z named before a.y and q2 written z, y, x (same (y + z) + x sum with one commutative pair swapped -- exact in float), speed1
   from AiVelocity(ax, a.y, a.z) -- the same values the old `t` copy held (reviewed). Sky::Update 56: the length regroup is caused
   by any inline field-wise copy out of the returned temporary (a later statement regrouping an earlier sum -- outside the rule).
+
+## Iteration 296 (RasteriseObject, Sky::Update) (2026-12-22)
+
+Targets in src/unk_46fdf0.cpp and src/unk_4758b0.cpp (only these files, analysis/history/unk_46fdf0.md and this section changed; include/
+restored byte-identical after the header probes, no for-merge copy). ~75 single-file compiles + 1 full run.
+- **ParallelShadow::RasteriseObject 0x4721b0: EXACT (14 -> 0, 1372 B; `insdiff --resolve` empty, so the relocation-masked g_origin operand
+  orders are the original's too).** Two changes, no steering:
+  - g_origin = minus the translation row dotted with each rotation row through a file-local `DotZYX(const Vec3& a, const Vec3& b)
+    { return a.z * b.z + a.y * b.y + a.x * b.x; }` (the spelling of the exact sibling 0x41a890's PlaneD, src/unk_419f00.cpp), called
+    `-DotZYX(DAT_00509600.Row(i), DAT_00509600.Row(3))` for i = 0, 1, 2 (same (z + y) + x sums; x87check 0 regrouped).
+  - The scale / shift block names the global matrix's entries directly (`DAT_00509600.m[k] *= a;` ...; `float* m` now declared after it,
+    for the loop's projections).
+  - Rule check (iterations 293 / 295), PREDICTED: the entries reached only through the inline helper rank above the directly named
+    ones, so the products load the translation first wherever the other factor is named in the m block (m[13] / m[12] against m[1] /
+    m[5] / m[9] / m[0] / m[4] / m[8]); the inline-only pairs (m[14] against m[2] / m[6] / m[10]) follow the helper's argument order:
+    Row(3) as the first argument loads m[2] first (resolved 8 lines), as the second argument all nine products are the original's (0
+    lines). With `float* m` in the m block the helper's products load in another order (byte MATCH but resolved 28 lines: rejected).
+  - **New lever (generic): VC6 schedules in fixed windows counted from the function start.** The At() call's `push 0` / `lea ecx` sat
+    at instruction 82-84 of the function in every probe (adding stores before the calls, inside the block, removing the g_origin or
+    scale statements: the push moves with the instruction count, not with any statement), and an instruction cannot be hoisted above
+    that boundary; the original's push is at 89. Code-neutral IL changes move the boundary: the g_origin sums as accumulator statements
+    put it 2 earlier (82), DotZYX with parentheses inside 2 later (86), DotZYX without parentheses 5 later (89 = the original). So a
+    stray scheduling hunk (an integer op hoisted further or less far than in the original, with equal instruction streams) can be an
+    IL-size difference EARLIER in the function: compare inline-helper vs written-out spellings of earlier expressions. The window
+    size is not measured (the E1 probe without g_origin placed the push at instruction 27: no boundary between 22 and ~63).
+  - History moved to analysis/history/unk_46fdf0.md; the source keeps the why-it-matches lines.
+- **Sky::Update 0x475eb0: 56 unchanged, nothing kept (~10 compiles).** Which copy regroups the length (plain `(r - q).Length()`,
+  probes only): `r = q + sc * d` as a memcpy block copy gives the original's length code exactly (z, y, x loads, (x*x + y*y) + z*z;
+  41 differing, as iteration 284's header probe); so does a copy through the copy constructor (placement new; 1448 B for its null
+  test). Every assignment-operator form regroups: Vec3::operator= returning void (header probe, 47), `r = Vec3(q + sc * d)` (47),
+  `&(r = q + sc * d)` as TraceRay's argument (1445 B, an extra EH state); operator=(Vec3) by value fixes the length but changes the copy
+  (1440 B / 831). So the trigger is the user operator= itself, not a member-wise copy (the copy constructor's identical field copies do
+  not regroup, as NOTES 295 point 3's c9). No honest in-file spelling found; the state-6 and quad[1] schedule hunks are candidates for
+  the window lever above (an IL-size difference before them), not tried.
+- Result (one full run, no WARNING lines): MATCH 2029 / NONMATCHING 56 / DIFF 0 / COMPILE FAILED 0 (reactors FUN_004a2440, LoadConfig
+  0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0, ModelObject::CheckTriangles 0x4a7920 exact);
+  reloccheck 63 findings, 0 definite; relocset 6 of 56; ehcheck 2 definite (506 / 504: RasteriseObject's EH data identical); phantoms
+  462 definite (no write); analysis/*.txt unchanged (eh-findings.txt restored after ehcheck). Every `//` line of the main repo's
+  versions of both files is present (RasteriseObject's attempt lines in analysis/history/unk_46fdf0.md). Changed: src/unk_46fdf0.cpp,
+  src/unk_4758b0.cpp (attempt line only), analysis/history/unk_46fdf0.md, this section.
+
+## Iteration 296 (CityLight::Render, ColModel) (2026-12-22)
+
+Targets CityLight::Render 0x46f360 (src/unk_46eec0.cpp) and ColModel::ColModel 0x419f30 (src/unk_419f00.cpp); only these two sources
+(attempt lines) and this section changed, include/ untouched. ~65 single-file compiles + 1 full run. Rule = NOTES iteration 295.
+- **CityLight::Render: 1767 / 82 unchanged (raw insdiff 30), nothing kept.**
+  - Dot(-d, Forward()): both operands are indirect (the operator-() result through eax, Forward() through this). Finding: removing the
+    init loop's `quad[i].normal = Forward();` (probe) flips the Dot's x term to Forward() first while y / z stay temporary-first. So the
+    loop's inline-only read gives Forward().x -- offset 0 of the row reference -- an age, as iteration 295 point 1 found for frame
+    fields; it holds through a this-relative reference as well (point 4's "uniform" was for two plain pointer parameters). y / z are the
+    unordered late class: no body spelling, accessor spelling (`world.Row(2)`, `*(const Vec3*)&world.m[8]`), argument order (Dot(Forward(),
+    -d): x Forward()-first, y / z unchanged, 88) or typedef count (14 values in 1..61) moves them.
+  - What does move them: inline locals of b inside the helper (`float bz = b.z, by = b.y;`): inline locals rank above late fields
+    (iteration 294's refinement), so y / z load Forward() first -- but VC6 hoists the local loads ahead of both products (fxch, 1769 B,
+    672-676). Steering, and not the original's shape: not kept. A reference bound to the temporary copies it into the frame (1799).
+  - The two schedule hunks (first DrawQuad's argument work, second flare call): the x87 streams are identical; our integer argument work
+    (depth / sprite / vtable loads, pushes, `mov ecx,this`) issues one x87 instruction earlier in both blocks. Second-call spellings:
+    `FlareUV(.., sn, -nsn)` 116, assignment expressions as arguments 224, `nsn = -nsn` as the argument identical. Open; no lever known.
+- **ColModel::ColModel 0x419f30: 18 unchanged, nothing kept.** Integer analogue of the naming rule: both reversed adds (PlaneD's
+  `[verts + a*16]` vs the original's `[a*16 + verts]`, and the centre add offset-first vs the original's centers-first) pair a
+  this-member pointer with an optimizer temp (a*16 CSE in edi, the strength-reduced i*12 in [ebp-0x24]); the two sites run opposite to
+  each other in both listings, so one rank flip would fix both. None found: the edge loop's `i` as one function-scope counter first
+  named in the filter loop (identical bytes, frame included), centers reached only through an inline accessor at the allocation and
+  the copy (identical), 14 typedef counts in 9..63 before the marker (all 18; 0x41a890 stays exact). Rule 4 would predict the
+  original's PlaneD order from `a` being named after verts, but the operand is the CSE temp, which the rule excludes (iteration 293);
+  so for these integer adds the answer is: no naming analogue reaches them.
+- Result: see the run line below. Changed: src/unk_46eec0.cpp, src/unk_419f00.cpp (attempt lines only), this section.
+- Run line (one full run, no WARNING lines): MATCH 2028 / NONMATCHING 57 / DIFF 0 / COMPILE FAILED 0; reloccheck 77 findings, 0 definite;
+  relocset 6 of 57; ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's
+  versions of both files is present. No for-merge copy (no header change).
+- Merge review (iteration 296, 2026-12-22): both accepted. ParallelShadow::RasteriseObject 0x4721b0 EXACT (2029 / 56), no
+  steering: g_origin as -DotZYX(Row(i), Row(3)) (reviewed equal: Row(i) = m[4i..4i+2], Row(3) = m[12..14], same (z + y) + x
+  grouping as the old `-((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0])`; the z, y, x spelling is PlaneD's in src/unk_419f00.cpp),
+  and the scale / shift block writes DAT_00509600.m[k] directly (`float* m` declared after it, for the triangle loop). reloccheck
+  findings 77 -> 63. NEW FINDING: a stray scheduling hunk can come from how EARLIER code is spelled (identical instructions, different
+  IL move a scheduling-window boundary; the helper without parentheses moved At()'s push / lea exactly to the original's place).
+  Sky::Update 56: the trigger is Vec3's user operator= itself (memcpy / copy-constructor copies give the original's length code); no
+  honest spelling. CityLight::Render 82 and ColModel 18 unchanged (attempts recorded; ColModel's reversed adds pair a this-member
+  with an optimizer temp, outside the naming rule). w1 ran one `git -C . status` in the non-repo workspace (no effect).

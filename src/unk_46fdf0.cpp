@@ -1106,89 +1106,50 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 static const float kFixedOne = 65536.0f; // 0x4e1ff4
 static const float kTwo = 2.0f;          // 0x4e1b44
 
+// 2026-12-22 (iteration 296): a dot product summed z, y, x, the spelling of the exact sibling 0x41a890's PlaneD
+// (src/unk_419f00.cpp: `return a.z * n.z + a.y * n.y + a.x * n.x;`). RasteriseObject's g_origin is minus the
+// translation row dotted with each rotation row.
+static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+
 // original: FUN_004721b0
-// NONMATCHING: RALLYTROPHY 0x4721b0
-// 2026-12-03: moving At(0) before/after the m[13] store, m13 as accumulator/double/comma form, verts declared after/before the asm block, volatile read before asm - none better than 41 bytes.
-// 2026-11-18 (not kept): reading the vertex count in C++ (`int vc = mesh->vertexCount; if (vc <= 0) goto clear_done;`) with the asm clear loop then relying on vc being left in ecx puts the mesh/verts spills after the count load like the original, and with the p2 sums as statement chains (`qe = m[4]*v2->y; qe = m[0]*v2->x + qe; qe = m[8]*v2->z + qe; x = qe + m[12];`) reaches norm 2 / raw 42 - rejected because the asm block depends on a register the compiler happens to choose. Left in that state: `fadd [h]` one instruction before the At() `lea` (orig after); 13 double/accumulator/comma/local-pointer forms of the m[13] statement did not move it.
-// 2026-11-15 reg sweep (27 compiles, none better than 30 insns): mesh takes esi and the k-loop pointer edx (original: mesh edx, pointer esi). Immune to vc/idx/fc hoists, re-evaluation, pointer/while/do loop forms, mesh outside the loop.
-// Tried 2026-10-30 night: 159->43 insns differ (1372/1372 bytes): v0/v1/v2 pointers up front, then `Vec3 e1 = *v1; Vec3 e2 = *v2;`
-// (copy-constructed, e1 first), non-volatile h with volatile reads at its later uses and ((volatile float*)m)[12] += h.
-// Re-pass 2026-11-01: x/y projection sums for v0/v1 as chained temps in asm order (v0 x,y,z; v1 z,y,x) 43->34 insns; d-dot order, e1/e2 hoisted decls, volatile mesh, m12 forms (20+ variants) did not help.
-// 2026-11-12: d-dot fixed by loading ly/lz into locals first (34 -> 30 insns, 40 -> 38 bytes); e1/e2 slot swap variants (6 forms) no help.
-// 2026-11-16: hand-written x87 clear loop fixes mesh/cursor registers (30 -> 23 insns, 41 bytes at exact size). C++ loop/node reorder variants were worse.
-// Remaining: mesh/verts spill after the vertex-count load in the target, and fadd [h] follows the At() argument lea; an asm call-boundary probe was worse.
-// 2026-12-04 (rung 10, ~150 compiles): the hand-written asm clear loop replaced by the plain counted C++ loop (41 -> 38 bytes at exact size; spills now sit after the count load like the original). Left: (1) mesh esi / loop pointer edx, original mesh edx / pointer esi; (2) `fadd [h]` one slot before the At() `lea`.
-//   Lead for (1): ANY read of `mesh` inside the triangle-loop BODY (probe: `mesh->vertices[idx[0]]` for v0) gives the original's registers in the clear loop, i.e. the original treats mesh as memory-homed like `this`; the probe itself costs a reload, so the real body use is still unknown. No effect: shared function-scope `p`/`j`, pointer/down-counter/while/end-pointer clear loops, an inline ClearProjected(count | mesh), mesh/verts at function scope, verts defined first or re-assigned, `fc` hoist, do-while / for(;;) / nested-if triangle loops.
-//   Lead for (2): h is memory-homed in the original (`fst [h]`, two `fadd [h]`). A real use of h after the At() call (probe) gives exactly that x87 sequence with the natural `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` and no volatile, but puts push/lea three and one slots early. No effect (h stays on the x87 stack): const float& / pointer / by-value or by-reference inline Translate helpers, plain struct/array/union homes, variable reuse (b, t), two-step t/a/b, a double temp; a Vec3 member home works but adds an EH state store.
+// FUNCTION: RALLYTROPHY 0x4721b0
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
-// 2026-12-05 (asm->inline-helper sweep): CROSS() as X87Cross(&cross.x, &e1.x, &e2.x) without ca/cb/cresult: same 38 bytes / 22 insdiff lines (pointer-home stores reordered only); e1/e2 declaration variants worse. Not kept.
-// 2026-12-06 (rung 10, CullSphere/inline-member lever): no 0xb8..0xcc access here. `e1 -= *v0` / `e2 -= *v0` through the inline Vec3::operator-= (either, both) and ca/cb declaration swap: byte-identical 38. Left as before: e1/e2 frame slots swapped (original e1 at ebp-0x58, e2 at -0x64), fadd [h] before the At() lea, mesh esi/edx.
-// 2026-12-08 (steering cleanup): `((volatile float*)m)[12] += *(volatile float*)&h` replaced by plain `m[12] += h`: 1372/1372, 38 diff -> 1371/1372, 758 diff (m[12] = m[12]*a + h: 1359, 680). The volatile pair bought 720 diff bytes (it keeps h memory-homed, fadd [h]); restore if the rest ever matches.
-// 2026-12-08 (cleanup pass 2, 6 compiles): by-value ShiftXY(m, m13s, h) helper (inlined, same 758), m13 add after At(0) (1382, 665), h computed inline from surf->size, m13 accumulator form (757): the x87 stays `fld st(0)` instead of `fst [h]`; no steering-free form keeps h in memory.
-// 2026-12-08 (z3, ~36 compiles, none better than 38): e1/e2 slot swap - e2 declared first (any form), cross declared after e1/e2, ca/cb/cresult declaration orders (3), a named struct holding cross/e2/e1, split `Vec3 e;` + assignment, e1 built by the 3-float ctor: all worse (EH states / size shift). fadd [h] after the At() lea - comma in the argument or this expression, m13 store before/after At, a `ShadowMeshList* list` local at three positions, a forceinline ShiftXY helper (two forms), volatile on the m13 read: same 38 or worse. mesh register - faceCount hoisted, indices read before the clear loop, while-loop latch: worse.
-// 2026-12-08 (m6, ~6 compiles, no steering kept): m13 store moved after At(0) makes h memory-homed without volatile (call between def and use) but spills m13Scaled across the call and loads m13 late (worse); a real use of h after At (`if (h < 0) return;` after At, at function end, `(int)h` store, `float hh = h` read at the end) either keeps h on the x87 stack (`fld st(0)`, push/lea hoisted above the m12 fld) or moves h's slot; same 758 as the clean source.
-// 2026-12-08 (m6 sweep 2, 15 variants via try_variants, none kept): forceinline helper with const float& h (both rows, or one AddOne per row), non-inlined helper (adds a call, 1375), local struct {x,y} off = {h,h}, h inline-fild'd twice (1373), m12/m13 order and += forms, h declared after/between t,a,b (1374/1369, 633-712 diff but wrong size), h via float[1] / const float& / const float* local: all 756-761 diff (the baseline is 758); h stays in a register in every inlined form.
-// 2026-12-08 (structure pass, ~90 compiles, insdiff --norm 35 -> 35 lines, 758 diff bytes unchanged, none kept): original EH map is cross -0x70 (state 0), first-built e -0x58 (state 1), second -0x64 (state 2), i.e. later-declared sits lower than earlier unlike ours; tried cross at mesh/function scope (605/1365 and 797/1368 bytes but 62/53 insns), e2 in an inner block (672/1361), e1+e2 split decl+assign in 4 forms (129-135 insns), ca/cb/cresult at mesh scope, h as CSE of (float)half (3 forms) and h declared after t/a/b (4 positions, 52-56 insns), reorder.py over the prologue and triangle-body statement blocks (no order better than 49 insns).
-// 2026-12-09 (iteration 116, rung 2b, ~30 compiles, nothing kept): call fence via a forceinline `float& Cell(m, i)` on the m13 store (alone, with m12, with a later `if (h < 0)` use of h) leaves push/lea above the fadd (the plain reference helper does not fence; the use probe grows the size to 1393); double t/a/b/h/m13Scaled (any subset, accumulated double m12/m13 sums) 1369-1376 bytes, 613-758 diff, h stays on the x87 stack; volatile h alone 1376/598 diff, plus volatile faceCount read in the tri loop condition 1382, mesh->vertices read in the body 1382: none reaches 1372 or beats 758 clean. Left: h memory-homed (`fst [h]`, `fadd [h]`), push/lea after the m13 fadd, mesh edx / pointer esi.
-// 2026-12-13 (iteration 132, rung 3b, ~40 compiles, nothing kept): clean source unchanged (1371/1372, 758 diff, insdiff --norm 35). With the old volatile m12 pair it is 1372/38 diff, 20 insdiff lines (left: second `fadd [h]` after the At() lea, mesh edx / clear pointer esi); `m13` as volatile store/read, `v13` temp, `ml` list local: worse. Mesh register: an extra pre-CSE read of mesh (`if (!mesh->faceCount) continue;` after idx) flips it to the original's edx/esi (10 insdiff lines) but adds a test (1380 bytes; `<= 0`, `< 1`, `(unsigned)== 0u`, `0 >=` 1374-1384); `mesh2` alias for faceCount/vertexCount, `ShadowMesh&`, no mesh local (`node->begin[i]->`, 1382), idx declared first, vc hoist, `(int)` count cast, bare `mesh->faceCount;`: no effect or worse. Lead: find a real mesh read that costs no code (it must be counted before CSE); steered variant in scratch/steered_volatile_m12.cpp of that workspace.
-// 2026-12-13 (iteration 137, rung 3b, ~45 compiles): natural change kept: `float t = (float)half - kTwo;` (h no longer feeds t) makes h memory-homed like the original (`fst/fadd [h]`, no volatile): 1371/1372, 758 diff, 35 insdiff -> 1372/1372, 38 diff, 22 insdiff (left: push/lea of the At() call sit before the m12 fld instead of between the two stores; mesh esi / clear pointer edx vs original edx/esi). No effect: X87Cross output-first or swapped (stores already match), ca/cb/cresult orders, cross declared later (worse), v2-first (worse), m12/m13 commutes, Cell() fence helper on m12 (same) / m13 (48), m13 first (26), At before m12 or m13 (worse), fc/vc hoists, pointer end clear loop, int i, mesh const/outside.
-// 2026-12-13 (iteration 138, rung 3b, ~76 compiles): kept (natural, byte-neutral 38/38): the CROSS() asm macro and its ca/cb/cresult locals replaced by the shared X87Cross(&cross.x, &e1.x, &e2.x), whose right-to-left argument homes give the original's b, a, o store order. e1/e2 slot swap SOLVED as a lever: e1 needs one more counted reference than e2 (probe `if (e1.x == kTwo) return;` after the cross gives the original e1 -0x58 / e2 -0x64 and pointer homes exactly; an extra e2 read does nothing); no code-neutral form found: e1 -= *v0 operator (either side), `e1.x = e1.x - v0->x`, Vec3 e1(*v1), reference/pointer alias, (void)e1, cast argument, both copies before the subtractions (code order follows source). push/lea: lever (k) `*(volatile float*)&m[12] = m[12] + h;` puts push after the m12 store (31 -> 30 insns) but lea stays after the m13 fadd (orig before); both stores volatile, m13 first, volatile h read worse; direct DAT_00509600.m spellings, row pointer/reference, At() after the globals: same or worse. Lever (s) (surf/o/lx/proj/tri/x locals added or removed): no flip anywhere. Mesh register: verts read in the body (1369), do-while tri loop (60), pv alias / ProjVertex& clear loop (48), split mesh decl, k at function scope: same or worse. Steered variant: scratch/steered_k12.cpp.
-// 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
-// 2026-12-17 (iteration 250, ~45 compiles): KEPT (natural, removes a pun): the typed node `MeshNode* node = obj->meshes.At(0)` with `node->chunks.size()` / `node->chunks[i]` instead of the raw ShadowMeshNodeRaw view: 38 -> 29 differing bytes, insdiff --norm 22 -> 4 lines; mesh edx / clear pointer esi now match the original. Left: `push 0` and `lea ecx` of the At() call sit before the m12 `fld` (original after the m12 store; with the lever-(k) volatile m12 store the push moves right and only lea/fadd [h] order is left, insdiff 2; steering not kept in a NONMATCHING function). No effect on the typed base: At(0) before/after m12/m13/m13Scaled/at function top (worse, 1381-1383), g_scanline/g_pitch before m12/m13 or before the call (705-759), m13 after the call, m13 first (8 lines), node const / const-first / u suffix / i outside the loop (33) / double At(), chunks.size() vs begin?end-begin:0 in the loop (51) or as a count local (1395), int i (1375), h declared after t/a/b (635), m12 temp / `m[12] = m[12] + h`, volatile h reads (m13 read 1376, m12 read 25 bytes / 8 lines), MeshList* local, comma forms (same as plain).
-// 2026-12-18 (iteration 271, ~3 compiles, nothing kept): `Vec3 e1; e1 = *v1;` (one more e1 reference, e2 unchanged): slots unchanged (e1 still -0x64), the e1 block's schedule changes, 48 differing. The push 0 / lea of the At() call sit above the m12 store because nothing orders them after it; in the original they follow `fstp m12` as if the m12 store were issued first (cf. the iteration-258 finding: stores through an inlined helper's reference parameter issue first), but no natural helper here is evidenced.
-// 2026-12-21 (iteration 284, ~14 compiles): 47 -> 14 differing (1372 B), raw insdiff -/+ lines 52 -> 4, --norm 12 -> 4; x87check
-// --sym --resolve --locals 0 regrouped. Kept: (1) the v2 projection as the v0 / v1 accumulator chains (`qe = m[4] * v2->y; qe = m[0] *
-// v2->x + qe; ...`, the original loads m[4] * y first; the iteration-279 parenthesised form loaded m[0] * x first; the exact 0x454d10
-// spells its row dots as the same chain, src/unk_452b20.cpp): 47 -> 34 alone;
-// (2) e1 / e2 -> edge1 / edge2, a name-keyed frame tie between the equally counted edges (u/v, ab/ac, s1/s2, e01/e02, da/db, a1/a2
-// keep ours; edge1/edge2 and edgeA/edgeB give the original's -0x58 / -0x64): 47 -> 27 alone, both 14. Not kept: the v2 pairs swapped
-// inside the parentheses (identical bytes), the g_origin product operands swapped (`m[2] * m[14]` ...: identical; the original loads
-// m[14] / m[13] / m[12] first in .x and m[13] / m[12] in .y / .z, ours the row element: a relocation-masked commutative tie, no bytes).
-// Left: `push 0` / `lea ecx` of the At() call above the m[12] fld (original after the m[12] store).
-// 2026-12-21 (iteration 285, ~30 compiles): 14 differing unchanged (1372 B, raw insdiff 4). Kept (byte-identical, readability): the
-// one-use temp m13Scaled dropped, `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` (VC6 forwards the first m[13] store into the add;
-// `m[13] *= -b` and `-m[13] * b` give the same bytes). The push / lea of the At() call stay right after the m[9] store whatever the
-// m block looks like: one-expression `-(b * m[13]) + h` is folded to `h - b * m[13]` (fsubr, 1360-1362 B), m12 first (1360), m13 fully
-// first (13 differing, fp order moved), the m13 read before m[9] / m[1] (1382-1388), an unrelated global in place of m[13] (push still
-// after m[9]: not an m9 -> m13 alias stall), DAT_00509600.m[..] spellings, Row(3).x / .y and a `Vec3&` Row(3) alias, `const float&`
-// and `float*` aliases of h, an inline FirstNode(obj) for the At() call, by-reference Shift(x, y, d) / Shift(m, const float& d)
-// helpers: all identical. Probe only: the volatile m[12] store puts push after it but lea after the next fadd [h] (9 differing):
-// in the original the fadd waits, as if the h load depended on the m[12] store. Left: the push / lea position.
-// 2026-12-21 (iteration 286, ~12 compiles): 14 differing unchanged, nothing kept. How h reaches the function: a plain local of this
-// function, not a member, global or reference: the original writes it with `fst [ebp-0x10]` straight after the fild of half (half
-// itself in obj's dead parameter home [ebp+8]) and reads it only in the two `fadd [ebp-0x10]`; the slot is reused afterwards for the
-// triangle counter (`mov [ebp-0x10],0` at 0x4723ac), so h is dead after the m block and not address-taken (callers pass only obj:
-// RasteriseObject(lead) / RasteriseObject(casters[i])). Probe: h address-taken through a real call (`ProbeUse(&h)` after the At() call)
-// makes every m store a possible alias of h, but push / lea stay right after the m[9] store, so h aliasing is not what holds them
-// in the original. No effect (identical 14): m declared before Multiply, `float* const m`, node declared at the top, surf read after
-// the call, by-value ShiftXY(float*, dx, dy) inline / __forceinline, Shift(float*, d), ShiftXY(SceneTransform&, dx, dy); h after a / b
-// 1380 B / 677. Left: the push / lea position (a scheduler placement no aliasing or helper form reproduces).
-// 2026-12-22 (iteration 289, ~16 compiles, 14 unchanged, nothing kept): the At() call: an inline accessor returning through a named
-// local (`MeshNode* n = o->meshes.At(0); return n;`, 18: also moves the node reload at the chunk-loop latch) or without it (14);
-// node declared at the function top (14); a dead `MeshNode* node = 0;` or a `MeshList* list = &obj->meshes;` between the m[12] and
-// m[13] adds (14: the call setup does not follow IL position); const h (14); scale rows as `m = b * m`, `m = m * b`, `m = a * m`,
-// `m = m * a` (14 each); `h + m[k]` and `m[13] = m[13] + h` (14). Probe (m[9] scaling dropped): push / lea move to after the m13
-// fchs, so the placement is latency-driven fill, not anchored to a statement; the original's fp stream is identical to ours, so
-// what differs is an invisible dependence or priority of the fp ops. Probe: g_origin through `const ScenePoint& p =
-// DAT_00509600.translation()` re-associates the sums (behaviour difference: not usable).
+// Exact 2026-12-22 (iteration 296, NOTES "Iteration 296 (RasteriseObject, Sky::Update)"): g_origin is minus the translation row
+// dotted with each rotation row through the inline DotZYX, and the scale / shift block names the matrix entries directly
+// (DAT_00509600.m[k]). By the operand-order rule (NOTES iterations 293 / 295) the entries reached only through the inline
+// helper rank above the directly named ones, which gives the original's g_origin loads (translation first, m[6] / m[10]
+// before m[14]); written out with `float* m` the sums load the row element first (with the helper too: other orders). The
+// same IL also moves the At() call's `push 0` / `lea ecx` to the original's place after the m[12] store: VC6 schedules
+// in fixed-size windows counted from the function start (probes: 82-84 instructions before the push in every variant,
+// the original 89), and the inline dots take fewer window units than the written-out sums.
+// History: analysis/history/unk_46fdf0.md
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
     DAT_00509580.SetInverseOf(DAT_00509600);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
-    float* m = DAT_00509600.m;
+    // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
+    // shift block, for the projections in the triangle loop that read the scaled matrix.
     // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
     // VC6 re-associated ours (found with insdiff --resolve / x87check --resolve, iteration 279 sweep). Previous lines without the inner
     // parentheses: commit d8a61fb.
+#if 0 // 2026-12-22 (iteration 296): g_origin through DotZYX (same (z + y) + x sums, x87check 0 regrouped; the original's operand
+      // loads and the At() call placement, see the notes above the function). Old lines (commit 130df80):
     g_origin.x = -((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0]);
     g_origin.y = -((m[6] * m[14] + m[5] * m[13]) + m[4] * m[12]);
     g_origin.z = -((m[10] * m[14] + m[9] * m[13]) + m[8] * m[12]);
+#endif
+    g_origin.x = -DotZYX(DAT_00509600.Row(0), DAT_00509600.Row(3));
+    g_origin.y = -DotZYX(DAT_00509600.Row(1), DAT_00509600.Row(3));
+    g_origin.z = -DotZYX(DAT_00509600.Row(2), DAT_00509600.Row(3));
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / DAT_005096e0;
     float b = t / DAT_005096dc;
+#if 0 // 2026-12-22 (iteration 296): the scale / shift block names the global matrix's entries directly (same operations). Old lines
+      // (commit 130df80), the first seven:
     m[0] *= a;
     m[4] *= a;
     m[8] *= a;
@@ -1196,15 +1157,29 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     m[1] *= b;
     m[5] *= b;
     m[9] *= b;
+#endif
+    DAT_00509600.m[0] *= a;
+    DAT_00509600.m[4] *= a;
+    DAT_00509600.m[8] *= a;
+    DAT_00509600.m[12] *= a;
+    DAT_00509600.m[1] *= b;
+    DAT_00509600.m[5] *= b;
+    DAT_00509600.m[9] *= b;
 #if 0 // 2026-12-21 (iteration 285): the one-use temp m13Scaled dropped; the y row scale and the translation are written as the
       // scale-then-shift they are (identical bytes: VC6 forwards the m[13] store into the `+= h`). Old lines (commit 58c078a):
     float m13Scaled = -(b * m[13]);
     m[12] += h;
     m[13] = m13Scaled + h;
 #endif
+#if 0 // 2026-12-22 (iteration 296): as above, the last three (commit 130df80):
     m[13] = -(b * m[13]);
     m[12] += h;
     m[13] += h;
+#endif
+    DAT_00509600.m[13] = -(b * DAT_00509600.m[13]);
+    DAT_00509600.m[12] += h;
+    DAT_00509600.m[13] += h;
+    float* m = DAT_00509600.m;
     MeshNode* node = obj->meshes.At(0);
     g_scanline = surf->bits;
     g_pitch = surf->pitch;

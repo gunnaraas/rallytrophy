@@ -221,6 +221,16 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // `((SceneSphere*)tr)->center` (812), a FinishTri(ColTri&, Vec3& centre, const ScenePoint&) helper for PlaneD + copy (645).
 // Corpus: base-first `add` of a member base and a strength-reduced offset in memory appears only under std::vector::operator[]
 // (T_56b0b4::ReleaseDevices / CreateEffects); raw member pointers give offset-first (CarRain::Render `&drops[i]`).
+// 2026-12-22 (iteration 296, ~20 compiles, 18 unchanged, nothing kept): integer analogue of the refined naming rule (NOTES iteration
+// 295) for the two reversed adds (PlaneD's `[verts + a*16]`, original `[a*16 + verts]`; the centre add offset-first, original
+// centers-first). Both reversed adds pair a this-member pointer with an optimizer temp (the a*16 CSE in edi, the strength-reduced
+// i*12 in [ebp-0x24]), and in both listings the two sites run opposite to each other, so a single rank flip would explain both.
+// No naming moves either: the edge loop's `i` as one function-scope counter first named in the filter loop (older than centers;
+// identical bytes, frame included); centers reached only through an inline accessor `CentresOf(this)` at the allocation and the
+// copy (inline-only leaf, identical); typedef counts 9, 12, 15, 19, 23, 27, 31, 36, 41, 46, 51, 56, 60, 63 before the marker (all 18,
+// 0x41a890 stays exact: no symbol-count tie). Rule 4 would predict the original's PlaneD order from `a` named after verts, but the
+// operand there is the CSE temp, not `a` (the rule excludes optimizer temps, NOTES iteration 293). Re-measured: the sibling's
+// operator= copy (`centers[i] = *(ScenePoint*)tris[i].c`, probe) 2383 / 604 (this to ecx at the join, add still offset-first).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;

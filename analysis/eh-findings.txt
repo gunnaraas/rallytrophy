@@ -1,4 +1,4 @@
 # tools/ehcheck.py: MATCH functions whose built EH data differs from the original's FuncInfo
-# EH 505 MATCH functions with EH / 503 identical / 2 definite / 0 suspect only (definite findings 2)
+# EH 506 MATCH functions with EH / 504 identical / 2 definite / 0 suspect only (definite findings 2)
 src/config.cpp Config::Validate 0x4079c0: [presence] maxState orig 12 built 11, try blocks orig 0 built 0
 src/unk_4303e0.cpp Game::CreateTextRenderers 0x430cf0: [presence] maxState orig 11 built 5, try blocks orig 0 built 0
