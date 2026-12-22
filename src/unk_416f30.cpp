@@ -451,6 +451,16 @@ void Stage::Reset()
 // 2026-12-19 (iteration 275, ~2 compiles): the hit sphere is the SceneSphere (AnimSphere in #if 0; centre + radius, the centre's ScenePoint
 // gives the empty-destructor EH state: ehcheck --nonmatching same structure), the CollectInSphere cast of it is gone. 2332 / 1472 unchanged.
 // 2026-12-19 (iteration 277, ~3 compiles): the trace typed TriCollector (AnimTrace / AnimalTrace retired): 2332 / 1472 unchanged, raw insdiff 221 -> 275 (the mn / mx float-array stores schedule the CollectInSphere push and registers differently from the AVec lo / hi). An out-of-line ~TriCollector to type the Stage member breaks Car::~Car / ViewManager::~ViewManager (NOTES iteration 277).
+// 2026-12-22 (iteration 293, ~10 compiles): BEHAVIOUR FIX: `animalDir = *(AVec*)&r[3]` read the segment end three StageProp records
+// further (+0x6c) since iteration 272 typed r as StageProp* (it was a float index); the original reads r+0xc (`mov edx,[edi+0xc]`):
+// now `animalDir = r->b; animalDir -= r->a;` (AnimVec / AVec ScenePoint overloads, no casts): 1472 -> 1473 differing (2332 B), raw
+// insdiff 275 -> 277 (kept as a behaviour fix). Checked: the branch sequence (every jcc / call / ret in order, same senses) and the
+// EH structure equal the original's; the first hunk (jne target) is the idx block being 8 bytes longer (edi = 1 CSE: `mov edi,1` +
+// `mov [active],edi` vs the original's immediate store, and the up[] stores placed early), made up in the tail. No gain now: `up`
+// declared after `animalActive = 1` or right before the cross (raw 299), `animalActive = 1` after the cross (2334 B, 1599),
+// animalSide copied as three member stores in both branches (2340 B, 1578), `animalDir.y = 0` after the phase zero store (raw 275,
+// but VC6 then keeps it after the y subtract: y stays 0, a behaviour change; the original's zero store lands between the y load and
+// its store, so its VC6 saw no alias there).
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
@@ -518,8 +528,13 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             *(int*)&SV->dir.y = 0;
 #endif
             animalDir.y = 0.0f;
+#if 0 // 2026-12-22 (iteration 293): BEHAVIOUR FIX: since iteration 272 typed r as StageProp*, `&r[3]` steps three 0x24-byte records
+      // (reads +0x6c); the original reads the segment end at r+0xc (`mov edx,[edi+0xc]`), i.e. r->b. Old lines:
             animalDir = *(AVec*)&r[3];
             animalDir -= *(AVec*)&r[0];
+#endif
+            animalDir = r->b;
+            animalDir -= r->a;
 #if 0 // 2026-12-15 (iteration 244): float words, cur assigned (same bytes). Old lines:
             SV->w139c.i = 0;
             SV->w13a0.i = 0;

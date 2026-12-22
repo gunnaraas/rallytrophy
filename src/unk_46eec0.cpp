@@ -216,16 +216,28 @@ CityLight::~CityLight()
 {
 }
 
+#if 0 // 2026-12-22 (iteration 293): no user left (Render scales U in place). Old lines (commit 9d51646):
 inline void ScaleVec(Vec3& v, float k)
 {
     v.x = k * v.x;
     v.y = v.y * k;
     v.z = v.z * k;
 }
+#endif
 
 inline float Dot(const Vec3& a, const Vec3& b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+// 2026-12-22 (iteration 293): the length summed x, z, y as statements (the original's order and association in Render's normalise;
+// the squared sum is the exact sibling 0x4a0420's `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`, src/unk_49fee0.cpp).
+inline float LengthXZY(const Vec3& v)
+{
+    float sq = v.x * v.x;
+    sq += v.z * v.z;
+    sq += v.y * v.y;
+    return (float)sqrt(sq);
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
@@ -314,6 +326,18 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // 58 typedefs before the function (identical: not the mod-64 symbol tie), ScaleVec(d, 1.0f / sqrt(sq)) (1201 / 72), a file-local
 // ScaleVec with `const float& k` for the normalise (1201 / 72), `const float inv`, `const float s` (identical), `#pragma optimize`
 // "a" off / "w" on (1741 / 97), "t" off (1494), "y" off (identical).
+// 2026-12-22 (iteration 293, ~12 compiles): 1759 / 1200 -> 1767 / 96 differing (size now the original's), raw insdiff 68 -> 40 -/+ lines,
+// --norm 50 -> 38; x87check --sym --resolve --locals 0 differing / 0 regrouped, --resolve --hidden empty. Lever (NOTES iteration 293):
+// VC6 loads the NEWER leaf of a commutative pair first, a struct field counting from its first DIRECT naming (accesses inside inline
+// functions / members do not name it). The original's keep-and-pop sites (x: held value first, y / z: memory first, then `fstp st(0)`)
+// are the `v.x *= (k = ..); v.y = v.y * k; v.z = v.z * k;` form (exact sibling Car::PhysicsStep 0x45bc20) over a vector whose y / z
+// were not named before: d built and tested through Vec3 operations (`d = Position(); d -= ..; Dot(d, camera->Forward())`), the length
+// through an inline x, z, y statement sum (the original's order and association: SquaredLength() regroups it, x87check); R and U scaled
+// the same way (`R.x *= (s = size)`, `U.x *= (k = size)`; ScaleVec in `#if 0`). Measured on the way: the normalise alone 1763 / 990,
+// + R 1767 / 90 (U through ScaleVec: U.x hunk left), sqrt(d.SquaredLength()) 90 but regrouped (behaviour), d.Length() 96 / 54, one-
+// expression (x*x + z*z) + y*y helper 94 / 52 (z loaded first), the statement sum inside the old direct spelling 1204 (y / z named before
+// inv). Left: the corner-update schedule after `+= R` (mov / push / fstp placement), Dot(Forward(), -d)'s operand order (the -d temp
+// loaded first; both indirect), the sq sum's faddp one push early, one jl target.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -323,12 +347,21 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.y = position.y;
     d.z = position.z;
 #endif
+#if 0 // 2026-12-22 (iteration 293): d is built and tested through Vec3 operations, so its fields are first named at the normalise
+      // (NOTES "Iteration 293 (VC6 x87 operand order)"). Old lines (commit 9d51646):
     d.x = Position().x;
     d.y = Position().y;
     d.z = Position().z;
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
     if (d.x * camera->Forward().x + d.y * camera->Forward().y + d.z * camera->Forward().z <= nearF) {
+        return;
+    }
+#endif
+    d = Position();
+    d -= camera->world.translation();
+    float nearF = camera->nearPlane;
+    if (Dot(d, camera->Forward()) <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
@@ -350,11 +383,18 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
       // the original. Old line:
     float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
 #endif
+#if 0 // 2026-12-22 (iteration 293): the normalise in the exact sibling Car::PhysicsStep 0x45bc20's spelling (src/unk_45ad10.cpp,
+      // `vel.x *= (inv = 1.0f / ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`) over LengthXZY(d). Old lines (commit 9d51646):
     float sq = d.x * d.x;
     sq += d.z * d.z;
     sq += d.y * d.y;
     float inv = 1.0f / (float)sqrt(sq);
     d.x = inv * d.x;
+    d.y = d.y * inv;
+    d.z = d.z * inv;
+#endif
+    float inv;
+    d.x *= (inv = 1.0f / LengthXZY(d));
     d.y = d.y * inv;
     d.z = d.z * inv;
     EffectVertex quad[4];
@@ -389,11 +429,25 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #endif
     Vec3 R = camera->Right();
     Vec3 U = camera->Up();
+#if 0 // 2026-12-22 (iteration 293): the scale in the same spelling as the normalise above (Car::PhysicsStep 0x45bc20's). Old lines
+      // (commit 9d51646):
     float s = size;
     R.x = s * R.x;
     R.y *= s;
     R.z *= s;
+#endif
+    float s;
+    R.x *= (s = size);
+    R.y *= s;
+    R.z *= s;
+#if 0 // 2026-12-22 (iteration 293): U scaled in the same spelling as R (its own `size` read, held on the x87 stack as in the original).
+      // Old line (commit 9d51646):
     ScaleVec(U, size);
+#endif
+    float k;
+    U.x *= (k = size);
+    U.y *= k;
+    U.z *= k;
     quad[0].position -= R;
     quad[0].position += U;
     quad[1].position += R;

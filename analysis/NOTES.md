@@ -10189,3 +10189,138 @@ call, import or global the original has and we lack (Step's two lines were a sto
   values; reloccheck 79 -> 77 findings); no missing code -- the 0xc4 frame and 23 B are slot placement (original keeps i in a stack
   slot, player in ebx, and spills a's box pointer). CityLight::Render: no missing code; the 8 B are two held x87 values popped
   after use (operand order kept by the original) -- same tie class as 291.
+
+## Iteration 293 (VC6 x87 operand order) (2026-12-22)
+
+Research question: which source-level facts decide the order VC6 gives the operands of a commutative x87 operation (fadd / fmul),
+and when it keeps a held value and pops it after use instead of consuming it. 36 small test TUs compiled with the project flags
+(`/O2 /Oa /G6 /W3 /GX`, scratch only) + ~30 project compiles + 1 full run. Only src/unk_46eec0.cpp and this section changed.
+
+**The rule (measured; test files t1-t36 in the session scratch):**
+1. Keep-and-pop is not a separate choice. VC6 ranks the two operands first; the first-ranked one is loaded (`fld`), the other is the
+   memory operand or st(i). A register-held value ranked first at its last use is consumed (`fmul m`); a memory operand ranked first
+   gives `fld m; fmul st,st(1)` and the held value is popped later (`fstp st(0)`). So "popped after use" = "memory operand ranked first".
+2. A heavier operand ranks first: an expression beats a leaf. An assignment expression `(k = a / b)` as the operand, or a float -> double
+   conversion (`double inv`: every memory operand then ranks first, x included, t10) are heavier.
+3. Leaf classes: a global ranks above a frame leaf whatever the ages (t14, t27); a frame leaf (named local, parameter, field of a local
+   struct, a local kept on the x87 stack such as `inv`) ranks above an indirect leaf (through a pointer parameter, `this`: t23, t27).
+4. Same class: the NEWER leaf ranks first. A leaf's age is the point where the function body first NAMES it, in evaluation order
+   (operands left to right, call arguments right to left (t12 f4 / f5), the right side of an assignment before its target (t30)).
+   Not counted: declarations (t5, t11: `float b, a;` vs `float a, b;` identical), later reads / writes / use counts (t12, t13 f7, t35),
+   `&d` of the whole struct (t17 f9), anything in earlier functions (t5 f4, t22). Each field of a local struct is its own leaf
+   (t16 f2 / f3). Parameters exist from the entry (the first parameter is the newest parameter; all are older than the locals: t5, t23).
+   So `a * b` vs `b * a` only matters when neither was named before (then the right operand is the newer: `A * B` loads B, t5 / t13 /
+   t35) -- which is why swapping operands "never changes anything" in most real code.
+5. Inline boundaries: accesses inside inline functions (members through `this`, reference / pointer parameters: operator=, operator-=,
+   a copy constructor, SquaredLength(), Dot(a, b)) do not name a field. Such a field gets its leaf at its first direct naming, or, if it
+   is never named, after every directly named leaf (t24 f1, t25 c / d / e, t31, t32 f1). Among those late leaves the order is the
+   optimizer's, not the spelling's (t33: three spellings of RasteriseObject's g_origin sums identical; t25 / CityLight: SquaredLength
+   loads z, y, x and `(x*x + z*z) + y*y` loads z first).
+6. Statement chains keep their own order whatever the ages (`s = x*x; s += z*z; s += y*y`: the accumulator is held, each product is
+   evaluated in statement order).
+7. No effect: scope (t30 f4), const (t30 f3), dead statements and symbol counts in normal-size functions (t7: 0..39 dead stores, t18:
+   0..139 extra global stores, t34: 0..11 dead locals). Only in a 1500-statement toy (t19, three leaves per statement) does one ADJACENT
+   pair flip, at statements 490 and 1002 (period 512); with four leaves per statement (t21) or across fillers (t28 / t29) none. Big
+   functions may sit on such a boundary: that is what is left of the "tie" class (e.g. iteration 292's one dead store flipping
+   UpdatePredictedTarget's adds) and it is not a source-level fact.
+- Integer commutative ops follow 3 / 4 for variable leaves too (t36: `A | B` loads B), but not register temps the optimizer creates
+  (DecodeArgb32 below).
+
+**The original's keep-and-pop shape** -- x: `fld st(0); fmul [v.x]`, y / z: `fld [v.y]; fmul st,st(1)` ... `fstp st(0)` -- occurs in
+CityLight::Render (normalise, R, U), UpdatePredictedTarget's cap arm and BarycentricWeights 0x4b3470's u normalise. By 2 + 4 + 5 it is
+`v.x *= (k = expr); v.y = v.y * k; v.z = v.z * k;` (the exact sibling Car::PhysicsStep 0x45bc20's spelling, src/unk_45ad10.cpp) over a
+vector whose y / z were NOT named before k: the x operand is the assignment (heavier), y / z are newer than k. Toys t26 f / h / j give it;
+the same code with the fields named before (t25 a / b) gives our consume shape. Corpus: CarEmitterC::Emit 0x47bf80 (exact) fills u
+through CROSS_ASM and reads it only through u.Length(), so `u.x = u.x * inv` etc. load u first at all three and pop inv (predicted);
+RotateQuad 0x46a790 (exact): sn (a local) against the parameters a / c is newer, `fld st(0); fmul [a]` (predicted).
+
+**Applied: CityLight::Render 0x46f360 (src/unk_46eec0.cpp): 1759 / 1200 -> 1767 / 96 differing (size now the original's), raw insdiff
+68 -> 40 -/+ lines, --norm 50 -> 38; x87check --sym --resolve --locals 0 differing / 0 regrouped; --resolve --hidden empty.**
+- d built and tested through Vec3 operations (`d = Position(); d -= camera->world.translation();`, the near test through the file's
+  `Dot(d, camera->Forward())`, which Render already uses for the flare), so d.y / d.z are first named at the normalise.
+- Normalise `d.x *= (inv = 1.0f / LengthXZY(d)); d.y = d.y * inv; d.z = d.z * inv;` with a file-local inline LengthXZY summing x, z, y as
+  statements (the exact sibling 0x4a0420's sq statements): the original's load order AND association. sqrt(d.SquaredLength()) gives
+  90 B but x87check finds the sum regrouped ((z + y) + x vs the original's (x + z) + y: a behaviour difference), d.Length() 96 / 54,
+  a one-expression `(x*x + z*z) + y*y` helper 94 / 52 (z loaded first, rule 5).
+- R and U scaled the same way (`R.x *= (s = size)`, `U.x *= (k = size)`; ScaleVec has no user left, in `#if 0`). Steps: normalise only
+  1763 / 990, + R 1767 / 90 (U.x through ScaleVec still loads U.x first), + U 1767 / 96 but raw 50 -> 40 (U.x exact; the flare corner
+  schedule moves). Old lines in dated `#if 0` blocks naming 9d51646.
+- Left: the corner-update schedule after `+= R`, Dot(Forward(), -d)'s order (both indirect: the -d temp first), the sq sum's faddp one
+  push early, one jl target.
+
+**Predictions for the other four:**
+- AIDriver::UpdatePredictedTarget 0x49e3d0: the six arm adds want p.x / p.z NEWER than v.x / v.z (p's x / z not named before the arms;
+  p.y named, so y stays v-first), the cap arm wants the f-form above with p.z not named before k. Measured (probes, restored): vel copy
+  + LengthXZ + `p *= cap / speed` 3590 / 1561 (adds right, cap wrong: rule 5 puts the late p.x first); vel copy + LengthXZ + f-form cap
+  3592 / 1368 (cap arm exact incl. the merge `jmp`; the f-form names p.x / p.z, so the adds stay v-first; top z*z first, rule 5);
+  vel copy + `sqrt(p.z * p.z + p.x * p.x)` + f-form cap: listing identical to today's (1339) without the one-use `xx` (rule 4: p.x named
+  last loads first) -- a byte-neutral cleanup candidate, not applied (one file per iteration). No single spelling with today's helpers
+  satisfies top + cap + arms; the original likely reached p only through inline vector code before the arms and scaled it with the
+  x term as an expression inside that code. Open.
+- ParallelShadow::RasteriseObject 0x4721b0: the g_origin products are late leaves (DAT_00509600 entries reached through `float* m`), so
+  their order is the optimizer's (t33: all spellings identical). The original's orders need the creation order m2, m1, m0 < m14 < m6, m5,
+  m4, m10, m9, m8 < m13, m12, which no direct spelling of the three statements gives (direct naming loads m5 before m13). The push / lea
+  placement is x87 latency fill, not an operand order. Not reachable by operand spelling.
+- DecodeArgb32 0x4ab910: case 6's OR chain is built from register temps the optimizer folds (mask / shift hoisting), not variable
+  leaves: probe `..., a = .., r = ..` (r named last) left the order a, g, r (55 B, worse; restored). Cases 1 / 5 are reload orders
+  (no commutative operation). Outside the rule.
+- ViewManager::UpdatePose 0x456b10: both normalises multiply a CSE temp of the row value (spilled, [ebp+0x8] / [ebp-0x20]) by inv; ours
+  loads the temp first (optimizer temps are newer than any named leaf, rule 5), the original loads inv first. Prediction: in the
+  original the multiplier is the newer one -- an optimizer temp itself (an unnamed, CSE'd reciprocal) or the row value not CSE'd from
+  the length. Not measured this iteration (iterations 133 / 147 tried an unnamed reciprocal at an older frame).
+
+**Leads:** BarycentricWeights 0x4b3470 (src/unk_4b3470.cpp) has the same keep-and-pop u normalise (`fld st(0); fmul ab.x`, then ab.y /
+ab.z first): f-form with ab.y / ab.z not named before inv. Vec3::Length / SquaredLength vs the original's (x + z) + y sums (CityLight,
+the AI module's LengthXZYGrouped / LenZXY): a header round could check whether the original length is the x, z, y statement chain
+(exact users must stay). No tool added: rule 5's late-leaf order cannot be predicted from the source; x87check already shows the trees.
+- Result (one full run, no WARNING lines): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 77 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the
+  main repo's version of src/unk_46eec0.cpp is present. Changed: src/unk_46eec0.cpp, this section. No for-merge copy (no header change).
+
+## Iteration 293 (ShadowUpdater::Update, UpdateAnimal) (2026-12-22)
+
+Targets in src/unk_4b9d30.cpp and src/unk_416f30.cpp (only these files and this section edited). ~50 single-file compiles + 1 full run.
+- **ShadowUpdater::Update 0x4b9d30: 1204 -> 1182 differing (1704 B, orig 1750), raw insdiff 354 -> 352, --norm 84 -> 76; x87check
+  --sym --resolve --locals 0 regrouped.** Missing-code check: `insdiff --resolve --hidden` lists only the four q-scale constants as
+  alignment pairs (same e88 / be8 alternation), calls.py the same seven calls, so the 46 short bytes are structure: the dir length's
+  [z, y] holds (-25), the loop's g2 / g4 spills (-20), the second X87Cross's argument leas after the side normalise (-9).
+  - Kept: the angle term and the clip translation are one u offset, `float uOffset = (atan2 ..) * k; .. uOffset += cl[12];` (old
+    `ang` / `f4` lines in dated `#if 0`, previous commit 9d51646). The original keeps both in cam's dead arg slot [ebp+0xc] (z's
+    int copy, the fpatan result and the sum: one web); now ours does too, and f8 takes body's [ebp+8] as in the original (before:
+    ang -0xa4, f4 [ebp+8], f8 [ebp+0xc]). Lever (generic): two short-lived floats the original keeps in one slot may be one variable
+    built in steps; check that the meaning is one (here the u texture offset), not a reuse.
+  - Finding (frame, not kept): the operator- temporary sits at the frame bottom because it is a full-expression temporary. Named in a
+    block (`{ Vec3 toW = w - cam->position; axes.Row(2) = toW; }`, or a `const Vec3&`), it gets NO EH state (no call while it is alive;
+    ehcheck: same structure) and a ranked slot at the original's -0x60 between `this` and axes. Together with the X87Cross arguments
+    as `&axes.m[0]` .. at the calls, every matrix, w, `this` and the temporary sit at the original's offsets (axes -0x54 vs -0x4c: one
+    inline-param home is still a new top slot instead of the original's -0x50): 1720 B, 1038 differing, raw 273, but --norm 113,
+    because VC6 then copy-propagates the row from the named object (the original copies x / y out of [eax] and reloads them, z held).
+    One-use name: not kept. A plain block `{ axes.Row(2) = w - cam->position; }` and an inline `SetDiff(d, a, b) { d = a - b; }` keep
+    the bottom slot. Lead: a source shape that names the difference (ranked slot) but still reads it through the returned pointer.
+  - No gain: Cross arguments as address expressions alone (1725 B, 1109, raw 414 / --norm 82, as iteration 284); matrix renames
+    (worldToBody / worldToCam / camToBody / worldToLight, *Inv, view / lightView, toCam / toLight, camView: only toBody / toProd flip
+    invBody / invProd, 1180; invCam / invAxes never flip: equal counts, not a name tie); dir length as float dz / dy holds in two
+    groupings (raw 356).
+- **Stage::UpdateAnimal 0x417540: BEHAVIOUR FIX, 1472 -> 1473 differing (2332 B), raw 275 -> 277.** `animalDir = *(AVec*)&r[3]` read
+  three StageProp records further (+0x6c) since iteration 272 retyped r from a float index to StageProp*; the original reads the
+  segment end at r+0xc (`mov edx,[edi+0xc]`). Now `animalDir = r->b; animalDir -= r->a;` (the existing AnimVec / AVec ScenePoint
+  overloads, no casts). Found by comparing the multisets of memory displacements of both listings (a cheap bug detector for retyped
+  pointers: `[R+0x6c]` had no original counterpart). Checked: every jcc / call / ret in the same order and sense, EH structure equal;
+  the first hunk (jne target +8) is the idx block's edi = 1 CSE and early up[] stores, made up in the tail. No gain: up[] declared
+  after `animalActive = 1` or before the cross (raw 299), `animalActive = 1` after the cross (2334 B), animalSide copied as three
+  member stores (2340 B), `animalDir.y = 0` after the phase zero (raw 275 but VC6 keeps it after the y subtract: y = 0, a behaviour
+  change; the original's zero store lands between the y load and store, i.e. its VC6 saw no alias there).
+- Merge review (iteration 293, 2026-12-22): both accepted. VC6 x87 OPERAND-ORDER RULE (w1 section above) is the main result:
+  VC6 ranks the two operands and loads the first-ranked one (keep-and-pop = a memory operand ranked above the held value):
+  expression > global > frame leaf > pointer / this leaf; within a class the leaf first NAMED later in the body ranks first;
+  fields reached only inside inline helpers rank after every directly named one; symbol counts matter only in huge bodies. The
+  keep-and-pop normalise shape is the exact sibling Car::PhysicsStep 0x45bc20's `v.x *= (k = e); v.y = v.y * k; v.z = v.z * k;`.
+  Applied: CityLight::Render 1759 / 1200 -> 1767 / 96 (size now the original's; x87check 0 differing; --resolve --hidden empty):
+  d through Vec3 operations, PhysicsStep-form scales, LengthXZY as accumulated statements in the x, z, y order of the exact sibling
+  0x4a0420 (verified, src/unk_49fee0.cpp; SquaredLength would regroup the sum -- a computation change, rejected); ScaleVec retired.
+  UpdateAnimal BEHAVIOUR FIX (verified: StageProp a at 0, b at 0xc; the original reads r+0xc): `animalDir = *(AVec*)&r[3]` read
+  three records on (+0x6c) since iteration 272's retype; now `animalDir = r->b; animalDir -= r->a;`. ShadowUpdater::Update
+  1204 -> 1182: `uOffset` builds the one u texture offset in two steps (angle term, then += cl[12]; same value -- one float add,
+  commutative) -- accepted as one meaning, unlike iteration 151's angle-into-z reuse. Lead (not kept): binding the operator-
+  temporary to a block-scoped name puts every slot at the original's offset (1038) but is a one-use name. Leads from the rule:
+  BarycentricWeights 0x4b3470 keep-and-pop normalise; UpdatePose's multiplier as the newer leaf.

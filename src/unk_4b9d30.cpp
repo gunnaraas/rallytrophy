@@ -83,6 +83,24 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // float* conversion, so the m[k] users compile unchanged): 1824 B / 1496 differing, and no `fstp st(2)` hold; the same wrapper over a
 // plain float v[16] is 1704 / 1220 (the wrapper itself is near-neutral, the Vec3 rows cost). The rows also turn every matrix copy
 // member-wise (Vec3's user operator=): SceneNode::CopyFrom 0x4b2a10 257 -> 407 B (the original copies local / world with rep movsd).
+// 2026-12-22 (iteration 293, ~40 compiles): 1204 -> 1182 differing (1704 B), raw insdiff 354 -> 352, --norm 84 -> 76, x87check 0 regrouped.
+// Missing-code check first: insdiff --resolve --hidden shows only alignment pairs of the q scale constants, calls.py the same 7 calls,
+// so the 46 short bytes are structure, not a lost call / store: dir length holds (-25), loop g2 / g4 spills (-20), the second
+// X87Cross's argument leas (-9). Kept: the angle and the clip translation are ONE u offset (`float uOffset = angle-term; ..
+// uOffset += cl[12];`): the original keeps both in cam's dead arg slot [ebp+0xc] (one web), so the u offset now sits there and f8 in
+// body's slot [ebp+8] as in the original (before: ang -0xa4, f4 [ebp+8], f8 [ebp+0xc]); `u0` instead of `uOffset` is identical. The
+// X87XformT matrix-pointer home moved to a new slot (-0xa4; the original's -0x58 is in the pool next to the operator- temporary).
+// (Iteration 151's "f4 reuse alone" was measured on another base; here it is the gain.) Findings, not kept: (1) the operator-
+// temporary is at the frame bottom because it is a full-expression temporary; bound to a name in a block (`{ Vec3 toW = w -
+// cam->position; axes.Row(2) = toW; }`, or `const Vec3&`) it gets NO EH state (no call while alive: ehcheck same structure) and a
+// ranked slot at the original's -0x60 between `this` and axes; with the X87Cross arguments written as `&axes.m[0]` .. at the calls,
+// invBody / invProd / invAxes / invCam / q / prod / clip / w / this / the temporary all sit at the original's offsets (only axes -0x54
+// vs -0x4c: the inline-param home is still a top slot): 1038 differing, raw 273 but --norm 113, because VC6 then copy-propagates the
+// row from the named object (the original copies x / y out of [eax] and reloads them); a one-use name, so not kept. Without the
+// block name `{ axes.Row(2) = w - cam->position; }` and an inline SetDiff(d, a, b) { d = a - b; } keep the bottom slot. (2) The Cross
+// arguments as address expressions alone: 1725 B, 1109 differing but raw 414 / --norm 82 (iteration 284 saw the same). (3) Renames
+// for the matrix slot ties (worldToBody / worldToCam / camToBody / worldToLight, *Inv, view / lightView, toCam / toLight, camView):
+// only toBody / toProd flip invBody / invProd (1180), invCam / invAxes never flip (equal counts 5 / 5 and not a name tie).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -116,7 +134,11 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float len = (float)sqrt(x * x + z * z);
     x /= len;
     z /= len;
+#if 0 // 2026-12-22 (iteration 293): the u offset is one variable, its angle part first and the clip translation added before
+      // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
+#endif
+    float uOffset = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 
     X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
@@ -190,7 +212,10 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     q.m[5] = q.m[5] * DAT_004e1be8;
     q.m[8] = q.m[8] * DAT_004e1e88;
     q.m[9] = q.m[9] * DAT_004e1be8;
+#if 0 // 2026-12-22 (iteration 293): uOffset (see above). Old line:
     float f4 = cl[12] + ang;
+#endif
+    uOffset += cl[12];
     float f8 = DAT_004e138c - cl[13];
     for (; i < (unsigned)meshes.size(); i++, it++) {
         ShadowMesh* m = *it;
@@ -201,7 +226,10 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
             float g2 = (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0];
             float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
             float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
+#if 0 // 2026-12-22 (iteration 293): uOffset. Old line:
             v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;
+#endif
+            v->u = g1 + g3 + uOffset; v->v = f8 - g2 - g4;
             v++;
         }
     }
