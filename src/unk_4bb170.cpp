@@ -278,6 +278,13 @@ int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt); 
 float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
 #endif
 
+// 2026-12-22 (iteration 298): the sweep's dot products in z, y, x order ((z + y) + x, the sums the chains computed; x87check 0
+// regrouped), the spelling of the exact siblings ParallelShadow::RasteriseObject 0x4721b0's DotZYX (src/unk_46fdf0.cpp) and
+// ColModel's PlaneD 0x41a890 (src/unk_419f00.cpp); one overload per argument kind (Vec3 rows / bounds centre, float[3] normals and
+// SegmentInfo vectors).
+static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
+static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
 // NONMATCHING: RALLYTROPHY 0x4bb3a0
 // Logic complete; original keeps the node in ebx and 0 in edi, and orders the translation dot-products differently (1662 vs 1635 bytes).
 // Tried 2026-10-30 night: AddTo inline vec add, copy-init Vec3, switch(DAT_00581e28), d/e/facing in dead param slot, GV3 memory diff vectors, TraceMeshPart nTris at 0x0e, guard first, reversed dot order; still differs: original keeps 0 in edi (i=0 CSE'd with push 0/cmp), c/rad reloaded from [ebx+0xc4] without address CSE, translation dot loads w[14] first, stack slot order.
@@ -349,6 +356,19 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // (1124), i before best (1128): the zero / i web keeps losing edi to list. `MeshChunk* chunk = set->chunks[i]` once per iteration:
 // 1630 / 764 (raw 176). Not changed: the record field spellings ((&center.x)[k], a local TT view: identical), list as the
 // records vector pointer (identical).
+// 2026-12-22 (iteration 298, ~25 compiles, operand-order rule of NOTES iterations 293 / 295 / 296): kept, 756 -> 723 differing (1630 B,
+// orig 1635), raw insdiff -/+ lines 180 -> 134; x87check --sym --resolve --locals 0 differing / 0 regrouped, --resolve --hidden empty.
+// Every dot product goes through the file-local DotZYX (same sums): (1) the inverse's translation as -DotZYX(w.Row(i),
+// w.translation()) with `const SceneTransform& w = n->world` (the reference keeps the esi base; through n->world directly VC6
+// addresses [ebx+0x90..] and the rows load first, 1666 B): all nine products load the translation first as the original, also
+// m[14]'s x term (w[8] first) once (2) is in -- the translation entries are reached only inline (rule: late leaves rank first);
+// argument order (Row(3), Row(i)) the same bytes, (Row(i), Row(3)) 760, a `const Vec3& t` 764-766. (2) the bounding-sphere dot
+// as DotZYX(n->boundsA.c, s + 9): c.z / c.y loaded first (752 -> 723; the old `(&c.x)[k]` result without the macro). (3) the
+// loop's normal dot DotZYX(rec->normal, s + 9) (s[9] first at x, as the original) and t / t2 / den as DotZYX(s + 3 / s + 6 / s,
+// rec->normal) (t's x term normal first): raw 142 -> 134, bytes equal. Tried, no gain: the sd dot through DotZYX (raw +6),
+// the normal-first argument order for t / t2 / den (+8), the den test as `continue` (1629 / 738), set->chunks[i] (1642 / 1138:
+// the zero still loses edi). Left: the loop head (+6 B parts reloads vs the pooled zero), the den-fail pop, the copy-register
+// rotations at the q / hit copies and the final return.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;
@@ -360,11 +380,14 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             if ((n->flags & 8) == 0)
                 return DAT_004e1348;
             SceneTransform m;
-            float* w = n->world.m;
-            m.SetInverseOf(n->world);
-            m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);
-            m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);
-            m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);
+            // 2026-12-22 (iteration 298): DotZYX rows. Previous lines (commit 10ee0b4): `float* w = n->world.m;`, `m.SetInverseOf(n->world);`,
+            // `m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);`, `m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);`,
+            // `m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);`.
+            const SceneTransform& w = n->world;
+            m.SetInverseOf(w);
+            m.m[12] = -DotZYX(w.Row(0), w.translation());
+            m.m[13] = -DotZYX(w.Row(1), w.translation());
+            m.m[14] = -DotZYX(w.Row(2), w.translation());
             Xform(loc.a, DAT_00581de8.a, m.m);
             Xform(loc.b, DAT_00581de8.b, m.m);
             loc.Update();
@@ -372,7 +395,9 @@ float __cdecl TraceNodeSweep(ModelObject* n)
         }
         float* s = (float*)seg;
         float d;
-        float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d = n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12]; // chained: VC6 re-associates the one-expression sum
+        // 2026-12-22 (iteration 298): DotZYX. Previous line (commit 10ee0b4): `float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d =
+        // n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12];` (same trailing comment).
+        d = DotZYX(n->boundsA.c, s + 9); d = d - s[12]; // chained: VC6 re-associates the one-expression sum
         if (-n->boundsA.d <= d && d <= s[13] + n->boundsA.d) {
             Vec3 q = *(Vec3*)(s + 3);
             AddTo(q, d * *(Vec3*)(s + 9));
@@ -389,7 +414,12 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                     unsigned twoSided = model->flags & 1;
                     unsigned short* tri = parts[i]->indices;
                     for (; cnt != 0; cnt--, rec++, tri += 3) {
-                        if (twoSided != 0 || (d = rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)) {
+                        // 2026-12-22 (iteration 298): DotZYX here and for t / t2 / den below. Previous lines (commit 10ee0b4): `(d =
+                        // rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)`, `(t = (s[5] *
+                        // rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,`, `t2 = s[8] * rec->normal[2], t2 = s[7] *
+                        // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
+                        // rec->normal[0];`.
+                        if (twoSided != 0 || (d = DotZYX(rec->normal, s + 9), *(int*)&d <= 0)) {
                             float r = rec->circle.radius;
                             float* sd = s + 9; d = sd[2] * rec->circle.center.z; d = sd[1] * rec->circle.center.y + d; d = sd[0] * rec->circle.center.x + d; d = d - s[12];
                             if (-r <= d && d <= r + s[13]) {
@@ -401,11 +431,11 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 float den;
                                 float t2;
                                 if (ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
-                                    && (t = (s[5] * rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,
-                                        t2 = s[8] * rec->normal[2], t2 = s[7] * rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,
+                                    && (t = DotZYX(s + 3, rec->normal) - rec->offset,
+                                        t2 = DotZYX(s + 6, rec->normal),
                                         (t2 - rec->offset) * t <= DAT_004e134c)
                                     ) {
-                                    den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] * rec->normal[0];
+                                    den = DotZYX(s, rec->normal);
                                     if (DAT_004e2a98 <= (float)fabs(den)) {
                                         t = -(t / den);
                                         if (t >= DAT_004e134c && t <= DAT_004e1348) {

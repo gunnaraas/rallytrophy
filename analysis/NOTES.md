@@ -10653,3 +10653,91 @@ fld / fstp float copy, a copy form, not an operand order). Each was tested again
   recorded: StageGrid::Build's loop-3 / loop-4 base forms follow the count of redundant parenthesis pairs mod 4 (with the iteration-228
   `q` counter plus 3 pairs: 8 bytes -- steering in a non-exact function, not kept); ReplayFiles::Load's scratch registers look like a
   round-robin eax / ecx / edx hand-out one step behind the original. MeshSet::Load's latch reload order is not a window boundary.
+
+## Iteration 298 (CollectNearbyGeometry, TriCollector::Cast) (2026-12-22)
+
+Targets Car::CollectNearbyGeometry 0x4581f0 (src/unk_4581f0.cpp) and TriCollector::Cast 0x418b90 (src/unk_418760.cpp); only these two sources
+and this section changed, include/ untouched, no for-merge copy. ~115 single-file compiles + 1 full run. Rule = NOTES iterations 293 / 295.
+- **Car::CollectNearbyGeometry: 83 -> 67 differing (923 B both), raw insdiff 28 -> 14 -/+ lines; x87check --sym --resolve --locals 0 differing
+  / 0 regrouped, `--resolve --hidden` empty, ehcheck --nonmatching same structure.** The brief's "first hunk" (`fld st(0)` vs `add edx,0x14`)
+  is a schedule hunk (equal x87 streams); the operand-order hunk was the box extend.
+  - The rule explains the extend block exactly. The ax step's two arms compute the same sum (mx starts as a copy of mn), VC6 hoists it, and
+    the original loads mn first there, while the ay / az arms load the edge first (hoisted `fld e` before the sign test). So the ages must
+    be ax < mn, mx < ay, az. Our Extend's `t = a; t = t + corner` made the inline local t the first operand in every sum (inline locals
+    outrank fields). With plain `corner = a + corner` arms (a is copy-propagated to the edge field), ax -- named by its scaling before mn --
+    loads mn first, but ay / az are also named by their scalings, so they load mn first too (iteration 273's 929 / 383). Scaling ay / az
+    through `Vec3::operator[]` (`ay[0] *= hi.y - lo.y; ...`) keeps their fields unnamed in the body: they are inline-only (late) leaves,
+    which rank above the named mn / mx, and the scaling itself still loads the CSE'd scale first. All nine extend sums are now the original's.
+    Probe confirming the ages (discarded `(void)mn.x ...` between the ax and ay scalings, with a macro extend): ay's mn arm flips, its mx arm
+    does not (mx named later) -- as the rule predicts.
+  - Inline budget: with the smaller Extend VC6 inlines std::copy inside `hits.erase` (920 B, the copy loop inline); `h += mn;` and
+    `sphere.center = h;` (Vec3's own inline operators, same stores) restore the original's partial inlining (copy and _Destroy called).
+    A macro extend (no inline call) behaves like the small Extend (920-926 B). So adding or removing inline code anywhere before the
+    erase can flip it: an inline-code budget, not a call count (operator[] adds six inline calls and still leaves the copy inline).
+  - `Vec3 mn, mx;` and `mx = mn;` after the transform (iteration 150's spelling): the ax sum's fld moves above the mx stores (86 -> 67).
+  - Left: (a) the ay-scaling schedule (trans / point / result address work one slot off; 8 declaration placements 67-103; redundant
+    parentheses on the ax scaling move it (+1 pair 93, +3 pairs 84) but never to the original's interleave); (b) the limit store: written
+    before the erase it is above the _Destroy call, after the erase (3 positions) it sinks to the block end with the _Last store (90-95).
+  - Not kept: Scale() for ay / az (y / z fields then rank above the scale: 931 / 920), Scale() for ax (87), macro extend (920-926), SetBox
+    inline (same as the operators).
+- **TriCollector::Cast: 922 unchanged (2058 vs 2054 B), nothing kept (~20 compiles).** sizegap: the 4 bytes are the tail register choice
+  (outer region: ours edge edi from `or edi,-1` and outPt ebp, +1 byte per `[ebp+0]` use; original outPt edi, edge ebp loaded late, edge's
+  init an immediate store); no missing instruction, `--resolve --hidden` empty, x87check 0. Not a count tie: dropping one of edge's stores
+  (probe) or moving its declaration keeps edge in edi.
+  - Tail x87 (rule): the original's three products load vx / vy / vz before inv (inv stored, `fmul [inv]`), ours inv first: scalars named
+    before inv rank below it. A file-local POD `v` filled by an inline VSub and summed by an inline z, y, x LenSq, named only in the products,
+    gives exactly the original's x87 order (the rule holds: named after inv, so newer) and VC6 still keeps v.x on the FPU, but v.y / v.z get
+    new frame slots that shift the frame (raw 96 -> 225; renaming v does not move them). Products through an inline ScaleTo(out, x, y, z, k)
+    identical; a NormTo helper with the differences as arguments 2043 B; the differences written out per use 2062 B. Open.
+- Lever (generic, from 0x4581f0): to give some fields of a local vector a late age while others stay named, reach them only through
+  `operator[]` (or other inline members); a whole-vector inline helper like Scale() also changes the helper's own operand order.
+- Result (one full run, no WARNING lines): MATCH 2029 / NONMATCHING 56 / DIFF 0 / COMPILE FAILED 0 (reactors FUN_004a2440, LoadConfig
+  0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0, ModelObject::CheckTriangles 0x4a7920 exact);
+  reloccheck 63 findings, 0 definite; relocset 6 of 56; ehcheck 2 definite (506 / 504); phantoms 462 definite (no write); analysis/*.txt
+  unchanged. Every `//` line of the main repo's versions of both files is present. Changed: src/unk_4581f0.cpp, src/unk_418760.cpp
+  (attempt line only), this section.
+
+## Iteration 298 (UpdateLookAheadTarget, TraceNodeSweep) (2026-12-22)
+
+Targets AIDriver::UpdateLookAheadTarget 0x49d970 (src/unk_49b8e0.cpp) and TraceNodeSweep 0x4bb3a0 (src/unk_4bb170.cpp); only these two
+sources and this section changed, include/ untouched, no for-merge copy. ~95 single-file compiles + 1 full run. Rule = NOTES iterations
+293 / 295 (operand order), 296 (scheduling window), 297 (parenthesis tie).
+- **TraceNodeSweep: 756 -> 723 differing (1630 B, orig 1635), raw insdiff 180 -> 134; x87check --sym --resolve --locals 0 differing /
+  0 regrouped; `--resolve --hidden` empty.** Every dot product through a file-local DotZYX (the z, y, x spelling of the exact siblings
+  RasteriseObject 0x4721b0 / PlaneD 0x41a890; same (z + y) + x sums): the inverse's translation as -DotZYX(w.Row(i), w.translation())
+  over `const SceneTransform& w = n->world` (all nine products translation-first as the original; through n->world directly VC6 drops
+  the esi base, 1666 B), the sphere dot DotZYX(n->boundsA.c, s + 9) (c first at z / y, 752 -> 723: the old `(&c.x)[k]` gain without
+  the macro), the loop's normal dot and t / t2 / den (x terms now the original's). PREDICTED by the late-leaf clause (fields reached
+  only inline rank first, including against pointer leaves); the m[14] x term (w[8] first) only came right together with the sphere
+  dot, i.e. a late-leaf tie. Size gap unchanged: sizegap's +7 / -3 hunks are the den-fail pop and the loop head's chunk reloads;
+  `continue` for the den test 1629 / 738, set->chunks[i] still loses the pooled zero in edi (1642 / 1138).
+- **UpdateLookAheadTarget: 84 unchanged, nothing kept.** Rule check per hunk:
+  - Else arm `pathWidth * lateral.x` (original pathWidth first): the rule puts the frame leaf lateral.x above the this-leaf, so the
+    original must reach pathWidth there through an inline function. Measured: a file-local `WidthOf(this)` in that one product gives
+    the original's order (84 -> 77, raw 52 -> 48); through it at all three reads 2644 / 374 (m register-held); lateral[0] everywhere
+    (inline-only lateral.x) loads lateral.x first even against the if arm's m (2644 / 408). NEW: an inline-only read of a this member
+    outranks a directly named frame leaf (the class order holds only between directly named leaves). Not kept (a one-arm helper is
+    steering). Header lead for the include/ owner: an inline AIDriver accessor for pathWidth; UpdatePredictedTarget 0x49e3d0's else arm
+    has the same pathWidth-first adds (probe there 3590 / 1496, so its other reads must stay direct).
+  - If arm `pathWidth * unk11c`: the parenthesis tie of iteration 297 (redundant float pairs anywhere: + 0 / 1 right, + 2 / 3 flip;
+    at f1 1..7 pairs = 77 81 81 77 77 81 81).
+  - u2 arm (the length copy popped after `* f2`, the original before): 7 spellings and paren pairs at five earlier statements: never
+    moves. Not a rule case and no window shift found.
+  - unkc8 / unkd4 address and copy registers: one eax / ecx / edx round-robin chain (the copy registers after each operator- call
+    continue from the last register handed out before it: original ..eax -> ecx, edx, eax; ours ..ecx -> edx, ecx, edx); the chain
+    starts at `player->car` (original reuses eax, ours takes ecx and hoists the temporary's lea). Paren pairs in the tail block
+    (1..8) move only the last block's schedule (the epilogue fld lands at the original's place with 1 or 7 pairs). Open.
+- Result (one full run): see the run line below.
+- Run line (one full run, no WARNING lines): MATCH 2029 / NONMATCHING 56 / DIFF 0 / COMPILE FAILED 0; reloccheck 63 findings, 0 definite;
+  relocset 6 of 56; ehcheck 2 definite (506 / 504; eh-findings.txt restored), TraceNodeSweep EH same structure; phantoms 462 definite (no
+  write); analysis/*.txt unchanged. Every `//` line of the main repo's versions of both files is present. Changed: src/unk_4bb170.cpp,
+  src/unk_49b8e0.cpp (attempt lines only), this section.
+- Merge review (iteration 298, 2026-12-22): both accepted. CollectNearbyGeometry 83 -> 67 (923 B both): Extend's arms as
+  `corner = a + corner` (same two floats, no inline temp), ay / az scaled through Vec3::operator[] (inline-only leaves outrank the
+  named mn / mx, as the rule predicts), `Vec3 mn, mx;` + `mx = mn;`, and `h += mn; sphere.center = h;` (reviewed: the old body
+  already turned h into the centre per component; same stores). TraceNodeSweep 756 -> 723: every dot through file-local DotZYX
+  overloads (Vec3 / float* operands, no casts; reviewed: each rewritten sum keeps the old (z + y) + x grouping, x87check 0
+  regrouped), the inverse's translation through `const SceneTransform& w`. TriCollector::Cast: the 4 B are the tail register choice
+  (edge in edi), not a count tie. UpdateLookAheadTarget: a `this` member read only through an inline function outranks a named frame
+  leaf (84 -> 77 with a one-arm WidthOf helper -- not kept, steering in a non-exact function); header LEAD for the next include/
+  owner: an inline AIDriver::PathWidth() accessor used at every pathWidth read (UpdatePredictedTarget has the same hunk).

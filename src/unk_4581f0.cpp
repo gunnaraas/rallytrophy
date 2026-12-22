@@ -137,8 +137,11 @@ struct M2_Car {
     __asm fstp dword ptr [eax+4]
 
 // Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
-inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
-{
+// 2026-12-22 (iteration 298): each arm is the plain sum `a + corner` (same value: the old `t = a; t = t + corner` adds the same two
+// floats). The old t copy ranked the edge first in every sum (an inline local outranks the fields), also in the ax step whose
+// two arms VC6 merges into one hoisted sum (mx starts as a copy of mn); the original loads mn first there (NOTES iteration 298).
+// Old body (commit 10ee0b4):
+#if 0
     unsigned int sign = 0x80000000;
     unsigned int sx = *(unsigned int*)&e.x;
     float a = e.x;
@@ -149,6 +152,19 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
     unsigned int sz = *(unsigned int*)&e.z;
     float c = e.z;
     if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
+#endif
+inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
+{
+    unsigned int sign = 0x80000000;
+    unsigned int sx = *(unsigned int*)&e.x;
+    float a = e.x;
+    if (sign & sx) mn.x = a + mn.x; else mx.x = a + mx.x;
+    unsigned int sy = *(unsigned int*)&e.y;
+    float b = e.y;
+    if (sign & sy) mn.y = b + mn.y; else mx.y = b + mx.y;
+    unsigned int sz = *(unsigned int*)&e.z;
+    float c = e.z;
+    if (sign & sz) mn.z = c + mn.z; else mx.z = c + mx.z;
 }
 
 inline void Scale(Vec3& v, float s)
@@ -200,6 +216,18 @@ inline void Scale(Vec3& v, float s)
 // 2026-12-20 (iteration 282, 2 compiles): the box axes as matrix rows. `Vec3 ax(body->local.Row(0))` with the float* matrix kept for the
 // x87 block: 175 differing (raw insdiff 28 -> 118 lines). Kept: `matrix` typed as the SceneTransform (the asm loads the same pointer) and
 // `matrix->Row(0..2)`: raw insdiff identical (923 / 83).
+// 2026-12-22 (iteration 298, ~70 compiles): 83 -> 67 differing (923 B), raw insdiff 28 -> 14; x87check 0 regrouped, --resolve --hidden empty,
+// ehcheck same structure. The x87 operand-order rule (NOTES 293 / 295) explains the extend block: the ax step's two arms merge into one hoisted
+// sum (mx starts as mn), which the original loads mn first, while ay / az load the edge first. Kept: (1) Extend's arms as `corner = a + corner`
+// (no t copy: an inline local outranks every field, so the old spelling loaded the edge first in the ax sum too); (2) ay / az scaled through
+// Vec3::operator[] so their fields are never named in the body (inline-only fields rank above the named mn / mx: ay / az edge-first, while ax,
+// named by its scaling before mn, loads mn first); (3) `Vec3 mn, mx;` with `mx = mn;` after the transform (the fld of the ax sum moves above
+// the mx stores, as iteration 150 found); (4) `h += mn; sphere.center = h;`: same stores, but without them VC6 inlines std::copy inside the
+// erase (920 B), consistent with an inline budget counted in inlined code (the plain-sum Extend is smaller). Measured: macro EXTEND (no inline) 920-926,
+// Scale() for ay / az (y / z fields then rank above the scale: 931 / 920), ExtendFirst not needed. Left: (a) the ay-scaling schedule (add edx,0x14
+// / lea / stores one slot off; declaration grid of 8 positions 67-103; redundant parentheses on the ax scaling move it (+1: 93, +3: 84) but not
+// to the original: the scheduling-window lever, not reached), (b) the limit store: before the erase it sits above the _Destroy call, after
+// the erase (any of 3 positions) it sinks to the end with the _Last store (90-95). Old lines in dated `#if 0` blocks (commit 10ee0b4).
 void Car::CollectNearbyGeometry()
 {
     CarBody* body = this->body;
@@ -227,6 +255,8 @@ void Car::CollectNearbyGeometry()
     ax.x *= hi.x - lo.x;
     ax.y *= hi.x - lo.x;
     ax.z *= hi.x - lo.x;
+#if 0 // 2026-12-22 (iteration 298): ay / az scaled through Vec3::operator[], mn and mx declared together, mx assigned after the
+      // transform (NOTES iteration 298). Old lines (commit 10ee0b4):
     ay.x *= hi.y - lo.y;
     Vec3 mn;
     const float* trans = &body->position.x;
@@ -241,6 +271,21 @@ void Car::CollectNearbyGeometry()
         M2_TRANSFORM_ADD();
     }
     Vec3 mx(mn);
+#endif
+    ay[0] *= hi.y - lo.y;
+    Vec3 mn, mx;
+    const float* trans = &body->position.x;
+    ay[1] *= hi.y - lo.y;
+    const float* point = (const float*)&lo;
+    float* result = (float*)&mn;
+    ay[2] *= hi.y - lo.y;
+    az[0] *= hi.z - lo.z;
+    az[1] *= hi.z - lo.z;
+    az[2] *= hi.z - lo.z;
+    {
+        M2_TRANSFORM_ADD();
+    }
+    mx = mn;
     Extend(ax, mn, mx);
     Extend(ay, mn, mx);
     Extend(az, mn, mx);
@@ -252,6 +297,7 @@ void Car::CollectNearbyGeometry()
     h.y *= 0.5f;
     h.z *= 0.5f;
     double r = sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
+#if 0 // 2026-12-22 (iteration 298): the centre through Vec3::operator+= / operator= (same stores). Old lines (commit 10ee0b4):
     h.x += mn.x;
     h.y += mn.y;
     h.z += mn.z;
@@ -259,6 +305,10 @@ void Car::CollectNearbyGeometry()
     sphere.center.x = h.x;
     sphere.center.y = h.y;
     sphere.center.z = h.z;
+#endif
+    h += mn;
+    SceneSphere sphere;
+    sphere.center = h;
     sphere.radius = (float)r;
 #if 0 // 2026-12-19 (iteration 273): the query and the stage are the Car's own members (Car::vec1464, stageRef.stage; same bytes). Old lines:
     TriCollector* q = &v->query;

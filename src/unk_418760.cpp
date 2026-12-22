@@ -194,6 +194,14 @@ struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~S
 // kept). Left: the sm sum schedule (sm.z store before the e.x add), `n.x * org[0]` operand order, and the tail: edge in edi from
 // `or edi,-1` (original: immediate store, edge loaded late into ebp, outPt in edi, the zero in eax from the outPt test on, esi the
 // copy scratch), bestTri's reload in the loop latch instead of the exit block, vz / inv slots swapped.
+// 2026-12-22 (iteration 298, ~20 compiles, nothing kept, 2058 / 922): sizegap: the +4 bytes are all the tail register choice (edge in edi
+// from `or edi,-1`, outPt in ebp: +1 byte per [ebp+0] use, `test ebp,ebp`), no instruction is missing; `--resolve --hidden` empty, x87check
+// 0 differing. Not a count tie: dropping one edge store (probe) or declaring edge after hitPtV / before bestT keeps edge in edi. Tail x87
+// order (rule, NOTES 293 / 295): the original loads vx / vy / vz before inv in the three products, so its v ranks above inv; scalars named
+// before inv cannot (ours: inv first). A file-local `struct { float x, y, z; } v` filled and summed through inline helpers and named only in
+// the products gives exactly the original's x87 order (inline-only fields, then named after inv) but spills v.y / v.z to new slots
+// (raw 96 -> 225, renaming v does not move them); the products through an inline ScaleTo(out, x, y, z, k) (identical), a NormTo helper with
+// the differences as arguments (2043 B), the differences written out per use (2062 B): worse. Open: the outer-region rank of outPt vs edge.
 float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];

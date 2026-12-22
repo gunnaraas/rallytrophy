@@ -1044,6 +1044,20 @@ __forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z
 // unkd4 (the original stores the first copy x, z, y and rotates eax / ecx / edx the other way): `unkc8 = ...` and both through Vec3's
 // operator=: identical (not kept: operator= is a header lead to retire). Epilogue fld: pts / w and the body in an inner block ending
 // before `return 0.0f` (probe): identical. Left as before: the four hunks.
+// 2026-12-22 (iteration 298, ~45 compiles, operand-order rule of NOTES iterations 293 / 295): 2648 / 84 unchanged, nothing kept.
+// Else arm (`pathWidth * lateral.x` loads lateral.x; the original pathWidth): the rule ranks the frame leaf lateral.x above the
+// this-leaf pathWidth, so the original read pathWidth THERE through an inline function: probe `WidthOf(this) * lateral.x` with a
+// file-local `inline float WidthOf(const AIDriver* d) { return d->pathWidth; }` gives the original's `fld [esi+0x80]; fmul
+// lateral.x` (84 -> 77, raw 52 -> 48), the m reload unchanged. Not kept: a one-use helper for one arm is steering (no exact
+// result); all three reads through it 2644 / 374 (m becomes register-held); lateral[0] everywhere (inline-only lateral.x ranks
+// higher still: 2644 / 408); `(m = pathWidth) * lateral.x` (f-form, m held: 2632 / 325). Header lead: an inline accessor of
+// pathWidth on AIDriver (UpdatePredictedTarget's else arm has the same pathWidth-first adds). If arm `pathWidth * unk11c`: a tie
+// on redundant float parentheses (NOTES 297): + 0 / 1 pairs (look line, f1 line, lateral.x scale) right, + 2 / 3 flip (period 4
+// at f1: 1..7 pairs = 77 81 81 77 77 81 81). u2 arm pop: 7 spellings (two statements, `*=`, f2 first, float temp, len first,
+// predeclared u2, double L) identical or worse, and paren pairs at look / t / f1 / ls0 / LenZXY (window lever) never move it.
+// unkc8 / unkd4 registers: one eax / ecx / edx round-robin chain (the call's copy registers follow the last register handed
+// out before it); pairs in the tail block (unk48.z line 1..8, inv2, u34, lateral.z) move only the last block's schedule (the
+// epilogue fld lands at the original's place with 1 or 7 pairs), never the chain. Left: the four hunks.
 float AIDriver::UpdateLookAheadTarget()
 {
     // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):
