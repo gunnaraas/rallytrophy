@@ -36,7 +36,7 @@ Instruction-multiset view: 18 functions are pure register/scheduling permutation
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5017 | 5003 | 3097 | 101 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x44ed90 | src/unk_44ea60.cpp | SlotMenu::Frame | registers | 3386 | 3386 | 1 | 0 | `mov    BYTE PTR [edi+ecx*1],0x0` | `mov    BYTE PTR [ecx+edi*1],0x0` |  |
-| 0x456b10 | src/unk_4563e0.cpp | ViewManager::UpdatePose | size | 3491 | 3489 | 863 | 22 | `mov    DWORD PTR [ebp-0x1c],ebx` | `mov    DWORD PTR [ebp-0x10],ebx` |  |
+| 0x456b10 | src/unk_4563e0.cpp | ViewManager::UpdatePose | size | 3491 | 3489 | 779 | 22 | `mov    eax,DWORD PTR [edx+0x14]` | `mov    eax,DWORD PTR [edx+0x12c]` |  |
 | 0x4581f0 | src/unk_4581f0.cpp | Car::CollectNearbyGeometry | other | 923 | 923 | 83 | 0 | `fld    st(0)` | `add    edx,0x14` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 344 | 14 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x30],esi` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | other | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
