@@ -1548,7 +1548,8 @@ void RaceMode::DrawNameTags(Camera* camera)
         Player* tagged[6];
         WrappedGlyphFont* text = DAT_0056b0c8->text;
         int count = 0;
-        Vec3Slot positions[6];
+        // 2026-12-22 (iteration 288): the tag positions are Vec3 (DrawNameTag takes Vec3*). Previous line (commit 616d4ef): `Vec3Slot positions[6];`.
+        Vec3 positions[6];
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
             int state = player->roundState;
@@ -1559,7 +1560,7 @@ void RaceMode::DrawNameTags(Camera* camera)
                 local.y = body->boundsA.b.y;
                 RmXform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
-                Vec3Slot& p = positions[count];
+                Vec3& p = positions[count]; // 2026-12-22 (iteration 288): was `Vec3Slot& p = positions[count];` (commit 616d4ef)
                 p.x = world.x;
                 p.y = world.y;
                 p.z = world.z;

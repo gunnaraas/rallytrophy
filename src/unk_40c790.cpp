@@ -1143,7 +1143,8 @@ void StageGrid::FillCells()
                     if (y1 > g->rows) y1 = g->rows;
                     float lim = diag * 0.5f + r;
                     lim = lim * lim;
-                    Vec3Slot p;
+                    // 2026-12-22 (iteration 288): p is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot p;`.
+                    Vec3 p;
                     X87XformT(&p.x, &obj->boundsA.c.x, obj->local.m, &obj->position.x);
                     int y, x;
                     for (y = y0; y < y1; y++) {

@@ -155,6 +155,15 @@ MeshSet::~MeshSet()
 // `const int idx`, `++i`, `for (int m = ...)`, d before s (20), j for the count loop only or the e loop only (4), j for both loops
 // (i only in the subs loop: 7, the idx / s slots swap and the reloads become s, idx, i). In 39 of 44 exact-corpus latches the
 // incremented variable is reloaded first; here it is second in every form found.
+// 2026-12-22 (iteration 288, ~10 compiles, nothing kept: 12): a ModelFile accessor is NOT the source of the named deref (decided on
+// evidence). Every other ModelFile::parts reader (Car::LoadDriver 0x455070 x2, the Car ctor 0x45e480 x2, this function's parts[k])
+// writes a named `part` local held across calls (original: `mov edi,[ecx+ebp*4]`, begin kept from size()), so none shows or excludes
+// the in-place shape alone. Routing all of them through `ModelObject* Part(int i) const { ModelObject* part = parts[i]; return part; }`
+// (include/unk_4af950.h probe; no reactor includes it): this function 12 -> 4, Car::LoadDriver identical, but the Car ctor 8622 -> 8624
+// (two `xor esi,esi` placements in its parts loop that the base has right move away); the expression accessor `return parts[i];` keeps
+// the Car ctor at 8622 and does not change this function (iteration 287). So the original's other user contradicts the named-local
+// accessor: not landed. Latch (on the 12 form): idx as `name[5] * 10 + name[6] - ('0' * 10 + '0')`, `s->chunks.operator[](i)`: 12;
+// `m != 0` 13 (and not the original's signed test).
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();

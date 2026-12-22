@@ -89,7 +89,9 @@ extern float DAT_004e1348, DAT_004e134c, DAT_004e138c, DAT_004e1ff4, DAT_004e205
 #if 0
 void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
 #endif
-void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
+// 2026-12-22 (iteration 288): the weights are a Vec3. Previous line (commit 616d4ef):
+// `void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470`.
+void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* out); // 0x4b3470
 
 static __forceinline int RoundF(float v)
 {
@@ -160,7 +162,7 @@ int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
     float* a = &verts[tri[0]].position.x;
     float* b = &verts[tri[1]].position.x;
     float* c = &verts[tri[2]].position.x;
-    Vec3Slot w;
+    Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
     BarycentricWeights(a, b, c, point, &w);
     float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * m->width;
     float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * m->height;
@@ -187,7 +189,7 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
         float* a = &verts[tri[0]].position.x;
         float* b = &verts[tri[1]].position.x;
         float* c = &verts[tri[2]].position.x;
-        Vec3Slot w;
+        Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
         BarycentricWeights(a, b, c, point, &w);
         float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * (float)m->width - 0.5f;
         float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * (float)m->height - 0.5f;
