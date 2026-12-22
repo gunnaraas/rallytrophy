@@ -565,6 +565,21 @@ inline void G2_Normalize(float* p)
     p[2] *= inv;
 }
 
+// 2026-12-22 (iteration 290): the unit direction from `to` towards `from` written into a matrix row (row = from - to, then
+// G2_Normalize). View 6 and the look-at tail both build their forward row this way (row2 = eye - position, normalised); as one
+// shared inline function the two expansions give the original's frame: the this home at [ebp-0x1c] (was -0x10) and the three
+// asm-operand slot groups at -0x10 / -0x14 / -0x18 (raw insdiff 294 -> 152 lines). NOTES iteration 290.
+inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
+{
+    row[0] = from.x;
+    row[1] = from.y;
+    row[2] = from.z;
+    row[0] -= to.x;
+    row[1] -= to.y;
+    row[2] -= to.z;
+    G2_Normalize(row);
+}
+
 inline float G2_NormLen(float* p)
 {
     float len = (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -649,6 +664,16 @@ inline float G2_NormLen(float* p)
 // 1-3 typedefs before the function (identical: not count-keyed). Lead (CityLight::Render, this iteration): two inline expansions
 // that read one caller variable through a reference share their CSE temps' slot; check whether the original's z temps / rows come
 // from a helper taking the row by reference.
+// 2026-12-22 (iteration 290, ~25 compiles): 863 -> 779 differing (3491 / 3489), raw insdiff 294 -> 132 lines. Kept: view 6 and
+// the look-at tail build their forward row through one inline G2_UnitDir(row, eye, position) (row = eye - position,
+// G2_Normalize): the this home is at the original's [ebp-0x1c] and the three asm-operand groups at -0x10 / -0x14 / -0x18
+// (152 lines; the helper in only one block 141 / 151, 3493 B); view 6 declares its rows in build order row2, row0, row1 (152 -> 132;
+// any order without row0 first is 132, the look-at's rows in that order 134-136). Identical: Vec3& or float* parameters,
+// worldUp declared at the look-at top or after the call, view 8's f before rows. Worse: view 6's nearPlane after the call (178).
+// Not kept: G2_Normalize as `float inv; p[0] *= (inv = 1.0f / len); p[1] = p[1] * inv; ...` (132 -> 129 lines, 779 -> 1021 B;
+// not the exact sibling 0x45bc20's spelling, which inlines the sqrt: 166, 3493 B). Left: zoneFov fld / fstp, chase d / c
+// schedules (c += p0 fadd order), view 8 f[3] at -0x54 (original -0x48, since the helper), view 6 row2 first store through the
+// pointer (original direct [ecx+0x40]), the x-held inv in the normalises, the look-at inv slot.
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;
@@ -866,6 +891,9 @@ void ViewManager::UpdatePose(float dt)
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
             G2_TRANSFORM_ADD();
+            // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with the look-at tail), the rows declared in
+            // the order they are built (row2, row0, row1: 152 -> 132 raw insdiff lines; row0 first 152). Old lines (commit a82c2e9):
+#if 0
             float* row0 = &local.m[0];
             float* row1 = &local.m[4];
             float* row2 = &local.m[8];
@@ -877,6 +905,12 @@ void ViewManager::UpdatePose(float dt)
             row2[1] -= pos[1];
             row2[2] -= pos[2];
             G2_Normalize(row2);
+#endif
+            float* row2 = &local.m[8];
+            float* row0 = &local.m[0];
+            float* row1 = &local.m[4];
+            nearPlane = G2_kNearRigid;
+            G2_UnitDir(row2, eye, position);
             const float* up = &body->local.m[4];
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
@@ -903,6 +937,8 @@ void ViewManager::UpdatePose(float dt)
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
+        // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with view 6). Old lines (commit a82c2e9):
+#if 0
         row2[0] = eye.x;
         row2[1] = eye.y;
         row2[2] = eye.z;
@@ -914,6 +950,12 @@ void ViewManager::UpdatePose(float dt)
         row2[1] -= pos[1];
         row2[2] -= pos[2];
         G2_Normalize(row2);
+#endif
+        float worldUp[3];
+        worldUp[0] = 0.0f;
+        worldUp[1] = 1.0f;
+        worldUp[2] = 0.0f;
+        G2_UnitDir(row2, eye, position);
         const float* up = worldUp;
         G2_CROSS_OF(row0, row2, up);
         G2_NormalizeZXY(row0);

@@ -84,7 +84,11 @@ struct EdgeEnt { int lo, hi, id; };
 // Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper.
 struct LV { int pad; float x, y, z; LV() {} ~LV() {} };
 struct LT { char pad[0x40]; LT() {} ~LT() {} };
+// 2026-12-22 (iteration 290): LL retired: the centres are allocated as Vec3 (include/unk_419f00.h, ColModel::centers).
+// Old line (commit a82c2e9):
+#if 0
 struct LL { float x, y, z; LL() {} ~LL() {} };
+#endif
 
 // tris[i] re-read through this->tris (the original reloads it after SetTriple/Sub/X87Cross).
 #define TR (((ColTriRaw*)tris)[i])
@@ -206,6 +210,17 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // Corpus: a register-to-register copy loading two ahead occurs in 2 of 1508 exact functions, both member copies (Pair::Assign
 // 0x424300 `a = o->a; b = o->b;`, StageConstructPair 0x40c4a0 `new (p) StagePair(v)`): the centre copy is a member operator= / copy.
 // Lead: a source form where the strength-reduced i*12 offset is the SECOND operand of the destination add.
+// 2026-12-22 (iteration 290, ~25 compiles, 18 unchanged): kept (same bytes in all seven ColModel functions and in the ten other
+// TUs that include unk_419f00.h): ColModel::centers is Vec3* (every user: eh vector ctor / delete[] with the folded empty Vec3
+// ctor 0x490ad0 / dtor 0x402c90 and element size 0xc, Vec3::operator= in the sibling 0x41a890, a 3-float point in Transform
+// 0x41b270); `new Vec3[n]` replaces `(ColLocal*)new LL[n]`, the sibling's copy loses its destination cast. The component
+// copy stays (18). Not the add order (all 604 with Vec3::operator=, offset still the add's first operand): a ColModel
+// accessor `Vec3& Center(int)`, a vector-like `Vec3* Begin()` + `*(Begin() + (unsigned)k)`, a 4-byte wrapper member with
+// operator[] (int, or unsigned through begin()), `(*&centers)[i]`, `centers[(unsigned)i]`, a byte-offset form, operator=
+// returning void (scratch vec3.h). Worse: `Vec3(tr->c[0], ..)` temp (824, 2413 B), `Vec3(*(const Vec3*)tris[i].c)` (634),
+// `((SceneSphere*)tr)->center` (812), a FinishTri(ColTri&, Vec3& centre, const ScenePoint&) helper for PlaneD + copy (645).
+// Corpus: base-first `add` of a member base and a strength-reduced offset in memory appears only under std::vector::operator[]
+// (T_56b0b4::ReleaseDevices / CreateEffects); raw member pointers give offset-first (CarRain::Render `&drops[i]`).
 ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
@@ -271,7 +286,10 @@ ColModel::ColModel(void* meshp, int)
     ColVert* V = verts = (ColVert*)new LV[nVerts];
     ColVert* W = wverts = (ColVert*)new LV[nv];
     tris = (ColTri*)new LT[nTris];
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     centers = (ColLocal*)new LL[nTris];
+#endif
+    centers = new Vec3[nTris];
     { int i;
     for (i = 0; i < VM->nVerts; i++) {
         int id = remap[i];
@@ -444,7 +462,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVert* V = (ColVert*)new LV[8]; verts = V;
         wverts = (ColVert*)new LV[8];
         ColTri* TT = (ColTri*)new LT[12]; tris = TT;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[12];
+#endif
+        centers = new Vec3[12];
         float* vf = (float*)V;
         vf[1] = vf[0xd] = vf[0x11] = vf[0x1d] = p[0];
         vf[5] = vf[9] = vf[0x15] = vf[0x19] = p[3];
@@ -537,7 +558,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVert* V = (ColVert*)new LV[6]; verts = V;
         wverts = (ColVert*)new LV[6];
         ColTri* TT = (ColTri*)new LT[8]; tris = TT;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[8];
+#endif
+        centers = new Vec3[8];
         float* vf = (float*)V;
         vf[1] = vf[9] = vf[0x11] = p[0];
         vf[5] = vf[0xd] = vf[0x15] = p[3];
@@ -614,7 +638,10 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColVec& m = tris[i].n;
         m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);
+#if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
+#endif
+        centers[i] = *(ScenePoint*)tris[i].c;
     }
     ClearInts();
 }
@@ -732,7 +759,10 @@ void ColModel::Transform(float* m, float* t)
         }
     }
     ColTri* tr = tris;
+#if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     ColLocal* c = centers;
+#endif
+    Vec3* c = centers;
     for (int i = nTris; i != 0; i--) {
         ColVert** v = tr->v;
         float* p1 = &v[1]->x;

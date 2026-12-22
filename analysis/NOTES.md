@@ -9948,3 +9948,84 @@ two sources edited, include/ untouched. ~90 single-file compiles + 1 full run.
   offset instead of with `centers` -- LEAD: a centres type / index form where the offset is the second operand of the add (header
   round). RasteriseObject 14: our x87 and integer streams equal the original's; push / lea fill x87 latency gaps -- a hidden fp
   dependence or priority, not a statement order.
+
+## Iteration 290 (ColModel centres, UpdatePose) (2026-12-22)
+
+Targets ColModel::ColModel 0x419f30 (src/unk_419f00.cpp, include/unk_419f00.h) and ViewManager::UpdatePose 0x456b10
+(src/unk_4563e0.cpp). ~75 single-file compiles + 1 full run.
+- **ColModel::centers is Vec3* (retyped from every user; bytes identical).** Both constructors allocate the centres through the eh
+  vector constructor iterator with element size 0xc, ctor 0x490ad0 and dtor 0x402c90 (the folded empty `Vec3()` / `~Vec3()`);
+  ~ColModel 0x41b190 and FreeVerts 0x41b530 free them with dtor 0x402c90, size 0xc; the exact box constructor 0x41a890 copies a
+  centre with Vec3's user operator= (x and y loaded ahead); Transform 0x41b270 reads each as a 3-float point. The ColLocal / LL
+  stand-ins had the same layout and are retired (`new Vec3[n]` for `(ColLocal*)new LL[n]`; the sibling's copy is
+  `centers[i] = *(ScenePoint*)tris[i].c`, its destination cast gone). All seven ColModel functions and every function of the ten
+  other TUs that include unk_419f00.h (40a640, 40c790, 418760, 41b7f0, 41b9e0, 4581f0, 4b2530, 4b5920, 4b69f0, 4bb170) keep their
+  bytes; no reactor TU includes the header.
+- **ColModel 0x419f30: 18 unchanged; the add order is not a type or accessor effect.** With Vec3::operator= every form stays at 604
+  with the offset as the add's first operand: a ColModel `Vec3& Center(int)`, a vector-like `Begin()` + `*(Begin() + (unsigned)k)`,
+  a 4-byte wrapper member with operator[] (int, or unsigned through begin()), `(*&centers)[i]`, `centers[(unsigned)i]`, a byte-offset
+  form, operator= returning void (scratch vec3.h). Worse: Vec3 temporaries (634-824), `((SceneSphere*)tr)->center` (812), a
+  FinishTri(ColTri&, Vec3&, const ScenePoint&) helper for PlaneD + copy (645). Corpus (1508 exact functions): a base-first add of a
+  member base and an offset in memory occurs only under std::vector::operator[] (T_56b0b4::ReleaseDevices / CreateEffects); raw
+  member pointers give offset-first (CarRain::Render `&drops[i]`). ColModel's 4-byte member freed by delete[] is no std::vector,
+  and a hand-written wrapper does not reproduce it. Note: PlaneD's `[a*16 + verts]` lea and the centre add are BOTH reversed
+  against the original in every form (ours `[verts + a*16]`, `off + centers`), so one ordering cause may sit behind both.
+- **UpdatePose 0x456b10: 863 -> 779 differing (3491 / 3489), raw insdiff 294 -> 132 lines; the frame is the original's.** Lever
+  (iteration 275's lead): view 6 and the look-at tail build their forward row the same way (row2 = eye - position, normalised);
+  written once as an inline `G2_UnitDir(float* row, const Vec3& from, const Vec3& to)` used by both, the this home moves to the
+  original's [ebp-0x1c] and the asm-operand groups to -0x10 / -0x14 / -0x18 (152 lines; the helper in one block only: 141 / 151 at
+  3493 B, so it is the two expansions together). View 6 then declares its rows in build order (row2, row0, row1): 152 -> 132 (any
+  order without row0 first 132; the look-at's rows in another order 134-136). x87check summary unchanged (5 differ, 0 regrouped,
+  0 swapped). Identical: Vec3& vs float* parameters, worldUp at the look-at top or after the call, view 8's f before rows. Worse:
+  view 6's nearPlane after the call (178). Not kept: G2_Normalize as `p[0] *= (inv = 1.0f / len)` (129 lines but 1021 B; not the
+  exact sibling 0x45bc20's spelling, which inlines the sqrt: 166, 3493 B). Left: zoneFov fld / fstp, chase-block d / c schedules,
+  view 8's f[3] at -0x54 (original -0x48; moved with the helper), view 6's first row2 store through the pointer, x-held inv.
+- Reactors: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0 and
+  ModelObject::CheckTriangles 0x4a7920 exact in the full run (the only header change, include/unk_419f00.h, reaches none of their TUs).
+- Result (one full run): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of
+  58; ehcheck 2 definite (504 / 502); phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's
+  versions of the changed files is present. Changed: include/unk_419f00.h, src/unk_419f00.cpp, src/unk_4563e0.cpp, this section.
+  No for-merge copy (src/unk_4aaca0.cpp does not include unk_419f00.h).
+
+## Iteration 290 (image module) (2026-12-22)
+
+- **TOOL TRAP: match.py's marker window.** `marked_functions` skips the marker's comment block, then looks for the definition in the
+  next 15 lines only. A probe that puts 15 or more non-comment lines (typedefs, externs, prototypes, a macro) between the comment block
+  and the definition makes the marker resolve to nothing or to the wrong line: the function then prints neither DIFF nor MATCH (a
+  macro line prints "NONMATCHING <macro> not found"), and the summary only shows one NONMATCHING fewer ("10/10 marked functions match
+  (3 NONMATCHING)"). Probes that grep match.py output for DIFF lines read that as "exact". This session first read "DecodeArgb32 and
+  LoadTga (switch) go exact with >= 15 typedef lines before them" -- all of it was this artifact; nothing of it is kept. Put probe
+  declarations ABOVE the marker comment block, and check the NONMATCHING count. (A warning in match.py for a marker without a
+  definition in the window would catch it; tools are not this module's.)
+- Real measurements (probes above the window or under 15 lines): DecodeArgb32 0x4ab910 stays 1556 / 37 for 1-14 typedef lines right
+  before the definition, 20 typedef / extern lines at the file top or before ConvertImageFormat, 20 unused locals in ConvertImageFormat,
+  an unused TgaHeader struct, an 8-value format enum, and with the unused `extern float DAT_004e138c` dropped. Its three ties (case 1 /
+  case 5 row-end reload orders, case 6 OR order) are not a declaration-count tie on the evidence so far.
+- **DecodeArgb32: 1556 / 37 unchanged; case 6 respelled (same bytes).** The asm's masks are VC6 folds: `and 0xfffff000; shl 16` is
+  `(v >> 12) << 28`, and the masked sum `(r & 0xff00000 | a & 0xf000000f | g & 0xff000 | b) >> 4` is the per-channel
+  `((x >> 4) & byte mask)` copies with the shift hoisted (mask' = rotl(mask, 4): rotl(0xff000000, 4) = 0xf000000f). Same lever
+  probably explains case 1 / 2's 0xffe0001f (= rotl(0xffff0000, 5)); not respelled. Same 37: case 1 for-increment order, case 1
+  counted up with walking s, split declarations, no v / no pal locals; worse: case 6 declared v, a, r, g, b (61), case 0 palette
+  reads in place (1336).
+- **LoadTga 0x4abf30: 2034 / 474 unchanged.** First hunk: the original's format dispatch is a switch (cmp/je 16 / 24 / 32, default
+  store first, cases in reverse order); our if chain computes the same, no behaviour difference. The switch today is 1904 / 818
+  (site 3's string ctor and logic_error copy go out of line); a `first` colour-map local 1903 / 1442. All throw relocation targets
+  resolve to the original's (insdiff --resolve --hidden empty). Observation: in every function of this TU the throw site that inlines
+  more than its siblings is the LAST one (ConvertImageFormat site 7 inlines the string ctor that sites 1-6 call at 0x404ba0; LoadTga
+  site 3 inlines the logic_error copy assign that sites 1-2 call at 0x4024f0): consistent with the budget being spent from the end of
+  the function (iteration 85: inline calls after site 3 shrink it). LEAD: what the original has after site 3 that is not an inline
+  call, or less than ours there.
+- BitmapOps::Resize / ConvertImageFormat: not attempted (budget); 20-300 typedef lines above the marker of either changed nothing.
+- Checks: full match.py MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged; every `//` line of the main version present. Changed:
+  src/unk_4aaca0.cpp (case 6 spelling + attempt lines), this section.
+- Merge review (iteration 290, 2026-12-22): both accepted. UpdatePose 863 -> 779 (frame now the original's): view 6 and the
+  look-at tail build their forward row through one shared inline G2_UnitDir(row, eye, position) (row = eye - position, normalised;
+  two real uses, same computation -- reviewed) and view 6 declares its rows in build order. ColModel::centers is Vec3* (both ctors
+  allocate 0xc elements with the folded Vec3 ctor / dtor, the destructor frees with the Vec3 dtor, the exact sibling 0x41a890 copies
+  with Vec3::operator=); ColLocal / LL retired, bytes identical. DecodeArgb32: case 6 respelled as per-channel shifts / masks (bytes
+  identical, so the same values). LoadTga's first hunk is a switch in the original (same values as our if-chain; the switch form
+  costs the inline budget at the last throw site). TOOL TRAP (w2): match.py only looks 15 lines past a marker's comment block for
+  the definition -- a function whose definition is pushed further silently drops out of the report (NONMATCHING count falls by
+  one, no DIFF). The merge gate's MATCH / NONMATCHING totals catch it; a match.py warning for a marker without a definition is a
+  tools lead.

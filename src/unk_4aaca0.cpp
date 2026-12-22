@@ -440,6 +440,14 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // with the outer ORs as r | a | g | b: all 37 (VC6 canonicalises the OR chain; the (a | g) | r schedule is a tie, as iteration 267 found).
 // 2026-12-18 (iteration 269, 1 compile): defined on VidImage with one parameter (the declaration in include/unk_4ab910.h; was `(ImgW5* img, int)`, with
 // stride / pixels for pitch / data; previous text: commit 403cd46); the fun_004ab910 alias is folded in. Same 1556 / 37.
+// 2026-12-22 (iteration 290, ~70 compiles, nothing gained, 1556 / 37): case 6 respelled from the asm's folded masks (same bytes, kept).
+// Same 37: case 1 for-increment `row+=img->pitch, --h`; case 1 x counted up with s walking; case 1 v/b/g/r as separate declarations;
+// case 6 without the v local (s[x] read per channel); case 0 without the pal local; case 6 masks as (x>>4)&mask in two orders.
+// Worse: case 6 declared v, a, r, g, b (61); case 0 reading img->palette[row[x]*3+k] in place (1336, 1552 bytes). Unchanged too:
+// 1-14 typedef lines right before the definition, 20 typedef / extern lines at the top of the file or before ConvertImageFormat, 20 unused
+// locals in ConvertImageFormat, an unused TgaHeader struct or an 8-value format enum before the function, dropping the unused
+// DAT_004e138c extern. (15 or more such lines between this comment block and the definition only push the definition out of
+// match.py's 15-line marker window, so the function silently drops out of the report: not a match; see NOTES iteration 290.)
 unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
@@ -518,8 +526,11 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=0; x<w; ++x) {
-                unsigned int v=s[x], b=(v&15)<<4, g=(v&0xf0)<<8, r=(v&0xf00)<<12, a=(v&0xfffff000)<<16;
-                *d++=((r&0xff00000|a&0xf000000f|g&0xff000|b)>>4)|a|r|g|b;
+                // 2026-12-22 (iteration 290): the alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds
+                // them into the asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
+                // alpha mask there). Same bytes; the old spelling copied the folded masks. Previous text: commit a82c2e9.
+                unsigned int v=s[x], b=(v&15)<<4, g=(v&0xf0)<<8, r=(v&0xf00)<<12, a=(v>>12)<<28;
+                *d++=(((r>>4)&0xff0000)|((a>>4)&0xff000000)|((g>>4)&0xff00)|(b>>4))|a|r|g|b;
             }
         }
         break;
@@ -561,6 +572,13 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
 // 2026-12-18 (iteration 268): a VidImage member (the thiscall Init1 makes: image in ecx, name pushed, edx untouched; the fastcall form passed
 // an unused edx), as Save 0x4ac730: img->width/height/stride/bpp/bytesPerPixel/format/pixels/palette are width/height/pitch/bits/bpp/format/
 // data/palette (previous text, `int __fastcall LoadTga(ImgW5* img, int, const char* name)`: commit fcea41e).
+// 2026-12-22 (iteration 290, ~12 compiles, nothing kept, 2034 / 474): the first hunk is the format dispatch. The original is a switch
+// (cmp/je 16, 24, 32, then the default store `format = 0` first and the cases in reverse order); the if / else-if chain computes the
+// same (16 -> 1, 24 -> 3, 32 -> 7, else 0), so no behaviour difference hides there: it is the inline-budget stand-in of iteration 123.
+// The switch today: 1904 / 818 (site 3's logic_error copy and string ctor go out of line again); switch + 5, 10, 12 or 14 typedef lines
+// right before the definition: 1904 / 818; switch + a `first` colour-map-start local: 1903 / 1442. All three throws' relocation targets
+// resolve to the original's (insdiff --resolve --hidden: nothing). Every original throw site that inlines more than the others is the
+// last one of its function (ConvertImageFormat site 7, LoadTga site 3): a lead on the budget's order, not tested further.
 int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);

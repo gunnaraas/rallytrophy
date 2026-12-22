@@ -40,7 +40,10 @@ struct ColTri {                                                      // 0x40
     int e[3];                    // 0x34
     ~ColTri() {}
 };
+// 2026-12-22 (iteration 290): ColLocal retired: ColModel::centers is a Vec3 array (see the member). Old line (commit a82c2e9):
+#if 0
 struct ColLocal { float x, y, z; ~ColLocal() {} };                   // 0xc
+#endif
 
 struct ColModel {
     int nVerts;                  // 0x00
@@ -50,7 +53,15 @@ struct ColModel {
     ColVert* verts;              // 0x10 local
     ColVert* wverts;             // 0x14 world
     ColTri* tris;                // 0x18
+    // 2026-12-22 (iteration 290): the centres are Vec3 (ScenePoint), from every user: both constructors allocate them with the
+    // eh vector constructor iterator, element size 0xc, ctor 0x490ad0 / dtor 0x402c90 (the folded empty Vec3() / ~Vec3()), and
+    // ~ColModel 0x41b190 / FreeVerts 0x41b530 free them with dtor 0x402c90, size 0xc; the box constructor 0x41a890 copies a
+    // centre with Vec3's user operator= (x and y loaded ahead) and Transform 0x41b270 reads each as a 3-float point. The
+    // ColLocal / LL stand-ins had the same layout. All seven ColModel functions keep their bytes. Old line (commit a82c2e9):
+#if 0
     ColLocal* centers;           // 0x1c local tri centres
+#endif
+    Vec3* centers;               // 0x1c local tri centres
     TriNode* root;               // 0x20
     int pad24;
     ColModel(void* mesh, int x);                      // 0x419f30
