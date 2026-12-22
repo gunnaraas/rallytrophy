@@ -556,6 +556,11 @@ inline void G2_NormalizeZXY(float* p)
     p[2] *= inv;
 }
 
+// 2026-12-22 (iteration 291): written as the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp) normalises its velocity
+// (`vel.x *= (inv = 1.0f / (float)sqrt(..)); vel.y = vel.y * inv; vel.z = vel.z * inv;`): both expansions in UpdatePose now keep inv in
+// st0 for the x multiply as the original does (view 6 `fst inv; fmulp`, look-at `fst inv; fmul st,st(1)`). Same values. Old lines
+// (commit b6b52a8):
+#if 0
 inline void G2_Normalize(float* p)
 {
     float len = (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -563,6 +568,14 @@ inline void G2_Normalize(float* p)
     p[0] *= inv;
     p[1] *= inv;
     p[2] *= inv;
+}
+#endif
+inline void G2_Normalize(float* p)
+{
+    float inv;
+    p[0] *= (inv = 1.0f / (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
+    p[1] = p[1] * inv;
+    p[2] = p[2] * inv;
 }
 
 // 2026-12-22 (iteration 290): the unit direction from `to` towards `from` written into a matrix row (row = from - to, then
@@ -674,6 +687,20 @@ inline float G2_NormLen(float* p)
 // not the exact sibling 0x45bc20's spelling, which inlines the sqrt: 166, 3493 B). Left: zoneFov fld / fstp, chase d / c
 // schedules (c += p0 fadd order), view 8 f[3] at -0x54 (original -0x48, since the helper), view 6 row2 first store through the
 // pointer (original direct [ecx+0x40]), the x-held inv in the normalises, the look-at inv slot.
+// 2026-12-22 (iteration 291, ~45 compiles): 779 -> 616 differing (3491 -> 3492 / 3489), raw insdiff 132 -> 93 changed lines (--norm 218 ->
+// 172). Kept: view 8's f scoped to its cross block (f joins the [ebp-0x48] slot of c / q / worldUp as in the original; was hi's -0x54;
+// declared at the view 8 top or as a G2_P3 struct: unchanged); G2_Normalize in the exact sibling 0x45bc20's spelling (x-held inv in
+// both expansions; `p[1] = inv * p[1]` and `p[1] *= inv` give the same bytes); view 6 stores nearPlane before the rows and declares
+// them row1, row2, row0 (row2 first stores direct [ecx+0x40] / [ecx+0x44] then the lea, as the original: 125 -> 105); the look-at rows
+// in the same order (105 -> 101; row1, row0, row2 103; row2, row1, row0 109); view 6's first branch names its own cross operand `a`
+// like branches 2 and 3 (the dot's up pointer stays in ecx and the [ebp+8] store moves into the branch: 107 -> 93 in the final state;
+// the dot read without an `up` pointer gives [esi+0x38] operands instead). Cost: the chase block's `look += d * t` x fadd tie flips
+// (4 lines; two unused locals at the function top flip it back -- a count tie, probe only, nothing kept). Not kept: `&(-body->Forward())[0]`
+// as the third branch's operand reproduces the original's `mov [ebp+8],eax` (3489 B) but the temporary dangles after its full
+// expression and moves the chase slots (1729 B); `const Vec3& neg` still leas [ebp-0x78] (the +3 bytes left). zoneFov read after
+// the look copies (also with a (float) cast) is still an int copy and drops the [ebp+8] reload (3488 / 3489 B, 2120-2561 B). worldUp
+// scoped to the look-at cross (identical). Left: zoneFov fld / fstp, the neg lea (+3 B), chase lo / hi / box / hit schedules and
+// c += p0 order, the look-at inv / z temp slots (-0x10 / -0x20 swapped) and its row0 home store, view 6 / look-at `inv * y` order.
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;
@@ -847,11 +874,21 @@ void ViewManager::UpdatePose(float dt)
             n.z = n.z * 0.05f + 0.02f;
             G2_NormLen(&n.x);
             SceneTransform rows;
+            // 2026-12-22 (iteration 291): f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
+            // block's c, view 7's q and the look-at's worldUp as in the original (was [ebp-0x54], hi's). Old lines (commit b6b52a8):
+#if 0
             float f[3];
             f[0] = 0.0f;
             f[1] = 0.0f;
             f[2] = 1.0f;
             {
+                const float* b = f;
+#endif
+            {
+                float f[3];
+                f[0] = 0.0f;
+                f[1] = 0.0f;
+                f[2] = 1.0f;
                 const float* b = f;
                 const float* a = &n.x;
                 float* dst = &rows.m[0];
@@ -906,6 +943,11 @@ void ViewManager::UpdatePose(float dt)
             row2[2] -= pos[2];
             G2_Normalize(row2);
 #endif
+            // 2026-12-22 (iteration 291): nearPlane stored before the rows, the rows declared row1, row2, row0 (the original's lea
+            // order: row1, then row2, row0 = the matrix CSE), and the first branch's cross operand is its own `a` like the other two
+            // branches (the original keeps the up-row pointer of the dot in ecx and stores it into the [ebp+8] operand only inside
+            // the branch). Old lines (commit b6b52a8):
+#if 0
             float* row2 = &local.m[8];
             float* row0 = &local.m[0];
             float* row1 = &local.m[4];
@@ -915,6 +957,18 @@ void ViewManager::UpdatePose(float dt)
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
                 G2_CROSS_OF(row0, row2, up);
+                G2_Normalize(row0);
+#endif
+            nearPlane = G2_kNearRigid;
+            float* row1 = &local.m[4];
+            float* row2 = &local.m[8];
+            float* row0 = &local.m[0];
+            G2_UnitDir(row2, eye, position);
+            const float* up = &body->local.m[4];
+            float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
+            if ((float)fabs(dot) < 0.9f) {
+                const float* a = &body->local.m[4];
+                G2_CROSS_OF(row0, row2, a);
                 G2_Normalize(row0);
             } else if (dot < 0.0f) {
                 const float* a = &body->local.m[8];
@@ -934,9 +988,15 @@ void ViewManager::UpdatePose(float dt)
         pos[0] = look.x;
         pos[1] = look.y;
         pos[2] = look.z;
+        // 2026-12-22 (iteration 291): the rows declared row1, row2, row0 as in view 6. Old lines (commit b6b52a8):
+#if 0
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
+#endif
+        float* row1 = &local.m[4];
+        float* row2 = &local.m[8];
+        float* row0 = &local.m[0];
         // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with view 6). Old lines (commit a82c2e9):
 #if 0
         row2[0] = eye.x;

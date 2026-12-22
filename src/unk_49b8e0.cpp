@@ -1338,6 +1338,9 @@ struct AiVec3 : Vec3 {
     // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
     float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
     float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
+    // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
+    // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
+    void operator*=(float k) { x *= k; y *= k; z *= k; }
 };
 
 // NONMATCHING: RALLYTROPHY 0x49e3d0
@@ -1390,12 +1393,27 @@ struct AiVec3 : Vec3 {
 // 2026-12-21 (iteration 284, AI vector types): 3590 / 1519 unchanged (bytes and relocation targets identical) with the casts retired
 // (members, control points, AiNode position, the sp / AiSpline view: SetSpline(unk134, t)). Tried, not kept: `v0 = n - p;` (and v1,
 // v2) in place of SubV: 3588 / 1738 (SubV through a Vec3 overload was identical here).
+// 2026-12-22 (iteration 291, ~25 compiles): 3590 / 1519 -> 3592 / 1339 differing (size now the original's), raw insdiff 503 -> 486 -/+
+// lines; x87check --sym --resolve --locals 0 differing events before and after (no regrouped or swapped float expression left).
+// Kept: the speed cap as one vector scale, `p *= DAT_00500d08 / speed;` through a new inline AiVec3::operator*=(float) (p is an
+// AiVec3 like n and v0; the named k is gone). Same value: x, y, z each times cap / speed. The arm's own bytes are unchanged (k still
+// consumed by the z multiply + jmp); the gain is elsewhere: the n normalise squares (`fld st(1); fmul st,st(2)` ... `fstp st(1)`)
+// and the three SetSpline t * t loads now come out as in the original. It is a tie, not proof of the spelling: one or two unused
+// int locals (diagnostic only) give 1519 / 1738, `v0 += p` (and v1) gives 1519 again, a named `float k = cap / speed; p *= k;` 1519,
+// `speed = cap / speed; p *= speed;` 1339 (same as kept). Operator body `x *= k` / `x = k * x` / returning AiVec3&: identical.
+// Tried, not kept: `n *= kN` for the n scale (1519); `float kN = 1 / n.LengthXZ()` without lenN (identical); `next = path->At(i +
+// player->segmentIndex + 2)` (identical); side declared before n (identical); `p = car->body->vel; p.y = 0;` with an inline
+// sqrt (3589 / 2992); `const Vec3& vel = car->body->vel` for body (3591 / 2965); speed as `p.LengthXZ()` without xx (3590 / 1557); no `body` local (car->body read three times: 3597 / 3021,
+// but the eax/ecx/edx rotation after the loop then matches the original, so it too is tie-driven). Left: the cap arm (k kept to the
+// merge), the v2.LengthXZ compares and arm 3's v2.LengthXZY (original x * x first with z kept on the stack; ours z * z first: same
+// value), pathWidth * side operand order in the else arm, the integer register rotation from the loop's segment-index sum on.
 float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;
     AiVec3 side;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint p;`.
-    Vec3 p;
+    // 2026-12-22 (iteration 291): an AiVec3 like n / v0 (its operator*= scales the speed cap). Previous line (commit b6b52a8): `Vec3 p;`.
+    AiVec3 p;
 // 2026-12-21 (iteration 284): the `sp` view macro is retired (previous line, commit f1e7bcc: `#define sp (*(AiSpline*)&unk134)`):
 // the arms below read unk134 itself; their previous lines were the same with `sp.Spline(` for `unk134.Spline(` and `sp.Set(x);` for
 // `SetSpline(unk134, x);`, and `cur->a->x` / `cur->b->z` for `cur->a->position.x` / `cur->b->position.z` (AiNode's position member).
@@ -1415,10 +1433,15 @@ float AIDriver::UpdatePredictedTarget()
     p.y = 0;
     float speed = (float)sqrt(xx + p.z * p.z);
     if (speed > DAT_00500d08) {
+#if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
+      // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
+      // The scaled p.y (0) is still stored as in the original. Old lines (commit b6b52a8):
         float k = DAT_00500d08 / speed;
         p.x = p.x * k;
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
+#endif
+        p *= DAT_00500d08 / speed;
     }
     p = car->body->position + p * DAT_00500d00;
     p.y = 0;

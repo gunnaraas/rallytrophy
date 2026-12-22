@@ -10029,3 +10029,82 @@ Targets ColModel::ColModel 0x419f30 (src/unk_419f00.cpp, include/unk_419f00.h) a
   the definition -- a function whose definition is pushed further silently drops out of the report (NONMATCHING count falls by
   one, no DIFF). The merge gate's MATCH / NONMATCHING totals catch it; a match.py warning for a marker without a definition is a
   tools lead.
+
+## Iteration 291 (match.py warning, UpdatePose) (2026-12-22)
+
+Targets: tools/match.py (the iteration 290 marker-window trap) and ViewManager::UpdatePose 0x456b10 (src/unk_4563e0.cpp). ~60
+single-file compiles + 1 full run.
+- **match.py warns about a marker without a definition.** `marked_functions(path, warn=False)`: with warn=True (match.py's own two
+  calls) a marker whose definition is not within 15 lines after its comment block prints `WARNING <file>:<line>: no definition of
+  FUNCTION|NONMATCHING 0x... ...; this function is not checked` on stderr (visible under --quiet; the summary lines are unchanged).
+  The window also stops at the next marker line, so a marker can no longer take the next function's definition (that case now
+  warns too). The window was not widened. Every marker of the current tree resolves to the same (address, symbol) as before (2085 of
+  2085, compared with the old function); the tools importing marked_functions get no output change (warn defaults off). Probes in
+  src/unk_4563e0.cpp (16 typedef lines before 0x4581c0's definition; its definition removed) printed the warning and the count fell
+  21 -> 20; both removed. One line added to LOOP.md's agent-brief tool list.
+- **UpdatePose 0x456b10: 779 -> 616 differing, 3491 -> 3492 B (orig 3489), raw insdiff 132 -> 93 changed lines (--norm 218 -> 172);
+  x87check 5 differ (unchanged), insdiff --resolve --hidden empty, ehcheck same structure.** Levers:
+  - Slot layout: **block scope is a slot lever.** View 8's `f[3]` declared inside the cross block that reads it moves from hi's
+    [ebp-0x54] to the original's [ebp-0x48] (with c / q / worldUp). Declaration position or a G2_P3 struct type changed nothing.
+  - G2_Normalize in the exact sibling Car::PhysicsStep 0x45bc20's spelling (`p[0] *= (inv = 1.0f / (float)sqrt(..)); p[1] = p[1] *
+    inv; ...`): x-held inv in both expansions, as in the original (now measured 131 vs 132; the iteration 290 166 / 3493 B was at the
+    old frame).
+  - View 6: nearPlane stored before the rows, rows declared row1, row2, row0 (the original's lea order; row2's x / y then go direct
+    through [ecx+0x40] / [ecx+0x44]): 125 -> 105, +1 B. Look-at rows in the same order: 105 -> 101.
+  - View 6's first branch names its own cross operand `const float* a = &body->local.m[4]` like branches 2 / 3: the dot's up pointer
+    stays in ecx and the [ebp+8] store moves into the branch (original). Without it 107 in the final state. Cost: the chase block's
+    `look += d * t` x fadd tie flips (4 lines). Probe only: two unused ints at the function top flip it back, one does not; the
+    `matrix` local removed does not. So the tie is keyed on the symbol set, not on the parity of the count.
+- Size gap (3 B now): all of it is view 6's third branch. The original passes the operator-() result (eax) straight into the [ebp+8]
+  operand. `Vec3 neg` / `const Vec3& neg` both re-lea [ebp-0x78]. `&(-body->Forward())[0]` reproduces it (3489 B) but the pointer
+  dangles past its full expression and the temporary moves the chase slots (1729 B). Not kept.
+- zoneFov: read after the look copies (also with a `(float)` cast) is still an int copy and the [ebp+8] reload disappears (3488 B,
+  2120-2561 B). The original's fld / fstp with a reload stays unexplained.
+- Left: zoneFov, the neg operand (+3 B), the chase lo / hi / box / hit int-copy schedules and the c += p0 order, the look-at's inv /
+  z-temp slots (-0x10 / -0x20 swapped) and its row0 home store, the `inv * y` load order in both normalises (source order of the
+  multiply gives identical bytes).
+- Reactors: FUN_004a2440, LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0, SnowFall 0x474c50, Car::SunFactor 0x45dac0 and
+  ModelObject::CheckTriangles 0x4a7920 exact in the full run (no header changed).
+- Result (one full run, no WARNING lines): MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite;
+  relocset 6 of 58; ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged. Every `//` line of the main repo's
+  versions of the changed files is present. Changed: tools/match.py, src/unk_4563e0.cpp, analysis/LOOP.md (one line), this section.
+  No for-merge copy (no header change).
+
+## Iteration 291 (PointsScreen, UpdatePredictedTarget) (2026-12-22)
+
+~45 single-file compiles + 1 full run. x87 behaviour checks first, then frame / register allocation, then the size gap.
+- **AIDriver::UpdatePredictedTarget 0x49e3d0 (src/unk_49b8e0.cpp): 3590 / 1519 -> 3592 / 1339 differing (size now the original's),
+  raw insdiff 503 -> 486 -/+ lines.** x87check --sym --resolve --locals: 0 differing events before and after, insdiff --resolve
+  --hidden empty: no regrouped / swapped float expression and no wrong target, so no behaviour fix was needed.
+  - Kept: the speed cap as one vector scale, `p *= DAT_00500d08 / speed;`, through a new inline `AiVec3::operator*=(float)` (the
+    file-local AiVec3; p is now an AiVec3 like n / v0; the named `k` is gone). Same value (each component times cap / speed).
+    The cap arm's own bytes do not change (k still consumed by the z multiply + jmp); the n normalise squares (`fld st(1); fmul
+    st,st(2)` ... `fstp st(1)`) and the three SetSpline t * t loads come out as the original's.
+  - **Finding: these x87 keep-vs-consume choices are a tie inside the function.** One or two unused int locals (diagnostic probes,
+    not kept) give 1519 / 1738; `v0 += p` / `v1 += p` give 1519; a named `float k` with `p *= k` 1519; no `body` local (car->body read
+    three times) breaks the prologue (3597) but makes the eax/ecx/edx rotation after the loop match the original. So the remaining
+    sites (cap arm, the two v2.LengthXZ compares and arm 3's v2.LengthXZY: original x * x first with z kept, ours z * z first;
+    same value) and the integer rotation are likely the same tie class; typedefs before the function do not move it (iteration 271).
+    The kept spelling is natural, but its gain is a tie result, not evidence that the original wrote `p *=`.
+  - Header lead (include/, not edited): Vec3 has no `operator*=(float)` although the original's other vector classes (ColVec,
+    stage.h AVec, unk_46d830.h) all have one; AiVec3 now carries it locally.
+  - No gain: `n *= kN` (1519), kN without lenN, `next = path->At(i + segmentIndex + 2)`, side before n, operator body forms /
+    AiVec3& return (all identical); `p = car->body->vel` (2992), `const Vec3& vel` (2965), speed as p.LengthXZ() (1557).
+- **RaceMode::PointsScreen 0x48b080 (src/unk_4856e0.cpp): no kept change (1422 / 766, raw 323).** `this` promotion (original: stored at
+  entry, never in a register, its slot reused for `local`) is NOT a symbol-count tie: 1-3 unused locals leave every byte identical.
+  Tried: no `count` local (identical: /Oa CSEs the global into ebx), p / old declared before the loop (identical), `+=` without p / old
+  (1416 / 816), `*pp == m_localPlayer` in the row loop (771), an inline `(Player*, int points) { unk1a54 += points; }` probe (1406 /
+  839: folds to `add [mem],reg`, so the original's three award registers are not an inline += member either).
+- Checks: full match.py MATCH 2027 / NONMATCHING 58 / DIFF 0 / COMPILE FAILED 0; reloccheck 79 findings, 0 definite; relocset 6 of 58;
+  ehcheck 2 definite; phantoms 462 definite (no write); analysis/*.txt unchanged; every `//` line of the main versions present.
+  Changed: src/unk_49b8e0.cpp (AiVec3::operator*=, p as AiVec3, cap arm + `#if 0` old lines, attempt line), src/unk_4856e0.cpp
+  (attempt line only), this section.
+- Merge review (iteration 291, 2026-12-22): both accepted. match.py now warns on stderr (visible under --quiet) for a marker
+  whose definition is not found within 15 lines of its comment block, and stops the search at the next marker; reviewed -- all 2085
+  markers resolve as before, summary format unchanged; other importers pass warn=False. UpdatePose 779 -> 616 (3492 vs 3489):
+  view 8's f[3] scoped to its cross block (slot -0x48, new lever), G2_Normalize in the exact sibling Car::PhysicsStep 0x45bc20's
+  `*= (inv = ...)` spelling (verified, src/unk_45ad10.cpp 1626), nearPlane stored before the rows, rows declared in build order, a
+  per-branch cross operand `a` as branches 2 / 3 have. UpdatePredictedTarget 1519 -> 1339 (size now equal): the speed cap is one
+  vector scale `p *= cap / speed` through an inline AiVec3::operator*=(float), p onto AiVec3 like n / v0 -- same computation, more
+  readable; the byte gain is a tie inside the function (unused-local probes flip it), NOT evidence of the original's spelling.
+  Header lead: Vec3 lacks operator*=(float). PointsScreen 766 unchanged (`this` register home, not a symbol-count tie).

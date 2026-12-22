@@ -105,6 +105,7 @@ temps"). Each target already has a `// NONMATCHING:` note on what differs and wh
 
 Tools (from the workspace):
 - `python3 -I tools/match.py --quiet src/<file>.cpp`: built/original size and differing bytes per function.
+  (2026-12-22) A `WARNING <file>:<line>` on stderr names a marker whose definition is not within 15 lines after its comment block (or comes after the next marker): that function is not checked.
 - `python3 -I tools/insdiff.py --norm src/<file>.cpp 0xADDR`: aligned instruction diff. Start here.
 - `tools/sizegap.py`, `tools/slotmap.py`, `tools/calls.py`, `tools/ehmap.py`, `tools/try_variants.py`
   (set `RT_TRY_DIR` to a new empty subfolder of the workspace: the tool wipes that directory), `tools/idiom.py`: see tools/README.md.
