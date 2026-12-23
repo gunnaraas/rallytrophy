@@ -297,6 +297,11 @@ static __forceinline void AddV(Vec3& v, const Vec3& s)
 // 2026-12-22 (iteration 312), lead only, code unchanged: the original reads DAT_004e134c once (`fld` at 0x49c34f) and keeps it on the
 // x87 stack for C.y, D.y and the branch stores A.y / B.y (`fstp` of st(0) at 0x49c4bd / 0x49c752). Spelling B.y alone as
 // DAT_004e134c: raw 568 -> 549 (3884 bytes), not kept (A.y spelled so too moves the branch layout: raw about 960); relocset still differs.
+// 2026-12-23 (iteration 313, lead only, code unchanged): with A.y and B.y both DAT_004e134c the constant becomes an x87 web (the
+// original's fld / three fstp) and the start and jump order equal the original's: no block moves. The growth of the raw diff
+// (3863 bytes) is the block-local scratch rotor: C.y / D.y no longer take eax / ecx, and from arm 1 on the registers are one take
+// (mod 3) behind. A diagnosis-only volatile read before the arms test restores them (segment diff 174 -> 158), so the original has
+// one more scratch take, probably between the car load and `lea &nearest` in arm 1. B.y alone: 3884 / 2658; not kept (A.y stays 0).
 // Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
 // not matched.
 // Tried 2026-10-31: ~15 variants (member-wise A/B/C init 809->804, z-first init, reads, scoped/reused n1-n3, flat as floats, CopyXZ for A/B/C, D moved into last arm, dead diff removed); original (frame 0x94 vs our 0xb8, ~46 bytes longer) reloads the A/B/C components from memory for each sqrt and shares slots among the Vec3 temps, which no declaration/scoping change reproduced.
@@ -1281,6 +1286,10 @@ inline float HorizontalLength(const Vec3& v)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49e3d0
+// 2026-12-23 (iteration 313, lead only, code unchanged): the first register difference is in the segment-advance loop (`mov eax,
+// [ecx+0x1a7c]; lea edx`, ours edx / eax), the scratch rotor one take off from there on. HorizontalLength(v2) in the two arm
+// conditions (the original's x*x then z*z through st) makes arm 3's condition block equal but leaves 3588 bytes: not kept.
+// Also without gain: `v += p` for the arm adds (3594), HorizontalLength at single length sites, `n.x *= kN`.
 // 3680 vs 3592 bytes; logic complete (control flow, calls and constants checked against the disassembly; not tuned). Finds the AiSegment the car is on from the p 1.43 s
 // ahead of it, evaluates the racing line (Catmull-Rom through the segment's nodes/corner points) at the car and 1.25
 // units ahead, offsets the p sideways by the road width and derives the steering offset (unk34).

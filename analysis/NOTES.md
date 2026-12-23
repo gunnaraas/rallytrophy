@@ -11628,3 +11628,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Respond LEAD, 19 bytes / 12 raw / 0 x87 events: an `Elasticity(stage, ct)` helper used once, sqrtf(t2) for tl, `(float)sqrt(vel.SquaredLength())` in the Scale, work with += / *=. Held back: one-site helper, and the mix of
   sqrt spellings has no evidence.
 - ResolveContacts, ln.x: 330 more forms (five DotXYZ bodies x six ways to name the row x 11 of the variants above): none; `kfor` alone gives 6 raw lines.
+
+## Iteration 313, first part (Wheel::UpdateForces, AI path target leads) (2026-12-23)
+
+- Wheel::UpdateForces 0x46c790 (3561 / 1800 -> 3567 / 1839 of 3573; x87check 80/80, 8 differ as before): body is the CarBody (WheelBody view gone from the file, same bytes), DotZYX at six sums, fabs(alpha) as a double in
+  the limit block. The differing count rises only because the size moved. Where the missing bytes are: fabs(lonVel) recomputed in both divisions, the stiction block's loads of mass / invMass before the dot, the steer product
+  held to the end. Refused because x87check rises: single-expression sums (8 -> 14), fabs(lonVel) as a double (11), `fabs(lonVel) + 0.01f` (9). 220 combinations of the casts scanned.
+- AIDriver::UpdatePathTarget 0x49c130 (2786, code unchanged): with A.y and B.y both from DAT_004e134c no block moves (the iteration 312 note was wrong); C.y / D.y stop taking scratch registers, so the scratch rotor is one take
+  (mod 3) behind from arm 1 on. Condition: one more scratch take between the car load and `lea &nearest` in arm 1.
+- AIDriver::UpdatePredictedTarget 0x49e3d0 (1330, code unchanged): first difference is a scratch register in the segment-advance loop; x and z adds of the three arms load the addend first in the original.
+- StageGrid::FillCells 0x40f390 (1693, unchanged): the frame is 0x7c, the original's 0x78.

@@ -33,7 +33,7 @@ Instruction-multiset view: 9 functions are pure register/scheduling permutations
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
 | 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13661 | 13705 | 8622 | 34 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
-| 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3561 | 3573 | 1800 | 28 | `je     0x46d4f3` | `je     0x46d4e9` |  |
+| 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3567 | 3573 | 1839 | 35 | `je     0x46d4f3` | `je     0x46d4ef` |  |
 | 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 199 | 20 | `fld    DWORD PTR [ebx+0x230]` | `fld    DWORD PTR [edi]` |  |
 | 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | size | 1794 | 1788 | 1123 | 41 | `push   ebp` | `push   esi` |  |
 | 0x473470 | src/unk_472c90.cpp | RainEffect::Update | other | 3324 | 3324 | 36 | 8 | `fld    DWORD PTR [ebp-0x6c]` | `fld    DWORD PTR [ebp+0xc]` |  |
