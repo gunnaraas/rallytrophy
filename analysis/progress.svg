@@ -111,9 +111,7 @@
 <rect x="715.2" y="120" width="2.7" height="36" fill="#e3b341"/>
 <rect x="717.9" y="120" width="7.2" height="36" fill="#3fb950"/>
 <rect x="725.2" y="120" width="5.0" height="36" fill="#e3b341"/>
-<rect x="730.2" y="120" width="11.3" height="36" fill="#3fb950"/>
-<rect x="741.5" y="120" width="2.2" height="36" fill="#e3b341"/>
-<rect x="743.7" y="120" width="18.8" height="36" fill="#3fb950"/>
+<rect x="730.2" y="120" width="32.3" height="36" fill="#3fb950"/>
 <rect x="762.5" y="120" width="59.6" height="36" fill="#3fb950"/>
 <rect x="822.1" y="120" width="10.2" height="36" fill="#3fb950"/>
 <rect x="832.4" y="120" width="1.4" height="36" fill="#3fb950"/>
@@ -635,9 +633,8 @@
 <text x="1018" y="1644" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1670" text-anchor="end" fill="#e6edf3">56. Sky</text>
 <rect x="270" y="1656" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="1656" width="378.3" height="18" fill="#3fb950"/>
-<rect x="648.3" y="1656" width="361.7" height="18" fill="#e3b341"/>
-<text x="1018" y="1670" fill="#e6edf3">51% exact / 100% written</text>
+<rect x="270" y="1656" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="1670" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="1696" text-anchor="end" fill="#e6edf3">57. Texture scroller and window rain</text>
 <rect x="270" y="1682" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="1682" width="740.0" height="18" fill="#3fb950"/>

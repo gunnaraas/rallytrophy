@@ -2108,6 +2108,11 @@ static inline FlareState* StateOf(FlareSprite* s)
 // 2026-12-22 (iteration 297, ~21 compiles, nothing kept): scheduling-window lever (NOTES iteration 296) checked on the light block. Plain natural order 18,1c,98,a0,9c,60: 2924/1074 (9c hoisted next to 1c, 2 and 1.0f share ecx, 0xf in edx); natural order keeping BlendOf dst / StateOf 9c: 2924/1070. On the current order: BlendOf src, StateOf 98, plain dst, `lit` assigned in a chain, a braking temp: 35 unchanged. Probes (removed): 1-8 global stores before the light block or 1-4 inside it leave the 1.0f load at the block top (the probes sink out of the block), and a load/store probe at three positions in the natural order keeps 2 in ecx: the hoist is neither an instruction-count window nor a register-rotation phase.
 // 2026-12-23 (iteration 322, 9 variants, nothing kept, still 35): one SetColor helper for all colour groups (float*, reference to array, chained), on
 // the current and on the natural store order of the light block: 62 to 173 changed lines against 4 (the extra inline sites shift the budget).
+// 2026-12-23 (iteration 329, ~14 variants, nothing kept, still 35), traced. In the natural order of the light block (18, 1c, 98, a0, 9c, 60.., 3c,
+// 70.., 20, lightSprite, 40.., 24) the scheduler already gives the original's order; only the registers of the constants 2 / 0xf / 1.0f are wrong.
+// Condition: the 0xf web (2 references, priority 18, only edx allowed) must get no register, so the 1.0f web must be live across both 0xf stores
+// and overlap the web of 2; then 2 takes edx and `test dl` follows. This replaces the older condition on the 1.0f load's priority. Colours first
+// gives the registers but stores the colours before 98 / a0 / 9c. int& setters add no scheduler edges (7 forms).
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;

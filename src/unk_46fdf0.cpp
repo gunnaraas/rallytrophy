@@ -568,6 +568,15 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // 0x470d24 holds one entry fewer in the original, the x87 copy of a parenthesised pair. Inferred, not proved: the sums are the plain
 // unparenthesised Dot() and VC6 orders the terms x, z, y by their product keys. With today's numbers Dot() everywhere gives z, y, x (140
 // differing, but other rounding), so it is not kept.
+// 2026-12-23 (iteration 329, about 75 variants, over the limit of 60; source unchanged, 167 differing). Traced: the first set calls
+// SetInverseOf (0x472c90), the tail has it expanded with the zeros forwarded. One helper used at both places, `SetInverse(out, m)` =
+// `out.SetInverseOf(m)` plus the three translation sums, gives exactly that when SetInverseOf is an inline member: the first site's budget
+// share refuses it (cost 274), the second one's expands it. With whole-Vec3 rows and the caster loop reading the sphere centre through a
+// reference, all operand orders and the association of both sets of sums are the original's (161 differing / 3336 B, resolved listing
+// 114 -> 92 lines). Lead: analysis/leads/prepare_329_setinverse.patch; not kept, it needs SetInverseOf inline in include/scene_object.h
+// and Vec3 rows in the matrix (raw casts in the patch). RasteriseObject then grows to 1539 B and has to refuse the call.
+// Left on that form: (1) light tests: numbers of dir / right; (2) plane 0, y / z: with g_shadowPlanes[] as the only name at least 3 fewer
+// globals numbered before it, with three separate objects 4 or 5 fewer; (3) the scheduler window of both sets of sums.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -1052,6 +1061,17 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // loaded first in all three x terms only if its number mod 4 is 2 with v0 mod 8 in 0..1, or 3 with v0 mod 8 in 0..3 (now 1 and 5), while ny
 // and nz keep 0 and 1. Six dummy locals before v0 move v0 (195) but not the bases: symbols alone cannot do it, the test needs 1 or 2 more
 // shared expressions between nz's base and nx's.
+// 2026-12-23 (iteration 329, 59 variants; source unchanged, 597 differing, because the one-use helper is for exact functions only).
+// Leads: analysis/leads/projectmeshes_329_outside_shadow.patch (1788 B, 50 differing, x87check 0 of 22) and projectmeshes_329_12bytes.patch
+// (1788 B, 12 differing). Both: the one-exit EmitVertex, and the plane loop as one helper that takes the three positions,
+// `OutsideShadow(a, b, c)` with `const ShadowPlane& plane`; both functions __forceinline (plain inline: the budget refuses calls, 1515 B).
+// Traced: idx then has priority 152 against nf's 156 (156 before), the original's head registers. x terms: v0 has to be 3 symbols later;
+// references that are read several times give them (first patch: the face record, sphere, centre; second: normal, circle, centre).
+// Left in the first: y term of the first test (v0->y's base number mod 4 must be above ny's; now 828 and 1441, 0 and 1) and the operand order
+// of the position += in copies 1 and 3. Left in the second: the same y term, `normal` moves the light row's bases by one (dn reads y
+// before z), and the step variable is at +0x14 instead of +0x18.
+// 2026-12-23 (iteration 329, merge review): best lead analysis/leads/projectmeshes_329_one_hunk.patch: 1788 B, 12 differing in ONE place. The three plane
+// tests as one PlaneDistance(plane, p) and all sums in z, y, x order, without the references. Left: operand order of the first plane test only.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;

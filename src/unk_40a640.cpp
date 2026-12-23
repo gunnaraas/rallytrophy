@@ -295,6 +295,12 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // helper of the exact Car::CollectNearbyGeometry 0x4581f0, Scale() for the edges and the half extent, s = mx; s -= mn, other g forms,
 // removing st / bx / m / rq / rad / distSq steps / holder locals in combinations (157 compiled, y / z never flips). With dead dummy
 // locals before `dir` (diagnosis only) the y square is first at +628 in 560..760; 0..96 none, 96..560 not tried.
+// 2026-12-23 (iteration 329, ~65 variants, nothing kept, still 18), symbol numbers traced. Conditions: (A) dir.y numbered 681 or 682, i.e. at most
+// 448 expression temporaries (21 fewer) when the 161st named symbol is made (in g's constructor), with the 170 / 171 named symbols before dir.y
+// unchanged; (B) at most 512 temporaries at the end, else ay / az change shape; (C) for the operands of the drag's `force.x +=`: number of the
+// operator* result mod 8 above that of the force pointer. A form that meets A and B (three member additions for `s += mn`, begin()[i] in
+// PlayerAt, a whole copy of angVel, SquaredLength() in the final test, no holderB) puts dir's squares in the original's order but flips C: 20.
+// (D) open: the original loads y before z in dir.Length(); the cause was not found. Also open: g.y's store against force.x's load.
 void StageSign::Step(int dt)
 {
     time += dt;

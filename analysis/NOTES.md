@@ -12149,3 +12149,19 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Unwind data of UpdateWheelContact: the unused Vec3 named `v` gets the original's ebp-0x58 (computed first). The same name fits in Collide, CollideWith and here: probably one habit of the authors (a Vec3 v declared and never used).
 - Result of iteration 328: 2069 -> 2071 / 14, 96.73% of the bytes. Baselines: ehcheck 5 (542 / 537), reloccheck 32 / 0, relocset 1 of 14, phantoms 401.
 - LEVER for the rest: a line that was tuned differently at several places is suspect; write it once, then look for the global shift.
+
+## Iteration 329 (Sky::Update exact; InitEnvironment 27; ProjectMeshes down to one hunk as a lead) (2026-12-23)
+
+- Sky::Update 0x475eb0 (1441 bytes): 49 -> EXACT. Length3 (the helper of the exact Stage::UpdateAnimal) with its result in a local (read from the diff); found by trying: `v` holds the y half extent as well, and (float)cos beside sinf. Both tagged
+  fakematch, neither works alone.
+- Stage::InitEnvironment 0x4137c0: 63 -> 27: the second particle sprite through sprite9e0, like its twin sprite9dc. Left: (1) skid colour: a setter that writes alpha first for the skid's unk60 gives the original's bytes (12 lines left, all from
+  (2)); (2) registers of 0xb / 1. CORRECTION to iteration 316: a full tie goes to the highest web NUMBER, not the first use; numbers are reused from freed webs, last in first out. Needed: number(-1) > number(1) > number(0xb); ours 96, 60, 95.
+- ParallelShadow::ProjectMeshes 0x471ab0: source 597, LEADS: projectmeshes_329_one_hunk.patch 12 bytes in ONE hunk (1788 B): EmitVertex with one exit, the plane loop as OutsideShadow(a, b, c), the three tests as one PlaneDistance(plane, p), every sum
+  in z, y, x order, no extra references. Not merged: OutsideShadow has one call site and the function is not exact. Left: the first plane test's operand order: the base number of v0's fields mod 4 has to be above the plane's y. No spelling of
+  the helper changes it (120 forms), nor do 512 combinations of the neutral forms before v0: do not scan again, trace the numbers (projectmeshes_329_12bytes / _outside_shadow are older forms).
+- ParallelShadow::Prepare 0x470940 (167): LEAD prepare_329_setinverse.patch (161): one SetInverse(out, m) for both matrix steps, with SetInverseOf inline: all operand orders of both sets of sums right. Needs SetInverseOf inline in
+  include/scene_object.h, Vec3 rows in the matrix, and RasteriseObject has to refuse the expansion. Left: light tests, plane 0, scheduler window of the sums.
+- StageSign::Step (18): `dir.y` has to be number 681 or 682: 21 expression temporaries fewer at the 161st named symbol, at most 512 at the end, and a mod 8 relation for the drag's force.x. One form meets the first two and flips the third.
+- Car::LoadTextures (35): in natural store order the schedule is right and only the registers of 2 / 0xf / 1.0f are wrong: the 1.0f web has to be live across both 0xf stores, so that 0xf gets no register.
+- Result of iteration 329: 2071 -> 2072 / 13, 96.92% of the bytes. Baselines: ehcheck 5 (543 / 538), reloccheck 32 / 0, relocset 1 of 13, phantoms 401.
+- LESSON confirmed: writing the uneven lines ONE way removed 3 of the 4 last hunks of ProjectMeshes; the references that had been tuned in became unnecessary.

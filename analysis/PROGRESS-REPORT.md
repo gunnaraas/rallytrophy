@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2071 / 2085 (99.33%) | 718,093 / 742,384 (96.73%) |
-| &nbsp;&nbsp;of which C++ | 2032 / 2085 (97.46%) | 674,484 / 742,384 (90.85%) |
+| Byte-exact | 2072 / 2085 (99.38%) | 719,534 / 742,384 (96.92%) |
+| &nbsp;&nbsp;of which C++ | 2033 / 2085 (97.51%) | 675,925 / 742,384 (91.05%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 38 | 43,597 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 14 | 24,291 |
+| Written, not yet exact | 13 | 22,850 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████████░░░ 90.85% of code bytes
-exact   █████████████████████████████░ 96.73% of code bytes
+C++     ███████████████████████████░░░ 91.05% of code bytes
+exact   █████████████████████████████░ 96.92% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -89,7 +89,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
 | Skid marks | `0x4741a0`–`0x474c50` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Sky | `0x4758b0`–`0x476490` | 13 / 14 / 14 | 51.1% | 100.0% | `████████████` |
+| Sky | `0x4758b0`–`0x476490` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Texture scroller and window rain | `0x476490`–`0x477370` | 19 / 19 / 19 | 100.0% | 100.0% | `████████████` |
 | Wheel spray | `0x477370`–`0x478020` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Exhaust smoke | `0x478020`–`0x478870` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |

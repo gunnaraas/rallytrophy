@@ -1736,6 +1736,15 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-23 (iteration 325, 15 variants, nothing kept: 63): the colours as three floats plus a separate alpha (alpha after or before, float* or Vec3&) or alpha first inside
 // the setter, for all colours, only unk60 or only unk70: 32 to 50 differing lines against 30 (closest: rgb then alpha for unk60, 32, which puts particles b's 0x6c in place but
 // moves the skid's 0x974 and the glow sprites' 0x720).
+// 2026-12-23 (iteration 329, 55 variants): 63 -> 27: the second particle sprite through sprite9e0 instead of a local. Open, both traced:
+// (1) Skid colour. Replaying the scheduler without the three x87 copy entries (op 162) of the colour arguments gives exactly the original's
+// order (974 968 978 984 96c 97c esi 970 980). The entries come from forwarding a parameter with one definition and one use. scene.skidMarkColor
+// loads y and z without them, but x becomes an int copy unless another store stands between its load and its store. A setter that writes alpha
+// first, for unk60 of the skid only, gives the original's bytes here (12 differing lines left, all from (2)); used for both particle sprites too it
+// moves sprite9dc's 0x6c. Not kept: one use, and the function is not exact.
+// (2) Registers of 0xb / 1. This corrects iteration 316: a full tie goes to the highest web NUMBER, not to the first use. The numbers are reused
+// from freed webs, last in first out. Condition: number(-1) > number(1) > number(0xb); ours are 96, 60, 95 (-1, 1, 0xb). They depend on the webs
+// of the code before, not on the order of the glow fields. 20 neutral spellings upstream shift all three but never swap the last two.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1840,16 +1849,17 @@ void Stage::InitEnvironment(const std::string& dir)
     Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
     Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
     sprite9dc->unk24 = 4;
-    Sprite* b = new Sprite;
-    b->texture = sprite9dc->texture;
-    b->unk98 = 0xd;
-    b->unk9c = 2;
-    b->unk18 = 5;
-    b->unk1c = 6;
-    Sprite::SetColor(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    sprite9e0 = b;
-    Sprite::SetColor(b->unk70, 0, 0, 0, 0);
-    b->unk24 = 4;
+    // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
+    // lines: commit d1a538c5.
+    sprite9e0 = new Sprite;
+    sprite9e0->texture = sprite9dc->texture;
+    sprite9e0->unk98 = 0xd;
+    sprite9e0->unk9c = 2;
+    sprite9e0->unk18 = 5;
+    sprite9e0->unk1c = 6;
+    Sprite::SetColor(sprite9e0->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9e0->unk70, 0, 0, 0, 0);
+    sprite9e0->unk24 = 4;
     Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
     sprite6b4.unkb8 = -1;
     sprite6b4.unk18 = 2;

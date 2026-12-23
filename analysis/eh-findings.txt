@@ -1,5 +1,5 @@
 # tools/ehcheck.py: MATCH functions whose built EH data differs from the original's FuncInfo
-# EH 542 MATCH functions with EH / 537 identical / 5 definite / 0 suspect only (definite findings 5)
+# EH 543 MATCH functions with EH / 538 identical / 5 definite / 0 suspect only (definite findings 5)
 src/config.cpp Config::Validate 0x4079c0: [presence] maxState orig 12 built 11, try blocks orig 0 built 0
 src/unk_419f00.cpp ??0ColModel@@QAE@PAXH@Z 0x419f30: [funclet] state 0: target differs: orig [8d 4d 9c | e9 94 ac f5 ff -> 0x430720] built [8d 4d 9c | e9 00 00 00 00 -> ??1CStr@@QAE@XZ]
 src/unk_41b9e0.cpp CarBody::Respond 0x41ef60: [funclet] state 17: code differs: orig [8d 8d d0 fe ff ff | e9 78 ca f2 ff -> 0x402c90] built [8d 8d b8 fe ff ff | e9 00 00 00 00 -> ??1Vec3@@QAE@XZ]
