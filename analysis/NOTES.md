@@ -12064,3 +12064,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - A repeated small helper may be __forceinline in the original: if an exact function of the project needs it forced, use the same definition elsewhere.
 - Stage::InitEnvironment 0x4137c0: 63, unchanged (15 colour setter forms). Wish: SetDeferred as a member of TextureCacheState beside SetDetail (LoadConfig may flip).
 - 2065 -> 2066 / 19. Baselines: ehcheck 6 (537 / 531), reloccheck 37 / 0, relocset 2 of 19, phantoms 401.
+
+## Iteration 325, third part (Car::Car exact) (2026-12-23)
+
+- Car::Car 0x45e480 (13705 bytes, the largest function that was open): 1214 -> EXACT. Steps: `char number[7]` (slot order by references * 1000 / size: only 5, 6 or 7 bytes put it before tyreLod's slot, and the same sort places the five loop
+  locals; now 1172), FirstMeshNode() at every meshes.At(0), the first color134 store through a pointer to the colour (alias edge), PtrVec::Destroy and `P != E` in the insert, CarString::Assign(x, 0, npos) in the copy, then one byte
+  (`[eax+ecx]`) that depends on symbol numbers modulo 2048.
+- HONEST NOTE: that last byte was found by grids over byte-neutral spellings (512 subsets, 22 exact; then 16, 1 exact), not derived. The chosen set (whole-vector copies for the wheel position, SetZero, Row(2), SetLampSprite, FirstMeshNode) is
+  natural code but no evidence of the original's text; tagged fakematch. Any edit in the function can turn the byte again: re-run match.py.
+- Correction to the second part of iteration 324: the spill order of the five locals was not the cause; the sort is an unstable quicksort, so another entry (number) moved them.
+- Still stand-ins in the file: CarString, CtorPathString, PtrVec. Wish: a 4-float colour in ShadowObject at 0x128 would replace the `tint` pointer.
+- History moves: helpers belong above the marker, and a `// SYMBOL:` line must stay with it (match.py takes the first definition after the marker).
+- Result of iteration 325: 2065 -> 2067 / 18, 94.80% of the bytes. Baselines: ehcheck 6 (538 / 532), reloccheck 37 / 0, relocset 2 of 18, phantoms 401.
