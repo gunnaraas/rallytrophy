@@ -859,6 +859,14 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // test reads the packed indices into ib / ia first, as TriCollector::Contact 0x419770; the distance subtracts in place in tc. Left: the mask
 // loop's registers. The original keeps c in ebx and the second and third vertex are read again after PlaneMask; here those two vertex
 // webs (priority 80 and 52) and the first (56) stand before c (44), so c is spilled. Previous lines: commit c9eaac7c.
+// 2026-12-23 (iteration 316): 451 -> 436 differing bytes: the mask starts as `c = ~0u; c &= ...`, as in CollideWith; the first mask now equals the original.
+// Previous lines: commit 75ebb745. Traced, the priority formula gives every number: c was 44, now one web of 56, v[1] = v[2] = 72. c needs 72 (a tie
+// goes to c, it is defined later): one more counted use in the last block, or two more webs there. 55 VertMask signatures give the same code.
+// LEAD: `c &= ` in both arms of VertMask (c by reference) puts c in ebx with both reloads, raw insdiff 428 -> 151, but the arms do not join,
+// `test ebx,ebx` stays, and CollideWith goes 46 -> 1000 or more. State 8: the slot of an unused object depends on its name and on the names
+// of the other locals, not on its place in the source: `Vec3 v` gives the original's ebp-0x80 if pl / sph / pt are called planes / cc / p, as in
+// CollideWith (a coincidence is possible: 1 name in 12). Start: the state 4 mark takes the free slot in cycle 28, the fmul is ready in 29;
+// the original's mark is not ready before 29. Seven places for mn / mx and the widths: none.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -971,7 +979,8 @@ int CarBody::Collide(TriCollector* q, int unused)
             tail = 0;
             while (scan != 0) {
                 Tri* cur = scan;
-                unsigned int c = VertMask(scan->v[0], pl); // outcode bits shared by all three vertices
+                unsigned int c = ~0u; // outcode bits shared by all three vertices
+                c &= VertMask(scan->v[0], pl);
                 c &= VertMask(scan->v[1], pl);
                 c &= VertMask(scan->v[2], pl);
                 scan = scan->next;
@@ -1338,6 +1347,9 @@ int ColBody::Collide(TriCollector* q, int unused)
 // Left: only the scratch rotor from the first vertex mask to c1 / c2. Traced: the reload of t->v[0] after PlaneMask must be coloured after the
 // first `c = v->pad` web (ours: priority 80 against 68), the reload of t->v[2] before the third one (80 against 84). Then v[0] avoids ecx,
 // the first mask gets ecx and every later scratch register follows. About 450 cull-loop, VertMask and declaration forms: none.
+// 2026-12-23 (iteration 316, code unchanged): correction, our q is at ebp-0xa8, not at the original's ebp-0x68 (v1's slot). Its slot depends on the names of
+// the locals (see Collide); 12 names with 24 sets of names for the other locals do not give -0x68. Mask loop, priorities: first pad 68 against the
+// reload of v[0] 80, second reload 88 / pad 84, third reload 80 / pad 84; the original needs first pad > reload and third reload > pad.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was
@@ -1601,6 +1613,8 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // component by component (no m2), fv copy-constructed, and the work sum split after x. unused3 (nothing reads or writes it) stays: the
 // original's unwind states count an object there. Previous lines of the body: commit e92556f4.
 // ehcheck: 1 definite finding stays: state 17 (unused3) is at ebp-0x130 in the original's unwind table, ebp-0x148 here; the original names 24 bytes less before it. The object is never used.
+// 2026-12-23 (iteration 316): correction: the slot of an unused object depends on its name and the names of the other locals, not on the size of what is declared before it. 65 names for it give four slots
+// (-0x138, -0x148, -0x154, -0x160), 234 variants with one other local renamed as well: never -0x130.
 // Response of the body to its contact records (elems): sums the approach velocities per axis, turns each contact into an impulse and
 // a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
 // History: analysis/history/unk_41b9e0.md

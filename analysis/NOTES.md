@@ -11728,3 +11728,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - As a member (Player::GetSegmentIndex in include/unk_481390.h) it gives the same code here, but any new declaration in that header flips StageConfigLoader::LoadConfig 0x411600 (3 bytes, the tie of NOTES 199). For the port: a Player member.
 - RaceMode::RunArcade 0x433bc0 (1091, unchanged). Webs: this 356, state 227, limit -87, constant 0 -92, constant 1 -118, rally -156; the original has limit in memory, 0 in ebx, rally in ebp. The old condition was not complete:
   with limit out (volatile, diagnosis only) the constant 1 takes ebp before rally. So rally must rise above -118 as well, or both limit and the constant 1 fall below -156. About 130 spellings: none.
+
+## Iteration 316, second part (CarBody::Collide 436; the slot of unused objects) (2026-12-23)
+
+- CORRECTION to iteration 314, third part, and iteration 315, fourth part: the slot of an object no instruction uses does NOT follow from the size of the locals declared before it. It depends on the object's NAME and on the names of
+  the other locals (measured in Collide, CollideWith and Respond; place in the source has no effect). Likely the order of a hashed symbol table (not read in the compiler). So such an offset says something about the authors' names, not
+  about missing locals. Respond: 65 names give four slots, 234 more variants with one other local renamed: none at the original's ebp-0x130. Collide: `Vec3 v` with planes / cc / p (CollideWith's names) gives the original's -0x80.
+- CarBody::Collide 0x41ca70: 451 -> 436 (x87check 0 of 38): the mask starts as `c = ~0u; c &= ...` as in CollideWith. The mask's web c has priority 56 and needs 72 (a tie goes to c): one more counted use in the last block, or two
+  more webs there. LEAD: `c &= ` in both arms of VertMask, c by reference: raw 428 -> 151, but CollideWith 46 -> 1000 or more.
+- CarBody::CollideWith 0x41d7d0 (81, unchanged): first pad 68 against the v[0] reload 80, second reload 88 / pad 84, third reload 80 / pad 84; the original needs first pad above its reload and third reload above its pad.
+  55 VertMask signatures give identical code.
