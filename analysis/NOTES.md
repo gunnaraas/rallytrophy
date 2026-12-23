@@ -11770,3 +11770,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   sets of translation sums. LEAD, refused as inconsistent: the second set written out: 144. Left: load order of the first dot, plane 1's z term, the tail sums, and the tail's schedule.
 - TraceNodeSweep 0x4bb3a0 (100, unchanged): slots. Our `cnt` is at ebp-0x20 with 4 references, the original's at ebp-0x54 (there ebp-0x20 is `verts`). With 3 references it would sort after the 12-byte vectors. For that cnt must be
   in ecx at the loop head (original: chunk edx, list begin ebx, cnt ecx; ours ecx, edx, ebx), so that it is not stored and loaded again.
+
+## Iteration 317, third part (float events of all NONMATCHING functions) (2026-12-23)
+
+- x87check --sym --resolve over the 31 NONMATCHING functions: 24 have 0 differing events. Read by hand, not real differences: StageGrid::FillCells (2: only the address form of the cell, equal after replacing it), TraceNodeSweep (7: the
+  original keeps the plane pointer in a local, same sums), ParallelShadow::ProjectMeshes (1: y * y + z * z against z * z + y * y, same value; the tool calls its result unreliable), ReplayFiles::Load (1 event against 0: a float
+  copied by fld / fstp against by int).
+- Open, to be read by hand before a port relies on them: AIDriver::UpdatePathTarget 0x49c130 (39, 118 against 125 events), LobbyScreen::Draw 0x43b1d0 (14, 38 against 37), Wheel::UpdateForces 0x46c790 (8 of 80).
