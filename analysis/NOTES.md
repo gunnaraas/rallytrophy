@@ -11763,3 +11763,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ReplayFiles::Load 0x403ca0 (27): the scratch rotor is at 1 at the Read `lea` (line 81 of the function) and must be at 2: one more pick (mod 3) between lines 27 and 81 that leaves no instruction. No form tried this round.
 - Car::LoadTextures 0x463940 (35): on the real Sprite with SetColor instead of the FlareSprite view (17 variants): 111 to 951 raw lines against 4. SetColor takes inline budget there: ~string is called out of line (2876 bytes).
   The view is still to be retired, but not with this spelling. Condition of the rest as before: the `1.0f` load has scheduler priority 18 and needs 13 or less (not measured again).
+
+## Iteration 317, second part (ParallelShadow::Prepare 167; TraceNodeSweep's slots) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940: 199 -> 167 (x87check 1 -> 0 of 54; reloccheck baseline 48 -> 46 findings). BEHAVIOUR FIX: since iteration 307 plane 0 was summed (z + y) + x; the original has (x + z) + y. DotXZY() for plane 0 and both
+  sets of translation sums. LEAD, refused as inconsistent: the second set written out: 144. Left: load order of the first dot, plane 1's z term, the tail sums, and the tail's schedule.
+- TraceNodeSweep 0x4bb3a0 (100, unchanged): slots. Our `cnt` is at ebp-0x20 with 4 references, the original's at ebp-0x54 (there ebp-0x20 is `verts`). With 3 references it would sort after the 12-byte vectors. For that cnt must be
+  in ecx at the loop head (original: chunk edx, list begin ebx, cnt ecx; ours ecx, edx, ebx), so that it is not stored and loaded again.

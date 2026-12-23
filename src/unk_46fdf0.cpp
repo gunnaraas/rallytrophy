@@ -472,6 +472,13 @@ struct Quad4 { float a, b, c, d; };
 static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
 #endif
 
+// 2026-12-23 (iteration 317): dot product summed (x + z) + y, the original's association in the plane-0 distance and the light
+// matrix's two sets of translation sums (its other sums are z, y, x: DotFromZ).
+static inline float DotXZY(const Vec3& a, const Vec3& b)
+{
+    return (a.x * b.x + a.z * b.z) + a.y * b.y;
+}
+
 // 2026-12-22 (iteration 307): dot product summed from the z term down; ParallelShadow::Prepare's three light tests and three plane distances.
 static inline float DotFromZ(const Vec3& a, const Vec3& b)
 {
@@ -542,6 +549,11 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // fwd's, the other two up's and right's above dir's. No declaration order of c / dir / fwd / up / right does that. Previous lines: commit 4c674075.
 // 2026-12-22 (iteration 312): the light rows and lead->position are copied as whole vectors (were x / y / z stores): 3336 B, 199
 // differing unchanged, raw insdiff 98 -> 96. Previous lines: commit 8b843699.
+// 2026-12-23 (iteration 317): 199 -> 167 differing (3336 B), x87check 1 -> 0 differing events. Behaviour fix: since iteration 307 plane 0
+// (0x50950c) went through DotFromZ, i.e. (z + y) + x, against the original's (x + z) + y. Plane 0 and both sets of translation sums
+// now go through DotXZY. Not kept (lead): DotXZY for plane 0 and the first translation only, the second written out as before: 144
+// differing. 1..32 dummy locals and helper body / argument orders do not lower it further. Left: the load order of the first dot, the
+// plane-1 z term and the tail sums, and the schedule of the tail.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -571,7 +583,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 #if 0
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
-        DAT_0050950c = DotFromZ(DAT_00509500, c);
+        // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
+        DAT_0050950c = DotXZY(DAT_00509500, c);
 
         Vec3* up = &lead->world.Row(1);
         float ut = DotFromZ(*up, dir);
@@ -647,9 +660,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
         DAT_00509680.m[15] = 1.0f;
         DAT_00509640.SetInverseOf(DAT_00509680);
-        DAT_00509640.m[12] = -((DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2]) + DAT_00509680.m[13] * DAT_00509680.m[1]);
-        DAT_00509640.m[13] = -((DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6]) + DAT_00509680.m[13] * DAT_00509680.m[5]);
-        DAT_00509640.m[14] = -((DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10]) + DAT_00509680.m[13] * DAT_00509680.m[9]);
+        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), DAT_00509680.Row(3));
+        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), DAT_00509680.Row(3));
+        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), DAT_00509680.Row(3));
         DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
@@ -786,9 +799,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[9] = DAT_00509680.m[6];
         DAT_00509640.m[10] = DAT_00509680.m[10];
         DAT_00509640.m[11] = 0.0f;
-        DAT_00509640.m[12] = -((g_shadowSphere.centre.x * DAT_00509680.m[0] + g_shadowSphere.centre.z * DAT_00509680.m[2]) + g_shadowSphere.centre.y * DAT_00509680.m[1]);
-        DAT_00509640.m[13] = -((g_shadowSphere.centre.x * DAT_00509680.m[4] + g_shadowSphere.centre.z * DAT_00509680.m[6]) + g_shadowSphere.centre.y * DAT_00509680.m[5]);
-        DAT_00509640.m[14] = -((g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10]) + g_shadowSphere.centre.y * DAT_00509680.m[9]);
+        // 2026-12-23 (iteration 317): the second translation through DotXZY too, the same sums (previous lines: commit ee7ce195).
+        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), g_shadowSphere.centre);
+        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), g_shadowSphere.centre);
+        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), g_shadowSphere.centre);
         DAT_00509640.m[15] = 1.0f;
         *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
         spriteB.unk60[0] *= 0.9f;
