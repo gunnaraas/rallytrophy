@@ -105,6 +105,8 @@ static __forceinline void C4_AssignInline(std::string& line, const char* text)
         s.ptr[length] = 0;
     }
 }
+// 2026-12-23 (iteration 314): `total` as in C4_AppendInline and <xstring>'s append(s, n) (_N = _Len + n, passed to
+// _Grow and _Eos): the eight string rows of LobbyScreen::Draw lose their 6 extra bytes each. Previous lines: commit e92556f4.
 static __forceinline void C4_AppendEos(std::string& line, const char* text)
 {
     C4_LineLayout& s = (C4_LineLayout&)line;
@@ -113,9 +115,10 @@ static __forceinline void C4_AppendEos(std::string& line, const char* text)
         std::_Xlen();
     }
     if (length > 0) {
-        if (s.Grow(s.len + length, false)) {
+        unsigned int total = s.len + length;
+        if (s.Grow(total, false)) {
             std::char_traits<char>::copy(s.ptr + s.len, text, length);
-            s.Eos(s.len + length);
+            s.Eos(total);
         }
     }
 }
@@ -564,6 +567,13 @@ void LobbyScreen::Layout()
 // jumps to one label only from 21 bytes on; with the text id in a local before each case 1 Print call the host arm and case 2 share 21 bytes and the client
 // arm stays apart, as in the original (now host and client merge at 22). That is a one-use local, and with it, or with the status arms in the
 // original's order (iteration 274), the output is longer (1192 / 1189 lines). The larger size gap comes from code before the status switch.
+// 2026-12-23 (iteration 314): 5026 / 3104 -> 4973 / 2932 (original 5003), raw insdiff 1768 -> 1362 lines, --norm
+// 738 -> 836 (register names only: with registers masked the changed lines go 308 -> 306; `total` takes ebx where the
+// original has ebp and big in ebx). Block table: rows +6 x8 gone; left is the button case 1, where our host / client
+// Print tails merge (-36) and the original's do not. With `int id = 0x7d + (unk2c ? 0xb2 : 0);` / `int id = 0x17 +
+// (unk2c ? 0x118 : 0);` before the two Print calls the switch is the original's (5007 / 2946, raw 1367); not kept,
+// one-use locals (the exact spelling `int id = ?:` in unk_4856e0 has two uses). Real std::string in place of the C4_*
+// stand-ins needs a caller size of 1895-1917 (ours 2603) for the original's call set (inlsim): 5144, not viable.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 // 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
 // - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/unk_4303e0.cpp:

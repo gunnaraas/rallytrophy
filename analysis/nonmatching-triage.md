@@ -27,7 +27,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | other | 1861 | 1861 | 4 | 4 | `fld    DWORD PTR [ebx]` | `fld    DWORD PTR [esi+0x20]` |  |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
 | 0x433bc0 | src/unk_4303e0.cpp | Game::RunArcade | other | 1848 | 1848 | 1091 | 19 | `xor    ebx,ebx` | `xor    ebp,ebp` |  |
-| 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5026 | 5003 | 3104 | 92 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
+| 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 4973 | 5003 | 2932 | 52 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 150 | 2 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x2c],esi` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
@@ -39,7 +39,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x473470 | src/unk_472c90.cpp | RainEffect::Update | other | 3324 | 3324 | 36 | 8 | `fld    DWORD PTR [ebp-0x6c]` | `fld    DWORD PTR [ebp+0xc]` |  |
 | 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | other | 1441 | 1441 | 49 | 16 | `fld    DWORD PTR [eax+0x8]` | `fld    DWORD PTR [eax+0x4]` |  |
 | 0x48b080 | src/unk_4856e0.cpp | RaceMode::PointsScreen | other | 1422 | 1422 | 766 | 13 | `push   edi` | `mov    ebp,ecx` |  |
-| 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5688 | 5672 | 3496 | 11 | `mov    DWORD PTR [ebp-0x1c],esi` | `mov    DWORD PTR [ebp-0x20],esi` |  |
+| 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5668 | 5672 | 3512 | 6 | `mov    DWORD PTR [ecx],eax` | `xor    edx,edx` |  |
 | 0x49c130 | src/unk_49b8e0.cpp | AIDriver::UpdatePathTarget | size | 3882 | 3877 | 2786 | 56 | `mov    DWORD PTR [esp+0x2c],eax` | `mov    DWORD PTR [esp+0x1c],eax` |  |
 | 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::UpdatePredictedTarget | other | 3592 | 3592 | 1330 | 16 | `mov    eax,DWORD PTR [ecx+0x1a7c]` | `mov    edx,DWORD PTR [ecx+0x1a7c]` |  |
 | 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::CanOvertake | size | 520 | 522 | 333 | 5 | `fld    DWORD PTR [eax+0x1d0]` | `mov    ecx,DWORD PTR [edi+0x24]` |  |
