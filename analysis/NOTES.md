@@ -11415,3 +11415,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::CollectNearbyGeometry 0x4581f0: 67 -> 24 with the sphere set through a pointer (as UpdatePose, PlaceAt): not kept as a one-site helper; third function that wants
   TriCollector::SetSphere. Left then: `fmul [ebp-0x48]` (ay scale) before the trans / point / result address setup; 480 variants, none.
 - AIDriver::CanOvertake 0x49f1f0 (14 variants) and ApplyDetailSettings 0x42a210 (30: most still drop `and ecx,0xff`): no gain.
+
+## Iteration 308 (rain constructors: field references make the per-field pointers; WindowRain exact) (2026-12-22)
+
+- WindowRain::WindowRain 0x4766d0 (934 / 338 -> exact) and CarRain::CarRain 0x46d830 (1073 / 341 -> 1048 / 39, original 1048). The original's six induction pointers per vertex
+  (colour, normal, u, v, u2, v2) are not source cursors: the source steps one EffectVertex* and passes each field by reference to an inline helper, once per vertex
+  of the quad. Member stores through the pointer, or an EffectVertex& parameter, keep one pointer (1201 bytes in CarRain).
+- Lever: where the original keeps one induction pointer per struct field, try an inline helper with a reference parameter per field over a single element pointer.
+- Inlining explained none of the size: every site in both constructors is accepted.
+- CarRain, left: savedHood.m[2] / m[1] should be stored between the two `lea` of the `new` size and the three trunkPos stores just before the push; ours the other way round.
+  480 of 720 statement orders and several spellings of the position reset: none. Scheduler not traced there.

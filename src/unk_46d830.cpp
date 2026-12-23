@@ -54,6 +54,21 @@ static __forceinline void ResetPart(SceneTransform& t, Vec3& p)
     t.SetIdentity();
     p.x = p.y = p.z = 0.0f;
 }
+// 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field
+// references are what give the original's six per-field induction pointers (member stores through `v` or an
+// EffectVertex& parameter keep one pointer: 1201 bytes).
+static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+                                        float tv)
+{
+    color = 0xffffffff;
+    float* n = &normal.x;
+    n[0] = 0; n[1] = 0; n[2] = 0;
+    u = tu;
+    v = tv;
+    u2 = 0;
+    v2 = 0;
+}
+
 // NONMATCHING: RALLYTROPHY 0x46d830
 // 1117 vs 1048 bytes. The identity/zero store order of the ten-odd member matrices and vectors now equals the
 // original's (the hood's tail is deliberately written late), but VC6 hoists the operator new size arithmetic and
@@ -119,6 +134,10 @@ static __forceinline void ResetPart(SceneTransform& t, Vec3& p)
 // In-guard forms with the original's allocation: per-vertex P-first (66), split step groups (62, = now), SnowFall per-store
 // steps (sf: 1064 B / 333 differing but raw insdiff 86 -/+ vs 72; pairs 0-1 do move up, after vertex 0), grouped-pair
 // SnowFall (68-94). Hoisting only pU2 spills u2 and v (x1): the earlier-block effect is per cursor. Left as before (341 / 1073 B).
+// 2026-12-22 (iteration 308): 341 -> 39 differing bytes, 1073 -> 1048 (the original's size). The vertex loop writes through
+// one EffectVertex pointer (`v++` per vertex) and SetDropVertex takes each field by reference, as in the exact WindowRain
+// constructor (0x4766d0); the whole loop is now the original's. Left: the prologue only, the scheduler's order of the
+// trunkPos stores against savedHood.m[1] / m[2]. The loop history above is for the cursor form. Previous lines: commit a913c86d.
 CarRain::CarRain(int count)
 {
 #if 0 // 2026-12-17 (iteration 258): the identity / zero stores are ResetPart (SceneTransform::SetIdentity) below. Old text:
@@ -174,44 +193,15 @@ CarRain::CarRain(int count)
         *ix++ = v + 3;
     }
     EffectVertex* v = mesh->vertices;
-    if (count > 0) {
-    float* pV2 = &v[0].v2;
-    float* pU2 = &v[0].u2;
-    float* pV = &v[0].v;
-    float* pU = &v[0].u;
-    float* pNormal = &v[0].normal.x;
-    DWORD* pColor = &v[0].color;
-    int j = count;
-    while (j--) {
-        *pColor = 0xffffffff;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
-        *pU = .25f;
-        *pV = .5f;
-        *pU2 = 0;
-        *pV2 = 0;
-        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
-        *pU2 = 0;
-        *pV2 = 0;
-        *pColor = 0xffffffff;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
-        *pU = .5f;
-        *pV = .5f;
-        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
-        *pU2 = 0;
-        *pV2 = 0;
-        *pColor = 0xffffffff;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
-        *pU = .5f;
-        *pV = 1.0f;
-        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
-        *pU2 = 0;
-        *pV2 = 0;
-        *pColor = 0xffffffff;
-        pNormal[0] = 0; pNormal[1] = 0; pNormal[2] = 0;
-        *pU = .25f;
-        *pV = 1.0f;
-        pColor += 11; pNormal += 11; pU += 11; pV += 11; pU2 += 11; pV2 += 11;
-    }
+    for (i = 0; i < count; i++) {
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, .5f);
+        v++;
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, .5f);
+        v++;
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, 1.0f);
+        v++;
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
+        v++;
     }
     id = 0; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
