@@ -11332,3 +11332,15 @@ Files traced: unk_401c10, unk_414870, unk_40c790, unk_495640, unk_445e80, unk_45
 
 ### Not done
 StageGrid::FillCells: only the difference was looked at (frame 0x78 against 0x7c, edi / ebx swapped before the inner loop). ScanObstacles not touched.
+
+## Iteration 306 (float-constant sweep: nothing adopted) (2026-12-22)
+
+Each float constant as a literal and as `static const float`, over 11 listed functions plus ServiceMenu::Init, LoadTextures, CityLight, Sky, Stage::Stage, Car::Car and RaceLoop. All
+combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpdater and RainEffect; greedy for the rest. Constants inside include/ helpers not varied.
+- Better scores were false where checked: a named constant is loaded from memory where the original has an immediate (`mov [m],0x3f800000`, `push 0x3f000000`, `xor`).
+  Rule: before naming a constant, check in the original that every use loads it from memory. CarRain 1.0 (1065 / 325), RainEffect 1.0 + 0.5 + 20.0
+  (3324 / 2729) and Stage::Stage 1.5 + 25.0 (8662 / 4071) are rejected for this.
+- Lead, not a fix: TriCollector::Cast 0x418b90 with 0.0 named goes 922 -> 266 differing bytes (2062; original 2054) although the original has `xor` there. So most
+  of its difference hangs on one register or slot choice that the zero's form shifts.
+- The original has `fistp` only in FillCells, UpdateAnimal, RainEffect::Update and ProcessContacts of the listed functions.
+- PrintWide and StageGrid::Build: no new facts.
