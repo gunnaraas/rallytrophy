@@ -528,6 +528,17 @@ public:
     __asm fstp dword ptr [eax+8]
 
 #define G2_CROSS() G2_CROSS_OF(dst, b, a)
+// 2026-12-22 (iteration 306): the crosses of view 6 and the look-at tail as an inline function, as ColCross in src/unk_419f00.cpp.
+// View 8 keeps the block form: its two crosses through the function cost about 20 bytes (operand store order).
+// A temporary passed to it lives through the call (view 6's third branch), so the operator's returned address is used directly.
+inline void G2_Cross(const float* ca, const float* cb, float* cresult)
+{
+    G2_CROSS_OF(cresult, cb, ca)
+}
+inline void G2_Cross(const Vec3& ca, const float* cb, float* cresult)
+{
+    G2_CROSS_OF(cresult, cb, ca)
+}
 
 // Near planes of the camera modes: file-scope constants (loaded from memory in the original).
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
@@ -710,6 +721,13 @@ inline float G2_NormLen(float* p)
 // the `look += d * t` x term: both operands are indirect (look through ebx, the operator's result through eax) and look.x / .y / .z are
 // all named directly, so the rule gives one order for x, y and z (ours: the result first). The original's x-only flip stays the count
 // tie of iterations 270 / 291. No other x-term hunk here (the `inv * y` hunks are y terms).
+// 2026-12-22 (iteration 306): 612 -> 154 differing (3492 -> 3489 bytes, the original size), raw insdiff -/+ lines 77 -> 42 (jump targets masked).
+// Kept: view 6 / look-at crosses through G2_Cross (the third branch passes `-body->Forward()`: the +3 bytes are gone); d, lo, hi, hit
+// declared before they are assigned; the sphere radius from d.Length(). Previous lines: commit b939dcff.
+// zoneFov: probe only, `float f = c->fov; return f;` in an inline getter, called after the look copies, gives the original's fld / fstp
+// block completely; the plain Fov() is an int copy. Also open: `inv * y` in G2_Normalize loads inv first in the original. Traced on the
+// probe build (larger key is loaded first): y / z temps have key 64 * number (1852, 1856 in view 6; 1909, 1913 in the tail), inv has
+// 0x10000 + 32 * number (808 / 814), so with these keys inv comes first only if the y / z temps are numbered below 1428 / 1431.
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;
@@ -797,11 +815,14 @@ void ViewManager::UpdatePose(float dt)
             // `e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`). p0's fields are then named before c's, so in `c += p0` c is the newer
             // leaf and is loaded first (`fld c.y; fadd p0.y`), as the original (VC6 x87 operand-order rule, NOTES iteration 293).
             // Same values. Old lines (commit c36370d):
+            // 2026-12-22 (iteration 306): d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
+            // constructor markers are scheduling barriers, not traced). Previous lines: commit b939dcff.
+            Vec3 d;
 #if 0
             Vec3 d(look);
             d -= p0;
 #endif
-            Vec3 d(look);
+            d = look;
             d.x -= p0.x;
             d.y -= p0.y;
             d.z -= p0.z;
@@ -814,10 +835,11 @@ void ViewManager::UpdatePose(float dt)
             sph.center.x = c.x;
             sph.center.y = c.y;
             sph.center.z = c.z;
-            float dl; dl = d.z * d.z; dl = d.y * d.y + dl; dl = d.x * d.x + dl;
-            sph.radius = (float)sqrt(dl) * 0.5f;
-            Vec3 lo(look);
-            Vec3 hi(look);
+            sph.radius = d.Length() * 0.5f;
+            Vec3 lo;
+            Vec3 hi;
+            lo = look;
+            hi = look;
             {
                 float* l = &lo.x;
                 float* h = &hi.x;
@@ -857,8 +879,9 @@ void ViewManager::UpdatePose(float dt)
             stage->CollectInSphere(trace, &sph);
             float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
             if (t < 0.999f) {
-                Vec3 hit(p0);
+                Vec3 hit;
                 Vec3 e;
+                hit = p0;
                 hit += d * t;
                 hit.y = look.y;
                 e.x = hit.x - p0.x;
@@ -986,19 +1009,15 @@ void ViewManager::UpdatePose(float dt)
             const float* up = &body->local.m[4];
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
-                const float* a = &body->local.m[4];
-                G2_CROSS_OF(row0, row2, a);
+                G2_Cross(&body->local.m[4], row2, row0);
                 G2_Normalize(row0);
             } else if (dot < 0.0f) {
-                const float* a = &body->local.m[8];
-                G2_CROSS_OF(row0, row2, a);
+                G2_Cross(&body->local.m[8], row2, row0);
             } else {
                 // 2026-12-20 (iteration 281): the forward row through CarBody::Forward() (was `-*(Vec3*)&body->local.m[8]`, commit 6c4453f).
-                Vec3 neg = -body->Forward();
-                const float* a = &neg.x;
-                G2_CROSS_OF(row0, row2, a);
+                G2_Cross(-body->Forward(), row2, row0);
             }
-            G2_CROSS_OF(row1, row0, row2);
+            G2_Cross(row2, row0, row1);
             return;
         }
     }
@@ -1035,10 +1054,9 @@ void ViewManager::UpdatePose(float dt)
         worldUp[1] = 1.0f;
         worldUp[2] = 0.0f;
         G2_UnitDir(row2, eye, position);
-        const float* up = worldUp;
-        G2_CROSS_OF(row0, row2, up);
+        G2_Cross(worldUp, row2, row0);
         G2_NormalizeZXY(row0);
-        G2_CROSS_OF(row1, row0, row2);
+        G2_Cross(row2, row0, row1);
     }
 finish:
     nearPlane = G2_kNearMount;

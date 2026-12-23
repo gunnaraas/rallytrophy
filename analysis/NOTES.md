@@ -11353,3 +11353,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Sprite::SetColor: about 55 header forms. All that write through a pointer or reference to the colour give the same code; the alias key is the offset inside
   the pointee. A member per colour, temporaries or const float& are worse. include/sprite.h stays. InitEnvironment (63) has edges or nodes that our source lacks.
 - Lever: where the original keeps a load below earlier stores, access through a pointer parameter (row, column) instead of the member path.
+
+## Iteration 306 (small wrong-size functions; UpdatePose 612 -> 154) (2026-12-22)
+
+- ViewManager::UpdatePose 0x456b10: size exact now (3489). The crosses of view 6 and the look-at tail through an inline G2_Cross (as ColCross in unk_419f00.cpp), the
+  radius from Vec3::Length(), d / lo / hi / hit declared before they are assigned. Open: zoneFov (an accessor with a local copy gives the original's fld / fstp and 120
+  bytes; lead: Camera::Fov() in include/view_object.h:81), `inv * y` in G2_Normalize (y / z temps must be numbered below 1428 / 1431), the 0x11 store, a slot swap.
+- AIDriver::CanOvertake 0x49f1f0 (520 / 522): the original keeps a.y / a.z in temps for speed1; pass 0x10711afa forwards b's address temps but not a's
+  (reason unknown); about 1300 variants.
+- TraceNodeSweep 0x4bb3a0 (1630 / 1635): the original reads parts[i] three times per loop; `set->chunks[i]` gives that but loses the pooled zero in edi. The list web
+  (priority 14, only edi allowed) is coloured before the zero web (0): the zero must get edi first, or the list must be allowed esi.
+- AIDriver::ScanObstacles 0x49ffa0 (1142 / 1149): one scan only, no trace.
