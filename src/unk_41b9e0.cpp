@@ -1515,6 +1515,11 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
 // 2026-12-23 (iteration 332): still open. With unused3 alone in its own block (braces around m and what follows) the slot is -312 and the code exact;
 // the last 8 bytes need two scalar locals fewer, and every removal tried changes the code (21 forms; `static const float eps` included).
+// 2026-12-23 (iteration 334, code unchanged): the 24 bytes are explained, one numbering condition is left. grip, tg and f are ours: written as an inlined
+// GripForce(force, speed, grip) called with the three products they held, the code differs only in three operand orders (12 lines), and the named locals
+// before unused3 are 12 bytes fewer. With loop 3's `d` under a name of a later bucket (`dir`) localslots.py then gives unused3 -304, the original's
+// slot (computed, not built). Left: about 6 more symbols (mod 8). With Scale(m, d) for the three `m *= d` lines, 6 assigned dummies are exact; with one
+// helper for the sign-selected scale of `a`, 7 are. Lead, not merged: analysis/leads/respond_334_gripforce.patch.
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {

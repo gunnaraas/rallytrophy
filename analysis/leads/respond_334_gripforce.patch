@@ -1,0 +1,35 @@
+--- a/src/unk_41b9e0.cpp
++++ b/src/unk_41b9e0.cpp
+@@ -1500,6 +1500,13 @@
+     b->torque += CrossProduct(f, arm);
+ }
+ 
++static inline float GripForce(float force, float speed, float grip)
++{
++    if (speed < grip) {
++        return (speed / grip) * force;
++    }
++    return force;
++}
+ // original: FUN_0041ef60
+ // FUNCTION: RALLYTROPHY 0x41ef60
+ // 2026-12-23 (iteration 328, code unchanged): unused3's unwind slot is -328, the original's -304. By the name rule above Collide the named locals listed
+@@ -1611,16 +1618,10 @@
+                     Scale(vel, DAT_004e1348 / sqrtf(vel.SquaredLength()));
+                     ct->len = tl;
+                     ct->dir = vel;
+-                    float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
+-                    float tg = tl * invDt;
+-                    float f = imp * invDt;
+-                    if (tg < grip) {
+-                        f = (tg / grip) * f;
+-                    }
+-                    ct->f = f;
++                    ct->f = GripForce(imp * invDt, tl * invDt, SurfaceValue(stage->bodyFriction, ct) * 9.81f);
+                     Vec3 dd = ct->dir;
+                     Vec3 fv = dd;
+-                    Scale(fv, f);
++                    Scale(fv, ct->f);
+                     if (NEG(dd.x) != 0) fn.x -= fv.x; else fp.x += fv.x;
+                     if (NEG(dd.y) != 0) fn.y -= fv.y; else fp.y += fv.y;
+                     if (NEG(dd.z) != 0) fn.z -= fv.z; else fp.z += fv.z;

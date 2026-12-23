@@ -162,6 +162,13 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // products: 1750 bytes but 83 differing, and dir's length is summed in another order (x87check differs). Seven to nine more own symbols
 // before the inlined code make the three invProd sums right. Open there: dir's y and z numbered above m[8]; invAxes m[13] and m[14] need
 // the order y, z, x while m[12] needs x, z, y. The 1.00 counterpart 0x4b5400 has no additional computation that could supply the symbols.
+// 2026-12-23 (iteration 334, 47 single forms and a grid of 288, body unchanged, 16). One SetInverse() helper for all four inverses with the three
+// normalisations as below: 47 differing, x87check 0 of 26, b right as it stands (no accumulated sums). With 8 assigned dummies (diagnosis) all three invProd
+// sums are right too and 18 raw lines are left, all in invAxes. Computed for those: write D for y - z of the eye row's numbers and g for y - z of a
+// row's; right needs D + 2g < 0, up and forward need D + 2g > 0. So up's and forward's z must be numbered before their y, right's must not. A row
+// setter that writes z first breaks forward's length (90 raw lines). A named Vec3 or const reference for w - cam->position gets a slot of its own (frame + 8):
+// ruled out. No text that spells the three invProd sums alike in the body itself fits (72 texts, 32 starts in 6 blocks, 64 next blocks, by the key rule).
+// Lead, not merged: analysis/leads/shadowupdate_334_inverse_helper.patch.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

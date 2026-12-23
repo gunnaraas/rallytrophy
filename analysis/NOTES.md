@@ -12309,3 +12309,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   last five expand it; the body has to be large enough. Found by trying: the place of SetColor(unk60) in the light block, and the last 14 nodes: separate stores of `damaged` and `windows` (tagged).
 - StageSign::Step 0x40a850 (18): removing g, dir, bx, m, holderA, car or rad one at a time is clearly worse. LEAD analysis/leads/step_334_plain_forms.patch: 14 bytes, 6 raw lines (10 now), x87 0 differ; reuses `a` for `c`, partly chosen by
   score: not merged. Left in it: the y / z pair of Length() and the `fstp g.y` / load force.x swap. Replay: with the window starting at the load of force.x the only single edge that works is load force.x -> `fld g.y`, delay 1.
+
+## Iteration 334, third part (ShadowUpdater::Update, Respond's slot: leads) and result (2026-12-23)
+
+- CarBody::Respond 0x41ef60 (code exact, unwind state 17 at -328, original -304): grip, tg and f are OUR locals. LEAD analysis/leads/respond_334_gripforce.patch: an inlined GripForce(force, speed, grip) with an early return replaces them; the slot
+  is right once loop 3's `d` is called `dir` (computed); 16 code bytes differ, three factor swaps, no sum changes. Exact with 6 dummies (Scale(m, d) for the three `m *= d` lines) or 7 (a helper for the sign-selected scale): open is a
+  construct with about 6 symbols (mod 8) before loop 2. Not merged: the code must stay exact. About 930 forms (limit passed).
+- ShadowUpdater::Update 0x4b9d30 (16): LEAD analysis/leads/shadowupdate_334_inverse_helper.patch (47 bytes, x87 0 of 26): one SetInverse() for all four inverses; the normalisations and the vertex loop's `b` are right as they stand. With 8 dummies
+  only invAxes is left. Condition there: D = number(y) - number(z) in the eye row, g = the same in a rotation row; `right` needs D + 2g < 0, `up` and `forward` D + 2g > 0: z is numbered before y in the two rows that are assigned before they
+  are normalised, not in `right`. The original writes the negated sums straight into the target matrix: no temporary matrix that is copied.
+- RESULT of iteration 334: 2079 -> 2081 / 4 (FUN_004a2270, Car::LoadTextures).
