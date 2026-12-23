@@ -11476,3 +11476,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   `node->chunks.size()` gives the original's branch order and reload (452 -> 333 diff lines, 1791 / 1084): kept as a lead.
 - ShadowUpdater::Update 0x4b9d30 (1704 / 1750): not worked on this round; the 46 bytes as in iteration 293.
 - TraceNodeSweep 0x4bb3a0 (100): the triangle loop as an inline helper (120 parameter orders) and inline chunk accessors (12 orders): none.
+
+## Iteration 309 (RainEffect::Update at the original size, 2747 -> 36; StageSign::Step structure) (2026-12-22)
+
+- RainEffect::Update 0x473470 (3304 / 2747 -> 3324 / 36, original 3324): same instruction sequence except six commuted `fmul`. What did it: rows stored in order; a constructor-bearing
+  local (`right`) declared after the stores that precede its EH marker; lo / hi copied whole from camera->position; the query through setters; Dot / Scale / Vec3::Length() helpers; two
+  constructor-bearing locals declared together (the marker between them was a scheduling barrier); the pointer step at the end of the body; one named reference (`n`) fewer.
+  Traced: `this` had priority 638 against tri's 616; one `this` reference fewer gives tri ebx and spills `this` at entry.
+  Left: in all three scaled vectors (wind, A, B) the x product is right and y and z load the component first where the original loads the factor first for A / B, and the
+  other way round for wind. 190 forms of Scale, of the declaration order and of the factor: none. One cause is likely; trace the operand keys of x against y / z.
+- StageSign::Step 0x40a850 (2075 / 1617 -> 2073 / 1648, original 2098): bytes up, but instructions differing with registers and slots masked 117 -> 33. Edges scaled by index, corner updates
+  through ExtendAxis(const float&, float&, float&), drag through Vec3 operators. Left: `it` must rank above i (56 against 68), the first box pointer spilled (4 frame bytes), the g.y store,
+  EH states 1 and 2 swapped (hint).
+- Header lead: TrackQuery (include/unk_472c90.h) is a view of TriCollector; make it that class (or give it the setters), then the file-local SetSphere / SetBox go.

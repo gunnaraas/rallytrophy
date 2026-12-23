@@ -70,6 +70,23 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
     }
 }
 
+// 2026-12-22 (iteration 309): moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (as Extend in
+// src/unk_4581f0.cpp, but per field: the references give the original's order of the edge scaling).
+static inline void ExtendAxis(const float& e, float& mn, float& mx)
+{
+    unsigned int bits = *(unsigned int*)&e;
+    float t = e;
+    if (bits & 0x80000000) mn = t + mn; else mx = t + mx;
+}
+
+// Scales v by s (as in src/unk_4581f0.cpp).
+inline void Scale(Vec3& v, float s)
+{
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
+}
+
 // 2026-12-19 (iteration 272): SetFi is unused (U40A850Prop::Fn adds gravity with `c->force += g`). Old line:
 #if 0
 inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y; *(int*)&f[2] = z; }
@@ -243,6 +260,10 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // store sequence): raw insdiff 481 -> 477, 1617 differing unchanged, --resolve --hidden 2 -> 0 lines (mn[0] / mx[0] order);
 // all-mn-then-mx with limit last: 479 / 1614. Probe (not kept, steering): an inline `At(PlayerVector&, const int& i)` accessor gives
 // the state test's pointer copy the original's eax (raw 473) but does not uncache i.
+// 2026-12-22 (iteration 309): 2075 / 1617 differing -> 2073 / 1648 (instructions differing with registers and slots masked: 117 -> 33 of 620). Edges scaled by index and mn / mx declared together (as Car::CollectNearbyGeometry),
+// corner updates through ExtendAxis, speedSq = dir.SquaredLength() and dir scaled by 1.0f / dir.Length(), drag added with operator+=.
+// Left: in the loop `it` must get ebx and i stay in memory (traced: i has priority 68, it 56 in the first blocks), the first box pointer
+// is not kept in a slot (the frame's missing dword), and the g.y store is scheduled late. Previous lines: commit ce65cf7e.
 void StageSign::Step(int dt)
 {
     int hits = 0;
@@ -306,27 +327,30 @@ void StageSign::Step(int dt)
         Vec3 ax = m.Row(0);
         Vec3 ay = m.Row(1);
         Vec3 az = m.Row(2);
-        ax.x = (hi.x - lo.x) * ax.x; ax.y = (hi.x - lo.x) * ax.y; ax.z = (hi.x - lo.x) * ax.z;
-        ay.x = (hi.y - lo.y) * ay.x; ay.y = (hi.y - lo.y) * ay.y; ay.z = (hi.y - lo.y) * ay.z;
-        az.x = (hi.z - lo.z) * az.x; az.y = (hi.z - lo.z) * az.y; az.z = (hi.z - lo.z) * az.z;
-        Vec3 mn;
+        Vec3 mn, mx;
+        ax[0] *= hi.x - lo.x;
+        ax[1] *= hi.x - lo.x;
+        ax[2] *= hi.x - lo.x;
+        ay[0] *= hi.y - lo.y;
+        ay[1] *= hi.y - lo.y;
+        ay[2] *= hi.y - lo.y;
+        az[0] *= hi.z - lo.z;
+        az[1] *= hi.z - lo.z;
+        az[2] *= hi.z - lo.z;
 #if 0 // 2026-12-20 (iteration 282): m is the SceneTransform. Old line (f3876b9):
         XformT(&mn.x, &lo.x, m, &a->position.x);
 #endif
         XformT(&mn.x, &lo.x, m.m, &a->position.x);
-        float tx = mn.x + ax.x;
-        Vec3 mx = mn;
-        if (*(unsigned*)&ax.x & 0x80000000) mn.x = tx; else mx.x = tx;
-        float ty = mn.y + ax.y;
-        if (*(unsigned*)&ax.y & 0x80000000) mn.y = ty; else mx.y = ty;
-        float tz = mn.z + ax.z;
-        if (*(unsigned*)&ax.z & 0x80000000) mn.z = tz; else mx.z = tz;
-        if (*(unsigned*)&ay.x & 0x80000000) mn.x = ay.x + mn.x; else mx.x = ay.x + mx.x;
-        if (*(unsigned*)&ay.y & 0x80000000) mn.y = ay.y + mn.y; else mx.y = ay.y + mx.y;
-        if (*(unsigned*)&ay.z & 0x80000000) mn.z = ay.z + mn.z; else mx.z = ay.z + mx.z;
-        if (*(unsigned*)&az.x & 0x80000000) mn.x = az.x + mn.x; else mx.x = az.x + mx.x;
-        if (*(unsigned*)&az.y & 0x80000000) mn.y = az.y + mn.y; else mx.y = az.y + mx.y;
-        if (*(unsigned*)&az.z & 0x80000000) mn.z = az.z + mn.z; else mx.z = az.z + mx.z;
+        mx = mn;
+        ExtendAxis(ax.x, mn.x, mx.x);
+        ExtendAxis(ax.y, mn.y, mx.y);
+        ExtendAxis(ax.z, mn.z, mx.z);
+        ExtendAxis(ay.x, mn.x, mx.x);
+        ExtendAxis(ay.y, mn.y, mx.y);
+        ExtendAxis(ay.z, mn.z, mx.z);
+        ExtendAxis(az.x, mn.x, mx.x);
+        ExtendAxis(az.y, mn.y, mx.y);
+        ExtendAxis(az.z, mn.z, mx.z);
         Vec3 s;
         s.x = mx.x - mn.x;
         s.y = mx.y - mn.y;
@@ -339,9 +363,7 @@ void StageSign::Step(int dt)
         float rad = (float)sqrt(rq);
 #endif
         float rad = sqrtf(rq);
-        s.x += mn.x;
-        s.y += mn.y;
-        s.z += mn.z;
+        s += mn;
 #if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
@@ -356,7 +378,7 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.maxZ = mx.z;
         st->Collect(&U40A850Pool::Shared, &sp.x);
 #endif
-        SceneSphere sp; sp.center.x = s.x; sp.center.y = s.y; sp.center.z = s.z; sp.radius = rad;
+        SceneSphere sp; sp.center = s; sp.radius = rad;
         U40A850Pool::Shared.hits.Erase(U40A850Pool::Shared.hits.begin(), U40A850Pool::Shared.hits.end());
         Stage* st = stage;
 #if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
@@ -385,19 +407,13 @@ void StageSign::Step(int dt)
 #endif
         c->force += g;
         Vec3 dir = c->vel;
-        float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
+        float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
-            float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
-            dir.y = dir.y * invLen;
-            dir.x = invLen * dir.x;
-            dir.z = dir.z * invLen;
+            Scale(dir, 1.0f / dir.Length());
 #if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
 #endif
-            ScenePoint r = dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
-            c->force.x += r.x;
-            c->force.y += r.y;
-            c->force.z += r.z;
+            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
         }
         c->Integrate();
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
