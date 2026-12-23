@@ -12242,3 +12242,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   grid of 256 forms (93 exact, the one with the fewest changes kept): the caster loop reads casters[i] without a local. Tagged: a computed set, not evidence of the authors' declarations. The 1.00 counterpart (0x46ab90) gives no source for them.
 - Symbol numbers are handed out in blocks of 32 in the order the pools run out, so a few more symbols can move a later number DOWN.
 - Car::LoadTextures 0x463940 (35): 15 forms, no trace. A shared colour object, temporary colours and SetColor do not lengthen the 1.0f web (the constant is propagated first); `if (!(flags & 2)) { ... }` around the rest: 125 lines against 4.
+
+## Iteration 332, fifth part (FUN_004a2270 and RainEffect::Update: no bytes, conditions) (2026-12-23)
+
+- FUN_004a2270 (1): read: only the second jump-cleanup pass does tail merges. Computed, two ways to the original's layout: (1) the miss block follows an unconditional jump and does not fall into the exit: it then merges into the early return at any
+  length and the loop bottom gets the copy (in our forms it follows the loop's `jl`, or is last before the exit); (2) the !found arm still holds an instruction that emits no code. Tried for (2): constructor-only locals, dead locals with
+  destructors, `__assume`, an outer `while (found)`: none. Grid of 232 forms: none better than 1 byte.
+- RainEffect::Update 0x473470 (36): traced: symbols are numbered in three passes: fields named in the body; offset-0 fields reached through inlined references; offset-4 and offset-8 fields of those references, in text order. LEAD
+  analysis/leads/raineffect_332_32bytes.patch (32 bytes, 24 -> 16 raw lines, x87 unchanged): wind only through Vec3 methods and helpers puts its y and z after the quotient. Not merged: a one-use reference and two casts. Left: A.y, A.z, B.y, B.z
+  below `size` with A.x and B.x above it; a reference helper puts x first, naming the fields puts all three first. A Vec3 previousPosition in include/view_object.h gains nothing.

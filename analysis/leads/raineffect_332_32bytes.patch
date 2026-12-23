@@ -1,0 +1,46 @@
+--- src/unk_472c90.cpp
++++ src/unk_472c90.cpp
+@@ -271,6 +271,8 @@
+     v.z *= k;
+ }
+ 
++static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
++
+ // original: FUN_00473470
+ // NONMATCHING: RALLYTROPHY 0x473470
+ // 3318 vs 3324 bytes; same calls, EH states and FPU code. Open: register assignment (original this=ebx saved to
+@@ -327,26 +329,20 @@
+     world.m[14] = camera->position.z;
+     ScenePoint wind;
+     if (camera->hasPrevious) {
+-        wind.x = world.m[12] - camera->previousPosition[0];
+-        wind.y = world.m[13] - camera->previousPosition[1];
+-        wind.z = world.m[14] - camera->previousPosition[2];
++        const ScenePoint& last = *(ScenePoint*)camera->previousPosition;
++        wind = *(ScenePoint*)&world.m[12];
++        wind -= last;
+         float scale = camera->frameTime;
+         Scale(wind, 0.05f / scale);
+     } else {
+-        wind.z = 0;
+-        wind.y = 0;
+-        wind.x = 0;
++        SetZero(wind);
+     }
+     wind += velocity * 0.05f;
+     ScenePoint qa, qb, qc, qd;
+-    qa.x = wind.x;
+-    qa.y = wind.y;
+-    qa.z = wind.z;
+-    qb.x = wind.x;
+-    qb.y = wind.y;
+-    qb.z = wind.z;
+-    qc.x = qc.y = qc.z = 0;
+-    qd.x = qd.y = qd.z = 0;
++    qa = wind;
++    qb = wind;
++    SetZero(qc);
++    SetZero(qd);
+     ScenePoint right;
+     Vec3* fwd = &camera->Forward();
+     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);

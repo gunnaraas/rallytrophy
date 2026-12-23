@@ -307,6 +307,11 @@ int FUN_004a1fe0(HINSTANCE instance)
 // c2 orders such a block after the loop; it comes back up only if the `!found` arm still holds an instruction when 0x1073663c runs (the arm's jump is then
 // replaced by moving the block, and the loop's exit jump by a copy). In the original that instruction emits no bytes; an empty arm folds to one `je` (451 bytes).
 // The one remover read after that point is 0x10736b27 (a register load whose value is already there). No natural source for such a load found.
+// 2026-12-23 (iteration 332, traced; 27 single variants and one grid of 232 forms: early test x loop form x end of the match block; no gain): the jump cleanup 0x10735067 gives the
+// original's layout in one more way: the miss block is a whole block (a jump or return stands right before it) that does not fall into the exit. Then 0x1073d211 merges it into the early
+// return at any length, the guard jumps to the early return and the loop bottom gets the copy. In our forms it follows the loop's `jl` (1 byte), or is the last block
+// before the exit, where 0x1073d701 merges the early return into it (451 bytes). The other way (iteration 304) needs an instruction without code in the `!found` arm: a constructor-only
+// local, a dead local with a destructor and __assume leave none there; `while (found) { ...; found = false; }` is rotated and its exit still follows the loop.
 int FUN_004a2270(void)
 {
     bool found = false;

@@ -311,6 +311,12 @@ static inline void Scale(Vec3& v, float k)
 // 2026-12-23 (iteration 324, ~14 forms, 36 unchanged): A / B as the construction's axis vectors (one pair for both uses, loop or
 // function scope) or declared at loop / function scope move the frame (562-787 diff lines). Member copies from s->axisA / axisB (x, y, z)
 // give A.y, A.z, B.y, B.z the original operand order, but B.x, the wind products and the splash pointer's base offset then differ.
+// 2026-12-23 (iteration 332, traced, code unchanged): symbols are numbered in three passes: fields named in this body (1 to 607), fields at offset 0 reached through an
+// inlined reference (834 to 1041), then the fields at offset 4 and 8 of such references (1103 and up, in text order). The wind products are the original's once wind
+// is named only through Vec3 methods and helpers, and wind.x gets a lower number than Scale's k. LEAD, not merged (one-use reference, casts), 36 -> 32 differing bytes,
+// raw insdiff 24 -> 16 lines, only A / B y and z left: `const ScenePoint& last = *(ScenePoint*)camera->previousPosition; wind = *(ScenePoint*)&world.m[12];
+// wind -= last;`, `SetZero(wind)`, `qa = wind; qb = wind;`, `SetZero(qc); SetZero(qd);` with an inline SetZero(Vec3&). Without `last`, wind.x is 2 numbers too high.
+// Left: A.y, A.z, B.y, B.z need numbers below the factor and B.x one above it; through any reference helper x comes before y and z. Named here, all three come before it.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
