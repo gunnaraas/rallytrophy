@@ -867,6 +867,9 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // of the other locals, not on its place in the source: `Vec3 v` gives the original's ebp-0x80 if pl / sph / pt are called planes / cc / p, as in
 // CollideWith (a coincidence is possible: 1 name in 12). Start: the state 4 mark takes the free slot in cycle 28, the fmul is ready in 29;
 // the original's mark is not ready before 29. Seven places for mn / mx and the widths: none.
+// 2026-12-23 (iteration 321, code unchanged): accessor webs tried at every read of t->v[k], v->pad, attach, attach->p, nTris, tris, e[k], contactCount, elems
+// (singly and in pairs) and next: none puts c in ebx. LEAD, not merged: an accessor for attach (or attach->p) in this function alone gives 436 -> 432
+// differing bytes, raw insdiff 402 -> 395 (one-site helper, function not exact). The condition stays: c needs priority 72.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -1350,6 +1353,9 @@ int ColBody::Collide(TriCollector* q, int unused)
 // 2026-12-23 (iteration 316, code unchanged): correction, our q is at ebp-0xa8, not at the original's ebp-0x68 (v1's slot). Its slot depends on the names of
 // the locals (see Collide); 12 names with 24 sets of names for the other locals do not give -0x68. Mask loop, priorities: first pad 68 against the
 // reload of v[0] 80, second reload 88 / pad 84, third reload 80 / pad 84; the original needs first pad > reload and third reload > pad.
+// 2026-12-23 (iteration 321, code unchanged): re-traced. First mask: the c = v->pad web has 68 = 2 * (4 * n10 + 6 * n12) (n = webs in its two blocks), the reload of v[0] 80;
+// third: c web 84, reload 80. So either one more web in each of the first mask's two pad blocks (88 > 80), and for the third one web fewer in its pad block
+// or one more in the reload block. The 46 single and paired accessor forms (see Collide): none scores better than the present code.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was

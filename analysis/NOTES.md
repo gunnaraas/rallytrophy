@@ -11906,3 +11906,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   20 to 90 more small inline functions than ours.
 - Wishes: Car::reflection as ParallelShadow*, Create()'s ShadowEngine parameter as RenderDevice, TriCollector's vector without the TriVector constructor level.
 - Baselines now: 2059 / 26, ehcheck 6 (530 / 524), reloccheck 37 / 0, relocset 4 of 26 differ, phantoms 437.
+
+## Iteration 321, first part (CollideWith, Collide, UpdateWheelContact, InitEnvironment: no change) (2026-12-23)
+
+- The accessor rule gives nothing in these four (46 single and paired forms in the two collision functions, ten helpers in UpdateWheelContact). Bytes unchanged: 81, 436, 77, 63.
+- CarBody::CollideWith: re-traced. The rest starts at the first vertex mask: `c = v->pad` web 68 against the reload of v[0] 80 (the original needs pad first), third mask 84 against 80 (the original needs the reload first): opposite changes in
+  blocks that read the same in the source.
+- CarBody::Collide: an accessor for `attach` gives 432 (raw 402 -> 395); not merged, one site and not exact.
+- Car::UpdateWheelContact: LEAD in analysis/leads/UpdateWheelContact-typed.cpp.txt: a typed loop (Wheel* / CarSpring*) has the original's latch, but the strength-reduced pointers are based at rest and vec124.y instead of vel and vec124.z.
