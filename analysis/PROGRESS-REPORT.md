@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2060 / 2085 (98.80%) | 672,744 / 742,384 (90.62%) |
-| &nbsp;&nbsp;of which C++ | 2022 / 2085 (96.98%) | 630,279 / 742,384 (84.90%) |
+| Byte-exact | 2062 / 2085 (98.90%) | 677,376 / 742,384 (91.24%) |
+| &nbsp;&nbsp;of which C++ | 2024 / 2085 (97.07%) | 634,911 / 742,384 (85.52%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 37 | 42,453 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 25 | 69,640 |
+| Written, not yet exact | 23 | 65,008 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████████░░░░░ 84.90% of code bytes
-exact   ███████████████████████████░░░ 90.62% of code bytes
+C++     ██████████████████████████░░░░ 85.52% of code bytes
+exact   ███████████████████████████░░░ 91.24% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -44,7 +44,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 11 / 12 / 12 | 98.5% | 100.0% | `████████████` |
 | High score screen | `0x42c2b0`–`0x42e930` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Load game screen | `0x42e930`–`0x4303e0` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
-| Game object | `0x4303e0`–`0x437ea0` | 49 / 50 / 50 | 94.1% | 100.0% | `████████████` |
+| Game object | `0x4303e0`–`0x437ea0` | 50 / 50 / 50 | 100.0% | 100.0% | `████████████` |
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
@@ -53,7 +53,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player-name screen | `0x43d770`–`0x43f9e0` | 16 / 16 / 16 | 100.0% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
 | Track-selection screen | `0x441370`–`0x445e80` | 25 / 25 / 25 | 100.0% | 100.0% | `████████████` |
-| Service-area screen | `0x445e80`–`0x44b930` | 21 / 22 / 22 | 87.8% | 100.0% | `████████████` |
+| Service-area screen | `0x445e80`–`0x44b930` | 22 / 22 / 22 | 100.0% | 100.0% | `████████████` |
 | Replay menu | `0x44b930`–`0x44d260` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Save-game files | `0x44d260`–`0x44ea60` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Slot menu | `0x44ea60`–`0x450ee0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

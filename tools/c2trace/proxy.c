@@ -89,7 +89,7 @@ static int inl(unsigned a,CONTEXT* c){
 typedef unsigned (__fastcall *F2)(unsigned,unsigned); typedef unsigned (__fastcall *F1)(unsigned);
 static int inset(unsigned set,unsigned x){ unsigned q=bad(set)?0:W(set,0); for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==(x&~31u)&&(W(q,8)>>(x&31)&1))return 1; return 0; }
 static int isnew(unsigned w,unsigned set){ return !W(w,0x10)&&inset(set,W(w,0x1c)); }
-static void prio(unsigned f,unsigned cls,unsigned set){
+static unsigned vfn; static void prio(unsigned f,unsigned cls,unsigned set){
   static unsigned webs[4000]; static int sum[4000],pr[4000],wt[4000],refs[4000]; int nw=0,i,j,n,fr,blk=0; unsigned b,t,o,q,w,seen[600]; int isdst,v,speed=(int)W(0x107ac0b4,0);
   for(q=bad(set)?0:W(set,0);q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) for(i=0;i<32;i++) if((W(q,8)>>i&1)&&nw<4000){ webs[nw]=((F1)0x107258da)(W(q,0)+i); pr[nw]=wt[nw]=refs[nw]=0; nw++; }
   for(b=W(W(f,8),0);b&&!bad(b);b=W(b,0),blk++){ n=0; fr=speed?1<<(B(b,0x6e)&31):1; for(i=0;i<nw;i++)sum[i]=0; { static char hit[4000]; for(i=0;i<nw;i++)hit[i]=0;
@@ -102,6 +102,15 @@ static void prio(unsigned f,unsigned cls,unsigned set){
     for(i=0;i<nw;i++) if(hit[i]) pr[i]+=n*fr*sum[i]; else if(inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) pr[i]-=n*fr; } }
   for(i=0;i<nw;i++){ w=webs[i]; fprintf(out,"@P %s {%d/%d} web %d prio %d calc %d weight %d calc %d refs %d calc %d\n",pr[i]==(int)W(w,0xc)&&wt[i]==(int)W(w,0x3c)?"ok":"BAD",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),W(w,0xc),pr[i],W(w,0x3c),wt[i],W(w,0x24),refs[i]); } fflush(out);
 }
+/* 2026-12-23 (iteration 321): hook 107204d6 (a set of webs is about to be split; ecx = function, edx = set) prints the regions the split will use: `@V split` with the webs,
+   then one line per block: number, first and last line, registers taken in the block, webs of the set that are live there, and the spill markers (`^` block start, `$` block end or inside) with their webs. */
+static void setout(unsigned set,unsigned only){ unsigned q=bad(set)?0:W(set,0); int i; for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) for(i=0;i<32;i++) if((W(q,8)>>i&1)&&(!only||inset(only,W(q,0)+i))) fprintf(out," %d",W(q,0)+i); }
+/* hook 10721785 (functions of 100 blocks or more, three webs or more): the region number given to each block (`@V regions b:r ...`); needs 10725b42 before it for the function */
+static void regions(void){ unsigned b,q; int blk=0; fprintf(out,"@V regions"); for(b=vfn?W(W(vfn,8),0):0;b&&!bad(b);b=W(b,0),blk++) if(W(b,0x38)){ fprintf(out," %d:%d(",blk,W(b,0x38)); for(q=W(b,8);q&&!bad(q);q=W(q,4)){ unsigned x; int j=0; for(x=W(W(vfn,8),0);x&&x!=W(q,8);x=W(x,0))j++; fprintf(out,"<%d",j); } fprintf(out,")"); } fprintf(out,"\n"); fflush(out); }
+static void split(unsigned f,unsigned set){ unsigned b,t,l1,l2; int blk=0; fprintf(out,"@V split"); setout(set,0); fprintf(out,"\n");
+  for(b=W(W(f,8),0);b&&!bad(b);b=W(b,0),blk++){ l1=l2=0; for(t=W(b,0x1c);t&&t!=W(b,0x20);t=W(t,0)) if(B(t,9)&1){ if(!l1)l1=H(t,0x10); l2=H(t,0x10); }
+    fprintf(out,"@V b%d L%d-%d used",blk,l1,l2); setout(W(b,0x4c),0); fprintf(out," live"); setout(W(b,0x48),set);
+    for(t=W(b,0x1c);t&&!bad(t);t=W(t,0)){ if(B(t,8)==0x1b&&!bad(W(t,0x14))){ fprintf(out,t==W(b,0x1c)||t==W(W(b,0x1c),0)?" ^":" $"); setout(W(t,0x14),set); } if(t==W(b,0x20))break; } fprintf(out,"\n"); } fflush(out); }
 /* iteration 304: check of the scheduling priority. Hook 1073af90 (start of the list scheduler for one region; ecx = graph) prints the graph: one @N line per
    instruction (real / computed latency, height, priority) and its outgoing edges as >input:type:delay:computed delay:fold.
    priority = (height + number of outgoing edges) * 1024 + 32768 if a source is memory + (feeds the flags of a conditional jump << 23) + 1 for an x87 store.
@@ -212,7 +221,7 @@ static LONG WINAPI veh(EXCEPTION_POINTERS* e){
         if(!bad(y)&&B(y,4)==0xd&&!bad(W(y,0x28))){ unsigned o=W(y,0x28),k=B(o,8),t=W(o,0x14); /* 2026-12-22 (iteration 308): constant webs: key of the 64-bucket table 0x1079d750 (10727f41): v value, s symbol number */
           if(k==7) fprintf(out," v%u",W(o,0x18)); else if(!bad(t)){ if(k==3) t=W(W(t,8),0); if(!bad(t)) fprintf(out," s%u",W(t,0x28)); } fprintf(out," from"); }
         { unsigned* q=(unsigned*)e->ContextRecord->Esp; int j,k=0; for(j=0;j<120&&k<5;j++) if(!IsBadReadPtr(q+j,4)&&q[j]>0x10701000&&q[j]<0x10798400&&B(q[j]-5,0)==0xe8){fprintf(out," %x",q[j]);k++;} fprintf(out,"\n"); } } /* web created / returned to the LIFO pool of web numbers */
-      else if(a==0x10725b42)prio(e->ContextRecord->Ecx,e->ContextRecord->Edx,W(e->ContextRecord->Esp,4)); else if(a==0x1073af90)graph(e->ContextRecord->Ecx); else if(a==0x1073b669)fprintf(out,"@K %x\n",e->ContextRecord->Ecx); else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
+      else if(a==0x10721785)regions(); else if(a==0x107204d6)split(e->ContextRecord->Ecx,e->ContextRecord->Edx); else if(a==0x10725b42)vfn=e->ContextRecord->Ecx,prio(e->ContextRecord->Ecx,e->ContextRecord->Edx,W(e->ContextRecord->Esp,4)); else if(a==0x1073af90)graph(e->ContextRecord->Ecx); else if(a==0x1073b669)fprintf(out,"@K %x\n",e->ContextRecord->Ecx); else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
   if(c==EXCEPTION_SINGLE_STEP&&(e->ContextRecord->Dr6&1)){ unsigned* sp=(unsigned*)e->ContextRecord->Esp; int j,k=0;
     fprintf(out,"W%d eip=%x val=%x stk:",wcount,e->ContextRecord->Eip,*(unsigned*)watch); for(j=0;j<160&&k<14;j++){ if(IsBadReadPtr(sp+j,4))break; if(sp[j]>0x10701000&&sp[j]<0x10798400&&B(sp[j]-5,0)==0xe8){fprintf(out," %x",sp[j]);k++;} }
     if(*(unsigned*)watch&&!bad(*(unsigned*)watch)){fprintf(out," | ");opnd(*(unsigned*)watch,0);if(W(*(unsigned*)watch,0)){fprintf(out," , ");opnd(W(*(unsigned*)watch,0),0);}} fprintf(out,"\n"); fflush(out);

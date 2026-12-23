@@ -99,3 +99,10 @@ Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour 
   argument gives its number back after the body, and the last number given back is used first.
 - Product of two fields of frame locals: the larger field number comes first. Sum of two such products: the larger sum of the two
   numbers comes first. `key.py` has `field`, `deref` and `first_mentions`; run it for the self-test.
+
+## Added 2026-12-23 (iteration 321): region splits
+
+- `107204d6`: `@V split`, the webs about to be split and, per block, the registers taken, the webs live and the spill markers (`^` start, `$` end).
+- `10721785` (list `10725b42` too): `@V regions block:region(<predecessors)`, functions of 100 blocks or more and splits of three webs or more.
+- Rule read (0x107216f1): in layout order a block joins the region of its first predecessor with a register still free in both. Where a block's
+  predecessors lie in different regions, the ends of the others get a marker, and all split webs are stored there.

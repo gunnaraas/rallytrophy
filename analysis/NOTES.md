@@ -11925,3 +11925,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Other levers used: a call's result in a local before a constant store (`int connection = GetStatus(); status = 0;`: the original clears the register after the call); an argument through an inline function is ready before the constant
   arguments are pushed, which separates the tails of two arms (ReadyText).
 - The function is at the upper edge of its node window: one more node in it or its inline helpers expands _Eos in the cars row (5005 / 902).
+
+## Iteration 321, third part (Game::RunArcade and ServiceMenu::Init exact) (2026-12-23)
+
+- Game::RunArcade 0x433bc0 (1848 bytes): 1091 -> EXACT. `state = 4` before the choice is read, through SelectedCar() / SelectedPair(); SelectedRally() / SelectedStage() accessors; four `return -1;` for `goto done`; the opponents through the
+  G7_Player setters; first / leg / tyres as named values (tagged). StartRace's one-use `picked` is retired with SelectedStage() and it still matches.
+- RULE (region splits, c2 0x107216f1; functions of 100 blocks or more, splits of three webs or more): in layout order a block joins the region of its first predecessor that still has a register free in both; where the predecessors of a block
+  lie in different regions, the ends of the others get spill markers and all split webs are stored there. So the form of the EXITS (`return x;` against a shared `goto done`) can decide the registers of an earlier loop. That was the real
+  cause behind the recorded condition "limit against rally", which was a side effect. Try the exit form early in large functions with several exits.
+- Single changes were measured as worse before (iteration 270: `return -1;` alone 1348; iteration 245: the accessors alone 1355): only together do they fit. A lever measured alone on a wrong base says little.
+- ServiceMenu::Init 0x4470a0 (2806 bytes): 25 -> EXACT. One 0-based index `k = stageNo + i`, the text id in the spelling of the exact TrackSelectMenu::Setup, no named fraction.
+- tools/c2trace/proxy.c: hooks 107204d6 (`@V split`) and 10721785 (`@V regions`), see its README.
+- Header wishes: SelectedRally() / SelectedStage() in TrackSelectMenu, SetIcon / SetCarClass / SetCarValue in Player.
+- Result of iteration 321: 2059 -> 2062 / 23.
