@@ -307,6 +307,13 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // LEAD, not merged: analysis/leads/step_331_one_swap.patch, 12 bytes, one swapped pair left (`fstp [g.y]` before the load of force.x). Its
 // parts were chosen by score (a reference for b's reads only, no holderB but holderA kept, begin()[i], s added per member, `a` reused for body).
 // Left: both instructions are ready in cycle 0 of the window; the original has the store first. No spelling of g.y or force += g gives that.
+// 2026-12-23 (iteration 332, 147 forms, body unchanged, 18): what the last pair of the 331 lead needs, replayed with schedsim.py on its trace.
+// (a) With the fstp of g.y first in the window (sqrtf), the original's order comes out if the fstp has alias edges to BOTH the load of force.x and
+// the load of force.z (one of them is not enough), or a priority above 83968 (it has 52225). (b) With the fstp last in the window before
+// ((float)sqrt), the load of force.z must come before the fadd of force.y: two more out-edges, or an edge from that load to the fadd.
+// Ruled out by trace: g with its address passed on gives the edges of (a), but then `force.z += g.z` is no longer folded to the integer copy.
+// Ruled out by compiling: g's EH marker after the g.y store with g.y read back (diagnostic class): the fld then precedes the load of force.x, or
+// the fadd the load of force.z. So the marker is not the missing edge. Also no gain: g[1], g forms, += through helpers in other component orders.
 void StageSign::Step(int dt)
 {
     time += dt;

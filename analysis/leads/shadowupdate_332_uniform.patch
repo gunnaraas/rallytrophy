@@ -1,0 +1,101 @@
+--- a/src/unk_4b9d30.cpp	2026-12-23 14:11:14.218851655 -0600
++++ b/src/unk_4b9d30.cpp	2026-12-23 14:11:14.220246214 -0600
+@@ -36,6 +36,28 @@
+ #if 0 // 2026-12-22 (iteration 312): the eye row is assigned as axes.Row(3) = cam->position; no user left. Old line:
+ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
+ #endif
++static __forceinline float DotR(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
++static __forceinline void SetTranslation(SceneTransform& out, const SceneTransform& m)
++{
++    out.m[12] = -DotR(m.position, m.right);
++    out.m[13] = -DotR(m.position, m.up);
++    out.m[14] = -DotR(m.position, m.forward);
++}
++static __forceinline void SetInverse(SceneTransform& out, const SceneTransform& m)
++{
++    out.SetInverseOf(m);
++    SetTranslation(out, m);
++}
++static __forceinline void Normalize(MatrixRow& v)
++{
++    double y = v.y, z = v.z;
++    float len = (float)sqrt(v.x * v.x + y * y + z * z);
++    float inv = DAT_004e1348 / len;
++    v.x *= inv;
++    v.y *= inv;
++    v.z *= inv;
++}
++static __forceinline void Cross(MatrixRow& o, const MatrixRow& a, const MatrixRow& b) { X87Cross(&o.x, &a.x, &b.x); }
+ // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
+ // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
+ // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
+@@ -157,22 +179,11 @@
+ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
+ {
+     SceneTransform invBody, invCam, prod, invProd;
+-    const SceneTransform& bw = body->world;
+-    invBody.SetInverseOf(bw);
+-    invBody.m[12] = -DotZYX(bw.Row(3), bw.Row(0));
+-    invBody.m[13] = -DotZYX(bw.Row(3), bw.Row(1));
+-    invBody.m[14] = -DotZYX(bw.Row(3), bw.Row(2));
+-    const SceneTransform& cw = cam->world;
+-    invCam.SetInverseOf(cw);
+-    invCam.m[12] = -DotZYX(cw.Row(3), cw.Row(0));
+-    invCam.m[13] = -DotZYX(cw.Row(3), cw.Row(1));
+-    invCam.m[14] = -DotZYX(cw.Row(3), cw.Row(2));
++    SetInverse(invBody, body->world);
++    SetInverse(invCam, cam->world);
+     prod.Multiply(&body->world, &invCam);
+-    invProd.SetInverseOf(prod);
+-    invProd.m[12] = -((prod.m[0] * prod.m[12] + prod.m[2] * prod.m[14]) + prod.m[1] * prod.m[13]);
+-    invProd.m[13] = -((prod.m[4] * prod.m[12] + prod.m[5] * prod.m[13]) + prod.m[6] * prod.m[14]);
+-    invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
+-    prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
++    SetInverse(invProd, prod);
++    prod.position = Vec3(0.0f, 0.0f, 0.0f);
+ 
+     ScenePoint w;
+     float x = cam->world.m[8];
+@@ -200,36 +211,14 @@
+     Set3(dir, w - cam->position);
+ #endif
+     axes.Row(2) = w - cam->position;
+-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
+-    float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+-#endif
+-    // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x (d8a61fb had none; VC6 computed (z + x) + y)
+-#if 0 // 2026-12-20 (iteration 282): Row(2).Length() (x87check --sym --resolve --locals: the same (y + z) + x tree, 0 regrouped). Old line:
+-    float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
+-#endif
+-    double dy = axes.m[9], dz = axes.m[10];
+-    double dk = DAT_004e1348 / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
+-    axes.m[8] = (float)dk * axes.m[8];
+-    axes.m[9] = axes.m[9] * dk;
+-    axes.m[10] = axes.m[10] * dk;
++    Normalize(axes.forward);
+     axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
+-    X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
+-    double az = axes.m[2], ay = axes.m[1];
+-    double ak = DAT_004e1348 / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
+-    axes.m[0] = axes.m[0] * ak;
+-    axes.m[1] = axes.m[1] * ak;
+-    axes.m[2] = axes.m[2] * ak;
+-    X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
++    Cross(axes.right, axes.up, axes.forward);
++    Normalize(axes.right);
++    Cross(axes.up, axes.forward, axes.right);
+     axes.Row(3) = cam->position;
+-    double uy = axes.m[5], uz = axes.m[6];
+-    double uk = DAT_004e1348 / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+-    axes.m[4] = (float)uk * axes.m[4];
+-    axes.m[5] = axes.m[5] * uk;
+-    axes.m[6] = axes.m[6] * uk;
+-    invAxes.SetInverseOf(axes);
+-    invAxes.m[12] = -((axes.m[0] * axes.m[12] + axes.m[2] * axes.m[14]) + axes.m[1] * axes.m[13]);
+-    invAxes.m[13] = -((axes.m[5] * axes.m[13] + axes.m[6] * axes.m[14]) + axes.m[4] * axes.m[12]);
+-    invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
++    Normalize(axes.up);
++    SetInverse(invAxes, axes);
+     clip.Multiply(&body->world, &invAxes);
+ 
+     float k = DAT_004e1be8 / radius;

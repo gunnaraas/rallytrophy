@@ -154,6 +154,14 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // 2 + 10 is not either (30 raw lines, with accumulated b), against the "ten fewer" computed in iteration 315. Grid: invProd as now / reordered /
 // DotZYX, member stores for the zero, up and eye rows, accumulated b, no bw / cw references, y / z / scale shared by the three normalisations, no
 // cl pointer. Best 18 raw lines: the reordered invProd sums alone, whose three rows are not spelled alike, so not kept. None exact.
+// 2026-12-23 (iteration 332, about 545 forms, body unchanged, 16). Traced: the sort key of a product of two fields of local objects is
+// (larger number + 2 * smaller number) mod 2048, larger key first; a square is 3 * number. (Corrects iteration 330, which used the plain sum.)
+// Numbering: own symbols first, then the inlined code; a field at offset 0 of an object passed by reference is numbered at the inline
+// dereference, the y and z fields in a later pass. So one uniform text can give rows with different operand orders, as the original has.
+// LEAD, not merged: analysis/leads/shadowupdate_332_uniform.patch, the same helpers for all four inverses, three normalisations and both cross
+// products: 1750 bytes but 83 differing, and dir's length is summed in another order (x87check differs). Seven to nine more own symbols
+// before the inlined code make the three invProd sums right. Open there: dir's y and z numbered above m[8]; invAxes m[13] and m[14] need
+// the order y, z, x while m[12] needs x, z, y. The 1.00 counterpart 0x4b5400 has no additional computation that could supply the symbols.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

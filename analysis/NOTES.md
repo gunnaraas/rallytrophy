@@ -12251,3 +12251,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - RainEffect::Update 0x473470 (36): traced: symbols are numbered in three passes: fields named in the body; offset-0 fields reached through inlined references; offset-4 and offset-8 fields of those references, in text order. LEAD
   analysis/leads/raineffect_332_32bytes.patch (32 bytes, 24 -> 16 raw lines, x87 unchanged): wind only through Vec3 methods and helpers puts its y and z after the quotient. Not merged: a one-use reference and two casts. Left: A.y, A.z, B.y, B.z
   below `size` with A.x and B.x above it; a reference helper puts x first, naming the fields puts all three first. A Vec3 previousPosition in include/view_object.h gains nothing.
+
+## Iteration 332, sixth part (StageSign::Step, ShadowUpdater::Update: conditions) and result (2026-12-23)
+
+- StageSign::Step 0x40a850 (18, lead 12): the swapped pair `fstp [g.y]` / load of force.x, replayed in schedsim.py. Two ways: (a) fstp FIRST in its window (sqrtf): it needs alias edges to BOTH the force.x and the force.z load, or a priority
+  above 83968 (it has 52225); (b) fstp LAST in the window before ((float)sqrt): the force.z load has to precede force.y's fadd (two more out-edges, or an edge to the fadd). Ruled out: g aliased (gives (a), but force.z += g.z is no longer an integer
+  copy); g's EH marker after the y store (corrects iteration 311); g[1], other constructions of g, a reference to force, += helpers in other orders (147 forms).
+- ShadowUpdater::Update 0x4b9d30 (16): CORRECTION to iteration 330: the key of a product of two local fields is larger number + 2 x smaller number, mod 2048; the larger key goes first. Own symbols are numbered first, then inlined code (offset-0
+  fields at the dereference, y and z in a later pass), so one uniform text CAN give rows with different operand orders. analysis/leads/shadowupdate_332_uniform.patch: the same helpers for all inverses, normalisations and cross products, 1750
+  bytes, 83 differing, dir's length summed in another order (x87check fails): research only, not for merging. With 7 to 9 more symbols its invProd sums are all right. No source for them, 1.00 (0x4b5400) has nothing more. About 545 forms.
+- RESULT of iteration 332: 2073 -> 2075 / 10 (ApplyDetailSettings, ParallelShadow::Prepare), 97.63% of the bytes, ehcheck 5 -> 2 definite. Baselines: ehcheck 2 (545 / 543), reloccheck 4 / 0, relocset 0 of 10, phantoms 401 definite / 53 suspect.
