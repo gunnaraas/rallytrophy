@@ -11425,3 +11425,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Inlining explained none of the size: every site in both constructors is accepted.
 - CarRain, left: savedHood.m[2] / m[1] should be stored between the two `lea` of the `new` size and the three trunkPos stores just before the push; ours the other way round.
   480 of 720 statement orders and several spellings of the position reset: none. Scheduler not traced there.
+
+## Iteration 308 (SnowFall without cursors; shape of the symbol-count tie) (2026-12-22)
+
+- SnowFall::SnowFall 0x474c50: the hand-written field cursors and the for / while switch replaced by one vertex pointer and SetSnowVertex; still exact, fakematch gone.
+- Its tie, measured with 0 to 63 extra typedefs: exact for -3 .. +18, off for +19 .. +60, one unbroken window (period 64). The loop inside the constructor: exact for +5 .. +26.
+  The old cursor form was exact for 42 of 64. One window means one comparison of two symbol numbers modulo 64.

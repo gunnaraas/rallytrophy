@@ -24,107 +24,33 @@ extern int DAT_00501428; // graphics quality: 0 = effects off, 2 = high
 
 extern "C" long __cdecl _ftol(void);
 
-// Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5 (the strided cursors keep VC6
-// from reordering the stores).
+// 2026-12-22 (iteration 308): one vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes (src/unk_4766d0.cpp,
+// src/unk_46d830.cpp): the references give the original's six per-field induction pointers. Previous lines (hand-written field cursors and
+// the dated switches between `for (j > 0)` and `while (j--)`): commit 2df30acc.
+static __forceinline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+                                        float tv)
+{
+    color = 0xffffffff;
+    float* n = &normal.x;
+    n[0] = 0; n[1] = 0; n[2] = 0;
+    u = tu;
+    v = tv;
+    u2 = 0;
+    v2 = 0;
+}
+
+// Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
 static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 {
-    if (n > 0) {
-    float* pV2 = &v[0].v2;
-    float* pU2 = &v[0].u2;
-    float* pV = &v[0].v;
-    float* pU = &v[0].u;
-    float* pNormal = &v[0].normal.x;
-    DWORD* pColor = &v[0].color;
-#if 0 // 2026-12-15 (iteration 239): the for form below (Sprite now declares Assign for every TU; see the dated lines above SnowFall::SnowFall)
-    int j = n;
-    while (j--) {
-#endif
-#if 0 // 2026-12-15 (iteration 241): the while form below (GameView retired from unk_481390.h; see the dated lines above SnowFall::SnowFall)
-    for (int j = n; j > 0; j--) {
-#endif
-#if 0 // 2026-12-15 (iteration 245): the for form below (AiBody / LoadTask / SessionObject retired from unk_481390.h; see the dated lines above SnowFall::SnowFall)
-    int j = n;
-    while (j--) {
-#endif
-#if 0 // 2026-12-16 (iteration 246): the while form below (OverlayImage retired from unk_481390.h, LoadingScreen::SetBlend declared; see the dated lines above SnowFall::SnowFall)
-    for (int j = n; j > 0; j--) {
-#endif
-#if 0 // 2026-12-20 (iteration 278): the for form below (RaceDeviceSlots retired from unk_481390.h, RenderDevice slots 0x90 / 0x9c / 0xf4 / 0xf8 declared with their parameters; see the dated lines above SnowFall::SnowFall)
-    int j = n;
-    while (j--) {
-#endif
-#if 0 // 2026-12-20 (iteration 281): the while form below (SceneTransform::Row / Row const declared, include/scene_object.h; see the dated lines above SnowFall::SnowFall)
-    for (int j = n; j > 0; j--) {
-#endif
-#if 0 // 2026-12-20 (iteration 283): the for form below (CameraAxes retired from include/view_object.h; see the dated lines above SnowFall::SnowFall)
-    int j = n;
-    while (j--) {
-#endif
-#if 0 // 2026-12-22 (iteration 302): the while form below (this file's float constants are macros now; see the dated lines above SnowFall::SnowFall)
-    for (int j = n; j > 0; j--) {
-#endif
-    int j = n;
-    while (j--) {
-        *pColor = -1;
-        pColor += 11;
-        pNormal[0] = 0;
-        pNormal[1] = 0;
-        pNormal[2] = 0;
-        pNormal += 11;
-        *pU = 0;
-        pU += 11;
-        *pV = 0;
-        pV += 11;
-        *pU2 = 0;
-        pU2 += 11;
-        *pV2 = 0;
-        pV2 += 11;
-
-        *pColor = -1;
-        pColor += 11;
-        pNormal[0] = 0;
-        pNormal[1] = 0;
-        pNormal[2] = 0;
-        pNormal += 11;
-        *pU = 0.5f;
-        pU += 11;
-        *pV = 0;
-        pV += 11;
-        *pU2 = 0;
-        pU2 += 11;
-        *pV2 = 0;
-        pV2 += 11;
-
-        *pColor = -1;
-        pColor += 11;
-        pNormal[0] = 0;
-        pNormal[1] = 0;
-        pNormal[2] = 0;
-        pNormal += 11;
-        *pU = 0.5f;
-        pU += 11;
-        *pV = 0.5f;
-        pV += 11;
-        *pU2 = 0;
-        pU2 += 11;
-        *pV2 = 0;
-        pV2 += 11;
-
-        *pColor = -1;
-        pColor += 11;
-        pNormal[0] = 0;
-        pNormal[1] = 0;
-        pNormal[2] = 0;
-        pNormal += 11;
-        *pU = 0;
-        pU += 11;
-        *pV = 0.5f;
-        pV += 11;
-        *pU2 = 0;
-        pU2 += 11;
-        *pV2 = 0;
-        pV2 += 11;
-    }
+    for (int j = 0; j < n; j++) {
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
+        v++;
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0);
+        v++;
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
+        v++;
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
+        v++;
     }
 }
 
@@ -155,6 +81,9 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
 // fakematch: 2026-12-22 (iteration 302): the file's float constants are macros (InitParticles 0x475030 reads literals), eight symbols fewer;
 // `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
+// 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
+// the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
+// If it flips, the same loop written in the constructor is exact at +5 to +26.
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
