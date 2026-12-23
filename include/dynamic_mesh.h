@@ -8,7 +8,11 @@
 class Sprite;
 class EffectVertex;
 
+// 2026-12-22 (iteration 310): the owned object is a StageAnimator (Stage::LoadEffect stores TexScroller / WaterAnimator there).
+#if 0 // Old line:
 struct DynMeshObj { virtual ~DynMeshObj(); };
+#endif
+#include "stage_animator.h"
 class DynamicMesh {
 public:
     DynamicMesh();                                  // 0x4baf40
@@ -21,7 +25,7 @@ public:
     unsigned short vertexCount;        // 0x0c
     unsigned short triangleCount;      // 0x0e
     int f10;
-    DynMeshObj* obj;                   // 0x14
+    StageAnimator* obj;                // 0x14
     union {
         float f18;                     // zeroed by the constructor
         void* owner;                   // the animator that drives the mesh (TexScroller, rain)

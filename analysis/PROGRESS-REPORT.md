@@ -15,16 +15,16 @@ _Updated 2026-12-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2048 / 2085 (98.23%) | 635,925 / 742,384 (85.66%) |
-| &nbsp;&nbsp;of which C++ | 2010 / 2085 (96.40%) | 593,460 / 742,384 (79.94%) |
+| Byte-exact | 2050 / 2085 (98.32%) | 639,820 / 742,384 (86.18%) |
+| &nbsp;&nbsp;of which C++ | 2012 / 2085 (96.50%) | 597,355 / 742,384 (80.46%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 37 | 42,453 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 37 | 106,459 |
+| Written, not yet exact | 35 | 102,564 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████████░░░░░░ 79.94% of code bytes
-exact   ██████████████████████████░░░░ 85.66% of code bytes
+C++     ████████████████████████░░░░░░ 80.46% of code bytes
+exact   ██████████████████████████░░░░ 86.18% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -37,7 +37,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 64 / 66 / 66 | 84.0% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 34 / 34 / 34 | 100.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 190 / 201 / 201 | 59.3% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 191 / 201 / 201 | 61.7% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 39 / 39 / 39 | 100.0% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -83,7 +83,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car rain | `0x46d830`–`0x46e850` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Car light glows | `0x46e850`–`0x46eec0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
-| City lens flares | `0x46eec0`–`0x46fa80` | 5 / 6 / 6 | 40.6% | 100.0% | `████████████` |
+| City lens flares | `0x46eec0`–`0x46fa80` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 67 / 69 / 69 | 55.1% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |

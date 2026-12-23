@@ -11522,3 +11522,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   "599 to 607" numbers of iteration 309. TrackQuery has Vec3 corners and the setters now; a real TriCollector member needs TVert's position as Vec3.
 - Wheel::UpdateForces 0x46c790: a Dot / Scale rewrite was REJECTED: Dot adds x, y, z in another order than the original (latVel / lonVel are y + (z + x)): x87check --sym went from 8 to 17
   differing events at nearly the same byte count (2280 / 2282). Check x87check --sym on every vector rewrite; a byte count does not show a changed association.
+
+## Iteration 310, third part (Stage::LoadEffect and CityLight::Render exact; the jump-threading rule) (2026-12-22)
+
+- **Threading rule** (c2 0x10708fa7, called per block by 0x10708f28 / 0x10708efe; read in the decompilation): inside constant propagation, once before and once after the loop optimiser. For each
+  successor edge of a block it walks through empty blocks and plain jumps (about 10) to the first real instruction, and threads the edge only if that is a compare (op 0x17d) decided by the values known
+  on the edge. Not threaded: any other first instruction (assignments marked class 1, 2, 0x11 are skipped), the edge to the next block in order, a target at a shallower loop depth, a volatile operand.
+  So when the original jumps to a join and ours threads past it, the join began with something else: look for a member read again, or a pointer local declared there.
+- Stage::LoadEffect 0x410720 (1090 -> 0, no fakematch): the name tests read `mesh->material->name` and `Sprite* m = mesh->material` is taken after them; that load stops the threading and makes no code
+  (that a later pass drops it as a repeated load is inferred, not traced). Each branch stores its own animator (no shared label); lakeLoaded before the strlen; one field order in all branches (several orders
+  are exact: the order is not proven). DynamicMesh::obj is a StageAnimator* now (was DynMeshObj*, a stand-in).
+- CityLight::Render 0x46f360 (48 -> 0, no fakematch): each `x *= (k = size)` left an x87 copy entry in the 81-entry window; ScaleVec for R and U leaves none. Then quad[i].position = c, FlareUV's last corner as
+  the others, Dot(-d, Forward()) as in CarLight::Render.
