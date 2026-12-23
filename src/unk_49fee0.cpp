@@ -214,6 +214,9 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // and the exits stay separate. Previous lines: commit a913c86d. Measured with it: `continue` against nested if / else on both tests (all
 // four combinations) compiles to identical code. Every spelling that keeps the dead unk0.y copy (the 6 of the 7 missing bytes) still
 // merges the two exits (1134 B): both load the cursor into edx; the original has ecx and eax.
+// 2026-12-23 (iteration 315, code unchanged): the listing has no stack temporary at the unk0 copy: x, y, z are int moves
+// straight from position into the cursor, then y = 0 through the same cursor. Not found: a source form that keeps the y copy
+// and separate exits (block copy goes through a pointer register; inline ZeroY helpers drop the copy again).
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;

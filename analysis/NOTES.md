@@ -11694,3 +11694,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::UpdateWheelContact 0x45c700 (84 -> 77 of 1144; x87check 0 of 29): the probe ray through PlaceAt's W7_ScaleNegated. Left: prologue leas, the matrix pointer load, `add ecx,0x5a`, one latch web (ours eax, original ecx).
 - Not symbol-number ties (1 to 16 assigned dummy variables change nothing): UpdateWheelContact, Stage::InitEnvironment (63), Sky::Update (49).
 - Stage::InitEnvironment 0x4137c0, condition from the earlier trace: the constant 1 needs priority 19 instead of 18, or an earlier place among the webs, to get ecx before 0xb. Sky::Update's length sum depends on Vec3's operator=.
+
+## Iteration 315, second part (AIDriver leads, code unchanged) (2026-12-23)
+
+- AIDriver::CanOvertake 0x49f1f0 (333): the lead `float ay = va.y; a.y = ay;` now gives 522 of 522 bytes and 68 differing (was recorded as 159); left with it: only the speed1 operand (the original goes through two scalar
+  temporaries at [0x14] / [0x10]). About 700 helper, constructor and setter forms: none exact, so the lead stays out.
+- AIDriver::ScanObstacles 0x49ffa0 (191): the original copies x, y, z of position straight into the cursor and then writes y = 0 through it, no stack temporary: not a by-value vector. Open: one scratch take after the diff call.
+- AIDriver::UpdatePathTarget 0x49c130 (2786): the missing scratch take in arm 1 is an ecx take between the car load and `lea &nearest` that emits no instruction (inferred). Refused: `nearest = a - b` for SubV (2771, but x87check
+  regroups sums and raw 568 -> 988).

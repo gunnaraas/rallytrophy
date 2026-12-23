@@ -372,6 +372,10 @@ static __forceinline void AddV(Vec3& v, const Vec3& s)
 #define POS (&car->body->position)
 // original sums |nearest|^2 as (x*x + z*z) + y*y
 #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
+// 2026-12-23 (iteration 315, code unchanged): in the original's arm 1 the car pointer takes eax and `lea &nearest` edx; with
+// the A.y / B.y form ours takes ecx for the lea. The missing take emits no instruction (inferred from the order of the
+// takes). `nearest = seg->control[0] - seg->a->position` for the SubV calls lowers the positional count (2786 -> 2771)
+// but regroups float sums (x87check) and raw insdiff goes 568 -> 988: refused.
 float AIDriver::UpdatePathTarget()
 {
     Vec3 nearest;
@@ -1721,6 +1725,11 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v
 // FPU as the original, but y*y CSE'd with q1: 525 / raw 102), member-wise t before or after b (scalarised and CSE'd, 493),
 // Len(a) with a.x (471-479), LenX(v, x) helpers (493, or identical when nested), `t = a` before b (526 / raw 87), the constructor by
 // const float& (493) or storing z, y, x (raw 63), Len's pair y first (speed1's squares flip, norm 29).
+// 2026-12-23 (iteration 315, code unchanged): the lead `float ay = va.y; a.y = ay;` measures 522 / 68 differing: the only
+// difference left is the speed1 operand. The original stores va.y from the FPU to a.y and on to a scalar temp [0x14]
+// (`fst`, `fstp`) and int-copies a.z to [0x10]; the lead builds the constructed AiVelocity at [0x40] / [0x44] with fld / fstp.
+// Accessor Y() / Z() arguments into an inline taking const float& give the scalar temps (z first, both by fld, slots
+// swapped); helper, constructor, setter and parameter-order forms gave nothing exact (about 700 variants).
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
