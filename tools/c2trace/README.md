@@ -77,3 +77,10 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 - `@X` lines, hooks `1076eced,10763d93,107645d8,107646cb,10765d51,107664e9` (list `10729511` too, it gives the function): `swap` (commutative operands exchanged at selection),
   `select` (operand kinds and the chosen form), `web` (variable offered a stack position, taken or refused), `dies` (the instruction its pop goes with), `fxch`.
 - Measured on 4 files: load order 724 of 737 (in the rest the first operand is a float constant), pop / reversed forms 179 of 179, pops 387 of 390 next to the predicted instruction (before or after it).
+
+## Loop hooks (iteration 306)
+
+- `@H` lines, hooks `107450d7,10744b4c,10744f84,107477ec,107478c1,10747970,10747b59,10754627,107486aa,10745da1,10745dd5,10745de1,10745dfa,10745e13,10745e23,10745e3a,10745e4a,10745e5a,10745e85`:
+  `LOOP` (one loop, inner first), `hoist`, `reduce` (candidate for strength reduction), `new IV` / `start` / `update` / `behind`, `combine`, `test candidate`, and the
+  preheader and latch after each step. Line numbers are those the compiler sees: compare them with each other, not with the file.
+- `loopcheck.py c2t.out ... [-v]` checks the order rules on these lines and prints the counts. Latches are checked by replaying the insertions.

@@ -11276,3 +11276,59 @@ Files checked: unk_49b8e0, unk_4581f0, unk_414870, unk_45ad10 (unk_403c90 gave n
   named local's hash; from symbol number 256 on it wraps at 16 bits and the order changes. Removing named locals moves the block of the later ones.
 - Web numbers are reused last in, first out (481 traced events replayed, 0 wrong); the final DecodeArgb32 text came from a variant scan.
 - LobbyScreen::Draw 0x43b1d0: vscan's raw line count misleads there (a wrong rewrite scored 2204 -> 1282); check the size and --norm.
+
+## Iteration 306 (loop optimisation: hoisting, induction variables, latch order) (2026-12-22)
+
+T = traced (tools/c2trace, `@H` lines, replayed by loopcheck.py). R = only read in the decompilation.
+Files traced: unk_401c10, unk_414870, unk_40c790, unk_495640, unk_445e80, unk_45ad10 (255 loops that reach the pass).
+
+1. Order of work. 0x107450d7 walks the loop tree, inner loops first [R]. Per loop: hoisting (0x10744cd3 per block), then the driver 0x10745d75 [T for the order
+   of the steps]: find IVs 0x10746521, trip count 0x107468aa, combine 0x10746a2f, strength reduction 0x1074775c, preheader CSE / copy cleanup 0x10747c9a,
+   block copy / fill 0x10747ed0, combine again, address IVs 0x107482cd, test replacement 0x10748429, countdown 0x107452db, start / step cleanup 0x1074542c.
+2. Hoisting (0x10744e61 decides, 0x10744f84 moves).
+   - Blocks in list order, instructions in order; each hoisted one goes to the END of the preheader. So preheader order = source evaluation order.
+     T: 420 hoists, 122 of 122 preheaders with hoists in this order.
+   - R: only from blocks that dominate every loop exit (0x10744e30); target must not be live into the loop or changed elsewhere; operands must already be available.
+   - T: the same expression evaluated in two places that do not dominate each other is hoisted twice (Init: `stageNo + 1`, lines 326 and 337).
+3. Strength reduction (0x1074775c), up to 32 rounds [R].
+   - Candidates (0x10746fb7 case 1) are IV * invariant, IV + invariant, IV - invariant. The list is a stack: the LAST one in the loop is handled first [T].
+   - One IV per distinct expression, in that order; for IV * k a further invariant IV for step * k (start only) can follow [T].
+   - All starts of a round are put at the END of the preheader, in creation order: always after every hoisted expression.
+     T: 136 of 136 preheaders. The start expression is evaluated again from its operands (0x10753188), not taken from the hoisted temp, unless an operand of the
+     temp has a single defining instruction (symbol +0x14 != 0) or the temp is live into the loop [R]; the hoisted temp then dies [T: Init].
+   - Each update (add + copy) goes directly BEHIND the update of its base IV. So among IVs with one base the last created (the first in the source) comes first.
+     T: 406 updates, 74 of 74 latches replayed exactly.
+4. Combining (0x10746a2f, 0x10754627). IV b is replaced by IV a + offset when both have the same step instruction kind and value, and start(b) - start(a) folds to an
+   invariant or to a difference of two invariants (0x107543f6, 0x10754542) [R]. A sum or product as offset is refused [R]. The IV with fewer uses goes; not one
+   used after the loop [R]. The new offset goes to the end of the preheader [T: `-1 - stageNo` in Init]. T: 155 combinations seen.
+   A named variable with a single defining instruction does not count as invariant here (0x10748bc1) [R]; T: with `int first = stageNo + 1` in an explicit guard,
+   `i` was no longer eliminated.
+5. Loop test.
+   - Replacement 0x10748429 is tried for IVs whose base has few uses left [R, one arm only].
+   - Countdown (0x107452db): only with a known trip count (0x107468aa: single exit in the latch, one constant step, IV compared with an invariant) and when the counter
+     has no use except its own update and the test [R]. Then start = trip count at the end of the preheader, step -1, test against 0
+     [T: 58 of 255 loops, e.g. UpdateWheelContact `i`].
+
+### ServiceMenu::Init 0x4470a0 (25, unchanged)
+- T: hoists are `stageNo + 1`, `rallyNo + 0x13`, `* 10`, `stageNo + 1`; the start of the running number is evaluated anew behind them; both hoisted `stageNo + 1` die.
+  Hence R = (rallyNo * 5 + 0x5f) * 2 comes first in our code.
+- Condition: by rule 3 no start value made by this pass can precede a surviving hoist. In the original either `stageNo + 1` is already evaluated between the guard (`jle`)
+  and the loop and is live into it, or R is not hoisted by this pass. At the same time `i` must still be replaced by number + (-1 - stageNo) (rule 4), which failed
+  in all three traced guard variants that define the number there (gdo2u2in, gdo2a2b0c0, gdo2a2b1c1). These two demands conflict in every form tried.
+- 212 variants compiled (59 + 34 + 90 + 29): 24 build the same bytes as ours, all others are worse; best explicit guard + do-while (53 diff lines against 6).
+
+### Car::UpdateWheelContact 0x45c700 (84, unchanged)
+- T: the loop optimiser already gives the original's order: preheader surface (0x1e44) then normal (0x1e0c); latch surface += 4, then normal += 0xc.
+  So the loop pass is not the cause. The earlier lead ("creation order") is closed.
+- T: the swap comes later. Colouring gives the normal's latch web (web 3, priority 60, weight 8) eax and the surface's (web 74, priority 56) ecx. The scheduler then
+  runs both chains side by side; the normal's load has height 11 against 7 (its register eax is needed again by the counter) and goes first.
+- Condition: normal's latch web in ecx, like the surface's (the original uses ecx for both, eax for the counter). Then the two chains cannot overlap and the input order
+  stays. That needs eax not allowed for that web when it is coloured. What would exclude it is not known.
+
+### MenuScreen2A8::ApplyDetailSettings 0x42a210 (161 / 165, unchanged)
+- No loop. T: with `(x & 0xff) >> 2 & 1` the `and 0xff` is in the list at 0x1070592f and gone at the second 0x1070448f (first global optimizer pass): it is
+  dropped because only bit 2 is demanded and the shift's operand is a temp whose definition is visible. With a struct copy between mask and shift it survives to the end.
+- T: in the struct-copy form the value is a named local; the original has it in ecx. Guess: there it is a scratch pick (eax went to the pointer), so a temp, not a local.
+
+### Not done
+StageGrid::FillCells: only the difference was looked at (frame 0x78 against 0x7c, edi / ebx swapped before the inner loop). ScanObstacles not touched.

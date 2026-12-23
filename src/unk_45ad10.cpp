@@ -1866,6 +1866,8 @@ void Car::ApplySuspensionForces()
 // ... = *pr;`, one-use, not kept) gives the original's `lea eax,[eax+ecx*8+0x38c]; mov eax,[eax+4]` (1141 B, 239 differing): +3 of the 6-byte gap;
 // the rest is the wheelSurface walk pointer reloaded from its slot ([ebp-0x18]) in the surface block. Slots: the original puts pNew in t's slot
 // (-0x24) and vNew at -0x20, ours the reverse (4:4 count tie); `dt * vNew`, `pNew > t2`, `pNew = vNew * dt; pNew += prev`: no slot change.
+// 2026-12-22 (iteration 306, traced): the loop pass already steps the surface pointer before the normal one. The swap comes from colouring: the normal
+// pointer's latch web takes eax (original ecx, as the surface's), so the scheduler may run its chain first.
 void Car::UpdateWheelContact()
 {
     float radius = tireWidth * 0.45f;

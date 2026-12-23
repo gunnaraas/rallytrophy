@@ -155,10 +155,33 @@ static int x87(unsigned a,CONTEXT* c){
   else return 0;
   fflush(out); return 1;
 }
+/* iteration 306: loop optimiser (@H), globlopt.c. 107450d7 gives the function, 10744b4c starts a loop (inner loops first); 10744f84: invariant instruction edi is
+   moved to the end of the preheader (0x1079f0ec); 107477ec: product or sum esi of an induction variable (IV) is reduced; 107478c1: start value of the new IV eax is about
+   to be put at the end of the preheader; 10747970: it was; 10747b59: its update esi was put behind the update of its base IV; 10754627: IV edx is replaced by another one
+   plus an offset; 107486aa: IV eax is tried as the loop test; the addresses in hp[] (inside the per-loop driver 0x10745d75, esi = loop) print preheader and latch there. */
+static unsigned hfn;
+static const struct { unsigned a; char* n; } hp[]={{0x10745da1,"after hoisting"},{0x10745dd5,"after the first combine"},{0x10745de1,"after strength reduction"},{0x10745dfa,"after copy cleanup"},{0x10745e13,"after the second combine"},
+  {0x10745e23,"after address IVs"},{0x10745e3a,"after test replacement"},{0x10745e4a,"after countdown"},{0x10745e5a,"after IV start / step cleanup"},{0x10745e85,"end"}};
+static void ins(unsigned t){ unsigned o; fprintf(out,"line %d %x op%x: ",bad(hfn)?H(t,0x10):(int)(W(hfn,0x24)+H(t,0x10)),t,W(t,4)); if(B(t,9)&1){ for(o=W(t,0x1c);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out," ");} fprintf(out,"<- "); for(o=W(t,0x18);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out,", ");} } fprintf(out,"\n"); }
+static void blk(char* n,unsigned b){ unsigned t; int c=0; if(bad(b))return; fprintf(out,"@H   %s:\n",n); for(t=W(W(b,0x1c),0);t&&!bad(t)&&t!=W(b,0x20)&&c<200;t=W(t,0),c++){ fprintf(out,"@H     "); ins(t); } }
+static int loopx(unsigned a,CONTEXT* c){
+  int i; unsigned t;
+  if(a==0x107450d7){ if(c->Edx!=hfn){ hfn=c->Edx; } }
+  else if(a==0x10744b4c) fprintf(out,"@H LOOP %x of %s\n",c->Ecx,bad(hfn)?"?":nm(W(hfn,0)));
+  else if(a==0x10744f84){ fprintf(out,"@H hoist "); ins(c->Edi); }
+  else if(a==0x107477ec){ fprintf(out,"@H reduce "); ins(c->Esi); }
+  else if(a==0x107478c1) fprintf(out,"@H new IV {%d/%d}\n",W(c->Eax,0x1c),B(c->Eax,4));
+  else if(a==0x10747970){ fprintf(out,"@H start "); ins(W(W(0x1079f0ec,0),0xc)); }
+  else if(a==0x10747b59){ fprintf(out,"@H update "); ins(c->Esi); fprintf(out,"@H   behind "); ins(((unsigned*)c->Esp)[5]); } /* [esp+0x14] = last instruction of the base's update */
+  else if(a==0x10754627){ unsigned* sp=(unsigned*)c->Esp; fprintf(out,"@H combine: IV set by "); ins(c->Edx); fprintf(out,"@H   becomes IV set by "); ins(sp[1]); fprintf(out,"@H   plus "); opnd(sp[2],4); fprintf(out,"\n"); }
+  else if(a==0x107486aa){ fprintf(out,"@H test candidate "); ins(c->Eax); }
+  else { for(i=0;i<sizeof(hp)/sizeof(hp[0]);i++) if(hp[i].a==a){ t=c->Esi; fprintf(out,"@H %s (loop %x)\n",hp[i].n,t); blk("preheader",W(t,0x10)); blk("latch",W(t,0x18)); break; } if(i==sizeof(hp)/sizeof(hp[0]))return 0; }
+  fflush(out); return 1;
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
-  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b||a==0x10729511||a==0x107645d8)fn=e->ContextRecord->Ecx; if(inl(a,e->ContextRecord)||x87(a,e->ContextRecord)); else if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
+  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b||a==0x10729511||a==0x107645d8)fn=e->ContextRecord->Ecx; if(inl(a,e->ContextRecord)||x87(a,e->ContextRecord)||loopx(a,e->ContextRecord)); else if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
         fprintf(out,"@L reload {%d/%d^%d} web %d\n",W(e->ContextRecord->Ecx,0x1c),B(e->ContextRecord->Ecx,4),bad(W(e->ContextRecord->Ecx,8))?-1:(int)W(W(e->ContextRecord->Ecx,8),0x1c),W(e->ContextRecord->Edx,0x1c)); }
       else if(a==0x1073c97c){ /* iteration 302: block-local scratch register request; ecx = operand, edx = instruction; free registers and the eax/ecx/edx rotor before the pick */
         unsigned o=e->ContextRecord->Ecx,w=W(o,0x18),r=W(0x1079d710,0),i=e->ContextRecord->Edx; int j; static const char ord[]={1,2,3,7,8,4,6};
