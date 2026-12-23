@@ -131,7 +131,14 @@ public:
     // fakematch: 2026-12-17 (iteration 254): four more real Stage members typed (include/stage.h: unka00 0xa00, checkpointCount 0xa04, arra08
     // 0xa08, sectionCount 0x130c; LoadConfig does not read them), +6 declarations: MeshPoint / MV became Vec3 and MSPart was retired
     // (include/mesh_set.h, unk_401cf0.h) and flipped LoadConfig 0x411600; k-probes then: exact at +6, off at +1..+5, +7..+12.
+#if 0 // 2026-12-23 (iteration 324): one more real Stage word typed (see the fakematch line below). Old line:
     char pad9ec[0xa00 - 0x9ec];
+#endif
+    // fakematch: 2026-12-23 (iteration 324): one more real Stage member typed (include/stage.h: trackObj; LoadConfig does not read it), +1
+    // declaration: the retired TriVector and the new TriCollector members (include/unk_418570.h) moved LoadConfig 0x411600; k-probes then:
+    // exact at +1, +6, +8, +9, +10, +13, off at the rest of -8..+15 (the two unused externs of unk_411170.cpp are -2: off).
+    struct TrackObj* trackObj;         // 0x9ec: the recorded object
+    char pad9f0[0xa00 - 0x9f0];
     int unka00;                        // 0xa00
     int checkpointCount;               // 0xa04
     struct PlaceRec* arra08;           // 0xa08: checkpoint gates of data/reset<N>.bin

@@ -12018,3 +12018,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   original's (inferred, not tested).
 - Sky::Update, `s *= y` for `ty` on today's form, with 9 forms of the length sum: 54 diff lines at best against 56; y and s take the right slots, but s and the color local (+0x0c / +0x10) swap. Not kept. The length sum's z, y, x load order
   comes with none of: parameter by value, x / y / z locals, sqrtf, a named square, a named length, GroupedLength(d).
+
+## Iteration 324, second part (TriCollector on std::vector; Car::Car 1214) (2026-12-23)
+
+- TriCollector::hits is a std::vector<Tri*>; TriVector and HitVec retired. Car::PlaceAt, ViewManager::UpdatePose, TriCollector::Gather / Walk exact, StageSign::Step still 18. Phantoms 405 -> 401.
+- RULE (traced): a nested library call (clear() -> erase, 69 nodes; push_back -> fill insert, 469 nodes) is expanded only if the outer site's share at entry is large enough (below 110 / 533: a call). A second inline site in the same small member
+  halves the share: Reset() { hits.clear(); SetLimit(0x11); } leaves erase a call. A per-axis inline box test uses up the budget before push_back in Gather.
+- Car::Car 0x45e480: 13665 / 2790 -> 13702 / 1214 (original 13705), raw insdiff 629 -> 247, x87check 0 of 74. One setter per material field, the same sequence in every arm: opacity, blend, alpha, (source, dest), flags; it.Data() at each use.
+  Differing instructions with frame offsets normalised: 275 -> 15. The loop node now stays in memory as in the original.
+  Open: number[] at -0x80 (original -0x70), tyreLod -0x78 (-0x80), l68 / l64 / l60 / l5c turned by one slot; operand form of meshes.At(0) before SetDeformSource; first `so->color134` store 3 instructions late; vec1bcc4's insert and the path
+  copy are stand-ins. The real-string version is analysis/leads/car_ctor_324_real.patch (13478 / 8786).
+- LoadConfig 0x411600 paid with one more typed Stage word in include/unk_411600.h (exact at +1, +6, +8, +9, +10, +13 declarations from the unpaid state).

@@ -21,61 +21,10 @@ struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; 
     (!((t)->v[((s) >> 2) & 3]->x < mn[0]) && (t)->v[(s) & 3]->x <= mx[0] && \
      !((t)->v[((s) >> 6) & 3]->y < mn[1]) && (t)->v[((s) >> 4) & 3]->y <= mx[1] && \
      !((t)->v[((s) >> 10) & 3]->z < mn[2]) && (t)->v[((s) >> 8) & 3]->z <= mx[2])
-#define IN_BOX_XZY(t, s) \
-    (!((t)->v[((s) >> 2) & 3]->x < mn[0]) && (t)->v[(s) & 3]->x <= mx[0] && \
-     !((t)->v[((s) >> 10) & 3]->z < mn[2]) && (t)->v[((s) >> 8) & 3]->z <= mx[2] && \
-     !((t)->v[((s) >> 6) & 3]->y < mn[1]) && (t)->v[((s) & 0x30) >> 4]->y <= mx[1])
 
 // std::vector<Tri*> as Walk uses it: push_back expands VC6's insert(end(), 1, x) inline, with _Construct,
 // _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
-struct HitVec {
-    char alloc;
-    Tri** first;
-    Tri** last;
-    Tri** end;
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const;                     // 0x414460
-    Tri** Ucopy(Tri** f, Tri** l, Tri** d);            // 0x424320
-    void Ufill(Tri** d, unsigned int n, Tri* const& x); // 0x424350
-    void Destroy(Tri** f, Tri** l);                    // 0x403130
-    void PushBack(Tri* const& x)
-    {
-        Tri** P = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int N = Size() + (1 < Size() ? Size() : 1);
-            int An = (int)N;
-            if (An < 0)
-                An = 0;
-            Tri** S = (Tri**)operator new(An * sizeof(Tri*));
-            Tri** Q = S;
-            for (Tri** F = first; F != P; ++Q, ++F)
-                ConstructPtr(Q, *F);
-            ConstructPtr(Q, x);
-            Ucopy(P, last, Q + 1);
-            Destroy(first, last);
-            operator delete(first);
-            end = S + N;
-            last = S + SizeCall() + 1;
-            first = S;
-        } else if ((unsigned int)(last - P) < 1) {
-            Ucopy(P, last, P + 1);
-            Ufill(last, 1 - (last - P), x);
-            for (Tri** F = P; F != last; ++F)
-                *F = x;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            Tri** B = last;
-            Tri** E = last - 1;
-            while (P != E)
-                *--B = *--E;
-            for (Tri** F = P; F != P + 1; ++F)
-                *F = x;
-            last += 1;
-        }
-    }
-    static void ConstructPtr(Tri** p, Tri* const& v);  // 0x403140 (std::_Construct, cdecl)
-};
+// 2026-12-23 (iteration 324): HitVec retired, Walk uses the real push_back (same bytes, same calls). Previous lines: commit 56a4a7e1.
 
 // FUNCTION: RALLYTROPHY 0x418760
 void TriCollector::Walk(TriNode* n)
@@ -96,7 +45,7 @@ void TriCollector::Walk(TriNode* n)
                         Tri* t = &DAT_00508500[k];
                         int s = t->sel;
                         if (IN_BOX(t, s))
-                            { Tri* hit = t; ((HitVec*)&hits)->PushBack(hit); }
+                            { Tri* hit = t; hits.push_back(hit); }
                     }
                     ip++;
                 } while (--c != 0);
@@ -122,9 +71,11 @@ void TriCollector::Gather(TriMesh* m)
     Tri* t = m->tris;
     int c = m->count;
     for (; c != 0; c--) {
-        if (t->id < limit && IN_BOX_XZY(t, t->sel)) {
+        if (t->id < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
             // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
-            hits.Insert(hits.end(), 1, t);
+            // 2026-12-23 (iteration 324): the real push_back; the box test is TriCollector::Overlaps per axis (was IN_BOX_XZY). Its inline cost leaves
+            // the fill insert (469 nodes) out of the budget, so 0x4bc680 is called as in the original. Previous lines: commit 56a4a7e1.
+            hits.push_back(t);
         }
         t++;
     }
@@ -689,8 +640,4 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
     return n;
 }
 
-// 2026-12-15 (iteration 233): the out-of-line vector members TriCollector's users call (Car::vec1430 / vec1464, ViewManager::buffer).
-#pragma auto_inline(off)
-TriVector::iterator TriVector::Erase(iterator first, iterator last) { return erase(first, last); }
-void TriVector::Reserve(unsigned int n) { reserve(n); }
-#pragma auto_inline(on)
+// 2026-12-23 (iteration 324): the out-of-line TriVector members (Erase, Reserve) that stood here are retired with the class. Previous lines: commit 56a4a7e1.

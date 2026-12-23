@@ -2129,8 +2129,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
     mx.y = sphere.center.y + r;
     mx.z = sphere.center.z + r;
     TriCollector* q = &vec1430;
-    q->hits.Erase(q->hits.begin(), q->hits.end());
-    q->limit = 0x11;
+    // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) and the limit store). Previous lines: commit 56a4a7e1.
+    q->Reset();
     vec1430.SetSphere(&sphere);
     q->SetBox(mn, mx);
     v->stage->Collect(q, &sphere);

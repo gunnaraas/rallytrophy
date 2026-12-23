@@ -408,7 +408,8 @@ void StageSign::Step(int dt)
         st->Collect(&U40A850Pool::Shared, &sp.x);
 #endif
         SceneSphere sp; sp.center = s; sp.radius = rad;
-        U40A850Pool::Shared.hits.Erase(U40A850Pool::Shared.hits.begin(), U40A850Pool::Shared.hits.end());
+        // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) here and the limit store after SetSphere). Previous lines: commit 56a4a7e1.
+        U40A850Pool::Shared.Reset();
         Stage* st = stage;
 #if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
       // showed mn[0] / mx[0] swapped). Old lines (ed21027):
@@ -422,7 +423,6 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.mx[2] = mx.z;
 #endif
         // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
-        U40A850Pool::Shared.limit = 0x11;
         U40A850Pool::Shared.SetSphere(&sp);
         // 2026-12-22 (iteration 310): assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call). Previous line: commit f0aa4e88.
         U40A850Pool::Shared.mn = mn;

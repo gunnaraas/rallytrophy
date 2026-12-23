@@ -792,9 +792,9 @@ void ViewManager::UpdatePose(float dt)
                 }
             }
             TriCollector* trace = &buffer;
-            trace->hits.Erase(trace->hits.begin(), trace->hits.end());
+            // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) and the limit store). Previous lines: commit 56a4a7e1.
+            trace->Reset();
             // 2026-12-22 (iteration 307): the limit first, the sphere through G2_SetSphere. Previous lines: commit 75f23497.
-            trace->limit = 0x11;
             // 2026-12-22 (iteration 308): the box and the sphere through the query's own setters (include/unk_418570.h). Previous lines: commit a913c86d.
             trace->SetBox(lo, hi);
             buffer.SetSphere(&sph);
