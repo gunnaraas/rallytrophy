@@ -11679,3 +11679,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Left in CollideWith: one cause, the scratch rotor from the first vertex mask on. The reload of t->v[0] after PlaneMask must be coloured after the first `c = v->pad` web (ours 80 against 68), that of t->v[2] before the third
   (80 against 84). About 500 forms: none meets both. `A = head` probably follows from it (not proved).
 - CarBody::Collide 0x41ca70: 2290 -> 2258 (raw 883 -> 813): masks start from ~0u, planes with DotXYZ, as in CollideWith. LEAD: `*(int*)&dd <= *(int*)&rr` tested directly without `touch` (raw 808).
+
+## Iteration 314, third part (CarBody::Respond exact) (2026-12-23)
+
+- CarBody::Respond 0x41ef60: EXACT (104 -> 0 of 3319; x87check 0 of 82). Computed with key.py (numbers mod 8): the row pointer of p.x must be 935, the `this` pointers of the force and torque adds 1057 and 1059. One more named
+  local (`eps` for the twelve 0.001f) gives that shift. Also: SurfaceValue(table, contact) at three reads, m as float ternaries with `*=` (integer puns gone), fv copy-constructed; one fakematch on the work sum, one on unused3.
+- ehcheck baseline 5 -> 6 definite: Respond's unwind state 17 (unused3) at another frame offset. Rule (measured on about 50 variants): an object that no instruction uses gets offset 0x10 plus the size of the named locals declared
+  up to and including it, 4 per scalar.
+- Car::ProcessContacts 0x459910 (150, unchanged): 32 forms for one more counted use of the bounds-centre address: none. The lead with one shared `mesh` stays the best.
