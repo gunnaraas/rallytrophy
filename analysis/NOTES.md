@@ -11661,3 +11661,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   but the normalisations move). One shared inverse helper (544 forms) and natural places for one more symbol (512 forms): none.
 - ResolveContacts, LEAD with a different single hunk: `ToBody(local, v, out)` for lp and ln with DotXYZ(v, m.Row(i)) and Scale(j, jj) makes ln.x equal; then the x product of spd is swapped (c->n.x and c->imp.x tie). 737 forms of
   that helper and 477 combinations on top: none exact.
+
+## Iteration 314, first part (RaceMode::PointsScreen exact; RaceLoop, LobbyScreen::Draw, RunArcade) (2026-12-23)
+
+- RaceMode::PointsScreen 0x48b080: EXACT (766 -> 0). Found by listing the register webs (tools/c2trace @C / @P) against the original's registers. Levers: a counter declared before the `if` that guards its loop keeps the zero
+  register over the calls before it; a buffer below 4 bytes sorts first among the stack slots and takes a dead argument's slot; no locals for getter results used once; two one-use locals tagged fakematch.
+- RaceSession::RaceLoop 0x493650 (5688 -> 5668 of 5672; raw 647 -> 562, --norm 159 -> 120): the file's functions are in address order and both state = 10 exits are plain arms falling into the shared tail. The function compiled
+  before matters: a join counts 21 bytes after an esp-frame function (kept shared) and is copied after an ebp-frame one. Left: first demo test, `this` reload at the loop head, the end block 5 bytes short.
+- LobbyScreen::Draw 0x43b1d0 (5026 -> 4973 of 5003; 3104 -> 2932; raw 1768 -> 1362): `total` in the append helper as in <xstring>. LEAD: `int id = 0x7d + (unk2c ? 0xb2 : 0);` before each Print of button 1 stops the tail
+  merge there (5007 bytes); one-use locals, held back. Frame 0xb4 against 0xb8.
+- Game::RunArcade 0x433bc0 (1091, unchanged): `limit` (priority -87) is coloured before `rally` (-156) and takes ebx; the original has rally in ebp, limit in memory, zero in ebx. Condition: limit down or rally up by more than 69.
