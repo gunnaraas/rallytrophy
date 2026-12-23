@@ -24,8 +24,8 @@ Instruction-multiset view: 8 functions are pure register/scheduling permutations
 | 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | other | 2332 | 2332 | 1474 | 25 | `jne    0x417863` | `jne    0x41786b` |  |
 | 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3428 | 3423 | 2267 | 50 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | size | 6013 | 6021 | 5248 | 28 | `mov    DWORD PTR [ebp-0x54],ecx` | `mov    DWORD PTR [ebp-0xc8],ecx` |  |
-| 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1884 | 45 | `je     0x41fc46` | `je     0x41fc45` |  |
-| 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1840 | 1861 | 1535 | 53 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
+| 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1864 | 21 | `je     0x41fc46` | `je     0x41fc45` |  |
+| 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1846 | 1861 | 1390 | 33 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
 | 0x433bc0 | src/unk_4303e0.cpp | Game::RunArcade | other | 1848 | 1848 | 1091 | 19 | `xor    ebx,ebx` | `xor    ebp,ebp` |  |
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5026 | 5003 | 3104 | 92 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |

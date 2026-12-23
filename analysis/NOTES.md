@@ -11501,3 +11501,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   neighbours make up the costs; the zero's web must end before `if (v->trunk)`; v's slot (-0x2c, original -0x14: v must rank before b); the wheel loop's spring cursor takes ebx, original edx.
   The rear zone's factor order follows the number of local symbols (one local fewer: 150).
 - Lever: count scheduling-window entries; EH markers of declarations and x87 copies are the two kinds that take a place without code.
+
+## Iteration 310 (CarBody::ResolveContacts and Respond, first pass of the vector rewrite) (2026-12-22)
+
+- CarBody::ResolveContacts 0x41fc60 (1840 / 1535 -> 1846 / 1390, original 1861): `pos = Vec3(0, 0, 0)` instead of chained component zeros (nearly all of the gain), `continue` in loop 1,
+  `d -= position`. Open: cnt / base registers swapped (original edi / ebx); loop 1's second induction pointer (c + 0x20) and its add arms (`fxch; fadd mem; fxch`; ours hoist one fld);
+  loop 2 keeps c in a slot with edi = c + 0x34. No gain: a per-axis helper by sign (as StageSign::Step's ExtendAxis), 60 forms, all worse in raw insdiff.
+- CarBody::Respond 0x41ef60 (3318 of 3319, 1884 -> 1864): posS / negS declared then assigned, q's rows through a local m. Open: add order of fp / fn / torque2, `fcom K; fst t2` against
+  `fld st; fst; fcomp`, load order of `inv * vel.x`, matrix-first loads in the lp rows. Neither function was traced.
