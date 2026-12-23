@@ -11544,3 +11544,6 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::ProcessContacts 0x459910 (156 -> 150): traced with a new hook. Loop 2's cursor costs edi 800 (the body web, weight 8) and ebx 900 (the pooled 0, weight 6, and the pooled 1.0f, weight 3). For ebx: a body
   web of weight 10 or more, or the two constants together 7 or less. That one cause covers three of the four open points (the trunk test and the wheel loop's cursor follow). v's slot is separate: b must rank before a.
 - tools/c2trace/proxy.c: hook 10732f7c prints `@N2` lines: each uncoloured neighbour web that adds to a register's cost, with its weight and allowed registers.
+- Correction to the fourth part, StageSign::Step (same day): the merged form left the second corner copy of SetBox as an out-of-line call (two stores missing; relocset showed it as a fifth differing
+  function). The corners are assigned directly now, as in the exact Car::CollectNearbyGeometry: 2080 / 1425, `c` is the body pointer throughout again (no body / c split), and the lead with the box pointer
+  locals still gives 2098 / 18. Lesson: a short function can be the inline budget: look for calls the original does not have, and run relocset before committing, not with the commit.

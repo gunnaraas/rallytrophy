@@ -267,9 +267,9 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // corner updates through ExtendAxis, speedSq = dir.SquaredLength() and dir scaled by 1.0f / dir.Length(), drag added with operator+=.
 // Left: in the loop `it` must get ebx and i stay in memory (traced: i has priority 68, it 56 in the first blocks), the first box pointer
 // is not kept in a slot (the frame's missing dword), and the g.y store is scheduled late. Previous lines: commit ce65cf7e.
-// 2026-12-22 (iteration 310): 2073 / 1648 differing -> 2068 / 1421. The loop is a `for` whose tests are all `continue`
+// 2026-12-22 (iteration 310): 2073 / 1648 differing -> 2080 / 1425. The loop is a `for` whose tests are all `continue`
 // (traced: the item then gets ebx and i stays in memory), the clock is advanced first, the box holders are locals, mn / mx / s are declared together, the ax edge is scaled by member as in the exact
-// Car::CollectNearbyGeometry, the player is read through PlayerAt at all three sites, body is read back until the integration part.
+// Car::CollectNearbyGeometry, the player is read through PlayerAt at all three sites, the query corners are assigned as in CollectNearbyGeometry.
 // LEAD, not merged (single-use locals, no exact function has them): `float* boxA = &holderA->box.a.x; float* boxB = &holderB->box.a.x;` passed to FUN_004ad1d0
 // give 2098 (the original size) / 18 differing: the original keeps the first box pointer in a slot (frame 0xc4). `SceneBounds& boxA = holderA->box` gives 2098 / 24; an
 // accessor on ColHolder used here and in CollideWithCar (which stays exact) changes nothing. To be added, tagged fakematch, only if the function then goes exact.
@@ -401,26 +401,28 @@ void StageSign::Step(int dt)
         // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
         U40A850Pool::Shared.limit = 0x11;
         U40A850Pool::Shared.SetSphere(&sp);
-        U40A850Pool::Shared.SetBox(mn, mx);
+        // 2026-12-22 (iteration 310): assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call). Previous line: commit f0aa4e88.
+        U40A850Pool::Shared.mn = mn;
+        U40A850Pool::Shared.mx = mx;
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
-        body->dt = (float)dt * 0.001f;
+        CarBody* c = body;
+        c->dt = (float)dt * 0.001f;
         Vec3 g(0.0f, 0.0f, 0.0f);
-        g.y = body->mass * -14.715f;
+        g.y = c->mass * -14.715f;
 #if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
-        SetFi(&c->force.x, *(int*)&c->force.x, body->force.y + g.y, *(int*)&c->force.z);
+        SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
 #endif
-        body->force += g;
-        Vec3 dir = body->vel;
+        c->force += g;
+        Vec3 dir = c->vel;
         float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
             Scale(dir, 1.0f / dir.Length());
 #if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
 #endif
-            body->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
         }
-        CarBody* c = body;
         c->Integrate();
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
         c->ResolveContacts(0, st);
