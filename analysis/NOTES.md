@@ -11836,3 +11836,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Left: loop 2's record cursor is in edi, the original's in ebx (800 against 900); the trunk's null test and the wheel loop's registers follow. The centre-address web needs one more counted use, or the `body` web weight 10, or the
   pooled 0 and 1.0f together 7 or less. About 60 forms on the typed code: none under 92.
 - Header wishes: Car::contacts as its record type (now EmptyBlock<0x28>), CarSpring::anchor as a vector, ModelObject::Mesh(int), Wheel::Brake() / Steer() / SetBrake() / SetSteer(), Player::unk30 -> noDamage.
+
+## Iteration 319, second part (StageSign::Step at the exact size) (2026-12-23)
+
+- StageSign::Step 0x40a850: 2080 / 1425 -> 2098 / 18 (the exact size), raw insdiff 244 -> 10, x87check 0 of 48. The lead held back since iteration 312 is merged under the evidence rule of iteration 318: the original keeps the first box
+  pointer in a stack slot of its own, so boxA / boxB are named. The UPod / UV3 / FUN_0040b0c0 stand-ins are retired.
+- Left, two ties: (1) the y / z squares of `dir`: symbols 714 / 716, the original's order appears at 682 / 684 (one block of 32 lower; `ay.x` / `az.x` for `ay[0]` / `az[0]` give those numbers but lose the shape of the sign tests);
+  1 to 96 dummies: none. (2) the store of g.y against the load of force.x: ours one step off, with parentheses one step too far the other way.

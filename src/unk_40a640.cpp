@@ -19,9 +19,8 @@
 #if 0 // 2026-12-19 (iteration 274): Step's sphere is the SceneSphere (centre + radius; its ScenePoint keeps the EH state). Old line:
 struct USph { float x, y, z, r; USph() {} ~USph() {} };
 #endif
-struct UPod { float x, y, z; };
-UPod* __cdecl FUN_0040b0c0(Vec3* a, UPod* out, float s); // original: Vec3::operator*(float) at 0x40b0c0 (cdecl-looking in pseudocode)
-struct UV3 { float x, y, z; UPod Mul(float k) const; }; // Vec3::operator*(float) at 0x40b0c0, POD result
+// 2026-12-23 (iteration 319): the UPod / UV3 / FUN_0040b0c0 stand-ins are retired (Step's vectors are Vec3, the call is Vec3::operator*).
+// Previous lines: commit 73a3db46.
 
 // Point times a 3x3 row-vector matrix (rows 0x10 apart) plus translation t, as hand-written x87 (inline assembler in the original).
 inline void XformT(float* o, const float* p, const float* m, const float* t)
@@ -74,9 +73,8 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
 // src/unk_4581f0.cpp, but per field: the references give the original's order of the edge scaling).
 static inline void ExtendAxis(const float& e, float& mn, float& mx)
 {
-    unsigned int bits = *(unsigned int*)&e;
-    float t = e;
-    if (bits & 0x80000000) mn = t + mn; else mx = t + mx;
+    // 2026-12-23 (iteration 319): no bits / t copies (same bytes). Previous lines: commit 73a3db46.
+    if (*(const unsigned int*)&e & 0x80000000) mn += e; else mx += e;
 }
 
 // Scales v by s (as in src/unk_4581f0.cpp).
@@ -283,6 +281,16 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // fewer puts the fstp in the window before, but then `fadd` moves ahead of `mov eax,[force.z]`. The original's order needs an edge from the store to the load:
 // g's EH marker after the g.y store (the value computed in the constructor call) with g.y still read back, and one more entry before it.
 // `Vec3 g(0.0f, c->mass * -14.715f, 0.0f)` puts the marker there, but g.y is then kept on the x87 stack (`fst`, no reload).
+// 2026-12-23 (iteration 319, ~900 variants of the lead form, one trace; file content 2080 / 1425, unchanged): lead form plus
+// `float rad = (float)sqrt(rq);` (not sqrtf), b / dv / dw as Vec3 with `mn += e` in ExtendAxis: 2098 / 16, x87check 48/48, 0 differ.
+// Lead, not merged (single-use boxA / boxB and the function is not exact). Left there:
+// (1) dir's y / z squares. Traced: dir.y / dir.z are symbols 714 / 716; y is loaded first at 682 / 684, one 32-symbol block lower (measured
+// with `ay.x` / `az.x` instead of `ay[0]` / `az[0]`: 682 / 684 and the original order, but the ay / az sign tests lose the original's shape,
+// 2110 / 786). Needed: the same block shift with operator[] kept. 1 to 96 dummies and removing up to three locals do not give it.
+// (2) `g.y = (c->mass * -14.715f);` (parentheses) moves the g.y store before `mov edx,[force.x]` into the other order: now the load
+// precedes the fstp (one window entry too many); without them fadd / fstp of force.y are early.
+// 2026-12-23 (iteration 319, merge): 2080 / 1425 -> 2098 / 18 (the exact size), raw insdiff 244 -> 10 lines, x87check 0 of 48: boxA / boxB are merged (evidence: boxA has its own stack slot in the
+// original). Not kept: `(float)sqrt(rq)` for sqrtf (16 bytes, 12 raw lines) and the parentheses around g.y's product (18), they only exchange the two ties described above.
 void StageSign::Step(int dt)
 {
     time += dt;
@@ -303,7 +311,10 @@ void StageSign::Step(int dt)
         // 2026-12-22 (iteration 310): the holders are locals as in Car::CollideWithCar 0x458590 (box pointer locals: see the note above Step).
         ColHolder* holderA = a->attach;
         ColHolder* holderB = b->attach;
-        if (!FUN_004ad1d0(&holderA->box.a.x, &holderB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
+        // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
+        float* boxA = &holderA->box.a.x;
+        float* boxB = &holderB->box.a.x;
+        if (!FUN_004ad1d0(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
         car->stageRef.applied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
         if (it->flagged != 0 || !a->CollideWith(b, 1)) continue;
@@ -444,12 +455,13 @@ void StageSign::Step(int dt)
         c->FUN_0041c540();
         c->Damp(0.1f, 0.15f);
         float a1 = c->vel.x, a2 = c->vel.y;
-        UPod b; b.x = c->angVel.x;
+        // 2026-12-23 (iteration 319): b / dv / dw are Vec3 (same bytes). Previous lines: commit 73a3db46.
+        Vec3 b; b.x = c->angVel.x;
         float a3 = c->vel.z;
         b.y = c->angVel.y;
         b.z = c->angVel.z;
-        UPod dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
-        UPod dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
+        Vec3 dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
+        Vec3 dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
         if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.z * b.z + b.y * b.y + b.x * b.x < 0.001f &&
             dv.z * dv.z + dv.y * dv.y + dv.x * dv.x < 0.001f &&
             dw.z * dw.z + dw.y * dw.y + dw.x * dw.x < 0.001f)
