@@ -19,6 +19,7 @@
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in unk_479170.h).
 #include "float_to_int.h"
+#include "debug_log.h"
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
@@ -260,6 +261,9 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // ~60 variants for its ebx / edi condition (body centre uses, front point spellings, constant uses): none.
 // 2026-12-23 (iteration 319, merge): 150 -> 92 differing, raw insdiff 170 -> 56: one `mesh` for the mesh being dented (body, then trunk, then hood). It was held back as a variable
 // shared for its slot; taken now because it has one meaning in all three blocks and the original keeps it in one stack slot. Previous lines: commit 73a3db46.
+// 2026-12-23 (iteration 323): 1.00 has one log call, 'damagehits: %i' (contactCount) after the early-out; written in (92 before and after).
+// No gain (58 insdiff lines in vscan, as before): a body-centre accessor (both reads), a SceneBounds accessor or reference, Push() reading r->
+// directly, Records(this) + i2, a ContactCount() getter, p.y stored first. PartMesh(body, 0) through the local is far worse.
 void Car::ProcessContacts()
 {
     int i1, i2, i3, i4, i5, i6, i7, i8, i9;
@@ -271,6 +275,8 @@ void Car::ProcessContacts()
         contactCount = 0;
         return;
     }
+    // 2026-12-23 (iteration 323): 1.00 logs here (0x4535b0).
+    DEBUG_LOG("damagehits: %i", contactCount);
     float lo = damageSpeedMin;
     float inv = 1.0f / (damageSpeedMax - lo);
     ModelObject* body = this->body;

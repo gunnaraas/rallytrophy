@@ -291,6 +291,10 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // precedes the fstp (one window entry too many); without them fadd / fstp of force.y are early.
 // 2026-12-23 (iteration 319, merge): 2080 / 1425 -> 2098 / 18 (the exact size), raw insdiff 244 -> 10 lines, x87check 0 of 48: boxA / boxB are merged (evidence: boxA has its own stack slot in the
 // original). Not kept: `(float)sqrt(rq)` for sqrtf (16 bytes, 12 raw lines) and the parentheses around g.y's product (18), they only exchange the two ties described above.
+// 2026-12-23 (iteration 323): no log call in the 1.00 counterpart (0x4098b0, unmapped by v100.py). No gain on the two ties: the Extend()
+// helper of the exact Car::CollectNearbyGeometry 0x4581f0, Scale() for the edges and the half extent, s = mx; s -= mn, other g forms,
+// removing st / bx / m / rq / rad / distSq steps / holder locals in combinations (157 compiled, y / z never flips). With dead dummy
+// locals before `dir` (diagnosis only) the y square is first at +628 in 560..760; 0..96 none, 96..560 not tried.
 void StageSign::Step(int dt)
 {
     time += dt;

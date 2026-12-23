@@ -11976,3 +11976,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - RULE (traced): reloads at a loop latch go out in ascending web number; a split makes its new webs in symbol order, from free numbers popped in descending order here. So a slot or reload swap between two loops' locals can be decided by
   which locals are ONE variable and which are separate, not only by declaration order or names. Try it at: StageGrid::Build (slots of i / made; not tested yet).
 - ShadowUpdater::Update 0x4b9d30: 16, unchanged. 1.00 has no dropped log call there; 11 forms 29 to 54 raw lines against 22. ShadowVertex / ShadowMesh look like views of SceneVertex / MeshChunk (u / v at 0x24 / 0x28 missing in SceneVertex): header wish.
+
+## Iteration 323, second part (StageGrid::Build: one symbol short; ProcessContacts, StageSign::Step) (2026-12-23)
+
+- StageGrid::Build 0x40fcc0 (6 now, two counters i / k). With ONE counter `i` for all four loops every slot, register and call is the original's; the only difference is the sum `records2c + i` in loop 4 (1714 against 1716 bytes: ours loads the
+  base first, the original the scaled index). TRACED: the operand key of the memory read `[r]` depends on the number of the register temp r modulo 4 only (0 -> 0x0007, 1 -> 0x4007, 2 -> 0x8007, 3 -> 0xc007), the scaled index has key 0x3a40.
+  With one counter the temp has number 975 (3 mod 4: memory first); with i / k it is 976 (0: index first, as the original). So the source has one counter and ONE more symbol that survives as a web (or 3 fewer) before loop 4.
+  Copies of members (type, model, node, base, cell locals) are folded and do not move the number (975 each); len / r2 written in place give 806 and 774. Not it (about 700 variants): 15 counter groupings x top / for declarations, 8 record
+  spellings per loop, record / base / count accessors (they push a push_back out of line), SpanAt / Fraction / free Progress, SqLen, SubFrom, Radius helpers, bool attached.
+- METHOD: measure the number instead of guessing: trace.sh with hook 107281cd and a line window gives `op16d r..:14a{NUMBER/3} <- r..{1/5}, #OFFSET` for a member read. The trace's line numbers are not the file's: search the member's offset first.
+- Car::ProcessContacts 0x459910: 92, unchanged. The one log call of 1.00 ("damagehits: %i") is in. StageSign::Step 0x40a850: 18, unchanged; no log call in 1.00 (counterpart 0x4098b0, not mapped by v100.py); 157 removals of locals do not flip y / z.
+- So far dead log calls were missing in Stage::Stage (5) and ProcessContacts (1) and changed no bytes in either.
