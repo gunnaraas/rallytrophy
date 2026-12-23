@@ -36,6 +36,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 - 2026-12-23 (loop iteration 322): ReplayFiles::Load exact (2063 / 22). MeshSet::Load 12 -> 7 on real strings. Car::Car 4358 -> 2836, a wrong tire release fixed.
 - 2026-12-23 (loop iteration 323): MeshSet::Load exact (2064 / 21). Car::Car 2836 -> 2790 (leads at 2180 and 1618 wait for a header change). Stage headers on real containers, Stage::Stage 4870 -> 4702, phantoms 429 -> 405.
 - 2026-12-23 (loop iteration 324): TriCollector on std::vector, Car::Car 2790 -> 1214 (15 instructions besides stack slots). StageGrid::Build exact (2065 / 20), Stage::Stage 4702 -> 839.
+- 2026-12-23 (loop iteration 325): Stage::Stage (8656 bytes) exact (2066 / 19, 92.95% of the bytes).
 - 2026-12-23 (loop iteration 321): 3 exact: LobbyScreen::Draw (multiplayer lobby), Game::RunArcade (arcade mode) and ServiceMenu::Init (2062 / 23). CollideWith, Collide, UpdateWheelContact, InitEnvironment: no change, conditions re-traced.
 - 2026-12-23 (loop iteration 320): 1 exact, RaceSession::RaceLoop, the main race loop (2059 / 26). AIDriver::ScanObstacles 191 -> 183. ParallelShadow::ProjectMeshes at the exact size (1123 -> 1037). Car::Car 8622 -> 4358; name compares fixed to _stricmp (also in LoadDriver).
 - 2026-12-23 (loop iteration 319): 1 exact, Wheel::UpdateForces, the tyre physics (2058 / 27). Car::ProcessContacts 150 -> 92, seven stand-in types retired. StageSign::Step 1425 -> 18, exact size. Stage::Stage on real types (phantoms 457 -> 439).

@@ -12054,3 +12054,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - StageSign::Step 0x40a850 (18; 1.00 at 0x4098b0 to 0x409db7): 1.00 has no box-axis sweep. It has a timer instead (0x409a90 to 0x409ae3: m_60 -= dt; when negative it copies the position, sets 100, radius 6.0, and runs a query), and stop
   thresholds of 0.0001 (1.01: 0.001). As unused leftovers these emit code, add an EH state or change nothing (25 combinations). The sort key of a square is 96 * symbol number mod 65536; dir.y / dir.z are 714 / 716, and y comes first only if the wrap
   falls between them: y at 682 or lower, or some 650 symbols more. Leftovers only ADD symbols, so what is missing is FEWER symbols (32 or more) before `dir`; the sweep is new in 1.01, so 1.00 cannot show it.
+
+## Iteration 325, second part (Stage::Stage exact) (2026-12-23)
+
+- Stage::Stage 0x40c9b0 (8656 bytes): 839 -> EXACT. SetDeferred(texCache, 1) (a store through a reference gets alias edges and ranks the member stores before it above the next `push`); vec1c by SetStart; the light rows by element (m[8], m[10],
+  m[4..6]); Length3 as __forceinline, the identical helper of the exact Stage::UpdateAnimal (128 nodes less from the budget); `SceneNode* node = e->node;` in the blockObjs loop. Two one-use forms tagged fakematch (SetDeferred, node).
+  None of the 16 log calls and no leftover of 1.00 is in it: with the logs the inline total is 35806, over the limit. So 1.01 has no DEBUG_LOG argument expressions here.
+- METHOD (functions near the 35000 inline limit): write each needed call decision as a window for the running total (before the first append: (28463, 28499]; before the last c_str: (34964, 35000]) and look for spellings that hit all windows at once.
+- A repeated small helper may be __forceinline in the original: if an exact function of the project needs it forced, use the same definition elsewhere.
+- Stage::InitEnvironment 0x4137c0: 63, unchanged (15 colour setter forms). Wish: SetDeferred as a member of TextureCacheState beside SetDetail (LoadConfig may flip).
+- 2065 -> 2066 / 19. Baselines: ehcheck 6 (537 / 531), reloccheck 37 / 0, relocset 2 of 19, phantoms 401.

@@ -106,3 +106,8 @@ Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour 
 - `10721785` (list `10725b42` too): `@V regions block:region(<predecessors)`, functions of 100 blocks or more and splits of three webs or more.
 - Rule read (0x107216f1): in layout order a block joins the region of its first predecessor with a register still free in both. Where a block's
   predecessors lie in different regions, the ends of the others get a marker, and all split webs are stored there.
+
+## Added 2026-12-23 (iteration 325): `plan.py`
+
+`plan.py OUT/c2t.out NAME` prints the running inline total, the budget and the share at each call site (needs a trace with the inline hooks of
+`inlsim.py`). Use it for functions near the 35000 limit: write each call decision of the original as a window for the total and compare.
