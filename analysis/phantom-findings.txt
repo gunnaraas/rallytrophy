@@ -372,7 +372,7 @@ src/unk_45e480.cpp:224 [definite] declared PtrVec::Ucopy, real Fun_00424320 @0x4
 src/unk_45e480.cpp:233 [definite] declared PtrVec::Ufill, real Fun_00424350 @0x424350 (other class)
 src/unk_45e480.cpp:243 [definite] declared PtrVectorOps::Insert, real vector::insert @0x4bc680 (other class)
 src/unk_45e480.cpp:1958 [definite] declared SpriteName::AssignN, real basic_string::assign @0x404ba0 (other class)
-src/unk_45e480.cpp:2377 [definite] declared StageWiring::Func414360, real Holder6b0::Func414360 @0x414360 (other class)
+src/unk_45e480.cpp:2385 [definite] declared StageWiring::Func414360, real Holder6b0::Func414360 @0x414360 (other class)
 src/unk_4741a0.cpp:22 [definite] declared SkStr::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_4741a0.cpp:23 [definite] declared SkStr::Copy, real basic_string::_Copy @0x402ab0 (other class)
 src/unk_4856e0.cpp:1593 [definite] declared LapString::Split, real basic_string::_Split @0x402bd0 (other class)

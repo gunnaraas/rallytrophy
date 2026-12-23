@@ -12271,3 +12271,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   arm (v4 and the local tagged); by trying: the success arm through obstacles[i] with whole-vector assignments: that gives the dead y copy, the +8 cursor and the separate exits. About 430 forms, over the limit.
 - LEVER: when squares or field reads merge with later ones but the original keeps them apart, look whether the earlier statement is forwarded (used once, or holding a local that is).
 - LEVER: a dead copy of one component = a whole-vector assignment followed by a store of that component.
+
+## Iteration 333, second part (PrintWide exact; LoadTextures conditions) (2026-12-23)
+
+- WrappedGlyphFont::PrintWide 0x4a97f0: 9 -> EXACT, no steering. One variable `pen` (no `left`), every scaled step written out at its use, as in the exact sibling Measure 0x4aa5a0. Traced: a `bearing` local lets `pen += bearing` and the later
+  `pen += advance` fuse into one tree behind the vf68 call; pen then lives across the call and leaves the x87 stack. The old condition (`left` before `baseY`) was wrong: it described a variable of ours, not of the original.
+- LESSON: about 390 forms varied OUR locals. Before computing a condition for a named local, build the form WITHOUT it, in the spelling of the nearest exact sibling.
+- Car::LoadTextures 0x463940 (35): two conditions. Order (solved): the 1.0f load has to rank below the load of 2 and both blend stores and above the store at 0x98: alias edges from accessor stores at a non-zero offset (BlendOf / StateOf on
+  all five stores with a blend group that starts before 0x18). This corrects the note that natural order alone has the right schedule. Registers (open): 1.0f has to be used before the 0xf store at 0xa0 by something that leaves no code; with a
+  diagnostic extra 1.0f store the block is the original's instruction for instruction.

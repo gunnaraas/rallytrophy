@@ -2117,6 +2117,14 @@ static inline FlareState* StateOf(FlareSprite* s)
 // before the texture store or before unk98), by a temporary colour object, or by Sprite::SetColor for color60 / color40 / color70: the constant is
 // propagated and the object is gone before the registers are chosen (2 in ecx, 0xf in edx, as in every natural order). The exit as `if (!(flags & 2)) { ... }`
 // around the rest: 125 changed lines.
+// 2026-12-23 (iteration 333, 37 variants, nothing kept, still 35), traced. Two separate conditions, the first one solved:
+// (1) Order. Natural order 18, 1c, 98, a0, 9c, 60.. gives the original's schedule when the `1.0f` load (priority = height + uses) ranks below the load of 2 and both
+//     blend stores but above the 98 store. That needs alias edges from accessor stores at a non-zero offset (a store at offset 0 of the sub-object adds none): 1c, a0 and
+//     9c through BlendOf / StateOf and either 18 as well (a blend group that starts before 0x18) or one to three later ones (unk20 as in the meters; computed only).
+// (2) Registers. 2 / 0xf / 1.0f = edx / none / ecx only if 1.0f is used before the 0xf store at a0. Proof (diagnosis, not the original): with (1) by a blend group from 0x14
+//     and one extra 1.0f store to another object before the 98 store, the block is the original's, instruction for instruction, plus that store. The original has no such
+//     store, so its 1.0f use leaves no code; not found. No effect on the registers: if / switch / do blocks around the blend stores, float / double / int locals and const
+//     float& parameters for 1.0f, four spellings of the flags test (a fifth, `int bare = v->flags & 2;`, gives 2 edx but 0xf ecx: 180 lines). A pending 1.0f store cannot be delayed past a0 / 9c by any edge set (computed).
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
