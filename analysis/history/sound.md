@@ -8,3 +8,55 @@ The original clears the three flag groups with separate load/and/store steps; VC
 mask unless the flags are written through a volatile reference (2026-12-03: exact that way).
 original: FUN_00499a10
 Pushes changed parameters of a playing 3D source to its voice.
+
+## 0x499f80 (exact 2026-12-22, iteration 307)
+
+```
+// Same control flow and call order (voice-limited branch first, sorted branch second) but the x87 sums of the
+// inlined InvertRigid evaluate in a different term order and registers/stack slots drift (1240 vs 1298 bytes).
+// 2026-12-06 rung 10 (Sonnet): 1240 -> 1294 bytes, 970 -> 737 differing. The missing bytes were the inline ObjectList::AddTail
+// (original expands it with the Node ctor and null check; ours called AddTail out of line): AddTailInline above.
+// The cull test in the near loop is `distanceSq > far*far` with the cull branch first, and the gain chain is
+// `if (distance > near) { far < distance ? 0 : near/distance } else if (volume != 127)`: both layouts now follow the original.
+// Left: the original keeps the sorted-array pointer in ebx while ours hoists the 0x20 of `flags.changed3D |= 1` into ebx
+// (the original does mov/or/mov with no hoist; |=, = x|1, struct copy, word copy, pointer all give the same hoist),
+// and the x87 order of the two TRANSFORM_POINT/InvertRigid blocks (original keeps x/y/z on the FPU stack for the sqrt).
+// 2026-12-08 (iteration 91, ~45 compiles, no gain, stays 1294/737): Update has no m_voices/sample idioms; named locals for baseMin/baseMax/farDistance/priority bias (insdiff 182 -> 150-165 but 1295 bytes and 741+ differing, not kept), z*z+y*y+x*x sum order and a Length(Point3) helper (same/188), C++ transform in the sorted branch (1244 bytes), sorted pointer as index k / global count / local array / moved store (1278-1294; index form drops the ebx hoist but loses 16 bytes), MarkChanged3D helper and SoundFlags copy for the |= 1 (no change), InvertRigid term orders (xyz/yxz same, others 875), view reference locals. The original keeps x/y/z on the FPU stack across the sqrt (fld st(1); fmul st,st(2); fstp st(2)) and stores the distance with fstp+fld; no plain form reproduced that. Follow-up (~50 compiles total): the 150-line form is `float baseMin = source->baseMinDistance;` (declared before or after oldMin) in the sorted branch, 1295 bytes / 744 differing; baseMin is read once (a single-use copy, so steering, not kept); farDistance (2 uses) alone stays 188 lines.
+// 2026-12-09 (iteration 106, rung 3, ~90 compiles): 1294/737/93 lines -> 1288/335/87. Levers: the by-value MarkedChanged3D helper
+// (mov/or/mov like the original, and no ebx constant hoist, which also freed the frame slot: sub esp 0x2c -> 0x28 now) and the sorted
+// array written as `DAT_00569e74[k++] = source` (ebx walks it as in the original). Left: first-block fld hoist before the m_position
+// copies, the original's `fld st(1)` squares with y/z kept on the FPU stack across the sqrt, ecx/eax/edx numbering. No gain: sum term
+// orders (all 6, x2 parenthesisations), float locals for position/m_position, `127 !=`, helpers for the volume test, matrix/position
+// declared outside the loops (+worse), by-reference Mark helpers, bitfield copies. `(volume ^ 127)` removes the hoist too (562/49 lines): steering, not kept.
+// original: T_56b0b0::Update
+// Per-frame update: master volume, speech queue, listener view matrix, then
+// 3D source culling. With more audible sources than 3D voices, sources are
+// ranked by distance-based priority and only the best ones get voices.
+// 2026-12-05 (asm->inline-helper sweep): both TRANSFORM_POINT sites as X87Xform with direct arguments: 970 -> 974 bytes, insdiff 315 -> 321. Not kept.
+// Merge review 2026-12-09: merged the index form only (1278 bytes, 523 differing, insdiff 93 -> 85). NOT merged: the by-value MarkedChanged3D(flags) setter helper (1288, 335 differing, 87 lines; a contrived setter = steering). Lead: the original's separate load/or/store of the changed3D bit, which stops VC6 hoisting 0x20/0x7f into ebx and gives the original's frame (sub esp,0x28).
+// 2026-12-09 (iteration 112): include/sound.h declares flags `volatile unsigned` (SOUND_CHANGED_* bits) and playing
+// volatile; `source->flags |= SOUND_CHANGED_DISTANCES` is now the original's load/or/store, no 0x20 hoist into ebx:
+// 1278 -> 1289 bytes (orig 1298), 523 -> 310 differing, insdiff --norm 85 -> 25 lines. Left: the x87 operand orders of
+// the inverse view transform and the distance sum (fld st(1) form), and the baseMin/baseMax copy store order.
+// 2026-12-09 (iteration 114, rung 10, Opus, ~105 compiles): 1289 -> 1298 bytes (= size), 310 -> 60 differing, insdiff --norm
+// 25 -> 8 lines (raw 107 -> 14). The 9 bytes were the sorted branch's length: the original holds y and z on the x87 stack as
+// doubles (NOTES "Normalise tails", ContactList form: fld y; fld z; fld x; fmul x; fld st(1)...; fsqrt; fstp st(2); fstp st(0)),
+// so `double y, z` copies; the cast `(float)sqrt(..) + 0.001f` keeps the DWORD constant (`y + 0.001f` loads a QWORD) and
+// nearDistance read after the distance gives the original's fstp/fld of distance (before it: fst). InvertRigid: one-expression
+// sums are canonicalised by VC6 (all 12 orders/operand spellings of y compile alike); summed from the z term down with +=
+// gives the original's column order 2,1,0. Near branch: x,z,y term order in distanceSq (y,z,x emitted), min copy before max
+// (VC6 emits max first like the original), position stores in x,y,z order (emitted z,y,x as in the original).
+// Left (14 raw lines): fld m[1][2] hoisted above the `this` reload and position copies (original: after the z and y stores),
+// and x's first two terms load m[3][c] first in the original (fld m32; fmul m02), ours the row element; the 12 x operand /
+// += / x+t spellings, all 6 y/z/x computation orders x 2 store orders, a float* view, Dot3(row, row) helpers (1301 bytes),
+// direct m_view code, early row-0 reads and `Matrix&`/`Vector3&` locals do not move either.
+// 2026-12-13 (iteration 140, rung 3b, ~110 compiles): stays 1298/60/8 lines. Best steered variant (60 -> 2 differing bytes, insdiff --norm 0 lines; only the first y term's fld/fmul operand order m[3][2]/m[1][2] is swapped): InvertRigid with one-use temps for the translation, `float t2y = m[3][2]` before y (used only in y's first term) and `float t2x = m[3][2], t1x, t0x` before x (x terms as m[0][c] * t_c). Temps in x alone: 52/6 lines; in z or all three or shared at the top: worse (1290 bytes). Unused initialised locals have no effect. Operand swaps, double/const/ref/pointer temps, a temp on the row element m[1][2] (35 bytes, hoist returns), all 6 compute x 6 store orders: no gain. Saved as scratch/v102.cpp in the workspace. Lead: the temps only matter by turning the first fld into a late load; the remaining swap needs the y first term loaded row-first while scheduled late.
+// 2026-12-13 (iteration 141, rung 3b, ~115 compiles): stays 1298/60/8 lines. The lead's t2y temp only fixes placement: the original's fld m[1][2] sits exactly where a load that depends on the m[3][2] position store lands (after the z and y stores, before the x store), while ours hoists any m[1][2] load (plain, temp of any type/order, y = m12; y *= m32) to just after the rep movs; a temp operand is always loaded first. Barriers give row-first + late but over-constrain: an inline-result store fence `Translation(m_view)[1] = ...` or a volatile store on y/z (z,y,x source order: 9-12 bytes; the m_position.x load is then held below the fence; saved as scratch/v_fence9.cpp) and an inline-result read `Row(matrix, 1)[2]`/`At()` (fld after all three stores, 22-24 bytes; with t2y 14). Pointer spellings (`float* translation = m_view.m[3]`, `const float* row1`, `float (*m)[4]`) make VC6 drop real dependencies (fld above the stores or the rep movs: miscompile). No change: position store orders (always emitted z,y,x), SetTranslation/position inside InvertRigid (values forwarded, 1285-1289), Matrix& / Matrix* / ViewOf() / (m_view = m_listener) provenance, InvertRigid as a member of a derived struct, float* flat indexing, struct copy of the translation (lea form, 1293), temp reuse (lever t: 2 / 4 bytes), double/float temp pairs (16 combos, 35). Lead: something makes only the m[1][2] load depend on the z (or y) store but not the x store or the m_position loads.
+// 2026-12-14 (iteration 157, rung 3b, ~38 compiles): stays 1298/60/8 lines. Rebuilt the 2-byte steered variant (one-use temps t2y/t2x/t1x/t0x in InvertRigid; scratch/v102.cpp in the workspace) and tried to move its last swap (first y term loads m[3][2] before m[1][2]): operand order t2y*m12, const/double/pointer/reference temps (double 52, pointer/ref 44), a row pointer r1[2], second temp for m12 (35, hoist returns), y *= t2y, no-op arithmetic: all 2 bytes or worse. Volatile store barriers on the position stores (any one of x/y/z last or in the middle, 8 combos, with or without px/py/pz locals): 17-37 bytes, they regroup the m_position loads and shift ecx/eax/edx; m12 passed as a parameter loaded from m_listener (35). Not kept.
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites 60 -> 65 differing; site 890 alone no change, 918 alone 65; not kept.
+// 2026-12-22 (iteration 306, ~110 variants): 60 -> 6 differing, 1298 B. The hoisted m[1][2] load was an alias question: rows read
+// through const float* (NegatedDot) and the position copy written through a row pointer give the original's place (either one
+// alone: 1027 / 64). Left: one `fmul [ebx+8]` scheduled above the m[3][2] store. 4 differing (x's third product with swapped
+// operands) with the translation stored as matrix.m[3][i] beside the row pointer for m_position: two spellings of one operation,
+// not kept. 4 also with a one-site SetRow(float*, const Vector3&) for the position copy. Discarded reads in InvertRigid: no change.
+```

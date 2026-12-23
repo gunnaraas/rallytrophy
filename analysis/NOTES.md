@@ -11383,3 +11383,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   names (header lead).
 - WindowRain::WindowRain 0x4766d0 (934 / 924): first real difference is the order of stores and cursor steps in the vertex loop. CarRain::CarRain 0x46d830
   (1073 / 1048): the 25 bytes are in the vertex loop (u2 / v2 cursors spilled); 11 ResetPart forms: none. No inline replay done for either.
+
+## Iteration 307 (alias edges and inline return levels; sound Update and UpdatePose exact) (2026-12-22)
+
+- T_56b0b0::Update 0x499f80 (6 -> 0). Traced: the store of m[3][2] (priority 10240, ready in cycle 55) was held back by a false alias edge from `fmul [ebx+8]`
+  (80896): both were `float*` + 8. Two float* accesses with equal offsets alias; the full member path m[3][i] does not alias with a row pointer.
+- ViewManager::UpdatePose 0x456b10 (154 -> 0):
+  - A float returned through two inline levels stays a float copy (fld / fstp); through one level (member, const, reference, double, cast) it becomes an integer move
+    (measured; cause in c2 not traced). A local copy inside Camera::Fov() does it too but costs LoadConfig 0x411600 3 bytes.
+  - Named locals sort after inv, temps before it: components stored and then used through locals give `fld inv; fmul y`.
+  - A store through a pointer parameter gets alias edges from the other stores to the same object: that places the query's `limit = 0x11` store.
+  - sqrtf adds one x87 copy entry to the window (see Sky::Update, iteration 305).

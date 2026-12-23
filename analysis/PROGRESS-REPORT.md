@@ -15,16 +15,16 @@ _Updated 2026-12-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2041 / 2085 (97.89%) | 622,566 / 742,384 (83.86%) |
-| &nbsp;&nbsp;of which C++ | 2006 / 2085 (96.21%) | 588,136 / 742,384 (79.22%) |
-| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 34 | 34,418 |
+| Byte-exact | 2043 / 2085 (97.99%) | 627,353 / 742,384 (84.51%) |
+| &nbsp;&nbsp;of which C++ | 2007 / 2085 (96.26%) | 589,434 / 742,384 (79.40%) |
+| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 35 | 37,907 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 44 | 119,818 |
+| Written, not yet exact | 42 | 115,031 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████████░░░░░░ 79.22% of code bytes
-exact   █████████████████████████░░░░░ 83.86% of code bytes
+C++     ████████████████████████░░░░░░ 79.40% of code bytes
+exact   █████████████████████████░░░░░ 84.51% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -61,7 +61,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Bonus unlocks | `0x452380`–`0x452530` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Front-end videos | `0x452530`–`0x452b20` | 4 / 4 / 4 | 100.0% | 100.0% | `████████████` |
 | Car animation and driver models | `0x452b20`–`0x4563e0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
-| Car camera | `0x4563e0`–`0x4581f0` | 21 / 22 / 22 | 53.7% | 100.0% | `████████████` |
+| Car camera | `0x4563e0`–`0x4581f0` | 22 / 22 / 22 | 100.0% | 100.0% | `████████████` |
 | Car collision | `0x4581f0`–`0x458700` | 4 / 5 / 5 | 27.2% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
@@ -110,7 +110,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Player | `0x490950`–`0x491fb0` | 32 / 32 / 32 | 100.0% | 100.0% | `████████████` |
 | Race session | `0x491fb0`–`0x4952e0` | 13 / 14 / 14 | 56.6% | 100.0% | `████████████` |
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 51 / 51 / 51 | 100.0% | 100.0% | `████████████` |
-| Sound (Miles) | `0x498360`–`0x49b630` | 48 / 49 / 49 | 89.7% | 100.0% | `████████████` |
+| Sound (Miles) | `0x498360`–`0x49b630` | 49 / 49 / 49 | 100.0% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | AI driver | `0x49b8e0`–`0x49f910` | 25 / 28 / 28 | 50.6% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
