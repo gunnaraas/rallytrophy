@@ -130,3 +130,17 @@ Comment above the file-scope W5_LengthSq helper before the exact match (moved 20
 // the query before the Collect call, b's home store, qp's loads, dir.x in the settle loop. A SetBox written as two Vec3 assignments gives 101 here but
 // 911 bytes in CollectNearbyGeometry (original 923), so it is not the original's. Previous lines: commit a913c86d.
 ```
+
+## Car::UpdateWheelContact 0x45c700 (exact since 2026-12-23, iteration 328)
+
+Moved unchanged from the comment above the function.
+
+```
+// 2026-12-17 (iteration 260): the four W6_Rd(&r[-3]) suspMin reads as spring[i].MinLength() (the new CarSpring accessor): 1158 bytes / 919 differing (the i * 0x34 index replaces the r walk's [r-0xc]); not kept, W6_Rd stays (1138 / 235).
+// 2026-12-17 (iteration 261, ~4 compiles, no change kept; 1138 / 235): the pair copy through a pointer (`const W6_Pair* pr = &st->pair[...];
+// ... = *pr;`, one-use, not kept) gives the original's `lea eax,[eax+ecx*8+0x38c]; mov eax,[eax+4]` (1141 B, 239 differing): +3 of the 6-byte gap;
+// the rest is the wheelSurface walk pointer reloaded from its slot ([ebp-0x18]) in the surface block. Slots: the original puts pNew in t's slot
+// (-0x24) and vNew at -0x20, ours the reverse (4:4 count tie); `dt * vNew`, `pNew > t2`, `pNew = vNew * dt; pNew += prev`: no slot change.
+// 2026-12-22 (iteration 306, traced): the loop pass already steps the surface pointer before the normal one. The swap comes from colouring: the normal
+// pointer's latch web takes eax (original ecx, as the surface's), so the scheduler may run its chain first.
+```

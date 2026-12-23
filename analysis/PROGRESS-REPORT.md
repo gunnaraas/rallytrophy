@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2069 / 2085 (99.23%) | 713,227 / 742,384 (96.07%) |
-| &nbsp;&nbsp;of which C++ | 2031 / 2085 (97.41%) | 670,762 / 742,384 (90.35%) |
-| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 37 | 42,453 |
+| Byte-exact | 2071 / 2085 (99.33%) | 718,093 / 742,384 (96.73%) |
+| &nbsp;&nbsp;of which C++ | 2032 / 2085 (97.46%) | 674,484 / 742,384 (90.85%) |
+| &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 38 | 43,597 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 16 | 29,157 |
+| Written, not yet exact | 14 | 24,291 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████████░░░ 90.35% of code bytes
-exact   █████████████████████████████░ 96.07% of code bytes
+C++     ███████████████████████████░░░ 90.85% of code bytes
+exact   █████████████████████████████░ 96.73% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -65,8 +65,8 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car collision | `0x4581f0`–`0x458700` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car input | `0x458700`–`0x459230` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | Car environment map | `0x459230`–`0x459890` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Car damage and contacts | `0x459890`–`0x45ad10` | 16 / 17 / 17 | 27.3% | 100.0% | `████████████` |
-| Car update and physics | `0x45ad10`–`0x45dac0` | 13 / 14 / 14 | 90.1% | 100.0% | `████████████` |
+| Car damage and contacts | `0x459890`–`0x45ad10` | 17 / 17 / 17 | 100.0% | 100.0% | `████████████` |
+| Car update and physics | `0x45ad10`–`0x45dac0` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Car sun factor | `0x45dac0`–`0x45de90` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car lights update | `0x45de90`–`0x45e480` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Car constructor file | `0x45e480`–`0x464ab0` | 23 / 24 / 24 | 88.7% | 100.0% | `████████████` |

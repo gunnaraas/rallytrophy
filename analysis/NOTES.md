@@ -12138,3 +12138,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Baselines: 2069 / 16, ehcheck 6 (540 / 534), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.
 - Follow-up, same iteration: AIDriver::UpdateLookAheadTarget 0x49d970 unwind data identical (sideways -> toTarget, unused -> side, computed with tools/localslots.py before compiling). ehcheck 6 -> 5 (540 / 535). Left: Config::Validate and
   CreateTextRenderers (number of states), ColModel's constructor and ConvertImageFormat (another string class' destructor, 0x430720), Respond (24 bytes).
+
+## Iteration 328, third part (ProcessContacts and UpdateWheelContact exact) (2026-12-23)
+
+- Car::ProcessContacts 0x459910 (3722 bytes): 92 -> EXACT. Computed: the `part` webs (90) have to be coloured before loop 2's cursor (97); `local` as a reference of its own adds a web (100). The four falloffs, tuned one by one before, are ONE
+  spelling now, and `position` as a reference gives the shift of 2 temporaries they need (found among 8 spellings).
+- Car::UpdateWheelContact 0x45c700 (1144 bytes): 77 -> EXACT, and typed: Wheel / CarSpring members for the walking pointers r and wp. (1) Base registers: the loop pass keeps the field address with the most uses; an address reached through a
+  reference or a sub-object is made one round later and visited first. (2) Scheduler: accesses through references with equal offsets get alias edges. (3) A small struct copy through a reference gives the store before it TWO alias edges, element
+  stores give one. Tagged fakematch: the references `local` / `position`, `top` / `rate` / `height` / `active`, `range` / `params`.
+- Unwind data of UpdateWheelContact: the unused Vec3 named `v` gets the original's ebp-0x58 (computed first). The same name fits in Collide, CollideWith and here: probably one habit of the authors (a Vec3 v declared and never used).
+- Result of iteration 328: 2069 -> 2071 / 14, 96.73% of the bytes. Baselines: ehcheck 5 (542 / 537), reloccheck 32 / 0, relocset 1 of 14, phantoms 401.
+- LEVER for the rest: a line that was tuned differently at several places is suspect; write it once, then look for the global shift.
