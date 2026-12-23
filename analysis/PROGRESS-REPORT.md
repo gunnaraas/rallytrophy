@@ -15,16 +15,16 @@ _Updated 2026-12-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2045 / 2085 (98.08%) | 630,331 / 742,384 (84.91%) |
-| &nbsp;&nbsp;of which C++ | 2009 / 2085 (96.35%) | 592,412 / 742,384 (79.80%) |
+| Byte-exact | 2046 / 2085 (98.13%) | 631,379 / 742,384 (85.05%) |
+| &nbsp;&nbsp;of which C++ | 2010 / 2085 (96.40%) | 593,460 / 742,384 (79.94%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 35 | 37,907 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 40 | 112,053 |
+| Written, not yet exact | 39 | 111,005 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ████████████████████████░░░░░░ 79.80% of code bytes
-exact   █████████████████████████░░░░░ 84.91% of code bytes
+C++     ████████████████████████░░░░░░ 79.94% of code bytes
+exact   ██████████████████████████░░░░ 85.05% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -81,7 +81,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car snapshots | `0x46bb90`–`0x46c2c0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 10 / 11 / 11 | 30.5% | 100.0% | `████████████` |
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
-| Car rain | `0x46d830`–`0x46e850` | 8 / 9 / 9 | 74.2% | 100.0% | `████████████` |
+| Car rain | `0x46d830`–`0x46e850` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Car light glows | `0x46e850`–`0x46eec0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | City lens flares | `0x46eec0`–`0x46fa80` | 5 / 6 / 6 | 40.6% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |

@@ -11455,3 +11455,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   when set is coloured, set takes edi and the zero loses it. i is split in time only when a short web takes edx at the loop head, i.e. material read before count; the original reads
   count first and still has i in edi. Pointer: material, twoSided, rec, indices, vertices, count with a chunk local for the count alone gives 41 with all slots right, one tie left (not
   kept: one-use local, chunk pointer loaded once).
+
+## Iteration 309 (CarRain::CarRain exact; four small misses retried) (2026-12-22)
+
+- CarRain::CarRain 0x46d830 (39 -> 0, no fakematch): both matrices are reset (SetIdentity) before both positions (SetZero(Vec3&)). Traced and predicted before compiling: stores through
+  references at equal offsets get alias edges, and each edge raises the priority of the earlier store, so the order of the reset calls is a chain that fixes the output order. Direct
+  chained assignments or `= Vec3(0,0,0)` for the positions do not match.
+- Lever: with runs of zero / identity stores in a wrong order, look at the ORDER OF THE HELPER CALLS (reference parameters), not at the stores inside them.
+- No gain, conditions unchanged: MeshSet::Load 0x401cf0 (8 variants: empty(), references to the vector or element), PrintWide 0x4a97f0 (reference helpers: same bytes),
+  FUN_004a2270 (`continue`, local copy of found: same bytes). StageGrid::Build 0x40fcc0: nothing new compiled.
