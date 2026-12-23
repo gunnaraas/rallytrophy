@@ -11464,3 +11464,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Lever: with runs of zero / identity stores in a wrong order, look at the ORDER OF THE HELPER CALLS (reference parameters), not at the stores inside them.
 - No gain, conditions unchanged: MeshSet::Load 0x401cf0 (8 variants: empty(), references to the vector or element), PrintWide 0x4a97f0 (reference helpers: same bytes),
   FUN_004a2270 (`continue`, local copy of found: same bytes). StageGrid::Build 0x40fcc0: nothing new compiled.
+
+## Iteration 309 (Stage::LoadEffect typed; CityLight; ProjectMeshes, ShadowUpdater, TraceNodeSweep) (2026-12-22)
+
+- Stage::LoadEffect 0x410720: 2107 / 1245 -> 2129 / 1090 (original 2128); written with the real DynamicMesh / Sprite fields, Sprite::SetColor and std::string::c_str() (was int* words). Open: ONE
+  jump. The original's arm `kind = 2` jumps to the join and tests kind there; VC6 threads ours into the waterfall block, which moves the block up (170 of 281 diff lines). The waterfall
+  branch comes first in the source (EH state 0) and is laid out last once nothing is threaded into it. 120 forms of the kind test: none. To do: find the threading rule in c2 (constant
+  propagation over a jump; not read yet) and what blocks it (probably something in the join block that is removed later).
+- CityLight::Render 0x46f360: 68 -> 48 with sqrtf in the normalise and Dot(Forward(), -d), only together. Left: the first DrawQuad argument window, one x87 instruction early.
+- ParallelShadow::ProjectMeshes 0x471ab0 (1080): the original zeroes ebp at entry, pushes it for both At(0) calls, compares begin with it and keeps i there; ours pushes an immediate, i in esi.
+  `node->chunks.size()` gives the original's branch order and reload (452 -> 333 diff lines, 1791 / 1084): kept as a lead.
+- ShadowUpdater::Update 0x4b9d30 (1704 / 1750): not worked on this round; the 46 bytes as in iteration 293.
+- TraceNodeSweep 0x4bb3a0 (100): the triangle loop as an inline helper (120 parameter orders) and inline chunk accessors (12 orders): none.

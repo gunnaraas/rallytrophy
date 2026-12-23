@@ -444,7 +444,9 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
       // W5_LengthSqN(vel)));`): the sq sum's faddp now sits after the quad constructor's last push as in the original. Old line (commit c36370d):
     d.x *= (inv = 1.0f / LengthXZY(d));
 #endif
-    d.x *= (inv = 1.0f / (float)sqrt(SquaredLengthXZY(d)));
+    // 2026-12-22 (iteration 309): sqrtf, and Dot(Forward(), -d) at the flare test below (together 68 -> 48 differing, 1767 B; neither
+    // alone). Previous lines: commit ce65cf7e.
+    d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
     EffectVertex quad[4];
@@ -515,7 +517,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
       // src/unk_46e880.cpp): the x term now loads the -d temporary first as in the original. Old line (commit c36370d):
     float f = Dot(Forward(), -d);
 #endif
-    float f = Dot(-d, Forward());
+    float f = Dot(Forward(), -d);
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }

@@ -383,6 +383,9 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // original reads count first and still has i in edi, with five uses of i. All orders of the six reads with chunk-> for material and count, three quarters of the orders
 // with set->chunks[i] throughout, and samples of the other mixes, 64 `continue` / nested combinations, counted-up and int loops: none gives that. A chunk local used for the count alone (material, twoSided,
 // record, indices, vertices, count) gives 41 bytes with all slots right, but loads the chunk pointer once instead of three times: not kept (one-use local).
+// 2026-12-22 (iteration 309, ~900 variants, nothing kept; raw insdiff lines, base 116): the whole triangle loop as one inline helper
+// (all 120 parameter orders): 502 and more. The head with an inline ChunkAt accessor or inline field accessors (all 32 mixes) over 12
+// declaration orders: the field accessors change no code, nothing below the base.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;

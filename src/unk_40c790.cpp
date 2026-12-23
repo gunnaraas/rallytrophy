@@ -364,15 +364,19 @@ extern "C" int __cdecl FUN_004ce290(const char* a, const char* b);   // case-ins
 
 #define LOADER ((TextureLoader*)((BYTE*)this + 0xd4))
 
+#if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
 static __forceinline const char* MatName(int* m)
 {
     const char* n = (const char*)m[0x2a];
     if (!n) n = DAT_004e1344;
     return n;
 }
+#endif
 
+#if 0 // 2026-12-22 (iteration 309): retired with LoadEffect's int* material (Sprite::SetColor). Old text:
 static __forceinline void S4(int* m, int a, int b, int c, int d, int v) { m[a] = v; m[b] = v; m[c] = v; m[d] = v; }
 static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; }
+#endif
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
 static LoadSpan DAT_00508490(0.0f, 0.05f);
@@ -1658,6 +1662,11 @@ void Anchor410700();
 // 2026-12-14 (iteration 146, rung 3b, ~42 compiles): insdiff --norm 305 -> 97 (2101 -> 2155 bytes, 1278 -> 1261 differing): cascade back to plain ifs (waterfall-first layout) and MatName reads the name twice through a file-local typed view (MatNameView, no local: VC6 reloads it per compare like the original); GetVector2 results copied by typed fields instead of the EffectUV pun (same code). No effect: else-if with the view (261), flat or reordered river store groups (97-117), tex loads before/after stores, water arm goto END/return variants (A/B tails still clone the epilogue, the +27 bytes), y-before-x or by-value Vec2 copies. Left: arms 1/2 fall into the next compare instead of jmp to the join, river tex-load/0xf register rotation, water tail epilogue clones.
 // Merge review 2026-12-14 (iteration 146): kept only the typed ConfigVector2 field copies (de-pun of *(EffectUV*)&): 2101 -> 2107 bytes, 1278 -> 1246 differing, 306 lines. NOT merged again: plain ifs for the name tests (the original jumps to the join after a match; see the 2026-12-09 review) and the MatNameView double read (2167 bytes / 1077 / 259 lines with the else-if chain; a pun view, steering while not exact); the water-arm `return;` is kept.
 // 2026-12-14 (iteration 154, rung 3b, ~42 compiles): MatName as `n = name; if (!n) n = default; return n;` and river1 texture loads moved after the tail stores: insdiff --norm 431 -> 412 lines, 1246 -> 1245 differing (2107 bytes unchanged). No effect or worse: C-style `else kind = m[0x2f]` (2098/1298), `!call` tests, double-read MatName via m[] (same as base), field-pointer volatile read (2167/1097/348, steering), river/waterfall TexScroller args read directly (2046..2095, +20 lines), river2 loads late (1253), reversed river tail stores (1239 bytes but 429 lines), waterfall loads late/mid (2159 / same), water m[1] moves, kind==3 selector, unsigned kind. Left: kind not in edi (name reload per compare), arms 1/2 fall into the next compare, water tail epilogue clones.
+// 2026-12-22 (iteration 309): the mesh and its material are the real DynamicMesh and Sprite (was int* words: m[0x18] = 0x3f800000 ...): the colours through
+// Sprite::SetColor, the name through std::string::c_str(), which re-reads it at each compare as in the original. 2107 -> 2129 B (original 2128), insdiff 366 -> 281 lines.
+// The waterfall branch is first in the source (its EH state is 0). Open: the original's first two arms jump to the join before the `kind == 2 || kind == 3` test; VC6
+// threads our first arm into the waterfall block, which moves that block up (about 170 of the 281 lines). 120 forms of the kind test (helpers, copies, enum, switch,
+// predicates): none stops it. Plain ifs for the three name tests do, but run compares the original skips. Previous lines: commit 2a5c8915.
 #define PV p
 void Stage::LoadEffect(int* p)
 {
@@ -1666,11 +1675,12 @@ void Stage::LoadEffect(int* p)
 #if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
 #endif
-    int* m = (int*)p[0];                               // the mesh's material
-    int kind = m[0x2f];
-    if (FUN_004ce290("waterfall_1", MatName(m)) == 0) kind = 2;
-    else if (FUN_004ce290("waterfall_2", MatName(m)) == 0) kind = 3;
-    else if (FUN_004ce290("water", MatName(m)) == 0) kind = 6;
+    DynamicMesh* mesh = (DynamicMesh*)p;
+    Sprite* m = mesh->material;
+    int kind = m->unkbc;
+    if (FUN_004ce290("waterfall_1", m->name.c_str()) == 0) kind = 2;
+    else if (FUN_004ce290("waterfall_2", m->name.c_str()) == 0) kind = 3;
+    else if (FUN_004ce290("water", m->name.c_str()) == 0) kind = 6;
 
     TexScroller* s;
 
@@ -1687,12 +1697,18 @@ void Stage::LoadEffect(int* p)
             { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508428.x = v.values[0]; DAT_00508428.y = v.values[1]; }
             { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_00508420.x = v.values[0]; DAT_00508420.y = v.values[1]; }
         }
-        m[0x18] = 0x3f800000; m[0x19] = 0x3f800000; m[0x1a] = 0x3f800000; m[0x1b] = 0x3f800000;
-        m[0x26] = 0xf; m[0x1c] = 0; m[0x1d] = 0; m[0xe] = 0xf;
-        m[0x1e] = 0; m[0x1f] = 0; m[0x10] = 0; m[0x11] = 0;
-        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        m[0] = (int)st.waterfallTex[0];
-        m[1] = (int)st.waterfallTex[1];
+        Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+        m->unk98 = 0xf;
+        m->unk38 = 0xf;
+        Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+        Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+        m->unk9c = 2;
+        m->unk18 = 5;
+        m->unk1c = 6;
+        m->unk24 = 4;
+        m->unka0 = 0;
+        m->texture = st.waterfallTex[0];
+        m->texture2 = st.waterfallTex[1];
         float sx, sy, vx, vy;
         if (kind == 2) {
             sx = DAT_00508438.x; sy = DAT_00508438.y;
@@ -1701,7 +1717,7 @@ void Stage::LoadEffect(int* p)
             sx = DAT_00508430.x; sy = DAT_00508430.y;
             vx = DAT_00508420.x; vy = DAT_00508420.y;
         }
-        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+        s = new TexScroller(mesh, sx, sy, vx, vy);
         goto STORE;
     } else {
         if (kind == 4) {
@@ -1715,16 +1731,21 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508418.x = v.values[0]; DAT_00508418.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508410.x = v.values[0]; DAT_00508410.y = v.values[1]; }
             }
-            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-            S2(m, 0x26, 0xe, 0xf);
-            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-            S2(m, 0x1e, 0x1f, 0);
-            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-            m[0] = (int)st.river1Tex[0];
-            m[1] = (int)st.river1Tex[1];
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->unk98 = 0xf;
+            m->unk38 = 0xf;
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            m->texture = st.river1Tex[0];
+            m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
             sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
-            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+            s = new TexScroller(mesh, sx, sy, vx, vy);
             goto STORE;
         } else if (kind == 5) {
             if (st.river2Loaded == 0) {
@@ -1737,16 +1758,21 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508408.x = v.values[0]; DAT_00508408.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508400.x = v.values[0]; DAT_00508400.y = v.values[1]; }
             }
-            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-            S2(m, 0x26, 0xe, 0xf);
-            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-            m[0] = (int)st.river2Tex[0];
-            m[1] = (int)st.river2Tex[1];
-            S2(m, 0x1e, 0x1f, 0);
-            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->unk98 = 0xf;
+            m->unk38 = 0xf;
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            m->texture = st.river2Tex[0];
+            m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
             sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
-            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
+            s = new TexScroller(mesh, sx, sy, vx, vy);
             goto STORE;
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
@@ -1768,12 +1794,18 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_005083e8.x = v.values[0]; DAT_005083e8.y = v.values[1]; }
                 DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
             }
-            S4(m, 0x19, 0x18, 0x1a, 0x1b, 0x3f800000);
-            S4(m, 0x1d, 0x1c, 0x1e, 0x1f, 0);
-            S4(m, 0x11, 0x10, 0x12, 0x13, 0x3f800000);
-            m[0x26] = 0xf; m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0xe] = 0x18;
-            m[1] = (int)st.lakeTex;
-            WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->unk98 = 0xf;
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            m->unk38 = 0x18;
+            m->texture2 = st.lakeTex;
+            WaterAnimator* w = new WaterAnimator(mesh, (WaterOwner*)this, DAT_005083e0,
                                                  (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
             PV[5] = (int)w;
             return;
