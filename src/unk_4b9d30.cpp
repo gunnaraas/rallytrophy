@@ -135,6 +135,12 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // m[12] = (z + x) + y and m[13] = (y + x) + z, translation first in the x term, make the three invProd sums equal; 22 more symbols in all before `axes.Row(3) = cam->position` (axes.m[14] the last number
 // of a block of 32, axes.m[13] the first of the next) make the three invAxes sums equal with the text as it is. Ten fewer would do as well (computed). Tried: one shared Normalize(Vec3&), Dot forms by
 // reference with 0 to 39 dummies, no bw / cw references, y / z / k shared by the three normalisations: none.
+// 2026-12-23 (iteration 316): body unchanged (16 bytes, raw insdiff 22). The vertex loop's condition is computed: with the two numbering conditions of
+// iteration 315 met by dummy variables, the loop still differs only in b's q.m[0] / q.m[8] (and [1] / [9]) products. Their order follows the q field number
+// plus the number (mod 4) of the address temporary of normal[k]: normal[0]'s must be above normal[2]'s. Accumulated sums for b (`bx = q.m[0] * n0;
+// bx = q.m[8] * n2 + bx; bx = q.m[4] * n1 + bx;`, as in ParallelShadow::RasteriseObject 0x4721b0) meet it: with 2 + 20 dummies the function is
+// exact (diagnosis only). No dummy-free form found. Lead, not merged: a __forceinline SetInverse(out, m) (SetInverseOf + three DotZYX) for invBody / invCam
+// only, component stores for the zero and up rows, accumulated b and reordered invProd sums: raw insdiff 8 (without the last two: 12).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

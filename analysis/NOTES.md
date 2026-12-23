@@ -11746,3 +11746,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   parameters has no effect (constant arguments are substituted before the webs are made). Other rest: skid fstp order, sprite b's colour stores.
 - Car::UpdateWheelContact 0x45c700 (77): the normal pointer's latch value must be in ecx (ours eax, the counter's register, which gives its chain height 11 against 7). The pass that chooses that register is not found: neither the
   colouring hook 107330fd nor the scratch hook 1073c97c shows the latch pieces.
+
+## Iteration 316, fourth part (AIDriver::CanOvertake, ShadowUpdater::Update) (2026-12-23)
+
+- AIDriver::CanOvertake 0x49f1f0: 333 -> 338 differing (520 of 522 bytes), kept because raw insdiff 61 -> 51 and x87check 2 of 10 -> 0 of 8 differing: both speeds are AiVelocity::Length() written with X() / Y() / Z() as Vec3 has them;
+  constructors, Len and the ax local are gone. The original's scalar temporaries [0x14] / [0x10] are accessor results. Left: it forwards va.y (fst, fstp) and copies a.z by int; ours moves a.y by int and copies both with fld / fstp.
+  Needed: temporaries made by the shared-expression pass from fields whose value it does not know, as for `b` (a block copy). With `float ay = va.y; a.y = ay;` on top: raw 39.
+- ShadowUpdater::Update 0x4b9d30 (16, unchanged): all three conditions are known; with 2 dummy variables before prod's sums, 20 at `ScenePoint w` and b accumulated (`bx = q.m[0]*n0; bx = q.m[8]*n2 + bx; bx = q.m[4]*n1 + bx;`, as in
+  the exact ParallelShadow::RasteriseObject 0x4721b0) the build is EXACT. So only natural code that adds 2 + 20 symbols is missing. LEAD, raw 8: a __forceinline SetInverse(out, m) for invBody / invCam only, component stores for
+  the zero and up rows, accumulated b, reordered invProd sums. Held back: it fits only two of the four inversions (on all four 46 or more).

@@ -1677,16 +1677,19 @@ void AIDriver::UpdateStuck()
 }
 
 // 2026-12-22 (iteration 295): constructors added for CanOvertake's speed1 operand (an empty default one keeps a / b uninitialised as before).
+// 2026-12-23 (iteration 316): the constructors are gone again; Length reads the fields through the accessors, as Vec3 has them (NOTES). Previous
+// lines: commit 75ebb745.
 struct AiVelocity {
-    AiVelocity() {}
-    AiVelocity(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
+    float X() const { return x; }
+    float Y() const { return y; }
+    float Z() const { return z; }
+    float Length() const { return (float)sqrt(X() * X() + Y() * Y() + Z() * Z()); }
     float x, y, z;
 };
 
 // by-value Length: with ax/ay as float locals, a.x stays on the FPU like the original
 // 2026-12-20 (iteration 279): parentheses in Len and q1 keep the original's (z + y) + x / (y + z) + x (d8a61fb had none; VC6 re-associated both)
-static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v.y * v.y) + v.x * v.x); }
+// 2026-12-23 (iteration 316): Len is retired, both speeds are AiVelocity::Length. Previous line: commit 75ebb745.
 
 // NONMATCHING: RALLYTROPHY 0x49f1f0
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
@@ -1737,6 +1740,13 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v
 // (`fst`, `fstp`) and int-copies a.z to [0x10]; the lead builds the constructed AiVelocity at [0x40] / [0x44] with fld / fstp.
 // Accessor Y() / Z() arguments into an inline taking const float& give the scalar temps (z first, both by fld, slots
 // swapped); helper, constructor, setter and parameter-order forms gave nothing exact (about 700 variants).
+// 2026-12-23 (iteration 316): 333 -> 338 differing (520 B, positional), raw insdiff 61 -> 51, x87check 8/10 -> 8/8 with 0 differing. The original's scalar temporaries [0x14] / [0x10] are the results of the float accessors:
+// Length written with Y() * Y() and Z() * Z() puts them in the 4-byte slot group and keeps q1's squares apart (a by-value struct or
+// scalar parameter does not: the shared-expression pass sees through it). Left: ours moves a.y by int and copies both with fld / fstp
+// (op 162, added when 10711afa forwards an accessor result); the original forwards va.y (fst, fstp) and copies a.z by int (op 15b),
+// which needs temporaries made by the shared-expression pass itself, as b.y / b.z in speed2 (b is a block copy, its field values are
+// unknown to the pass). With the held-back `float ay = va.y; a.y = ay;` only the copies differ. No whole copy, constructor, setter,
+// operator=, by-value or reference form of a gave both.
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
@@ -1756,16 +1766,17 @@ int AIDriver::CanOvertake(Player* other)
       // the original; also the original's load order x, z, y). Old line (commit e19f143):
     float ax = va.x; AiVelocity a; a.y = va.y; a.z = va.z;
 #endif
-    float ax = va.x; AiVelocity a; a.z = va.z; a.y = va.y;
+    // 2026-12-23 (iteration 316): a.x is a field like the others (the ax local before). Previous lines: commit 75ebb745.
+    AiVelocity a; a.x = va.x; a.z = va.z; a.y = va.y;
     AiVelocity b = *(AiVelocity*)&theirs->body->vel;
 #if 0 // 2026-12-22 (iteration 295): speed1 from a constructed AiVelocity (x = ax, y / z = a.y / a.z: the values of the old
       // copy-then-override t, which also copied the never-written a.x; the one-use t is gone). Old line (commit e19f143):
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
 #endif
-    float speed1 = Len(AiVelocity(ax, a.y, a.z));
+    float speed1 = a.Length();
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
-    float q1 = (a.y * a.y + a.z * a.z) + ax * ax;
+    float q1 = (a.y * a.y + a.z * a.z) + a.x * a.x;
 #if 0 // 2026-12-22 (iteration 295): b.z named before b.y (rule: b.y * b.y loaded first as in the original; same (y + z) + x sum,
       // the pair commuted). Old line (commit e19f143):
     float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
