@@ -12016,3 +12016,5 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - RainEffect::Update 0x473470 (36): operand order only. Member-wise copies of axisA / axisB fix the A / B y and z products, but turn B.x and the wind products; sharing the axis vectors moves the frame.
 - Sky::Update 0x475eb0 (49): traced: y has 4 references and takes [ebp+0x10]; s, cs and ty have 3 each, and the two statements that define s are folded into one definition. If s reached 4 references before y, all four slots would be the
   original's (inferred, not tested).
+- Sky::Update, `s *= y` for `ty` on today's form, with 9 forms of the length sum: 54 diff lines at best against 56; y and s take the right slots, but s and the color local (+0x0c / +0x10) swap. Not kept. The length sum's z, y, x load order
+  comes with none of: parameter by value, x / y / z locals, sqrtf, a named square, a named length, GroupedLength(d).
