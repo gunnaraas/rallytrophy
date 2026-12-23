@@ -853,6 +853,12 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // the original's unwind map or its stores, or are worse than an unused object. Not merged.
 // 2026-12-23 (iteration 314): the vertex masks start from ~0u and the six plane distances use DotXYZ, both as in CollideWith (the first: raw
 // insdiff 883 -> 813, 2290 -> 2258 bytes; the second: same bytes). Previous lines: commit e92556f4.
+// 2026-12-23 (iteration 315): 2258 -> 451 differing bytes, 3426 -> 3423 bytes (exact size), raw insdiff 813 -> 805 (403 / 390 with the LEAD below). No block scope around
+// the planes (VC6's alias edges depend on the scope of the declarations: with sph / pl / pt at function level, as in CollideWith, the
+// plane block is identical); the main loop runs on `A` and reads model->nTris in the inner loop, both as in CollideWith; the box
+// test reads the packed indices into ib / ia first, as TriCollector::Contact 0x419770; the distance subtracts in place in tc. Left: the mask
+// loop's registers. The original keeps c in ebx and the second and third vertex are read again after PlaneMask; here those two vertex
+// webs (priority 80 and 52) and the first (56) stand before c (44), so c is spilled. Previous lines: commit c9eaac7c.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -890,44 +896,52 @@ int CarBody::Collide(TriCollector* q, int unused)
     // 2026-12-22 (iteration 304): the original's store order here (vertex marks 0x28 / 0x30 / 0x2c, edges 0x38 / 0x34) is what VC6
     // emits for ascending source order; with `while` and one `tail = t` after the if / else: 3430 -> 3428 bytes, 2390 -> 2267 differing.
     // Previous lines: commit f290d75b.
-    while (it != end) {
-            Tri* t = *it++;
-            unsigned int s = t->sel;
-            float yb = t->v[(s >> 4) & 3]->y;
-            float ya = t->v[(s >> 6) & 3]->y;
-            if (ya >= mn.y && yb <= mx.y) {
-                float xb = t->v[s & 3]->x;
-                float xa = t->v[(s >> 2) & 3]->x;
-                if (xa >= mn.x && xb <= mx.x) {
-                    float zb = t->v[(s >> 8) & 3]->z;
-                    float za = t->v[(s >> 10) & 3]->z;
-                    if (za >= mn.z && zb <= mx.z) {
-                        t->v[0]->pad = 0;
-                        t->v[1]->pad = 0;
-                        t->v[2]->pad = 0;
-                        *t->e[0] = 0;
-                        *t->e[1] = 0;
-                        *t->e[2] = 0;
-                        t->next = 0;
-                        if (head == 0) {
-                            head = t;
-                        } else {
-                            tail->next = t;
-                        }
-                        tail = t;
+    // 2026-12-23 (iteration 315): a for loop, with the indices in ib / ia. Previous lines: commit c9eaac7c.
+    for (; it != end; it++) {
+        Tri* t = *it;
+        unsigned int s = t->sel;
+        unsigned int ib = (s >> 4) & 3, ia = (s >> 6) & 3;
+        float yb = t->v[ib]->y;
+        float ya = t->v[ia]->y;
+        if (ya >= mn.y && yb <= mx.y) {
+            ib = s & 3;
+            ia = (s >> 2) & 3;
+            float xb = t->v[ib]->x;
+            float xa = t->v[ia]->x;
+            if (xa >= mn.x && xb <= mx.x) {
+                ib = (s >> 8) & 3;
+                ia = (s >> 10) & 3;
+                float zb = t->v[ib]->z;
+                float za = t->v[ia]->z;
+                if (za >= mn.z && zb <= mx.z) {
+                    t->v[0]->pad = 0;
+                    t->v[1]->pad = 0;
+                    t->v[2]->pad = 0;
+                    *t->e[0] = 0;
+                    *t->e[1] = 0;
+                    *t->e[2] = 0;
+                    t->next = 0;
+                    if (head == 0) {
+                        head = t;
+                    } else {
+                        tail->next = t;
                     }
+                    tail = t;
                 }
             }
+        }
     }
     if (head == 0) {
         return 0;
     }
-    {
             CPlane sph;
             CPlane pl[6];
             ScenePoint pt;
             // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
             // LEAD, not merged: the original's unwind map has one more empty-destructor object here (state 8, ebp-0x80); what it is, is not known.
+            // 2026-12-23 (iteration 315): an unused Vec3 here gives the original's state 8 and its parents, but its slot is ebp-0x14c, not
+            // ebp-0x80: by the slot rule the original has only 0x64 bytes of locals before it, so it was not a plain local after pl and pt.
+            // LEAD, not merged: with `Vec3 dead;` here 403 differing bytes and 390 raw lines, without it 451 and 805 (same size, 3423). Left out: the slot does not fit and the function is not exact.
             Xform(&sph.n.x, &box.c.x, &local.Row(0).x, &position.x);
             sph.d = box.d;
             pt = box.a.z * local.Row(2) + position;
@@ -957,8 +971,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             tail = 0;
             while (scan != 0) {
                 Tri* cur = scan;
-                unsigned int c = ~0u; // outcode bits shared by all three vertices
-                c &= VertMask(scan->v[0], pl);
+                unsigned int c = VertMask(scan->v[0], pl); // outcode bits shared by all three vertices
                 c &= VertMask(scan->v[1], pl);
                 c &= VertMask(scan->v[2], pl);
                 scan = scan->next;
@@ -981,27 +994,30 @@ int CarBody::Collide(TriCollector* q, int unused)
             model->ClearInts();
             DAT_00508510.Init();
             int result = 0;
+            Tri* A = head;
             Tri3 ta, tb;
             BodyElem* hit = elems;
-            int nTris = model->nTris;
             int cnt = 0;
             int gen = 1;
-            for (Tri* t = head; t != 0; t = t->next, gen++) {
+            for (; A != 0; A = A->next, gen++) {
                 Tri* m = (Tri*)model->tris;
-                const float* v0 = &t->v[0]->x;
-                const float* v1 = &t->v[1]->x;
-                const float* v2 = &t->v[2]->x;
-                const Vec3* tn = &t->n;
-                ta.Init(v0, v1, v2, &tn->x, t->d);
-                for (int n = nTris; n != 0; n--, m++) {
-                        float rr = (m->r + t->r) * (m->r + t->r);
+                const float* v0 = &A->v[0]->x;
+                const float* v1 = &A->v[1]->x;
+                const float* v2 = &A->v[2]->x;
+                const Vec3* tn = &A->n;
+                ta.Init(v0, v1, v2, &tn->x, A->d);
+                for (int n = model->nTris; n != 0; n--, m++) {
+                        float r = m->r + A->r;
+                        float rr = r * r;
                         // 2026-12-22 (iteration 312): the original copies the centre (y and z through the stack), 12 bytes of its frame.
                         RawVec3 tc;
-                        tc.x = t->c[0];
-                        tc.y = t->c[1];
-                        tc.z = t->c[2];
-                        float dx = tc.x - m->c[0], dy = tc.y - m->c[1], dz = tc.z - m->c[2];
-                        float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
+                        tc.x = A->c[0];
+                        tc.y = A->c[1];
+                        tc.z = A->c[2];
+                        tc.x -= m->c[0];
+                        tc.y -= m->c[1];
+                        tc.z -= m->c[2];
+                        float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
                             const float* w0 = &m->v[0]->x;
@@ -1014,28 +1030,28 @@ int CarBody::Collide(TriCollector* q, int unused)
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     *m->e[0] = gen;
-                                    Record(hit, t, cp, *tn); cnt++;
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
                                 if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[1] = gen;
-                                    Record(hit, t, cp, *tn); cnt++;
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
                                 if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != DAT_004e1348) {
                                     *m->e[2] = gen;
-                                    Record(hit, t, cp, *tn); cnt++;
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[0]);
-                                    Record(hit, t, cp, *tn); cnt++;
+                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[0]);
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[1]);
-                                    Record(hit, t, cp, *tn); cnt++;
+                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[1]);
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)t->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)t->e[2]);
-                                    Record(hit, t, cp, *tn); cnt++;
+                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[2]);
+                                    Record(hit, A, cp, *tn); cnt++;
                                 }
                             }
                         }
@@ -1046,7 +1062,6 @@ int CarBody::Collide(TriCollector* q, int unused)
                 contactCount = cnt;
             }
             return result;
-    }
 }
 // 2026-12-19 (iteration 276): the ColBody definition replaced above (previous commit bed2c18):
 #if 0

@@ -11711,3 +11711,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   loads through a pointer; a Vec3 temporary does not. PORTING NOTE: the source line `animalDir.y = 0.0f` reads as flattening the direction, but the original binary keeps y = r->b.y - r->a.y (/Oa); a port must keep that y.
 - ShadowUpdater::Update 0x4b9d30 (16, body unchanged): both conditions confirmed with dummy variables: +2 symbols before prod's sums (first field at 24, m[12] = (z + x) + y, m[13] = (y + x) + z, translation first in the x
   term), and 22 more in all before `axes.Row(3) = cam->position` (or 10 fewer than now, computed). Then the vertex loop needs a third shift. Tried: one Normalize helper (180 forms), Dot by reference, no bw / cw: none.
+
+## Iteration 315, fourth part (CarBody::Collide at the exact size) (2026-12-23)
+
+- CarBody::Collide 0x41ca70: 2258 -> 451 of 3423 (was 3426 bytes; x87check 0 of 38). No block scope around the planes (alias edges depend on the scope of the declarations), main loop on `A` with model->nTris read in the inner loop,
+  both as in CollideWith; box test with ib / ia as in the exact TriCollector::Contact 0x419770; the distance subtracted in place in tc; the mask loop's c starts from the first VertMask.
+- LEAD, not merged: an unused `Vec3 dead` after pl / pt gives the original's unwind state 8 and parents, 403 differing and 390 raw lines, but its slot is ebp-0x14c and not ebp-0x80. By the slot rule only 0x64 bytes of locals stand
+  before the original's object, and pl alone has 0x60: probably not a plain local at that place. Next: find what it is.
+- Left in Collide: c of the mask loop (priority 44) must rank above the vertex webs (56, 80) to get ebx; the order of `mov [ebp-4],4` and an fmul at the start. CollideWith (81) has the same cause: vertex reloads against the c webs.
+  About 20 VertMask bodies against 15 mask loops, scored on both functions: none. Two raw-score leads (`scan = cur->next` after the masks: 137; one pointer t: 148) drop the original's early save of cur: refused.
