@@ -35,7 +35,7 @@ Instruction-multiset view: 11 functions are pure register/scheduling permutation
 | 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | other | 1441 | 1441 | 49 | 16 | `fld    DWORD PTR [eax+0x8]` | `fld    DWORD PTR [eax+0x4]` |  |
 | 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5668 | 5672 | 3512 | 6 | `mov    DWORD PTR [ecx],eax` | `xor    edx,edx` |  |
 | 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::CanOvertake | size | 520 | 522 | 338 | 5 | `fld    DWORD PTR [eax+0x1d0]` | `add    eax,0x1cc` |  |
-| 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::ScanObstacles | size | 1142 | 1149 | 191 | 4 | `je     0x4a0404` | `je     0x4a03fd` |  |
+| 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::ScanObstacles | size | 1142 | 1149 | 183 | 4 | `je     0x4a0404` | `je     0x4a03fd` |  |
 | 0x4a2270 | src/winmain.cpp | FUN_004a2270 | other | 461 | 461 | 1 | 0 | `jle    0x4a22eb` | `jle    0x4a232f` |  |
 | 0x4a97f0 | src/unk_4aa430.cpp | WrappedGlyphFont::PrintWide | other | 782 | 782 | 9 | 0 | `mov    DWORD PTR [esp+0x5c],ecx` | `mov    DWORD PTR [esp+0xc],ecx` |  |
 | 0x4b9d30 | src/unk_4b9d30.cpp | ShadowUpdater::Update | other | 1750 | 1750 | 16 | 0 | `fld    DWORD PTR [ebp-0xf0]` | `fld    DWORD PTR [ebp-0xb8]` |  |

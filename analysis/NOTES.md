@@ -11865,3 +11865,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ShadowUpdater::Update 0x4b9d30 still 16: about 270 mixes of store forms and sum orders give 18 raw lines at best; iteration 316's raw 8 could not be reproduced from the description. The 2 + 20 symbols are still missing.
 - Result of iteration 319: 2057 -> 2058 / 27. ProcessContacts 92, StageSign::Step 18 (exact size), Stage::Stage on real types.
 - Baselines now: 2058 / 27, ehcheck 6 (529 / 523), reloccheck 37 / 0, relocset 4 of 27 differ, phantoms 439.
+
+## Iteration 320, first part (AIDriver::ScanObstacles, CanOvertake) (2026-12-23)
+
+- AIDriver::ScanObstacles 0x49ffa0: 191 -> 183 (1142 of 1149 bytes, x87check 0 of 6): `along` is one expression. The 7 missing bytes are one thing: the dead copy of position.y into ob->unk0.y before `y = 0` (load and store, 6) with x stored
+  as [ebx-8] (3 against 2). 25 pairs of copy and zero forms: none keeps the dead copy.
+- AIDriver::CanOvertake 0x49f1f0: unchanged (520 / 338). The lead `float ay = va.y; a.y = ay;` (now 522 / 60) was looked at again under the slot rule and refused: [0x14] is the y() temporary of Length(), filled by a reload of a.y, not the local.
+  LESSON for the slot rule: check in the BUILT code that the slot is really the named local's before calling it evidence.

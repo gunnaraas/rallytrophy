@@ -1584,6 +1584,8 @@ struct AiVelocity {
 // which needs temporaries made by the shared-expression pass itself, as b.y / b.z in speed2 (b is a block copy, its field values are
 // unknown to the pass). With the held-back `float ay = va.y; a.y = ay;` only the copies differ. No whole copy, constructor, setter,
 // operator=, by-value or reference form of a gave both.
+// LEAD, 2026-12-23 (iteration 320, merge review, not merged): `float ay = va.y; a.y = ay;` gives 522 bytes (the exact size), 60 differing. Refused: slot [0x14] is not that local. With it the build
+// stores a.y, reloads it and copies it to [0x14], so [0x14] is the y() temporary of Length(), as [0x10] is z's. Left with it: the original stores y by `fst` + `fstp [0x14]` and copies z by integer moves.
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;

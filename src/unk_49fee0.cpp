@@ -217,6 +217,10 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // 2026-12-23 (iteration 315, code unchanged): the listing has no stack temporary at the unk0 copy: x, y, z are int moves
 // straight from position into the cursor, then y = 0 through the same cursor. Not found: a source form that keeps the y copy
 // and separate exits (block copy goes through a pointer register; inline ZeroY helpers drop the copy again).
+// 2026-12-23 (iteration 320): 191 -> 183 (1142 B): `along` as one expression. The 7 missing bytes are the dead y copy of ob->unk0
+// alone (original: load and store of position.y, 6 bytes, and x stored as [ebx-8], 3 bytes against ours [eax], 2). Tried, no dead copy:
+// copy by Vec3 operator=, field-wise, by operator[] or through a Vec3&, with the zero by .y or operator[] (25 pairs). The argument
+// registers after the `diff` call did not move with ownBody / ocb / oc respellings or SquaredLength() / Length() in ForwardSpeed.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -248,9 +252,9 @@ void AIDriver::ScanObstacles()
         CarBody* ocb = oc->body;
         v4 = (ocb->position + ocb->vel) - ownBody->position;
         v4.y = 0;
-        float along = diff.z * forward.z;
-        along = diff.y * forward.y + along;
-        along = diff.x * forward.x + along;
+        // 2026-12-23 (iteration 320): one expression (the original stores r3's / v4's zero y before the last faddp; 191 -> 183,
+        // x87check 0 differing). Previous lines: commit ec81b350.
+        float along = diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
         Vec3 otherFwd;
         // 2026-12-19 (iteration 277): stored z, y, x (was x, y, z at commit f85f30c): the original's loads x, z, y and registers (197 -> 193)
         otherFwd.z = ocb->local.m[10];
