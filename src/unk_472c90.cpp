@@ -279,18 +279,7 @@ static inline void SetProjection(RenderDevice* device, float fov, float nearPlan
 // 2026-12-22 (iteration 309): sum in the order z, y, x, as the original adds it.
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 
-// 2026-12-22 (iteration 309): the setters of a query, as TriCollector::SetSphere / SetBox (include/unk_418570.h), of which TrackQuery is a view:
-// the box stores through references give the original's registers for the whole function (they belong in the class).
-static inline void SetSphere(TrackQuery& q, SceneSphere* sphere) { q.querySphere = sphere; }
-static inline void SetBox(TrackQuery& q, const Vec3& lo, const Vec3& hi)
-{
-    q.queryMin.x = lo.x;
-    q.queryMin.y = lo.y;
-    q.queryMin.z = lo.z;
-    q.queryMax.x = hi.x;
-    q.queryMax.y = hi.y;
-    q.queryMax.z = hi.z;
-}
+// 2026-12-22 (iteration 310): the file-local SetSphere / SetBox are members of TrackQuery now (include/unk_472c90.h). Previous lines: commit 5acfd786.
 
 // Scales v by k.
 static inline void Scale(Vec3& v, float k)
@@ -332,6 +321,11 @@ static inline void Scale(Vec3& v, float k)
 // Traced: tri (priority 616) must be coloured before `this` (638 with one more reference): it then gets ebx and `this` is spilled at entry.
 // Left: wind.y / wind.z against the shared 0.05f / scale, and size against A.y, A.z, B.y, B.z: `fmul` operand order by symbol number (key = number * 32):
 // size 598 must be above the components (599 to 607), wind.y (30) above the quotient's temp. Previous lines: commit ce65cf7e.
+// 2026-12-22 (iteration 310, traced with the @X hooks, ~40 variants, nothing kept): all operands are named symbols at selection, so the larger key is
+// loaded first. x is direct (A.x 1039, B.x 1041, wind.x 28); A.y/z, B.y/z are made late from the reference parameter of Scale (1165..1171), above the
+// factor `size` (598): component first, the original needs them below. wind.y/z (30, 160) are early because of the direct `wind.y` / `qa.y = wind.y`
+// uses, below the quotient (931): factor first. With no direct use of wind.y/z (subtract and clear helpers, `qa = wind`) they are late (1111, 1113) and
+// load component first as the original, but wind.x then moves. A.x = s->axisA.x copies make y/z early (599, 601 < factor 736) but move the splash pointer.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
@@ -442,8 +436,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     Tris()->Clear();
     TrackQuery* q = &query;
     q->queryKind = 0xf;
-    SetSphere(query, &sphere);
-    SetBox(*q, lo, hi);
+    query.SetSphere(&sphere);
+    q->SetBox(lo, hi);
     std::vector<CollTri*>* r = 0;
     int shown = 0;
     bool searched = false;

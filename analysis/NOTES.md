@@ -11509,3 +11509,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   loop 2 keeps c in a slot with edi = c + 0x34. No gain: a per-axis helper by sign (as StageSign::Step's ExtendAxis), 60 forms, all worse in raw insdiff.
 - CarBody::Respond 0x41ef60 (3318 of 3319, 1884 -> 1864): posS / negS declared then assigned, q's rows through a local m. Open: add order of fp / fn / torque2, `fcom K; fst t2` against
   `fld st; fst; fcomp`, load order of `inv * vel.x`, matrix-first loads in the lp rows. Neither function was traced.
+
+## Iteration 310, second part (UpdateAnimal 629, ShadowUpdater::Update 1047, RainEffect::Update's operand keys) (2026-12-22)
+
+- Stage::UpdateAnimal 0x417540 (1473 -> 629; 2329 of 2332): whole copies, Vec3 for the leftover AnimVec (also Stage::animalSide / animalDir), corners assigned to the query.
+  Open: 1 kept in edi (original immediates), `animalDir.y = 0` early, the scan loop's flag against &p.
+- ShadowUpdater::Update 0x4b9d30 (1182 -> 1047; 1743 of 1750; raw insdiff 352 -> 108): the vertex loop is the original's with two Vec2 built by the constructor; X87Cross takes
+  &axes.m[k]. Open: [z, y] holds of the view direction, the argument homes of the two X87Cross calls. Not traced.
+- ParallelShadow::ProjectMeshes 0x471ab0: `chunks.size()`: raw 324 -> 317, --norm 236 -> 213, but 1080 -> 1134 positionally (1787 of 1788). Kept: the natural spelling.
+- RainEffect::Update 0x473470 (36, unchanged), traced: all operands are named symbols, the larger key loads first. x is a direct reference (early symbol); y / z get their symbols late, from
+  the reference parameter of Scale (1165..1171, above `size` 598). A / B need y / z below the factor, wind needs wind.y / z above the quotient (931) with wind.x below it. This replaces the
+  "599 to 607" numbers of iteration 309. TrackQuery has Vec3 corners and the setters now; a real TriCollector member needs TVert's position as Vec3.
+- Wheel::UpdateForces 0x46c790: a Dot / Scale rewrite was REJECTED: Dot adds x, y, z in another order than the original (latVel / lonVel are y + (z + x)): x87check --sym went from 8 to 17
+  differing events at nearly the same byte count (2280 / 2282). Check x87check --sym on every vector rewrite; a byte count does not show a changed association.

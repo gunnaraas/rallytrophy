@@ -4,6 +4,7 @@
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include "vec3.h"
+#include "vec2.h"
 
 extern float DAT_004e1398;
 extern float DAT_004e1348;
@@ -101,6 +102,15 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // arguments as address expressions alone: 1725 B, 1109 differing but raw 414 / --norm 82 (iteration 284 saw the same). (3) Renames
 // for the matrix slot ties (worldToBody / worldToCam / camToBody / worldToLight, *Inv, view / lightView, toCam / toLight, camView):
 // only toBody / toProd flip invBody / invProd (1180), invCam / invAxes never flip (equal counts 5 / 5 and not a name tie).
+// 2026-12-22 (iteration 310): 1704 -> 1743 bytes (original 1750), 1182 -> 1047 differing, raw insdiff -/+ 352 -> 108 lines, --norm 76 -> 68, x87check
+// --sym --resolve --locals 26/26 events, 0 differ. Kept: (1) Vec2 results in the vertex loop (the loop is now
+// the original's instruction for instruction, temporaries at [ebp-0x58] / [ebp-0x50]; only the clip / q offsets differ); (2) X87Cross arguments as &axes.m[k] with the rows
+// read as axes.m[] (no row pointer locals). Not kept: x * x + (z * z) in the cam test (116, a no-op parenthesis); z, y double
+// copies of the view direction (1744 B, 979 differing, raw 137: one-use temps); Normalize(Vec3&) / Length3(x, y, z) helpers
+// for the three normalisations (worse, the side / up holds are lost); rows as a local struct of Vec3 members (cast to
+// SceneTransform, diagnostic: no dir hold through a helper). Left: the view direction's [z, y] x87 holds, the first X87Cross's
+// argument homes are stored before the operator- call (original after), the second X87Cross reuses the first one's homes
+// (original stores new ones after each length), temporary slots.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -143,10 +153,8 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
     // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
-    float* side = &axes.m[0];
-    float* up = &axes.m[4];
-    float* dir = &axes.m[8];
-    float* eye = &axes.m[12];
+    // 2026-12-22 (iteration 310): the rows are read as axes.m[] (no float* side / up / dir / eye locals; with the locals the
+    // X87Cross arguments are not address expressions at the calls). Previous lines: commit 5acfd786.
 #if 0 // 2026-12-20 (iteration 282): the view-direction row assigned from ScenePoint::operator- through SceneTransform::Row and its length
       // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
     Set3(dir, w - cam->position);
@@ -160,36 +168,36 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
 #endif
     float s = DAT_004e1348 / axes.Row(2).Length();
-    dir[0] = s * dir[0];
-    dir[1] = dir[1] * s;
-    dir[2] = dir[2] * s;
-    up[0] = 0.0f; up[1] = 1.0f; up[2] = 0.0f;
-    X87Cross(side, up, dir);
-    double az = side[2], ay = side[1];
-    double al = side[0] * side[0];
+    axes.m[8] = s * axes.m[8];
+    axes.m[9] = axes.m[9] * s;
+    axes.m[10] = axes.m[10] * s;
+    axes.m[4] = 0.0f; axes.m[5] = 1.0f; axes.m[6] = 0.0f;
+    X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
+    double az = axes.m[2], ay = axes.m[1];
+    double al = axes.m[0] * axes.m[0];
     al = al + ay * ay;
     al = al + az * az;
     az = sqrt(al);
     double ak = DAT_004e1348 / (float)az;
-    side[0] = side[0] * ak;
-    side[1] = side[1] * ak;
-    side[2] = side[2] * ak;
-    X87Cross(up, dir, side);
-    Set3(eye, cam->position);
-    double uy = up[1], uz = up[2];
-    double ul = up[0] * up[0];
+    axes.m[0] = axes.m[0] * ak;
+    axes.m[1] = axes.m[1] * ak;
+    axes.m[2] = axes.m[2] * ak;
+    X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
+    Set3(&axes.m[12], cam->position);
+    double uy = axes.m[5], uz = axes.m[6];
+    double ul = axes.m[4] * axes.m[4];
     ul = ul + uz * uz;
     ul = ul + uy * uy;
     uy = sqrt(ul);
     double uk = DAT_004e1348 / (float)uy;
     float ukf = (float)uk;
-    up[0] = ukf * up[0];
-    up[1] = up[1] * uk;
-    up[2] = up[2] * uk;
+    axes.m[4] = ukf * axes.m[4];
+    axes.m[5] = axes.m[5] * uk;
+    axes.m[6] = axes.m[6] * uk;
     invAxes.SetInverseOf(axes);
-    invAxes.m[12] = -(eye[0] * side[0] + eye[2] * side[2] + eye[1] * side[1]);
-    invAxes.m[13] = -(eye[1] * up[1] + eye[2] * up[2] + eye[0] * up[0]);
-    invAxes.m[14] = -(eye[1] * dir[1] + eye[2] * dir[2] + eye[0] * dir[0]);
+    invAxes.m[12] = -(axes.m[12] * axes.m[0] + axes.m[14] * axes.m[2] + axes.m[13] * axes.m[1]);
+    invAxes.m[13] = -(axes.m[13] * axes.m[5] + axes.m[14] * axes.m[6] + axes.m[12] * axes.m[4]);
+    invAxes.m[14] = -(axes.m[13] * axes.m[9] + axes.m[14] * axes.m[10] + axes.m[12] * axes.m[8]);
     clip.Multiply(&body->world, &invAxes);
 
     float k = DAT_004e1be8 / radius;
@@ -222,14 +230,18 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
             // 2026-12-20 (iteration 280): g1 / g2 parenthesised (behaviour fix, note above Update); previous text: 9fed5b1.
-            float g1 = (cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0];
-            float g2 = (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0];
-            float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
-            float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
+#if 0 // 2026-12-22 (iteration 310): g1..g4 are the Vec2s a / b. Previous lines: commit 5acfd786
+            v->u = g1 + g3 + uOffset; v->v = f8 - g2 - g4;
+#endif
 #if 0 // 2026-12-22 (iteration 293): uOffset. Old line:
             v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;
 #endif
-            v->u = g1 + g3 + uOffset; v->v = f8 - g2 - g4;
+            // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
+            // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).
+            Vec2 a((cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0], (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0]);
+            Vec2 b(q.m[0] * v->normal[0] + q.m[8] * v->normal[2] + q.m[4] * v->normal[1],
+                   q.m[1] * v->normal[0] + q.m[9] * v->normal[2] + q.m[5] * v->normal[1]);
+            v->u = a.x + b.x + uOffset; v->v = f8 - a.y - b.y;
             v++;
         }
     }

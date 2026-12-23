@@ -387,6 +387,19 @@ void Stage::Reset()
         recs13a8[i].flag = 1;
 }
 
+static __forceinline float Length3(const Vec3& v)
+{
+    float c = v.z, b = v.y, a = v.x;
+    return (float)sqrt(a * a + b * b + c * c);
+}
+
+static __forceinline void Scale(Vec3& v, float k)
+{
+    v.x = k * v.x;
+    v.y = k * v.y;
+    v.z = k * v.z;
+}
+
 // NONMATCHING: RALLYTROPHY 0x417540
 // Tried 2026-10-30 night: int tests for rec[8], <=0 / !(<) guards, d > inner, dz*dz+dx*dx order (423->410), off, int idx, car decl position; original keeps idx in ebx and i in edi with no record-pointer strength reduction, ours spills idx and hoists edi, so the whole register map and frame (0x90 vs 0xa0) differ.
 // Tried 2026-11-01 re-pass: spill of r2, int/unsigned i, px/pz load order and int-copy, local decl orders (car/idx/local30), indexed record pointer, Bal(1) sweep 1-10 at start (no effect, nothing inlined differently); all stay 409-413 insns differ (410 base) since the original has no hoisted record pointer and a different lo/hi/trace store order.
@@ -461,6 +474,10 @@ void Stage::Reset()
 // animalSide copied as three member stores in both branches (2340 B, 1578), `animalDir.y = 0` after the phase zero store (raw 275,
 // but VC6 then keeps it after the y subtract: y stays 0, a behaviour change; the original's zero store lands between the y load and
 // its store, so its VC6 saw no alias there).
+// 2026-12-22 (iteration 310): 1473 -> 629 differing, 2332 -> 2329 bytes (original 2332), masked diff 131 -> 82 lines, same x87 expressions. Whole copies of the record
+// points (r->a after animalTime), Vec3 instead of AnimVec (Stage::animalSide / animalDir too, include/stage.h), corners assigned to the query, Scale / Length3 helpers
+// (Vec3::Length() is worse), up[] declared before the cross product, half height written out. Open: ours keeps 1 in edi (original immediates), `animalDir.y = 0` lands
+// early, the scan loop's flag is read before &p is formed in the original. Previous lines: commit 5acfd786.
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
 #if 0 // 2026-12-15 (iteration 244): Car is complete here (include/unk_45e480.h); the body is Car::body. Old line:
@@ -519,11 +536,8 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
                 int lim = RoundF(scene.animalPropability * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
-            vec1378.x = r->a.x;
-            vec1378.z = r->a.z;
             animalTime = local30;
-            vec1378.y = r->a.y;
-            float up[3] = { 0.0f, 1.0f, 0.0f };
+            vec1378 = r->a;
 #if 0 // 2026-12-15 (iteration 244): float stores (same bytes; the int puns are gone). Old lines:
             *(int*)&SV->dir.y = 0;
 #endif
@@ -544,7 +558,8 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalPhase = 0.0f;
             animalRecord = idx;
             animalActive = 1;
-            animalDir *= DAT_004e1348 / animalDir.Length();
+            Scale(animalDir, DAT_004e1348 / Length3(animalDir));
+            float up[3] = { 0.0f, 1.0f, 0.0f };
             X87Cross(&animalSide.x, up, &animalDir.x);
             if (replayMode == 1) {
                 int n = saveHead;
@@ -561,7 +576,7 @@ tail:
         CarBody* b2 = *(CarBody**)(car + 0x24);
 #endif
         CarBody* b2 = car->body;
-        AnimVec dv(b2->position);
+        Vec3 dv(b2->position);
         rate = scene.animalSpeed[0];
         dv -= vec1378;
         f4 = dv.x * dv.x;
@@ -600,25 +615,20 @@ tail:
             return;
         }
         f5 = f5 / r->length;
-        *(int*)&vec1378.x = *(int*)&r->b.x;
-        *(int*)&vec1378.y = *(int*)&r->b.y;
-        *(int*)&vec1378.z = *(int*)&r->b.z;
+        vec1378 = r->b;
         vec1378 -= r->a;
-        vec1378.x = f5 * vec1378.x;
-        vec1378.y = f5 * vec1378.y;
-        vec1378.z = f5 * vec1378.z;
+        Scale(vec1378, f5);
         vec1378 += r->a;
 
-        AnimVec lo;
-        AnimVec hi;
+        Vec3 lo;
+        Vec3 hi;
         lo = vec1378;
         hi = vec1378;
         lo.x -= DAT_004e13dc;
-        float rad = DAT_004e13f4 + DAT_004e13f4;
-        lo.y -= rad;
+        lo.y -= DAT_004e13f4 + DAT_004e13f4;
         lo.z -= DAT_004e13dc;
         hi.x += DAT_004e13dc;
-        hi.y += rad;
+        hi.y += DAT_004e13f4 + DAT_004e13f4;
         hi.z += DAT_004e13dc;
         // 2026-12-19 (iteration 275): the SceneSphere (centre + radius). Old lines:
 #if 0
@@ -632,7 +642,7 @@ tail:
         sph.center.x = vec1378.x;
         sph.center.y = vec1378.y;
         sph.center.z = vec1378.z;
-        sph.radius = rad;
+        sph.radius = DAT_004e13f4 + DAT_004e13f4;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
@@ -642,12 +652,8 @@ tail:
         // 2026-12-22 (iteration 308): TriCollector::SetSphere (same bytes; the box stays, lo / hi are AnimVec). Previous line: commit a913c86d.
         SV->trace.SetSphere(&sph);
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `trace->lo.x = lo.x; trace->lo.y = lo.y; trace->lo.z = lo.z; trace->hi.x = hi.x; trace->hi.y = hi.y; trace->hi.z = hi.z;`: commit f85f30c).
-        trace->mn[0] = lo.x;
-        trace->mn[1] = lo.y;
-        trace->mn[2] = lo.z;
-        trace->mx[0] = hi.x;
-        trace->mx[1] = hi.y;
-        trace->mx[2] = hi.z;
+        trace->mn = lo;
+        trace->mx = hi;
 #if 0 // 2026-12-15 (iteration 234): RaceScene is the Stage, CollectInSphere is a Stage member; old line:
         ((RaceScene*)this)->CollectInSphere((TriCollector*)trace, (S6Sphere*)&sph);
 #endif
@@ -661,21 +667,21 @@ tail:
         CollectInSphere(trace, &sph);
 
         ModelObject* obj = owned13a4->owner;   // the animal's model part
-        AnimVec a;
-        AnimVec b;
+        Vec3 a;
+        Vec3 b;
         a = vec1378;
         b = vec1378;
         a.y += DAT_004e13f8;
         b.y += DAT_004e13f8;
-        (Vec3&)a += (const Vec3&)animalDir * obj->boundsA.b.z;
-        (Vec3&)b += (const Vec3&)animalDir * obj->boundsA.a.z;
-        AnimVec frontNormal;
-        AnimVec backNormal;
+        a += animalDir * obj->boundsA.b.z;
+        b += animalDir * obj->boundsA.a.z;
+        Vec3 frontNormal;
+        Vec3 backNormal;
         // 2026-12-14 (iteration 189): -2.0f as the pooled literal (was the static DAT_004e13fc) so DAT_004e13f8 loads first as the original; sizes unchanged.
 #if 0 // 2026-12-15 (iteration 243): renamed ray (n1 / n2 are frontNormal / backNormal: the name breaks the slot-order tie). Old line:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
 #endif
-        AnimVec ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
+        Vec3 ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0); float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);`: commit f85f30c).
         float h1 = trace->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
         float h2 = trace->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
@@ -685,8 +691,8 @@ tail:
         owned13a4->Interp(animalPhase);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
-            AVec* ov = (AVec*)&obj->local.m[8];
-            AVec* o2 = (AVec*)&obj->local.m[0];
+            Vec3* ov = (Vec3*)&obj->local.m[8];
+            Vec3* o2 = (Vec3*)&obj->local.m[0];
             *ov = frontNormal;
             *ov -= backNormal;
 #if 0 // 2026-12-17 (iteration 255): the same AVec::Length() normalise as DIR's (the original's fld z / y / x reloads); identical bytes. Old lines:
@@ -695,26 +701,22 @@ tail:
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            *ov *= DAT_004e1348 / ov->Length();
+            Scale(*ov, DAT_004e1348 / Length3(*ov));
             *o2 = animalSide;
             X87Cross(&obj->local.m[4], &ov->x, &o2->x);
-            obj->position.x = vec1378.x;
-            obj->position.y = vec1378.y;
-            obj->position.z = vec1378.z;
+            obj->position = vec1378;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
 #endif
             obj->position.y = (frontNormal.y + backNormal.y) * DAT_004e138c;
             return;
         }
-        AVec* ov = (AVec*)&obj->local.m[8];
-        AVec* o2 = (AVec*)&obj->local.m[0];
+        Vec3* ov = (Vec3*)&obj->local.m[8];
+        Vec3* o2 = (Vec3*)&obj->local.m[0];
         *ov = animalDir;
         *o2 = animalSide;
         X87Cross(&obj->local.m[4], &ov->x, &o2->x);
-        obj->position.x = vec1378.x;
-        obj->position.y = vec1378.y;
-        obj->position.z = vec1378.z;
+        obj->position = vec1378;
     }
 }
 

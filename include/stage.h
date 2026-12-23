@@ -532,8 +532,9 @@ public:
     StVec3 animalSide;                      // 0x1384: up x animalDir (the model's first row)
     StVec3 animalDir;                       // 0x1390: unit direction of the walked record
 #endif
-    AnimVec animalSide;                     // 0x1384: up x animalDir (the model's first row)
-    AnimVec animalDir;                      // 0x1390: unit direction of the walked record
+    // 2026-12-22 (iteration 310): Vec3 (AnimVec was a leftover; previous lines: commit 5acfd786)
+    Vec3    animalSide;                     // 0x1384: up x animalDir (the model's first row)
+    Vec3    animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record
     float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
 #if 0

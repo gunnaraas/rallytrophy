@@ -1016,7 +1016,9 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
     obj->meshes.At(i);
     MeshTriangleCache* table = obj->triangleCache;
     MeshNode* node = obj->meshes.At(i);
-    unsigned count = node->chunks.begin() ? node->chunks.end() - node->chunks.begin() : 0;
+    // 2026-12-22 (iteration 310): vector::size() (the written-out test is its body): raw insdiff -/+ 324 -> 317, --norm 236 -> 213, 1788 -> 1787
+    // bytes (original 1788), 1080 -> 1134 differing positionally. Previous line: commit 5acfd786.
+    unsigned count = node->chunks.size();
     for (i = 0; i < count; i++) {
         MeshChunk* mesh = node->chunks[i];
         if (mesh->material->kind1c != 1) {
