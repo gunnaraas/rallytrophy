@@ -11945,3 +11945,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   CarRecord::A2c() the float copy (both tagged). std::string for ReplayPath here, in SaveReplay and in Load(int, ReplayRecord*); two of the three car accessors are retired. H6Str is left in SaveChamp 0x4042c0 only (plain std::string: 201 lines).
 - MeshSet::Load 0x401cf0 (1213 bytes): 12 -> 7, on real std::string / std::logic_error (MsgStr, MsgError retired). Part(file, i) gives the original's in-place load and the tint copy. Left: the stack slots of `idx` (original [esp+0x20]) and
   `s` ([esp+0x24]) are swapped, and with them the reload order at the latch (original i, idx, s). With the MsgStr stand-in the slots are right: the slot order comes with the real strings. No computed condition yet.
+
+## Iteration 322, second part (Car::Car 2836, ApplyDetailSettings, TraceNodeSweep) (2026-12-23)
+
+- Car::Car 0x45e480: 13656 / 4358 -> 13662 / 2836 (original 13705), raw insdiff 945 -> 778, x87check 0 of 74. BEHAVIOUR BUG fixed: the constructor releases the tire MODEL through the pointer at Wheel+0x108 (firstChild), it passed the address
+  of the wheel's embedded tire object. SetBumper with two floats for the int-punned SetSpringDamp; plain `new Sprite`.
+- LEAD analysis/leads/car_ctor_322.patch (2745, 768 lines): matrices by Identity(), SetFollower / SetZero / SetInertia; needs `std::vector<Tri*> hits` in TriCollector (one constructor level less). Not merged: four exact users (Car::PlaceAt,
+  Stage::UpdateAnimal, TriCollector::Gather, ViewManager::UpdatePose) and StageSign::Step call TriVector's out-of-line Erase / Insert; with plain erase / insert VC6 expands them there. Merge it with the constructor's last step.
+- Budget (traced): the share (budget left / sites left) must be below 111 at `dir += number` and at least 111 at the next `+=`: about 222 to 247 remaining sites are needed, ours has 163. Probably accessors around the 45 part-name compares.
+  The loop is probably `while (node) { ... node = node->Next(); }`.
+- MenuScreen2A8::ApplyDetailSettings 0x42a210: the plain `((caps & 0xff) >> 2) & 1` is the source now: 159 / 46 for 161 / 38, but registers and order are the original's and only `and ecx,0xff` is missing. Scan of 8 accessors x 16 helpers,
+  direct and through a local (256 forms): the mask survives only behind an array element or a bit-field struct copy, and then in eax.
+- TraceNodeSweep 0x4bb3a0: 100, unchanged. Lead (64) in analysis/leads/TraceNodeSweep-count-accessor.cpp.txt: a one-use Count() accessor and a declaration order that the original's loads contradict; not merged.

@@ -20,10 +20,10 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | other | 3423 | 3423 | 436 | 20 | `mov    DWORD PTR [ebp-0x4c],ecx` | `mov    DWORD PTR [ebp-0x48],ecx` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,7,8,7,9,7,10,7,11,7,12,7,13,7,5,15,17,15,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | order+registers | 6021 | 6021 | 81 | 0 | `mov    edx,DWORD PTR [ebx+0x28]` | `mov    ecx,DWORD PTR [ebx+0x28]` |  |
-| 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
+| 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 159 | 165 | 46 | 1 | `and    ecx,0xff` | `shr    ecx,0x2` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 92 | 2 | `xor    edi,edi` | `xor    ebx,ebx` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 77 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
-| 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13656 | 13705 | 4358 | 37 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
+| 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13662 | 13705 | 2836 | 36 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
 | 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 167 | 8 | `fld    DWORD PTR [ebx+0x230]` | `fld    DWORD PTR [edi]` |  |
 | 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | other | 1788 | 1788 | 1037 | 45 | `push   ebp` | `push   esi` |  |

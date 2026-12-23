@@ -299,10 +299,12 @@ static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].spr
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetTouching(Wheel& w) { w.touching = 1; }
 // The damper mode and rate of one spring block (+0x2c, +0x30).
-static inline void SetSpringDamp(CarSpring* spring, int mode, float rate)
+// 2026-12-23 (iteration 322): was SetSpringDamp(CarSpring*, int mode, float rate) with the bumper length passed as int bits; it is the
+// bumper length and rate, both floats. Previous lines: commit 0ef44b3d.
+static inline void SetBumper(CarSpring& spring, float length, float rate)
 {
-    spring->limitBits = mode;
-    spring->dampRate = rate;
+    spring.limit = length;
+    spring.dampRate = rate;
 }
 // The name string of a scene object (std::string::assign(const char*) expanded inline, _Grow out of line): the
 // original keeps the buffer pointer from before the copy for the terminator.
@@ -364,6 +366,14 @@ struct TexView {
 // nodes) spends the budget differently: 13980 bytes, -740/+849. In the original the total passes 35000 inside `path += "dirt.tga"`
 // (every later inline function is a call), and the budget left at vec1bcc4.push_back is about 22400 to 24300. That needs S of about 12700
 // to 13600 and some 20 to 90 more small inline functions than ours; which ones is not known, so the stand-ins stay.
+// 2026-12-23 (iteration 322): 13656 -> 13662 bytes, 4358 -> 2836 differing, raw insdiff 945 -> 778 lines. Kept: the tire model is released
+// through the pointer at Wheel+0x108 (SceneNode::firstChild), not &wheel[i].tire; SetBumper with two floats; c1c is set after the vf76 call;
+// the material copy is a plain `new Sprite`. Previous lines: commit 0ef44b3d.
+// Inline budget (traced): every inline site, even a small free one, lowers the share (budget left / sites left). In this form the two TriCollector
+// members keep their vector constructor inline only while few sites are added: with SetFollower / SetZero / FirstMesh the constructor becomes a
+// call (frame +4). That needs `std::vector<Tri*> hits` in TriCollector instead of TriVector (one constructor level less). With it the reset
+// block and the driverDir block are exact: analysis/leads/car_ctor_322.patch, 2745 differing.
+// In the original the share at `dir += number` is below 111 and at the next `+=` at least 111; we have too few sites there (163, about 222-247 needed).
 Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
@@ -842,10 +852,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
     // Iteration 193: the bumper lengths are floats (GetFloat) but the original copies them to the damper mode by mov; a
     // float mode (value or reference) costs +4..+110 differing bytes. The rate reads at 0x11b4/0x1278 stay raw (typed: +7).
-    SetSpringDamp(&spring[0], *(int*)&frontBumperLength, frontBumperConst);
-    SetSpringDamp(&spring[1], *(int*)&frontBumperLength, frontBumperConst);
-    SetSpringDamp(&spring[3], *(int*)&rearBumperLength, rearBumperConst);
-    SetSpringDamp(&spring[2], *(int*)&rearBumperLength, rearBumperConst);
+    SetBumper(spring[0], frontBumperLength, frontBumperConst);
+    SetBumper(spring[1], frontBumperLength, frontBumperConst);
+    SetBumper(spring[3], rearBumperLength, rearBumperConst);
+    SetBumper(spring[2], rearBumperLength, rearBumperConst);
     char driverDir[22] = "data/drivers/driver1/";
     vec20c4.x = vec20c4.y = vec20c4.z = 0;
     vec20d0.x = vec20d0.y = vec20d0.z = 0;
@@ -974,8 +984,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             t1 = 9;
             lampOpacity = alphaA;
         }
-        c1c = 0x100;
         t2 = DAT_0056b0ac->vf76(0xd) ? 0xd : 0xe;
+        c1c = 0x100;
         break;
     case 0:
         t1 = 0;
@@ -1232,7 +1242,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         }
     }
     for (i = 0; i < 4; i++) {
-        modelCache->Release(&wheel[i].tire); // 2026-12-15 (iteration 239): Release takes the ModelObject (was *(void**))
+        modelCache->Release((ModelObject*)wheel[i].firstChild); // 2026-12-23 (iteration 322): was &wheel[i].tire; the original loads the pointer at Wheel+0x108 // 2026-12-15 (iteration 239): Release takes the ModelObject (was *(void**))
         modelCache->Release(shadowTyre[i]);
     }
     if (obj2018) {
@@ -1282,7 +1292,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     // 2026-12-16 (iteration 246): was `for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); ...` with `MaterialSprite* orig`.
     for (CarList<Sprite*>::Node* node = ((CarList<Sprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
         Sprite* orig = node->Data();
-        MaterialSprite* copy = new MaterialSprite;
+        Sprite* copy = new Sprite; // 2026-12-23 (iteration 322): was the MaterialSprite stand-in
         copy->Assign(orig);
         materials3.AddTail(copy);
     }
@@ -2149,6 +2159,8 @@ static inline FlareState* StateOf(FlareSprite* s)
 // 2026-12-13 (iteration 141, rung 3b, ~135 compiles, no change kept, still 35): light-block sweeps: 1.0f store (color60[0]) at 7 positions and unk3c at 5 positions (best 35, same), plus 120 random neighbour-swap orders with random BlendOf/StateOf/MaterialOf accessor subsets on src/98/a0/color60[0,1]/3c/20/color70[0]/color40[0]/24 (best 32 bytes, 2-5 insns, always steered single-use accessors; none exact). Left as in iteration 128: 1.0f load above the 1c store and color60[0] after 98.
 // 2026-12-17 (iteration 251, 2 compiles, no change kept, still 35): light sprite unka0 before color60[0] (2923/1012), blend.src before the texture store (2926/74); the 1.0f-before-texture-store hunk is unchanged. Not a store-order issue within this block.
 // 2026-12-22 (iteration 297, ~21 compiles, nothing kept): scheduling-window lever (NOTES iteration 296) checked on the light block. Plain natural order 18,1c,98,a0,9c,60: 2924/1074 (9c hoisted next to 1c, 2 and 1.0f share ecx, 0xf in edx); natural order keeping BlendOf dst / StateOf 9c: 2924/1070. On the current order: BlendOf src, StateOf 98, plain dst, `lit` assigned in a chain, a braking temp: 35 unchanged. Probes (removed): 1-8 global stores before the light block or 1-4 inside it leave the 1.0f load at the block top (the probes sink out of the block), and a load/store probe at three positions in the natural order keeps 2 in ecx: the hoist is neither an instruction-count window nor a register-rotation phase.
+// 2026-12-23 (iteration 322, 9 variants, nothing kept, still 35): one SetColor helper for all colour groups (float*, reference to array, chained), on
+// the current and on the natural store order of the light block: 62 to 173 changed lines against 4 (the extra inline sites shift the budget).
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;

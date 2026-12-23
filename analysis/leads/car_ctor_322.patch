@@ -1,0 +1,139 @@
+--- a/include/unk_418570.h
++++ b/include/unk_418570.h
+@@ -70,7 +70,7 @@
+ };
+ struct TriCollector {
+     TriCollector() { limit = 0x11; }
+-    TriVector hits;              // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager constructors
++    std::vector<Tri*> hits;              // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager constructors
+     Tri* head;                   // 0x10
+     // 2026-12-22 (iteration 309): the box corners are Vec3 (was `float mn[3], mx[3];`: commit ce65cf7e); PlaceAt and CollectNearbyGeometry are exact with it.
+     Vec3 mn, mx;                 // 0x14, 0x20
+--- a/src/unk_45e480.cpp
++++ b/src/unk_45e480.cpp
+@@ -374,6 +374,16 @@
+ // call (frame +4). That needs `std::vector<Tri*> hits` in TriCollector instead of TriVector (one constructor level less). With it the reset
+ // block and the driverDir block are exact: analysis/leads/car_ctor_322.patch, 2745 differing.
+ // In the original the share at `dir += number` is below 111 and at the next `+=` at least 111; we have too few sites there (163, about 222-247 needed).
++static inline void SetFollower(SpringFollower& f, float stiffness, float damping, float rest, float lower, float upper)
++{
++    f.stiffness = stiffness;
++    f.damping = damping;
++    f.rest = rest;
++    f.lower = lower;
++    f.upper = upper;
++}
++static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
++static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
+ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
+ {
+     // ---- phase B/C: counters, the shared caches, default values ----
+@@ -423,54 +433,16 @@
+         wheelDamage[i] = 0;
+     }
+     DEBUG_LOG("hood/trunk settings");
+-    hoodMatrix.m[5] = 1.0f;
+-    hoodMatrix.m[0] = 1.0f;
+-    hoodMatrix.m[15] = 1.0f;
+-    hoodMatrix.m[10] = 1.0f;
+-    trunkMatrix.m[5] = 1.0f;
+-    trunkMatrix.m[0] = 1.0f;
+-    hoodMatrix.m[2] = 0;
+-    hoodMatrix.m[1] = 0;
+-    hoodMatrix.m[4] = 0;
+-    trunkMatrix.m[15] = 1.0f;
+-    trunkMatrix.m[10] = 1.0f;
+-    hoodMatrix.m[9] = 0;
+-    trunkMatrix.m[2] = 0;
+-    trunkMatrix.m[1] = 0;
+-    trunkMatrix.m[4] = 0;
+-    hoodMatrix.m[3] = 0;
+-    hoodMatrix.m[7] = 0;
+-    hoodMatrix.m[6] = 0;
+-    hoodMatrix.m[11] = 0;
+-    hoodMatrix.m[8] = 0;
+-    hoodMatrix.m[14] = 0;
+-    hoodMatrix.m[13] = 0;
+-    hoodMatrix.m[12] = 0;
+-    trunkMatrix.m[9] = 0;
+-    follower0.stiffness = 250.0f;
+-    follower0.damping = 3.5f;
+-    follower0.rest = 0.100000001f;
+-    follower0.lower = 0;
+-    follower0.upper = 0.5f;
+     damageZone1 = 0;
+     damageZone2 = 0;
+     damageBody = 0;
+     damageZone3 = 0;
+     hoodCrash = 0;
+     trunkCrash = 0;
+-    trunkMatrix.m[3] = 0;
+-    trunkMatrix.m[7] = 0;
+-    trunkMatrix.m[6] = 0;
+-    trunkMatrix.m[11] = 0;
+-    trunkMatrix.m[8] = 0;
+-    trunkMatrix.m[14] = 0;
+-    trunkMatrix.m[13] = 0;
+-    trunkMatrix.m[12] = 0;
+-    follower1.stiffness = 250.0f;
+-    follower1.damping = 3.5f;
+-    follower1.rest = 0.100000001f;
+-    follower1.lower = 0;
+-    follower1.upper = 0.5f;
++    hoodMatrix.Identity();
++    trunkMatrix.Identity();
++    SetFollower(follower0, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
++    SetFollower(follower1, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+     stageRef.stage = 0;
+     wipers = 0;
+     set1ff8 = 0;
+@@ -540,8 +512,8 @@
+     lightsLit = 0;
+     lightsBraking = 0;
+     sprite1be90 = 0;
+-    vec1430.hits.Reserve(0x400);
+-    vec1464.hits.Reserve(0x400);
++    ((TriVector&)vec1430.hits).Reserve(0x400);
++    ((TriVector&)vec1464.hits).Reserve(0x400);
+ 
+     // ---- phase D: file names, the loaders, the model files ----
+     CarString dir("data/cars/car_");
+@@ -823,18 +795,10 @@
+         SetTouching(wheel[2]);
+         tractionMask |= 1;
+     }
+-    float in1 = frontTireMomentOfInertia;
+-    wheel[0].inertia = in1;
+-    wheel[0].invInertia = 1.0f / in1;
+-    float in2 = frontTireMomentOfInertia;
+-    wheel[1].inertia = in2;
+-    wheel[1].invInertia = 1.0f / in2;
+-    float in3 = rearTireMomentOfInertia;
+-    wheel[3].inertia = in3;
+-    wheel[3].invInertia = 1.0f / in3;
+-    float in4 = rearTireMomentOfInertia;
+-    wheel[2].inertia = in4;
+-    wheel[2].invInertia = 1.0f / in4;
++    SetInertia(wheel[0], frontTireMomentOfInertia);
++    SetInertia(wheel[1], frontTireMomentOfInertia);
++    SetInertia(wheel[3], rearTireMomentOfInertia);
++    SetInertia(wheel[2], rearTireMomentOfInertia);
+     // Iteration 192: the CF() reads below (bump/rebound sources, damper pairs 0, 2, 3) stay raw: typing them moves the
+     // constructor from 8622 to 8629/8623 differing bytes (VC6 reschedules the copies); the same members are named in the header.
+     Set2f(&spring[0].bump, frontBump[setup[2]], frontRebound[setup[2]]);
+@@ -857,11 +821,11 @@
+     SetBumper(spring[3], rearBumperLength, rearBumperConst);
+     SetBumper(spring[2], rearBumperLength, rearBumperConst);
+     char driverDir[22] = "data/drivers/driver1/";
+-    vec20c4.x = vec20c4.y = vec20c4.z = 0;
+-    vec20d0.x = vec20d0.y = vec20d0.z = 0;
++    SetZero(vec20c4);
++    SetZero(vec20d0);
+     driverDir[19] = (char)(driverType + '0');
+-    vec2030.x = vec2030.y = vec2030.z = 0;
+-    vec203c.x = vec203c.y = vec203c.z = 0;
++    SetZero(vec2030);
++    SetZero(vec203c);
+     if (row->hasInterior || (flags & 1)) {
+         LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method); 2026-12-15 (iteration 210): was ((Car*)this)->LoadDriver(driverDir) (one Car class now)
+         if (row->hasInterior) {

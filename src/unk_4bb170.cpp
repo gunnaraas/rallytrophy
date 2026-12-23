@@ -386,6 +386,8 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // 2026-12-22 (iteration 309, ~900 variants, nothing kept; raw insdiff lines, base 116): the whole triangle loop as one inline helper
 // (all 120 parameter orders): 502 and more. The head with an inline ChunkAt accessor or inline field accessors (all 32 mixes) over 12
 // declaration orders: the field accessors change no code, nothing below the base.
+// 2026-12-23 (iteration 322, ~1700 variants, code unchanged: 1635 / 100): lead 64 bytes with a one-use count accessor and the
+// vertices declared first: analysis/leads/TraceNodeSweep-count-accessor.cpp.txt.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;
