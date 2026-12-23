@@ -639,7 +639,8 @@ tail:
         trace->hits.Erase(trace->hits.begin(), trace->hits.end());
         // 2026-12-19 (iteration 277): the TriCollector (previous line `trace->mode = 0xf;`: commit f85f30c).
         trace->limit = 0xf;
-        SV->trace.sphere = &sph;
+        // 2026-12-22 (iteration 308): TriCollector::SetSphere (same bytes; the box stays, lo / hi are AnimVec). Previous line: commit a913c86d.
+        SV->trace.SetSphere(&sph);
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `trace->lo.x = lo.x; trace->lo.y = lo.y; trace->lo.z = lo.z; trace->hi.x = hi.x; trace->hi.y = hi.y; trace->hi.z = hi.z;`: commit f85f30c).
         trace->mn[0] = lo.x;
         trace->mn[1] = lo.y;

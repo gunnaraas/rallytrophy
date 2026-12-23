@@ -78,7 +78,16 @@ public:
     // integer move).
     float NearPlane() { return nearPlane; }
     float FarPlane() { return farPlane; }
+#if 0 // 2026-12-22 (iteration 308): with a local copy (see below). Old line:
     float Fov() { return fov; }
+#endif
+    // The local keeps the returned value a float copy (the original's fld / fstp in ViewManager::UpdatePose, where it is assigned to a
+    // variable). In Stage::RenderSky's arguments both forms give the same bytes, so the other two getters show nothing either way.
+    float Fov()
+    {
+        float value = fov;
+        return value;
+    }
     float nearPlane;                // 0x124
     float farPlane;                 // 0x128
     float fov;                      // 0x12c

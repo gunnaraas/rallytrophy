@@ -2064,6 +2064,10 @@ static __forceinline void W7_Zero(Vec3& v)
 // 2026-12-22 (iteration 307, not kept, still 143): the missing alias edge of the `limit = 0x11` store appears when the sphere is set through a pointer, as in
 // ViewManager::UpdatePose (exact): 101 differing bytes with a method TriCollector::SetSphere and both corners through one CopyCorner helper. The member in
 // include/unk_418570.h costs LoadConfig 0x411600 6 bytes and UpdatePose 2; a one-site helper is steering; CopyCorner alone gives 159.
+// 2026-12-22 (iteration 308): 143 -> 124 differing (3623): the sphere and the box through TriCollector::SetSphere / SetBox (include/unk_418570.h), as
+// in UpdatePose (exact) and CollectNearbyGeometry; LoadConfig is settled again. Left: the trans / pos zero stores, `dir *= k` in loops 1-2, the push of
+// the query before the Collect call, b's home store, qp's loads, dir.x in the settle loop. A SetBox written as two Vec3 assignments gives 101 here but
+// 911 bytes in CollectNearbyGeometry (original 923), so it is not the original's. Previous lines: commit a913c86d.
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
@@ -2152,13 +2156,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
     TriCollector* q = &vec1430;
     q->hits.Erase(q->hits.begin(), q->hits.end());
     q->limit = 0x11;
-    vec1430.sphere = &sphere;
-    q->mn[0] = mn.x;
-    q->mn[1] = mn.y;
-    q->mn[2] = mn.z;
-    q->mx[0] = mx.x;
-    q->mx[1] = mx.y;
-    q->mx[2] = mx.z;
+    vec1430.SetSphere(&sphere);
+    q->SetBox(mn, mx);
     v->stage->Collect(q, &sphere);
 
     if (body->fwd.z >= 0.999f && body->up.y >= 0.999f && body->right.x >= 0.999f) {

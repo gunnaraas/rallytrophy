@@ -370,14 +370,10 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.mx[1] = mx.y;
         U40A850Pool::Shared.mx[2] = mx.z;
 #endif
-        U40A850Pool::Shared.sphere = &sp;
-        U40A850Pool::Shared.mn[0] = mn.x;
-        U40A850Pool::Shared.mn[1] = mn.y;
-        U40A850Pool::Shared.mn[2] = mn.z;
-        U40A850Pool::Shared.mx[0] = mx.x;
+        // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
         U40A850Pool::Shared.limit = 0x11;
-        U40A850Pool::Shared.mx[1] = mx.y;
-        U40A850Pool::Shared.mx[2] = mx.z;
+        U40A850Pool::Shared.SetSphere(&sp);
+        U40A850Pool::Shared.SetBox(mn, mx);
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
         CarBody* c = body;

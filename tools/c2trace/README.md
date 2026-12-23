@@ -37,6 +37,7 @@ Extra hooks; always list `10733b7b` too, it gives the function:
 - `1074b617,10733ce3`: stack-slot candidates (size, references, interference), then the slots with members and offsets (`@S`).
 - `1073b176`: the scheduler's ready list per cycle in pick order (`@R`): priority, earliest cycle, input position.
 - `10724985`: reloads put on block edges (`@L reload`). `107237f9,10724a85`: register webs created and freed (`@L new` / `free`).
+  Since 2026-12-22 `@L` lines of constant webs also print the 64-bucket table key (`v` value or `s` symbol number, 0x10727f41).
 - `107330fd`: global register choice (`@C`): web, priority, allowed registers with cost, predicted and chosen register.
 - `1073c97c,1073cc74`: block-local scratch registers (`@T`): hint, rotor position, free registers, then the register taken.
 

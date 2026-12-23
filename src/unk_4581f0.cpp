@@ -328,15 +328,12 @@ void Car::CollectNearbyGeometry()
     v->query.sphere = &sphere;
 #endif
     TriCollector* q = &vec1464;
-    q->limit = 0x11;
+    // 2026-12-22 (iteration 308): the limit after the erase, sphere and box through the query's setters (include/unk_418570.h): 67 -> 24 differing
+    // bytes, the whole query tail now equals the original. Previous lines: commit a913c86d.
     q->hits.erase(q->hits.begin(), q->hits.end());
-    vec1464.sphere = &sphere;
-    q->mn[0] = mn.x;
-    q->mn[1] = mn.y;
-    q->mn[2] = mn.z;
-    q->mx[0] = mx.x;
-    q->mx[1] = mx.y;
-    q->mx[2] = mx.z;
+    q->limit = 0x11;
+    vec1464.SetSphere(&sphere);
+    q->SetBox(mn, mx);
 #if 0 // 2026-12-19 (iteration 273): Car::stageRef.stage. Old line:
     v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
 #endif

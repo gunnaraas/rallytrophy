@@ -11431,3 +11431,17 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - SnowFall::SnowFall 0x474c50: the hand-written field cursors and the for / while switch replaced by one vertex pointer and SetSnowVertex; still exact, fakematch gone.
 - Its tie, measured with 0 to 63 extra typedefs: exact for -3 .. +18, off for +19 .. +60, one unbroken window (period 64). The loop inside the constructor: exact for +5 .. +26.
   The old cursor form was exact for 42 of 64. One window means one comparison of two symbol numbers modulo 64.
+
+## Iteration 308 (LoadConfig's tie traced; TriCollector::SetSphere / SetBox) (2026-12-22)
+
+- StageConfigLoader::LoadConfig 0x411600, mechanism read and predicted for 128 of 128 cases: c2 keeps constant webs (here string literals) in 64 buckets by symbol number mod 64
+  (0x10727f41); 277 are freed bucket by bucket, newest first, and web numbers are reused last in, first out. So the bucket order decides the numbers of all later webs.
+  t.n and t.p of an AppS tail are single-reference webs deleted in ascending number; the higher number picks its scratch register first. Conditions (w0..w4 = t.n webs, w5..w8 =
+  t.p webs): w0 < w5, w1 < w6, w2 > w8. The exact residues are scattered (12 to 13 runs per tail), unlike SnowFall's single window.
+- It cannot be made robust: the original picks p first in two tails and n first in ".ini", so three equal expansions differ there too (inference from the bytes). 16 to 18 of 64 residues are
+  exact. After a header change, land on an exact residue with a real, evidenced member, tagged fakematch (now: six Stage members in include/unk_411600.h).
+- TriCollector::SetSphere(SceneSphere*) and SetBox(const Vec3&, const Vec3&) (include/unk_418570.h), used in five functions. Car::CollectNearbyGeometry 67 -> 24, Car::PlaceAt 143 -> 124,
+  ViewManager::UpdatePose still exact and its two one-site fakematch helpers retired (Camera::Fov() now has the local copy).
+- Operand sort key also depends on the symbol number mod 8 for the inlined `this` local (UpdatePose, `look += d * t`: 604 against 710 swaps, 607 does not).
+- TrackSelectMenu::Setup 0x4418d0 reacts to the symbol count too (off at about 1 of 64 residues, 718 bytes).
+- Open: CollectNearbyGeometry's ay scaling window; PlaceAt's windows (trans / pos zero stores, the push before Collect, `dir *= k`, b's home store, qp loads, settle-loop dir.x), not traced.

@@ -75,6 +75,10 @@ struct TriCollector {
     float mn[3], mx[3];          // 0x14, 0x20
     SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
     int limit;                   // 0x30
+    // 2026-12-22 (iteration 308): the setters of a query, used by every function that fills one (UpdatePose, PlaceAt,
+    // CollectNearbyGeometry, UpdateAnimal, StageSign::Step): the stores go through `this`, which gives the alias edges that place the `limit = 0x11` store as in the original (NOTES iterations 307 and 308).
+    void SetSphere(SceneSphere* s) { sphere = s; }
+    void SetBox(const Vec3& lo, const Vec3& hi) { mn[0] = lo.x; mn[1] = lo.y; mn[2] = lo.z; mx[0] = hi.x; mx[1] = hi.y; mx[2] = hi.z; }
     float Cast(float r, float* org, float* dir, float* outPt, float* outN); // 0x418b90 (was SweepQuery::Cast)
     void Walk(TriNode* n);       // 0x418760
 #if 0 // 2026-12-19 (iteration 275): the insert is TriVector::Insert (called on hits, at offset 0 of the collector). Old line:

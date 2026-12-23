@@ -366,12 +366,14 @@ struct G2_Sphere : SceneSphere {
     ~G2_Sphere() {}
 };
 // A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
+#if 0 // 2026-12-22 (iteration 308): retired, the box is set with TriCollector::SetBox. Old text:
 inline void G2_CopyCorner(float* corner, const Vec3& v)
 {
     corner[0] = v.x;
     corner[1] = v.y;
     corner[2] = v.z;
 }
+#endif
 // 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere). Old text:
 #if 0
 class G2_Grid {
@@ -619,18 +621,24 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 // fakematch: 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
 // fld / fstp); one level (zone->Fov() or zone->fov) becomes an integer move. A local copy inside Camera::Fov() itself gives the same
 // bytes here but costs StageConfigLoader::LoadConfig 0x411600 3 bytes.
+// 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again. Old text:
+#if 0
 inline float G2_ZoneFov(Camera* zone)
 {
     return zone->Fov();
 }
+#endif
 
 // Sets the sphere of a collision query.
 // fakematch: 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
 // stores (traced); they place `limit = 0x11` and the box corners before the call's pushes as in the original.
+// 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox. Old text:
+#if 0
 inline void G2_SetSphere(TriCollector* query, SceneSphere* sphere)
 {
     query->sphere = sphere;
 }
+#endif
 
 inline float G2_NormLen(float* p)
 {
@@ -691,7 +699,7 @@ void ViewManager::UpdatePose(float dt)
         look.x = zone->position.x;
         look.y = zone->position.y;
         look.z = zone->position.z;
-        float zoneFov = G2_ZoneFov(zone); // 2026-12-17 (iteration 255): was G2_PassFloat(zone->fov)
+        float zoneFov = zone->Fov(); // 2026-12-17 (iteration 255): was G2_PassFloat(zone->fov)
         // 2026-12-22 (iteration 307): read after the look copy (was before it: commit 75f23497).
         fov = zoneFov;
         if (autoFov) {
@@ -787,9 +795,9 @@ void ViewManager::UpdatePose(float dt)
             trace->hits.Erase(trace->hits.begin(), trace->hits.end());
             // 2026-12-22 (iteration 307): the limit first, the sphere through G2_SetSphere. Previous lines: commit 75f23497.
             trace->limit = 0x11;
-            G2_CopyCorner(trace->mn, lo);
-            G2_CopyCorner(trace->mx, hi);
-            G2_SetSphere(&buffer, &sph);
+            // 2026-12-22 (iteration 308): the box and the sphere through the query's own setters (include/unk_418570.h). Previous lines: commit a913c86d.
+            trace->SetBox(lo, hi);
+            buffer.SetSphere(&sph);
 #if 0 // 2026-12-15 (iteration 236): V (the G2_View cast of this) retired, the members are ViewManager's
             V->stage->CollectInSphere(trace, (S414Sphere*)&sph);   // 2026-12-15 (iteration 234): G2_Sphere (SceneSphere with the local's EH state) is the query sphere S414Sphere
 #endif

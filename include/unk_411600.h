@@ -137,7 +137,21 @@ public:
     struct PlaceRec* arra08;           // 0xa08: checkpoint gates of data/reset<N>.bin
     char pada0c[0x130c - 0xa0c];
     int sectionCount;                  // 0x130c: splits per section
+#if 0 // 2026-12-22 (iteration 308): six real Stage members typed (see the fakematch line below). Old line:
     char pad1310[0x23c8 - 0x1310];
+#endif
+    // fakematch: 2026-12-22 (iteration 308): six more real Stage members typed (include/stage.h: loadingLabel, aiPath, animalRecord,
+    // animalTime, animalActive, vec1378, used there by the loading screen, the AI and Stage::UpdateAnimal 0x417540; LoadConfig does not read them):
+    // TriCollector::SetSphere / SetBox (include/unk_418570.h) and Camera::Fov()'s local (include/view_object.h) moved LoadConfig 0x411600.
+    // The tie cannot be made robust in the source, comment above LoadConfig (iteration 308).
+    char pad1310[0x1364 - 0x1310];
+    int loadingLabel;                  // 0x1364
+    class AiPath* aiPath;              // 0x1368
+    int animalRecord;                  // 0x136c: index of the path record the animal walks, -1 = none
+    int animalTime;                    // 0x1370: ms since the walk started
+    int animalActive;                  // 0x1374: drawn and walking
+    float vec1378[3];                  // 0x1378: the animal's centre
+    char pad1384[0x23c8 - 0x1384];
     std::string sounds[15]; // 0x23c8: R0-R4, T0-T9 Sound
 #if 0 // 2026-12-15 (iteration 241): the last two words are the Stage's point sounds (see the fakematch line below)
     char pad24b8[0x20];
