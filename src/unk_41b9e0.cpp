@@ -1546,15 +1546,17 @@ inline void CrossAsm(float* o, const float* a, const float* b)
     }
 }
 
+// 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
+static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
+static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float Grip(const Stage* s, const BodyElem* c) { return s->bodyFriction[c->tri->id]; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
 // 2026-12-19 (iteration 276): on the CarBody (was `RespBody* b`, previous commit bed2c18).
-static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
+static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 {
-    Vec3* fa = &b->force;
-    fa->x = f.x + fa->x;
-    fa->y = f.y + fa->y;
-    fa->z = f.z + fa->z;
-    Vec3 arm(pt);
+    Vec3 arm;
+    b->force += f;
+    arm = pt;
     arm -= b->centre;
     b->torque += CrossProduct(f, arm);
 }
@@ -1602,14 +1604,18 @@ static __forceinline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& p
 // 2026-12-22 (iteration 310): 3318 / 3319, 1884 -> 1864 differing (masked diff 145 -> 135). posS / negS declared, then assigned (the
 // zero stores), q's rotation rows read through a local m as in ResolveContacts. No gain: copies / Scale() of v, av, imp, a, F, g,
 // hitPos, literals for the DAT_ constants, continue, fp += spellings. Open: the fp / torque2 add order, `fcom; fst t2`. Previous lines: commit 5acfd786.
+// 2026-12-22 (iteration 312): 3318 -> 3319 bytes (size exact), 1864 -> 104 differing, x87check events 4 -> 2. Same spelling as ResolveContacts:
+// Zero(), vectors declared then assigned, DotXYZ() with the rotation row first, continue in loop 1, loops that step ct, `x += v` arms, the arm
+// vector in its own scope; AddWorldForce adds with +=. Previous lines: commit 8b843699. The parentheses of the work sum keep the original's
+// (x + z) + y; DotXYZ(d, m) there is re-associated to (z + y) + x. Left: operand order, and `depth`, which VC6 sums (z + y) + x where the
+// original has (z + x) + y (the two events).
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {
         return;
     }
     Vec3 posS, negS;
-    posS = Vec3(0.0f, 0.0f, 0.0f);
-    negS = Vec3(0.0f, 0.0f, 0.0f);
+    Zero(posS); Zero(negS);
     float limit;
     if (car != 0) {
         limit = car->damageSpeedMin;
@@ -1626,24 +1632,22 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             v = c;
             v += PointVel(ct->pt);
         } else {
-            v.x = ct->v.x;
-            *(int*)&v.y = *(int*)&ct->v.y;
-            *(int*)&v.z = *(int*)&ct->v.z;
+            v = ct->v;
         }
-        float d = v.x * ct->n.x; d = v.y * ct->n.y + d; d = v.z * ct->n.z + d;
+        float d = DotXYZ(v, ct->n);
         if (NEG(d) == 0) {
             ct->active = 0;
-        } else {
+            continue;
+        }
+        {
             ct->active = 1;
             av = ct->n;
-            av.x *= d; av.y *= d; av.z *= d;
+            Scale(av, d);
             ct->v = v;
-            ct->imp.x = av.x;
-            ct->imp.y = av.y;
-            ct->imp.z = av.z;
-            if (NEG(av.x) != 0) negS.x = negS.x + av.x; else posS.x = posS.x + av.x;
-            if (NEG(av.y) != 0) negS.y = negS.y + av.y; else posS.y = posS.y + av.y;
-            if (NEG(av.z) != 0) negS.z = negS.z + av.z; else posS.z = posS.z + av.z;
+            ct->imp = av;
+            if (NEG(av.x) != 0) negS.x += av.x; else posS.x += av.x;
+            if (NEG(av.y) != 0) negS.y += av.y; else posS.y += av.y;
+            if (NEG(av.z) != 0) negS.z += av.z; else posS.z += av.z;
         }
     }
     if (*(int*)&posS.x < FB(0.001f)) posS.x = 0.001f;
@@ -1658,36 +1662,31 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     posS.x = DAT_004e1348 / posS.x;
     posS.y = DAT_004e1348 / posS.y;
     posS.z = DAT_004e1348 / posS.z;
-    float one = DAT_004e1348; float invDt = one / dt;
+    float invDt = DAT_004e1348 / dt;
 
     Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
-    fp.x = fp.y = fp.z = 0.0f;
-    fn.x = fn.y = fn.z = 0.0f;
-    ct = elems;
-    for (i = 0; i < contactCount; i++, ct++) {
+    Zero(fp); Zero(fn);
+    for (i = 0, ct = elems; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
 #if 0 // 2026-12-17 (iteration 256): copy-constructed a (its reference argument made imp.z the loop's induction base, ours +0x38)
             Vec3 a = ct->imp;
 #endif
-            Vec3 a;
-            a.x = ct->imp.x; a.y = ct->imp.y; a.z = ct->imp.z;
+            Vec3 a(ct->imp);
             if (NEG(a.x)) a.x = a.x * negS.x; else a.x = a.x * posS.x;
             if (NEG(a.y)) a.y = a.y * negS.y; else a.y = a.y * posS.y;
             if (NEG(a.z)) a.z = a.z * negS.z; else a.z = a.z * posS.z;
             a.x = a.x * ct->imp.x;
             a.y = a.y * ct->imp.y;
             a.z = a.z * ct->imp.z;
-            float pen = a.x * ct->n.x; pen = a.z * ct->n.z + pen; pen = -(a.y * ct->n.y + pen);
+            float pen = -DotXYZ(a, ct->n);
             if (pen > DAT_004e134c) {
-                Vec3 r = ct->pt;
+                Vec3 r, rn, bv;
+                r = ct->pt;
                 r -= centre;
-                Vec3 rn;
-                Vec3 bv;
                 rn = CrossProduct(r, ct->n);
                 Xform(&bv.x, &rn.x, inertia.m);
                 CrossAsm(&rn.x, &bv.x, &r.x);
-                float k = rn.x * ct->n.x; k = rn.z * ct->n.z + k; k = rn.y * ct->n.y + k; k = k + invMass;
-                k = DAT_004e1348 / k;
+                float k = DAT_004e1348 / (DotXYZ(rn, ct->n) + invMass);
                 float imp = k * pen;
 
                 // tangential (friction) direction: velocity minus its normal component
@@ -1695,19 +1694,16 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                 Vec3 vel = ct->v;
                 vel -= ct->v.operator*(ct->v.x * ct->n.x + ct->v.y * ct->n.y + ct->v.z * ct->n.z);
 #endif
-                const Vec3& cv = ct->v;
-                Vec3 vel = cv;
-                vel -= cv.operator*(cv.x * ct->n.x + cv.y * ct->n.y + cv.z * ct->n.z);
+                Vec3 vel;
+                vel = ct->v;
+                vel -= ct->v * DotXYZ(ct->v, ct->n);
                 float t2 = vel.SquaredLength();
                 if (t2 > DAT_004e1444) {
-                    float tl = vel.Length();
-                    float inv = DAT_004e1348 / (float)sqrt(t2);
-                    vel.x = inv * vel.x;
-                    vel.y = vel.y * inv;
-                    vel.z = inv * vel.z;
+                    float tl = (float)sqrt(t2);
+                    Scale(vel, DAT_004e1348 / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
-                    float grip = stage->bodyFriction[SID(ct)] * 9.81f;
+                    float grip = Grip(stage, ct) * 9.81f;
                     float tg = tl * invDt;
                     float f = imp * invDt;
                     if (tg < grip) {
@@ -1716,51 +1712,47 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                     ct->f = f;
                     Vec3 dd = ct->dir;
                     Vec3 fv;
-                    fv.x = dd.x * f; fv.y = dd.y * f; fv.z = f * dd.z;
-                    if (NEG(dd.x) != 0) fn.x = fn.x - fv.x; else fp.x += fv.x;
-                    if (NEG(dd.y) != 0) fn.y = fn.y - fv.y; else fp.y += fv.y;
-                    if (NEG(dd.z) != 0) fn.z = fn.z - fv.z; else fp.z = fp.z + fv.z;
+                    fv = dd;
+                    Scale(fv, f);
+                    if (NEG(dd.x) != 0) fn.x -= fv.x; else fp.x += fv.x;
+                    if (NEG(dd.y) != 0) fn.y -= fv.y; else fp.y += fv.y;
+                    if (NEG(dd.z) != 0) fn.z -= fv.z; else fp.z += fv.z;
                 } else {
                     ct->active = 0;
                 }
                 float bounce = imp * stage->scene.elasticity[SID(ct)];
                 Vec3 F = ct->n;
-                F.x = F.x * bounce;
-                F.y = F.y * bounce;
-                F.z = F.z * bounce;
+                Scale(F, bounce);
                 {
-                    Vec3 arm(ct->pt);
+                    Vec3 arm;
                     force2 += F;
+                    arm = ct->pt;
                     arm -= centre;
                     torque2 += CrossProduct(F, arm);
                 }
                 if (car != 0) {
-                    float depth = ct->imp.x * ct->n.x; depth = ct->imp.z * ct->n.z + depth; depth = -(ct->imp.y * ct->n.y + depth);
+                    float depth = -DotXYZ(ct->n, ct->imp);
                     if (depth > limit) {
-                        Vec3 l = ct->pt;
+                        Vec3 l, p;
+                        l = ct->pt;
                         l -= position;
-                        Vec3 p;
-                        p.x = l.x * local.m[0] + l.y * local.m[1] + l.z * local.m[2];
-                        p.y = l.x * local.m[4] + l.y * local.m[5] + l.z * local.m[6];
-                        p.z = l.x * local.m[8] + l.y * local.m[9] + l.z * local.m[10];
+                        p.x = DotXYZ(local.Row(0), l);
+                        p.y = DotXYZ(local.Row(1), l);
+                        p.z = DotXYZ(local.Row(2), l);
                         Vec3 q;
-                        const float* m = local.m;
-                        q.x = m[2] * ct->n.z; q.x = m[1] * ct->n.y + q.x; q.x = ct->n.x * m[0] + q.x;
                         // 2026-12-20 (iteration 279): parentheses on q.y and the three hitImpulse sums keep the original's association (z + y) + x (d8a61fb had none; VC6 re-associated them)
-                        q.y = (m[6] * ct->n.z + m[5] * ct->n.y) + ct->n.x * m[4];
-                        q.z = m[10] * ct->n.z + m[9] * ct->n.y + ct->n.x * m[8];
+                        // 2026-12-22 (iteration 312): DotXYZ() gives that association without parentheses.
+                        q.x = DotXYZ(local.Row(0), ct->n);
+                        q.y = DotXYZ(local.Row(1), ct->n);
+                        q.z = DotXYZ(local.Row(2), ct->n);
                         car->AddContact(&p, &q, depth);
                         float dk = depth * k;
                         if (dk > maxImpact) {
-                            hitNormal.x = ct->n.x;
-                            hitNormal.y = ct->n.y;
-                            hitNormal.z = ct->n.z;
-                            hitImpulse.x = (F.z * local.m[2] + F.y * local.m[1]) + F.x * local.m[0];
-                            hitImpulse.y = (F.z * local.m[6] + F.y * local.m[5]) + F.x * local.m[4];
-                            hitPos.z = p.z;
-                            hitPos.y = p.y;
-                            hitPos.x = p.x;
-                            hitImpulse.z = (F.z * local.m[10] + F.y * local.m[9]) + F.x * local.m[8];
+                            hitNormal = ct->n;
+                            hitImpulse.x = DotXYZ(local.Row(0), F);
+                            hitImpulse.y = DotXYZ(local.Row(1), F);
+                            hitImpulse.z = DotXYZ(local.Row(2), F);
+                            hitPos = p;
                             maxImpact = dk;
                         }
                     }
@@ -1799,13 +1791,14 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             m.y = m.y * d.y;
             m.z = m2 * d.z;
             Scale(m, ct->f);
-            float w0 = d.x * m.x; w0 = w0 + d.z * m.z; w0 = w0 + d.y * m.y; float work = w0 * stage->bodyFriction[SID(ct)];
+            float work = ((d.x * m.x + d.z * m.z) + d.y * m.y) * Grip(stage, ct);
             if (stage->sparks[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;
                 workPos = ct->pt;
                 workNormal = ct->n;
             }
-            Vec3 g = ct->dir;
+            Vec3 g;
+            g = ct->dir;
             g.x = g.x * work;
             g.y = g.y * work;
             g.z = g.z * work;
@@ -2075,6 +2068,7 @@ struct V3 { float x, y, z; };
 
 // 2026-12-22 (iteration 311): the point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
 // 0x4721b0 (src/unk_46fdf0.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
+
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
 // NONMATCHING: RALLYTROPHY 0x41fc60
@@ -2112,14 +2106,19 @@ static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y 
 // forms); Dot by reference in loop 1; r, rn, av and d, lp declared before they are filled (EH markers are barriers), r2 before force2 += j, ln
 // after lp; pen and spd as one negated expression (fewer references: inv shares the loop counter's slot as in the original); lp in one expression.
 // Left: neg.y / neg.z add arms (traced in ours: neg is symbol 12 / 10, t 26 / 30; inferred: the original numbers neg above t); r2 must rank below rn / thresh / k (slot -0x90, ours -0x78); hitNormal / hitPos schedule.
+// 2026-12-22 (iteration 312): 1860 -> 1861 bytes (size exact), 1575 -> 4 differing. Zero() by reference, `neg.x += t.x` arms, loop 2 steps c,
+// r2 in its own scope (the asm use sets no longer count it twice), rows first in DotXYZ(), no ip / m pointers. Previous lines: commit 8b843699.
+// Left: the torque2.x add loads [esi+0x208] first; the original loads the cross product's x first.
+// After the merge with Collide's changes (same iteration) torque2.x matches and one product is left: ln.x loads the row first, the original c->n.x. Diagnosed with 1 to 16 assigned dummy
+// variables at six places: the operand orders repeat every 8 symbols and no count gives torque2.x, ln.x, ln.y and ln.z together, so the spacing between the inlined calls differs. One rotate helper
+// for lp / ln / hitImpulse (48 forms): pointer arguments 14 raw lines, others 30 and more, against 4 here; 313 pairs of declaration and spelling variants: none.
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
     if (contactCount == 0) {
         return;
     }
     Vec3 pos, neg;
-    pos = Vec3(0.0f, 0.0f, 0.0f);
-    neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
+    Zero(pos); Zero(neg);
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
     BodyElem* c = elems;
@@ -2132,12 +2131,12 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         }
         c->active = 1;
         ScenePoint t(c->n);
-        Scale(t, dot);
+        t.x *= dot; t.y *= dot; t.z *= dot;
         c->v = vv;
         c->imp = t;
-        if (Bits(t.x) & 0x80000000) neg.x = neg.x + t.x; else pos.x = pos.x + t.x;
-        if (Bits(t.y) & 0x80000000) neg.y = neg.y + t.y; else pos.y = pos.y + t.y;
-        if (Bits(t.z) & 0x80000000) neg.z = neg.z + t.z; else pos.z = pos.z + t.z;
+        if (Bits(t.x) & 0x80000000) neg.x += t.x; else pos.x += t.x;
+        if (Bits(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
+        if (Bits(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
     }
     if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
     if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
@@ -2152,15 +2151,14 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     pos.y = DAT_004e1348 / pos.y;
     pos.z = DAT_004e1348 / pos.z;
 
-    c = elems;
-    for (unsigned k = 0; k < contactCount; k++, c++) {
+    unsigned k;
+    for (k = 0, c = elems; k < contactCount; k++, c++) {
         if (c->active != 0) {
-        const float* ip = &c->imp.x;
         Vec3 w(c->imp);
         float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
         float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
         float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
-        w.x = tx * ip[0]; w.y = ty * ip[1]; w.z = tz * ip[2];
+        w.x = tx * c->imp.x; w.y = ty * c->imp.y; w.z = tz * c->imp.z;
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
         if (pen > DAT_004e134c) {
         Vec3 r, rn, av;
@@ -2171,41 +2169,39 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         CrossAsm(&rn.x, &av.x, &r.x);
         // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
         float inv = DAT_004e1348 / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
-        float jj = inv * pen + inv * pen;
+        float imp = inv * pen;
+        float jj = imp + imp;
         ScenePoint j(c->n);
-        Scale(j, jj);
+        j.x *= jj; j.y *= jj; j.z *= jj;
+        {
         Vec3 r2;
         force2 += j;
         r2 = c->pt;
         r2 -= centre;
         torque2 += CrossProduct(j, r2);
+        }
         if (car != 0) {
-            float spd = -((c->n.y * ip[1] + c->n.x * ip[0]) + c->n.z * ip[2]);
+            float spd = -DotXYZ(c->n, c->imp);
             if (spd > thresh) {
                 Vec3 d, lp;
                 d = c->pt;
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
                 // 2026-12-22 (iteration 310): the position is subtracted as a whole vector (no position pointer). Previous lines: commit 5acfd786.
-                const float* m = local.m;
                 d -= position;
-                lp.x = (d.y * m[1] + d.z * m[2]) + d.x * m[0];
-                lp.y = (d.y * m[5] + d.z * m[6]) + d.x * m[4];
-                lp.z = (d.y * m[9] + d.z * m[10]) + d.x * m[8];
+                lp.x = DotXYZ(local.Row(0), d);
+                lp.y = DotXYZ(local.Row(1), d);
+                lp.z = DotXYZ(local.Row(2), d);
                 Vec3 ln;
-                ln.x = local.m[1] * c->n.y + local.m[2] * c->n.z + c->n.x * local.m[0];
-                ln.y = c->n.x * local.m[4] + (local.m[6] * c->n.z + local.m[5] * c->n.y);
-                ln.z = c->n.x * local.m[8] + (local.m[10] * c->n.z + local.m[9] * c->n.y);
+                ln.x = DotXYZ(local.Row(0), c->n);
+                ln.y = DotXYZ(local.Row(1), c->n);
+                ln.z = DotXYZ(local.Row(2), c->n);
                 car->AddContact(&lp, &ln, spd);
                 if (maxImpact < spd * inv) {
-                    hitNormal.x = c->n.x;
-                    hitNormal.y = c->n.y;
-                    hitNormal.z = c->n.z;
-                    float s250 = j.z * m[2]; s250 += j.y * m[1]; s250 += j.x * m[0]; hitImpulse.x = s250;
-                    float s254 = j.z * m[6]; s254 += j.y * m[5]; s254 += j.x * m[4]; hitImpulse.y = s254;
-                    float s258 = j.z * m[10]; s258 += j.y * m[9]; s258 += j.x * m[8]; hitImpulse.z = s258;
-                    hitPos.z = lp.z;
-                    hitPos.y = lp.y;
-                    hitPos.x = lp.x;
+                    hitNormal = c->n;
+                    hitImpulse.x = DotXYZ(local.Row(0), j);
+                    hitImpulse.y = DotXYZ(local.Row(1), j);
+                    hitImpulse.z = DotXYZ(local.Row(2), j);
+                    hitPos = lp;
                     maxImpact = spd * inv;
                 }
             }

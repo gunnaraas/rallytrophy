@@ -11615,3 +11615,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   LEAD: `double dz = axes.m[10], dy = axes.m[9];` 16 raw lines instead of 22, but breaks the direction row's [z, y] loads.
 - ParallelShadow::ProjectMeshes 0x471ab0 (1787 / 1134 -> 1794 / 1123 of 1788; raw 319 -> 293; x87check 22/22, 1 differs as before): one stepped record pointer, circle by reference, planes by index. Left: i and
   the zero of both At calls in ebp from the entry; second record pointer anchored at +0x18 (ours +0x14); idx / n0..n2 registers of the EmitVertex blocks (about 60 spellings: none).
+- ShadowUpdater::Update, the six translation sums: one uniform spelling for each group (all 6 term orders, both factor orders, with and without inner parentheses, DotZYX both ways; on invProd, invAxes or both; 78 forms):
+  none better than the merged one (22 raw lines; next best 26).
+
+## Iteration 312, fourth part (CarBody::ResolveContacts 4, Respond 104) (2026-12-22)
+
+- CarBody::ResolveContacts 0x41fc60 (1575 -> 4 at 1861 of 1861; x87check 49/49, 0 differ) and CarBody::Respond 0x41ef60 (1864 -> 104 at 3319 of 3319; x87check 82/82, 4 -> 2 differ): one spelling for both. Zero(v),
+  DotXYZ(row, v), Grip(stage, contact), vectors declared then assigned, `+=`, `continue` in loop 1, loops that step the contact, the arm vector in its own scope.
+- Rules seen: an inline-asm use set counts every local in scope again (r2 had 12 references, the original at most 9): a brace scope that ends before the asm removes it. An add's operand order follows the number a
+  variable gets at its first direct mention; unused declarations get no number.
+- ResolveContacts, left: ln.x operand order; see the comment above the function (period of 8 symbols; the spacing between the inlined dots differs from the original's).
+- Respond LEAD, 19 bytes / 12 raw / 0 x87 events: an `Elasticity(stage, ct)` helper used once, sqrtf(t2) for tl, `(float)sqrt(vel.SquaredLength())` in the Scale, work with += / *=. Held back: one-site helper, and the mix of
+  sqrt spellings has no evidence.
