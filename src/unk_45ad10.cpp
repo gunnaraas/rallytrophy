@@ -1776,6 +1776,17 @@ void Car::ApplySuspensionForces()
 }
 
 
+// Turns an up axis into the downward probe ray of the given length (the three sphere casts of PlaceAt).
+// 2026-12-22 (iteration 309): one helper for the three casts; PlaceAt's comment has the trace. Previous lines: commit ce65cf7e.
+// 2026-12-23 (iteration 315): moved here from above PlaceAt; UpdateWheelContact's probe ray uses it too.
+static inline void W7_ScaleNegated(Vec3& d, const float& length)
+{
+    float k = -length;
+    d.x *= k;
+    d.y *= k;
+    d.z *= k;
+}
+
 // NONMATCHING: RALLYTROPHY 0x45c700
 // original: FUN_0045c700. Current candidate: 1128/1144 bytes, 868 differing bytes outside relocations. Loading the
 // target's 1.0f at 0x4e1c1c through a volatile read reproduces its `fld [constant]; fadd rideTop` order; reading
@@ -1799,6 +1810,11 @@ void Car::ApplySuspensionForces()
 // 2026-12-14 (iteration 146, rung 3b, ~75 compiles): kept natural gains 100 -> 64 insdiff --norm lines, 1119 -> 1138 bytes, 569 -> 239 differing. The hoisted `xor ecx,ecx` is gone: VC6 keeps 0 in a register once there are 3 zero stores to the flag (any 2 give immediates), so the bounce clear is one `contact = 0` after the inner if/else (VC6 copies it back into both arms as the original). hitNormal is ScenePoint[4] with a struct copy into the wheel normal (IV now based at .z, `add edx,-8` x read), the surface id is read as c->wheelSurface[i] (VC6 reloads it after each store like the original), stage pair as W6_Pair struct copy, tyre pointer as &tyreMat[type], comp/compare/arm-B use the x87 product hFrac * t (one register copy as the original; dist only for the later Surface step), x = rideTop/product - rideHeight in both arms (rideHeight slot rank 0x28 as the original), world/unused/local declared at the loop top (EH state 0 = world as the original), local.y accumulated (fld [esi-4]; fadd radius), W6_Body::Depth() accessor (lever q: fld depth; fld st(1)). Steered best (scratch/v30 in the iteration workspace): 30 lines, 1144/1144 bytes, 115 differing, adding `int type = surfaceType[...]` before the normal copy (type load first, tyre store after the y copy), `int comp2/limit` locals for the bump-stop compare (eax rotation, as ApplySuspensionForces) and an explicit W6_Pair::operator= (orig `lea eax,[pair]; mov eax,[eax+4]`). Left in that variant: loadForce fld loadScale/fmul rot[5] order (flips with local-count changes: lever s), matrix load schedule, dir.x fstp before the EH state 3 store, vNew/pNew slots swapped (0x20/0x24), latch order of the surface IV.
 // Merge review 2026-12-14 (iteration 146): the split `local.y = wp[-1]; local.y += radius;` was dropped (plain sum: 1138 bytes, 235 differing, 62 lines, better than the agent's 239/64); W6_Body::Depth() kept as lever (q): it is the only depth read in the file (without it 1136 / 688 / 71). The agent's edit of the iteration-144 history line (*surfP -> c->wheelSurface[i]) was reverted to the original text. Steered 1144/115 variant saved as scratchpad leads/steered_best_UpdateWheelContact.cpp.
 // 2026-12-14 (iteration 149, rung 3b, ~50 compiles): no kept change (1138/235, insdiff 62). Re-applied the iteration-146 steered set (type local before the normal copy, comp2/limit locals, W6_Pair::operator=) on top of the split `local.y += radius`: 1144/115, insdiff 34 -> 28. Further steers found: `float ls = c->loadScale; loadForce = ls * rot[5] * 9.81f` fixes the loadScale-first fld (115 -> 111; a `double lf` accumulator does the same but multiplies by a QWORD 9.81), and `r += 0x34/4` before `wp += 0x330/4` at the loop end gives 1144/104 (insdiff 30; alone on the natural file it is 66 lines, worse). Best steered file: scratchpad ws/w2/scratch/steered_best_104.cpp. Not fixed: matrix pointer (`mov edx,[body]; add edx,0x10`) is scheduled before the t fadd, orig after it (matrix decl before/after t/local.y, same bytes); prologue lea ebx/esi vs the fmul K order (wp/r decl order no change); dir.x fstp before the EH state 3 store (`float k = -t` 110/30, ScenePoint dir ctor and dir via matrix[4] much worse); the loop-end slot reload `add ecx; mov [slot],ecx; mov ecx,[slot]` (orig) vs ours; lever s (1-8 initialised dummy locals: no effect, they are eliminated). Not exact, so none of the steering is kept.
+// 2026-12-23 (iteration 315, ~40 compiles; placed above the iteration-215 lines so the marker still finds the definition): 84 -> 77 differing (1144), raw insdiff 30 -> 28: the probe ray through W7_ScaleNegated, the
+// exact Car::PlaceAt's helper; the dir.x fstp now stands after the EH state-3 store as in the original. 1-16 assigned dummy floats change
+// nothing (not a symbol-number tie). No gain: `int& surface` (73 diff lines against 26) / `ScenePoint& normal` for the hit arrays (54),
+// `float radius = tireWidth; radius *= 0.45f` (36), local as a whole Vec3 copy (110), the asm operand homes in any order or in a block,
+// `Vec3 dir(..)` / `dir = ..`, `world +=`, t declared later. Left: prologue leas, matrix pointer load, `add ecx,0x5a`, latch.
 // 2026-12-15 (iteration 215): Car members instead of the W6_Car view (tireWidth, tireMass, invTireMass, dt, invDt, body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface), 1138 bytes / 235 differing as before. The r / wp float* walk over spring[0].vel / wheel[0].vec124.z stays: the typed `Wheel* w` / `CarSpring* sp` loops build 1132-1135 bytes / 561-571 differing (the base registers move). The hitNormal copy stays a ScenePoint copy (the Vec3 assignment: 1135 / 277); query, stage tables, CarBody::d230 (float depth) and the W6_Pair copy into Wheel::params (Vec3) keep their file-local views.
 // 2026-12-18 (iteration 265, ~45 compiles; placed above the iteration-260/261 lines so the marker still finds the definition): kept 1138 / 235 -> 1144 / 182 (the original's size), raw insdiff -/+ lines 96 -> 45. Three natural
 // changes, same values: (1) the bump-stop test through int locals as ApplySuspensionForces writes it (235 -> 220: the original's eax compare
@@ -1895,10 +1911,8 @@ void Car::UpdateWheelContact()
         W6_XFORM_ROW();
         // 2026-12-20 (iteration 281): the up row through CarBody::Up() (was `*(Vec3*)&body->local.m[4]`, commit 6c4453f).
         Vec3 dir = body->Up();
-        float k;
-        dir.x *= (k = -t);
-        dir.y *= k;
-        dir.z *= k;
+        // 2026-12-23 (iteration 315): PlaceAt's helper (was k written out; previous lines: commit c9eaac7c)
+        W7_ScaleNegated(dir, t);
         world.x += body->position.x;
         world.y += body->position.y;
         world.z += body->position.z;
@@ -2011,16 +2025,6 @@ void Car::SetupBrakes()
 static __forceinline void W7_Zero(Vec3& v)
 {
     v.x = v.y = v.z = 0;
-}
-
-// Turns an up axis into the downward probe ray of the given length (the three sphere casts of PlaceAt).
-// 2026-12-22 (iteration 309): one helper for the three casts; PlaceAt's comment has the trace. Previous lines: commit ce65cf7e.
-static inline void W7_ScaleNegated(Vec3& d, const float& length)
-{
-    float k = -length;
-    d.x *= k;
-    d.y *= k;
-    d.z *= k;
 }
 
 // FUNCTION: RALLYTROPHY 0x45cc30

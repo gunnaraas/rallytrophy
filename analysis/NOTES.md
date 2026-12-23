@@ -11688,3 +11688,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   up to and including it, 4 per scalar.
 - Car::ProcessContacts 0x459910 (150, unchanged): 32 forms for one more counted use of the bounds-centre address: none. The lead with one shared `mesh` stays the best.
 - ResolveContacts: Respond's levers there (eps local, SurfaceValue) with and without ToBody, singles and pairs (about 980 forms): none.
+
+## Iteration 315, first part (Car::UpdateWheelContact 77) (2026-12-23)
+
+- Car::UpdateWheelContact 0x45c700 (84 -> 77 of 1144; x87check 0 of 29): the probe ray through PlaceAt's W7_ScaleNegated. Left: prologue leas, the matrix pointer load, `add ecx,0x5a`, one latch web (ours eax, original ecx).
+- Not symbol-number ties (1 to 16 assigned dummy variables change nothing): UpdateWheelContact, Stage::InitEnvironment (63), Sky::Update (49).
+- Stage::InitEnvironment 0x4137c0, condition from the earlier trace: the constant 1 needs priority 19 instead of 18, or an earlier place among the webs, to get ecx before 0xb. Sky::Update's length sum depends on Vec3's operator=.

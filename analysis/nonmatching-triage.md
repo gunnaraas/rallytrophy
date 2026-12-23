@@ -29,7 +29,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 4973 | 5003 | 2932 | 52 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 150 | 2 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x2c],esi` |  |
-| 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
+| 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 77 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
 | 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13661 | 13705 | 8622 | 34 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
 | 0x46c790 | src/unk_46c2c0.cpp | Wheel::UpdateForces | size | 3567 | 3573 | 1839 | 35 | `je     0x46d4f3` | `je     0x46d4ef` |  |
