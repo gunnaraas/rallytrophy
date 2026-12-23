@@ -15,9 +15,7 @@
 <rect x="32.9" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="33.2" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="33.3" y="120" width="3.8" height="36" fill="#3fb950"/>
-<rect x="37.2" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="37.2" y="120" width="1.7" height="36" fill="#e3b341"/>
-<rect x="38.9" y="120" width="4.3" height="36" fill="#3fb950"/>
+<rect x="37.2" y="120" width="6.0" height="36" fill="#3fb950"/>
 <rect x="43.3" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="43.5" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="43.6" y="120" width="2.5" height="36" fill="#3fb950"/>
@@ -425,9 +423,9 @@
 <text x="20" y="210" font-size="16" font-weight="600" fill="#e6edf3">Progress by module (share of code bytes)</text>
 <text x="260" y="240" text-anchor="end" fill="#e6edf3">1. Startup helpers</text>
 <rect x="270" y="226" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="226" width="621.7" height="18" fill="#3fb950"/>
-<rect x="891.7" y="226" width="118.3" height="18" fill="#e3b341"/>
-<text x="1018" y="240" fill="#e6edf3">84% exact / 100% written</text>
+<rect x="270" y="226" width="678.4" height="18" fill="#3fb950"/>
+<rect x="948.4" y="226" width="61.6" height="18" fill="#e3b341"/>
+<text x="1018" y="240" fill="#e6edf3">92% exact / 100% written</text>
 <text x="260" y="266" text-anchor="end" fill="#e6edf3">2. Language / text table</text>
 <rect x="270" y="252" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="252" width="740.0" height="18" fill="#3fb950"/>

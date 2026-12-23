@@ -20,56 +20,7 @@ bool FileExists(const char* name); /* file exists */
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct MsgStr {
-    MsgStr(const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
-    {
-        Tidy(false);
-    }
-    MsgStr& operator=(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-        return *this;
-    }
-    ~MsgStr();                                       // 0x430720
-    void Tidy(bool built);                           // 0x402700
-    bool Grow(unsigned int n, bool trim);            // 0x402980
-    MsgStr& operator+=(const char* s)
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            ptr[len = n] = 0;
-        }
-        return *this;
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
-struct MsgError : std::exception {                   // std::logic_error layout: exception("") + the string copy
-    MsgError(const MsgStr& s) : std::exception(""), str(s) {}
-    virtual ~MsgError();
-    // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-    // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-    struct Copy {
-        Copy(const MsgStr& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
-        ~Copy();
-        void Tidy(bool built);                       // 0x402700
-        Copy& Assign(const MsgStr& x, unsigned int pos, unsigned int n);   // 0x4024f0
-        std::allocator<char> alloc;
-        char* ptr;
-        unsigned int len, res;
-    } str;
-};
+// 2026-12-23 (iteration 322): MsgStr and MsgError are retired, Load uses std::string / std::logic_error. Previous lines: commit 0ef44b3d.
 
 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired. Old text:
 #if 0
@@ -107,6 +58,9 @@ MeshSet::~MeshSet()
     if (owner != 0)
         delete owner;
 }
+// 2026-12-23 (iteration 322): the two reads of ModelFile::parts and of ModelObject::meshes go through these (inline sites).
+static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
+static inline MeshNode* FirstMeshNode(ModelObject* o) { return o->meshes.At(0); }
 // NONMATCHING: RALLYTROPHY 0x401cf0
 // 2026-11-17 (~27 compiles, 200 insns unchanged): file->parts[k] in the loop (ref, begin()[k], const copy), k/i loop forms, member-alias stores of frames (int*, self, NParts helper): frames still forwarded in ebx; the cascade starts at the prologue.
 // 1186 vs 1213 bytes; the call sequence matches (20 calls) and the message string is a twin shaped like the
@@ -177,6 +131,11 @@ MeshSet::~MeshSet()
 // 2026-12-22 (iteration 302, c2 scratch-register rule, NOTES): the ecx / edx swap is the block-local rotor over eax, ecx, edx (0x1073c97c). At
 // the ModelObject argument ours stands at eax (busy, so ecx); the original stood at edx, so one more pick (ecx) came earlier. 63 variants of
 // the lines before it did not produce it.
+// 2026-12-23 (iteration 322): 12 -> 7 differing at 1213 / 1213, on real std::string / std::logic_error. With Part() the parts[0] deref is the
+// original's (mov edx,[edx]) and the tint copy follows: that hunk is gone. Left: the stack slots of idx and `s` are swapped ([esp+0x20] / [esp+0x24];
+// original idx first), and with them the latch reload order (i, idx, s in the original). Not moved by names or declaration places of idx / s, the form of
+// the message statements, or accessors for frames / chunk counts / chunks / count. With the MsgStr stand-in and Part() alone only the latch hunk was left
+// (2 raw lines, slots right), so the slot order comes with the real strings.
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
@@ -201,9 +160,9 @@ void MeshSet::Load(ModelFile* file)
         t[1] = py;
         MeshNode* sl = first->meshes.At(0);
 #endif
-        owner = new ModelObject(file->parts[0]);
+        owner = new ModelObject(Part(file, 0));
         tint = owner->position;
-        MeshNode* sl = owner->meshes.At(0);
+        MeshNode* sl = FirstMeshNode(owner);
         unsigned i;
         for (i = 0; i < sl->chunks.size(); i++)
             count += sl->chunks[i]->count;
@@ -233,18 +192,18 @@ void MeshSet::Load(ModelFile* file)
             }
         }
         for (int k = 0; k < frames; k++) {
-            ModelObject* p = file->parts[k];
+            ModelObject* p = Part(file, k);
             const char* name = p->name.ptr ? p->name.ptr : NullStr::Get();
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = (name[5] - '0') * 10 + (name[6] - '0');
                 if (idx < 0 || idx >= frames) {
-                    MsgStr msg;
+                    std::string msg;
                     msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
-                    throw MsgError(msg);
+                    throw std::logic_error(msg);
                 }
-                MeshNode* s = p->meshes.At(0);
+                MeshNode* s = FirstMeshNode(p);
                 MeshElem* d = el;
                 for (i = 0; i < s->chunks.size(); i++) {
                     MeshChunk* sb = s->chunks[i];

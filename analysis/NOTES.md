@@ -11938,3 +11938,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - tools/c2trace/proxy.c: hooks 107204d6 (`@V split`) and 10721785 (`@V regions`), see its README.
 - Header wishes: SelectedRally() / SelectedStage() in TrackSelectMenu, SetIcon / SetCarClass / SetCarValue in Player.
 - Result of iteration 321: 2059 -> 2062 / 23.
+
+## Iteration 322, first part (ReplayFiles::Load exact, MeshSet::Load 7) (2026-12-23)
+
+- ReplayFiles::Load 0x403ca0 (1117 bytes): 27 -> EXACT. The rotor was one pick short at the car loop's first Read: SetReplayValues() (setter of the race mode's two replay values, in place of the `int t2c` temporary) gives the pick,
+  CarRecord::A2c() the float copy (both tagged). std::string for ReplayPath here, in SaveReplay and in Load(int, ReplayRecord*); two of the three car accessors are retired. H6Str is left in SaveChamp 0x4042c0 only (plain std::string: 201 lines).
+- MeshSet::Load 0x401cf0 (1213 bytes): 12 -> 7, on real std::string / std::logic_error (MsgStr, MsgError retired). Part(file, i) gives the original's in-place load and the tint copy. Left: the stack slots of `idx` (original [esp+0x20]) and
+  `s` ([esp+0x24]) are swapped, and with them the reload order at the latch (original i, idx, s). With the MsgStr stand-in the slots are right: the slot order comes with the real strings. No computed condition yet.
