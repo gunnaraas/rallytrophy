@@ -292,3 +292,93 @@ accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack 
 // memory operand; `(double)pathWidth * side.x` (as in UpdateLookAheadTarget, exact) gives the original's order there, but costs elsewhere (3590 / 1496). With the cap
 // through Vec3::operator[] as well: 3590 / 1500, register-masked diff 190 -> 183 lines (180 with LenXZ(n) for lenN, also 1500). Not kept (more differing bytes).
 ```
+
+## 0x49c130 AIDriver::UpdatePathTarget (exact 2026-12-23, iteration 318)
+
+```
+// 2026-12-23 (iteration 318): exact (3882 -> 3877 bytes, 2786 -> 0 differing). Rewritten in the vocabulary of the exact UpdatePredictedTarget: Vec3 operators,
+// Vec3::Length(), literals, SegmentIndex(player) at each use, unk134 through SetSpline, one n for every offset from the car. What had held it back:
+// the local w (the original reads unk20 back) and the order of the two compared lengths. The two leads about a missing scratch take in arm 1
+// (iterations 313, 315) are settled by the same rewrite: C.y / D.y / A.y are the literal 0.0f. Previous lines: commit 66df2da8.
+// 2026-12-22 (iteration 312), lead only, code unchanged: the original reads DAT_004e134c once (`fld` at 0x49c34f) and keeps it on the
+// x87 stack for C.y, D.y and the branch stores A.y / B.y (`fstp` of st(0) at 0x49c4bd / 0x49c752). Spelling B.y alone as
+// DAT_004e134c: raw 568 -> 549 (3884 bytes), not kept (A.y spelled so too moves the branch layout: raw about 960); relocset still differs.
+// 2026-12-23 (iteration 313, lead only, code unchanged): with A.y and B.y both DAT_004e134c the constant becomes an x87 web (the
+// original's fld / three fstp) and the start and jump order equal the original's: no block moves. The growth of the raw diff
+// (3863 bytes) is the block-local scratch rotor: C.y / D.y no longer take eax / ecx, and from arm 1 on the registers are one take
+// (mod 3) behind. A diagnosis-only volatile read before the arms test restores them (segment diff 174 -> 158), so the original has
+// one more scratch take, probably between the car load and `lea &nearest` in arm 1. B.y alone: 3884 / 2658; not kept (A.y stays 0).
+// Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
+// not matched.
+// Tried 2026-10-31: ~15 variants (member-wise A/B/C init 809->804, z-first init, reads, scoped/reused n1-n3, flat as floats, CopyXZ for A/B/C, D moved into last arm, dead diff removed); original (frame 0x94 vs our 0xb8, ~46 bytes longer) reloads the A/B/C components from memory for each sqrt and shares slots among the Vec3 temps, which no declaration/scoping change reproduced.
+// Tried 2026-11-01 re-pass: dC is computed lazily inside the compares (inline sqrt, original has 2-comp sqrt only on the dA<dB path), 1.0f/0.0f read as DAT_004e1348/DAT_004e134c (C.y, D.y use the global 0, 3 compare/fsub sites), insns 804->777; ~20 more variants (Len2D helper, component reads, shared zero, D field order, double ls for il1-3, q0/q1 placement, total order) did not help or moved size away. Still differs: original reloads A/B/C z from memory (fstp+fld) where we fst, shares zero in st(0) across C.y/D.y, and keeps il sqrt on FPU stack (fdiv st,st(1)).
+// Pass 2026-11-13: SetV member-wise copies for unk60/unkc8/unkd4 (+player->car->body for unkd4), unk134.x=t after f2, len1 local before 1/len, lateral x,z,y store order, sideways z before x: insns differ 176->144, size 2540->2588 (orig 2631); open: k1 lives in ebx (orig memory; volatile pk1 read gives 142 but rejected), vel2 spill layout, sl dup (fld st0/st1) before t, Eval arg pushes hoisted above len2.
+// Tried 2026-11-01 pm: 0.0/1.0/5.0/36.0 compares as DAT_ globals (no change in insns), double ls for acc and segLen/t (matches the original's FPU-resident sqrt; fixes those sequences), k as plain int with k1 read via a pointer: 319->314; ~30 variants (declaration orders of vel/fwd/vel2/dir/dir2, phase/k, full dir2 copy, dir2.y early) no better; the original has dir/dir2/k below pts/w and acc/phase/k1 above, ours puts dir2 above w and phase low, and it reads dir.y from memory in segLen (ours folds).
+// Tried 2026-11-13: q0/q1 locals removed (seg->unk28[i] CSE'd lazily like the original: this/seg registers swap, z read at seg+0x30/0x3c), A/B/C/D y stored after z (C.y init literal 0, DAT_004e134c after SubV), D by members: insns differ 652->411, bytes 3210->2899, size 3802->3819 (orig 3877); original keeps dA/dB on the FPU stack (fst/fxch/fcomp), shares the DAT zero via st(0) for C.y/D.y, and has flat as Vec3 (EH state 6; r2 variant gets size 3868 but scores 433), tail n1/n2/n3/P share one Vec3 slot.
+// Pass 2026-11-16: il1-3 divide by the unrounded double sqrt (fdiv st,st(1)): insns differ 411->409, size 3819->3839 (orig 3877); tried zero-register local, player->car->body reload for flat: no gain.
+// Pass 2026-12-09 (rung 2, ~61 compiles): tail n1/n2/n3/P share one ScenePoint n (Scale/+=/-=, operator- for unk54 and P), Q an AiPoint copy, unk134 via AiSpline::Set, A.y/B.y reset to the global zero, arm2 copies C.y from the car (original mov), n/flat init interleaved: size 3839->3795, bytes differ 2901->2785, insdiff 318->651 (arms now misalign in SequenceMatcher; gnu diff of listings 314->409). Left: the original keeps n.y*k and n.y*forward.y (VC6 folds them after n.y = 0; only an int-typed store `*(int*)&n.y = 0` reproduces it, steering), dead m store (fst dA / mov dB at [0x68]; m-variable forms are eliminated or add fcompp), dA kept on the FPU stack, n3 fst+dot, unk3c operand order, fxch/fdiv vs fdivr in arms.
+// Merge review 2026-12-09: NOT merged (insdiff --norm 318 -> 651, size 3839 -> 3795 of 3877, differing 2901 -> 2785). Lead: the shared ScenePoint n slot (EH state 5), AiSpline::Set for unk134, the A.y/B.y zero resets and arm 2's C.y copy look like the original's shape (masked diff 222 -> 125); the blocker is VC6 folding n.y*k once n.y = 0 (only an int store keeps it, as in 0x49d970/0x49e3d0).
+// 2026-12-09 (Opus, from 0x49e3d0): n1/n2/n3 now scale y with x and z (`n1.y *= il1`): VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept, so n1.y*w, n2.y*w and the n3.y*forward.y term are real multiplies as in the original; unk3c.y = 0 before the n3 normalise and unk3c.x/z scaled by the just-stored unk78 (the original keeps it in st(0)). 3839 -> 3881 bytes (orig 3877), insdiff --norm 318 -> 292, gnu diff 314 -> 290, differing 2901 -> 2984. Lead: the shared-n form of 2026-12-09 should now be retried (n1.y + unk140.y stays in a register only when n2.y = 0 kills the same variable).
+// 2026-12-09 (iteration 116, rung 2b, ~14 compiles): ehmap shows 8 EH states (nearest, A-D, flat, n, Q); flat and the shared tail vector n (n1/n2/n3, y scaled by il) are ScenePoint objects declared together before flat is filled, P and n3 stay POD (PV): state stores 6 (n) and 7 (Q) now sit where the original has them, size 3881 (orig 3877), insdiff --norm 292->288, differing bytes 2984->3114. Variants: n1-only ScenePoint (no flat) 3925/291; flat only 3911/285 (but state 7 at P); flat+PV P/n3 separate n1/n2/n3 3869/301; Q as ScenePoint or built later or inside the if: no gain/worse (297/395). Left: the original keeps n.y*n.y in d1s from memory (mov [n.y],0 late) and has no Q copy at P (P shares the n slot).
+// 2026-12-13 (iteration 125, rung 3b, ~58 compiles): AiSpline moved above the function and unk134 set via AiSpline::Set(t) (6 sites), unk54 via SetV(operator-) (SetV declarations moved up beside SubV), d1s/d2s as one-expression sums (x,y,z / x,z,y): insdiff --norm 288 -> 224, size 3881 -> 3838 (orig 3877), differing 3114 -> 3154. Tried without gain: shared-zero as double z0 (chained or per-site C.y/D.y/A.y/B.y: zero then lives on the FPU stack as in the original, but size drops to 3862-3844 and arms misalign, gnu diff 500+; steered `double z0` + chain only gives 262 vs 266), double dA from an inline sqrt (dA stays in st(0) but the compare becomes fld st(1)/fcompp, original dups before dB), local unk140 reference/pointer (224, size 3819), t as double/split divide forms (fdivr vs original fxch+fdiv unchanged), Set through a local AiSpline reference. Left: original zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx (lea hoisted), ebp zero register for the unk16c/unk30 stores, tail n/P slot sharing.
+// Merge review 2026-12-13: merged the AiSpline Set and the SetV(unk54, unk14c - unk140) copy; the d1s/d2s one-expression sums
+// were NOT merged (they change the float summation order: y + (x + z) -> (x + y) + z), so the old chained sums stay: 3838 bytes,
+// 3151 differing, insdiff --norm 288 -> 234 by the merger's count (224 with the reordered sums).
+// 2026-12-14 (iteration 149, rung 3b, ~40 compiles): steered variant (saved as scratch/steered_v3.cpp, NOT kept: one-use temps) gets insdiff --norm 539 -> 502, size 3838 -> 3856, differing 3151 -> 3060: `double la = X.Length(); double lb = NLEN(nearest); t = la / lb;` in the three arms (reproduces the original's `fxch st(1); fdiv st,st(1)` instead of fdivr, 539 -> 517) and a double t^2 in the arms' AiSpline::Set (`double tt = t*t; y = tt; z = t * tt`: original's `fld t; fmul st,st(1)` for z, 517 -> 502; the shared Set cannot change, 0x49e3d0 gets worse). No gain: `C.y = D.y =` chain 542, double z0 zero holder (842+), double dA/dB in any form (501-518), dC local, inline-sqrt dA/dB in x,y,z / x,z,y term orders, il1 as a one-expression `1.0 / sqrt(..)` (543-555), unk134.x/y/z through SetD in the arms 530. Left: zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx, tail n/P slot sharing.
+// 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
+// 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
+// 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
+// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all sites 3153 -> 3159; not kept.
+// 2026-12-17 (iteration 258, ~18 compiles): kept: d1/d2 as NLEN(n) and AddV(n, unk140). The original sums the edge distances as
+// 2026-12-17 (iteration 258 merge): the replaced lines (the d1/d2 sums and `n.x += unk140.x` ...) are in git commit 0b745fb (iteration 257).
+// (z*z + x*x) + y*y (z on the stack, x from its slot, y = n.y + unk140.y kept on the stack: `fld st(2); fmul st,st(3)` last);
+// the chained d1s/d2s gave x*x + (y*y + z*z). Same value here (n.y is 0), but NLEN is the original's tree (the 2026-12-14 line's
+// `the original loads the y term second` is not what the listing shows). AddV: the original adds unk140 through ebx
+// ([ebx], [ebx+4], [ebx+8]); ours read y/z as [edi+0x144]/[edi+0x148] (12 bytes of disp32): 3838 -> 3826 bytes (orig 3877),
+// differing 3153 -> 3167, raw insdiff 933 -> 925, --norm 221 -> 227. Tried without gain: dropping `n.y *= il1` (the original
+// has no y*il instruction, but that is VC6 folding 0 * il while keeping the y store and the later y*w read; without it 0*w
+// folds too: 3806 / 3139 / raw 722 but the y store and multiply vanish, so not kept), ScaleV(n, w) helper (by value, by
+// forceinline or inline, k*v or v*k: identical; the original's w param home [esp+0x10] does not appear), ScaleV for il too
+// (3838 / 3150 / 933), `unk20 = w = ...` (identical), unk134.x/y/z through ((AiSpline*)&unk134) in the arms (identical; the
+// original stores them through the Spline `this` in ecx). Left: w kept on the FPU across the il normalise (original
+// `fst [w]; fst unk20` then the k home), x/y spill pattern in the edge blocks, la/lb fxch+fdiv, P/Q tail.
+// 2026-12-20 (iteration 282, ~8 compiles): 3167 -> 2887 differing (3826 -> 3870 bytes, orig 3877), raw insdiff -/+ lines 925 -> 919, --norm
+// 227 -> 221. Kept: (1) the iteration-281 shared-length lever: dA / dB as `A.Length()` / `B.Length()` written at each use in the two
+// conditions (one CSE each) give the original's `fsqrt; fld st(0)` copy of |A|, `fst [dB]`, `fxch st(1); fcomp st(1); fstp st(0)` and
+// the else path's `fcomp [dB]` reload: 3167 -> 2652, raw 925 -> 915 (old lines in the #if 0 block at the conditions). (2) Behaviour fix:
+// `P.y *= ip` in the P normalise. The original stores the folded 0 * ip into P.y there (`mov [P.y],0` after the 1.0 load) and so keeps
+// the P.y * Q.y term of unk30's dot (fmul [P.y]); ours dropped it (VC6 propagated the earlier P.y = 0), which differs when Q.y is inf /
+// NaN. x87check --sym --resolve --locals: the unk30 event now equal (91 -> 90 differing events, 0 regrouped). Costs 2652 -> 2887
+// differing (positional: +36 bytes, size now 7 short), raw 915 -> 919, --norm 225 -> 221. Not kept: iq = 1 / Q.Length() (Vec3's
+// x, y, z order: x87check 1 regrouped, (x + y) + z where the original adds (y + z) + x; raw 913), the parenthesised one-expression
+// sqrt((Q.y*Q.y + Q.z*Q.z) + Q.x*Q.x) and a file-local inline LenYZX(Q) (both identical to the chained qs: the original's [z, y]
+// x87 holds do not appear). Left: the [esp+0x68] stores of |A| / |B| (the original writes the compared distance to one slot on
+// both paths: an inline by-value parameter home? `LongerXZ(const Vec3&, float d)` for the two C-length compares is copy-propagated,
+// identical bytes, not kept), the lp / P.z hold, the d1 / d2 tail, Q copy slots.
+// 2026-12-20 (iteration 283, ~30 compiles): 3870 / 2887 -> 3882 / 2786 differing (orig 3877), raw insdiff -/+ lines 919 -> 568, --norm 221 ->
+// 174; x87check --sym --resolve --locals 0 regrouped. Kept (sizegap first: the missing computation was the original's `mov [diff.y],0`):
+// (1) `PV diff = (const PV&)unk3c - (const PV&)*POS;` (the operator builds into diff, its y store stays; FUN_0049d060's spelling): +8 B;
+// (2) Q a copy of unk3c and iq = 1 / Q.Length(): the original's [z, y] x87 holds and (y*y + z*z) + x*x tree (iteration 282's
+// regrouping came from the float-ctor Q; with the copy VC6 re-associates Length the original's way, as in FUN_0049d060's vel.Length()):
+// raw 920 -> 575; (3) n declared before flat (EH states 5 / 6 = n / flat as in the original; bytes identical); (4) `n -= flat` at d1 / d2
+// (y - 0 folds: x stored, y held, z held, the original's edge blocks): 2835 -> 2842 positional, size 3870 -> 3886; (5) `float w = unk20 =
+// ...` (fst unk20; fstp w as float stores, no int copy): 2842 -> 2786, raw 575 -> 568. Tried, not kept: SetPV / XZ-only copy for P (P.y
+// copy gone but its zero store still dropped: 3847 / 2902), memberwise P from a named PV (scalar-replaced, frame 0xb8), a pointer
+// LenYZXp(&Q) (memory squares), ScaleK(n, w) with k * v (identical: the original's k home [esp+0x10] shared with il1 / il2 does not
+// appear). LEAD (rule-blocked, not kept): P is the original's n slot (esp+0x18, EH state 5): `n = unk3c - *POS;
+// n.y = 0;` and n for P everywhere gives the original's P.y = 0 store before the if, the dropped y copy and the stored / reloaded P.z
+// (raw 568 -> 451, 3850 / 2908; with lp = n.Length() 444) -- a variable reused for a second meaning, so left to review (NOTES 283).
+// Left: scalar slots (len / car / il / w homes), the zero held in st(0) from C.y, w held on the x87 stack across the il normalise with the
+// scale's own home [esp+0x10], ebp as the zero register, P / lp (see the lead).
+// 2026-12-21 (iteration 284, AI vector types): 3882 / 2786 unchanged (raw insdiff 568, x87check --sym --resolve --locals 0 regrouped,
+// bytes and relocation targets identical) with the AIDriver / AiSegment / AiNode vectors as Vec3 and their casts retired, diff a Vec3,
+// unk134 set through SetSpline. Tried, not kept: SubV through a Vec3 overload (A / B / C / nearest from Vec3 temps): 2784 differing,
+// raw 578, --norm 184, Q's length regrouped (x87check 1 regrouped: a behaviour difference); P as a Vec3: maxState 9 (original 8),
+// 3892 / 2797. So P and SubV stay on the POD PV.
+// original sums |nearest|^2 as (x*x + z*z) + y*y
+// 2026-12-23 (iteration 315, code unchanged): in the original's arm 1 the car pointer takes eax and `lea &nearest` edx; with
+// the A.y / B.y form ours takes ecx for the lea. The missing take emits no instruction (inferred from the order of the
+// takes). `nearest = seg->control[0] - seg->a->position` for the SubV calls lowers the positional count (2786 -> 2771)
+// but regroups float sums (x87check) and raw insdiff goes 568 -> 988: refused.
+// (retired 2026-12-23) #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
+```

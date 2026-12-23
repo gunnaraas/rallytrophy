@@ -11812,3 +11812,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - StageGrid::Build stays at 6; `attached == 0` for `!attached` keeps the pushes inline with the new types (2 caller nodes).
 - Baselines now: phantoms 457 definite, reloccheck 37 / 0, relocset 29 functions.
 - Header wishes: TimedLists::InsertA / InsertB / PushC / PushD should take typed pointers; the fifth push (0x40c280) should be a TimedLists method; GridCell and StageLoader (include/unk_40c280.h) are the same cell.
+
+## Iteration 318, third part (AIDriver::UpdatePathTarget exact) (2026-12-23)
+
+- AIDriver::UpdatePathTarget 0x49c130: EXACT (3882 / 2786 -> 3877 / 0; the 39 differing x87 events are gone with the rewrite). Steps by raw insdiff: Vec3 operators, Length() and literals 634 -> 519; no local for the width, unk20 read
+  back at each use -> 249; t as the quotient of the two lengths -> 120; the shorter length on the left -> 88; then `Q[0] *= (iq = ...)` as in PhysicsStep, unk88 stored in both arms (a third path to `return result`), t2 per arm.
+- Scheduler: `x = sum; x /= total;` leaves one x87 copy less in the 81-entry window than `(sum) / total`. Two fakematch lines: parentheses in the width sum, n reused for the car-to-target offset (the original uses n's own slot).
+- PV / SubV and their linker alias are retired. The "missing scratch take in arm 1" (iterations 313, 315) and the note that PV must stay were wrong: consequences of the old spelling. relocset now: 28 functions, 3 differ.
