@@ -207,11 +207,8 @@
 <rect x="1060.9" y="120" width="6.5" height="36" fill="#3fb950"/>
 <rect x="1067.4" y="120" width="0.6" height="36" fill="#3fb950"/>
 <rect x="1067.6" y="120" width="0.6" height="36" fill="#3fb950"/>
-<rect x="1067.7" y="120" width="4.8" height="36" fill="#3fb950"/>
-<rect x="1072.5" y="120" width="2.3" height="36" fill="#e3b341"/>
-<rect x="1074.9" y="120" width="3.8" height="36" fill="#3fb950"/>
-<rect x="1078.7" y="120" width="1.6" height="36" fill="#e3b341"/>
-<rect x="1080.3" y="120" width="1.6" height="36" fill="#3fb950"/>
+<rect x="1067.7" y="120" width="7.1" height="36" fill="#3fb950"/>
+<rect x="1074.9" y="120" width="7.1" height="36" fill="#3fb950"/>
 <rect x="1082.1" y="120" width="4.7" height="36" fill="#3fb950"/>
 <rect x="1086.9" y="120" width="6.0" height="36" fill="#3fb950"/>
 <rect x="1092.9" y="120" width="1.5" height="36" fill="#3fb950"/>
@@ -822,9 +819,8 @@
 <text x="1018" y="2424" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2450" text-anchor="end" fill="#e6edf3">86. Engine image/font/model files</text>
 <rect x="270" y="2436" width="740" height="18" rx="2" fill="#484f58"/>
-<rect x="270" y="2436" width="680.5" height="18" fill="#3fb950"/>
-<rect x="950.5" y="2436" width="59.5" height="18" fill="#e3b341"/>
-<text x="1018" y="2450" fill="#e6edf3">92% exact / 100% written</text>
+<rect x="270" y="2436" width="740.0" height="18" fill="#3fb950"/>
+<text x="1018" y="2450" fill="#e6edf3">100% exact / 100% written</text>
 <text x="260" y="2476" text-anchor="end" fill="#e6edf3">87. Scene-object base</text>
 <rect x="270" y="2462" width="740" height="18" rx="2" fill="#484f58"/>
 <rect x="270" y="2462" width="740.0" height="18" fill="#3fb950"/>

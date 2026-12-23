@@ -392,64 +392,25 @@ extern void* __cdecl PoolAlloc(unsigned int);
 extern void __cdecl PoolFree(void*);
 extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (the earlier rejection is void: one TU, one static): 1556 bytes, 53 -> 51 differing, insdiff --norm 8 -> 4 lines; the edi/esi string-pointer swap is fixed, only the two epilogue reload orders are left.
-// NONMATCHING: RALLYTROPHY 0x4ab910
-// MSVC6 exception temporary layout and per-format loop register allocation differ.
-// Tried 2026-10-31: 6 discarded Bal(1) calls at start restore the out-of-line std::string _Eos/inline budget (348->199 with palette index form + exact 565/5551/4444 expressions from the asm); volatile zero `z` for the null test, h loaded before w: 175. Still differs: original keeps 0 in ebp (cmp esi,ebp in h guards, xor ebp,ebp after the call, not before) and `mov [esp+0x18],edi` spills sit after the alloc args; per-case row/h spill registers differ.
-// Tried 2026-11-01 re-pass: 21 variants (z read-zero after alloc, h>z/x>z guards, volatile w/h loads, w-before-h, n=w*h*4 local, result split decl, fm local, named string temp, Bal moves): all 175-198 vs base 175; the compiler ignores z in guards and the ebp-zero / post-alloc spill order never moved.
-// Tried 2026-11-01 Bal sweep: start 0-12 (0/1 worse 182/183, 2-12 all 175 at 1540 bytes), end 0-12 on start 0/2/6 (1 gives 225 at 1532, 2+ shrink to 1304/1264 and 250+ differ): no gain, still 175.
-// 2026-11-16 pass: 175 -> 128 insns differ, code+jump table now 1556 = original (was 1540): case 5 '++s' in the for-increment, g/r split (g=,r=,g|=,a=,r|=), case 6 and case 1/2 declarations in b,g,r(,a) order; ~120 variants (z forms, or-order permutations, s++ tail in case 6) rejected. Left: volatile z prologue stores (orig keeps img/0 in edi/ebp across the whole function), case 3 row in eax vs ebp (ebp is the zero in the original), cmp/test h guards in cases 2/3.
-// 2026-12-06 rung 10 (Sonnet, ~85 compiles): the volatile `z` is what costs the prologue: without it the pre-call spills of img/w match the original (893 -> 1221 raw bytes only because everything shifts; normalised line diff 158 -> 171) and the only first-divergence left is `xor ebp,ebp` + `cmp eax,ebp` after PoolAlloc (we emit `test eax,eax`, zero reg appears later in the throw block, so h guards stay `test`). Per NOTES 'Zero-constant register' the zero is hoisted to the dominator of its uses: the original needs a zero use in the main path. Not it (all identical to plain, folded): `T* result=0` / `row=0` / `d=0` before the alloc, `int zero=0` (+ (void)&zero, Bal(zero), &zero pointer), `!result`, `0==result`, `new unsigned[w*h]`, string named temp, unsigned h/w, y-counted/function-scope x loops, `i=0` reused as x counter; non-volatile `*(int*)&z=0`; volatile z placed after the loads or after the alloc (158/196).
-// 2026-12-08 (steering cleanup): removed volatile z (null test is now `!result`). Steering bought: 893 differing bytes at 1556 -> 1221 at 1552 plain (see 2026-12-06 note). Retried zero-use forms (result=0 then assign, `== 0`, unused/used int n/y/i=0): all 1221, folded.
-// 2026-12-08 steering cleanup (merge): the six discarded Bal(1) calls removed (steering in a non-exact function): 1552/1221 -> 1548/1304 differing. They stood in for inline expansions the original has and we lack (inline budget); finding those real inline sites is the lead.
-// 2026-12-08 iteration 85 (~12 compiles): 2 discarded inline calls anywhere before the throw give 1552/1221 (1 does nothing, 3-6 the same as 2): the copy's _Eos is the only expansion short. No real site found before the throw: Ident()/accessor-style h/w loads (initialiser or assignment), an ArgbBytes(w,h) size helper, a NewArgb(count) alloc helper (with or without a probe) are not counted; an AllocOrThrow() inline helper wrapping the alloc+throw collapses the strings (1152/1417); the ConvertImageFormat TU content prepended to this file changes nothing (no TU-context effect).
-// 2026-12-09 iteration 103 (~60 compiles, no change, insdiff --norm 155): the zero register EXISTS only with >=1 more zero store in the first throw than ours (1-8 volatile zero stores there flip the null test and all 8 h guards to `cmp esi,zero`, but the zero lands in ecx and splits in the throw block; the original keeps it in ebp across the whole string ctor); Bal(1) x2 inlines _Eos (143 lines) without making the zero exist. Not it: result/void* split, `if (result)` wrapper with the throw after (708), row hoisted to function scope (280, 1504 bytes), named string / logic_error(const char*) / named exception / assign() forms (155-216), std::string(P, strlen(P)) or char_traits::length (puts the zero in ebp and gives the cmp guards, but orders the scas before the Tidy stores and w guards also turn cmp: 189-199 lines). Left: the missing zero use inside the throw and what keeps the zero range alive past `or ecx,-1`.
-// 2026-12-09 iteration 122, rung 3b (~38 compiles, no change kept, 1548/1304/155): the zero register is hoisted to the dominator block and placed before its first use in it, so its register depends on whether that use is before the PoolAlloc call: a volatile zero store BEFORE the call (any form) puts the zero live across the call in ebp and makes the whole first throw identical to the original (xor eax,eax, [38]/[3c]=ebp, [34]=edx, cmp eax,ebp, all h guards cmp); with Bal(1) x2 for the inline _Eos that is 130 lines (steering, 1556 bytes). Zero stores AFTER the call (in the throw, or `vz` after the alloc) put the zero in ecx right after the call (cmp eax,ecx; 164-195). The original therefore has a zero use before the call in the entry block that emits no code; `T* r=0; r=alloc`, `top=0` offset, `+base` (0) size/index terms (the last inlines _Eos like Bal x2: 143) are folded and do not make it exist. Hand-written CStr/AStr string temps (as 0x4ab010, 3 plain zero stores) also create the ebp zero at the top (147/177 lines, 1448/1392 bytes) but are puns and change the throw. Not kept; lead: find a natural pre-call zero use.
-// 2026-12-14 (iteration 147, rung 3b, ~32 compiles): natural gains 155 -> 145 insdiff --norm lines (size 1548 / 1304 unchanged; the built size counts the 32-byte jump table + nop, real code is 8 bytes short of the original): cases 1/2 advance `++s` in the for-increment like case 5 (-4), case 5 declares g before `b|=b>>5` (-6). Rejected: y=0 / y-counted loop, w before h, h*w / <<2 size, `0<h`, `== (T*)0`, `int z=0` use, ++s placement variants in case 1. Left: the zero register still absent (all `cmp esi,ebp` guards, case 3/4 row in ebp vs eax, edi/esi string-pointer swap) and the inline _Eos at the last copy.
-// 2026-12-14 (iteration 159, rung 3b, ~38 compiles): PoolAlloc(img->width*img->height*4) read straight from the members before the h/w locals (loads width then height as the original; 145 -> 131 lines), case 4/7 copy loops and case 2/6 index the source `s[x]` with `x<w` instead of walking `++s` (case 2 alone: 131 -> 10 lines, the zero-in-ebp/test-vs-cmp hunks vanish; case 6 -> 8; cases 1/5 indexed change nothing so they stay walking), size now 1556 = original (the earlier 1523 was a stale figure, jump table included now), 1304 -> 53 differing bytes, insdiff 145 -> 8 lines. Left: edi/esi swap of the Out-of-memory string pointer in the throw (only the file-static outOfMemory fixes it, rejected) and two epilogue reload orders (ebx,edi,ebp vs ebx,ebp,edi; eax,edi,ebx vs eax,ebx,edi). Not it: msg local / (const char*) cast, row declaration order, row+=stride before --h, row declared in the for-init (C2360 except the last case).
-// 2026-12-14 merge review: kept (natural: indexed s[x] reads, PoolAlloc reading img->width*img->height like the original). The original is 1524 bytes of code plus a 32-byte switch table at 0x4abf04 (functions.csv's 1523 omits the table); now 1556 = 1556, 1304 -> 53 differing.
-// 2026-12-18 (iteration 267): renamed FUN_004ab910 -> DecodeArgb32: returns a new 32-bit ARGB copy of the pixels for every source format (0 palette, 1 x555,
-// 2 565, 3 24-bit, 4 x888, 5 1555, 6 4444, 7 8888); VidImage::Copy (convert), ConvertImageFormat, ResizeBilinear and BitmapOps::Downsample use it.
-// Callers outside this file: none by this name (fun_004ab910 is the VidImage* view used by Copy/Downsample); include/unk_4ab910.h still declares FUN_004ab910 (lead for the header owner).
-// 2026-12-18 (iteration 267, ~50 compiles): each case declares its own `unsigned char* row = img->pixels;` in a case block (was one function-scope `row`; previous body: commit de55727):
-// 51 -> 37 differing (1556 / 1556), raw insdiff 212 -> ~45 lines. The original's row slot differs per case ([0x18] shared with w's spill in case 0, [0x20], [0x24], ...)
-// and img/w spill at [0x14]/[0x18]: per-case webs, i.e. per-case variables; a function-scope row got one slot [0x14] in every case and pushed img/w up by 4.
-// Same 37: row in the for-init, cases 0-5 blocked with 6-7 on a function-scope row (6/7 only blocked: 45), per-case `y` counters (y=h..1 or 0..h-1),
-// x loops of cases 1/5 indexed, `s` declared at case scope, h/w declaration order or position (also after the throw), 1-8 block typedefs (no count tie).
-// Left: case 6's pack schedules (a&f000000f | g&ff000) | r&ff00000 where the original has (r | a) | g (registers right; the baseline had it right, so the
-// case blocks before it flip a scheduler tie), and two row-end reload orders (case 1: original img, w, row; case 5: row, w, img; ours always w last).
-// Measured, not kept: case 6 declared b, r, g, a gives 31 (other registers, coincidental alignment); the other 22 orders 36-64; case 1 b/g/r orders 39-66;
-// case 6 walking `++s` 47; `*s++` in cases 1/5 129.
-// 2026-12-18 (iteration 268): include/unk_4ab910.h declares it as DecodeArgb32 now (the FUN_004ab910 line is retired there).
-// 2026-12-18 (iteration 268, 4 compiles, nothing kept, 1556 / 37): case 6's pack written (a | r | g | b), (g | r | a | b), (b | g | a | r) and
-// with the outer ORs as r | a | g | b: all 37 (VC6 canonicalises the OR chain; the (a | g) | r schedule is a tie, as iteration 267 found).
-// 2026-12-18 (iteration 269, 1 compile): defined on VidImage with one parameter (the declaration in include/unk_4ab910.h; was `(ImgW5* img, int)`, with
-// stride / pixels for pitch / data; previous text: commit 403cd46); the fun_004ab910 alias is folded in. Same 1556 / 37.
-// 2026-12-22 (iteration 290, ~70 compiles, nothing gained, 1556 / 37): case 6 respelled from the asm's folded masks (same bytes, kept).
-// Same 37: case 1 for-increment `row+=img->pitch, --h`; case 1 x counted up with s walking; case 1 v/b/g/r as separate declarations;
-// case 6 without the v local (s[x] read per channel); case 0 without the pal local; case 6 masks as (x>>4)&mask in two orders.
-// Worse: case 6 declared v, a, r, g, b (61); case 0 reading img->palette[row[x]*3+k] in place (1336, 1552 bytes). Unchanged too:
-// 1-14 typedef lines right before the definition, 20 typedef / extern lines at the top of the file or before ConvertImageFormat, 20 unused
-// locals in ConvertImageFormat, an unused TgaHeader struct or an 8-value format enum before the function, dropping the unused
-// DAT_004e138c extern. (15 or more such lines between this comment block and the definition only push the definition out of
-// match.py's 15-line marker window, so the function silently drops out of the report: not a match; see NOTES iteration 290.)
-// 2026-12-22 (iteration 303, trace-free probes, nothing kept, 37): case 6's OR order is the operand sort on temp numbers. Probes (change behaviour)
-// `d[k] = w*(7+2k);` before the switch: 1-4 stores keep (a | g) | r, 5-8 give the original's (r | a) | g in case 6. So the original has more distinct
-// expressions before case 6 (probably a number crossing a boundary; not traced). Folded respellings of cases 0-5 add none; inline pack/row helpers
-// move the whole frame (243+ diff lines). The other two hunks are edge-reload order (web numbers), untouched.
+// FUNCTION: RALLYTROPHY 0x4ab910
+// 2026-12-22 (iteration 305): EXACT (1556) with natural code: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`).
+// Two locals fewer put case 6's names in the next symbol block (from 256; before, 225), so the sort keys of a and g wrap at 16 bits and the OR order is
+// r, a, g (computed from traces of the old text and of a variant with one name fewer). The two row-end reload orders are web-number order; this text was
+// found by a variant scan, not computed. Previous lines: commit 43e1adac.
+// History: analysis/history/unk_4aaca0.md
 unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
     int h = img->height;
-    int w = img->width;
     if (!result) throw std::logic_error(std::string(outOfMemory));
     unsigned int* d = result;
     switch (img->format) {
     case 0: {
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch)
-            for (int x=0; x<w; ++x) {
-                int i=row[x]*3; unsigned char* pal=img->palette;
-                *d++=(((pal[i+2]|0xffffff00)<<8)|pal[i+1])<<8|pal[i];
+            for (int x=0; x<img->width; ++x) {
+                int i=row[x]*3;
+                *d++=(((img->palette[i+2]|0xffffff00)<<8)|img->palette[i+1])<<8|img->palette[i];
             }
         break;
     }
@@ -457,7 +418,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x, ++s) {
+            for (int x=img->width; x>0; --x, ++s) {
                 unsigned int v=*s, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
                 *d++=((g&0x1fe000|r&0xffe0001f|b)>>5)|r|g|b|0xff000000;
             }
@@ -468,7 +429,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=0; x<w; ++x) {
+            for (int x=0; x<img->width; ++x) {
                 unsigned int v=s[x], b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
                 *d++=((((g>>1)&0x1fe000)|(r&0xffe0001f)|b)>>5)|r|g|b|0xff000000;
             }
@@ -479,7 +440,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned char* s=row;
-            for (int x=w; x>0; --x, s+=3) *d++=(((s[2]|0xffffff00)<<8)|s[1])<<8|s[0];
+            for (int x=img->width; x>0; --x, s+=3) *d++=(((s[2]|0xffffff00)<<8)|s[1])<<8|s[0];
         }
         break;
     }
@@ -487,7 +448,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned int* s=(unsigned int*)row;
-            for (int x=0; x<w; ++x) *d++=s[x]|0xff000000;
+            for (int x=0; x<img->width; ++x) *d++=s[x]|0xff000000;
         }
         break;
     }
@@ -495,7 +456,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=w; x>0; --x, ++s) {
+            for (int x=img->width; x>0; --x, ++s) {
                 unsigned int v=*s;
                 unsigned int b=(v&31)<<3;
                 unsigned int g=(v&0x3e0)<<6; b|=b>>5;
@@ -513,7 +474,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=0; x<w; ++x) {
+            for (int x=0; x<img->width; ++x) {
                 // 2026-12-22 (iteration 290): the alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds
                 // them into the asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
                 // alpha mask there). Same bytes; the old spelling copied the folded masks. Previous text: commit a82c2e9.
@@ -527,7 +488,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         unsigned char* row=img->data;
         for (; h>0; --h, row+=img->pitch) {
             unsigned int* s=(unsigned int*)row;
-            for (int x=0; x<w; ++x) *d++=s[x];
+            for (int x=0; x<img->width; ++x) *d++=s[x];
         }
     }
     }
@@ -745,42 +706,13 @@ static __forceinline void ClampChannel(float& v)
     if (*(int*)&v<0) v=0.0f;
     else if (*(int*)&v>0x437f0000) v=255.0f;
 }
-// NONMATCHING: RALLYTROPHY 0x4ac920
-// Bilinear arithmetic is complete; x87 temporaries, clamp expansion and register allocation differ.
-// Tried 2026-10-30 night: byte-struct texels (PxQ), per-channel hi/lo clamp locals in the x loop, bpp branch flip, b ternary/else forms (260->140); j=ix+(ix<w-1) still sbb/neg vs original mov 1/jb/xor, sum order c3..c0 and stack slots still differ.
-// Tried 2026-11-01 re-pass: 4 j=ix+(ix<w-1) forms (if/else, ++, int k; 160-196 worse) and 6 hi/lo clamp-local declaration orders (140-142, no gain); remaining 140 insns are slot allocation of hi/lo/weights, sum order and hoisted y-loop regs, too many for local edits.
-// Tried 2026-11-01 Bal sweep: Bal(1) x0-12 at start crossed with end 0,1,2,3,4,6 (77 variants) all identical 140 insns/1074 bytes (no std::string in this function, so no inline budget to move); sum order c3..c0 with 7 hi/lo declaration orders, and 24 weight declaration permutations (151+ worse, 1067 bytes): no gain; original stores w0->-8,w1->-0x14,w2->-0x1c with w3 on the x87 stack and sums terms in w3,w2,w1,w0 order.
-// 2026-11-16 pass: sums c3..c0, branch 'one' + byte-offset j4=(ix+one)<<2 for c1/c3, dst via img->pixels (140 -> 4 normalised hunk lines, 1085 vs 1080); left: y-loop head reloads edi=height (orig restores it with mov edi,ecx at the loop tail).
-// 2026-11-18: y-loop edi reload unchanged (4 lines, 1085) by: do/while+guard, goto loop, while loop, hh/H copy in cond or body or everywhere, register h, rows countdown, height>y, y++, y declared outside, extra height use; hm=height-1 with y<=hm 54 worse.
-// 2026-11-18 round 2 (slot order): 256 variants of 'blue=lo0/hi0' assigned-from-local (extra refs) = identical code (const-folded); 24 hi-perms, 24 lo-perms, 24 c0..c3 declaration orders: raw insdiff never below 216 (c orders worse, up to 410).
-// 2026-12-06 rung 10 (Sonnet): first divergence is the y-loop plumbing (ours: back edge targets `mov edi,[ebp+0xc]` and the guard jumps over it; original keeps edi=height through the loop and restores it with `mov edi,ecx` before the back-edge jb) and the frame: in the original the four fistp temps (-0x60,-0x7c,-0x90,-0x74) are interleaved with the hi/lo floats in the low 2-ref group BELOW the four PxQ structs (-0x40..-0x58, stride 8), ours puts the fistp temps (-0x3c..-0x48) ABOVE the structs: raw bytes only match once that order does. Not it: nameless RoundF() operands in the expression, raw __asm fld/fistp in the body, ib..ia declared at function/loop scope or reversed (identical code).
-// 2026-12-08 rung 2 (Sonnet), insdiff --norm stays 4 lines (1085): const params, y/x decl placement and step forms, y!=height, fy/a/b commuted or split, hm1/wm1 hoists, local height copy h in fy/alloc/loop/post (all unify to same code), post-loop statement orders (6-20 worse), shared Scale16 forceinline for fy/fx, row helper (69 worse), int y; the y-loop head reload `mov edi,[ebp+0xc]` (orig restores edi=ecx before the back-edge jb) never moved.
-// 2026-12-09 rung 3 (Sonnet): slot order is a function of the compare/use order of hi/lo (declaration order, names and clamp spelling change nothing: fixed permutation [3,0,4,1,6,2,7,5] of the use index); 300 random hi/lo declaration orders, RoundF/FloatToInt/RoundTo/raw-asm result forms (r temps stay above the PxQ structs, ib..ia too), by-value Clamp helpers (constants fold, norm 48), Below() helpers, product/fy spellings, permute.py 12 rounds: no gain, insdiff --norm stays 4. Original keeps r at the same rank as hi/lo (below the structs); ours ranks r above.
-// 2026-12-09 iteration 116, rung 2b (Sonnet): only the y-loop edi plumbing is left (+5: ours has a back-edge landing pad `jmp; mov edi,[ebp+0xc]`, the original restores edi=ecx at the tail before jb and serves exit and back edge with one copy). New forms, all identical code (4 norm lines, 1085): break-form loop, do/while with guard, y++, x loop as x++/while/!=, hm=height-1 local, dst/px/pre-declared dst forms, y declared at function scope after src, local decl order (y first: +11 worse), post-loop height store first. Count-down y loop 26 worse. Levers (a) volatile and (b) call fence do not apply (no member cached, no inline-result store); (d) budget: no inline helper is out of line here.
-// 2026-12-14 (iteration 145, rung 3b, ~40 compiles): still 4 norm lines, 1085 vs 1080. No gain (4 = same, else worse): alloc into dst first (12), height/width store order (6), format store after palette (6), b from src*(iy+1) forms (10/63), dst[y*width+x] (208), const oh/ow locals for img->width/height in the loop (30-176), x/y declared at function scope, wm=width-1 hoist, ptr-add b (20), one Convert call (17), src initialised from pixels (17), oldFormat read late (18), width countdown (89), ty/sy placement (32-39), alloc spelled height*width*4 / <<2 / height*(width*4) (4), cond order (9). Frame hint: original src slot is above y (-0x20 vs -0x24), ours has y above src, same edi-head plumbing remains.
-// 2026-12-14 (iteration 151, rung 3b, ~48 compiles): still 4 norm lines, 1085 vs 1080; the iteration-147 sibling pattern (ebp zero after PoolAlloc) does not apply here (the zero is already ecx and shared with y=0). No gain (4 = same, else worse): img->height=y after the loop (21), y declared outside/while/for(;;) forms, 0<height-y (20), y+1<=height (13), y<=height-1 (47), (y*65536) div (20), hm/ih/q locals inside the loop (4), ih for the iy test (204), ty/sy before iy (51) or before the x loop (4), b before a / ternary b (4), entry test swapped (9), alloc order / format store after palette (12/6), Convert ternary (17), signed y (8), if(height) wrapper (5). Left: only the y-loop edi restore (ours: head pad + exit copy; original: one `mov edi,ecx` before the back-edge jb) and y/src slot order.
-// 2026-12-14 (iteration 158, rung 3b, ~17 compiles): still 4 norm lines, 1085 vs 1080 (the +5 is only the y-loop head pad `jmp; mov edi,[ebp+0xc]`). No gain (4 = same, else worse): src initialised from pixels (1083 bytes but 17 lines: moves the then/else layout, slots unchanged), const unsigned& H=height bound, break-form loop with ++y at the end, (unsigned)(int)height bound, hh=height-1 hoist, local fmt copy of format, height stored before width, sy inlined as (1.0f-ty) twice (25). Removing the post-loop height use keeps the pad, so the pad is the loop-head restore of the edi=height register variable, not the exit copy. Slot ranks still differ: original sy > x > dst > ty > y > src (low to high address), ours x > dst > sy > ty > src > y.
-// 2026-12-18 (iteration 267): renamed FUN_004ac920 -> ResizeBilinear: bilinear rescale to width x height in 32-bit ARGB (decoding through DecodeArgb32
-// when the image is not 4 bytes per pixel), then converts to `format`, or back to the old format when format is -1. Called as BitmapOps::Resize from
-// src/unk_4a8ae0.cpp:88 (include/unk_4acd60.h:9 declares it there: a phantom row; lead for the header owner, with unsigned parameters, which the
-// unsigned div/jb code needs). include/unk_4ab910.h still declares FUN_004ac920.
-// 2026-12-18 (iteration 267, 3 compiles, nothing kept, 1085 / 886): slot-tie probes on sy (the original's lowest slot; NOTES iteration 265: a tie follows
-// the order of last references): weights declared w2, w3, w0, w1 (900 differing) or w3, w2, w1, w0 (1078 B / 850 but 121 insns: the x87 weight block
-// reorders, the y-loop pad stays), sy computed just before the x loop (identical).
-// 2026-12-18 (iteration 268): defined as BitmapOps::Resize, the member LoadingScreen::Load calls (thiscall: image in ecx, the three arguments
-// pushed, edx untouched), like its neighbours Downsample / Blit; parameters unsigned (the div / jb code). Inside, img->width/height/stride/bpp/
-// bytesPerPixel/format/pixels/palette are the inherited width/height/pitch/bits/bpp/format/data/palette, the new size and format are newWidth /
-// newHeight / outputFormat, the decode is fun_004ab910(this) as in Copy / Downsample (the original: mov ecx,esi with no edx) and the conversions
-// are Convert() as in Save (previous text, `void __fastcall ResizeBilinear(ImgW5* img, int edx, unsigned int width, unsigned int height,
-// unsigned int format)`: commit fcea41e). Bytes: 1085 / 886 -> 1088 / 884 (raw insdiff 190 -> 199 lines: `this` reloads at the y / x loop heads
-// where the fastcall form, with its extra edx parameter, reloaded img like the original; int parameters, no casts on the members, int oldFormat,
-// src initialised from data: the same or worse). Declared on VidImage instead (the class, not the view), the +4 symbols of the new
-// prototype flip FUN_004a2440, LoadConfig and SnowFall::SnowFall; retiring the unused GameSound (include/unk_481390.h) and the unused
-// DisplayMode::GetRefresh / GetRefreshCount accessors (include/rallytrophy.h) in four combinations did not settle all three (best: LoadConfig
-// 9 bytes), so it stays on BitmapOps with no symbol change.
-// 2026-12-18 (iteration 269): the decode is DecodeArgb32(this) (was the fun_004ab910 alias; previous text: commit 403cd46). Same 1088 / 884.
-// 2026-12-22 (iteration 304): new[] / delete[] as in ConvertImageFormat (the same operator new 0x4c1276 / delete 0x4bd000 calls); insdiff 237 -> 219 lines.
-// Previous lines (PoolAlloc / PoolFree): commit d908c6f9.
+static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
+static const float roundingBias = 0.5f;                  // added to each blended channel
+// FUNCTION: RALLYTROPHY 0x4ac920
+// 2026-12-22 (iteration 305): EXACT (1080). The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float
+// constant in the function (rule from NOTES iteration 302, not traced here: without one each asm operand counts 3 references). With 1/65536 and 0.5 named
+// the slots, the y-loop head and the size agree; 1.0f stays a literal (naming it too: 1088 or more). Previous lines: commit 43e1adac.
+// History: analysis/history/unk_4aaca0.md
 void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
 {
     struct PxQ { unsigned char b,g,r,a; };
@@ -800,7 +732,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
         unsigned int* a=src+width*iy;
         unsigned int* b;
         if (iy>=(unsigned int)height-1) b=a; else b=a+width;
-        float ty=(float)(fy&65535)*0.0000152587890625f;
+        float ty=(float)(fy&65535)*fixed16ToFloat;
         float sy=1.0f-ty;
         for (unsigned int x=0; x<newWidth; ++x) {
             float hi0=255.0f,lo0=0.0f,hi1=255.0f,lo1=0.0f,hi2=255.0f,lo2=0.0f,hi3=255.0f,lo3=0.0f;
@@ -808,12 +740,12 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
             unsigned int ix=fx>>16;
             unsigned int one=1; if (ix>=(unsigned int)width-1) one=0; unsigned int j4=(ix+one)<<2;
             PxQ c0=((PxQ*)a)[ix], c1=*(PxQ*)((char*)a+j4), c2=((PxQ*)b)[ix], c3=*(PxQ*)((char*)b+j4);
-            float tx=(float)(fx&65535)*0.0000152587890625f;
+            float tx=(float)(fx&65535)*fixed16ToFloat;
             float w0=(1.0f-tx)*sy, w1=tx*sy, w2=(1.0f-tx)*ty, w3=tx*ty;
-            float blue=(float)c3.b*w3+(float)c2.b*w2+(float)c1.b*w1+(float)c0.b*w0+0.5f;
-            float green=(float)c3.g*w3+(float)c2.g*w2+(float)c1.g*w1+(float)c0.g*w0+0.5f;
-            float red=(float)c3.r*w3+(float)c2.r*w2+(float)c1.r*w1+(float)c0.r*w0+0.5f;
-            float alpha=(float)c0.a*w0+(float)c2.a*w2+(float)c1.a*w1+(float)c3.a*w3+0.5f;
+            float blue=(float)c3.b*w3+(float)c2.b*w2+(float)c1.b*w1+(float)c0.b*w0+roundingBias;
+            float green=(float)c3.g*w3+(float)c2.g*w2+(float)c1.g*w1+(float)c0.g*w0+roundingBias;
+            float red=(float)c3.r*w3+(float)c2.r*w2+(float)c1.r*w1+(float)c0.r*w0+roundingBias;
+            float alpha=(float)c0.a*w0+(float)c2.a*w2+(float)c1.a*w1+(float)c3.a*w3+roundingBias;
             if (*(int*)&blue<*(int*)&lo0) blue=0.0f; else if (*(int*)&blue>*(int*)&hi0) blue=255.0f; if (*(int*)&green<*(int*)&lo1) green=0.0f; else if (*(int*)&green>*(int*)&hi1) green=255.0f; if (*(int*)&red<*(int*)&lo2) red=0.0f; else if (*(int*)&red>*(int*)&hi2) red=255.0f; if (*(int*)&alpha<*(int*)&lo3) alpha=0.0f; else if (*(int*)&alpha>*(int*)&hi3) alpha=255.0f;
             int ib=RoundF(blue), ig=RoundF(green), ir=RoundF(red), ia=RoundF(alpha);
             *dst++=(((ia<<8|ir)<<8|ig)<<8)|ib;

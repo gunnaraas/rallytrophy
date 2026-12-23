@@ -11266,3 +11266,13 @@ Files checked: unk_49b8e0, unk_4581f0, unk_414870, unk_45ad10 (unk_403c90 gave n
   1330 -> 1496 bytes (I: late ties by temp number). Nothing kept.
 - CollectNearbyGeometry 0x4581f0: 202 variants compiled, none below the kept source's 14 differing lines. The number of x87 copies in the windows was not traced.
 - ehcheck baseline 5 definite: UpdateLookAheadTarget's state 2 funclet (the unused Vec3 at ebp-0x80 against ebp-0x68; empty destructor).
+
+## Iteration 305 (named float constants; symbol-block wrap; Resize and DecodeArgb32 exact) (2026-12-22)
+
+- BitmapOps::Resize 0x4ac920 (884 -> 0): 1/65536 and 0.5 as `static const float`, 1.0f a literal. A named float constant anywhere in a function lowers the
+  counted references of inline-asm operands from 3 to 2 (iteration 302 rule), so the four fistp results sort below the 4-byte pixel copies. This is the
+  reverse of the literals-first lever: in functions with an inline fistp, try both directions, one constant at a time (either alone: 48 lines, both: 0).
+- DecodeArgb32 0x4ab910 (37 -> 0): no `w` and no `pal` local. The operand key of `x & mask` is hash(x) + 2 * hash(mask) + 0x2d with number << 5 as a
+  named local's hash; from symbol number 256 on it wraps at 16 bits and the order changes. Removing named locals moves the block of the later ones.
+- Web numbers are reused last in, first out (481 traced events replayed, 0 wrong); the final DecodeArgb32 text came from a variant scan.
+- LobbyScreen::Draw 0x43b1d0: vscan's raw line count misleads there (a wrong rewrite scored 2204 -> 1282); check the size and --norm.
