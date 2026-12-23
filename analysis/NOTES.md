@@ -11034,3 +11034,13 @@ guess: `i`'s web splits between latch and loop top). StageGrid::Build 0x40fcc0, 
   (priority 19 or a higher web number). Two other hunks there are scheduling.
 - Car::LoadTextures 0x463940: the registers of the light block already agree; what is left is where 1.0f is loaded and color60[0] stored.
 - ServiceMenu::Init 0x4470a0: webs not identified, nothing tried.
+
+## Iteration 304 (new[] / delete[] instead of stand-in names; ConvertImageFormat exact) (2026-12-22)
+
+- VC6 generates different code for `delete[] p` / `new T[n]` than for a call to an ordinary function at the same address (PoolFree 0x4bd000,
+  PoolAlloc 0x4c1276): register choice around the call changes. Why was not traced. ConvertImageFormat 0x4ab010 went exact with it, together with
+  format 10 walking img->data, SetFormat before rowBytes, and `v = *sp++` in format 0. AStr / CStr are still needed there.
+- Sweep over every NONMATCHING function that calls such a stand-in directly (4 functions): Resize 0x4ac920 237 -> 219 insdiff lines (kept),
+  Car::Car 0x45e480 1692 -> 1690 with both (not applied), 0x4766d0 and DecodeArgb32 unchanged. Rule for new code: write new / delete.
+- ehcheck baseline is now 4 definite: ConvertImageFormat's state 12 funclet (~CStr against 0x430720), as in the ColModel ctor. Both go when the
+  string stand-ins do.
