@@ -479,10 +479,7 @@ src/unk_419f00.cpp:30 [suspect] declared CStr::Eos, real basic_string::_Eos @0x4
 src/unk_419f00.cpp:50 [suspect] declared ErrStr::Assign, real basic_string::assign @0x4024f0 (undefined ?Assign@ErrStr@@QAEXABUCStr@@II@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
 src/unk_419f00.cpp:107 [suspect] declared P3::P3, real Vec3::operator- @0x414330 (address in free text)
 src/unk_439170.cpp:59 [suspect] declared NR_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from MenuScreenA48::BuildRects)
-src/unk_43a390.cpp:76 [suspect] declared C4_LineCall::Append, real basic_string::append @0x403ba0 (address in free text)
-src/unk_43a390.cpp:82 [suspect] declared C4_LineLayout::Grow, real basic_string::_Grow @0x402980 (address in free text)
-src/unk_43a390.cpp:83 [suspect] declared C4_LineLayout::Eos, real basic_string::_Eos @0x402960 (address in free text)
-src/unk_43a390.cpp:499 [suspect] declared LL_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from LobbyScreen::Layout)
+src/unk_43a390.cpp:503 [suspect] declared LL_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from LobbyScreen::Layout)
 src/unk_4aaca0.cpp:44 [suspect] declared CvtTwin::Conv, real ConvertImageFormat @0x4ab010 (undefined ?Conv@CvtTwin@@QAEXI@Z (linker /alternatename alias), called from BitmapOps::Downsample)
 src/unk_4aaca0.cpp:200 [suspect] declared AStr::Assign, real basic_string::assign @0x404ba0 (undefined ?Assign@AStr@@QAEXPBDI@Z (linker /alternatename alias), called from ConvertImageFormat)
 src/unk_4af230.cpp:58 [suspect] declared BStr::Tidy, real basic_string::_Tidy @0x402700 (undefined ?Tidy@BStr@@QAEX_N@Z (linker /alternatename alias), called from ModelFile::ReadMesh)
@@ -555,4 +552,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 437 definite (text 414, objects 23), 56 suspect (text 34, objects 22); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, include/stage.h 13, src/unk_420490.cpp 13, 61 folded
+phantoms: 437 definite (text 414, objects 23), 53 suspect (text 31, objects 22); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, include/stage.h 13, src/unk_420490.cpp 13, 61 folded

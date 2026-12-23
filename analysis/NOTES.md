@@ -11914,3 +11914,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   blocks that read the same in the source.
 - CarBody::Collide: an accessor for `attach` gives 432 (raw 402 -> 395); not merged, one site and not exact.
 - Car::UpdateWheelContact: LEAD in analysis/leads/UpdateWheelContact-typed.cpp.txt: a typed loop (Wheel* / CarSpring*) has the original's latch, but the strength-reduced pointers are based at rest and vec124.y instead of vel and vec124.z.
+
+## Iteration 321, second part (LobbyScreen::Draw exact) (2026-12-23)
+
+- LobbyScreen::Draw 0x43b1d0: 4985 / 2422 -> 5003 EXACT, x87check 0 of 38, all string stand-ins retired (plain `line += ": "`).
+- RULE (accessors and the inliner): the inline budget is 2 x the caller's nodes, shared among the call sites that are left, and every inlined accessor and setter IS a call site. So accessors change where std::string's _Eos, append and
+  _Grow are expanded. The earlier verdict "real std::string needs a caller size of 1895 to 1917, not viable" came from a source with too few sites; with the accessors in place 2610 to 2623 nodes are needed and the function has 2623.
+- ORDER OF WORK for functions with string or vector stand-ins (Car::Car, Stage::Stage, MeshSet::Load, ReplayFiles::Load): (1) find the accessors from the scratch registers; (2) setters and class assignments (SetColorObj, SetScale);
+  (3) then the real containers; (4) recompute the call set with inlsim.py. The other order gives wrong verdicts.
+- Other levers used: a call's result in a local before a constant store (`int connection = GetStatus(); status = 0;`: the original clears the register after the call); an argument through an inline function is ready before the constant
+  arguments are pushed, which separates the tails of two arms (ReadyText).
+- The function is at the upper edge of its node window: one more node in it or its inline helpers expands _Eos in the cars row (5005 / 902).
