@@ -1,0 +1,102 @@
+--- a/src/unk_40a640.cpp
++++ b/src/unk_40a640.cpp
+@@ -187,7 +187,7 @@
+ }
+ 
+ // 2026-12-22 (iteration 310): the race's player by index (StageSign::Step).
+-inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
++inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players.begin()[i]; }
+ 
+ // NONMATCHING: RALLYTROPHY 0x40a850
+ // reason: Xform+translation x87 block (mn corner) is now inline asm like the original and the ebp frame matches; remaining: original keeps this/list in stack locals (ebp-0x44/-0x54) with different register allocation and FPU scheduling (1970 vs 2098 bytes, 1692 differing).
+@@ -327,7 +327,7 @@
+         CarBody* a = body;
+         CarBody* b = car->body;
+         Vec3 d = a->position; d -= b->position;
+-        float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
++        float distSq = d.y * d.y + (d.z * d.z + d.x * d.x);
+         if (distSq > 1000.0f) continue;
+         // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
+         // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
+@@ -411,7 +411,9 @@
+         float rad = (float)sqrt(rq);
+ #endif
+         float rad = sqrtf(rq);
+-        s += mn;
++        s.x += mn.x;
++        s.y += mn.y;
++        s.z += mn.z;
+ #if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
+         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
+         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
+@@ -448,46 +450,44 @@
+         U40A850Pool::Shared.mx = mx;
+         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
+ 
+-        CarBody* c = body;
+-        c->dt = (float)dt * 0.001f;
++        a = body;
++        a->dt = (float)dt * 0.001f;
+         Vec3 g(0.0f, 0.0f, 0.0f);
+-        g.y = c->mass * -14.715f;
++        g.y = a->mass * -14.715f;
+ #if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
+-        SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
++        SetFi(&a->force.x, *(int*)&a->force.x, a->force.y + g.y, *(int*)&a->force.z);
+ #endif
+-        c->force += g;
+-        Vec3 dir = c->vel;
++        a->force += g;
++        Vec3 dir = a->vel;
+         float speedSq = dir.SquaredLength();
+         if (speedSq > 0.1f) {
+             Scale(dir, 1.0f / dir.Length());
+ #if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
+             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+ #endif
+-            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
++            a->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+         }
+-        c->Integrate();
+-        // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
+-        c->ResolveContacts(0, st);
+-        c->Integrate();
+-        // 2026-12-19 (iteration 275): CarBody::Collide / Respond (previous lines `if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {`,
+-        // `c->FUN_0041ef60(0, st, 1);`: commit 495f1c4).
+-        if (c->Collide(&U40A850Pool::Shared, 0)) {
+-            c->Respond(0, st, 1);
+-            c->Integrate();
++        a->Integrate();
++        // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `a->FUN_0041fc60(0, st);`: commit 3ac94a9).
++        a->ResolveContacts(0, st);
++        a->Integrate();
++        // 2026-12-19 (iteration 275): CarBody::Collide / Respond (previous lines `if (a->FUN_0041ca70(&U40A850Pool::Shared, 0)) {`,
++        // `a->FUN_0041ef60(0, st, 1);`: commit 495f1c4).
++        if (a->Collide(&U40A850Pool::Shared, 0)) {
++            a->Respond(0, st, 1);
++            a->Integrate();
+         }
+-        c->FUN_0041c540();
+-        c->Damp(0.1f, 0.15f);
+-        float a1 = c->vel.x, a2 = c->vel.y;
++        a->FUN_0041c540();
++        a->Damp(0.1f, 0.15f);
++        float a1 = a->vel.x, a2 = a->vel.y;
+         // 2026-12-23 (iteration 319): b / dv / dw are Vec3 (same bytes). Previous lines: commit 73a3db46.
+-        Vec3 b; b.x = c->angVel.x;
+-        float a3 = c->vel.z;
+-        b.y = c->angVel.y;
+-        b.z = c->angVel.z;
++        Vec3 b = a->angVel;
++        float a3 = a->vel.z;
+         Vec3 dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
+         Vec3 dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
+-        if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.z * b.z + b.y * b.y + b.x * b.x < 0.001f &&
+-            dv.z * dv.z + dv.y * dv.y + dv.x * dv.x < 0.001f &&
+-            dw.z * dw.z + dw.y * dw.y + dw.x * dw.x < 0.001f)
++        if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.SquaredLength() < 0.001f &&
++            dv.SquaredLength() < 0.001f &&
++            dw.SquaredLength() < 0.001f)
+             active = 0;
+         if (30000 < time)
+             active = 0;

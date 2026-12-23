@@ -12301,3 +12301,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - RainEffect::Update 0x473470 (36, lead 32): traced: the operand key is the symbol number mod 2048; in the lead `size` = 542, A.x / B.x = 989 / 991, A.y to B.z = 1160 to 1166. Diagnosis: the lead plus 889, 897 or 929 dummy ints at the head is
   EXACT (no other count from 880 to 935), so the four products are its only fault. Condition: about 890 more numbers before A.y (y and z wrap below size), or y and z numbered before `size` and B.x after it (likelier: 1.00, 0x46da00, has
   the same orders with a shorter splash part). Symbols of the previous function or file-scope names change nothing. A Vec3 previousPosition in include/view_object.h: 20 raw lines against the lead's 16.
+
+## Iteration 334, second part (LoadTextures exact; StageSign::Step lead at 14) (2026-12-23)
+
+- Car::LoadTextures 0x463940: 35 -> EXACT on the real Sprite class: Sprite::SetColor for every colour group, each sprite written through its member (v->flares[0]->unk18 = 2), as in the exact Stage constructor. The FlareSprite / FlareBlend /
+  FlareMaterial / FlareState views and their accessors are retired. The conditions of iterations 329 to 333 (a use of 1.0f without code) described OUR views. Computed: the inline budget: the first ten ~string calls keep _Tidy as a call, the
+  last five expand it; the body has to be large enough. Found by trying: the place of SetColor(unk60) in the light block, and the last 14 nodes: separate stores of `damaged` and `windows` (tagged).
+- StageSign::Step 0x40a850 (18): removing g, dir, bx, m, holderA, car or rad one at a time is clearly worse. LEAD analysis/leads/step_334_plain_forms.patch: 14 bytes, 6 raw lines (10 now), x87 0 differ; reuses `a` for `c`, partly chosen by
+  score: not merged. Left in it: the y / z pair of Length() and the `fstp g.y` / load force.x swap. Replay: with the window starting at the load of force.x the only single edge that works is load force.x -> `fld g.y`, delay 1.

@@ -314,6 +314,13 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // Ruled out by trace: g with its address passed on gives the edges of (a), but then `force.z += g.z` is no longer folded to the integer copy.
 // Ruled out by compiling: g's EH marker after the g.y store with g.y read back (diagnostic class): the fld then precedes the load of force.x, or
 // the fadd the load of force.z. So the marker is not the missing edge. Also no gain: g[1], g forms, += through helpers in other component orders.
+// 2026-12-23 (iteration 334, about 185 single forms and one grid of 256, nothing kept, still 18). Confirmed by removing them one at a time: `g` is a real local
+// built from zero with g.y set afterwards (without it the frame slot is lost), `dir` is a copy of the velocity, `force += g` is the operator, and the
+// references bx and m, holderA, car and rad exist (each removal costs 87 lines or more). analysis/leads/step_334_plain_forms.patch replaces several of the
+// chosen spellings (distSq in one expression, SquaredLength() in the final tests, `Vec3 b = angVel`): 2098 / 14, x87check 0 differ, but it reuses `a` for the
+// second loop's body. Left in it: the y / z pair of Length() and the `fstp g.y` / load of force.x swap. Computed for the swap with a replay of the
+// scheduler: if the window starts at the load of force.x, the only single edge that gives the original order is load force.x -> fld g.y with delay 1; no
+// change of the window start by 0 to 6 entries gives it. What produces that edge in the source is not known.
 void StageSign::Step(int dt)
 {
     time += dt;
