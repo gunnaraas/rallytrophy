@@ -11720,3 +11720,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   before the original's object, and pl alone has 0x60: probably not a plain local at that place. Next: find what it is.
 - Left in Collide: c of the mask loop (priority 44) must rank above the vertex webs (56, 80) to get ebx; the order of `mov [ebp-4],4` and an fmul at the start. CollideWith (81) has the same cause: vertex reloads against the c webs.
   About 20 VertMask bodies against 15 mask loops, scored on both functions: none. Two raw-score leads (`scan = cur->next` after the masks: 137; one pointer t: 148) drop the original's early save of cur: refused.
+
+## Iteration 316, first part (AIDriver::UpdatePredictedTarget, RunArcade's condition) (2026-12-23)
+
+- AIDriver::UpdatePredictedTarget 0x49e3d0: raw insdiff 480 -> 95 lines, x87check 0 of 106; 3592 -> 3590 of 3592 bytes, so the positional count is higher (1330 -> 1476). The segment index is read through an inline getter,
+  SegmentIndex(player), at every plain read in src/unk_49b8e0.cpp; the exact functions there stay exact. Left: x87 load order (the n squares, the LengthXZ sites, some +=), two bytes.
+- As a member (Player::GetSegmentIndex in include/unk_481390.h) it gives the same code here, but any new declaration in that header flips StageConfigLoader::LoadConfig 0x411600 (3 bytes, the tie of NOTES 199). For the port: a Player member.
+- RaceMode::RunArcade 0x433bc0 (1091, unchanged). Webs: this 356, state 227, limit -87, constant 0 -92, constant 1 -118, rally -156; the original has limit in memory, 0 in ebx, rally in ebp. The old condition was not complete:
+  with limit out (volatile, diagnosis only) the constant 1 takes ebp before rally. So rally must rise above -118 as well, or both limit and the constant 1 fall below -156. About 130 spellings: none.

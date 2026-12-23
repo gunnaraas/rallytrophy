@@ -509,7 +509,7 @@ src/unk_43a390.cpp:76 [suspect] declared C4_LineCall::Append, real basic_string:
 src/unk_43a390.cpp:82 [suspect] declared C4_LineLayout::Grow, real basic_string::_Grow @0x402980 (address in free text)
 src/unk_43a390.cpp:83 [suspect] declared C4_LineLayout::Eos, real basic_string::_Eos @0x402960 (address in free text)
 src/unk_43a390.cpp:499 [suspect] declared LL_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from LobbyScreen::Layout)
-src/unk_49b8e0.cpp:12 [suspect] declared PV::operator-, real Vec3::operator- @0x414330 (undefined ??GPV@@QBE?AU0@ABU0@@Z (linker /alternatename alias), called from AIDriver::UpdatePathTarget)
+src/unk_49b8e0.cpp:16 [suspect] declared PV::operator-, real Vec3::operator- @0x414330 (undefined ??GPV@@QBE?AU0@ABU0@@Z (linker /alternatename alias), called from AIDriver::UpdatePathTarget)
 src/unk_4aaca0.cpp:44 [suspect] declared CvtTwin::Conv, real ConvertImageFormat @0x4ab010 (undefined ?Conv@CvtTwin@@QAEXI@Z (linker /alternatename alias), called from BitmapOps::Downsample)
 src/unk_4aaca0.cpp:200 [suspect] declared AStr::Assign, real basic_string::assign @0x404ba0 (undefined ?Assign@AStr@@QAEXPBDI@Z (linker /alternatename alias), called from ConvertImageFormat)
 src/unk_4af230.cpp:58 [suspect] declared BStr::Tidy, real basic_string::_Tidy @0x402700 (undefined ?Tidy@BStr@@QAEX_N@Z (linker /alternatename alias), called from ModelFile::ReadMesh)

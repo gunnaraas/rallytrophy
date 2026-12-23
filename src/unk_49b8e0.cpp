@@ -9,6 +9,10 @@
 #include <math.h>
 #include "unk_414330.h"
 #include "scene_object.h"
+
+// 2026-12-23 (iteration 316): the player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
+// GetAiPath(); it stands here because any new declaration in include/unk_481390.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
+static inline int SegmentIndex(const Player* player) { return player->segmentIndex; }
 struct PV { float x, y, z; PV operator-(const PV& o) const; };
 #pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
 static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
@@ -384,7 +388,7 @@ float AIDriver::UpdatePathTarget()
     unk140.y = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
-    int index = player->segmentIndex;
+    int index = SegmentIndex(player);
     AiSegment* seg = path->At(index);
     AiSegment* next = path->At(index + 1);
     AiSegment* prev = path->At(index - 1);
@@ -717,7 +721,7 @@ static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 void AIDriver::FUN_0049d060()
 {
     AiPath* path = player->GetAiPath();
-    int idx = player->segmentIndex;
+    int idx = SegmentIndex(player);
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
@@ -860,7 +864,7 @@ void AIDriver::FindNearestSegment(int full)
     Vec3 pos = car->body->position;
     if (!full) {
         for (int i = 0; i < 5; i++) {
-            unsigned index = player->segmentIndex + i;
+            unsigned index = SegmentIndex(player) + i;
             if (index >= path->m_segments.size()) {
                 index -= path->m_segments.size();
             }
@@ -870,7 +874,7 @@ void AIDriver::FindNearestSegment(int full)
                 bestIndex = index;
             }
         }
-        int previous = player->segmentIndex - 1;
+        int previous = SegmentIndex(player) - 1;
         if (previous < 0) {
             previous += path->m_segments.size();
         }
@@ -984,8 +988,8 @@ float AIDriver::UpdateLookAheadTarget()
     Player* owner = player;
     Car* car = owner->car;
     AiPath* path = owner->GetAiPath();
-    AiSegment* seg = path->At(owner->segmentIndex);
-    AiSegment* next = path->At(owner->segmentIndex + 1);
+    AiSegment* seg = path->At(SegmentIndex(owner));
+    AiSegment* next = path->At(SegmentIndex(owner) + 1);
     CarBody* body = car->body;
     Vec3 vel;
     vel.x = body->vel.x;
@@ -1010,7 +1014,7 @@ float AIDriver::UpdateLookAheadTarget()
             look = 36.0f;
         }
     }
-    int index = owner->segmentIndex;
+    int index = SegmentIndex(owner);
     int phase = unkc0;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
     // dir2;`.
@@ -1289,6 +1293,9 @@ inline float HorizontalLength(const Vec3& v)
     return (float)sqrt(sq);
 }
 
+// 2026-12-23 (iteration 316): SegmentIndex() (top of the file) at every plain read of the segment index in this file (the exact functions here stay exact with it). It changes only this
+// function: the integer registers from the segment loop on are now the original's (raw insdiff 480 -> 95 lines, x87check 0 of 106; 3592 -> 3590 of 3592 bytes, so the
+// positional count goes 1330 -> 1476). Left: x87 load order (the n squares, the LengthXZ sites, some +=). Previous lines: commit 75ebb745.
 // NONMATCHING: RALLYTROPHY 0x49e3d0
 // 2026-12-23 (iteration 313, lead only, code unchanged): the first register difference is in the segment-advance loop (`mov eax,
 // [ecx+0x1a7c]; lea edx`, ours edx / eax), the scratch rotor one take off from there on. HorizontalLength(v2) in the two arm
@@ -1409,9 +1416,9 @@ float AIDriver::UpdatePredictedTarget()
     segmentPos = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
-    AiSegment* cur = path->At(player->segmentIndex);
-    AiSegment* next = path->At(player->segmentIndex + 1);
-    AiSegment* prev = path->At(player->segmentIndex - 1);
+    AiSegment* cur = path->At(SegmentIndex(player));
+    AiSegment* next = path->At(SegmentIndex(player) + 1);
+    AiSegment* prev = path->At(SegmentIndex(player) - 1);
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
@@ -1461,7 +1468,7 @@ float AIDriver::UpdatePredictedTarget()
         if (dCur > dNext) {
             prev = cur;
             cur = next;
-            next = path->At(player->segmentIndex + i + 2);
+            next = path->At(SegmentIndex(player) + i + 2);
         }
         i++;
     } while (dCur > dNext);
