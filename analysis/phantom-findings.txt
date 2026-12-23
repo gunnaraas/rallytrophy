@@ -228,7 +228,7 @@ src/unk_40c790.cpp:233 [definite] declared StPathFull::Tidy, real basic_string::
 src/unk_40c790.cpp:234 [definite] declared StPathFull::Grow, real basic_string::_Grow @0x402980 (other class)
 src/unk_40c790.cpp:235 [definite] declared StPathFull::Eos, real basic_string::_Eos @0x402960 (other class)
 src/unk_40c790.cpp:236 [definite] declared StPathFull::Copy, real basic_string::_Copy @0x402ab0 (other class)
-src/unk_414870.cpp:120 [definite] declared CpStage::Find, real Stage::Cell @0x411080 (other class)
+src/unk_414870.cpp:114 [definite] declared CpStage::Find, real Stage::Cell @0x411080 (other class)
 src/unk_414fe0.cpp:147 [definite] declared LoadSoundsPath::Tidy, real basic_string::_Tidy @0x402700 (other class)
 src/unk_414fe0.cpp:148 [definite] declared LoadSoundsPath::Assign, real basic_string::assign @0x4024f0 (other class)
 src/unk_414fe0.cpp:149 [definite] declared LoadSoundsPath::AppendOut, real basic_string::append @0x403ba0 (other class)

@@ -53,3 +53,6 @@ with two numbers it lists the calls left for each caller node count in that rang
 
 Two files in OUT, read by the proxy when present: `globals.on` writes every c2 global at each function start (`gN.bin`), to compare what
 the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a global there, as a causal test only.
+
+- `10725b42`: colouring priority check (`@P`): the real priority, weight and reference count of each new web beside the values computed from
+  the rule (4724 of 4726 webs equal in five files). `ok` / `BAD` starts the line. Formula: comment above `prio` in `proxy.c`.

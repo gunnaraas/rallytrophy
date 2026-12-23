@@ -75,6 +75,24 @@ static int inl(unsigned a,CONTEXT* c){
   else return 0;
   fflush(out); return 1;
 }
+/* iteration 303: check of the colouring priority. Hook 10725b42 (runs right after the priority pass 0x10724b25; edx = register class, [esp+4] = set of new webs)
+   recomputes web +0xc as the sum over blocks of  freq * n * (reference weights in the block, or -1 if the web is only live through it),
+   n = number of distinct webs referenced in the block, and prints it beside the real value (@P). */
+typedef unsigned (__fastcall *F2)(unsigned,unsigned); typedef unsigned (__fastcall *F1)(unsigned);
+static int inset(unsigned set,unsigned x){ unsigned q=bad(set)?0:W(set,0); for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==(x&~31u)&&(W(q,8)>>(x&31)&1))return 1; return 0; }
+static int isnew(unsigned w,unsigned set){ return !W(w,0x10)&&inset(set,W(w,0x1c)); }
+static void prio(unsigned f,unsigned cls,unsigned set){
+  static unsigned webs[4000]; static int sum[4000],pr[4000],wt[4000],refs[4000]; int nw=0,i,j,n,fr,blk=0; unsigned b,t,o,q,w,seen[600]; int isdst,v,speed=(int)W(0x107ac0b4,0);
+  for(q=bad(set)?0:W(set,0);q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) for(i=0;i<32;i++) if((W(q,8)>>i&1)&&nw<4000){ webs[nw]=((F1)0x107258da)(W(q,0)+i); pr[nw]=wt[nw]=refs[nw]=0; nw++; }
+  for(b=W(W(f,8),0);b&&!bad(b);b=W(b,0),blk++){ n=0; fr=speed?1<<(B(b,0x6e)&31):1; for(i=0;i<nw;i++)sum[i]=0; { static char hit[4000]; for(i=0;i<nw;i++)hit[i]=0;
+    for(t=W(b,0x1c);t&&t!=W(b,0x20);t=W(t,0)) if(B(t,9)&1) for(isdst=0;isdst<2;isdst++) for(o=W(t,isdst?0x1c:0x18);o&&!bad(o);o=W(o,0)) if(B(o,8)==1&&W(0x107a09bc,(H(o,0xa)>>12)*4)==cls){
+      w=W(W(o,0x18),8); if(bad(w)||B(w,4)!=2)continue; for(j=0;j<n&&seen[j]!=w;j++); if(j==n&&n<600)seen[n++]=w; if(!isnew(w,set))continue; for(i=0;i<nw&&webs[i]!=w;i++); if(i==nw)continue; hit[i]=1;
+      if(!isdst){ if(W(t,4)==0x164){ wt[i]-=((F1)0x10725b22)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=v?((F2)0x10725751)(t,W(o,0x14)):((F1)0x107254dc)(W(o,0x14)); }
+      else { if(W(t,4)==0x163){ wt[i]-=((F1)0x107254dc)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=!v?((F1)0x10725b22)(W(o,0x14)):(B(o,0x10)&15)?0:((F2)0x10725751)(t,W(o,0x14)); }
+      sum[i]+=v; wt[i]+=v*fr; refs[i]++; }
+    for(i=0;i<nw;i++) if(hit[i]) pr[i]+=n*fr*sum[i]; else if(inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) pr[i]-=n*fr; } }
+  for(i=0;i<nw;i++){ w=webs[i]; fprintf(out,"@P %s {%d/%d} web %d prio %d calc %d weight %d calc %d refs %d calc %d\n",pr[i]==(int)W(w,0xc)&&wt[i]==(int)W(w,0x3c)?"ok":"BAD",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),W(w,0xc),pr[i],W(w,0x3c),wt[i],W(w,0x24),refs[i]); } fflush(out);
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
@@ -92,7 +110,7 @@ static LONG WINAPI veh(EXCEPTION_POINTERS* e){
         for(j=0;j<7;j++){ int in=0; for(q=W(W(w,0x20),0);q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==0&&(W(q,8)>>ord[j]&1))in=1; if(in){ int c=(int)W(0x1079d868,4*ord[j]); fprintf(out," %d:%d",ord[j],c); if(!best||c<bc){best=ord[j];bc=c;} } }
         fprintf(out," predict %d got %d\n",best,(int)e->ContextRecord->Edi); }
       else if(a==0x107237f9||a==0x10724a85){ unsigned w=e->ContextRecord->Ecx,y=W(w,0); fprintf(out,"@L %s {%d/%d} web %d from",a==0x107237f9?"new":"free",bad(y)?-1:(int)W(y,0x1c),bad(y)?-1:B(y,4),W(w,0x1c)); { unsigned* q=(unsigned*)e->ContextRecord->Esp; int j,k=0; for(j=0;j<120&&k<5;j++) if(!IsBadReadPtr(q+j,4)&&q[j]>0x10701000&&q[j]<0x10798400&&B(q[j]-5,0)==0xe8){fprintf(out," %x",q[j]);k++;} fprintf(out,"\n"); } } /* web created / returned to the LIFO pool of web numbers */
-      else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
+      else if(a==0x10725b42)prio(e->ContextRecord->Ecx,e->ContextRecord->Edx,W(e->ContextRecord->Esp,4)); else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
   if(c==EXCEPTION_SINGLE_STEP&&(e->ContextRecord->Dr6&1)){ unsigned* sp=(unsigned*)e->ContextRecord->Esp; int j,k=0;
     fprintf(out,"W%d eip=%x val=%x stk:",wcount,e->ContextRecord->Eip,*(unsigned*)watch); for(j=0;j<160&&k<14;j++){ if(IsBadReadPtr(sp+j,4))break; if(sp[j]>0x10701000&&sp[j]<0x10798400&&B(sp[j]-5,0)==0xe8){fprintf(out," %x",sp[j]);k++;} }
     if(*(unsigned*)watch&&!bad(*(unsigned*)watch)){fprintf(out," | ");opnd(*(unsigned*)watch,0);if(W(*(unsigned*)watch,0)){fprintf(out," , ");opnd(W(*(unsigned*)watch,0),0);}} fprintf(out,"\n"); fflush(out);

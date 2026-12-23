@@ -10985,3 +10985,43 @@ Applied: LoadTga 0x4abf30 exact (natural code). CarBody::Collide 0x41ca70 calls 
 now equal, 3430 against 3423 bytes. Stage::Stage and Car::Car expand the same calls as the original, so their size gaps are not inlining.
 operator+ 0x408fd0: needs the function before it to have an ebp frame. ConvertImageFormat 0x4ab010: about 230 nodes of real source missing.
 UpdateLookAheadTarget 0x49d970: 84 -> 27 with the car read through an accessor at both of its reads.
+
+## Iteration 303 (global register colouring priority; Stage::NearestCheckpoint exact) (2026-12-22)
+
+Trace = recomputed in the proxy (hook 10725b42, `@P` lines) and compared with the real value. Read = decompiled code only.
+
+### Priority, web +0xc (0x10724b25) - trace
+Sum over the blocks of the function, in block order:
+
+    n    = number of distinct webs referenced in the block (coloured ones and older ones included)
+    freq = 1 << block[+0x6e]                       (loop weight; the factor is 1 when 0x107ac0b4 is 0)
+    web referenced in the block:   priority += freq * n * (sum of the weights of its references there)
+    web only live through it:      priority -= freq * n
+
+Check: unk_414870 222/222, unk_401c10 216/216, unk_40c790 1840/1841, unk_403c90 2142/2143, unk_4aa430 304/304. The two misses are webs
+with one reference (symbols 4216/3 and 175/3; real -19 / -8, computed 16 / 12); not explained.
+
+### Weight of one reference (speed mode, 0x107ac0b4 != 0) - values used by the same check
+- 0x107254f6 decides whether the operand could be a memory operand instead. If not: use 0x107254dc = 2 (1 for a constant web, storage type 13),
+  definition 0x10725b22 = 2.
+- If it could: 0x10725751 = 2, for a constant web 0 (1 when the other operand is memory). A partial definition (operand +0x10 & 15) counts 0.
+- Reloads (op 0x164) and spill stores (0x163) add nothing to the priority and subtract 2 * freq from the total weight (+0x3c).
+
+### Tie, web +0x40 - read (0x1072f3xx, c2.c near line 40581)
+Ordinal, in block order, of the instruction that defines the web (the last one if there are several). Larger comes first.
+
+### What happens to small webs (0x10725b42) - read
+- Fewer than 2 references and weight < 1: deleted (0x10725eed), the symbol is used from memory; if the instruction cannot take a memory operand,
+  the load becomes a block-local scratch pick, which turns the eax/ecx/edx rotor. A reload of a surviving web does not turn it.
+- Exactly 2 references, a load followed directly by its use: folded into the use (0x10725c27), then the same as above.
+- A web that finds no register is split by region (0x107204d6) and the pieces get a priority of their own.
+
+### How to use it
+- Two variables compete for the last register: compare priorities. A variable gains by references in blocks with many webs and loses
+  freq * n for every block it is only live through. Moving a declaration into the guarded block removes such a block or a definition.
+- Stage::NearestCheckpoint 0x414dc0 (exact now): the count as one local for guard and clamp is a global web. With `best = 0` before the guard:
+  count -16, best -18, so count took ebp. With `best` declared inside the guard the original's registers result.
+
+Open conditions: PrintWide 0x4a97f0, pen or left placed before baseY (291 variants); MeshSet::Load 0x401cf0, one more ecx pick before the
+ModelObject argument (about 370); ReplayFiles::Load 0x403ca0, the rotor is at eax at the first Read `lea`, the original at ecx (about 400;
+guess: `i`'s web splits between latch and loop top). StageGrid::Build 0x40fcc0, `add eax,-4` has its only twin in AllocateVoices 0x498b20 (push_back).
