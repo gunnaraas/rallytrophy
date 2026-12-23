@@ -2058,6 +2058,9 @@ static __forceinline void W7_Zero(Vec3& v)
 // Trans zero stores: `body->trans` as a Vec3 cleared with W7_Zero (144), reversed zero-store order (144: the pos.x fstp follows the first zero
 // store in source order; the original has it after two). `this->body->Reset()` for the phantom W7_Body::ClearForces: 3598 / 2486 (the body
 // register is reloaded). x87check --sym: 0 differing events.
+// 2026-12-22 (iteration 307, ~45 variants): 3623 / 143 unchanged. Scheduler trace: the sphere store (through this) has priority 24576 from alias
+// edges to two later box loads, the limit store (through q) 16384 with the call as its only successor. No gain: an inline helper taking q (box by
+// const Vec3& / const float*: identical or longer), q declared elsewhere, mn / mx as floats, float[3] or constructed Vec3 (all worse).
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;

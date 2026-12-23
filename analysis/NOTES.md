@@ -11364,3 +11364,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - TraceNodeSweep 0x4bb3a0 (1630 / 1635): the original reads parts[i] three times per loop; `set->chunks[i]` gives that but loses the pooled zero in edi. The list web
   (priority 14, only edi allowed) is coloured before the zero web (0): the zero must get edi first, or the list must be allowed esi.
 - AIDriver::ScanObstacles 0x49ffa0 (1142 / 1149): one scan only, no trace.
+
+## Iteration 307 (Car::PlaceAt and Car::ProcessContacts: conditions only) (2026-12-22)
+
+- Car::PlaceAt 0x45cc30 (143): every hunk is a scheduler window. Query tail (traced): the sphere store ([this+0x145c]) has priority 24576 through alias edges to two later
+  box loads; the `limit = 0x11` store has 16384, its only successor the call. It needs an edge to one of those loads or to the sphere store; a tie is enough, since it
+  is first in input order. About 45 variants (helper taking q, box as Vec3 / float[3] / six floats, q declared elsewhere): none. A query with Vec3 box members is not
+  shown to help. CollectNearbyGeometry and UpdatePose have the same late store; not traced there.
+- Car::ProcessContacts 0x459910 (344): trunk / hood loads against `rep movs`: the position.z load has 130048, `rep movs` 120832; it must rank below that and below the x / y loads
+  (117760), about 3 height units less, or get an edge from the copy. Loop 2: `i` and the cursor swap edi / ebx (webs not mapped); a null test is `cmp ebx,ecx`
+  against `test ebx,ebx`. 9 variants, no gain.

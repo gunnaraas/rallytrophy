@@ -366,6 +366,9 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // (`v->body->meshes.At(0)` gives `mov ecx,[esi+0x24]; add ecx,0x124` where the original has HitBody::Mesh's `mov eax; lea ecx,[eax+0x124]`:
 // 347; boundsA.a.y / b.z / c are the f0a4 / f0b4 / centre fields), float copies of position.x / .y into inv2.m[12] / m[13] on the real types
 // (3734 / 2998, as recorded for PartMatrix). x87check --sym: only the two final brake / steer stores differ (int copies vs fld / fstp).
+// 2026-12-22 (iteration 307, ~9 variants): 3722 / 344 unchanged. Scheduler trace of the trunk block: the position.z load has priority 130048
+// (height 92), the rep movs 120832, so z is loaded first; the original has it after the copy and the x / y loads. No gain: r->f1c.. passed to
+// Push directly (worse), one shared i, HitRec& in loop 2, `!= NULL` null tests (identical), inv2 declared at the top or a second part local (worse).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
