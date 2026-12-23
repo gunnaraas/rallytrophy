@@ -11406,3 +11406,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   from two more, as the original loads them. Left: loop-head registers (chunk edx, begin ebx, cnt ecx; ours ecx, edx, ebx: a weight-4 neighbour, probably i's first web, must
   weigh 0 or less), three `s[k] * normal[0]` ties (rec's symbol number, now 31), a few slots, the last return's fld. ehcheck gives 3 hints of 4 bytes there.
 - General lever: `continue` against else / nested if, early in a session: it moves where a register web is split.
+
+## Iteration 308 (early exits and setters: ScanObstacles, CityLight, CollectNearbyGeometry) (2026-12-22)
+
+- CityLight::Render 0x46f360: 82 -> 68 with `(float)cos(ang)` as the sin beside it. Left: the DrawQuad argument window, `Dot(-d, Forward())` operand order, one corner add.
+- AIDriver::ScanObstacles 0x49ffa0: 193 -> 191 (1142 / 1149); cursor base now +8 as in the original. 6 of the 7 missing bytes are the dead unk0.y copy; every
+  spelling that keeps it also merges the two `valid = 0` exits (1134): both load the cursor into edx, the original has ecx and eax. `continue` / nested: identical code.
+- Car::CollectNearbyGeometry 0x4581f0: 67 -> 24 with the sphere set through a pointer (as UpdatePose, PlaceAt): not kept as a one-site helper; third function that wants
+  TriCollector::SetSphere. Left then: `fmul [ebp-0x48]` (ay scale) before the trans / point / result address setup; 480 variants, none.
+- AIDriver::CanOvertake 0x49f1f0 (14 variants) and ApplyDetailSettings 0x42a210 (30: most still drop `and ecx,0xff`): no gain.

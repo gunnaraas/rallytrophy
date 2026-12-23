@@ -574,7 +574,9 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
         float cs = (float)cos(ang) * 0.5f;
 #endif
-    float cs = cosf(ang) * 0.5f;
+    // 2026-12-22 (iteration 308): cos in the spelling of sin below (82 -> 68 differing, 1767 B). Previous line (`float cs = cosf(ang) * 0.5f;`):
+    // commit a913c86d.
+    float cs = (float)cos(ang) * 0.5f;
     float sn = (float)sin(ang) * 0.5f;
     float nsn = -sn;
     FlareUV(quad, cs, sn, nsn);

@@ -209,6 +209,11 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // 0 differing events (no hidden re-association). Left as iteration 277.
 // 2026-12-21 (iteration 284, AI vector types): 1142 / 193 unchanged (bytes and relocation targets identical) with forward a Vec3
 // (`Vec3 dir(forward)`, cast retired).
+// 2026-12-22 (iteration 308): 193 -> 191 differing, 1142 B unchanged. `Obstacle* ob` declared in the success arm and the two
+// failure exits written `obstacles[i].valid = 0`: the cursor is now based at obstacles[i] + 8 (`lea eax,[edi+0x1b0]`) as in the original,
+// and the exits stay separate. Previous lines: commit a913c86d. Measured with it: `continue` against nested if / else on both tests (all
+// four combinations) compiles to identical code. Every spelling that keeps the dead unk0.y copy (the 6 of the 7 missing bytes) still
+// merges the two exits (1134 B): both load the cursor into edx; the original has ecx and eax.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -267,13 +272,13 @@ void AIDriver::ScanObstacles()
         }
 #endif
         float otherSpeed = ForwardSpeed(otherFwd, oc);
-        Obstacle* ob = &obstacles[i];
 #if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
         float distance;
         if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
 #endif
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
+                Obstacle* ob = &obstacles[i];
                 unkbc = 1;
                 ob->valid = 1;
                 ob->unk0.x = ocb->position.x;
@@ -292,10 +297,10 @@ void AIDriver::ScanObstacles()
                 ob->unk40.z = ocb->vel.z;
                 obstacleCount++;
             } else {
-                ob->valid = 0;
+                obstacles[i].valid = 0;
             }
         } else {
-            ob->valid = 0;
+            obstacles[i].valid = 0;
         }
     }
 }
