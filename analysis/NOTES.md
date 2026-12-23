@@ -11881,3 +11881,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   (2) the record cursor is anchored at center.z (+0x18), ours at center.y (+0x14); (3) idx has a stack slot in the original, ours is mostly in ebx; (4) the indices are written with three `*out++` (22 bytes worse on its own).
 - insdiff --resolve prints 0x5096cc for g_shadowVertexBase too: a pairing artifact (iteration 188). The object file has the right symbols at every site (checked again).
 - ParallelShadow::Prepare 0x470940: 167, unchanged; the `dist` chain is DotFromZ like the other six. The 144 lead is rejected for good: the original sums both sets of translations the same way.
+
+## Iteration 320, third part (RaceSession::RaceLoop exact) (2026-12-23)
+
+- RaceSession::RaceLoop 0x493650 (5672 bytes): 3512 -> EXACT, x87check 0 of 7. The frame was right already; 1 byte of code and 3 of jump-table alignment were missing.
+- RULE (accessor webs): a member read directly takes a turn of the eax / ecx / edx scratch rotor; the same member read through an inlined accessor is a register web of its own and takes none. Where the original's scratch registers are
+  one turn off from ours behind a member read, that read goes through an accessor. Used for every read of the member in the function: m_time, frozen, m_localPlayer, unk54, Player::car / unk24 / unk30. Raw 156 -> 21 lines by this alone.
+  The one-use temporaries refused in iteration 102 had the same effect for the same reason.
+- Reloads on a back edge or exit edge go in ascending web number; a member test read through an accessor changed that order and removed the double `this` reload in the latch.
+- A block of stores whose order needs alias edges is a set of whole-object assignments (Vec3 for ambient and fog range, the colour class for fogColor); the rotor order gives the source order of the members.
+- TO TRY with this rule: every unfinished function whose rest is scratch registers: CanOvertake (`other->local` twice), ScanObstacles, RunArcade, Collide, CollideWith, UpdateWheelContact, InitEnvironment, TraceNodeSweep, LobbyScreen::Draw.
+- Header wishes: the accessors as members of RaceMode (Time, IsFrozen, LocalPlayer, IsRunEnded, EndRun) and Player (GetCar, GearMode, HasFinished): + 8 declarations flip LoadConfig 0x411600, to be paid for; DrawContext 0x178 / 0x188
+  and StageScene::fog / ambientColor as Vec3; 0x174 and fogColor as one colour class. FUN_004b7c80 / 4b8160 / 4b82f0 are CullViews / DrawViews / BeginQueue of include/unk_4b7a40.h.
