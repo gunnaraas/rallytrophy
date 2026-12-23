@@ -11394,3 +11394,5 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   - Named locals sort after inv, temps before it: components stored and then used through locals give `fld inv; fmul y`.
   - A store through a pointer parameter gets alias edges from the other stores to the same object: that places the query's `limit = 0x11` store.
   - sqrtf adds one x87 copy entry to the window (see Sky::Update, iteration 305).
+- Lead: TriCollector::SetSphere(SceneSphere*) as an inline member gives Car::PlaceAt 143 -> 101 (the traced condition of its limit store is met), but the new header
+  symbol costs LoadConfig 0x411600 6 bytes and UpdatePose 2. Worth it once LoadConfig's symbol-count tie is settled. CollectNearbyGeometry: no gain from it.

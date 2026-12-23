@@ -2061,6 +2061,9 @@ static __forceinline void W7_Zero(Vec3& v)
 // 2026-12-22 (iteration 307, ~45 variants): 3623 / 143 unchanged. Scheduler trace: the sphere store (through this) has priority 24576 from alias
 // edges to two later box loads, the limit store (through q) 16384 with the call as its only successor. No gain: an inline helper taking q (box by
 // const Vec3& / const float*: identical or longer), q declared elsewhere, mn / mx as floats, float[3] or constructed Vec3 (all worse).
+// 2026-12-22 (iteration 307, not kept, still 143): the missing alias edge of the `limit = 0x11` store appears when the sphere is set through a pointer, as in
+// ViewManager::UpdatePose (exact): 101 differing bytes with a method TriCollector::SetSphere and both corners through one CopyCorner helper. The member in
+// include/unk_418570.h costs LoadConfig 0x411600 6 bytes and UpdatePose 2; a one-site helper is steering; CopyCorner alone gives 159.
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
