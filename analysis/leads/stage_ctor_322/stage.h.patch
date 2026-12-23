@@ -1,0 +1,149 @@
+--- a/include/stage.h
++++ b/include/stage.h
+@@ -182,7 +182,7 @@
+     float length;                      // 0x3c
+     float radius, radius2;             // 0x40, 0x44
+ };
+-struct StStart { StStart() {} ~StStart() {} float position[3]; };
++// 2026-12-23 (iteration 322): StStart retired: the start positions are Vec3. Previous line: commit 0ef44b3d.
+ // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
+ // fakematch: 2026-12-19 (iteration 277): StRecord24 is unused (its only user, recs13a8, is std::vector<StageProp> since iteration 272;
+ // the 0x4147a0 records are TrackPoint): retired; with StageScene::elasticity and Stage::bodyFriction / roughness / sparks typed it settles
+@@ -273,7 +273,7 @@
+ };
+ struct StTriCollector {
+     StTriCollector() { mode = 0x11; }
+-    StHitVec hits;                                // +0x00 (Stage + 0x13b8)
++    std::vector<Tri*> hits;                                // +0x00 (Stage + 0x13b8)
+     Tri* head;                                    // +0x10
+     Vec3 mn, mx;                                  // +0x14, +0x20: the query box
+     SceneSphere* sphere;                          // +0x2c: the swept sphere
+@@ -352,6 +352,46 @@
+     StSample samples1e48[16];               // 0x1e48
+     StSample samples2108[16];               // 0x2108
+ #endif
++// The Stage's sprite lists (ObjectList of include/sound.h with the members only the Stage uses).
++struct SpriteList {
++    struct Node {
++        ~Node() {}
++        Node* next;
++        Node* prev;
++        Sprite* data;
++    };
++    SpriteList()
++    {
++        m_head = m_tail = m_free = 0;
++        m_count = 0;
++        m_freeCount = 0;
++    }
++    ~SpriteList()
++    {
++        while (m_head)
++            RemoveNode(m_head);
++        Node* node = m_free;
++        while (node) {
++            Node* next = node->next;
++            delete node;
++            node = next;
++        }
++        m_free = 0;
++    }
++    void DeleteAll()
++    {
++        while (m_head)
++            RemoveNodeDelete(m_head);
++    }
++    void RemoveNode(Node* node);
++    void RemoveNodeDelete(Node* node);
++    Node* m_head;
++    Node* m_tail;
++    Node* m_free;
++    int m_count;
++    int m_freeCount;
++};
++
+ class Stage {
+ public:
+     Checkpoint* GetCheckpoint(int index);
+@@ -438,37 +478,37 @@
+ 
+     int trackNumber;                               // 0x000: track number
+     int stageCount;                         // 0x004: stage number
+-    StString name;                          // 0x008: track directory (std::string layout)
++    std::string name;                          // 0x008: track directory (std::string layout)
+     SceneNode* obj18;                       // 0x018
+     StVec3 vec1c;                           // 0x01c
+-    StPtrVecOut<SceneNode> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
+-    StPtrVecOut<ModelObject> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
++    std::vector<SceneNode*> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
++    std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
+     // 2026-12-15 (iteration 220): both were StPtrVecOut<SVirtual>; old lines:
+ #if 0
+-    StPtrVecOut<SVirtual> sceneObjs;           // 0x028
+-    StPtrVecOut<SVirtual> blockObjs;           // 0x038
++    std::vector<SVirtual*> sceneObjs;           // 0x028
++    std::vector<SVirtual*> blockObjs;           // 0x038
+ #endif
+     // 2026-12-23 (iteration 319): typed elements for 0x048..0x068, 0x134..0x154. Previous lines: commit 73a3db46.
+-    StPtrVecOut<SceneNode> colObjs48;          // 0x048
+-    StVecD<ModelObject*> colBlocks;            // 0x058
+-    StVecD<SceneNode*> preloadObjs;                  // 0x068
++    std::vector<SceneNode*> colObjs48;          // 0x048
++    std::vector<ModelObject*> colBlocks;            // 0x058
++    std::vector<SceneNode*> preloadObjs;                  // 0x068
+ #if 0 // 2026-12-15 (iteration 234): the type-3 parts of model 1 are the camera zones (ZoneInfo, include/unk_414750.h; Stage::FindCameraZone 0x414870)
+-    StVecD<int> partObjs;                     // 0x078
++    std::vector<int> partObjs;                     // 0x078
+ #endif
+ #if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
+-    StVecD<ZoneInfo*> cameraZones;            // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
++    std::vector<ZoneInfo*> cameraZones;            // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
+ #endif
+-    StVecD<Camera*> cameraZones;              // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
++    std::vector<Camera*> cameraZones;              // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
+ #if 0 // 2026-12-15 (iteration 234): U40A7B0Owner (see SOwner40A7B0 above)
+-    StVecD<SOwner40A7B0*> signs;         // 0x088
++    std::vector<SOwner40A7B0*> signs;         // 0x088
+ #endif
+ #if 0 // 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (Set58 = SetRace, m_target = body; Step = the former U40A850Prop::Fn). Old line:
+-    StVecD<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
++    std::vector<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
+ #endif
+-    StVecD<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
+-    StList<StNodeD> list98;                 // 0x098
+-    StList<StNode> listac;                  // 0x0ac
+-    StList<StNode> listc0;                  // 0x0c0
++    std::vector<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
++    SpriteList list98;                 // 0x098
++    SpriteList listac;                  // 0x0ac
++    SpriteList listc0;                  // 0x0c0
+     StTexCache texCache;                    // 0x0d4
+     StModelCache modelCache;                // 0x0f4
+     float unk130;                           // 0x130
+@@ -526,7 +566,7 @@
+ #endif
+     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
+     TrackObj* trackObj;                     // 0x9ec: the recorded object (its body at +0x24)
+-    TrackPointVec trackPoints;              // 0x9f0
++    std::vector<TrackPoint> trackPoints;              // 0x9f0
+     int unka00;                             // 0xa00
+     int checkpointCount;                             // 0xa04
+ #if 0 // 2026-12-15 (iteration 237): the records are PlaceRec (Stage::AddSplit fills e48, Stage::LoadReset allocates arra08)
+@@ -536,7 +576,7 @@
+     PlaceRec* arra08;                       // 0xa08: checkpoint gates of data/reset<N>.bin
+     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
+     int sectionCount;                            // 0x130c: splits per section
+-    StStart starts[7];                      // 0x1310
++    Vec3 starts[7];                         // 0x1310
+     int loadingLabel;                            // 0x1364: loading label
+     AiPath* aiPath;                           // 0x1368
+ #if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540, Load, Reset, NearSphere, CollectVisible). Old lines:
+@@ -575,7 +615,7 @@
+ #endif
+     std::vector<StageProp> recs13a8;          // 0x13a8
+ #if 0
+-    StPtrVecOut<void> ptrs13b8;             // 0x13b8
++    std::vector<void*> ptrs13b8;             // 0x13b8
+ #endif
+     StTriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
+     // StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8

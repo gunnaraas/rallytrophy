@@ -53,30 +53,21 @@ public:
 #if 0 // 2026-12-15 (iteration 240): the track-block entries are StageDerived (include/unk_414750.h; StGridEntry retired)
 struct StGridEntry;
 #endif
-class StageDerived;
-struct StPtrVecIns : std::vector<void*> {
-    void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
-    void PushBack(void* const& x) { Ins(end(), 1, x); }
-};
-#if 0 // 2026-12-15 (iteration 240): StageDerived (StGridEntry retired)
-struct StEntryVec : std::vector<StGridEntry*> {
-    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
-    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
-};
-#endif
-struct StEntryVec : std::vector<StageDerived*> {
-    void Ins(iterator pos, unsigned int n, StageDerived* const& x);   // 0x4bc680
-    void PushBack(StageDerived* const& x) { Ins(end(), 1, x); }
-};
+// 2026-12-23 (iteration 319): StPtrVecIns / StEntryVec retired, StageLoader's five lists are typed vectors (GridCell of include/unk_40fcc0.h is this
+// struct now). Previous lines: commit 73a3db46.
+class StageBase; class StageDerived; class SceneNode;   // include/unk_414750.h
+struct ColHolder;                      // include/unk_419f00.h
+struct Checkpoint; struct NpfRec;
 struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
 class StageLoader : public StageHead {
 public:
     TimedLists lists;                      // 0x0c
     BYTE unk5c[4];
-    StEntryVec entries;                    // 0x60: grid entries of the track blocks that touch the cell
-    std::vector<int> w1;                   // 0x70
-    StPtrVecIns colModels;                 // 0x80: collision models of the cell
-    std::vector<int> w3, w4;               // 0x90, 0xa0
+    std::vector<StageDerived*> nodes;      // 0x60: the track-block entries
+    std::vector<StageBase*> refs;          // 0x70: loose objects
+    std::vector<ColHolder*> colModels;     // 0x80: collision models
+    std::vector<Checkpoint*> records48;    // 0x90
+    std::vector<NpfRec*> records2c;        // 0xa0
     StageLoader();                         // 0x40c520
     ~StageLoader();                        // 0x40c5e0
 };

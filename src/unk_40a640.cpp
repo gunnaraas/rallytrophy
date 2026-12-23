@@ -19,9 +19,8 @@
 #if 0 // 2026-12-19 (iteration 274): Step's sphere is the SceneSphere (centre + radius; its ScenePoint keeps the EH state). Old line:
 struct USph { float x, y, z, r; USph() {} ~USph() {} };
 #endif
-struct UPod { float x, y, z; };
-UPod* __cdecl FUN_0040b0c0(Vec3* a, UPod* out, float s); // original: Vec3::operator*(float) at 0x40b0c0 (cdecl-looking in pseudocode)
-struct UV3 { float x, y, z; UPod Mul(float k) const; }; // Vec3::operator*(float) at 0x40b0c0, POD result
+// 2026-12-23 (iteration 319): the UPod / UV3 / FUN_0040b0c0 stand-ins are retired (Step's vectors are Vec3, the call is Vec3::operator*).
+// Previous lines: commit 73a3db46.
 
 // Point times a 3x3 row-vector matrix (rows 0x10 apart) plus translation t, as hand-written x87 (inline assembler in the original).
 inline void XformT(float* o, const float* p, const float* m, const float* t)
@@ -68,6 +67,22 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
         fstp dword ptr [eax+8]
         fstp dword ptr [eax+4]
     }
+}
+
+// 2026-12-22 (iteration 309): moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (as Extend in
+// src/unk_4581f0.cpp, but per field: the references give the original's order of the edge scaling).
+static inline void ExtendAxis(const float& e, float& mn, float& mx)
+{
+    // 2026-12-23 (iteration 319): no bits / t copies (same bytes). Previous lines: commit 73a3db46.
+    if (*(const unsigned int*)&e & 0x80000000) mn += e; else mx += e;
+}
+
+// Scales v by s (as in src/unk_4581f0.cpp).
+inline void Scale(Vec3& v, float s)
+{
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
 }
 
 // 2026-12-19 (iteration 272): SetFi is unused (U40A850Prop::Fn adds gravity with `c->force += g`). Old line:
@@ -171,6 +186,9 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
     this->stage = stage;
 }
 
+// 2026-12-22 (iteration 310): the race's player by index (StageSign::Step).
+inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
+
 // NONMATCHING: RALLYTROPHY 0x40a850
 // reason: Xform+translation x87 block (mn corner) is now inline asm like the original and the ebp frame matches; remaining: original keeps this/list in stack locals (ebp-0x44/-0x54) with different register allocation and FPU scheduling (1970 vs 2098 bytes, 1692 differing).
 // Tried 2026-10-31: ~25 variants; in-place Vec3 copy-then-modify (lo/hi/ax/ay/az as the original's int copies), volatile this/list spill slots, l->items[i]->state re-read, car-first decl order took 417->405 insns; still differs: original keeps i/hit in stack slots with this=esi/list=edi, and slot order of lo/hi/ax/ay/az/v0/w0 plus FPU scheduling.
@@ -226,41 +244,91 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // 2026-12-20 (iteration 282, 2 compiles): box axes as matrix rows. `Vec3 ax = a->local.Row(0)` (with `float* m` kept for XformT):
 // 2076 / 1600, raw insdiff 481 -> 559 lines (re-read through a). Kept: `SceneTransform& m = a->local;`, `m.Row(0..2)`, XformT on `m.m`:
 // raw insdiff identical (2075 / 1617, 481 lines; --resolve now names the 0x40b0c0 call the same on both sides).
+// 2026-12-22 (iteration 292, ~35 compiles here): FRAME: the original's 0xc4 frame has one more dword than ours (0xc0); slot
+// census: the original's loop keeps six scalar homes (hits -0x28, this -0x44, race -0x54, i -0x70, a's box pointer -0x8c, the player
+// -0x90; i's slot is used by nothing else), ours five (i shares XformT's out pointer slot): the extra dword is the spilled
+// `&a->attach->box` (computed first, before the position pushes, like a local) plus i being memory-resident (never cached in a
+// callee-saved register; ours caches i in ebx, the original the player). The 23-byte gap is slot layout, not missing code:
+// --resolve --hidden shows no call or global the original has and we lack; the original's ay / az / scalar homes sit at disp32
+// offsets (-0x80 .. -0x90) where ours sit at disp8, and its ay / az corner updates hoist `fld ay` (4 bytes, 6 sites). Tried:
+// the exact sibling Car::CollideWithCar 0x458590's `ColHolder* boxA = a->attach; ColHolder* boxB = b->attach;` (identical bytes,
+// both substituted), `SceneBounds* boxA` / `float* boxA` / `SceneBounds& boxA` alone (substituted, identical), both boxes as
+// SceneBounds* / references in either order (real locals but the second takes edi and evicts car: 2062 / 1666, raw 518-520),
+// boxA before the distance test (2064 / 1659-1665), inline accessors for the box / matrix arguments (transparent, identical),
+// k = 1, 2, 4, 8, 16, 32 typedefs before the function (identical: not the mod-64 symbol tie), i declared inside the size guard (i = 0
+// is then stored after the Size call; the original stores it before), ternary corner updates (2105 / 1598, raw 491: no hoist, an
+// `and eax,ecx` sign re-test per site). Kept: the query's box stores in mn[0..2], mx[0], limit, mx[1..2] order (the original's
+// store sequence): raw insdiff 481 -> 477, 1617 differing unchanged, --resolve --hidden 2 -> 0 lines (mn[0] / mx[0] order);
+// all-mn-then-mx with limit last: 479 / 1614. Probe (not kept, steering): an inline `At(PlayerVector&, const int& i)` accessor gives
+// the state test's pointer copy the original's eax (raw 473) but does not uncache i.
+// 2026-12-22 (iteration 309): 2075 / 1617 differing -> 2073 / 1648 (instructions differing with registers and slots masked: 117 -> 33 of 620). Edges scaled by index and mn / mx declared together (as Car::CollectNearbyGeometry),
+// corner updates through ExtendAxis, speedSq = dir.SquaredLength() and dir scaled by 1.0f / dir.Length(), drag added with operator+=.
+// Left: in the loop `it` must get ebx and i stay in memory (traced: i has priority 68, it 56 in the first blocks), the first box pointer
+// is not kept in a slot (the frame's missing dword), and the g.y store is scheduled late. Previous lines: commit ce65cf7e.
+// 2026-12-22 (iteration 310): 2073 / 1648 differing -> 2080 / 1425. The loop is a `for` whose tests are all `continue`
+// (traced: the item then gets ebx and i stays in memory), the clock is advanced first, the box holders are locals, mn / mx / s are declared together, the ax edge is scaled by member as in the exact
+// Car::CollectNearbyGeometry, the player is read through PlayerAt at all three sites, the query corners are assigned as in CollectNearbyGeometry.
+// LEAD, not merged (single-use locals, no exact function has them): `float* boxA = &holderA->box.a.x; float* boxB = &holderB->box.a.x;` passed to FUN_004ad1d0
+// give 2098 (the original size) / 18 differing: the original keeps the first box pointer in a slot (frame 0xc4). `SceneBounds& boxA = holderA->box` gives 2098 / 24; an
+// accessor on ColHolder used here and in CollideWithCar (which stays exact) changes nothing. To be added, tagged fakematch, only if the function then goes exact.
+// Left with that form (8 instructions): `fstp [g.y]` and `mov edx,[force.x]` are swapped, and dir's y / z squares are loaded in the other order in
+// SquaredLength and Length (the ay / az operand order flips with the number of symbols; no spelling found with both right). Previous lines: commit 5acfd786.
+// 2026-12-22 (iteration 311, ~350 variants of the lead form, nothing kept): the two causes, traced on the lead form (2098 / 18).
+// (1) y / z squares: the product's sort key is 3 * 32 * number (mod 65536), the larger first. dir.y / dir.z are symbols 697 / 699, so z is loaded first; y is first
+// only if the wrap lies between them: y <= 682 and z >= 683, i.e. 15 or 16 local symbols fewer with the block still starting at 672 (about 14 expression temps
+// fewer before `dir`, else the block starts at 704 / 736). ExtendAxis without `bits` and `t` (`mn += e`) removes 18 locals and changes no instruction in the lead form.
+// (2) `fstp [g.y]` before `mov edx,[force.x]`: the 81-entry window ends right before the fstp and the load has the higher priority (83968 against 52225). One entry
+// fewer puts the fstp in the window before, but then `fadd` moves ahead of `mov eax,[force.z]`. The original's order needs an edge from the store to the load:
+// g's EH marker after the g.y store (the value computed in the constructor call) with g.y still read back, and one more entry before it.
+// `Vec3 g(0.0f, c->mass * -14.715f, 0.0f)` puts the marker there, but g.y is then kept on the x87 stack (`fst`, no reload).
+// 2026-12-23 (iteration 319, ~900 variants of the lead form, one trace; file content 2080 / 1425, unchanged): lead form plus
+// `float rad = (float)sqrt(rq);` (not sqrtf), b / dv / dw as Vec3 with `mn += e` in ExtendAxis: 2098 / 16, x87check 48/48, 0 differ.
+// Lead, not merged (single-use boxA / boxB and the function is not exact). Left there:
+// (1) dir's y / z squares. Traced: dir.y / dir.z are symbols 714 / 716; y is loaded first at 682 / 684, one 32-symbol block lower (measured
+// with `ay.x` / `az.x` instead of `ay[0]` / `az[0]`: 682 / 684 and the original order, but the ay / az sign tests lose the original's shape,
+// 2110 / 786). Needed: the same block shift with operator[] kept. 1 to 96 dummies and removing up to three locals do not give it.
+// (2) `g.y = (c->mass * -14.715f);` (parentheses) moves the g.y store before `mov edx,[force.x]` into the other order: now the load
+// precedes the fstp (one window entry too many); without them fadd / fstp of force.y are early.
+// 2026-12-23 (iteration 319, merge): 2080 / 1425 -> 2098 / 18 (the exact size), raw insdiff 244 -> 10 lines, x87check 0 of 48: boxA / boxB are merged (evidence: boxA has its own stack slot in the
+// original). Not kept: `(float)sqrt(rq)` for sqrtf (16 bytes, 12 raw lines) and the parentheses around g.y's product (18), they only exchange the two ties described above.
+// 2026-12-23 (iteration 323): no log call in the 1.00 counterpart (0x4098b0, unmapped by v100.py). No gain on the two ties: the Extend()
+// helper of the exact Car::CollectNearbyGeometry 0x4581f0, Scale() for the edges and the half extent, s = mx; s -= mn, other g forms,
+// removing st / bx / m / rq / rad / distSq steps / holder locals in combinations (157 compiled, y / z never flips). With dead dummy
+// locals before `dir` (diagnosis only) the y square is first at +628 in 560..760; 0..96 none, 96..560 not tried.
 void StageSign::Step(int dt)
 {
-    int hits = 0;
     time += dt;
-    RaceMode* mode = race;
-    int i = 0;
-    if (0 < (int)mode->m_players.Size()) {
-        do {
-            Player* it = mode->m_players[i];
-            if (mode->Slot14(it) && mode->m_players[i]->roundState != 3 && mode->m_players[i]->roundState != 2) {
-                Car* car = it->car;
-                CarBody* a = body;
-                CarBody* b = car->body;
-                Vec3 d = a->position; d -= b->position;
-                float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
-                if (distSq <= 1000.0f) {
-                    // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
-                    // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
-                    if (FUN_004ad1d0(&a->attach->box.a.x, &b->attach->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
-                        car->stageRef.applied = 1;
-                        // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
-                        if (it->flagged == 0 && a->CollideWith(b, 1)) {
-                            hits++;
-                            // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
-                            car->stageRef.hits++;
-                        }
-                    }
-                }
-            }
-            i++;
-        } while (i < (int)race->m_players.Size());
-        if (hits) {
-            active = 1;
-            time = 0;
-        }
+    int hits = 0;
+    for (int i = 0; i < (int)race->m_players.Size(); i++) {
+        Player* it = PlayerAt(race, i);
+        if (!race->Slot14(it)) continue;
+        if (PlayerAt(race, i)->roundState == 3) continue;
+        if (PlayerAt(race, i)->roundState == 2) continue;
+        Car* car = it->car;
+        CarBody* a = body;
+        CarBody* b = car->body;
+        Vec3 d = a->position; d -= b->position;
+        float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
+        if (distSq > 1000.0f) continue;
+        // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
+        // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
+        // 2026-12-22 (iteration 310): the holders are locals as in Car::CollideWithCar 0x458590 (box pointer locals: see the note above Step).
+        ColHolder* holderA = a->attach;
+        ColHolder* holderB = b->attach;
+        // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
+        float* boxA = &holderA->box.a.x;
+        float* boxB = &holderB->box.a.x;
+        if (!FUN_004ad1d0(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
+        car->stageRef.applied = 1;
+        // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
+        if (it->flagged != 0 || !a->CollideWith(b, 1)) continue;
+        hits++;
+        // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
+        car->stageRef.hits++;
+    }
+    if (hits) {
+        active = 1;
+        time = 0;
     }
     if (active) {
         CarBody* a = body;
@@ -289,28 +357,30 @@ void StageSign::Step(int dt)
         Vec3 ax = m.Row(0);
         Vec3 ay = m.Row(1);
         Vec3 az = m.Row(2);
-        ax.x = (hi.x - lo.x) * ax.x; ax.y = (hi.x - lo.x) * ax.y; ax.z = (hi.x - lo.x) * ax.z;
-        ay.x = (hi.y - lo.y) * ay.x; ay.y = (hi.y - lo.y) * ay.y; ay.z = (hi.y - lo.y) * ay.z;
-        az.x = (hi.z - lo.z) * az.x; az.y = (hi.z - lo.z) * az.y; az.z = (hi.z - lo.z) * az.z;
-        Vec3 mn;
+        Vec3 mn, mx, s;
+        ax.x *= hi.x - lo.x;
+        ax.y *= hi.x - lo.x;
+        ax.z *= hi.x - lo.x;
+        ay[0] *= hi.y - lo.y;
+        ay[1] *= hi.y - lo.y;
+        ay[2] *= hi.y - lo.y;
+        az[0] *= hi.z - lo.z;
+        az[1] *= hi.z - lo.z;
+        az[2] *= hi.z - lo.z;
 #if 0 // 2026-12-20 (iteration 282): m is the SceneTransform. Old line (f3876b9):
         XformT(&mn.x, &lo.x, m, &a->position.x);
 #endif
         XformT(&mn.x, &lo.x, m.m, &a->position.x);
-        float tx = mn.x + ax.x;
-        Vec3 mx = mn;
-        if (*(unsigned*)&ax.x & 0x80000000) mn.x = tx; else mx.x = tx;
-        float ty = mn.y + ax.y;
-        if (*(unsigned*)&ax.y & 0x80000000) mn.y = ty; else mx.y = ty;
-        float tz = mn.z + ax.z;
-        if (*(unsigned*)&ax.z & 0x80000000) mn.z = tz; else mx.z = tz;
-        if (*(unsigned*)&ay.x & 0x80000000) mn.x = ay.x + mn.x; else mx.x = ay.x + mx.x;
-        if (*(unsigned*)&ay.y & 0x80000000) mn.y = ay.y + mn.y; else mx.y = ay.y + mx.y;
-        if (*(unsigned*)&ay.z & 0x80000000) mn.z = ay.z + mn.z; else mx.z = ay.z + mx.z;
-        if (*(unsigned*)&az.x & 0x80000000) mn.x = az.x + mn.x; else mx.x = az.x + mx.x;
-        if (*(unsigned*)&az.y & 0x80000000) mn.y = az.y + mn.y; else mx.y = az.y + mx.y;
-        if (*(unsigned*)&az.z & 0x80000000) mn.z = az.z + mn.z; else mx.z = az.z + mx.z;
-        Vec3 s;
+        mx = mn;
+        ExtendAxis(ax.x, mn.x, mx.x);
+        ExtendAxis(ax.y, mn.y, mx.y);
+        ExtendAxis(ax.z, mn.z, mx.z);
+        ExtendAxis(ay.x, mn.x, mx.x);
+        ExtendAxis(ay.y, mn.y, mx.y);
+        ExtendAxis(ay.z, mn.z, mx.z);
+        ExtendAxis(az.x, mn.x, mx.x);
+        ExtendAxis(az.y, mn.y, mx.y);
+        ExtendAxis(az.z, mn.z, mx.z);
         s.x = mx.x - mn.x;
         s.y = mx.y - mn.y;
         s.z = mx.z - mn.z;
@@ -322,9 +392,7 @@ void StageSign::Step(int dt)
         float rad = (float)sqrt(rq);
 #endif
         float rad = sqrtf(rq);
-        s.x += mn.x;
-        s.y += mn.y;
-        s.z += mn.z;
+        s += mn;
 #if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
         U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
@@ -339,9 +407,12 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.maxZ = mx.z;
         st->Collect(&U40A850Pool::Shared, &sp.x);
 #endif
-        SceneSphere sp; sp.center.x = s.x; sp.center.y = s.y; sp.center.z = s.z; sp.radius = rad;
-        U40A850Pool::Shared.hits.Erase(U40A850Pool::Shared.hits.begin(), U40A850Pool::Shared.hits.end());
+        SceneSphere sp; sp.center = s; sp.radius = rad;
+        // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) here and the limit store after SetSphere). Previous lines: commit 56a4a7e1.
+        U40A850Pool::Shared.Reset();
         Stage* st = stage;
+#if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
+      // showed mn[0] / mx[0] swapped). Old lines (ed21027):
         U40A850Pool::Shared.sphere = &sp;
         U40A850Pool::Shared.mx[0] = mx.x;
         U40A850Pool::Shared.mn[1] = mn.y;
@@ -350,6 +421,12 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.mn[0] = mn.x;
         U40A850Pool::Shared.mx[1] = mx.y;
         U40A850Pool::Shared.mx[2] = mx.z;
+#endif
+        // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
+        U40A850Pool::Shared.SetSphere(&sp);
+        // 2026-12-22 (iteration 310): assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call). Previous line: commit f0aa4e88.
+        U40A850Pool::Shared.mn = mn;
+        U40A850Pool::Shared.mx = mx;
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
         CarBody* c = body;
@@ -361,19 +438,13 @@ void StageSign::Step(int dt)
 #endif
         c->force += g;
         Vec3 dir = c->vel;
-        float speedSq = dir.z * dir.z + dir.y * dir.y + dir.x * dir.x;
+        float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
-            float invLen = 1.0f / (float)sqrt(dir.x * dir.x + (dir.z * dir.z + dir.y * dir.y));
-            dir.y = dir.y * invLen;
-            dir.x = invLen * dir.x;
-            dir.z = dir.z * invLen;
+            Scale(dir, 1.0f / dir.Length());
 #if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
 #endif
-            ScenePoint r = dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
-            c->force.x += r.x;
-            c->force.y += r.y;
-            c->force.z += r.z;
+            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
         }
         c->Integrate();
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
@@ -388,12 +459,13 @@ void StageSign::Step(int dt)
         c->FUN_0041c540();
         c->Damp(0.1f, 0.15f);
         float a1 = c->vel.x, a2 = c->vel.y;
-        UPod b; b.x = c->angVel.x;
+        // 2026-12-23 (iteration 319): b / dv / dw are Vec3 (same bytes). Previous lines: commit 73a3db46.
+        Vec3 b; b.x = c->angVel.x;
         float a3 = c->vel.z;
         b.y = c->angVel.y;
         b.z = c->angVel.z;
-        UPod dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
-        UPod dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
+        Vec3 dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
+        Vec3 dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
         if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.z * b.z + b.y * b.y + b.x * b.x < 0.001f &&
             dv.z * dv.z + dv.y * dv.y + dv.x * dv.x < 0.001f &&
             dw.z * dw.z + dw.y * dw.y + dw.x * dw.x < 0.001f)

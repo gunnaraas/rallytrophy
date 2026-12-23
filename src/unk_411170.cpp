@@ -43,10 +43,11 @@ void Stage::CollectVisible(Camera* view, DrawContext* context)
 // elems is a real std::vector<U40A7B0Owner*>; plain `i < elems.size()` / elems[i] is exact.
 // 2026-12-15 (iteration 234): elems is Stage::signs (StVecD<U40A7B0Owner*>: Size() / first[i], same code); Finish is Stage::Reset.
 // History: analysis/history/unk_411170.md
+// 2026-12-23 (iteration 319): signs is a std::vector (size() / signs[i] here, in SetRace and StepElements; was Size() / first[i]). Previous lines: commit 73a3db46.
 void Stage::SyncElements()
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
-        signs.first[i]->Sync();
+    for (unsigned int i = 0; i < signs.size(); i++)
+        signs[i]->Sync();
     Reset();
 }
 
@@ -56,8 +57,8 @@ void Stage::SyncElements()
 // commit bf7c959).
 void Stage::SetRace(RaceMode* race)
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
-        signs.first[i]->SetRace(race, this);
+    for (unsigned int i = 0; i < signs.size(); i++)
+        signs[i]->SetRace(race, this);
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
@@ -65,11 +66,11 @@ void Stage::SetRace(RaceMode* race)
 // History: analysis/history/unk_411170.md
 void Stage::StepElements(int a)
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
+    for (unsigned int i = 0; i < signs.size(); i++)
 #if 0 // 2026-12-19 (iteration 273): the view's Fn is StageSign::Step. Old line:
         ((U40A850Prop*)signs.first[i])->Fn(a);   // 2026-12-15 (iteration 234): the prop view of the owner (was the S6Elem view)
 #endif
-        signs.first[i]->Step(a);
+        signs[i]->Step(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
@@ -361,6 +362,14 @@ struct XS : std::string {
 // `float* w` (LoadCarIni 0x462350 does the same with its wiper angles): VC6 then issues the static x load after
 // the first dynamic store, as the original. The FTC default splits `q = v; q = q * G; q = q * 1000` (fld v first);
 // the split times are indexed off this, buf is char[8], v is declared once per branch (see the 2026-12-09 lines).
+// 2026-12-22 (iteration 308): the symbol-count tie, traced and predicted for all 64 residues of two header states (128 of 128):
+//  - c2 keeps the constant webs (here nearly all of them string literals) in 64 buckets keyed by symbol number mod 64 (0x10727f41). 277 of them are
+//    freed bucket by bucket, newest first; web numbers are reused last in, first out, so the bucket order decides the numbers of all later webs.
+//  - t.n and t.p of each AppS tail are webs with one reference. They are deleted in ascending web number and become scratch loads; the
+//    higher number of the pair gets its register first.
+//  - The original picks p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
+//    original sat on the same tie, so no spelling of AppS can fix it: a form with a fixed order would treat all three alike.
+//  - Conditions: with w0..w4 the numbers of the five t.n webs and w5..w8 of the t.p webs (creation order): w0 < w5, w1 < w6, w2 > w8.
 // History: analysis/history/unk_411170.md
 void StageConfigLoader::LoadConfig(const char* path)
 {

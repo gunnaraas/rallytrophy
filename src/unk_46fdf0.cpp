@@ -472,6 +472,21 @@ struct Quad4 { float a, b, c, d; };
 static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
 #endif
 
+// 2026-12-23 (iteration 317): dot product summed (x + z) + y, the original's association in the plane-0 distance and the light
+// matrix's two sets of translation sums (its other sums are z, y, x: DotFromZ).
+static inline float DotXZY(const Vec3& a, const Vec3& b)
+{
+    return (a.x * b.x + a.z * b.z) + a.y * b.y;
+}
+
+// 2026-12-22 (iteration 307): dot product summed from the z term down; ParallelShadow::Prepare's three light tests and three plane distances.
+static inline float DotFromZ(const Vec3& a, const Vec3& b)
+{
+    float d = a.z * b.z;
+    d += a.y * b.y;
+    d += a.x * b.x;
+    return d;
+}
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
 // The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
@@ -529,6 +544,30 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // argument interleave, tail fstp placement). The RasteriseObject levers of this iteration (accumulator chains in the original's load
 // order, name-keyed slot ties) do not apply: the frame already matches and the tied sums are already the original's trees. The
 // operand-order ties are not name-keyed: c renamed p / pos / centre / origin / anchor / q gives identical bytes (199, raw 98).
+// 2026-12-22 (iteration 307): the six dot products through one helper (they had five different spellings); 288 helper forms compiled, 124 -> 120 insdiff lines.
+// Traced: with both operands in memory the load order is the operand sort alone, by base symbol number; the first test needs dir's key above
+// fwd's, the other two up's and right's above dir's. No declaration order of c / dir / fwd / up / right does that. Previous lines: commit 4c674075.
+// 2026-12-22 (iteration 312): the light rows and lead->position are copied as whole vectors (were x / y / z stores): 3336 B, 199
+// differing unchanged, raw insdiff 98 -> 96. Previous lines: commit 8b843699.
+// 2026-12-23 (iteration 317): 199 -> 167 differing (3336 B), x87check 1 -> 0 differing events. Behaviour fix: since iteration 307 plane 0
+// (0x50950c) went through DotFromZ, i.e. (z + y) + x, against the original's (x + z) + y. Plane 0 and both sets of translation sums
+// now go through DotXZY. Not kept (lead): DotXZY for plane 0 and the first translation only, the second written out as before: 144
+// differing. 1..32 dummy locals and helper body / argument orders do not lower it further. Left: the load order of the first dot, the
+// plane-1 z term and the tail sums, and the schedule of the tail.
+// 2026-12-23 (iteration 320): 167 / 3336 B, raw insdiff -/+ 42 / 42, unchanged. The 144 lead was rejected: the resolved original sums
+// both sets of translations as (x + z) + y with the same loads, so nothing in it tells the second set apart from the first. Tried,
+// all worse: casters[i] without `p`, no `r` / `dir` / `r1` / `fwd` local, DotFromZ(d, d) for the length, d through operator-=. No `n`
+// local: identical bytes (not changed).
+// 2026-12-23 (iteration 326): unchanged, 167 / 3336 B, raw insdiff 84. Tried on the tail: SetInverseOf for the written-out copies (a call,
+// 3218 B, 401), Row(3) as the sums' second argument or as the centre's target, the DotXZY arguments swapped (167 each), the sums before the
+// matrix copies (166, raw 84: the same hunks, not kept), m[15] before the sums (172).
+// 2026-12-23 (iteration 327, about 56 variants, nothing kept): 167 differing, unchanged. Traced (operand keys, scheduler windows): the
+// differences are operand orders, the rest follows from them. (1) Light tests, x: the number of `dir` mod 8 has to be above `fwd`'s and
+// below `up`'s and `right`'s (now 9, 10, 15, 20); third test, z: one more shared expression between the second and third test. (2) Plane 1,
+// z: 2 or 3 more global symbols numbered before DAT_00509518 (now 638, c.z 1064). (3) Matrix sums: the 81-entry window that starts at
+// 0x470d24 holds one entry fewer in the original, the x87 copy of a parenthesised pair. Inferred, not proved: the sums are the plain
+// unparenthesised Dot() and VC6 orders the terms x, z, y by their product keys. With today's numbers Dot() everywhere gives z, y, x (140
+// differing, but other rounding), so it is not kept.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -542,22 +581,14 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         Vec3& dir = LightRow(2);
         Vec3* fwd = &lead->world.Row(2);
         // Keep the source products in the target's observed z/y/x accumulator order.
-        float dt = fwd->z * dir.z;
-        dt = fwd->y * dir.y + dt;
-        dt = dir.x * fwd->x + dt;
+        float dt = DotFromZ(*fwd, dir);
         if (dt <= 0.0f) {
-            DAT_00509500.x = fwd->x;
-            DAT_00509500.y = fwd->y;
-            DAT_00509500.z = fwd->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509500 = *fwd;
+            c = lead->position;
             c += *(ScenePoint*)fwd * (lead->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
@@ -566,52 +597,34 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 #if 0
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
-        DAT_0050950c = (c.x * DAT_00509500.x + c.z * DAT_00509500.z) + c.y * DAT_00509500.y;
+        // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
+        DAT_0050950c = DotXZY(DAT_00509500, c);
 
         Vec3* up = &lead->world.Row(1);
-        float ut = up->z * dir.z;
-        ut = up->y * dir.y + ut;
-        ut = up->x * dir.x + ut;
+        float ut = DotFromZ(*up, dir);
         if (ut <= 0.0f) {
-            DAT_00509510.x = up->x;
-            DAT_00509510.y = up->y;
-            DAT_00509510.z = up->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509510 = *up;
+            c = lead->position;
             c += *(ScenePoint*)up * (lead->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
         }
-        float s1 = c.z * DAT_00509510.z;
-        s1 += c.y * DAT_00509510.y;
-        s1 += c.x * DAT_00509510.x;
-        DAT_0050951c = s1;
+        DAT_0050951c = DotFromZ(DAT_00509510, c);
 
         Vec3* right = &lead->world.Row(0);
-        float dz = dir.z; float rt = dz * right->z;
-        rt = right->y * dir.y + rt;
-        rt = right->x * dir.x + rt;
+        float rt = DotFromZ(*right, dir);
         if (rt <= 0.0f) {
-            DAT_00509520.x = right->x;
-            DAT_00509520.y = right->y;
-            DAT_00509520.z = right->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509520 = *right;
+            c = lead->position;
             c += *(ScenePoint*)right * (lead->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
         }
-        DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
+        DAT_0050952c = DotFromZ(DAT_00509520, c);
         Vec3 lo = lead->boundsA.a;
         Vec3 hi = lead->boundsA.b;
 
@@ -661,9 +674,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
         DAT_00509680.m[15] = 1.0f;
         DAT_00509640.SetInverseOf(DAT_00509680);
-        DAT_00509640.m[12] = -((DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2]) + DAT_00509680.m[13] * DAT_00509680.m[1]);
-        DAT_00509640.m[13] = -((DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6]) + DAT_00509680.m[13] * DAT_00509680.m[5]);
-        DAT_00509640.m[14] = -((DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10]) + DAT_00509680.m[13] * DAT_00509680.m[9]);
+        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), DAT_00509680.Row(3));
+        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), DAT_00509680.Row(3));
+        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), DAT_00509680.Row(3));
         DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
@@ -707,9 +720,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
                 Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
                 float r = g_shadowSphere.radius + o->boundsA.d;
-                float dist = d.z * dir.z; // chained: the original sums z, y, x in that association
-                dist = d.y * dir.y + dist;
-                dist = d.x * dir.x + dist;
+                // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
+                // ec81b350).
+                float dist = DotFromZ(d, dir);
                 if (dist >= -r) {
                     d -= dist * dir;
                     if (d.z * d.z + d.y * d.y + d.x * d.x <= r * r)
@@ -800,9 +813,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[9] = DAT_00509680.m[6];
         DAT_00509640.m[10] = DAT_00509680.m[10];
         DAT_00509640.m[11] = 0.0f;
-        DAT_00509640.m[12] = -((g_shadowSphere.centre.x * DAT_00509680.m[0] + g_shadowSphere.centre.z * DAT_00509680.m[2]) + g_shadowSphere.centre.y * DAT_00509680.m[1]);
-        DAT_00509640.m[13] = -((g_shadowSphere.centre.x * DAT_00509680.m[4] + g_shadowSphere.centre.z * DAT_00509680.m[6]) + g_shadowSphere.centre.y * DAT_00509680.m[5]);
-        DAT_00509640.m[14] = -((g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10]) + g_shadowSphere.centre.y * DAT_00509680.m[9]);
+        // 2026-12-23 (iteration 317): the second translation through DotXZY too, the same sums (previous lines: commit ee7ce195).
+        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), g_shadowSphere.centre);
+        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), g_shadowSphere.centre);
+        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), g_shadowSphere.centre);
         DAT_00509640.m[15] = 1.0f;
         *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
         spriteB.unk60[0] *= 0.9f;
@@ -943,11 +957,9 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
 inline WORD EmitVertex(WORD vi, SceneVertex* src)
 {
-    WORD* slot = &g_shadowRemap[vi];
-    WORD n = *slot;
+    WORD n = g_shadowRemap[vi];
     if (n == 0xffff) {
-        n = (WORD)g_shadowVertexBase;
-        *slot = n;
+        WORD index = g_shadowRemap[vi] = (WORD)g_shadowVertexBase;
         g_shadowVertexOut->x = src->position.x;
         g_shadowVertexOut->y = src->position.y;
         g_shadowVertexOut->z = src->position.z;
@@ -958,17 +970,12 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
         g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
         g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
         g_shadowVertexOut->colour[3] = 0;
-        float q = dd.z * g_shadowAxes.uz;
-        q = dd.y * g_shadowAxes.uy + q;
-        q = dd.x * g_shadowAxes.ux + q;
-        g_shadowVertexOut->u = q + 0.5f;
-        q = dd.z * g_shadowAxes.vz;
-        q = dd.y * g_shadowAxes.vy + q;
-        q = dd.x * g_shadowAxes.vx + q;
-        g_shadowVertexOut->v = q + 0.5f;
+        g_shadowVertexOut->u = dd.x * g_shadowAxes.ux + dd.y * g_shadowAxes.uy + dd.z * g_shadowAxes.uz + 0.5f;
+        g_shadowVertexOut->v = dd.x * g_shadowAxes.vx + dd.y * g_shadowAxes.vy + dd.z * g_shadowAxes.vz + 0.5f;
         g_shadowVertexCount++;
         g_shadowVertexOut++;
         g_shadowVertexBase++;
+        return index;
     }
     return n;
 }
@@ -1008,20 +1015,62 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // with relocations resolved the original computes dn as (z + y) + x and the v0 plane test as (x + y) + z, as written; VC6 had
 // re-associated ours to (x + z) + y and (z + y) + x. Parentheses keep the written association (see Prepare's 2026-12-20 line). The
 // v1 / v2 tests and the squared length already matched. dn alone: 1788 / 1082; v0 alone: 1792 / 1064.
+// 2026-12-22 (iteration 312): the record pointer f steps with j and is read once per mesh right after the kind1c test, its circle by reference
+// (no cp cursor, no faces base), idx[0] is read at both uses (no i0 local: the original masks the zero-extended value once per use) and the
+// planes are named by index (no pl local). 1787 -> 1794 bytes (original 1788), raw insdiff -/+ 319 -> 293 lines. Previous lines: commit 8b843699. Traced by count: the x-term operand
+// orders of the three plane tests follow the number of the function's own symbols mod 8 (checked with 0 to 15 dummy locals). Left: the
+// original keeps i (and the zero of both At calls) in ebp from the entry on, ours starts i at the loop in esi; the second record pointer
+// is anchored at circle.center.z (+0x18), ours at center.y (+0x14); the idx / n0..n2 registers of the three EmitVertex blocks.
+// 2026-12-23 (iteration 320, about 110 variants): 1794 -> 1788 bytes (= original), 1123 -> 1037 differing positionally; raw insdiff -/+
+// 149/144 -> 148/143. Parts, instructions/bytes original vs before: loop head 33/114 : 33/117, mesh head 33/111 : 34/112, face filter 79/300 :
+// 79/308 (the 8 bytes were `[reg+0x23x]` light reads: now the named reference), planes equal, emit v0 84/319 : 82/315, v1 82/315 : 80/308,
+// v2 80/298 : 80/308, tail 31/124 : 29/119. Open: the zero / i register (constant-zero web priority -51, so 0 is pushed as an
+// immediate; original keeps 0 and i in ebp, obj edi, list esi), cp anchored at center.y (+0x14) against center.z (+0x18), idx / n0..n2
+// registers and `*out++` (three `add eax,2`) in the tail (that spelling alone costs 22 bytes). Tried, not kept: `for (; i < count;)`
+// (i to esi, obj ebx), obj->meshes.At(i) in the loop (calls At in the loop), DotFromZ for dn / d, SquaredLength, k < 3 + break
+// instead of the goto (33 to 48 bytes larger), `light` at function top (pointer hoisted, unlike the original).
+// 2026-12-23 (iteration 326): 1037 -> 597 differing (1788 -> 1785 B against 1788), raw insdiff 291 -> 170 lines. Previous lines: commit
+// 287a887f. Read from the listing: vertex and triangle counts are zero-extended into registers before the 0x4000 test (`nv` local); three
+// `add eax, 2` after the emissions (`*g_shadowIndexOut++`, also in the 1.00 counterpart 0x46bdf0). Traced: the triangle pointer's step
+// variable sits at +0x18 when the radius is read from f first and the centre through a reference after it (induction-variable merge
+// 0x10746a2f); `*slot = n` gave an alias edge to the load of src->position.x, a direct g_shadowRemap[vi] store does not; the u / v sums as
+// one expression make EmitVertex small enough that the third copy still inlines Vec3::operator-= (budget 53 nodes, 54 needed before).
+// Loop head: nf gets its register before idx only if idx's colouring priority (round 2) is below nf's 156; the separate `return index`
+// gives 132 and the original's head registers. Found by trying: which of the return / type spellings of EmitVertex meets that (48 forms).
+// Not kept: one exit (`n = index;` as the last statement of the block): emissions, index tail and frame slots exact, raw insdiff 161, but
+// idx ties at 156, the head registers move and the size is 1791 (1129 differing). `if (n != 0xffff) return n;`: 556 differing, but je + jmp
+// where the original has one jne. Left: both at once, i.e. one exit with idx at 155 or less; n1 in ebp (original: stack slot 0x14); the
+// operand order of the plane tests, which moves with the number of symbols (dummy locals in front of them, diagnosis only, permute it
+// with period 8; six term orders, pointer / reference / helper forms never gave the original's; a uniform unparenthesised form also
+// changes the first test's rounding order).
+// 2026-12-23 (iteration 327, about 58 variants, nothing kept): 597 differing, unchanged. Traced on the one-exit form of EmitVertex
+// (iteration 326): nf's priority is 6 * n(block 8) + 2 * n(9) + 2 * n(10), doubled, = 156 (n = register webs of the block: 8, 9, 6); idx
+// ties at 156 and wins by its later definition. One more web in a face-loop block where idx is only live gives 152. Found by trying: the
+// light test as `*(int*)&dn >= 0` adds that web (dn loaded): idx 152, the original's head registers, 51 resolved diff lines against 148,
+// but 1786 B / 995 differing, and the original has `test [dn], 0x80000000`, so another value has to be the missing web.
+// Plane tests, computed on that form: bases of nx / ny / nz are the shared expressions 1453 / 1392 / 1449, v0..v2 the symbols 29..31. nx is
+// loaded first in all three x terms only if its number mod 4 is 2 with v0 mod 8 in 0..1, or 3 with v0 mod 8 in 0..3 (now 1 and 5), while ny
+// and nz keep 0 and 1. Six dummy locals before v0 move v0 (195) but not the bases: symbols alone cannot do it, the test needs 1 or 2 more
+// shared expressions between nz's base and nx's.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
     obj->meshes.At(i);
     MeshTriangleCache* table = obj->triangleCache;
     MeshNode* node = obj->meshes.At(i);
-    unsigned count = node->chunks.begin() ? node->chunks.end() - node->chunks.begin() : 0;
+    // 2026-12-22 (iteration 310): vector::size() (the written-out test is its body): raw insdiff -/+ 324 -> 317, --norm 236 -> 213, 1788 -> 1787
+    // bytes (original 1788), 1080 -> 1134 differing positionally. Previous line: commit 5acfd786.
+    unsigned count = node->chunks.size();
     for (i = 0; i < count; i++) {
         MeshChunk* mesh = node->chunks[i];
         if (mesh->material->kind1c != 1) {
             continue;
         }
+        TriangleRecord* f = table->records[i];
         unsigned nv = mesh->count;
         unsigned nf = mesh->triangleCount;
+        // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
+        // commit ec81b350.
         if (nv > 0x4000) {
             continue;
         }
@@ -1029,56 +1078,56 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
         // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
-        float* cp = &table->records[i]->circle.center.z;
-        TriangleRecord* faces = table->records[i];
-        for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
-            TriangleRecord* f = &faces[j];
+        // 2026-12-22 (iteration 312): one record pointer stepped with j, the circle by reference (was a hand-written `cp` cursor beside
+        // `faces[j]`): VC6 makes the second pointer itself, as in the original.
+        for (unsigned j = 0; j < nf; j++, f++, idx += 3) {
             // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
             // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x). Old lines:
 #if 0
             float dn = f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y + f->normal[0] * LightRow(2).x;
                 if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
 #endif
-            float dn = (f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y) + f->normal[0] * LightRow(2).x;
+            // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
+            // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
+            const Vec3& light = LightRow(2);
+            float dn = (f->normal[2] * light.z + f->normal[1] * light.y) + f->normal[0] * light.x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
-            float faceRadius = cp[1];
+            float faceRadius = f->circle.radius;
+            const Vec3& center = f->circle.center;
             Vec3 o;
-            o.x = g_shadowSphere.centre.x - cp[-2];
-            o.y = g_shadowSphere.centre.y - cp[-1];
-            o.z = g_shadowSphere.centre.z - cp[0];
+            o.x = g_shadowSphere.centre.x - center.x;
+            o.y = g_shadowSphere.centre.y - center.y;
+            o.z = g_shadowSphere.centre.z - center.z;
             float s = g_shadowSphere.radius + faceRadius;
-            float d = o.z * LightRow(2).z;
-            d = o.y * LightRow(2).y + d;
-            d = o.x * LightRow(2).x + d;
+            float d = o.z * light.z;
+            d = o.y * light.y + d;
+            d = o.x * light.x + d;
             if (d > s) {
                 continue;
             }
-            o -= d * LightRow(2);
+            o -= d * light;
             if (o.x * o.x + o.y * o.y + o.z * o.z > s * s) {
                 continue;
             }
             WORD n0, n1, n2;
-            WORD i0 = idx[0];
-            SceneVertex* v0 = verts + i0;
+            SceneVertex* v0 = verts + idx[0];
             SceneVertex* v1 = verts + idx[1];
             SceneVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
-                ShadowPlane* pl = &g_shadowPlanes[k];
-                if ((pl->nx * v0->position.x + v0->position.y * pl->ny) + v0->position.z * pl->nz - pl->d > 0.0f
-                    && v1->position.z * pl->nz + v1->position.y * pl->ny + pl->nx * v1->position.x - pl->d > 0.0f
-                    && v2->position.z * pl->nz + v2->position.y * pl->ny + pl->nx * v2->position.x - pl->d > 0.0f) {
+                if ((g_shadowPlanes[k].nx * v0->position.x + v0->position.y * g_shadowPlanes[k].ny) + v0->position.z * g_shadowPlanes[k].nz - g_shadowPlanes[k].d > 0.0f
+                    && v1->position.z * g_shadowPlanes[k].nz + v1->position.y * g_shadowPlanes[k].ny + g_shadowPlanes[k].nx * v1->position.x - g_shadowPlanes[k].d > 0.0f
+                    && v2->position.z * g_shadowPlanes[k].nz + v2->position.y * g_shadowPlanes[k].ny + g_shadowPlanes[k].nx * v2->position.x - g_shadowPlanes[k].d > 0.0f) {
                     goto skip;
                 }
             }
-            n0 = EmitVertex(i0, v0);
+            n0 = EmitVertex(idx[0], v0);
             n1 = EmitVertex(idx[1], v1);
             n2 = EmitVertex(idx[2], v2);
-            g_shadowIndexOut[0] = n0;
-            g_shadowIndexOut[1] = n1;
-            g_shadowIndexOut[2] = n2;
-            g_shadowIndexOut += 3;
+            *g_shadowIndexOut++ = n0;
+            *g_shadowIndexOut++ = n1;
+            *g_shadowIndexOut++ = n2;
             g_shadowTriangleCount++;
     skip:;
         }
@@ -1106,89 +1155,50 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 static const float kFixedOne = 65536.0f; // 0x4e1ff4
 static const float kTwo = 2.0f;          // 0x4e1b44
 
+// 2026-12-22 (iteration 296): a dot product summed z, y, x, the spelling of the exact sibling 0x41a890's PlaneD
+// (src/unk_419f00.cpp: `return a.z * n.z + a.y * n.y + a.x * n.x;`). RasteriseObject's g_origin is minus the
+// translation row dotted with each rotation row.
+static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+
 // original: FUN_004721b0
-// NONMATCHING: RALLYTROPHY 0x4721b0
-// 2026-12-03: moving At(0) before/after the m[13] store, m13 as accumulator/double/comma form, verts declared after/before the asm block, volatile read before asm - none better than 41 bytes.
-// 2026-11-18 (not kept): reading the vertex count in C++ (`int vc = mesh->vertexCount; if (vc <= 0) goto clear_done;`) with the asm clear loop then relying on vc being left in ecx puts the mesh/verts spills after the count load like the original, and with the p2 sums as statement chains (`qe = m[4]*v2->y; qe = m[0]*v2->x + qe; qe = m[8]*v2->z + qe; x = qe + m[12];`) reaches norm 2 / raw 42 - rejected because the asm block depends on a register the compiler happens to choose. Left in that state: `fadd [h]` one instruction before the At() `lea` (orig after); 13 double/accumulator/comma/local-pointer forms of the m[13] statement did not move it.
-// 2026-11-15 reg sweep (27 compiles, none better than 30 insns): mesh takes esi and the k-loop pointer edx (original: mesh edx, pointer esi). Immune to vc/idx/fc hoists, re-evaluation, pointer/while/do loop forms, mesh outside the loop.
-// Tried 2026-10-30 night: 159->43 insns differ (1372/1372 bytes): v0/v1/v2 pointers up front, then `Vec3 e1 = *v1; Vec3 e2 = *v2;`
-// (copy-constructed, e1 first), non-volatile h with volatile reads at its later uses and ((volatile float*)m)[12] += h.
-// Re-pass 2026-11-01: x/y projection sums for v0/v1 as chained temps in asm order (v0 x,y,z; v1 z,y,x) 43->34 insns; d-dot order, e1/e2 hoisted decls, volatile mesh, m12 forms (20+ variants) did not help.
-// 2026-11-12: d-dot fixed by loading ly/lz into locals first (34 -> 30 insns, 40 -> 38 bytes); e1/e2 slot swap variants (6 forms) no help.
-// 2026-11-16: hand-written x87 clear loop fixes mesh/cursor registers (30 -> 23 insns, 41 bytes at exact size). C++ loop/node reorder variants were worse.
-// Remaining: mesh/verts spill after the vertex-count load in the target, and fadd [h] follows the At() argument lea; an asm call-boundary probe was worse.
-// 2026-12-04 (rung 10, ~150 compiles): the hand-written asm clear loop replaced by the plain counted C++ loop (41 -> 38 bytes at exact size; spills now sit after the count load like the original). Left: (1) mesh esi / loop pointer edx, original mesh edx / pointer esi; (2) `fadd [h]` one slot before the At() `lea`.
-//   Lead for (1): ANY read of `mesh` inside the triangle-loop BODY (probe: `mesh->vertices[idx[0]]` for v0) gives the original's registers in the clear loop, i.e. the original treats mesh as memory-homed like `this`; the probe itself costs a reload, so the real body use is still unknown. No effect: shared function-scope `p`/`j`, pointer/down-counter/while/end-pointer clear loops, an inline ClearProjected(count | mesh), mesh/verts at function scope, verts defined first or re-assigned, `fc` hoist, do-while / for(;;) / nested-if triangle loops.
-//   Lead for (2): h is memory-homed in the original (`fst [h]`, two `fadd [h]`). A real use of h after the At() call (probe) gives exactly that x87 sequence with the natural `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` and no volatile, but puts push/lea three and one slots early. No effect (h stays on the x87 stack): const float& / pointer / by-value or by-reference inline Translate helpers, plain struct/array/union homes, variable reuse (b, t), two-step t/a/b, a double temp; a Vec3 member home works but adds an EH state store.
+// FUNCTION: RALLYTROPHY 0x4721b0
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
-// 2026-12-05 (asm->inline-helper sweep): CROSS() as X87Cross(&cross.x, &e1.x, &e2.x) without ca/cb/cresult: same 38 bytes / 22 insdiff lines (pointer-home stores reordered only); e1/e2 declaration variants worse. Not kept.
-// 2026-12-06 (rung 10, CullSphere/inline-member lever): no 0xb8..0xcc access here. `e1 -= *v0` / `e2 -= *v0` through the inline Vec3::operator-= (either, both) and ca/cb declaration swap: byte-identical 38. Left as before: e1/e2 frame slots swapped (original e1 at ebp-0x58, e2 at -0x64), fadd [h] before the At() lea, mesh esi/edx.
-// 2026-12-08 (steering cleanup): `((volatile float*)m)[12] += *(volatile float*)&h` replaced by plain `m[12] += h`: 1372/1372, 38 diff -> 1371/1372, 758 diff (m[12] = m[12]*a + h: 1359, 680). The volatile pair bought 720 diff bytes (it keeps h memory-homed, fadd [h]); restore if the rest ever matches.
-// 2026-12-08 (cleanup pass 2, 6 compiles): by-value ShiftXY(m, m13s, h) helper (inlined, same 758), m13 add after At(0) (1382, 665), h computed inline from surf->size, m13 accumulator form (757): the x87 stays `fld st(0)` instead of `fst [h]`; no steering-free form keeps h in memory.
-// 2026-12-08 (z3, ~36 compiles, none better than 38): e1/e2 slot swap - e2 declared first (any form), cross declared after e1/e2, ca/cb/cresult declaration orders (3), a named struct holding cross/e2/e1, split `Vec3 e;` + assignment, e1 built by the 3-float ctor: all worse (EH states / size shift). fadd [h] after the At() lea - comma in the argument or this expression, m13 store before/after At, a `ShadowMeshList* list` local at three positions, a forceinline ShiftXY helper (two forms), volatile on the m13 read: same 38 or worse. mesh register - faceCount hoisted, indices read before the clear loop, while-loop latch: worse.
-// 2026-12-08 (m6, ~6 compiles, no steering kept): m13 store moved after At(0) makes h memory-homed without volatile (call between def and use) but spills m13Scaled across the call and loads m13 late (worse); a real use of h after At (`if (h < 0) return;` after At, at function end, `(int)h` store, `float hh = h` read at the end) either keeps h on the x87 stack (`fld st(0)`, push/lea hoisted above the m12 fld) or moves h's slot; same 758 as the clean source.
-// 2026-12-08 (m6 sweep 2, 15 variants via try_variants, none kept): forceinline helper with const float& h (both rows, or one AddOne per row), non-inlined helper (adds a call, 1375), local struct {x,y} off = {h,h}, h inline-fild'd twice (1373), m12/m13 order and += forms, h declared after/between t,a,b (1374/1369, 633-712 diff but wrong size), h via float[1] / const float& / const float* local: all 756-761 diff (the baseline is 758); h stays in a register in every inlined form.
-// 2026-12-08 (structure pass, ~90 compiles, insdiff --norm 35 -> 35 lines, 758 diff bytes unchanged, none kept): original EH map is cross -0x70 (state 0), first-built e -0x58 (state 1), second -0x64 (state 2), i.e. later-declared sits lower than earlier unlike ours; tried cross at mesh/function scope (605/1365 and 797/1368 bytes but 62/53 insns), e2 in an inner block (672/1361), e1+e2 split decl+assign in 4 forms (129-135 insns), ca/cb/cresult at mesh scope, h as CSE of (float)half (3 forms) and h declared after t/a/b (4 positions, 52-56 insns), reorder.py over the prologue and triangle-body statement blocks (no order better than 49 insns).
-// 2026-12-09 (iteration 116, rung 2b, ~30 compiles, nothing kept): call fence via a forceinline `float& Cell(m, i)` on the m13 store (alone, with m12, with a later `if (h < 0)` use of h) leaves push/lea above the fadd (the plain reference helper does not fence; the use probe grows the size to 1393); double t/a/b/h/m13Scaled (any subset, accumulated double m12/m13 sums) 1369-1376 bytes, 613-758 diff, h stays on the x87 stack; volatile h alone 1376/598 diff, plus volatile faceCount read in the tri loop condition 1382, mesh->vertices read in the body 1382: none reaches 1372 or beats 758 clean. Left: h memory-homed (`fst [h]`, `fadd [h]`), push/lea after the m13 fadd, mesh edx / pointer esi.
-// 2026-12-13 (iteration 132, rung 3b, ~40 compiles, nothing kept): clean source unchanged (1371/1372, 758 diff, insdiff --norm 35). With the old volatile m12 pair it is 1372/38 diff, 20 insdiff lines (left: second `fadd [h]` after the At() lea, mesh edx / clear pointer esi); `m13` as volatile store/read, `v13` temp, `ml` list local: worse. Mesh register: an extra pre-CSE read of mesh (`if (!mesh->faceCount) continue;` after idx) flips it to the original's edx/esi (10 insdiff lines) but adds a test (1380 bytes; `<= 0`, `< 1`, `(unsigned)== 0u`, `0 >=` 1374-1384); `mesh2` alias for faceCount/vertexCount, `ShadowMesh&`, no mesh local (`node->begin[i]->`, 1382), idx declared first, vc hoist, `(int)` count cast, bare `mesh->faceCount;`: no effect or worse. Lead: find a real mesh read that costs no code (it must be counted before CSE); steered variant in scratch/steered_volatile_m12.cpp of that workspace.
-// 2026-12-13 (iteration 137, rung 3b, ~45 compiles): natural change kept: `float t = (float)half - kTwo;` (h no longer feeds t) makes h memory-homed like the original (`fst/fadd [h]`, no volatile): 1371/1372, 758 diff, 35 insdiff -> 1372/1372, 38 diff, 22 insdiff (left: push/lea of the At() call sit before the m12 fld instead of between the two stores; mesh esi / clear pointer edx vs original edx/esi). No effect: X87Cross output-first or swapped (stores already match), ca/cb/cresult orders, cross declared later (worse), v2-first (worse), m12/m13 commutes, Cell() fence helper on m12 (same) / m13 (48), m13 first (26), At before m12 or m13 (worse), fc/vc hoists, pointer end clear loop, int i, mesh const/outside.
-// 2026-12-13 (iteration 138, rung 3b, ~76 compiles): kept (natural, byte-neutral 38/38): the CROSS() asm macro and its ca/cb/cresult locals replaced by the shared X87Cross(&cross.x, &e1.x, &e2.x), whose right-to-left argument homes give the original's b, a, o store order. e1/e2 slot swap SOLVED as a lever: e1 needs one more counted reference than e2 (probe `if (e1.x == kTwo) return;` after the cross gives the original e1 -0x58 / e2 -0x64 and pointer homes exactly; an extra e2 read does nothing); no code-neutral form found: e1 -= *v0 operator (either side), `e1.x = e1.x - v0->x`, Vec3 e1(*v1), reference/pointer alias, (void)e1, cast argument, both copies before the subtractions (code order follows source). push/lea: lever (k) `*(volatile float*)&m[12] = m[12] + h;` puts push after the m12 store (31 -> 30 insns) but lea stays after the m13 fadd (orig before); both stores volatile, m13 first, volatile h read worse; direct DAT_00509600.m spellings, row pointer/reference, At() after the globals: same or worse. Lever (s) (surf/o/lx/proj/tri/x locals added or removed): no flip anywhere. Mesh register: verts read in the body (1369), do-while tri loop (60), pv alias / ProjVertex& clear loop (48), split mesh decl, k at function scope: same or worse. Steered variant: scratch/steered_k12.cpp.
-// 2026-12-13 (iteration 140, rung 3b, ~80 compiles, nothing kept): e1/e2 slots are COUNT-ranked, not live-range: probes after the cross (e1+1 -> original slots; e1+1,e2+1 tie -> ours; e2 read then e1 read -> ours; e1+2,e2+1 -> original; e1+1,e2+2 -> ours), so e1 needs a real counted read. No-code references count 0 (explicit e1.~Vec3(), discarded e1.X(), (void)&e1, const Vec3& alias read, e1 = e1); spellings e1/e2 -= *v0, e = e - v0, e1.Z() getter, += -v0 (same 38); e2/e1 split ctor+assign (1360, reshuffled); `&e1.x - 3` as e2 address (DSE breaks e2); lever (s) 1-8 unused initialised locals at function top / loop body: slots unchanged (38 or 51/52). The tri body has no branch before the e1 code, so lever (o) cannot reach e1. Mesh: (mesh ? mesh : mesh) selects at verts/idx/vertexCount/faceCount, mesh re-assigned, `meshes` list local, node->begin[i] re-read, duplicated faceCount break in both FillTriangle arms (1434): none flips esi/edx. push/lea: comma forms in At()'s argument and this (alone and with lever k), `first` index variable, list reference after m12: same 38 or worse.
-// 2026-12-17 (iteration 250, ~45 compiles): KEPT (natural, removes a pun): the typed node `MeshNode* node = obj->meshes.At(0)` with `node->chunks.size()` / `node->chunks[i]` instead of the raw ShadowMeshNodeRaw view: 38 -> 29 differing bytes, insdiff --norm 22 -> 4 lines; mesh edx / clear pointer esi now match the original. Left: `push 0` and `lea ecx` of the At() call sit before the m12 `fld` (original after the m12 store; with the lever-(k) volatile m12 store the push moves right and only lea/fadd [h] order is left, insdiff 2; steering not kept in a NONMATCHING function). No effect on the typed base: At(0) before/after m12/m13/m13Scaled/at function top (worse, 1381-1383), g_scanline/g_pitch before m12/m13 or before the call (705-759), m13 after the call, m13 first (8 lines), node const / const-first / u suffix / i outside the loop (33) / double At(), chunks.size() vs begin?end-begin:0 in the loop (51) or as a count local (1395), int i (1375), h declared after t/a/b (635), m12 temp / `m[12] = m[12] + h`, volatile h reads (m13 read 1376, m12 read 25 bytes / 8 lines), MeshList* local, comma forms (same as plain).
-// 2026-12-18 (iteration 271, ~3 compiles, nothing kept): `Vec3 e1; e1 = *v1;` (one more e1 reference, e2 unchanged): slots unchanged (e1 still -0x64), the e1 block's schedule changes, 48 differing. The push 0 / lea of the At() call sit above the m12 store because nothing orders them after it; in the original they follow `fstp m12` as if the m12 store were issued first (cf. the iteration-258 finding: stores through an inlined helper's reference parameter issue first), but no natural helper here is evidenced.
-// 2026-12-21 (iteration 284, ~14 compiles): 47 -> 14 differing (1372 B), raw insdiff -/+ lines 52 -> 4, --norm 12 -> 4; x87check
-// --sym --resolve --locals 0 regrouped. Kept: (1) the v2 projection as the v0 / v1 accumulator chains (`qe = m[4] * v2->y; qe = m[0] *
-// v2->x + qe; ...`, the original loads m[4] * y first; the iteration-279 parenthesised form loaded m[0] * x first; the exact 0x454d10
-// spells its row dots as the same chain, src/unk_452b20.cpp): 47 -> 34 alone;
-// (2) e1 / e2 -> edge1 / edge2, a name-keyed frame tie between the equally counted edges (u/v, ab/ac, s1/s2, e01/e02, da/db, a1/a2
-// keep ours; edge1/edge2 and edgeA/edgeB give the original's -0x58 / -0x64): 47 -> 27 alone, both 14. Not kept: the v2 pairs swapped
-// inside the parentheses (identical bytes), the g_origin product operands swapped (`m[2] * m[14]` ...: identical; the original loads
-// m[14] / m[13] / m[12] first in .x and m[13] / m[12] in .y / .z, ours the row element: a relocation-masked commutative tie, no bytes).
-// Left: `push 0` / `lea ecx` of the At() call above the m[12] fld (original after the m[12] store).
-// 2026-12-21 (iteration 285, ~30 compiles): 14 differing unchanged (1372 B, raw insdiff 4). Kept (byte-identical, readability): the
-// one-use temp m13Scaled dropped, `m[13] = -(b * m[13]); m[12] += h; m[13] += h;` (VC6 forwards the first m[13] store into the add;
-// `m[13] *= -b` and `-m[13] * b` give the same bytes). The push / lea of the At() call stay right after the m[9] store whatever the
-// m block looks like: one-expression `-(b * m[13]) + h` is folded to `h - b * m[13]` (fsubr, 1360-1362 B), m12 first (1360), m13 fully
-// first (13 differing, fp order moved), the m13 read before m[9] / m[1] (1382-1388), an unrelated global in place of m[13] (push still
-// after m[9]: not an m9 -> m13 alias stall), DAT_00509600.m[..] spellings, Row(3).x / .y and a `Vec3&` Row(3) alias, `const float&`
-// and `float*` aliases of h, an inline FirstNode(obj) for the At() call, by-reference Shift(x, y, d) / Shift(m, const float& d)
-// helpers: all identical. Probe only: the volatile m[12] store puts push after it but lea after the next fadd [h] (9 differing):
-// in the original the fadd waits, as if the h load depended on the m[12] store. Left: the push / lea position.
-// 2026-12-21 (iteration 286, ~12 compiles): 14 differing unchanged, nothing kept. How h reaches the function: a plain local of this
-// function, not a member, global or reference: the original writes it with `fst [ebp-0x10]` straight after the fild of half (half
-// itself in obj's dead parameter home [ebp+8]) and reads it only in the two `fadd [ebp-0x10]`; the slot is reused afterwards for the
-// triangle counter (`mov [ebp-0x10],0` at 0x4723ac), so h is dead after the m block and not address-taken (callers pass only obj:
-// RasteriseObject(lead) / RasteriseObject(casters[i])). Probe: h address-taken through a real call (`ProbeUse(&h)` after the At() call)
-// makes every m store a possible alias of h, but push / lea stay right after the m[9] store, so h aliasing is not what holds them
-// in the original. No effect (identical 14): m declared before Multiply, `float* const m`, node declared at the top, surf read after
-// the call, by-value ShiftXY(float*, dx, dy) inline / __forceinline, Shift(float*, d), ShiftXY(SceneTransform&, dx, dy); h after a / b
-// 1380 B / 677. Left: the push / lea position (a scheduler placement no aliasing or helper form reproduces).
-// 2026-12-22 (iteration 289, ~16 compiles, 14 unchanged, nothing kept): the At() call: an inline accessor returning through a named
-// local (`MeshNode* n = o->meshes.At(0); return n;`, 18: also moves the node reload at the chunk-loop latch) or without it (14);
-// node declared at the function top (14); a dead `MeshNode* node = 0;` or a `MeshList* list = &obj->meshes;` between the m[12] and
-// m[13] adds (14: the call setup does not follow IL position); const h (14); scale rows as `m = b * m`, `m = m * b`, `m = a * m`,
-// `m = m * a` (14 each); `h + m[k]` and `m[13] = m[13] + h` (14). Probe (m[9] scaling dropped): push / lea move to after the m13
-// fchs, so the placement is latency-driven fill, not anchored to a statement; the original's fp stream is identical to ours, so
-// what differs is an invisible dependence or priority of the fp ops. Probe: g_origin through `const ScenePoint& p =
-// DAT_00509600.translation()` re-associates the sums (behaviour difference: not usable).
+// Exact 2026-12-22 (iteration 296, NOTES "Iteration 296 (RasteriseObject, Sky::Update)"): g_origin is minus the translation row
+// dotted with each rotation row through the inline DotZYX, and the scale / shift block names the matrix entries directly
+// (DAT_00509600.m[k]). By the operand-order rule (NOTES iterations 293 / 295) the entries reached only through the inline
+// helper rank above the directly named ones, which gives the original's g_origin loads (translation first, m[6] / m[10]
+// before m[14]); written out with `float* m` the sums load the row element first (with the helper too: other orders). The
+// same IL also moves the At() call's `push 0` / `lea ecx` to the original's place after the m[12] store: VC6 schedules
+// in fixed-size windows counted from the function start (probes: 82-84 instructions before the push in every variant,
+// the original 89), and the inline dots take fewer window units than the written-out sums.
+// History: analysis/history/unk_46fdf0.md
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
     DAT_00509580.SetInverseOf(DAT_00509600);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
-    float* m = DAT_00509600.m;
+    // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
+    // shift block, for the projections in the triangle loop that read the scaled matrix.
     // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
     // VC6 re-associated ours (found with insdiff --resolve / x87check --resolve, iteration 279 sweep). Previous lines without the inner
     // parentheses: commit d8a61fb.
+#if 0 // 2026-12-22 (iteration 296): g_origin through DotZYX (same (z + y) + x sums, x87check 0 regrouped; the original's operand
+      // loads and the At() call placement, see the notes above the function). Old lines (commit 130df80):
     g_origin.x = -((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0]);
     g_origin.y = -((m[6] * m[14] + m[5] * m[13]) + m[4] * m[12]);
     g_origin.z = -((m[10] * m[14] + m[9] * m[13]) + m[8] * m[12]);
+#endif
+    g_origin.x = -DotZYX(DAT_00509600.Row(0), DAT_00509600.Row(3));
+    g_origin.y = -DotZYX(DAT_00509600.Row(1), DAT_00509600.Row(3));
+    g_origin.z = -DotZYX(DAT_00509600.Row(2), DAT_00509600.Row(3));
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / DAT_005096e0;
     float b = t / DAT_005096dc;
+#if 0 // 2026-12-22 (iteration 296): the scale / shift block names the global matrix's entries directly (same operations). Old lines
+      // (commit 130df80), the first seven:
     m[0] *= a;
     m[4] *= a;
     m[8] *= a;
@@ -1196,15 +1206,29 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     m[1] *= b;
     m[5] *= b;
     m[9] *= b;
+#endif
+    DAT_00509600.m[0] *= a;
+    DAT_00509600.m[4] *= a;
+    DAT_00509600.m[8] *= a;
+    DAT_00509600.m[12] *= a;
+    DAT_00509600.m[1] *= b;
+    DAT_00509600.m[5] *= b;
+    DAT_00509600.m[9] *= b;
 #if 0 // 2026-12-21 (iteration 285): the one-use temp m13Scaled dropped; the y row scale and the translation are written as the
       // scale-then-shift they are (identical bytes: VC6 forwards the m[13] store into the `+= h`). Old lines (commit 58c078a):
     float m13Scaled = -(b * m[13]);
     m[12] += h;
     m[13] = m13Scaled + h;
 #endif
+#if 0 // 2026-12-22 (iteration 296): as above, the last three (commit 130df80):
     m[13] = -(b * m[13]);
     m[12] += h;
     m[13] += h;
+#endif
+    DAT_00509600.m[13] = -(b * DAT_00509600.m[13]);
+    DAT_00509600.m[12] += h;
+    DAT_00509600.m[13] += h;
+    float* m = DAT_00509600.m;
     MeshNode* node = obj->meshes.At(0);
     g_scanline = surf->bits;
     g_pitch = surf->pitch;

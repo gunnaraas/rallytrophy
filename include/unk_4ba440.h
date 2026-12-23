@@ -6,7 +6,6 @@
 
 // ShadowCaster hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70).
 // Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).
-struct ShadowVec4 { float a, b, c, d; ~ShadowVec4() {} };
 struct ShadowArr4 { float v[4]; float& operator[](int i) { return v[i]; } ~ShadowArr4() {} };
 class ShadowObject : public SceneNode {
 public:
@@ -14,7 +13,9 @@ public:
     void Reset();                      // original: FUN_004ba4a0
     virtual ~ShadowObject();           // original: FUN_004ba5f0 (deleting dtor 0x4ba600)
     int kind;                          // 0x124
-    ShadowVec4 q128;                   // 0x128
+    // 2026-12-23 (iteration 323): was `ShadowVec4 q128;` (commit 1a3dffb7); the Stage copies its light colour here as one Vec3.
+    Vec3 color;                        // 0x128
+    float color134;                    // 0x134
     ShadowArr4 f138;                   // 0x138
     ShadowArr4 f148;                   // 0x148
     float f158, f15c, f160, f164, f168, f16c, f170, f174;

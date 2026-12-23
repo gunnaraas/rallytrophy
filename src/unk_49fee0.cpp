@@ -117,6 +117,8 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-23 (iteration 326, 49 variants, nothing kept, 183): accessors for car->body / body->position / body->vel at every read, crossed with five
+// spellings of the unk0 copy and obstacles[i] everywhere: all further off. obstacles[i] everywhere bases the cursor at +4 and drops the dead y copy.
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
 // and drops rel.y in Length(), as ours does (checked in the listings). Tried: ob declared inside the branch (92 lines), diff = rel copy
 // (137), ownFwd after unkbc (92), no gain over 90 (insdiff --norm, 1142 of 1149 B).
@@ -209,6 +211,18 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // 0 differing events (no hidden re-association). Left as iteration 277.
 // 2026-12-21 (iteration 284, AI vector types): 1142 / 193 unchanged (bytes and relocation targets identical) with forward a Vec3
 // (`Vec3 dir(forward)`, cast retired).
+// 2026-12-22 (iteration 308): 193 -> 191 differing, 1142 B unchanged. `Obstacle* ob` declared in the success arm and the two
+// failure exits written `obstacles[i].valid = 0`: the cursor is now based at obstacles[i] + 8 (`lea eax,[edi+0x1b0]`) as in the original,
+// and the exits stay separate. Previous lines: commit a913c86d. Measured with it: `continue` against nested if / else on both tests (all
+// four combinations) compiles to identical code. Every spelling that keeps the dead unk0.y copy (the 6 of the 7 missing bytes) still
+// merges the two exits (1134 B): both load the cursor into edx; the original has ecx and eax.
+// 2026-12-23 (iteration 315, code unchanged): the listing has no stack temporary at the unk0 copy: x, y, z are int moves
+// straight from position into the cursor, then y = 0 through the same cursor. Not found: a source form that keeps the y copy
+// and separate exits (block copy goes through a pointer register; inline ZeroY helpers drop the copy again).
+// 2026-12-23 (iteration 320): 191 -> 183 (1142 B): `along` as one expression. The 7 missing bytes are the dead y copy of ob->unk0
+// alone (original: load and store of position.y, 6 bytes, and x stored as [ebx-8], 3 bytes against ours [eax], 2). Tried, no dead copy:
+// copy by Vec3 operator=, field-wise, by operator[] or through a Vec3&, with the zero by .y or operator[] (25 pairs). The argument
+// registers after the `diff` call did not move with ownBody / ocb / oc respellings or SquaredLength() / Length() in ForwardSpeed.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;
@@ -240,9 +254,9 @@ void AIDriver::ScanObstacles()
         CarBody* ocb = oc->body;
         v4 = (ocb->position + ocb->vel) - ownBody->position;
         v4.y = 0;
-        float along = diff.z * forward.z;
-        along = diff.y * forward.y + along;
-        along = diff.x * forward.x + along;
+        // 2026-12-23 (iteration 320): one expression (the original stores r3's / v4's zero y before the last faddp; 191 -> 183,
+        // x87check 0 differing). Previous lines: commit ec81b350.
+        float along = diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
         Vec3 otherFwd;
         // 2026-12-19 (iteration 277): stored z, y, x (was x, y, z at commit f85f30c): the original's loads x, z, y and registers (197 -> 193)
         otherFwd.z = ocb->local.m[10];
@@ -267,13 +281,13 @@ void AIDriver::ScanObstacles()
         }
 #endif
         float otherSpeed = ForwardSpeed(otherFwd, oc);
-        Obstacle* ob = &obstacles[i];
 #if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
         float distance;
         if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
 #endif
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
+                Obstacle* ob = &obstacles[i];
                 unkbc = 1;
                 ob->valid = 1;
                 ob->unk0.x = ocb->position.x;
@@ -292,10 +306,10 @@ void AIDriver::ScanObstacles()
                 ob->unk40.z = ocb->vel.z;
                 obstacleCount++;
             } else {
-                ob->valid = 0;
+                obstacles[i].valid = 0;
             }
         } else {
-            ob->valid = 0;
+            obstacles[i].valid = 0;
         }
     }
 }

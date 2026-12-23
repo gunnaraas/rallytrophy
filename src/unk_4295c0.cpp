@@ -322,9 +322,19 @@ extern float DAT_005012f8;             // draw distance
 // 2026-12-14 (iteration 167, rung 3b, ~0 compiles): read all 10 history lines; the function has no string/UI temporaries, member-order or constructor angles (only the caps byte), so the brief's fresh angles do not apply; stopped early, no new idea beyond the recorded mask/liveness work.
 // 2026-12-15 (iteration 244, ~5 compiles, nothing kept): `DWORD* caps = GetCaps(); union { DWORD w; struct { unsigned a:1, b:1, rtt:1; } b; } u; u.w = *caps & 0xff; e4 = u.b.rtt;` gives the original register choice and order (value in ecx, `xor eax,eax` after the [6] load) with ONLY the `and ecx,0xff` folded (159 B, 46; one 6-byte hunk); `u.w = *caps; u.w &= 0xff;` folds the same; adding a bitfield-struct copy keeps the and but moves the value to eax (163, 49, as 2026-12-08). An 8-byte caps struct copy (DWORD+DWORD or BYTE members) loads the whole dword but folds the mask and adds `sub esp,8` (173, 58).
 // 2026-12-16 (iteration 246, ~0 new compiles, nothing kept): caps type audit. RenderDevice::GetCaps() returns DWORD* (include/rallytrophy.h; 0x14 slot); the other readers are winmain.cpp 0x4a3390 (`GetCaps()[1] & 8`) and AutoDetectDetail 0x4a49b0 (`DWORD caps = *GetCaps(); caps & 2 / caps & 4`), both plain DWORD tests with no byte-sized member, so no caps struct/BYTE field is evidenced; a byte-sized first member would give `mov cl,[eax]`, not the dword load + and the original has. Lead for whoever owns include/: nothing to change there (the header cannot supply the `and`); the mask must come from a source form that stops VC6 narrowing `(x & 0xff) >> 2 & 1`, none of the 40+ recorded spellings does.
+// 2026-12-22 (iteration 297, 3 compiles, nothing kept): rotation check of the struct-copy form (`CapsU u; u.w = *caps & 0xff; CapsBits bits = u.b; e4 = bits.rtt;`, 163/49: and kept, value in eax): a load/store probe before it or between the declarations leaves the value in eax (173-175 B), so the eax choice is not a rotation phase. In that form the [6] load is hoisted above the e4 store and takes ecx first; the original keeps the [6] load after the store.
+// 2026-12-22 (iteration 303, traced): no inline call is judged in this function, so the inline budget plays no part. The mask is still open.
+// 2026-12-22 (iteration 306, traced): the mask is dropped in the first global optimizer pass, where the shift sees the definition of its operand; it survives behind a struct copy.
+// 2026-12-23 (iteration 322, ~20 variants, nothing kept): an inline accessor `DWORD Caps0()` (or a helper taking the caps by
+// reference / pointer) with `(Caps0() & 0xff) >> 2` leaves ONLY the `and ecx,0xff` missing (value in ecx, xor after the load);
+// struct-returning helpers on top of it lose the dword load. The mask is still folded in every one.
+// 2026-12-23 (iteration 322, merge): the plain `(x & 0xff) >> 2 & 1` is kept now: 159 / 46 instead of 161 / 38, but registers and order are the original's and ONLY `and ecx,0xff` is missing
+// (6 bytes; the other differing bytes are shifted jump targets). Scanned: 8 accessor forms x 16 mask and bit helpers, direct and through a local: the mask survives only through a one-element array or a
+// bit-field struct copy, and then the value is in eax (18 lines).
 void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
-    DAT_005012e4 = ((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1; // bit 2: render-to-texture support
+    // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
+    DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1; // bit 2: render-to-texture support
     DAT_005012f4 = DAT_00501418[6] == 0;
     DAT_0056b0ac->SetRenderState(0xb, DAT_005012f4);
     DAT_005012f0 = 0;

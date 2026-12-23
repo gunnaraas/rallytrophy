@@ -196,7 +196,8 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // n.y product loads n.y first (`fld n.y; fmul inv`), as in the original (inline, the n.y operands were swapped).
 static __forceinline void Normalize(Vec3& v)
 {
-    float len = (float)sqrt(v.z * v.z + v.x * v.x + v.y * v.y);
+    // 2026-12-22 (iteration 305): sqrtf (previous lines: commit 7e984d50).
+    float len = sqrtf(v.z * v.z + v.x * v.x + v.y * v.y);
     float inv = 1.0f / len;
     v.x = inv * v.x;
     v.y = v.y * inv;
@@ -272,6 +273,32 @@ static inline float GroupedLength(const Vec3& v)
 // the plain `(r - q).Length()` is 47 differing but regrouped ((y*y + z*z) + x*x, the original (x*x + y*y) + z*z); a new local
 // `Vec3 end = q + sc * d` for the trace end is not regrouped but 1421 B / 874 (the original copies the + result into r's slot
 // -0x7c: an assignment); operator= declared const-returning or __forceinline: 47, still regrouped.
+// 2026-12-22 (iteration 295, ~16 compiles, nothing kept, 56 unchanged): EH data equal (ehcheck same structure). The first hunk is the
+// state-6 store scheduled after the `lea` of q for `r - q` (the original stores it first): scheduling; the temporaries live as in the
+// original (state 7 = d, state 8 = the (r - q) temporary, never stored because no call runs while it is alive, its slot -0xdc reused
+// by the `sc * d` temporary). Operand-order rule (NOTES iteration 293): the only x87 hunk is the length. With Vec3::Length VC6 sorts
+// the sum to (y*y + z*z) + x*x whatever the written order (4 orders of the three terms: identical), i.e. x ranks below y / z, and
+// GroupedLength's explicit (x*x + y*y) + z*z loads y, x, z where the original loads z, y, x; a file-local
+// SetV(Vec3&, const Vec3&) copy for `r = q + sc * d` (fields x, y, z or z, y, x) regroups the same, so an inline member-wise copy of
+// the returned temporary is the trigger (the implicit struct copy of iteration 284's header probe is not). No gain: X() / Y() / Z()
+// or xx / yy / zz locals in GroupedLength (1455 / 1439 B, ~800), const d / const q (identical), ty after sn (114: cs then takes the
+// original's -0x14 and ty s's slot, but ty's code moves), ty inlined twice as (y * s) (1438 / 427). Left as before: the length
+// (include/vec3.h's user operator=), the state-6 schedule, the loop slots (the `v = y * s` reuse is steering), the quad[1].y store.
+// 2026-12-22 (iteration 296, ~10 compiles, nothing kept, 56 unchanged): which copy disturbs the length (probes with the plain
+// `(r - q).Length()`, file-local helpers, header restored byte-identical after each): `r = q + sc * d` as a memcpy block copy gives the
+// original's length code exactly (z, y, x loads, (x*x + y*y) + z*z; 41 differing, as iteration 284's header probe), and so does a
+// copy through the copy constructor (placement new, probe only: 1448 B for its null test), while every assignment-operator form
+// regroups: Vec3::operator= returning void (47), `r = Vec3(q + sc * d)` (47), `&(r = q + sc * d)` as TraceRay's argument (1445 B, an
+// extra EH state); operator=(Vec3) by value fixes the length but changes the copy (1440 B / 831). So the trigger is the user operator=
+// itself, not a member-wise copy (the copy constructor's identical field copies do not regroup: NOTES 295 point 3, c9). Read-side /
+// write-side split helpers through float[3] arrays: 1471 B, not informative. Left as before.
+// 2026-12-22 (iteration 305, scheduler replay, hooks 1073af90 / 1073b669): both scheduling hunks are positions of the 81-entry windows. sqrtf in Normalize moves
+// the first (kept). The loop's window needs one x87 entry fewer: (float)cos beside sinf gives 29 differing bytes, but no exact function mixes the two
+// for one angle and the consistent pairs are worse (insdiff lines with sqrtf: cosf / sinf 56, cos / sinf 46, cos / sin 60), so not kept: the
+// original has one entry fewer somewhere else in that window. Also open: the length sum (operator=, above) and the tx / ty / cs slot ties.
+// 2026-12-23 (iteration 324, traced slot candidates, ~50 forms, 49 unchanged): y has 4 references and takes +0x10; s, cs, ty have 3
+// each (the two statements of s are folded into one definition). The original's slots (s / v / ty at +0x10, y at +0x14, cs at -0x14)
+// follow if s is counted 4 times and before y. Declaration scope, statement splits and operand swaps do not change the count.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

@@ -216,16 +216,48 @@ CityLight::~CityLight()
 {
 }
 
+#if 0 // 2026-12-22 (iteration 293): no user left (Render scales U in place). Old lines (commit 9d51646):
 inline void ScaleVec(Vec3& v, float k)
 {
     v.x = k * v.x;
     v.y = v.y * k;
     v.z = v.z * k;
 }
+#endif
+
+// 2026-12-22 (iteration 310): scales R and U in Render (`R.x *= (s = size)` left an x87 copy entry in the scheduling window for each).
+inline void ScaleVec(Vec3& v, const float& s)
+{
+    float k = s;
+    v.x *= k;
+    v.y *= k;
+    v.z *= k;
+}
 
 inline float Dot(const Vec3& a, const Vec3& b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+// 2026-12-22 (iteration 293): the length summed x, z, y as statements (the original's order and association in Render's normalise;
+// the squared sum is the exact sibling 0x4a0420's `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`, src/unk_49fee0.cpp).
+#if 0 // 2026-12-22 (iteration 294): no user left (Render's normalise takes the sqrt of SquaredLengthXZY). Old lines (commit c36370d):
+inline float LengthXZY(const Vec3& v)
+{
+    float sq = v.x * v.x;
+    sq += v.z * v.z;
+    sq += v.y * v.y;
+    return (float)sqrt(sq);
+}
+#endif
+
+// 2026-12-22 (iteration 294): the squared length in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp,
+// W5_LengthSqN: x and z squared into locals, then y * y + (x + z)); the same sum, (x + z) + y, as LengthXZY above (x87check: 0 regrouped).
+inline float SquaredLengthXZY(const Vec3& v)
+{
+    float a = v.x * v.x;
+    float c = v.z * v.z;
+    return v.y * v.y + (a + c);
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
@@ -242,8 +274,8 @@ inline void FlareUV(EffectVertex* v, float c, const float& s, const float& ms)
     v[1].v = ms + 0.5f - c;
     v[2].u = s + c + 0.5f;
     v[2].v = ms + c + 0.5f;
-    v[3].u = s + (0.5f - c);
-    v[3].v = c + (0.5f - ms);
+    v[3].u = 0.5f - c + s;
+    v[3].v = 0.5f - ms + c;
 }
 
 inline float ViewDepth(const float* m, const Vec3& p)
@@ -251,61 +283,12 @@ inline float ViewDepth(const float* m, const Vec3& p)
     return p.z * m[10] + p.y * m[6] + m[2] * p.x + m[14];
 }
 
-// NONMATCHING: RALLYTROPHY 0x46f360
-// 1777 vs 1767 bytes. The eye-relative vector follows the target's component load/subtract/store order; separately
-// named right/up flare-angle contributions preserve their scale-before-add sequence. Volatile flare intermediates
-// remain at different stack slots, and projection, normalization, and UV code still differ.
-// Tried 2026-10-30 night: shared float temp/bit-compare for near plane, pos*m operand order, forceinline ScaleVec for normalise and R/U, Vec3 d*inv, double inv, quad normal x,y,z order, local declaration order (204 insns, only the inline inv multiply changed); still differs: original keeps inv on the FPU stack (fld y; fmul st,st(1)), frame is 4 bytes larger (extra 8-byte slot before depth), depth/near compare via [ebp+0xc] float copy, return-path layout.
-// Tried 2026-11-01 re-pass: 17 more variants (depth operand order pos*m, sqrt as double 1.0/ls, volatile/shared nearZ, nearZ in dead camera param slot, sign-test branch flip, dead float/volatile locals for the extra frame slot); none under 204 insns differ. The 4-byte larger frame and nearZ in [ebp+0xc] are not reproduced; permuter not run (far over 10 insns).
-// 2026-11-13 pass: 205 -> 190 insns differ (1777 -> 1765 vs 1767 bytes): c -= ScenePoint operator*(1.0f) (0x40b0c0, call now matches), per-component corner positions then += corner[j], int dz copy for the near clamp. Remaining: nearZ dead store to [ebp+0xc] + 4-byte larger frame, inv kept on the FPU stack, R/U scale (size loaded once, fstp st(0)), angle math with DrawQuad args pushed early, return-path layout of the f sign test.
-// 2026-11-15 pass: 190 -> 179 insns differ (1765 vs 1767): everything after the alpha clamp nested under if (bits(a) >= 0) with the else-if return kept; sibling forms (sign test nested, a>0.001 nest, per-component R/U scale, Dot/depth operand swaps, d*=inv variants) were equal or worse.
-// 2026-12-05 (math.h f-wrapper sweep): sqrtf/powf/cosf/sinf, each single or all: 1198 -> 1199 bytes, 303 -> 307 insdiff lines; not kept.
-// 2026-12-06 rung 10 (Sonnet): 1198 -> 444 differing bytes (1765 -> 1758 vs 1767), insdiff --norm 280 -> 132 lines. Levers: the near-plane compare reads the near bits through an inlined by-value helper `FloatBits(*(float*)&camera->nearBits)` (its param temp lands in the dead camera slot [ebp+0xc], reproducing the dead store, the mov ecx/cmp ecx,eax and mov edx,eax of the clamp); the view-matrix depth in a ViewDepth(m, p) helper; ls as one expression; R copied per component (x through the FPU, so ScaleVec's first multiply becomes `fld k; fmul st,st(1)` as in the original); inv as double with a float copy for x (original keeps inv on the FPU stack and pops it); the volatile on FlareUV's `ms` removed (CSE temps now match). Left: z/y operand order of the depth sum (VC6 commutes every source spelling), normal store order x,y,z (source order has no effect), R.y/R.z operand order, hoisting of the -sn temp across the first DrawQuad (the original computes -sn once before DrawQuad #1 and keeps it in a param temp; `float nsn = -sn` before the first call gave 1762 bytes but the same insdiff count).
-// 2026-12-06 merge review: the two steers above (the FloatBits(*(float*)&nearBits) round trip and `double inv` + `float k`) were NOT kept: no steering in an inexact function. Without them (nearZ int copy, float inv) the rest of the pass is 1747 vs 1767 bytes, 1284 differing, but insdiff --norm 305 -> 159 lines; the untagged volatile on FlareUV's ms is gone.
-// 2026-12-09 rung 2 size gap (Sonnet, ~90 compiles): 1747 -> 1758 vs 1767 bytes, differing 1284 -> 374, insdiff --norm 79 -> 46 lines, all plain code. Levers: the near clamp as the sibling's idiom (`float n = nearBits; if (bits(depth) <= bits(n)) depth = n;`: n takes the dead camera slot [ebp+0xc], reproducing the dead store, mov ecx/cmp ecx,eax and mov edx,eax; no helper, no round trip); the normalise through yy/zz copies (`d.x = inv * d.x; d.y = yy * inv; d.z = zz * inv`, inv now popped like the original); ls as `(x*x + z*z) + y*y`; normal stores in x,y,z order; R/U copied with the early `float rx = camera->right.x` before the uv constants and `Vec3 R/U` after them, then `s = size; R.x = s * rx; R.y *= s; R.z *= s`. Left: normal base register (VC6 puts the loop pointer on the 2nd stored member, the original on the 3rd: source order only moves it), U scale `fld st(0); fmul U.x` form (u2/u3 `k` locals 50/56 lines), Dot operand order (the fld lands on the -d temp in every spelling, incl. the sibling's Dot formula), corner-loop fld placement, FlareUV: the original stores -sn to two temps (ms and the second call's arg) and pops it, ours keeps it on the FPU (nsn local / ms parameter / sn = -sn: 102 / 74 / 50 lines). Rejected: ClampMin int helper (81), FloatBits round trip.
-// Merge review 2026-12-09: merged without the single-use `zz`/`yy` copies in the normalise and the `rx` duplicate of R.x (steering in a non-exact function): 1750 bytes, insdiff 79 -> 66 (the agent's form: 1758 / 374 differing / 46 lines, a lead if the rest goes exact).
-// 2026-12-09 iteration 121 rung 3b (Sonnet, ~65 compiles): re-applied the rung-2 lead (yy/zz, rx: 1758 / 374 differing / 46 lines) and tried on top of it: FlareUV `ms` as a separate parameter (-sn computed at the call), `float nsn = -sn` before the first call or after it, `sn = -sn` between the calls, `0 - sn` / `sn * -1.0f` second argument, `double sn` (1766 bytes, 49 lines, but -sn is then stored as a double), `double cs`; all 8 operand orders of the U scale with and without a `k` local, a member-function ScaleVec, `*=` forms; Dot(-d, axis), nd local, hand-written sums, const Vec3& nd. None beat 46 lines. Finding: the original stores -sn twice (fst A; fstp B) before the first DrawQuad (B = the first call's ms, A = the second call's s), so the 9-byte size gap is the two spills across the call; every spelling here keeps -sn on the FPU or in one slot. Left: that spill pair, `fld st(0); fmul U.x` form of the U scale (VC6 commutes every spelling), Dot operand order, normal base register.
-// 2026-12-13 (iteration 134, rung 3b, ~400 compiles incl. sweeps): 1750 -> 1759 vs 1767 bytes, insdiff --norm 66 -> 42 lines (differing bytes 1200 -> 1208). FlareUV takes `const float& s` and an explicit `ms`; caller `float nsn = -sn; FlareUV(quad, cs, sn, nsn); ... FlareUV(quad, cs, -sn, -nsn);`: the second call's s/ms now come from memory like the original. With `float s` by value the first call matches the original exactly (fst A; fstp B) but the second call copies A through ecx into [ebp+8] (47-56 lines, 1768 bytes); const ref drops A (frame 4 bytes small, the original's t2 sits at [ebp-0x38], ours at the dead param slot [ebp+8]). Also tried: 5x4x10 sweep of s/ms by-value/ref/internal x call arg forms (nsn, s2, -sn, -nsn), R/U as Vec3& locals (lever i), s/k locals for U scale, v[3] operand spellings: none beat 42. Left: A spill slot, R/U `fld y; fmul st,st(1)` form, normal base register, int-copy scheduling.
-// 2026-12-14 (iteration 145, rung 3b, ~45 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: ScaleVec for R too, all four ScaleVec operand spellings, split s/s2 locals for R/U (42 each); R scale through `double s` (135); 1-5 initialised float locals before quad (46, lever s); pointer loop for the quad init (139); 12 random group-order shuffles of the init loop body (47-66); nsn as double (69), second call `-sn, sn` (125) or `nsn, sn` (94). Finding: the original's -sn temp A sits at a normal slot [ebp-0x38] below c (-0x44..-0x3c), our nsn takes the dead device param slot [ebp+8], which is what makes the frame 4 bytes small and shifts every slot; nothing natural keeps it out of [ebp+8].
-// 2026-12-14 (iteration 152, rung 3b, ~75 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale in 7 spellings (size direct, s local, ScaleVec for both: 75-124 insns), Dot operand order (2 argument orders x 14 term spellings in a file-local helper, const-ref/pointer/local -d and axis: Vec3 nd locals grow the frame to 1791-1809), ls in all 6 term orders as one expression and as accumulated sums (best q: x,z,y accumulated: 71 insns but 44 insdiff lines, worse), Vec3::Length/SquaredLength for the normalise, exponent/ang/col/depth spellings, second FlareUV call as (nsn, sn) (1728 bytes, 215). Left: inv popped via `fld mem; fmul st,st(1)` in the normalise (VC6 keeps `fld st(0)` for y/z without yy/zz copies), A spill slot, Dot loads the -d temp first.
-// 2026-12-14 (iteration 160, rung 3b, ~35 compiles): no gain, 1759 / 1208 differing / 42 lines unchanged. Tried: R/U scale with s/size/separate t locals and direct camera->up reads (42-138 lines; ScaleVec(U) form is still best), indexed/reference quad-init loops (42), Dot via `const Vec3& nd = -d` as inline sums in 4 term orders and double (45-49, frame grows 24 bytes), ang in 4 spellings (42-50), 5 orders of the eight quad[].position +=/-= statements (52-94). Left: unchanged from iteration 152.
-// 2026-12-17 (iteration 256, math-level sweep): cosf at the cos site kept (1208 -> 1204); sinf alone 1204; both 1207; powf: no change.
-// 2026-12-18 (iteration 263, ~17 compiles): kept the one-use `ls` folded into inv's sqrt (quality rule; same sum): 1204 differing unchanged
-// (1759 / 1767 B), raw insdiff -/+ lines 156 -> 152, --norm 54 -> 50 (a commutative tie in the corner loop's += flips to the original's
-// `fld [eax-0x2c]; fadd [edx-0xc]`). Size gap read: the 8 missing bytes are exactly two keep-and-pop sites, the normalise (orig
-// `fld d.y; fmul st,st(1)` / `fld d.z; fmul st,st(1)` then `fstp st(0)`) and R.x (orig `fld s; fmul st,st(1)` then `fstp st(0)`):
-// in both the original multiplies memory-first and keeps the x87 operand, ours puts the register operand first and consumes it at its
-// last use; the same commutative tie as the ls sum (orig x*x first, ours z*z), Dot and depth orders (cf. TraceNodeSweep iteration 263,
-// where retyping one unrelated local flipped two product sites). No change: ScaleVec(d, inv) and ScaleVec(d, 1.0f / sqrt(..)) (inlined
-// to the same code), `d.y *= inv; d.z *= inv`, `float inv` declared before d, ls as `y*y + (z*z + x*x)` (VC6 still loads z*z first),
-// `float s` before R/U (1731 / 1200 but raw 224). Worse: pow(f, exponent) without the e local (1729 / 290 lines: e's memory copy is
-// the original's), the near test against camera->nearPlane without nearF (1752 / 161).
-// 2026-12-19 (iteration 275, ~45 compiles): 1204 -> 1200 differing (1759 / 1767 B), raw insdiff 152 -> 102, the FRAME NOW MATCHES
-// (every slot from -0x10 to -0x54 at the original's offset; c -0x44, depth -0x48, the `0.5f - ms` temp -0x38). Kept, plain code:
-// (1) the flare's second call through the same variables (`sn = -sn; nsn = -nsn; FlareUV(quad, cs, sn, nsn);`) with FlareUV's ms by
-// const reference: both inline expansions then read one symbol, so `0.5f - ms` is one CSE temp with one slot (the original's -0x38 in
-// both calls; ours had the second call's temp in the dead device slot [ebp+8], the frame 4 bytes small and every slot shifted);
-// (2) the squared length as statements in the spelling of the exact sibling 0x4a0420 (unk_49fee0.cpp `float sq = dir.x * dir.x;
-// sq += dir.z * dir.z; sq += dir.y * dir.y;`): loads x, z, y as the original (152 -> 144 alone; it flips the corner loop's += tie back,
-// 4 lines, still a net gain). Header lead (probe with a cast, not kept): the quad normal as one Vec3 store (`quad[i].normal = <axis as
-// Vec3>`) puts the init loop pointer on &normal.z as the original (102 -> 72 raw): axis (0x80) is SceneNode::world row 2 and position
-// (0x90) the world translation, so CityLight on the real SceneNode (`normal = Forward()`) is the fix; Point3 -> Vec3 members alone
-// break the ctor (Vec3's destructor adds EH state). No effect or worse: `d.Length()` and `(y*y + z*z) + x*x` (VC6 loads z, y, x),
-// `double inv` (y/z get the original's keep-and-pop but x flips, 1023 B / raw 146 at the old frame; type steering, not kept), the
-// exact sibling 0x45bc20's `d.x *= (inv = 1.0f / ..)` (no change), 1/sqrt(sq) written at each use (CSE, same consume), a named `hm`
-// in FlareUV (stored, worse), 1-8 unused locals or 1, 2, 3, 5, 8 typedefs before the function (no keep-and-pop; insensitive), FlareUV c / s
-// by value or by reference (identical), `quad[i].position = c` (98 lines but the loop pointer moves to position.x), the corner loop's
-// `quad[j].position = c` (100 / 1201), ScaleVec(R, size) (102 / 1201), `float s` + ScaleVec(R, s) (106). Left (8-byte size gap): the
-// two keep-and-pop sites (normalise y/z `fld d.y; fmul st,st(1)` ... `fstp st(0)` and R.x `fld s; fmul st,st(1)` ... `fstp st(0)`):
-// the original keeps every operand in source order there (also U.x `fld st(0); fmul U.x` and the Dot's first two terms), ours puts the
-// x87-held value first and consumes it at its last use; then the corner loop fadd tie and the second FlareUV call's push schedule.
-// 2026-12-19 (iteration 276, ~6 compiles): CityLight on the real SceneNode (include/unk_46eec0.h): axis (0x80) / position (0x90) are
-// Forward() / Position() (world row 2 / translation), and the quad normal is one Vec3 store, `quad[i].normal = Forward();` (was three
-// float copies): the init loop pointer is on &normal.z as in the original; raw insdiff 102 -> 68 -/+ lines (70 counting the header
-// lines), 1200 differing unchanged (1759 / 1767 B: the 8-byte gap is still the two keep-and-pop sites, every later byte shifted).
-// 2026-12-20 (iteration 283, 1 compile): R / U read through camera->Right() / Up() (Camera's row accessors, SceneTransform::Row) instead of
-// the CameraAxes view, which is retired (include/view_object.h): 1200 differing, raw insdiff identical (68 -/+ lines), x87check --sym
-// --resolve --locals 0 differing events; no byte cost (the iteration-236 note's 1209 was measured before the frame and Row changes).
+// FUNCTION: RALLYTROPHY 0x46f360
+// 2026-12-22 (iteration 310): exact (was 1767 / 48). The scheduling window before the first DrawQuad ended two entries early: each `x *= (k = size)` left an x87 copy (op 162) that
+// takes a place among the 81 entries and makes no code; ScaleVec for both R and U leaves none. The operand ties that then flipped follow whole-vector and uniform
+// spellings: `quad[i].position = c` in the init loop as in the corner loop, FlareUV's last corner written `0.5f - c + s` as the others, `Dot(-d, Forward())` as CarLight::Render.
+// Previous lines: commit 5acfd786.
+// History: analysis/history/unk_46eec0.md
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -315,12 +298,21 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.y = position.y;
     d.z = position.z;
 #endif
+#if 0 // 2026-12-22 (iteration 293): d is built and tested through Vec3 operations, so its fields are first named at the normalise
+      // (NOTES "Iteration 293 (VC6 x87 operand order)"). Old lines (commit 9d51646):
     d.x = Position().x;
     d.y = Position().y;
     d.z = Position().z;
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
     if (d.x * camera->Forward().x + d.y * camera->Forward().y + d.z * camera->Forward().z <= nearF) {
+        return;
+    }
+#endif
+    d = Position();
+    d -= camera->world.translation();
+    float nearF = camera->nearPlane;
+    if (Dot(d, camera->Forward()) <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
@@ -342,11 +334,24 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
       // the original. Old line:
     float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
 #endif
+#if 0 // 2026-12-22 (iteration 293): the normalise in the exact sibling Car::PhysicsStep 0x45bc20's spelling (src/unk_45ad10.cpp,
+      // `vel.x *= (inv = 1.0f / ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`) over LengthXZY(d). Old lines (commit 9d51646):
     float sq = d.x * d.x;
     sq += d.z * d.z;
     sq += d.y * d.y;
     float inv = 1.0f / (float)sqrt(sq);
     d.x = inv * d.x;
+    d.y = d.y * inv;
+    d.z = d.z * inv;
+#endif
+    float inv;
+#if 0 // 2026-12-22 (iteration 294): the normalise line of the exact sibling Car::PhysicsStep 0x45bc20 (`vel.x *= (inv = 1.0f / (float)sqrt(
+      // W5_LengthSqN(vel)));`): the sq sum's faddp now sits after the quad constructor's last push as in the original. Old line (commit c36370d):
+    d.x *= (inv = 1.0f / LengthXZY(d));
+#endif
+    // 2026-12-22 (iteration 309): sqrtf, and Dot(Forward(), -d) at the flare test below (together 68 -> 48 differing, 1767 B; neither
+    // alone). Previous lines: commit ce65cf7e.
+    d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
     EffectVertex quad[4];
@@ -365,9 +370,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #endif
         quad[i].normal = Forward();
         quad[i].v2 = quad[i].u2 = 0;
-        quad[i].position.x = c.x;
-        quad[i].position.y = c.y;
-        quad[i].position.z = c.z;
+        quad[i].position = c;
         quad[i].color = -1;
     }
     quad[0].u = quad[3].u = quad[0].v = quad[1].v = 0;
@@ -381,10 +384,19 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #endif
     Vec3 R = camera->Right();
     Vec3 U = camera->Up();
+#if 0 // 2026-12-22 (iteration 293): the scale in the same spelling as the normalise above (Car::PhysicsStep 0x45bc20's). Old lines
+      // (commit 9d51646):
     float s = size;
     R.x = s * R.x;
     R.y *= s;
     R.z *= s;
+#endif
+#if 0 // 2026-12-22 (iteration 293): U scaled in the same spelling as R (its own `size` read, held on the x87 stack as in the original).
+      // Old line (commit 9d51646):
+    ScaleVec(U, size);
+#endif
+    // 2026-12-22 (iteration 310): both through ScaleVec. Previous lines: commit 5acfd786.
+    ScaleVec(R, size);
     ScaleVec(U, size);
     quad[0].position -= R;
     quad[0].position += U;
@@ -399,7 +411,12 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #if 0 // old lines (previous commit bed2c18):
     float f = Dot(*(Vec3*)&axis, -d);
 #endif
+#if 0 // 2026-12-22 (iteration 294): the arguments in the order of the exact sibling CarLight::Render 0x46ea20 (`float t = Dot(-v, Forward());`,
+      // src/unk_46e880.cpp): the x term now loads the -d temporary first as in the original. Old line (commit c36370d):
     float f = Dot(Forward(), -d);
+#endif
+    // 2026-12-22 (iteration 310): CarLight's argument order again.
+    float f = Dot(-d, Forward());
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }
@@ -410,51 +427,69 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     float e = exponent;
     float a = (float)pow(f, e) * scale + bias;
+#if 0 // 2026-12-22 (iteration 294): a clamped as f is (the same two tests), then one return below 0.001: in the original a < 0 jumps
+      // straight to that return's cleanup block (VC6 threads the stored 0 into the 0.001 test), not to the function end; the same
+      // behaviour (a < 0 and a <= 0.001 return, a > 1 becomes 1). The block below was nested under this if, one level deeper.
+      // Old lines (commit c36370d):
     if (*(int*)&a >= 0) {
         if (*(int*)&a > 0x3f800000) {
             a = 1.0f;
         } else if (a <= 0.001f) {
         return;
         }
+#endif
+    if (*(int*)&a < 0) {
+        a = 0;
+    } else if (*(int*)&a > 0x3f800000) {
+        a = 1.0f;
+    }
+    if (a <= 0.001f) {
+        return;
+    }
         // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
 #if 0 // old lines (previous commit bed2c18):
         c = *(Vec3*)&position;
 #endif
-        c = Position();
-        int v = FloatToInt(a * 255.0f) & 0xff;
-        DWORD col = (v << 8) | v;
-        col = col | (col << 16);
-        for (int j = 0; j < 4; j++) {
-            quad[j].position.x = c.x;
-            quad[j].position.y = c.y;
-            quad[j].position.z = c.z;
-            quad[j].position += corner[j];
-        }
-        quad[0].color = col;
-        quad[1].color = col;
-        quad[2].color = col;
-        quad[3].color = col;
-        float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
-        float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
-        float ang = rightAngle + upAngle;
-        ang = ang * 3.1415927f;
+    c = Position();
+    int v = FloatToInt(a * 255.0f) & 0xff;
+    DWORD col = (v << 8) | v;
+    col = col | (col << 16);
+    for (int j = 0; j < 4; j++) {
+#if 0 // 2026-12-22 (iteration 294): the centre copied as one Vec3 (operator=): the loop's corner fld now follows the x store as in
+      // the original. Old lines (commit c36370d):
+        quad[j].position.x = c.x;
+        quad[j].position.y = c.y;
+        quad[j].position.z = c.z;
+#endif
+        quad[j].position = c;
+        quad[j].position += corner[j];
+    }
+    quad[0].color = col;
+    quad[1].color = col;
+    quad[2].color = col;
+    quad[3].color = col;
+    float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
+    float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
+    float ang = rightAngle + upAngle;
+    ang = ang * 3.1415927f;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
         float cs = (float)cos(ang) * 0.5f;
 #endif
-        float cs = cosf(ang) * 0.5f;
-        float sn = (float)sin(ang) * 0.5f;
-        float nsn = -sn;
-        FlareUV(quad, cs, sn, nsn);
-        device->DrawQuad(quad, flare, depth);
+    // 2026-12-22 (iteration 308): cos in the spelling of sin below (82 -> 68 differing, 1767 B). Previous line (`float cs = cosf(ang) * 0.5f;`):
+    // commit a913c86d.
+    float cs = (float)cos(ang) * 0.5f;
+    float sn = (float)sin(ang) * 0.5f;
+    float nsn = -sn;
+    FlareUV(quad, cs, sn, nsn);
+    device->DrawQuad(quad, flare, depth);
 #if 0 // 2026-12-19 (iteration 275): the second flare turns the other way through the same two variables (the original
       // spills -sn twice before the first DrawQuad: A = the new sn, B = nsn, and negates B for the second call). Old line:
         FlareUV(quad, cs, -sn, -nsn);
 #endif
-        sn = -sn;
-        nsn = -nsn;
-        FlareUV(quad, cs, sn, nsn);
-        device->DrawQuad(quad, flare, depth);
-    }
+    sn = -sn;
+    nsn = -nsn;
+    FlareUV(quad, cs, sn, nsn);
+    device->DrawQuad(quad, flare, depth);
 }
 
 // Module end: the STL header statics guard and its atexit registration (the stub of this file).

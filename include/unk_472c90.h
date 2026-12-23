@@ -64,10 +64,9 @@ struct RainSplash {
     Vec3 normal;                       // 0x28
 };
 
-// A plain point (no ctor/dtor: Vec3 members would add EH states to the RainEffect dtor).
-struct QueryPoint {
-    float x, y, z;
-};
+// 2026-12-22 (iteration 310): QueryPoint is gone: the box corners are Vec3, as TriCollector's (include/unk_418570.h), of which TrackQuery is a view
+// (CollTri a view of Tri, whose TVert positions are not Vec3 yet). The RainEffect dtor stays exact with Vec3 members (the old note "Vec3 members would add
+// EH states to the dtor" did not hold). Previous lines: commit 5acfd786.
 
 // The track-query block (0x48-0x7c of the weather effects): one member object whose constructor body sets the
 // kind, so that store lands between the vector init and the EH state of the completed member.
@@ -75,13 +74,25 @@ struct TrackQuery {
     TrackQuery() { queryKind = 0x11; }
     std::vector<CollTri*> tris;        // 0x48 (plain member: a derived vector type adds EH states to the dtor; use Tris() for the out-of-line erase): triangles near the camera (allocator byte, begin 0x4c, end 0x50, cap 0x54)
     BYTE unk58[4];
-    QueryPoint queryMin;                     // 0x5c: query box around the camera (written by Update)
-    QueryPoint queryMax;                     // 0x68
+    Vec3 queryMin;                     // 0x5c: query box around the camera (written by Update)
+    Vec3 queryMax;                     // 0x68
 #if 0 // 2026-12-15 (iteration 233): SceneSphere
     QuerySphere* querySphere;          // 0x74: points at a stack local of Update
 #endif
     SceneSphere* querySphere;          // 0x74: points at a stack local of Update
     int queryKind;                     // 0x78: 0x11 after the constructor, 0xf after Update
+    // 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
+    // gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
+    void SetSphere(SceneSphere* s) { querySphere = s; }
+    void SetBox(const Vec3& lo, const Vec3& hi)
+    {
+        queryMin.x = lo.x;
+        queryMin.y = lo.y;
+        queryMin.z = lo.z;
+        queryMax.x = hi.x;
+        queryMax.y = hi.y;
+        queryMax.z = hi.z;
+    }
 };
 
 class RainEffect : public WeatherEffect {

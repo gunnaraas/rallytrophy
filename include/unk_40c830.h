@@ -2,6 +2,7 @@
 #ifndef UNK_40C830_H
 #define UNK_40C830_H
 #include <memory>
+#include <string>
 #include <vector>
 #include "unk_40b560.h"
 
@@ -49,16 +50,7 @@ struct SceneHandleVec {                    // first/last of a pointer vector who
 
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class SceneObj7c {                         // std::string at 0x7c: constructed and destroyed through the out-of-line _Tidy (0x402700)
-public:
-    SceneObj7c(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    ~SceneObj7c() { Tidy(true); }
-    void Tidy(bool built);
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-23 (iteration 323): SceneObj7c retired: StageScene::obj7c is a std::string. Previous lines: commit 1a3dffb7.
 
 struct SceneDt { ~SceneDt() {} };          // empty destructor members: only shift the unwind state numbering
 
@@ -114,13 +106,14 @@ public:
     int fogMode;                           // 0x04 (Stage + 0x1a4): copied to the draw context when DAT_00501434
     SceneDt4 fogColor;                     // 0x08 (Stage + 0x1a8)
     SceneDt12 fog;                         // 0x0c (Stage + 0x1ac): fog range (near, far) and density
-    SceneDt12 skidMarkColor;               // 0x18 (Stage + 0x1b8)
-    SceneDt12 ambientColor;                // 0x24 (Stage + 0x1c4): the light colour of the shadow tables (BuildColourLuts 0x4701b0)
-    SceneDt12 m30, m3c;                    // 0x30 .. 0x44
+    Vec3 skidMarkColor;                    // 0x18 (Stage + 0x1b8)
+    Vec3 ambientColor;                     // 0x24 (Stage + 0x1c4): the light colour of the shadow tables (BuildColourLuts 0x4701b0)
+    Vec3 meshTint;                         // 0x30 (Stage + 0x1d0): ModelObject::TintVertices of the stage objects and track blocks
+    Vec3 lightColor;                       // 0x3c (Stage + 0x1dc): copied to ShadowObject::color of the stage's sun light (Stage::Stage)
     SceneDt8 m48, m50;                     // 0x48, 0x50
     SceneDt16 m58;                         // 0x58
     SceneDt20 m68;                         // 0x68
-    SceneObj7c obj7c;                      // 0x7c (16 bytes)
+    std::string obj7c;                     // 0x7c
 #if 0 // 2026-12-19 (iteration 272): the stage ini's Animal* values (StageConfigLoader::animalSpeed .. animalPropability, include/unk_411600.h:
       // Stage + 0x234..0x248), read by Stage::UpdateAnimal 0x417540. Old line:
     BYTE pad8c[0x1a0 - 0x8c];

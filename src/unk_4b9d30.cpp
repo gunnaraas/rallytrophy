@@ -4,6 +4,7 @@
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include "vec3.h"
+#include "vec2.h"
 
 extern float DAT_004e1398;
 extern float DAT_004e1348;
@@ -26,11 +27,15 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 #endif
 
 // Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
-static __forceinline float Dot3(const float* t, const float* r) { return t[2] * r[2] + t[1] * r[1] + t[0] * r[0]; }
+// 2026-12-22 (iteration 311): DotZYX over the matrix rows, as the exact ParallelShadow::RasteriseObject 0x4721b0 (src/unk_46fdf0.cpp).
+// Previous lines (Dot3 over float pointers): commit 80d23ce6.
+static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 #if 0 // 2026-12-17 (iteration 261): ScenePoint (the SceneNode position and ScenePoint::operator-'s result). Old line:
 static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
 #endif
+#if 0 // 2026-12-22 (iteration 312): the eye row is assigned as axes.Row(3) = cam->position; no user left. Old line:
 static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
+#endif
 // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
 // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
 // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
@@ -83,48 +88,105 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // float* conversion, so the m[k] users compile unchanged): 1824 B / 1496 differing, and no `fstp st(2)` hold; the same wrapper over a
 // plain float v[16] is 1704 / 1220 (the wrapper itself is near-neutral, the Vec3 rows cost). The rows also turn every matrix copy
 // member-wise (Vec3's user operator=): SceneNode::CopyFrom 0x4b2a10 257 -> 407 B (the original copies local / world with rep movsd).
+// 2026-12-22 (iteration 293, ~40 compiles): 1204 -> 1182 differing (1704 B), raw insdiff 354 -> 352, --norm 84 -> 76, x87check 0 regrouped.
+// Missing-code check first: insdiff --resolve --hidden shows only alignment pairs of the q scale constants, calls.py the same 7 calls,
+// so the 46 short bytes are structure, not a lost call / store: dir length holds (-25), loop g2 / g4 spills (-20), the second
+// X87Cross's argument leas (-9). Kept: the angle and the clip translation are ONE u offset (`float uOffset = angle-term; ..
+// uOffset += cl[12];`): the original keeps both in cam's dead arg slot [ebp+0xc] (one web), so the u offset now sits there and f8 in
+// body's slot [ebp+8] as in the original (before: ang -0xa4, f4 [ebp+8], f8 [ebp+0xc]); `u0` instead of `uOffset` is identical. The
+// X87XformT matrix-pointer home moved to a new slot (-0xa4; the original's -0x58 is in the pool next to the operator- temporary).
+// (Iteration 151's "f4 reuse alone" was measured on another base; here it is the gain.) Findings, not kept: (1) the operator-
+// temporary is at the frame bottom because it is a full-expression temporary; bound to a name in a block (`{ Vec3 toW = w -
+// cam->position; axes.Row(2) = toW; }`, or `const Vec3&`) it gets NO EH state (no call while alive: ehcheck same structure) and a
+// ranked slot at the original's -0x60 between `this` and axes; with the X87Cross arguments written as `&axes.m[0]` .. at the calls,
+// invBody / invProd / invAxes / invCam / q / prod / clip / w / this / the temporary all sit at the original's offsets (only axes -0x54
+// vs -0x4c: the inline-param home is still a top slot): 1038 differing, raw 273 but --norm 113, because VC6 then copy-propagates the
+// row from the named object (the original copies x / y out of [eax] and reloads them); a one-use name, so not kept. Without the
+// block name `{ axes.Row(2) = w - cam->position; }` and an inline SetDiff(d, a, b) { d = a - b; } keep the bottom slot. (2) The Cross
+// arguments as address expressions alone: 1725 B, 1109 differing but raw 414 / --norm 82 (iteration 284 saw the same). (3) Renames
+// for the matrix slot ties (worldToBody / worldToCam / camToBody / worldToLight, *Inv, view / lightView, toCam / toLight, camView):
+// only toBody / toProd flip invBody / invProd (1180), invCam / invAxes never flip (equal counts 5 / 5 and not a name tie).
+// 2026-12-22 (iteration 310): 1704 -> 1743 bytes (original 1750), 1182 -> 1047 differing, raw insdiff -/+ 352 -> 108 lines, --norm 76 -> 68, x87check
+// --sym --resolve --locals 26/26 events, 0 differ. Kept: (1) Vec2 results in the vertex loop (the loop is now
+// the original's instruction for instruction, temporaries at [ebp-0x58] / [ebp-0x50]; only the clip / q offsets differ); (2) X87Cross arguments as &axes.m[k] with the rows
+// read as axes.m[] (no row pointer locals). Not kept: x * x + (z * z) in the cam test (116, a no-op parenthesis); z, y double
+// copies of the view direction (1744 B, 979 differing, raw 137: one-use temps); Normalize(Vec3&) / Length3(x, y, z) helpers
+// for the three normalisations (worse, the side / up holds are lost); rows as a local struct of Vec3 members (cast to
+// SceneTransform, diagnostic: no dir hold through a helper). Left: the view direction's [z, y] x87 holds, the first X87Cross's
+// argument homes are stored before the operator- call (original after), the second X87Cross reuses the first one's homes
+// (original stores new ones after each length), temporary slots.
+// 2026-12-22 (iteration 311): 1743 -> 1750 bytes (the original's size), 1047 -> 60 differing, raw insdiff -/+ 124 -> 44 lines, x87check --sym --resolve
+// --locals 26/26, 0 differ, 0 regrouped, 0 swapped. Previous lines: commit 80d23ce6. What did it: (1) the view direction is normalised like the
+// other two rows (y / z held as doubles, TriCollector's spelling in src/unk_418760.cpp): the [z, y] holds; all three sums are one
+// parenthesised expression, which leaves no x87 copy entries (op 162) in the scheduling window; (2) w declared before x / z: its EH marker is
+// a scheduling barrier and keeps the z copy behind the invProd sums; x declared before z; (3) DotZYX(Row(3), Row(i)) for the inverses' translations and the
+// original's grouping written out for invProd and invAxes. The argument homes of both X87Cross calls are right now: they were a window
+// position, not an address expression. Left: operand order of four products (symbol numbers), and the 81-entry window
+// before Multiply(clip) (the original's second window has at most one entry without code between side's y * y and the invAxes.m[13] store).
+// 2026-12-22 (iteration 312): 1750 bytes, raw insdiff -/+ 44 -> 22 lines. Previous lines: commit 8b843699. The scheduling windows match now: the
+// 81-entry windows counted from the function start need no x87 copy entry (op 162) in the side / up lengths (unparenthesised sums, which VC6
+// orders as the original does) and none for the float copies of the scale (`(float)dk * axes.m[8]`, no dkf / ukf locals). The direction's
+// sum keeps its parentheses: unparenthesised VC6 adds x * x first (the original (z + y) + x). The up row, the eye row and the cleared
+// translation row are whole-vector assignments through Row(i), which sets the count of the function's own symbols: the inlined DotZYX
+// parameters are numbered after them, and an x term's operand order is that number mod 8 (all six body / cam sums match; tried
+// with 0 to 39 dummy locals: they match only for multiples of 8). Left: pair order in invProd.m[13] and invAxes.m[13] / m[14], pair and
+// operand order in invProd.m[12]: p1 < p13, p2 < p14 but p12 < p0 (first-use numbers), and row 3 of axes with [13] numbered well above [14].
+// 2026-12-23 (iteration 315): body unchanged (16 bytes); both conditions confirmed with assigned dummy variables (diagnosis only). Two more symbols before prod's sums (first field number 24) with
+// m[12] = (z + x) + y and m[13] = (y + x) + z, translation first in the x term, make the three invProd sums equal; 22 more symbols in all before `axes.Row(3) = cam->position` (axes.m[14] the last number
+// of a block of 32, axes.m[13] the first of the next) make the three invAxes sums equal with the text as it is. Ten fewer would do as well (computed). Tried: one shared Normalize(Vec3&), Dot forms by
+// reference with 0 to 39 dummies, no bw / cw references, y / z / k shared by the three normalisations: none.
+// 2026-12-23 (iteration 316): body unchanged (16 bytes, raw insdiff 22). The vertex loop's condition is computed: with the two numbering conditions of
+// iteration 315 met by dummy variables, the loop still differs only in b's q.m[0] / q.m[8] (and [1] / [9]) products. Their order follows the q field number
+// plus the number (mod 4) of the address temporary of normal[k]: normal[0]'s must be above normal[2]'s. Accumulated sums for b (`bx = q.m[0] * n0;
+// bx = q.m[8] * n2 + bx; bx = q.m[4] * n1 + bx;`, as in ParallelShadow::RasteriseObject 0x4721b0) meet it: with 2 + 20 dummies the function is
+// exact (diagnosis only). No dummy-free form found. Lead, not merged: a __forceinline SetInverse(out, m) (SetInverseOf + three DotZYX) for invBody / invCam
+// only, component stores for the zero and up rows, accumulated b and reordered invProd sums: raw insdiff 8 (without the last two: 12).
+// 2026-12-23 (iteration 319): body unchanged (16 bytes, raw insdiff 22). Tried: one Dot helper for the invProd / invAxes translations (either order: 46
+// to 74 raw lines); a SetInverse(out, m) helper for invBody / invCam in 8 signatures (143 with inline, 212 to 224 with __forceinline; the raw 8 of
+// iteration 316 was not reproduced); about 270 mixes each of component / whole-row stores, accumulated b and sum orders: best 18 raw lines, not exact.
+// 2026-12-23 (iteration 323): body unchanged (16 bytes). tools/v100log.py lists no dropped log call for this function, so dead DEBUG_LOG calls give no
+// symbols here. 11 forms (b accumulated in b.x / b.y by `=` or `+=`, references to prod / axes for the translation sums): 29 to 54 raw lines, 22 now.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
-    float* bm = body->world.m;
-    invBody.SetInverseOf(body->world);
-    invBody.m[12] = -Dot3(bm + 12, bm);
-    invBody.m[13] = -Dot3(bm + 12, bm + 4);
-    invBody.m[14] = -Dot3(bm + 12, bm + 8);
-    float* cm = cam->world.m;
-    invCam.SetInverseOf(cam->world);
-    invCam.m[12] = -Dot3(cm + 12, cm);
-    invCam.m[13] = -Dot3(cm + 12, cm + 4);
-    invCam.m[14] = -Dot3(cm + 12, cm + 8);
+    const SceneTransform& bw = body->world;
+    invBody.SetInverseOf(bw);
+    invBody.m[12] = -DotZYX(bw.Row(3), bw.Row(0));
+    invBody.m[13] = -DotZYX(bw.Row(3), bw.Row(1));
+    invBody.m[14] = -DotZYX(bw.Row(3), bw.Row(2));
+    const SceneTransform& cw = cam->world;
+    invCam.SetInverseOf(cw);
+    invCam.m[12] = -DotZYX(cw.Row(3), cw.Row(0));
+    invCam.m[13] = -DotZYX(cw.Row(3), cw.Row(1));
+    invCam.m[14] = -DotZYX(cw.Row(3), cw.Row(2));
     prod.Multiply(&body->world, &invCam);
     invProd.SetInverseOf(prod);
-    float* p = prod.m;
-    invProd.m[12] = -Dot3(p + 12, p);
-    invProd.m[13] = -Dot3(p + 12, p + 4);
-    invProd.m[14] = -Dot3(p + 12, p + 8);
-    p[13] = 0.0f;
-    p[14] = 0.0f;
-    p[12] = 0.0f;
+    invProd.m[12] = -((prod.m[0] * prod.m[12] + prod.m[2] * prod.m[14]) + prod.m[1] * prod.m[13]);
+    invProd.m[13] = -((prod.m[4] * prod.m[12] + prod.m[5] * prod.m[13]) + prod.m[6] * prod.m[14]);
+    invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
+    prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
 
-    float z = cam->world.m[10];
+    ScenePoint w;
     float x = cam->world.m[8];
+    float z = cam->world.m[10];
     if (x * x + z * z < DAT_004e1398) {
         x = cam->world.m[4];
         z = cam->world.m[6];
     }
-    ScenePoint w;
     float len = (float)sqrt(x * x + z * z);
     x /= len;
     z /= len;
+#if 0 // 2026-12-22 (iteration 293): the u offset is one variable, its angle part first and the clip translation added before
+      // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
+#endif
+    float uOffset = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 
     X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
     // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
-    float* side = &axes.m[0];
-    float* up = &axes.m[4];
-    float* dir = &axes.m[8];
-    float* eye = &axes.m[12];
+    // 2026-12-22 (iteration 310): the rows are read as axes.m[] (no float* side / up / dir / eye locals; with the locals the
+    // X87Cross arguments are not address expressions at the calls). Previous lines: commit 5acfd786.
 #if 0 // 2026-12-20 (iteration 282): the view-direction row assigned from ScenePoint::operator- through SceneTransform::Row and its length
       // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
     Set3(dir, w - cam->position);
@@ -137,37 +199,29 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
 #if 0 // 2026-12-20 (iteration 282): Row(2).Length() (x87check --sym --resolve --locals: the same (y + z) + x tree, 0 regrouped). Old line:
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
 #endif
-    float s = DAT_004e1348 / axes.Row(2).Length();
-    dir[0] = s * dir[0];
-    dir[1] = dir[1] * s;
-    dir[2] = dir[2] * s;
-    up[0] = 0.0f; up[1] = 1.0f; up[2] = 0.0f;
-    X87Cross(side, up, dir);
-    double az = side[2], ay = side[1];
-    double al = side[0] * side[0];
-    al = al + ay * ay;
-    al = al + az * az;
-    az = sqrt(al);
-    double ak = DAT_004e1348 / (float)az;
-    side[0] = side[0] * ak;
-    side[1] = side[1] * ak;
-    side[2] = side[2] * ak;
-    X87Cross(up, dir, side);
-    Set3(eye, cam->position);
-    double uy = up[1], uz = up[2];
-    double ul = up[0] * up[0];
-    ul = ul + uz * uz;
-    ul = ul + uy * uy;
-    uy = sqrt(ul);
-    double uk = DAT_004e1348 / (float)uy;
-    float ukf = (float)uk;
-    up[0] = ukf * up[0];
-    up[1] = up[1] * uk;
-    up[2] = up[2] * uk;
+    double dy = axes.m[9], dz = axes.m[10];
+    double dk = DAT_004e1348 / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
+    axes.m[8] = (float)dk * axes.m[8];
+    axes.m[9] = axes.m[9] * dk;
+    axes.m[10] = axes.m[10] * dk;
+    axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
+    X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
+    double az = axes.m[2], ay = axes.m[1];
+    double ak = DAT_004e1348 / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
+    axes.m[0] = axes.m[0] * ak;
+    axes.m[1] = axes.m[1] * ak;
+    axes.m[2] = axes.m[2] * ak;
+    X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
+    axes.Row(3) = cam->position;
+    double uy = axes.m[5], uz = axes.m[6];
+    double uk = DAT_004e1348 / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+    axes.m[4] = (float)uk * axes.m[4];
+    axes.m[5] = axes.m[5] * uk;
+    axes.m[6] = axes.m[6] * uk;
     invAxes.SetInverseOf(axes);
-    invAxes.m[12] = -(eye[0] * side[0] + eye[2] * side[2] + eye[1] * side[1]);
-    invAxes.m[13] = -(eye[1] * up[1] + eye[2] * up[2] + eye[0] * up[0]);
-    invAxes.m[14] = -(eye[1] * dir[1] + eye[2] * dir[2] + eye[0] * dir[0]);
+    invAxes.m[12] = -((axes.m[0] * axes.m[12] + axes.m[2] * axes.m[14]) + axes.m[1] * axes.m[13]);
+    invAxes.m[13] = -((axes.m[5] * axes.m[13] + axes.m[6] * axes.m[14]) + axes.m[4] * axes.m[12]);
+    invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
     clip.Multiply(&body->world, &invAxes);
 
     float k = DAT_004e1be8 / radius;
@@ -190,18 +244,28 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     q.m[5] = q.m[5] * DAT_004e1be8;
     q.m[8] = q.m[8] * DAT_004e1e88;
     q.m[9] = q.m[9] * DAT_004e1be8;
+#if 0 // 2026-12-22 (iteration 293): uOffset (see above). Old line:
     float f4 = cl[12] + ang;
+#endif
+    uOffset += cl[12];
     float f8 = DAT_004e138c - cl[13];
     for (; i < (unsigned)meshes.size(); i++, it++) {
         ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;
         for (int n = m->count; n > 0; n--) {
             // 2026-12-20 (iteration 280): g1 / g2 parenthesised (behaviour fix, note above Update); previous text: 9fed5b1.
-            float g1 = (cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0];
-            float g2 = (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0];
-            float g3 = q.m[0] * v->normal[0]; g3 = q.m[8] * v->normal[2] + g3; g3 = q.m[4] * v->normal[1] + g3;
-            float g4 = q.m[1] * v->normal[0]; g4 = q.m[9] * v->normal[2] + g4; g4 = q.m[5] * v->normal[1] + g4;
+#if 0 // 2026-12-22 (iteration 310): g1..g4 are the Vec2s a / b. Previous lines: commit 5acfd786
+            v->u = g1 + g3 + uOffset; v->v = f8 - g2 - g4;
+#endif
+#if 0 // 2026-12-22 (iteration 293): uOffset. Old line:
             v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;
+#endif
+            // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
+            // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).
+            Vec2 a((cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0], (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0]);
+            Vec2 b(q.m[0] * v->normal[0] + q.m[8] * v->normal[2] + q.m[4] * v->normal[1],
+                   q.m[1] * v->normal[0] + q.m[9] * v->normal[2] + q.m[5] * v->normal[1]);
+            v->u = a.x + b.x + uOffset; v->v = f8 - a.y - b.y;
             v++;
         }
     }

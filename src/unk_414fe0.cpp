@@ -182,10 +182,11 @@ void Stage::AddStart(PlaceObj* o)
     int n = 0;
     if (o->name.len == 7)
         n = *o->name.Chars6() - '0';
-    StStart* slot = &starts[n];
-    slot->position[0] = o->f[5];
-    slot->position[1] = o->f[6];
-    slot->position[2] = o->f[7];
+    // 2026-12-23 (iteration 322): the start positions are Vec3. Previous lines: commit 0ef44b3d.
+    Vec3* slot = &starts[n];
+    slot->x = o->f[5];
+    slot->y = o->f[6];
+    slot->z = o->f[7];
 }
 
 // point * rotation rows (stride 16) + trans into result, a hand-written x87 block in the original

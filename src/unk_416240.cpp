@@ -2,6 +2,7 @@
 // 2026-12-14 (iteration 173): segment 0x414861..0x416de0 only; StageBase 0x416df0.. moved to unk_416df0.cpp, S10Stage::Save.. to unk_416e70.cpp.
 // 0x416980 in the original). LoadSoundFiles' DAT_0056b0c8 use now goes through the header's GameView* (cast to char*).
 #include "nullstr.h"
+#include "debug_log.h"
 #include "stage.h"
 #include <vector>
 #include "rallytrophy.h"
@@ -33,10 +34,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
 #endif
 typedef char NpfRec_size_check[sizeof(NpfRec) == 0x2c ? 1 : -1];
 struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
-    BYTE alloc;
-    const char* ptr;       // +4
-    unsigned int len;      // +8
-    unsigned int res;      // +0xc
+    std::string name;
     float height;          // +0x10
     int volume;            // +0x14
     float nearDist;        // +0x18
@@ -51,99 +49,11 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
-struct SndPath : XStringRep {
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
-    SndPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
-#endif
-#if 0 // 2026-12-17 (iteration 262): the source is Stage::name (StString, same layout; as PropPath in src/unk_416f30.cpp), no longer a
-      // std::string view of it (the casts at both LoadSoundFiles sites and of the allocator are gone). Old line:
-    SndPath(const std::string& x) : XStringRep(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
-#endif
-    SndPath(const StString& x) : XStringRep(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
-    // 2026-12-17 (iteration 260): the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` with _Tidy's body inline
-    // (TidyIn, the same function as the out-of-line Tidy 0x402700, as VC6 expands it here), not the real destructor called
-    // through a cast: that extra inline level put path.len before path.ptr at all five append copies of LoadSoundFiles
-    // (10 B -> exact). Old line:
-#if 0
-    ~SndPath() { ((std::string*)this)->~basic_string(); }
-#endif
-    ~SndPath() { TidyIn(true); }
-#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
-    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
-    {
-        if (!built || ptr == 0)
-            ;
-        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
-            alloc.deallocate(ptr - 1, res + 2);
-        else
-            --Refcnt(ptr);
-        ptr = 0, len = 0, res = 0;
-    }
-#endif
-    void Tidy(bool built);                                               // 0x402700
-#if 0 // 2026-12-17 (iteration 262): old line
-    SndPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
-#endif
-    SndPath& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
-    SndPath& AppendOut(const char* s, unsigned int n);                   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);                                // 0x402980
-    void Eos(unsigned int n);                                            // 0x402960
-    void AppendA(const char* s)                                          // append(s): _Grow and _Eos as calls
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            // 2026-12-17 (iteration 259): xstring's _Tr::copy (was `memcpy(ptr + len, s, m);`): the original's count copy in eax.
-            std::char_traits<char>::copy(ptr + len, s, m);
-            Eos(n);
-        }
-    }
-    void AssignB(const char* s)                                          // assign(s): _Grow as a call, _Eos inline
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    void AppendB(const char* s, unsigned int m)                          // append(s, n): _Grow as a call, _Eos inline
-    {
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            memcpy(ptr + len, s, m);
-            ptr[len = n] = 0;
-        }
-    }
-    void AppendS(const SfxRec* x)                                        // append(*(string*)x, 0, npos)
-    {
-        unsigned int n = std::string::npos;
-        unsigned int k = x->len;
-        if (k < n) n = k;
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        unsigned int e;
-        if (0 < n && Grow(e = n + len, false)) {
-            // 2026-12-17 (iteration 259): xstring's _Tr::copy (was `memcpy(len + ptr, x->ptr == 0 ? NullStr::Get() : x->ptr, n);`).
-            std::char_traits<char>::copy(ptr + len, x->ptr == 0 ? NullStr::Get() : x->ptr, n);
-            ptr[len = e] = 0;
-        }
-    }
-    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
-#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-#endif
-};
+
+// 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
+static inline T_56b0b0* Snd() { return DAT_0056b0b0; }   // the sound system, at every use in LoadSoundFiles
+// fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
+static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)DAT_0056b0c8 + 0x139490))[i]; }
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
@@ -167,6 +77,9 @@ SampleHolder* Stage::SoundForRoll(int i)
 //     the original, the buffer overflows for stage numbers >= 1000 (stages are single digits);
 // (3) SndPath copies through std::char_traits<char>::copy (count copy in eax);
 // (4) SndPath's destructor is xstring's _Tidy(true) expanded (see SndPath), which gives the ptr-before-len loads at the copies.
+// 2026-12-23 (iteration 323): exact on real std::strings (Stage::name is one now) with the three log calls of the 1.00 build at their places; levers 3 and 4 above
+// are gone with SndPath. The source array is allocated by the member pointCount (with the local count2 the loop bound is hoisted and i counts down).
+// Previous lines: commit 1a3dffb7.
 // History: analysis/history/unk_416240.md
 void Stage::LoadSoundFiles()
 {
@@ -175,21 +88,20 @@ void Stage::LoadSoundFiles()
     int magic, ver;
     npfRecs = 0;
     npfCount = 0;
-#if 0 // 2026-12-17 (iteration 262): old line (Stage::name viewed as a std::string)
-    SndPath path(*(std::string*)&name);
-#endif
-    SndPath path(name);
+    DEBUG_LOG("Load pacenotes");
+    std::string path = name;
     do {
-        path.AppendOut("data/stage", strlen("data/stage"));
+        path += "data/stage";
         _itoa(stageCount, num, 10);
-        path.AppendOut(num, strlen(num));
-        path.AppendA(".npf");
+        path += num;
+        path += ".npf";
         if (File::Exists(path.c_str())) {
             File f;
             f.Open(path.c_str(), 0x81);
             f.Read(&magic, 4);
             f.Read(&ver, 4);
             if (magic == 0x1234 && ver == 100) {
+                DEBUG_LOG("Loading pacenotes");
                 int count;
                 f.Read(&count, 4);
                 npfCount = count;
@@ -202,7 +114,7 @@ void Stage::LoadSoundFiles()
                         f.Read(&tmp, 4);
                         r->id[j] = (char)tmp;
                         if (tmp != -1)
-                            DAT_0056b0b0->LoadSpeech(tmp);
+                            Snd()->LoadSpeech(tmp);
                     }
                     f.Read(r->pointA, 0xc);
                     f.Read(r->pointB, 0xc);
@@ -210,14 +122,12 @@ void Stage::LoadSoundFiles()
             }
             f.Close();
         }
-#if 0 // 2026-12-17 (iteration 262): old line
-        path.Assign(*(std::string*)&name, 0, std::string::npos);
-#endif
-        path.Assign(name, 0, std::string::npos);
-        path.AppendA("data/stage");
+        path = name;
+        path += "data/stage";
         _itoa(stageCount, num, 10);
-        path.AppendA(num);
-        path.AppendA(".spf");
+        path += num;
+        path += ".spf";
+        DEBUG_LOG("load soundfile %s", path.c_str());
         if (!File::Exists(path.c_str()))
             break;
         File f2;
@@ -227,23 +137,23 @@ void Stage::LoadSoundFiles()
         if (magic == 0x3100 && ver == 100) {
             f2.Read(&count2, 4);
             pointCount = count2;
-            SoundSource* src = new SoundSource[count2];
+            SoundSource* src = new SoundSource[pointCount];
             sounds24d4 = src;
             for (int i = 0; i < pointCount; i++) {
                 Vector3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
-                SfxRec* r = (SfxRec*)((char*)DAT_0056b0c8 + idx * 0x20 + 0x139490);
-                path.AssignB("data/soundfx/");
-                path.AppendS(r);
+                SfxRec* r = Sfx(idx);
+                path = "data/soundfx/";
+                path += r->name;
                 src[i].is3D = true;
                 src[i].loop = true;
-                src[i].SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
+                src[i].SetSample(Snd()->LoadSample(path.c_str()));
                 src[i].SetVolume(r->volume * DAT_0050143c / 100);
                 src[i].SetRange(r->nearDist, r->farDist);
                 pos.y = pos.y + r->height;
                 src[i].SetPosition(&pos);
-                DAT_0056b0b0->AddSource(&src[i]);
+                Snd()->AddSource(&src[i]);
             }
         }
         f2.Close();

@@ -1,0 +1,497 @@
+Car::Car 0x45e480 with real std::string / std::vector everywhere (iteration 324). Applies to src/unk_45e480.cpp of that iteration.
+13478 bytes, 8786 differing: not better than the merged form (13702 / 1214). Conditions: comment above the constructor.
+--- a/src/unk_45e480.cpp
++++ b/src/unk_45e480.cpp
+@@ -392,6 +392,26 @@
+ // call after `path += "dirt.tga"` (c_str, Next, Data, FirstMesh, ResetMessage, 0x48e660, ~string) is an inline function refused past the 35000 total,
+ // and the loop's Next after ~string points to `while (node) { ...; node = node->Next(); }`. Simulated with inlsim.py on that lead: all key sites but the
+ // last `+=` agree at 14250 to 14290 nodes with its 303 sites (it has 14185); no size tried expands that `+=` as well.
++inline CarMaterialNode* CarMaterialNode::Next()
++{
++    return next;
++}
++inline Sprite* CarMaterialNode::Data()
++{
++    return data;
++}
++inline MeshNode* ModelObject::FirstMesh()
++{
++    return meshes.At(0);
++}
++inline void Car::ResetMessage()
++{
++    messageId = 0;
++    messageTime = -60000;
++}
++inline void Car::FUN_0048e660()
++{
++}
+ static inline void SetFollower(SpringFollower& f, float stiffness, float damping, float rest, float lower, float upper)
+ {
+     f.stiffness = stiffness;
+@@ -408,6 +428,30 @@
+ static inline void SetAlpha(Sprite* m, int v) { ((Color&)m->unk84).a = v; }
+ static inline void SetSource(Sprite* m, int v) { m->unk18 = v; }
+ static inline void SetDest(Sprite* m, int v) { m->unk1c = v; }
++static inline void SetLampMat(Sprite* m, float opacity, int blend, int alpha, int flags)
++{
++    m->unk40[3] = opacity;
++    m->unk38 = blend;
++    ((Color&)m->unk84).a = alpha;
++    m->unk9c |= flags;
++}
++static inline void SetWindowMat(Sprite* m, float opacity, int blend, int alpha, int source, int dest, int keep, int set, int extra)
++{
++    m->unk40[3] = opacity;
++    m->unk38 = blend;
++    ((Color&)m->unk84).a = alpha;
++    m->unk18 = source;
++    m->unk1c = dest;
++    m->unk9c = (m->unk9c & keep) | set | extra;
++}
++static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.off = s->texture; }
++static inline void SetLampSprite(CarLamp& l, Sprite* s) { l.target = &s->texture; l.off = s->texture; }
++static inline void SetTexture(CarLight* l, void* t) { l->texture = t; }
++static inline void SetMirror(CarLight* l, int v) { l->mirror = v; }
++static inline void SetLight(LightRec& r, CarLight* l) { r.light = l; }
++static inline void SetLocal(CarLight* l, const SceneTransform& t) { l->local = t; }
++static inline void SetBias(CarLight* l, float v) { l->bias = v; }
++static inline void SetExponent(CarLight* l, float v) { l->exponent = v; }
+ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
+ {
+     // ---- phase B/C: counters, the shared caches, default values ----
+@@ -488,15 +532,9 @@
+     obj202c = 0;
+     driver = 0;
+     unk200c = 0;
+-    vec20c4.z = 0;
+-    vec20c4.y = 0;
+-    vec20c4.x = 0;
+-    vec20d0.z = 0;
+-    vec20d0.y = 0;
+-    vec20d0.x = 0;
+-    vec20ac.z = 0;
+-    vec20ac.y = 0;
+-    vec20ac.x = 0;
++    SetZero(vec20c4);
++    SetZero(vec20d0);
++    SetZero(vec20ac);
+     indicatorRpm = 0;
+     indicatorSpeed = 0;
+     colourA = 0;
+@@ -508,9 +546,7 @@
+     set208c = 0;
+     set2090 = 0;
+     set2094 = 0;
+-    vec20b8.z = 0;
+-    vec20b8.y = 0;
+-    vec20b8.x = 0;
++    SetZero(vec20b8);
+     noise = 0;
+     interiorLo = 0;
+     steeringLo = 0;
+@@ -540,19 +576,19 @@
+     vec1464.Reserve(0x400);
+ 
+     // ---- phase D: file names, the loaders, the model files ----
+-    CarString dir("data/cars/car_");
++    std::string dir("data/cars/car_");
+     char number[8];
+     _itoa(b, number, 10);
+-    dir.AppendOut(number, strlen(number));
+-    dir.AppendInline("/");
++    dir += number;
++    dir += "/";
+     DEBUG_LOG("load settings");
+-    LoadCarIni(CarPath(dir, "car.ini").c_str(), DAT_004fb130[b]);
+-    drivetrain.LoadConfig(CarPath(dir, "engine.ini").c_str(), DAT_004fb188[b]);
+-    LoadTiresIni(CarPath(dir, "tires.ini").c_str(), DAT_004fb1e0[b]);
++    LoadCarIni((dir + "car.ini").c_str(), DAT_004fb130[b]);
++    drivetrain.LoadConfig((dir + "engine.ini").c_str(), DAT_004fb188[b]);
++    LoadTiresIni((dir + "tires.ini").c_str(), DAT_004fb1e0[b]);
+     DEBUG_LOG("load materials");
+     LoadTextures(dir);
+-    CtorPathString modelPath = JoinPath(dir, "model.bmf");
+-    CtorPathString collisionPath = JoinPath(dir, "collision.bmf");
++    std::string modelPath = dir + "model.bmf";
++    std::string collisionPath = dir + "collision.bmf";
+     if (!(flags & 4)) {
+         InitSounds(dir);
+     }
+@@ -595,10 +631,7 @@
+     for (i = 0; i < (int)modelFile.parts.size(); i++) {
+         ModelObject* part = modelFile.parts[i];
+         part->id = 1 << DAT_00508f60;
+-        const char* name = NullStr::Get();
+-        if (part->name.ptr) {
+-            name = part->name.ptr;
+-        }
++        const char* name = ((std::string&)part->name).c_str();
+         if (!_stricmp(name, "body")) {
+             bodyPart = part;
+             DEBUG_LOG("body imported");
+@@ -676,18 +709,16 @@
+         else if (!_stricmp(name, NAME))                                                               \
+         {                                                                                           \
+             CarLight* light = new CarLight;                                                         \
+-            light->local = part->local;                                                             \
+-            light->position.x = part->position.x;                                                   \
+-            light->position.y = part->position.y;                                                   \
+-            light->position.z = part->position.z;                                                   \
+-            light->texture = flareTex[K];                                                           \
++            SetLocal(light, part->local);                                                             \
++            light->position = part->position;                                                   \
++            SetTexture(light, flareTex[K]);                                                           \
+             light->SetSize(flare[K].radius);                                                        \
+-            light->bias = PassFloat(flare[K].bias);                                                 \
++            SetBias(light, PassFloat(flare[K].bias));                                               \
+             if (MIRROR) {                                                                           \
+-                light->mirror = 1;                                                                  \
++                SetMirror(light, 1);                                                                  \
+             }                                                                                       \
+-            light->exponent = PassFloat(flare[K].exponent);                                         \
+-            SLOT.light = light;                                                                     \
++            SetExponent(light, PassFloat(flare[K].exponent));                                         \
++            SetLight(SLOT, light);                                                                     \
+         }
+         LIGHT_BRANCH("light_front_left01", lightFrontLeft[0], 0, 0)
+         LIGHT_BRANCH("light_front_left02", lightFrontLeft[1], 0, 0)
+@@ -743,28 +774,20 @@
+     // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
+     // and `((SceneNode*)bo)->name`)
+     body = new CarBody(bodyPart, bodyParam, &bodyVecA, &bodyVecB);
+-    ((ObjectName*)&body->name)->Assign("Rigidbody of the car");
++    (std::string&)body->name = "Rigidbody of the car";
+     {
+         for (i = 0; i < 4; i++) {
+             ModelObject* t = tyre[i];
+             MeshNode* mesh = t->meshes.At(0); // 2026-12-15 (iteration 237): was SnapMesh*
+-            float* sp = spring[i].anchor;
+-            sp[0] = t->position.x;
+-            sp[1] = t->position.y;
+-            sp[2] = t->position.z;
+-            float* pos = &wheel[i].position.x; // 2026-12-15 (iteration 237): SceneNode::position (was the float array)
+-            pos[0] = t->position.x;
+-            pos[1] = t->position.y;
+-            pos[2] = t->position.z;
+-            wheel[i].vec124.x = t->position.x;
+-            wheel[i].vec124.y = t->position.y;
+-            wheel[i].vec124.z = t->position.z;
++            *(ScenePoint*)spring[i].anchor = t->position;
++            wheel[i].position = t->position;
++            wheel[i].vec124 = t->position;
+             wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)
+         }
+     }
+     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
+         ModelObject* part = collisionFile.parts[i];
+-        if (!_stricmp(part->name.ptr ? part->name.ptr : NullStr::Get(), "collision")) {
++        if (!_stricmp(((std::string&)part->name).c_str(), "collision")) {
+             body->SetCollision(part);
+         }
+     }
+@@ -889,10 +912,8 @@
+     so->f164 = 0.06f;
+     so->f168 = 0;
+     so->f15c = 2.0f;
+-    ((ObjectName*)&so->name)->Assign("drive light");
+-    so->position.x = shadowPos.x;
+-    so->position.y = shadowPos.y;
+-    so->position.z = shadowPos.z;
++    (std::string&)so->name = "drive light";
++    so->position = *(ScenePoint*)&shadowPos;
+     so->boundsA.d = 150.0f;
+     // RawMatrix is the SceneTransform (include/unk_46c2c0.h has the 0x4b5760 method)
+     // 2026-12-15 (iteration 232): was `RawMatrix& lm = *(RawMatrix*)&so->local;` (RawMatrix is SceneTransform now).
+@@ -1012,115 +1033,72 @@
+ 
+     // ---- phase I: the materials of the model ----
+     void* dirt = 0;
+-    MaterialIter it(materials.m_head);
+-    for (; it.node; it.Advance()) {
+-        Sprite* m = it.Data();
++    CarList<Sprite*>::Node* node = materials.m_head;
++    while (node) {
++        Sprite* m = node->Data();
+         if (m->unkb8 != -1) {
+             m->unk98 = 15;
+         }
+         if (m->name.size()) {
+             if (strstr(m->name.c_str(), "#E")) {
+-                vec1bcd4.push_back(it.Data());
++                vec1bcd4.push_back(node->Data());
+             }
+         }
+         if (!_stricmp(m->name.c_str(), "#E1 rearlight_left")) {
+-            SetOpacity(m, lampB);
+-            SetBlend(m, a18);
+-            SetAlpha(m, w);
+-            Flags(m) |= c1c;
+-            lightBrake[0].target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lightBrake[0].off = it.Data()->texture;
+-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
++            SetLampMat(m, lampB, a18, w, c1c);
++            SetLampSprite(lightBrake[0], node->Data());
++            ModelObject* go = new ModelObject(body, (MeshMaterial*)node->Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+             glow[0] = go;
+-            ((CarString*)&((SceneNode*)go)->name)->AssignInline("rearlights left");
++            (std::string&)go->name = "rearlights left";
+             go->meshes.At(0)->chunks[0]->material = (MeshMaterial*)sprite1be90;
+             go->AttachTo(body);
+         } else if (!_stricmp(m->name.c_str(), "#E1 rearlight_right")) {
+-            SetOpacity(m, lampB);
+-            SetBlend(m, a18);
+-            SetAlpha(m, w);
+-            Flags(m) |= c1c;
+-            lightBrake[1].target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lightBrake[1].off = it.Data()->texture;
+-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
++            SetLampMat(m, lampB, a18, w, c1c);
++            SetLampSprite(lightBrake[1], node->Data());
++            ModelObject* go = new ModelObject(body, (MeshMaterial*)node->Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+             glow[1] = go;
+             go->meshes.At(0)->chunks[0]->material = (MeshMaterial*)sprite1be90;
+             go->AttachTo(body);
+         } else if (!_stricmp(m->name.c_str(), "#E1 headlight_left")) {
+-            SetOpacity(m, lampB);
+-            SetBlend(m, a18);
+-            SetAlpha(m, w);
+-            Flags(m) |= c1c;
+-            lightFrontLeft[0].target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lightFrontLeft[0].off = it.Data()->texture;
+-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
++            SetLampMat(m, lampB, a18, w, c1c);
++            SetLampSprite(lightFrontLeft[0], node->Data());
++            ModelObject* go = new ModelObject(body, (MeshMaterial*)node->Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+             glow[2] = go;
+             go->meshes.At(0)->chunks[0]->material = (MeshMaterial*)sprite1be90;
+             go->AttachTo(body);
+         } else if (!_stricmp(m->name.c_str(), "#E1 headlight_right")) {
+-            SetOpacity(m, lampB);
+-            SetBlend(m, a18);
+-            SetAlpha(m, w);
+-            Flags(m) |= c1c;
+-            lightFrontRight[0].target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lightFrontRight[0].off = it.Data()->texture;
+-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
++            SetLampMat(m, lampB, a18, w, c1c);
++            SetLampSprite(lightFrontRight[0], node->Data());
++            ModelObject* go = new ModelObject(body, (MeshMaterial*)node->Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+             glow[5] = go;
+             go->meshes.At(0)->chunks[0]->material = (MeshMaterial*)sprite1be90;
+             go->AttachTo(body);
+         } else if (!_stricmp(m->name.c_str(), "#E1 window front")) {
+-            SetOpacity(m, lampOpacity);
+-            SetBlend(m, l64);
+-            SetAlpha(m, w);
+-            SetSource(m, l5c);
+-            SetDest(m, l60);
+-            Flags(m) = (Flags(m) & l58) | l68 | c1c;
+-            lamp0.target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lamp0.off = it.Data()->texture;
++            SetWindowMat(m, lampOpacity, l64, w, l5c, l60, l58, l68, c1c);
++            SetLampSprite(lamp0, node->Data());
+             if (v14 && m->texture) {
+                 m->texture->alphaBoost = v14;
+             }
+         } else if (!_stricmp(m->name.c_str(), "#E1 window back")) {
+-            SetOpacity(m, lampOpacity);
+-            SetBlend(m, l64);
+-            SetAlpha(m, w);
+-            SetSource(m, l5c);
+-            SetDest(m, l60);
+-            Flags(m) = (Flags(m) & l58) | l68 | c1c;
+-            lamp1.target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lamp1.off = it.Data()->texture;
++            SetWindowMat(m, lampOpacity, l64, w, l5c, l60, l58, l68, c1c);
++            SetLampSprite(lamp1, node->Data());
+             if (v14 && m->texture) {
+                 m->texture->alphaBoost = v14;
+             }
+         } else if (!_stricmp(m->name.c_str(), "#E1 window leftside")) {
+-            SetOpacity(m, lampOpacity);
+-            SetBlend(m, l64);
+-            SetAlpha(m, w);
+-            SetSource(m, l5c);
+-            SetDest(m, l60);
+-            Flags(m) = (Flags(m) & l58) | l68 | c1c;
+-            lamp2.target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lamp2.off = it.Data()->texture;
++            SetWindowMat(m, lampOpacity, l64, w, l5c, l60, l58, l68, c1c);
++            SetLampSprite(lamp2, node->Data());
+             if (v14 && m->texture) {
+                 m->texture->alphaBoost = v14;
+             }
+         } else if (!_stricmp(m->name.c_str(), "#E1 window rightside")) {
+-            SetOpacity(m, lampOpacity);
+-            SetBlend(m, l64);
+-            SetAlpha(m, w);
+-            SetSource(m, l5c);
+-            SetDest(m, l60);
+-            Flags(m) = (Flags(m) & l58) | l68 | c1c;
+-            lamp3.target = &it.Data()->texture; // 2026-12-16 (iteration 246): was MaterialSprite* ms
+-            lamp3.off = it.Data()->texture;
++            SetWindowMat(m, lampOpacity, l64, w, l5c, l60, l58, l68, c1c);
++            SetLampSprite(lamp3, node->Data());
+             if (v14 && m->texture) {
+                 m->texture->alphaBoost = v14;
+             }
+         } else if (strstr(m->name.c_str(), "#E")) {
+-            SetOpacity(m, lampA);
+-            SetBlend(m, i54);
+-            SetAlpha(m, w);
+-            Flags(m) |= c1c;
++            SetLampMat(m, lampA, i54, w, c1c);
+         } else if (!_stricmp(m->name.c_str(), "windows")) {
+             if (m->texture) {
+                 m->texture->EnableAlpha();
+@@ -1132,13 +1110,11 @@
+             marker = (MaterialSprite*)m;
+         }
+         if (m->unkbc == 1 && nightCar) {
+-            int lampTex;
++            int lampTex = 0;
+             switch (kind) {
+             case 0:
+                 if (DAT_0056b0ac->vf76(0x13)) {
+                     lampTex = 0x13;
+-                } else {
+-                    continue;
+                 }
+                 break;
+             case 1:
+@@ -1146,8 +1122,6 @@
+                     lampTex = 0x15;
+                 } else if (DAT_0056b0ac->vf76(0x17)) {
+                     lampTex = 0x17;
+-                } else {
+-                    continue;
+                 }
+                 break;
+             case 2:
+@@ -1155,62 +1129,21 @@
+                     lampTex = 0x14;
+                 } else if (DAT_0056b0ac->vf76(0x16)) {
+                     lampTex = 0x16;
+-                } else {
+-                    continue;
+                 }
+                 break;
+-            default:
+-                continue;
+             }
+-            SetBlend(m, lampTex);
+-            {
+-                PtrVec* v = (PtrVec*)&vec1bcc4;
+-                // 2026-12-16 (iteration 246): x, P, S, Q, F, B, E were MaterialSprite (the vector holds the list's Sprites).
+-                Sprite* x = it.Data();
+-                Sprite** P = v->last;
+-                if ((unsigned int)(v->end - v->last) < 1) {
+-                    unsigned int N = v->Size() + (1 < v->Size() ? v->Size() : 1);
+-                    int An = (int)N;
+-                    if (An < 0) {
+-                        An = 0;
+-                    }
+-                    Sprite** S = (Sprite**)operator new(An * sizeof(Sprite*));
+-                    Sprite** Q = v->UcopyInline(v->first, P, S);
+-                    ConstructPtr(Q, x);
+-                    v->UcopyInline(P, v->last, Q + 1);
+-                    operator delete(v->first);
+-                    v->end = S + N;
+-                    v->last = S + v->Size() + 1;
+-                    v->first = S;
+-                } else if ((unsigned int)(v->last - P) < 1) {
+-                    v->Ucopy(P, v->last, P + 1);
+-                    v->Ufill(v->last, 1 - (v->last - P), x);
+-                    Sprite** F;
+-                    for (F = P; F != v->last; ++F) {
+-                        *F = x;
+-                    }
+-                    v->last += 1;
+-                } else {
+-                    v->Ucopy(v->last - 1, v->last, v->last);
+-                    Sprite** B = v->last;
+-                    Sprite** E = v->last - 1;
+-                    while (E != P) {
+-                        *--B = *--E;
+-                    }
+-                    Sprite** F;
+-                    for (F = P; F != P + 1; ++F) {
+-                        *F = x;
+-                    }
+-                    v->last += 1;
++            if (lampTex) {
++                SetBlend(m, lampTex);
++                vec1bcc4.push_back(node->Data());
++                if (!dirt) {
++                    std::string path(dir);
++                    path += "dirt.tga";
++                    dirt = textureCache->Load(path.c_str(), 0x40);
+                 }
++                m->unk08 = (int)dirt;
+             }
+-            if (!dirt) {
+-                CarString path(dir);
+-                path.AppendLate("dirt.tga");
+-                dirt = textureCache->Load(path.CStrOut(), 0x40);
+-            }
+-            m->unk08 = (int)dirt;
+         }
++        node = node->Next();
+     }
+ 
+     // ---- phase J: the mesh list, texture release, default setups ----
+@@ -1284,7 +1217,7 @@
+     FUN_0048e660();
+     RepairAll();
+     // 2026-12-16 (iteration 246): was `for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); ...` with `MaterialSprite* orig`.
+-    for (CarList<Sprite*>::Node* node = ((CarList<Sprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
++    for (node = ((CarList<Sprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
+         Sprite* orig = node->Data();
+         Sprite* copy = new Sprite; // 2026-12-23 (iteration 322): was the MaterialSprite stand-in
+         copy->Assign(orig);
+@@ -2659,25 +2592,13 @@
+ // FUNCTION: RALLYTROPHY 0x464990
+ // 2026-12-16 (iteration 246): the list is CarList<Sprite*>; old line: // SYMBOL: ?Next@Node@?$CarList@PAVMaterialSprite@@@@QAEPAU12@XZ
+ // SYMBOL: ?Next@Node@?$CarList@PAVSprite@@@@QAEPAU12@XZ
+-CarMaterialNode* CarMaterialNode::Next()
+-{
+-    return next;
+-}
+ 
+ // FUNCTION: RALLYTROPHY 0x4649a0
+ // 2026-12-16 (iteration 246): the list is CarList<Sprite*>, Data returns Sprite* (was MaterialSprite*); old line: // SYMBOL: ?Data@Node@?$CarList@PAVMaterialSprite@@@@QAEPAVMaterialSprite@@XZ
+ // SYMBOL: ?Data@Node@?$CarList@PAVSprite@@@@QAEPAVSprite@@XZ
+-Sprite* CarMaterialNode::Data()
+-{
+-    return data;
+-}
+ 
+ // FUNCTION: RALLYTROPHY 0x4649b0
+ // 2026-12-15 (iteration 245): ModelObject::FirstMesh (ModelFilePart is ModelObject); was `MeshNode* ModelFilePart::FirstMesh()`
+-MeshNode* ModelObject::FirstMesh()
+-{
+-    return meshes.At(0);
+-}
+ 
+ // Module-end guard pair VC6 emits for files that include the STL headers:
+ // guard bit 0 of 0x5826d5, then atexit(0x402c90).
+@@ -2697,11 +2618,6 @@
+ typedef void Generated_4649f0();
+ 
+ // FUNCTION: RALLYTROPHY 0x464a50
+-void Car::ResetMessage()
+-{
+-    messageId = 0;
+-    messageTime = -60000;
+-}
+ 
+ // FUNCTION: RALLYTROPHY 0x464a70
+ LightRec::LightRec()
+@@ -2728,6 +2644,3 @@
+ // 2026-12-15 (iteration 211): Car's empty method called as car->FUN_0048e660() (src/unk_48f130, 481390, 4807d0, 48f670, 491fb0 and the
+ // constructor). It is defined here so the class has no declaration without a Car:: definition; the linker folds this empty body into
+ // 0x48e660 (RaceMode::Lock in unk_4856e0.cpp holds the FUNCTION marker), so there is none here.
+-void Car::FUN_0048e660()
+-{
+-}

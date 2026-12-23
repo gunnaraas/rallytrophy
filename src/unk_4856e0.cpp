@@ -3603,38 +3603,16 @@ typedef void Generated_48b050();
 
 // ---- big draw functions ----
 
-// NONMATCHING: RALLYTROPHY 0x48b080
-// 2026-11-17 (~25 compiles, 143 insns unchanged): sx/sy/z order and placement, room/local in or before the loop, accumulate room. The original keeps a zero in ebp (`xor ebp,ebp`, `push ebp` for every flags argument, EH and z slot stores from it); every non-volatile zero form folds to `push 0`, so the volatile z stays.
-// Tried 2026-10-31: 188->152 insns with `RaceMode* volatile self = this` (this reloaded from its slot) and a volatile-stored zero `z` used for every flags argument (the original keeps 0 in ebp); volatile/int copies of xRank/xCar/xPoints, count/min forms, decl-order swaps and plain z (constant-folded) gave nothing more; still differs in frame size (0x48 vs 0x58) and the float local slots.
-// Tried 2026-11-01 re-pass: ~35 variants (no volatile self, plain z, result-first/result as flag arg, volatile award/count, point-loop forms, scored/count forms, iw/ih int locals, sy split, z placement); only iw/ih int locals before sx/sy helped (152->150 insns). Still differs: original keeps count/min in ebx/ebp (ours ebx/edi), spills this after push edi, and has 0x58 frame with xRank/xCar/xPoints copied through int regs at loop entry.
-// Pass 2026-11-13: 145->143 insns (807->750 differing bytes): xName declared before y, volatile z store moved after the iw/ih reads (just before Draw). Tried and rejected: done/result/loop counter as the shared zero (ebp), `volatile int done` (139 insns but new volatile), reordered done tests, sx/sy/iw/ih/color order swaps, ternary min.
-// 1390 vs 1422 bytes. Logic and all call sequences match; the original spills `this` to [esp+0x28] from entry,
-// keeps count/min in ebx/ebp, keeps 0 in ebp for every flags argument, and has a 0x58 frame (this build 0x48). It
-// also copies several float locals (xRank/xCar/xPoints) through integer registers at the loop entry and places
-// the points string at [esp+0x78] (the dead argument slot); none of that was reproduced.
+// FUNCTION: RALLYTROPHY 0x48b080
+// 2026-12-23 (iteration 314): EXACT (766 -> 0). Traced (colouring, stack slots): with `this` unallocated the award loop keeps p, the old total
+// and the bonus in registers; the zero web holds ebp through the three header Prints only if `row` is declared before the `if`; `points` below 4
+// bytes sorts first and takes the dead `award` slot, so sy / sx get their own slots; with no iw / ih locals and `done` declared before sx, both
+// fild temporaries share the yHead / xName slot. CarTypeName (above) gives the row loop's scratch registers. The `this` note above is superseded.
+// Previous lines: commit e92556f4.
 // Draws the championship points table after a race. With `award` set, the first six players of
 // DAT_00565494 are scored (DAT_004ff054 = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
 // press ends the screen.
-// 2026-12-06 (rung 10, t2), NOT applied (bytes worse, 774-834 vs 750): the 0x48a920 levers (header Prints with `sx * 184.0f`
-// expressions and xRank/xCar/xPoints declared after them; `color.value` written per branch) reproduce the original's
-// float temp copies before the row loop, and an `int i = 0` declared before the first Draw makes VC6 hold the zero in ebp and
-// push it as the flags argument (it reuses a register that already holds 0), as in 1.00. A row loop of
-// `Player** pp = DAT_00565494; do { ... i++; _itoa(i, rank, 10); ... pp++; } while (i < DAT_00565490);` gives the original's
-// edi cursor and `inc ebp; push ebp`. Still open: the original does not promote `this` (spilled at entry, count ebx,
-// min ebp, cursor edi); without `volatile self` ours puts `this` in a callee-saved register and shifts count/min.
-// Reusing one variable for min and the row counter changes nothing.
-// 2026-12-08 (iteration 73, ~22 compiles, NOT applied): 0x48a070/0x48a920 idioms again. Header Prints as `sx * 184.0f` expressions with xRank/xCar/xPoints after them: 750 -> 785 (volatile self kept) / 848 (no volatile). Without `volatile self` and with `int z = 0` as flags AND row counter (`z++`, do-while): sizes 1392-1416, row loop and `inc ebp; push ebp` match, but flags pushes fold to `push 0` after the first Draw and `this` stays in ebx (copy kept at [esp] too); z at function top = 1424/847. Default-constructed `Color color; color.value = X;` = identical (750). do-while `int i` row counter with volatile self = 768. The unmatched core is the same: unfoldable zero in ebp, `this` spilled only, and a never-read zero store at [esp+0x38] next to the ih slot.
-// 2026-12-08 (steering cleanup): removed `RaceMode* volatile self = this` and volatile z (now plain `int z = 0`). Steering bought: 1410 built/750 differing -> 1405/828 plain. Plain retries (i=z, done=z) identical, 828.
-// 2026-12-08 (rung 7, ~60 compiles, partial): named `int bonus = DAT_004ff054[i]` in the award loop (its extra local takes the callee-saved register, so `this` is spilled at entry like the original): 1405/828 -> 1405/757 and 315 -> 223 differing insns. Header Prints as `sx * 184.0f` expressions with xRank/xName/xCar/xPoints declared after them, plus a do-while row loop over a `Player**` cursor with `int row` and a `Player* p` local: 1426 built/757 differing (194 insns). Not reproduced: count/min stay in ebp/ebx (original ebx/ebp; ternary, decl order, extra count uses, commuted add all unchanged), and the zero held in ebp for every header flags argument (all non-volatile zero forms still fold to `push 0` after the first Draw; z as row counter keeps only the first). (Merge review 2026-12-08: the single-use `int bonus = DAT_004ff054[i]` copy is temp-copy steering in a non-exact function and was NOT merged: without it 1427/829 (the cursor loop, inline header x expressions and dropped z kept for readability and the 17 -> 5 size gap). Restore it, tagged fakematch, only if the rest goes exact.)
-// 2026-12-08 (iteration 90, ~300 compiles, rank sweep, NOT applied): copies/splits of count (`int n = count`, `lim = scored`, ternary/if2 min forms) and `RaceMode* self = this` change nothing (all 757 with the bonus copy). The lever is the zero's declaration position: `int z = 0;` declared AFTER the award block (just before iw/ih; at function top it is worse, 818) and reused as the row counter (do-while `z++`, `_itoa(z, ...)`, Draw/header Prints with `z` as flags) with the bonus copy gives count=ebx, min=ebp like the original (min and z share ebp, disjoint lifetimes), 1421 built / 743 differing / 116 insns, but is steering and not exact: header flags pushes still fold to `push 0` after the first Draw (z reset, z as k/i loop counter, split decl/init, GetWidth flags all unchanged), `mov [esp+N],ebp` slot store missing, and the award/k loops keep different scratch registers (p,old,bonus = ecx,edx,edi vs original edx,edi,ecx; k-loop limit edx vs original edi; `int n` limit local, do-while, `Player* q`, `+=`, commuted add, bonus-first order all unchanged or worse).
-// 2026-12-09 (rung 2, ~60 compiles): size 1427 -> 1422, differing 829 -> 660, insdiff --norm lines 274 -> 96. Levers: inline one-argument `SetPoints(p, old + bonus)` setter in the award loop (its argument temp takes the register, so `this` is spilled at entry like the original: 274 -> 112 lines) and `int row = 0` declared at function scope before `Color color` (size becomes exact; plain declaration, no steering). Row cursor read as `(*pp)->` instead of a `p` local: size 1417-1421 but more lines (132-141); count/min forms, z/flags as row, row at other positions unchanged or worse. Still open: zero in ebp for flags pushes, count/min registers (ebx/ebp), loop scratch registers.
-// Merge review 2026-12-09: NOT merged. The one-use __forceinline SetPoints setter is steering (unk1a54 is written directly in unk_44d260/unk_490950), and the row move alone is worse (1420 bytes, 292 lines vs base 274). Setter + row = 1422/660, 96 lines: a lead only if the function can go exact (then tag // fakematch:).
-// 2026-12-09 (iteration 116, rung 2b, ~45 compiles, NOT applied): on top of setter + `int row` at scope, three more levers reach 84 insdiff lines / 1420 bytes / 6 differing hunks (from 274 / 1427): (1) `Player* p = DAT_00565494[k]; p->unk1a60 = k + 1;` in the rank loop, which makes VC6 hold the zero in ebp (`xor ebp,ebp`, `push ebp` for Draw, title GetWidth/Print and header Print 1); (2) the row loop reads `(*pp)->` instead of a `p` local (cursor in edi like the original); (3) `int done = 0;` declared between sx and sy (done is spilled to the stack as in the original, its zero stored from ebp). Setter and k-loop `p` are both needed (without the setter 174 lines, without the k-loop p 108). Left: header Prints 2 and 3 still fold the flags to `push 0` (using `row` there changes nothing), loop scratch registers (unk2c temp edx vs eax; device global loaded before the x argument instead of after), final tail device load order. Volatile done, volatile-free xCar/yHead variants, decl orders, itoa order, named car-name temp: no gain.
-// 2026-12-13 (iteration 127, rung 3b, ~50 compiles, NOT applied): rebuilt the iteration-116 variant (setter + row at scope + k-loop p + (*pp)-> + done between sx and sy): 1420 bytes, 86 insdiff +/- lines (base 1427, 276). New: a named `int carIdx = (*pp)->unk2c + 0x138;` passed to FUN_00405380 in the row loop makes the whole row loop match (86 -> 12 lines, 1418 bytes; saved variant in the iteration's scratch, steering only). Left: (1) `or eax,-1; mov [color],eax` scheduled before the sx/sy loads (orig after), (2) title.y store before the fmul (orig after), (3) header Prints 2 and 3 push 0 instead of ebp (every variable/temp form folds; str/x temps, row/done as flags, row/done/sy/sx decl placement unchanged), (4) frame 0x5c vs 0x58: iw/ih fild temp sits in the dead award slot and sy shares it (orig: temp at 0x2c, sy at 0x10, sx at 0x14). No-iw/ih form: 1423 bytes, same lines. Natural-only row/done moves on the base are worse (294/265/283 lines).
-// 2026-12-13 (iteration 128, rung 3b, ~65 compiles, NOT applied): from the iteration-127 steered lead (1418 bytes, 706 differing, 10 insdiff --norm lines). New finding on hunk (4): the original's dead `award` slot holds only the title fild temp, the header `sx * 184` CSE temp, the `points` _itoa buffer (lea [award]: a 12-byte buffer at the 4-byte arg slot) and the tail title temp; no named local. Ours lets `iw` take the slot and sy share it. `_itoa(..., (char*)&award, 10)` (pun, frame 0x58, sx/sy at the original 0x14/0x10, 1400 bytes, 688 differing, 10 lines; temps then stay out of the slot) is the only form that moved it; points as char[4]/char[8]/int/function-scope/other declaration spots, sx/sy/iw/ih declared at top, iw/ih in a block, one reused int, no iw/ih (1421 bytes, same 10 lines), award reused as done (sy/sx order right, done takes the slot) or result: no fix. (1) color store first: direct scaleX/scaleY stores, color before Draw, row after color, scale-first order unchanged or worse. (2) title.y: a `half` float split, `title.x -=`, double half, title.y after title.x unchanged or worse. (3) not re-tried beyond the notes.
-// 2026-12-14 (iteration 144, rung 3b, ~42 compiles): natural-only rework, 1427/829/274 insdiff lines -> 1422/772/175: ternary `scored = count < 6 ? count : 6`, row loop reads `(*pp)->` (no p local; cursor in edi), `int done = 0;` declared between sx and sy (done spilled like the original), `int row = 0` inside the if block as before. Steered p-local in the rank loop (1422/795/266) and `+=`/commuted award add (worse, 288) not kept. No effect: count/room/yHead/local/row placement, `++row` in _itoa, iw/ih dropped (181 lines, 1416). Still open: `this` is promoted to ebp (original spills it, count ebx, min ebp, award scratch edx/edi/ecx), header Prints 2/3 flags (xor ebp,ebp zero), color store order, tail device load order.
-// Merge review 2026-12-14 (iteration 144): the agent's file also had a one-use `Player* p = DAT_00565494[k];` in the rank loop (not in its report); removed: 1422/1422 bytes, 772 differing, 185 insdiff --norm lines (175 with it).
-// 2026-12-19 (iteration 274, ~12 compiles): KEPT the original's buffer sizes: `char points[4]` (was 12) and `char rank[32]` (was 28, the size of the exact siblings DrawStageResults 0x48a070 / DrawTotalResults 0x48a920): frame `sub esp,0x58` like the original (was 0x5c), 772 -> 766 differing at 1422 bytes, raw insdiff 375 -> 323 -/+ lines (--norm 185, unchanged); ehcheck: Color's state-0 offset -0x60 -> -0x5c (original -0x58). Frame map now (ebp-relative): original sy -100, sx -96, y -92, color -88, xCar -84, xPoints -80, this/local -76, iw-ih temp/yHead/xName -72, done -68, xRank -64, room -60, sxs -56, sy*6 -52, sy*28 -48, rank -44; points and the title / sx*184 / tail temps in the dead `award` slot. Ours: sy and iw in the award slot, everything below shifted one slot, points at -68. Left: why VC6 gives the dead argument slot to sy (ours) and not to points (original): points declared at function top, iw/ih dropped (sibling `float sx = GetWidth() * k` form: the two fild temps share one slot as in the original, but both temps and sy go to the award slot, 1425 / 849), done before sx (identical), `int row = 0` at function scope after sy (ebp = row/zero as the original, `this` then in ebx, 1420 / 838, header Prints 2 / 3 still `push 0`): not kept.
+// History: analysis/history/unk_4856e0.md
 int RaceMode::PointsScreen(int award)
 {
     WrappedGlyphFont* text = DAT_0056b0c8->text;
@@ -3644,21 +3622,23 @@ int RaceMode::PointsScreen(int award)
         for (int i = 0; i < scored; i++) {
             Player* p = DAT_00565494[i];
             int old = p->unk1a54;
-            p->unk1a54 = old + DAT_004ff054[i];
+            // fakematch: 2026-12-23: the named sum; `p->unk1a54 = old + DAT_004ff054[i];` leaves `this` in a register.
+            int sum = old + DAT_004ff054[i];
+            p->unk1a54 = sum;
         }
         qsort(DAT_00565494, count, 4, CompareBy1a54);
         for (int k = 0; k < DAT_00565490; k++) {
-            DAT_00565494[k]->rank = k + 1;
+            // fakematch: 2026-12-23: the named player; `DAT_00565494[k]->rank = k + 1;` swaps edx / edi in the rank loop (5 bytes).
+            Player* p = DAT_00565494[k];
+            p->rank = k + 1;
         }
     }
-    int iw, ih;
-    iw = DAT_0056b0ac->GetWidth();
-    ih = DAT_0056b0ac->GetHeight();
-    float sx = iw * 0.0009765625f;
     int done = 0;
-    float sy = ih * 0.0013020834f;
+    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
+    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
     this->m_image->Draw(DAT_0056b0ac, 0);
-    Color color(0xffffffff);
+    Color color;
+    color.value = 0xffffffff;
     text->color.value = color.value;
     text->SetScale(sx, sy);
     static Vec2 title;                    // original: function-local static with an empty ctor/dtor
@@ -3676,10 +3656,10 @@ int RaceMode::PointsScreen(int award)
     float xName = sx * 234.0f;
     float xCar = sx * 510.0f;
     float xPoints = sx * 794.0f;
+    int row = 0;
     if (DAT_00565490 > 0) {
         Player* local = this->m_localPlayer;
         float room = xCar - xName - 10.0f;
-        int row = 0;
         Player** pp = DAT_00565494;
         do {
 #if 0 // 2026-12-19 (iteration 274): the buffer sizes of the original frame (0x58): points is 4 bytes (the original keeps it in the dead `award`
@@ -3688,7 +3668,8 @@ int RaceMode::PointsScreen(int award)
             char points[12];
             char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
 #endif
-            char points[4];
+            // 2026-12-23: 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
+            char points[3];
             char rank[32];
             color.value = *pp == local ? DAT_00508bf0 : 0xffffffff;
             text->color.value = color.value;
@@ -3696,7 +3677,7 @@ int RaceMode::PointsScreen(int award)
             row++;
             _itoa(row, rank, 10);
             text->Print(DAT_0056b0ac, xRank - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
-            text->Print(DAT_0056b0ac, xCar, y, GetText((*pp)->carModel + 0x138), 0, 1.0f, 1.0f);
+            text->Print(DAT_0056b0ac, xCar, y, CarTypeName((*pp)->carModel), 0, 1.0f, 1.0f);
             text->Print(DAT_0056b0ac, xPoints, y, points, 0, 1.0f, 1.0f);
             text->scaleX = 1.0f;
             float scale = room / text->GetWidth((*pp)->name, 0);

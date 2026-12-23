@@ -8,6 +8,7 @@
 #include "unk_47c460.h"
 #include "unk_46a8a0.h"
 #include "unk_46c2c0.h"
+#include "unk_41b9e0.h"
 #include <math.h>
 #include <string.h>
 
@@ -34,52 +35,13 @@ typedef char AssertBodyTorque[offsetof(WheelBody, torque) == 0x1f0 ? 1 : -1];
 extern float DAT_00509418;             // runtime friction scale (.data, written elsewhere)
 extern float DAT_0050941c;             // runtime relaxation scale
 static const float kMinLoad = 0.01f;   // 0x4e1edc
+static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
+static const float kLoadScale = 0.001f;    // 0x4e1ee4
 // The Pacejka "magic formula" (0x46d590, cdecl).
 static float Pacejka(float x, float B, float C, float D, float E);
 // x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result; the
 // original is hand-written assembler whose pointer operands live in stack locals.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define WHEEL_XFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+// 2026-12-23 (iteration 318): the contact point uses the shared X87XformT; the WHEEL_XFORM_ADD macro is gone. Previous lines: commit 66df2da8.
 // The same without a translation, outputs stored x, y, z.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM() \
@@ -116,17 +78,34 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
+// 2026-12-23 (iteration 318): the block as a call; each use has its own operand homes, as in the original.
+static inline void X87Rotate(float* result, const float* point, const float* matrix) 
+{
+    WHEEL_XFORM()
+}
+
+// 2026-12-23 (iteration 313): one dot helper for every z, y, x sum of the file (camber, camber sign, stiction inertia and
+// ground projections, Normalize). Previous lines: commit ecb20a48.
+// 2026-12-23 (iteration 319): summed x, y, z as Vec3::SquaredLength() does (VC6 orders the terms by symbol number; z, y, x gives the
+// wrong load order at the camber sign). Was DotZYX. Previous lines: commit 73a3db46.
+static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+// 2026-12-23 (iteration 319): squared length through the accessors, the spelling of the exact Car::UpdateCheckpoints (src/unk_468720.cpp).
+// Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
+// (v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
+static inline float LengthSq(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
 
 // Scales v to unit length unless it is shorter than 1e-5; returns the length it had.
-static inline float Normalize(Vec3& v)
+// 2026-12-23 (iteration 318): v is copied to out after its length is taken (the original reads slip, not dir, for the length;
+// Vec3::Length() rounds it before the compare). Was Normalize(Vec3& v). Previous lines: commit 66df2da8.
+static inline float NormalizeTo(Vec3& out, const Vec3& v)
 {
-    float lq = v.z * v.z + v.y * v.y + v.x * v.x;
-    float len = (float)sqrt(lq);
+    float len = v.Length();
+    out = v;
     if (len > 0.00001f) {
         float inv = 1.0f / len;
-        v.x *= inv;
-        v.y *= inv;
-        v.z *= inv;
+        out.x *= inv;
+        out.y *= inv;
+        out.z *= inv;
     }
     return len;
 }
@@ -253,58 +232,45 @@ void Wheel::Reset()
 
 // The bits of a float through a by-value parameter (the same helper as unk_4b5920.cpp's): VC6 stores the parameter home and
 // compares a register copy, as at the original's load and spin tests.
+// |x| as a float (2026-12-23, iteration 318). The products with |lonVel| use it, the two quotients take the double fabs: the
+// original evaluates fabs(lonVel) again at both divisions.
+static inline float Abs(float x) { x = (float)fabs(x); return x; }
 static inline int FloatBits(float f) { return *(int*)&f; }
-static inline void WheelAddTorque(float* t, const Vec3& v) { float x = t[0]; t[0] = x + v.x; t[1] = v.y + t[1]; t[2] = v.z + t[2]; }
+// result = a * s + b * t. The components are read before the first store, so result may be a or b.
+// fakematch: 2026-12-23 (iteration 319): used once. The original loads lat / lon before the forces in all three sums, so their operands are
+// not the numbered fields of lat / lon but copies; the plain expression per component gives 28 differing lines instead of 0.
+static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, float t)
+{
+    float ax = a.x, ay = a.y, az = a.z;
+    float bx = b.x, by = b.y, bz = b.z;
+    result.x = ax * s + bx * t;
+    result.y = ay * s + by * t;
+    result.z = az * s + bz * t;
+}
 // The force f applied at the world point p: added to the body force, and f x (p - centre) to the torque (the shape of
 // W5_AddForceAt in unk_45ad10.cpp and AddWorldForce in unk_41b9e0.cpp; arm is the helper's own local).
-static inline void WheelAddForceAt(WheelBody* b, const Vec3& f, const Vec3& p)
+// 2026-12-23 (iteration 313): on the CarBody with vector operators (was WheelBody float arrays and a WheelAddTorque helper, same bytes). Previous lines: commit ecb20a48.
+static inline void WheelAddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
-    b->force[0] = f.x + b->force[0];
-    b->force[1] = f.y + b->force[1];
-    b->force[2] = f.z + b->force[2];
-    arm.x = p.x - b->centre[0];
-    arm.y = p.y - b->centre[1];
-    arm.z = p.z - b->centre[2];
-    WheelAddTorque(b->torque, CrossProduct(f, arm));
+    b->force += f;
+    arm = p;
+    arm -= b->centre;
+    b->torque += CrossProduct(f, arm);
 }
-// NONMATCHING: RALLYTROPHY 0x46c790
-// 2026-11-18 (not kept): lon normalise in the double-held form (double zv/yv before the lon compare, l = yv*yv + zv*zv + lx2, zv = sqrt(l), double k / float kf): norm 779 -> 744 and 3509 -> 3512 bytes, but raw 1190 -> 1200 and lonLen2 would be compared at double precision; same form on lat is worse (818-841). Largest size hunks: torque add (orig has no fstp [ebp-0xc4] group / EH state 0xd store), peakLat2 fstp+fld vs fst.
-// original: FUN_0046c790
-// Pass 2026-11-16 (L1): lon sqrt argument written as y*y+z*z+lx2 (not CSE'd with lonLen2, which is z*z+y*y then +lx2; same sums, commuted operands); 388->385 insns differ, 3501->3509 bytes. Tried: lat sqrt recompute (insns 387-391, bytes 3525), g4 reassociated sum (rejected, changes order).
-// Pass 2026-11-13: ld assigned inside the && condition, torque add via inline WheelAddTorque(FUN_004203e0(...)) (uses the returned eax), arm built as a Vec3 argument temp; 412->388 insns differ, 3511->3501 bytes.
-// Re-pass 2026-11-01: float-sum audit vs original fadd order; fixed latVel/lonVel (x,z,y chain), latLen2 (y,x,z chain), blendSpeed and slip relax (K before unk2ec); all other sums and field reads already agree; 420->414 insns differ, rest is frame size 0xfc vs 0xe4 and x87 lifetimes.
-// Tried 2026-10-30 night: ~16 variants (load int local 433->420, vel field-wise, Vec3/array localPos, decl order, volatile S/ld, slip copy, fy/L2 split); remaining diff is frame size 0xfc vs 0xe4 (asm pointer temps share float slots in the original), missing EH-state store timing, and x87 lifetimes.
-// 3506 vs 3573 bytes (2843 differing bytes). Stiction vector declaration groups reproduce target EH transitions 8,
-// 0xb and 0xd before the scale, subtraction, and output stages (REA Evidence
-// ev_e435fac9d046ad9215a458d11ef7434b9660e6fc42ca1f6de1e8904630099a6d). Remaining differences include stack slots
-// (target asm pointer temporaries share slots with float locals), x87 lifetimes, and store scheduling.
+// FUNCTION: RALLYTROPHY 0x46c790
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
-// 2026-12-05 (math.h f-wrapper sweep): 2857 -> 2847 bytes, size 3509 -> 3505 (orig 3573), 553 -> 545 insdiff lines: sqrtf/sinf/cosf/atanf for 11 of 12 `(float)sqrt/sin/cos/atan(..)` sites (greedy over singles; the remaining (float)atan site stayed). Not exact.
-// 2026-12-05 (asm->inline-helper sweep): inertia transform and cross as X87Xform/X87Cross calls with direct arguments (the point2/matrix2/result2 and a/b/result pointer locals were the hand-written parameter homes): insdiff --norm 547 -> 491 lines, 2847 bytes / 3505 size unchanged; WHEEL_XFORM_ROW/WHEEL_CROSS macros dropped. Not kept: X87XformT for the contact point (547, 3508), a file-local rotation helper for axle/forward (490 lines but 2854 bytes).
-// 2026-12-06 (structure pass): 2847 -> 2526 bytes, size 3505 -> 3515 (orig 3573), insdiff --norm 691 -> 578 lines. Worked: `vel` and `arm` declared at first use (EH state 4 now stored right before the FUN_004204f0 call, as in the original; states 4/6/8/0xb/0xd at the original sites), `arm` as a fieldwise Vec3 declared before the body->force adds (orig sequential x,y,z stores), `ld` as an address-taken float local (original keeps the load in a stack slot; the int form is 2851 bytes). Not kept: lon z held in a float local / ref temp (lon z is read straight from the call result in the original, never stored; every form gave 2524-2827 bytes but larger size), POD arm (EH state 0xc), WheelBody::velocity as Vec3, forceinline Vec3-returning arm helper (not inlined by MSVC6), Vec3 lon at first use (extra EH state), fabs CSE variants (original re-reads fabs(lonVel) in the slip-ratio division), params.z/rest/lonN operand-order variants (no change). Left: frame 0xf0 vs 0xe4 (arm is a separate slot; the original's arm shares the hidden-return temp slot), lon z kept in the x87 stack, localPos load order, fabs(lonVel) sharing.
-// 2026-12-06 (merge review): the agent's address-taken `float ld` pun (2526 bytes) was dropped as steering for a partial gain; merged without it: 3510 bytes, 2851 differing (positional), insdiff --norm 491 -> 390 changed lines.
-// 2026-12-09 (iteration 105, rung 2, ~70 compiles): calls.py's three `!` rows are name-only (same addresses 0x4204f0, 0x4b5850, 0x414330); retyping r = contact - centre to ScenePoint gave 3488 bytes / insdiff 269 (worse, not kept). Kept: `lonN = (g * slipRatio) / h` (insdiff --norm 258 -> 250, bytes unchanged). Not kept (steering): a one-use `float gg = g * g` (or `ll = lonN * lonN`) puts g on the x87 stack as in the original (246/247 lines, 3512 bytes): VC6 gives the register to lonN otherwise; the original keeps g in st and lonN in [ebp-0x10]. No effect: declaration order of r/axis/tmp (all 6 orders), F/arm in own scopes, effInv/k spellings, `S->latScale * load` orders, absLon local, const-ref lon temp (297 lines). Left: lon.z read from the call result and never stored (x87 only), frame 0xf0 vs 0xe4 (original: tmp shares arm's slot at -0xcc, r/axis at -0xe4/-0xd8, operator- temp at -0xf0), ld store at [ebp-0x24], fabs(lonVel) re-read in the slip-ratio division.
-// 2026-12-13 (iteration 124, rung 3b, ~75 compiles): `ld` is now a float snapshot of `load` taken inside the && condition (`*(const int*)&(ld = load) > ...`, so the load happens after the active test as in the original) and read through `ld` at 5 sites (params.z, invLoad, lonForce, latForce, k); the other 8 reads stay on the member (greedy per-site pick): 3510 -> 3499 bytes (orig 3573), 2851 -> 2512 differing, insdiff --norm 250 -> 238 lines. Mixed ld/load use is the greedy optimum, not a derived rule; it may count as steering at merge (fallback = the pre-iteration source). No effect: lon length sum spellings (3513), slipRatio/blendSpeed/relax spellings, peakLat2 operand order, (double)(float)fabs in the lat relax (325, worse). Left: localPos load/store register order, lon z in x87, frame 0xf0 vs 0xe4, fabs(lonVel) re-read.
-// Merge review 2026-12-13: the `ld` snapshot assigned inside the condition and read at 5 of 13 sites chosen greedily is
-// steering (cf. the 2026-12-06 review); NOT merged, source unchanged (3510 bytes, 2851 differing, 250 lines).
-// 2026-12-13 (iteration 135, rung 3b, ~84 compiles): 3510 -> 3547 bytes (orig 3573), 2851 -> 2477 differing, insdiff --norm 250 -> 160 lines. Kept (natural): the load test as FloatBits(load) (an inline by-value helper: its parameter home is the original's [ebp-0x24] store, which the merged `int ld` never made); member reads of load/unk26c/body->mass/body->invMass through file-local inline getters WheelLoad/WheelUnk26c/BodyMass/BodyInvMass (the getter result is loaded first and held in st, as at every original site: params.z, unk314, latForce, effInv/k; all 11 load sites, 3542 bytes / 197 lines alone); `u = u * u; unk310 = 1.0f - u`; `(load * unk31c) * unk310 * peakLat2` (same tree, the explicit group stops VC6 reordering the chain; a direct `load` read there gives the same); `dir = slip` after the lq/len lines and `dir.x *= inv` (orig loads slip.y/z then fmul st,st(1)). No effect / worse: localPos copy spellings, fabs(lonVel) forms (fabsf/double/absLon/fabs(unk2f0): VC6 CSEs every form; the original recomputes it in the slip-ratio division and the lat relax), float ld snapshot at all sites (296-304), volatile load reads (231), Vec3 X()/Y()/Z() getters (no effect on locals), Square()/roll-product helpers, limLon inlined, effInv accumulation forms. Not kept: FloatBits(spin) in the aligning-torque sign test (reproduces the orig [ebp-0x44] store but misses its `mov eax,edx` copy and shifts later scratch registers: 197 -> 206), lon length as one expression `z*z + y*y + lx2` (175-177 lines but 12 bytes smaller: the sqrt then reuses the sum). Left: lon.z/lat.z held in x87 (orig [z,y,z] stack), fabs(lonVel) re-reads, len fstp/fld reload, held spin product in the final torque, localPos load order.
-// Merge review 2026-12-13: the one-use FloatBits/BodyMass/BodyInvMass/WheelUnk26c helpers are steering and were not merged; the load getter became the member Wheel::Load() (all 11 reads). Merged: 250 -> 179 lines (3510 -> 3536 bytes); the agent's full form was 160.
-// 2026-12-14 (iteration 149, rung 3b, ~12 compiles): lon length as `lx2 = x*x; lonLen2 = y*y + z*z + lx2` in one expression (sqrt argument spelling has no effect): 3536 -> 3524 bytes (orig 3573), 2853 -> 2826 differing, insdiff --norm 179 -> 176 lines (373 -> 370 raw). Not kept (steering): double zv/yv for the compare (3548 bytes, 2795 differing, 373 lines), also in the sqrt/scale (3541, 2775, 376); lat length as one expression (373 lines). Left: lon.z/lon.y held in x87 straight from the call result, ld copy store at the load test, u/spin hunks.
-// Merge review 2026-12-14 (iteration 149): NOT merged. Folding the lonLen2 assignment chain into one expression moves the size away from the original (3536 -> 3524 vs 3573) for 3 fewer lines.
-// 2026-12-14 (iteration 158, rung 3b, ~42 compiles): size gap -37 -> -20: double locals for the lon components the original keeps on the FPU (`double zz = lon.z; double yy = lon.y; double xx = lon.x`, used in the lonLen2 compare only; the sqrt/normalise keep float reads), and `matrix = body->rotation;` repeated before the forward-axis WHEEL_XFORM (the original re-stores its matrix home for each block): 3536 -> 3553 bytes (orig 3573), 2853 -> 2589 differing, insdiff --norm 179 -> 169 lines. No further XFORM blocks in the original (its 4 x87 blocks are the 3 macro uses + X87Xform). Not kept: double f4 for unk2f4 in the lat relax (3531, 163 lines), fabs(-lonVel) in the slip-ratio division (reproduces the re-fabs but adds an fchs: 3541), double xx also in the sqrt (3548, 2515 differing, 171), zz/yy in the sqrt/normalise (3538-3555, 170-207 lines), u-expression operand orders (canonicalised, no effect), const-ref/field-wise lon copies (EH state change). Left: z copy store before the compare (orig reads z straight from the call result), ld store at the load test, fabs(lonVel) re-reads in slip-ratio and lat relax, spin sign-test copy, u den-first order.
-// 2026-12-14 merge review: kept the per-block `matrix = body->rotation;` re-store (the original re-homes the matrix before each asm block, as the existing code already does for the second block): 3536 -> 3539, 2853 -> 2821, insdiff 179 -> 176. Dropped the one-use `double zz/yy/xx` widening copies (steering; 3553 / 2589 / 169 saved as leads/wheel_updateforces_doublecopies_3553.cpp).
-// 2026-12-17 (iteration 256, math-level sweep): the seven sqrtf sites back to (float)sqrt kept (2870 -> 2845, 3532 -> 3536 B); fabsf at the eleven (float)fabs sites: no change.
-// 2026-12-17 (iteration 257, structure, ~50 compiles + ~30 testbed compiles): 3536 -> 3553 B (orig 3573), 2845 -> 2280 differing, raw insdiff -/+ lines 577 -> 512, --norm 129 -> 108. Kept: (1) FloatBits(Load()) at the load test and FloatBits(spin) at the aligning-torque sign test (both sites now the original's instructions and homes: [ebp-0x24] / [ebp-0x44] stores plus the register copy); (2) the force/torque update as WheelAddForceAt(body, F, contact) (the W5_AddForceAt / AddWorldForce shape of the other body TUs): arm is the helper's own local, so it shares -0xcc with the call temporaries and tmp, r/axis/op- temp land at -0xe4/-0xd8/-0xf0 and the frame is the original's 0xe4 (was 0xf0); (3) `contact` declared after localPos (EH states 2/3 now in the original's slot order; same bytes); (4) the stiction length/scale through a file-local Normalize(dir) returning the length (fixes the dir.y/dir.z `fld; fmul st,st(1)` form and the late `fstp st(0)` of inv; costs the slip.z `fst` -> fstp/fld). Not kept: FloatBits(rest) (2381 -> 2402); limLon assigned inside the compare (`fabs(..) < (limLon = ..)`, 2373, fcompp form); bool declaration order (no effect: the latStick/lonStick bytes stay swapped, a slot tie); Scale(dir, inv) or a DivideBy(dir, len) helper (no change); SpinMomentum(this) getter for the final torque product (steer term then loads first, 2364, worse); sqrtf at the len site (no change). Lead (not kept, raw worse): all three asm blocks as per-call homes (X87XformT for the contact point + a WheelRotate(result, point, matrix) helper around WHEEL_XFORM, or the same as scoped locals: identical bytes) -- the original's blocks do have their own homes (block 1 matrix/trans/point/result at -0x34/-0x24/-0x14/-0x20, blocks 2/3 at -0x20/-0x34/-0x24) and with Normalize this gives 3565 B / 1861 differing with --norm 108, but the small-slot groups then tie differently (frame 0xe8, latStick splits to -0x21) and raw rises to 748. Lon block lead: `(double)lon.z * lon.z + (double)lon.y * lon.y + lon.x * lon.x < 0.0001f` with the sqrt on float products reproduces the original's [z,y,z] stack, the x*x temp at [ebp-0x14] and the recomputed sqrt sum exactly (3554 B, 1786 differing) but compares against a QWORD constant (orig `fcomp DWORD` 0x4e1ee0); every float-typed spelling tried in a VC6 testbed (casts, float/double Sq helpers, `(t = ..) < k`, static/extern const operand) either pops the conversion temps before the compare or merges the products: not kept (wrong constant). Data: 0x4e1edc 0.01 / 0x4e1ee0 0.0001 / 0x4e1ee4 0.001 are named constants of this TU (0.0001 also exists as this TU's literal at 0x4e1f24, 0.001 as the shared literal 0x4e1398). Left: lon block, fabs(lonVel) recomputed in the slip-ratio division and the lat blend (testbed: VC6 CSEs every fabs spelling, named local, inline helper and the address-taken form), lat relax `fst` member hold, u (1.5707964 - limit) computed first and held, unk26c loaded first, localPos y-first copy, final spin product held to the end, bool slot tie.
-// 2026-12-20 (iteration 282, 1 compile, not kept): the shared-length lever on the lon block: `lon.SquaredLength()` in the compare
-// and in the sqrt (the matched AIDriver::FUN_0049d720's repeated dir.Length() gives the original's spilled x*x and held [y, z]): here
-// VC6 CSEs the whole sum (no recompute in the else arm, the x*x spill and [z, y, z] holds do not appear): 2280 -> 2388 differing,
-// 3553 -> 3539 B, raw 512 -> 513. x87check unchanged (0 regrouped).
+// original: FUN_0046c790
+// 2026-12-23 (iteration 319): EXACT (3573 bytes, 41 -> 0). Previous lines: commit 73a3db46. The lon test goes through LengthSq() (accessors), lon's
+// length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F through Combine(); invRadius through a getter.
+// Traced: own symbols are numbered in order of first mention, declarations included. `float inv = 1 / sqrt(lon...)` gave inv a number below
+// lon's fields, so lon.x was loaded before inv; the length local puts the fields first, and z before y in its sum gives y the larger number.
+// History: analysis/history/unk_46c2c0.md
 void Wheel::UpdateForces()
 {
     rollRadius = tireRadius;
-    WheelBody* body = (WheelBody*)((Car*)car)->body;
+    CarBody* body = car->body;
     value = 0.0f;
     slipAngle = 0.0f;
     lonSlipSpeed = 0.0f;
@@ -320,57 +286,52 @@ void Wheel::UpdateForces()
         Vec3 lat, lon;
 
         // Contact point and its velocity in world space.
-        Vec3 localPos(position); // 2026-12-15 (iteration 237): SceneNode::position (was `*(Vec3*)position`)
-        Vec3 contact;
-        const float* matrix = body->rotation;
-        const float* trans = body->position;
-        const float* point = (const float*)&localPos;
-        float* result = (float*)&contact;
-        WHEEL_XFORM_ADD();
-        Vec3 vel = *(Vec3*)body->velocity;
-        vel += body->FUN_004204f0(contact);
+        Vec3 localPos, contact;
+        localPos = position; // 2026-12-15 (iteration 237): SceneNode::position (was `*(Vec3*)position`)
+        X87XformT(&contact.x, &localPos.x, body->local.m, &body->position.x);
+        Vec3 vel = body->vel;
+        vel += body->PointVel(contact);
 
         // Wheel axle and forward axis in world space.
         Vec3 axleW, forwardW;
-        matrix = body->rotation;
-        point = Axle(); // 2026-12-15 (iteration 237): the rows of SceneNode::local (were the axle / forward / up arrays)
-        result = (float*)&axleW;
-        WHEEL_XFORM();
-        matrix = body->rotation;
-        point = Forward();
-        result = (float*)&forwardW;
-        WHEEL_XFORM();
+        X87Rotate(&axleW.x, &local.Row(0).x, body->local.m); // 2026-12-15 (iteration 237): the rows of SceneNode::local (were the axle / forward / up arrays)
+        X87Rotate(&forwardW.x, &local.Row(2).x, body->local.m);
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
         lon = CrossProduct(axleW, normal);
-        float lx2 = lon.x * lon.x; float lonLen2; lonLen2 = lon.y * lon.y; lonLen2 = lon.z * lon.z + lonLen2; lonLen2 = lonLen2 + lx2;
-        if (lonLen2 < 0.0001f) {
+        // 2026-12-22 (iteration 312): y and z held as doubles for the compare, as the exact TriCollector normalisations (src/unk_418760.cpp); the square root sums the members again:
+        // the original's [z, y, z] x87 stack and x * x temp at [ebp-0x14]. 3553 -> 3561 bytes (original 3573), 2280 -> 1800 differing. Open: the original pops
+        // the two held values after the fcomp, this one before it. Previous lines: commit 8b843699.
+        // 2026-12-23 (iteration 318): the held doubles are the converted operands themselves. Still open: the two pops.
+        // 2026-12-23 (iteration 319): solved: the held values are the accessor results in LengthSq().
+        if (LengthSq(lon) < kMinLengthSq) {
             lon = forwardW;
         } else {
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
 #endif
-            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lx2);
+            float lonLen2 = lon.z * lon.z + lon.y * lon.y + lon.x * lon.x;
+            float inv = 1.0f / sqrtf(lonLen2);
             lon.x = inv * lon.x;
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;
         }
         lat = CrossProduct(normal, forwardW);
         float latLen2; latLen2 = lat.y * lat.y; latLen2 = lat.x * lat.x + latLen2; latLen2 = latLen2 + lat.z * lat.z;
-        if (latLen2 < 0.0001f) {
-            lat = *(Vec3*)Up() * *(const SceneTransform*)body->rotation;
+        if (latLen2 < kMinLengthSq) {
+            lat = local.Row(1) * body->local;
         } else {
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             float inv = 1.0f / sqrtf(latLen2);
 #endif
-            float inv = 1.0f / (float)sqrt(latLen2);
+            float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;
             lat.y = inv * lat.y;
             lat.z = inv * lat.z;
         }
 
         // Camber sine (signed) from the axle against the ground lateral direction.
-        float cq = axleW.z * lat.z; cq = axleW.y * lat.y + cq; cq = axleW.x * lat.x + cq;
+        float cq = Dot(axleW, lat);
         float c = (float)fabs(cq);
         if (!(c < 1.0f)) {
             c = 1.0f;
@@ -378,14 +339,14 @@ void Wheel::UpdateForces()
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float camber = sqrtf(1.0f - c * c);
 #endif
-        float camber = (float)sqrt(1.0f - c * c);
-        if (axleW.z * normal.z + axleW.y * normal.y + axleW.x * normal.x > 0.0f) {
+        float camber = sqrtf(1.0f - c * c);
+        if (Dot(axleW, normal) > 0.0f) {
             camber = -camber;
         }
 
         // Load dependent tyre coefficients from the surface block.
         WheelTyreSurface* S = surface;
-        float L = Load() * 0.001f;
+        float L = Load() * kLoadScale;
         float L2 = L * L;
         float stiffLat = L2 * S->p10 + L * S->p14;
         float peakLat = sinf(2.0 * atan(L / S->loadRef)) * S->peakScale;
@@ -406,16 +367,16 @@ void Wheel::UpdateForces()
         slipA = slipSpeed0;
 
         // Slip ratio: direct at speed, relaxed (first order) below the stiction speed.
-        float blendSpeed; blendSpeed = (float)fabs(lonVel) * DAT_0050941c; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
+        float blendSpeed; blendSpeed = Abs(lonVel) * DAT_0050941c; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
         float slipRatio;
         if (!(blendSpeed < 1.0f)) {
-            slipRatio = slipSpeed0 / (float)fabs(lonVel);
+            slipRatio = slipSpeed0 / fabs(lonVel);
             lonSlipState = -slipRatio;
         } else {
             if (((*(int*)&lastLonVel ^ *(int*)&lonVel) & 0x80000000) != 0) {
                 lonSlipState = lonSlipState * -0.7f;
             }
-            float dd = ((lonVel - wheelSpeed) - (float)fabs(lonVel) * lonSlipState); dd = dd * DAT_0050941c; dd = dd * lonRelaxRate; lonSlipState = dd + lonSlipState;
+            float dd = ((lonVel - wheelSpeed) - Abs(lonVel) * lonSlipState); dd = dd * DAT_0050941c; dd = dd * lonRelaxRate; lonSlipState = dd + lonSlipState;
             if (lonSlipState > 10.0f) {
                 lonSlipState = 10.0f;
             } else if (lonSlipState < -10.0f) {
@@ -423,20 +384,21 @@ void Wheel::UpdateForces()
             }
             slipRatio = -lonSlipState;
         }
-        value = slipRatio;
         lastLonVel = lonVel;
         lonSlipSpeed = slipSpeed0;
+        value = slipRatio;
         float slipRatioN = slipRatio * stiffLat / (Load() * peakLon);
 
         // Lateral slip tangent, relaxed in the same way.
-        latSlipState = (latVel - latSlipState * (float)fabs(lonVel)) * latRelaxRate * DAT_0050941c + latSlipState;
+        latSlipState = (latVel - latSlipState * Abs(lonVel)) * latRelaxRate * DAT_0050941c + latSlipState;
         if (blendSpeed < 1.0f) {
-            latSlipState = (1.0f - blendSpeed) * (float)(latVel / (fabs(lonVel) + 0.0099999997764825821)) + latSlipState * blendSpeed; // the original's double is (double)0.01f
+            float target = latVel / (fabs(lonVel) + 0.01f);
+            latSlipState = (1.0f - blendSpeed) * target + latSlipState * blendSpeed; // the original's double is (double)0.01f
         }
         float slipTan = latSlipState;
         float alpha = atanf(slipTan);
-        slipAngle = alpha;
         float latSlipN = slipTan * invLoad * peakLat;
+        slipAngle = alpha;
 
         float t = camber * (invLoad * stiffLon);
         if (alpha >= 0.0f) {
@@ -461,51 +423,53 @@ void Wheel::UpdateForces()
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
 #endif
-        float comb = (float)sqrt(latSlip * latSlip + slipRatioN * slipRatioN);
+        float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
         combinedSlip = comb;
         float blend;
         if (comb > 6.2831855f) {
             blend = 1.0f;
         } else {
-            blend = (ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cosf(comb * 0.5f);
+            blend = (float)((ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cos(comb * 0.5f));
         }
         float g = Pacejka(comb, 0.714f, 1.4f, 1.0f, -0.2f);
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
         float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
 #endif
-        float h = (float)sqrt(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
+        float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
         if (h < 0.001f) {
             h = 0.001f;
         }
-        float lonN = (g * slipRatio) / h;
-        float rest = g * g - lonN * lonN;
-        float latN;
-        if ((*(int*)&rest & 0x80000000) != 0) {
-            latN = 0.0f;
+        // 2026-12-23 (iteration 318): the unit components and the forces they become are the same two variables (one stack slot
+        // each in the original; separate ones give a frame of 0xe8 instead of 0xe4).
+        float lonForce = (g * slipRatio) / h;
+        float latForce = g * g - lonForce * lonForce;
+        if ((*(int*)&latForce & 0x80000000) != 0) {
+            latForce = 0.0f;
         } else {
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             latN = sqrtf(rest);
 #endif
-            latN = (float)sqrt(rest);
+            latForce = sqrtf(latForce);
         }
         if (!(alpha < 0.0f)) {
-            latN = -latN;
+            latForce = -latForce;
         }
-        float lonForce = Load() * lonN * peakLon;
-        float latForce = Load() * latN * peakLat2 + invRadius * fy;
+        lonForce = Load() * lonForce * peakLon;
+        latForce = Load() * latForce * peakLat2 + InvRadius() * fy;
 
         // Weakens the rolling resistance terms for large slip angles.
         float limit = params.x * 1.5707964f;
         if ((float)fabs(alpha) < limit) {
             unk310 = 1.0f;
         } else {
-            float u = (float)fabs(latVel) * (((float)fabs(alpha) - limit) / (1.5707964f - limit)) / params.y;
+            float range = 1.5707964f - limit; // computed before the rest of the expression in the original and held to its end
+            float u = (float)fabs(latVel) * (((float)fabs(alpha) - limit) / range) / params.y;
             u = u * u;
             unk310 = 1.0f - u;
         }
         unk310 = (Load() * invFfCenteringLoad) * unk310 * peakLat2;
         unk314 = friction * invFfFrictionLoad * Load() * peakLon;
-        torqueB.z = (float)fabs(sinf(alpha) * latForce) * S->alignScale;
+        torqueB.z = (float)fabs(sin(alpha) * latForce) * S->alignScale;
 #if 0 // 2026-12-17 (iteration 257): sign test through FloatBits like the load test (the original's [ebp-0x44] home and `mov eax,edx` copy, now exact). Old line:
         if ((*(int*)&spin & 0x80000000) != 0) {
 #endif
@@ -518,8 +482,8 @@ void Wheel::UpdateForces()
         // Static friction at very low speed: pull the sliding velocity to zero, limited by the car's inertia.
         if (blendSpeed < 1.0f) {
             bool latStick = (float)fabs(latVel * DAT_00509418) < peakLat2 * 9.81f;
-            float limLon = peakLon * 9.81f;
-            bool lonStick = (float)fabs(slipSpeed0 * DAT_00509418) < limLon;
+            float lonSlipForce = slipSpeed0 * DAT_00509418; // computed before the limit in the original
+            bool lonStick = (float)fabs(lonSlipForce) < peakLon * 9.81f;
             if (latStick || lonStick) {
                 Vec3 slip, dir;
                 slip = latVel * lat;
@@ -539,21 +503,20 @@ void Wheel::UpdateForces()
                     dir.z *= inv;
                 }
 #endif
-                dir = slip;
-                float len = Normalize(dir);
+                float len = NormalizeTo(dir, slip);
                 Vec3 r, axis, tmp;
-                r = contact - *(Vec3*)body->centre;
+                r = contact - body->centre;
                 axis = CrossProduct(r, dir);
-                X87Xform((float*)&tmp, (const float*)&axis, body->inertia);
+                X87Xform((float*)&tmp, (const float*)&axis, body->inertia.m);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
-                float effInv = body->invMass + (axis.z * dir.z + axis.y * dir.y + axis.x * dir.x);
-                float k = Load() * len / (body->mass * effInv * 9.81f);
+                float effInv = body->InvMass() + Dot(axis, dir);
+                float k = Load() * len / (body->Mass() * effInv * 9.81f);
                 if (latStick) {
-                    latForce = latForce * blendSpeed - (dir.z * lat.z + dir.y * lat.y + dir.x * lat.x) * (1.0f - blendSpeed) * k * DAT_00509418;
+                    latForce = latForce * blendSpeed - Dot(dir, lat) * (1.0f - blendSpeed) * k * DAT_00509418;
                 }
                 if (lonStick) {
-                    float r2 = (float)fabs(slipSpeed0 * DAT_00509418) / limLon;
-                    float y = (dir.z * lon.z + dir.y * lon.y + dir.x * lon.x) * k * DAT_00509418;
+                    float r2 = (float)fabs(slipSpeed0 * DAT_00509418) / (peakLon * 9.81f);
+                    float y = Dot(dir, lon) * k * DAT_00509418;
                     lonForce = r2 * lonForce + (1.0f - r2) * y;
                 }
             }
@@ -564,9 +527,7 @@ void Wheel::UpdateForces()
         forceA.y = 0.0f;
         forceA.z = lonForce;
         Vec3 F;
-        F.x = lat.x * latForce + lon.x * lonForce;
-        F.y = lat.y * latForce + lon.y * lonForce;
-        F.z = lat.z * latForce + lon.z * lonForce;
+        Combine(F, lat, latForce, lon, lonForce);
 #if 0 // 2026-12-17 (iteration 257): the body force/torque update is WheelAddForceAt (arm is the helper's local, so it shares the original's
       // -0xcc slot with the call temporaries and tmp; frame 0xf0 -> 0xe4 as the original). Old lines:
         Vec3 arm;
@@ -583,7 +544,10 @@ void Wheel::UpdateForces()
     } else {
         latSlipState = lonSlipState = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = gripForce = forceA.x = forceA.y = forceA.z = 0.0f;
     }
-    torqueB.z = (steer * 0.98100006580352783f + 0.0098100006580352783f) * (spin * tireMass * tireRadius) + torqueB.z; // the original's floats are 1 ulp above 0.981f / 0.00981f
+    // 2026-12-23 (iteration 318): the original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g; was one sum with long literals.
+    float momentum = spin * tireMass * tireRadius;
+    torqueB.z += steer * (0.1f * 9.81f) * momentum;
+    torqueB.z += 0.001f * 9.81f * momentum;
 }
 
 // FUNCTION: RALLYTROPHY 0x46d590

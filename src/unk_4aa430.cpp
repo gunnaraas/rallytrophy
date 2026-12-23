@@ -168,6 +168,12 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // ties): an extra read of pen after the loop is an x87 read (788 B, slots unchanged); baseY without its final store (3 refs, probe
 // only) keeps baseY in the text slot. Lever (b): bearing / advance written at each use (CSE) identical. Final stores swapped:
 // identical; newline `size.y` before `baseY`: 17.
+// 2026-12-22 (iteration 302, c2 slot rule, NOTES): locals are placed by size, then by reference count (highest first; on a tie the one that
+// reached the count first). Ours: baseY 4, bearing / advance / pen 3, left 2, so baseY takes the free `text` parameter slot. The original
+// needs pen or left placed before baseY, e.g. pen with 4 counted references. No natural source found.
+// 2026-12-23 (iteration 324, 9 differing, unchanged): traced pen and left as one variable (`pen += bearing; ... pen += advance;`, 9
+// spellings, all identical, 768 bytes): pen then lives across the vf68 call and is not offered to the x87 stack at all, so the
+// original has two variables here (pen not live across the call, left sharing pen's home slot).
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

@@ -1,0 +1,119 @@
+Lead, 2026-12-23 (iteration 321): Car::UpdateWheelContact 0x45c700 with a typed loop (Wheel* w, CarSpring* sp). NOT the source in src/unk_45ad10.cpp (that one has 77 differing bytes at the exact size).
+It gives the original's loop latch. Raw insdiff 150 lines, because VC6 bases its two pointers at spring rest (0x18) and vec124.y (0x128), the original at vel (0x28) and vec124.z (0x12c);
+with displacements and jump targets masked 18 lines are left. Wanted: a typed spelling that moves the bases. Goes into the source as soon as it is not worse than the pointer walk.
+
+void Car::UpdateWheelContact()
+{
+    float radius = tireWidth * 0.45f;
+    float loadForce = body->local.m[5] * tireMass * 9.81f;
+    for (int i = 0; i < 4; i++) {
+        Wheel* w = &wheel[i];
+        CarSpring* sp = &spring[i];
+        Vec3 world;
+        Vec3 unused;
+        Vec3 local;
+        float rideTop = sp->suspMax + tireRadius;
+        float rideHeight = tireRadius;
+        local.x = w->vec124.x;
+        local.z = w->vec124.z;
+        float t = W7_kOne + rideTop;
+        // 2026-12-22 (iteration 299): a statement chain (was `local.y = w->vec124.y + radius;`, commit cfdcb39): the original's fld w->vec124.y; fadd radius
+        local.y = w->vec124.y;
+        local.y += radius;
+        const float* matrix = body->local.m;
+        const float* point = (const float*)&local;
+        float* result = (float*)&world;
+        W6_XFORM_ROW();
+        // 2026-12-20 (iteration 281): the up row through CarBody::Up() (was `*(Vec3*)&body->local.m[4]`, commit 6c4453f).
+        Vec3 dir = body->Up();
+        // 2026-12-23 (iteration 315): PlaceAt's helper (was k written out; previous lines: commit c9eaac7c)
+        W7_ScaleNegated(dir, t);
+        world.x += body->position.x;
+        world.y += body->position.y;
+        world.z += body->position.z;
+        float hFrac = vec1464.Cast(radius, &world.x, &dir.x, 0, 0);
+        float dist = hFrac * t;
+        // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
+        float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
+        if (comp < 0.0f) {
+            comp = 0.0f;
+        }
+        w->radius = comp;
+        float x;
+        if (hFrac * t >= rideTop) {
+            w->active = 0;
+            x = rideTop - rideHeight;
+        } else {
+            w->active = 1;
+            x = hFrac * t - rideHeight;
+        }
+        if (x < 0.0f) {
+            x = 0.0f;
+        }
+        float V = sp->vel;
+        float s = (sp->rest - sp->compress) * sp->springConst;
+        s += (((*(unsigned int*)&sp->vel) & 0x80000000) ? sp->rebound : sp->bump) * sp->vel;
+        // bump-stop test on the float bits, written as in ApplySuspensionForces (0x45c400, exact) for the same spring fields
+        // (2026-12-18, iteration 265; was `if (*(int*)&sp->compress < *(int*)&sp->limit)`): the original's eax compare, 235 -> 220
+        int compBits = *(int*)&sp->compress;
+        int limitBits = *(int*)&sp->limit;
+        if (compBits < limitBits) {
+            s += (sp->limit - sp->compress) * sp->dampRate;
+        }
+        s += loadForce;
+        float prev = w->position.y;
+        float vNew = V - (s * dt) * invTireMass;
+        float pNew = vNew * dt + prev;
+        float t2 = w->vec124.y - x;
+        float a = (t2 - prev) * invDt;
+        float vel;
+        if (t2 < pNew) {
+            if (pNew > w->vec124.y - sp->MinLength()) {
+                vel = (float)fabs(vNew) * -0.7f;
+                t2 = w->vec124.y - sp->MinLength();
+            } else {
+                vel = vNew; // before `t2 = pNew` (2026-12-18, iteration 265; was after it): pNew then takes t's slot as in the original
+                t2 = pNew;
+            }
+            w->active = 0;
+        } else {
+            if (t2 > w->vec124.y - sp->MinLength()) {
+                if (a < 0.0f) {
+                    a = 0.0f;
+                } else if (a > 10.0f) {
+                    a = 10.0f;
+                }
+                t2 = w->vec124.y - sp->MinLength();
+            }
+            if (hFrac == 1.0f) {
+                a = 0.0f;
+            }
+            vel = a;
+        }
+        sp->compress = w->vec124.y - t2;
+        sp->vel = vel;
+        w->position.y = t2;
+        if (w->active) {
+#if 0 // 2026-12-15 (iteration 217): SceneNode::local (was CarBody::rot); the old line:
+            world -= body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
+#endif
+            *(ScenePoint*)&world -= *(ScenePoint*)&body->local.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
+            // 2026-12-18 (iteration 265): the hit branch first and the range copied element by element (previous text at commit 2bc50c0:
+            // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&w->params.x = st->pair[...]; }`): 1144 bytes (the original's size)
+            // 2026-12-18 (iteration 266): failure first, `int tyre` before the normal copy and the range through a pointer, the shape of the
+            // exact sibling Car::SetState 0x4658a0 (one-use `tyre` as spelled there); previous text at commit 0c1e0ff: 182 -> 103
+            if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+                w->active = 0;
+            } else {
+                W6_Stage* st = (W6_Stage*)stageRef.stage;
+                int tyre = st->surfaceType[wheelSurface[i]];
+                *(ScenePoint*)&w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
+                *(void**)&w->surface = &tyreSurface[tyre];
+                w->friction = W6_PassFloat(st->grip[wheelSurface[i]]);
+                const float* range = st->range[wheelSurface[i]];
+                w->params.x = range[0];
+                w->params.y = range[1];
+            }
+        }
+    }
+}

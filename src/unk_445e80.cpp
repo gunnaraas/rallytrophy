@@ -438,49 +438,13 @@ void ServiceMenu::UnloadTextures()
 //     return i;
 // }
 
-// NONMATCHING: RALLYTROPHY 0x4470a0
-// Was: 2806 vs 2806 bytes; 65 differing bytes. The code and every std::string inline/out-of-line decision match; left: the
-// loop prologue schedule (the original keeps the induction start in eax, mine in esi) and the frame slots of the
-// double d / float f temporaries (original -0x1c/-0x14 above the 5-byte text array at -0x24, mine 8 bytes lower).
-// 2806 vs 2806 bytes; 25 differing bytes (was 65, then 61). Code, std::string inline decisions and every frame slot
-// match; left: the loop prologue schedule (the original computes the induction start stageNo + 1 into eax and stores
-// it first, then reloads esi at the loop top; ours computes it into esi after the rallyNo*5 lea and skips the reload).
-// Tried 2026-10-30 night: ~30 variants (decl order of d/f/text/whole/tenth, function-scope vs loop-scope, text[6]/[8], struct text, hoisting text init); slot order never moved (mine d,f,text low-to-high vs original text,d,f) and the eax-vs-esi stageNo+1 prologue is untouched.
-// Tried 2026-10-31 re-pass: 17 more variants (text declared first/function-top/nested block, d/f function-scope/nested/no named d/volatile d, 8-byte text holder struct); layout of d,f,text is invariant (the named d is folded to a temp, p.cpp == base) so slots stay 8 low, 40 insns differ; permute skipped (>10 insns).
-// Tried 2026-11-12: an inline FloatToInt-style helper for the two roundings moves d/f/text and whole/tenth (177 bytes,
-// worse); text declared first with a late int/struct/memcpy init: unchanged. Probes: extra stores to text do not move
-// it, one reference fewer on d moves d above f. So the original has fewer counted references on d and f than ours.
-// 2026-11-12: 15 more variants (separate f/g, double fr via qword asm, no d, text first/last with explicit stores, stage1 local, loop-counter forms): unchanged 40 insns.
-// 2026-11-16 (r20): ~55 more variants (stageNo++ before the loop with shifted uses, 45 operand-order forms of n/b3/==5, hoisted s1/base2 locals, rallyNo*10+0xbe): none below 40 insns; sizegap now shows only the hoisted stageNo+1 temp in esi vs the original's eax (3 hunks, +-6 bytes).
-// 2026-11-16 (helper lever): inline free helpers (Inc1/Setv/Adv/Digits) for stageNo+1, leading member stores, stageNo++ and the text digit stores: 40 insns unchanged or much worse (150-1800 bytes); nothing kept.
-// 2026-11-18: LEVER10 pass (~25 compiles). KEPT: `double fr = d - floor(d); f = (float)(fr * 10.0);` 65 -> 61 bytes (fixes the eax/esi reload order in the loop head; text/d/f slots unchanged). Failed: SM_F2I float/double/int& inline helpers (177-1779 bytes, helper param takes the lowest slot, n locals leave -0x8c/-0x7c), len as double (+12 bytes), two floats f/g (177), text declared first (103), stageNo++ forms (+-12..1777), extra/redundant text stores (folded, no slot change).
-// 2026-12-04 (rung 9, 1.00 witness): 61 -> 25. One `type` variable reused for both surfaces (not type1/type2): the
-// slot packing of every loop temporary flips to the original's (text -0x24, d -0x1c, f -0x14; type shares f's slot as
-// in 1.00 and 1.01). The roundings now use the house FloatToInt helper (same bytes, no __asm in the body). A 1.00
-// reconstruction of this body (bench: no 4.8 hack/b2/b3, `- 0.5`, char appends, `if (arcade) _itoa(n - firstArcade)`
-// else `_itoa(n)`) matches 1.00 except the same prologue (lea esi) and a swapped dead-param slot (IV +8 vs +0xc), so
-// the prologue is a source-shape problem present in both builds. ~200 compiles + permute.py 25 min: 30 n/loop/for/
-// do-while/s-counter/++stageNo/prologue-decrement forms, arcade forms, float spellings, nested C_Str assigns,
-// weight probes (extra b/type/t uses): the prologue never moved.
-// 2026-12-04 (rung 10, ~150 compiles, nothing kept): the residual is register allocation, not schedule. Ours computes
-// the IV start stageNo+1 straight into esi (the loop-top register of n, rallyNo dead after the R lea); the original
-// (1.00 and 1.01) computes it into eax while esi still holds rallyNo, so its IV init precedes the R=(rallyNo*5+0x5f)*2
-// hoist. Canonicalised away (preheader unchanged): 16 spellings of R, n/b3/hack operand forms, inline helpers for the
-// name id and the itoa pair, R/rallyNo/stage locals inside or before the loop, b1-b3 decl orders, reference locals,
-// unsigned n, prologue forms. Only CFG changes flip the order (no arcade branch, or the branch moved before n's itoa
-// uses: IV init first, but R then takes esi and the body changes, 1650+ bytes); `R + stageNo + 1 + i` written in the
-// call gives the 1.00-style IV-first preheader with an explicit esi reload but folds R into a second IV (1724).
-// Explicit guard / stageNo++ / separate first-stage counters break i elimination (1750+).
+// FUNCTION: RALLYTROPHY 0x4470a0
+// 2026-12-23 (iteration 321): EXACT (25 -> 0). Previous lines: commit 2339871e. (a) The 0-based stage index `k` and the text id
+// `rallyNo * 10 + k + 0xbf`, as in the exact TrackSelectMenu::Setup sibling (src/unk_441370.cpp, 0x4418d0); the number is k + 1 everywhere. This puts
+// stageNo + 1 (eax) before the hoisted rally term in the preheader. (b) Without the named fraction `fr` the reloads of the rally term and
+// of the running number come in the original's order on the back edge, so the second one merges with the preheader's.
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
-// 2026-12-05 (math.h f-wrapper sweep): floorf: 25 -> 1440 bytes (size 2810); not kept.
-// 2026-12-08 (iteration 65-71 levers, ~30 compiles, nothing kept): compare operands as locals (cur/rn/stage0/firstRally), earlier-branch named locals (NumberOfStages, rid, rallyDisp, arcade), own temps for nameBase/r5/nid, stageBase/slot copies, decrement order, ++i, operand swaps: prologue unchanged at 25 (3 insns); several (a1/a4/a8/a9/c5) 100-1900 worse.
-// 2026-12-08 (c4, ~45 compiles, nothing kept): stageNo (the [ebp+0xc] home) as the loop variable (for-increment, top ++stageNo, pre-loop ++, copy n0): i elimination breaks, 1758-1963 bytes; per-iteration pointer locals at the loop top (all five string arrays / names only / captions only): 148 / 25 / 1777; rallyNo/stageNo/count re-stored after the loop to keep esi live: +25..+1989 bytes worse; `first = stageNo + 1` local before Config / before the loop / as loop bound, do-while, n-driven loop: 1775-2061; R as local, `1 + stageNo + i`, `n + R`: 49 / 25. The 3-insn prologue stays at 25.
-// 2026-12-08 (rung 7, types, ~62 compiles, nothing kept): unsigned n/i/firstArcade/count/stageNo/rallyNo params and rally/stage/stageCount members, short/long i, i declared outside the loop, n written as i+stageNo+1 / 1+i+stageNo / stageNo+i+1, members (stage, rally) read instead of the params, --rallyNo/-= 1 forms, cached cur/firstStage/nStages locals, rallyNo*10+0xbe, i != count / i <= count-1 (25 / 27 / 31 bytes, or 1600-1970 when the IV changes); the 3-insn prologue (IV in esi vs eax) stays at 25.
-// 2026-12-08 (rank.txt lever, ~40 compiles, nothing kept): stageNo copies (pre-decrement `first`, post-decrement s at function top / after Config / after path / in loop, `first` after firstArcade), stageNo left unmutated with members stage=stageNo-1 (2786-2789 bytes, 1965 worse), rallyNo copies rn/r0 for the ==0 test and the name id, loop copies k=i / m=n / cnt=count, n declared outside the loop, member-store orders (stage/rally/stageCount/decrement positions: 29-53 or 1683-1986), --x in the member stores: all canonicalise to the same 25 bytes or worse; the IV start stays in esi.
-// 2026-12-13 (iteration 126, rung 3b, ~46 compiles, nothing kept): levers (i)/(j): folded second reads `(x ? x : x)` on stageNo/rallyNo/count/firstArcade/i at each use site and member store (n, b3, ==5, R, ==0, name id, itoa, rally/stage/stageCount stores): the preheader stays at 25 bytes / 3 insns when the fold is on a store or an unused site, and 1744-2010 bytes worse when it hits a loop use (IV changes); reference locals for rallyNo/stageNo, member reads (rally/stage/stageCount), hoisted `zero` bool (1981), firstArcade moved to the loop head, dead nn/sn temps: all 25 or much worse.
-// 2026-12-13 (iteration 140, rung 3b, ~54 compiles, nothing kept): levers (s)/(t)/(p)/(q): extra initialised locals (zz/z1/pz), temp-reuse n forms (n+=i, i+1+stageNo, stageNo+(i+1), n=stageNo+i;n++), separate nn for b3, hoisted first/base/sn1 locals (1727-1812 worse), hoisted rallyNo==0 test and nested ifs, rn const copy, decrement/member-store order (29-53), count>i, do-while, section declared late, early return on count<=0: all 25 bytes / 3 insns or far worse; IV start stays in esi.
-// 2026-12-14 (iteration 164, rung 3b, ~13 compiles, nothing kept): fresh angles: key declared per use (81 insns off), stageNames before/after the section string (137), stage/rally/stageCount members read instead of params (128/4/46), i declared outside the for, const n0 copy, firstArcade decrement split, rallyName after the GetInt calls (10), float len split decl, n = i + 1 + stageNo operand order: all 4 insns (the IV start stageNo+1 in esi instead of eax) or far worse. Original stores the IV to the stageNo home slot [ebp+0xc] from eax before the R lea; still a register-allocation difference.
-// 2026-12-17 (iteration 250, ~6 compiles, nothing kept): the original stores the IV start stageNo+1 into the stageNo home slot [ebp+0xc] from eax (so the original's loop variable may share the parameter's slot); pre-loop `stageNo = first` with the loop using stageNo + i (2793 bytes, 1759 diff), a pointer-walked `std::string* pn = stageNames; ... pn++` (2827, 1795): worse; prologue stays at 25 bytes. The typed-container lever that fixed RasteriseObject (raw view -> typed members) has no counterpart here: the members already are std::string[3].
+// History: analysis/history/unk_445e80.md
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
     stageCount = count;
@@ -505,18 +469,17 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     config.GetInt("NumberOfArcadeStages");
     int firstArcade = config.GetInt("FirstArcadeStage") - 1;
     for (int i = 0; i < count; i++) {
-        int n = stageNo + 1 + i;
-        stageNames[i] = GetText((rallyNo * 5 + 0x5f) * 2 + n);
+        int k = stageNo + i;
+        stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
         std::string section("Stage");
         if (DAT_00501458) {
-            n -= firstArcade;
-            _itoa(n, b1, 10);
-            _itoa(n, b2, 10);
+            _itoa(k + 1 - firstArcade, b1, 10);
+            _itoa(k + 1 - firstArcade, b2, 10);
         } else {
-            _itoa(n, b1, 10);
-            _itoa(n, b2, 10);
+            _itoa(k + 1, b1, 10);
+            _itoa(k + 1, b2, 10);
         }
-        _itoa(stageNo + 1 + i, b3, 10);
+        _itoa(k + 1, b3, 10);
         section += b3;
         std::string key;
         stageCaptions[i] = GetText(0x1b);
@@ -524,7 +487,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         stageCaptions[i] += b2;
         key = section + "Length";
         float len = config.GetFloat(key.c_str());
-        if (rallyNo == 0 && stageNo + i == 5) {
+        if (rallyNo == 0 && k == 5) {
             len = 4.8f;
         }
         if (DAT_00501300[0]) {
@@ -532,8 +495,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         }
         double d = len;
         int whole = FloatToInt((float)floor(d));
-        double fr = d - floor(d);
-        int tenth = FloatToInt((float)(fr * 10.0));
+        int tenth = FloatToInt((float)((d - floor(d)) * 10.0));
         char text[5] = "0.0 ";
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];

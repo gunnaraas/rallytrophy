@@ -1069,6 +1069,7 @@ public:
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
 #endif
+// 2026-12-23 (iteration 321): RunArcade uses them too, for the player and the five opponents (three uses each).
 // fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
 class G7_Player : public Player {
 public:
@@ -1090,11 +1091,17 @@ public:
     void FUN_0048e660();               // 0x48e660 (empty, folded)
 };
 
+// 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
+// web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
+static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
+static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
+
 // FUNCTION: RALLYTROPHY 0x433220
 // Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
 // screen's SelectedClass/SelectedValue accessors; saved stages/first stored after the player loops; the car local
 // before service.Run and the split SaveRelay test; plus two fakematch pieces (the case-4 `picked` local and the
 // G7_Player setters).
+// 2026-12-23 (iteration 321): the case-4 `picked` local is gone (SelectedStage). Previous line: commit 2339871e.
 // History: analysis/history/unk_4303e0.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
 // players and runs every stage of the selected rallies (service area before each pair of stages).
@@ -1188,11 +1195,10 @@ int Game::StartRace()
             if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
-                rally = trackSelect.curRally + 1;
+                rally = SelectedRally(trackSelect) + 1;
                 state = 5;
                 if (DAT_00501464 >= 2) {
-                    int picked = trackSelect.curStage; // fakematch: single-use local puts the stage in esi
-                    stage = picked + 1;
+                    stage = SelectedStage(trackSelect) + 1;
                 }
             }
             break;
@@ -1459,62 +1465,30 @@ int Game::StartRace()
 extern int DAT_00508f60;
 extern int DAT_0050149c;               // rallies unlocked
 extern int DAT_005014b0[];             // unlocked arcade stages per rally
-extern int DAT_004f7bc8[];             // car class of each opponent (5 per rally)
-extern int DAT_004f7c08[];             // two values per rally for SetUnk844
+extern int DAT_004f7bc8[][5];          // car class of each opponent (5 per rally)
+extern int DAT_004f7c08[][2];          // tyre dynamics id of each arcade stage (two per rally), for SetUnk844
 struct G8_Opponent {
     const char* name;
     int icon;
 };
-extern G8_Opponent DAT_004f7c30[];
+extern G8_Opponent DAT_004f7c30[][5];
 
-// NONMATCHING: RALLYTROPHY 0x433bc0
-// 2026-11-17: EH lead was a misread (the trailing 'state 1' stores are lastA/lastB bytes). Roles: orig this=edi, zero=ebx, 1=ebp; ours this=ebp, zero=edi, 1=ebx. Forceinline free-function body cannot inline (EH object); zero-store probes do not flip roles.
-// Championship / career continuation: front-end state machine (network screen, 0x11a4 screen, name entry, career data,
-// track select), then the player setup and the per-rally service-area + race loop. Same flow and instruction stream
-// (register-blind diff ratio 0.963, 1836 vs 1826+table bytes); VC6 gives `this` ebp/zero edi/rally ebx where the
-// original has edi/ebx/ebp (and different frame-slot order), so most bytes differ. Tried: init/declaration order,
-// `this` alias, zero as a variable, volatile locals, fastcall free function: none flips the allocation.
-// Tried 2026-10-30 night: ~30 variants (declaration order permutations, init order/chained inits, do-while vs for(;;), ternary vs if, lastA/lastB decl swap, volatile info, reordered career stores): declaration order has no effect at all; original keeps carClass at [esp+0x20] and info at [esp+0x24] (ours swapped), lastA above lastB, 12 bytes longer; still 191 insns differ.
-// Tried 2026-11-01 re-pass: 17 more variants (volatile self/this alias, local g for this, init order/chains, zero-store tweaks, decl moves of mode/limit/arcade, load order); none beats 191 insns; diff is the edi/ebx/ebp priority swap (orig this=edi zero=ebx one=ebp; ours zero=edi one=ebx this=ebp), not within permuter range.
-// Tried 2026-11-15 (round 18, ~45 compiles): inline vs local menu/career alias, d/e temp folding, rally-1 local, lastA/lastB store forms and orders, `1 == n`/`n-1 == 0`/one-variable compares, init/zero-store order, dropping constant stores to probe weights (this/zero/one allocation never flips; this stays lowest). Best stays 186 insns; no kept change.
-// Tried 2026-12-06 (rung 10, ~85 compiles, Sonnet): 1.00 witness has this=edi/one=ebx/rally=ebp (no DAT_00508f60 store; 1.01 added it, which only moves `xor ebx,ebx` first). Truncation probes: roles match the original (this=edi, zero=ebx, one=ebp) while `this` is dead in the AI-player loop (return before `trackSelect.LoadRallyData()`), and flip to this=ebp once `this` is live through it. `this` loses the allocation to the CSE'd `&service` temp (volatile `menu` flips it: 186 -> 159 insns) and the k+1 temp; ONE extra live `this` use at loop depth (`DAT_00508f60 = (int)this;` in the AI loop, inner t loop or while(n>0)) gives this=edi, 807 -> ~740 bytes, 186 -> 130 insns, size 1848 (not a legit statement; dead uses do not count). No natural statement found: r2->r merge, menu as reference/inner-scope/direct service., k loop as do-while/slot var/idx local, statement reorders in the AI loop, m ternary, `return -1` for goto done, local via mode.m_localPlayer: all neutral or worse.
-// 2026-12-08 (Opus, ~45 compiles + one reorder.py run): insdiff --norm 374 -> 395 lines (807 -> 1329 differing, size 1840 -> 1848 = original) because of a BEHAVIOUR FIX: the original jumps from the victory test straight to the `mode` destructor (0x4342b2) and calls FUN_00432b30 only after the victory video or on quit (tail-merged at 0x4342a7); the old `quit:` label ran it on every exit (the minimal label-in-if fix alone is 497 lines). Now the quit sites call FUN_00432b30 then `goto done`, as StartRace does. StartRace lessons applied: lastA/lastB as two separate ifs (`mode == 0` sets unk248 and lastB on the last rally, then `mode <= 1` sets lastA; VC6 threads the jumps like the original's block order; the else-if chain is +3 lines, +4 bytes); CareerData gets SelectedClass/SelectedValue (unk22c replaces GameG8::unk5c10), `menu`/`info`/`fa`/`c` aliases dropped for direct `service.`/`trackSelect.rally[rally - 1].firstArcade/numArcade` (neutral or -4 lines). Register map is still this=ebp/zero=edi/limit=ebx (original this=edi/zero=ebx/rally=ebp, limit in memory); the `goto done` tail form decides which webs win: `goto done` after the victory block gives zero=ebx and limit in memory but this/rally swapped (426 lines). No effect or worse: do-while state loop (+4 bytes), named AI index/opponent pointer (removes the original's recompute after the call), TrackSelectMenu* tracks alias (467), reorder.py (s/n stores, 1 byte).
-// 2026-12-09 (Sonnet, ~95 compiles): insdiff --norm 393 -> 180 lines (size 1848 -> 1852, 1329 -> 1350 differing bytes) with a member GameG8::RunService (Init/Setup/Run/Release, implicitly inlined): the extra `this` use at rally-loop depth flips this=ebp -> edi and zero=ebx like the original (a dead `DAT_00508f60 = (int)this;` there does the same). Left: the original keeps `limit` in [esp+0x28] and rally in ebp across the state loop; ours puts limit in ebp (rally in memory), +4 bytes. A volatile limit gives 314 -> (with RunService) 158 but is illegitimate; a dead `DAT_00508f60 = rally;` in the state loop gives 107 total. No effect: loop forms (while/do-while/for-step), declaration orders, local scopes of r/r2/k/t, r2->r merge, case-0 limit forms, chained/aliased initial stores, a separate state-loop rally variable (456), CountRallies helper (185).
-// Merge review 2026-12-09: the RunService member was NOT merged (one-use helper = steering for a partial gain; GameG7::StartRace runs a different service sequence, so it cannot be a shared helper). Lead kept: one more use of `this` at rally-loop depth gives the original's this=edi / zero=ebx map, so the original probably reads a member there that we don't.
-// 2026-12-09 (rung 3, Sonnet, ~80 compiles, no kept change; insdiff --norm 247 -> 247): rally is a register-resident web in the original from its init (`mov ebp,1` feeds the three stores of 1, `mov [esp+0x10],ebp` after the state loop is only the spill, `sub edx,ebp` in the count code still reads ebp), limit stays in memory. With a dead `this` use (`DAT_00508f60 = (int)this;` at while(n>0)) roles flip to this=edi/zero=ebx and insdiff drops 247 -> 99, left is limit=ebp vs rally in memory; a dead `DAT_005014b0[0] = rally;` at the state-loop bottom gives 76 (size +24). Removing the `limit = 4` init (unsafe: state 99 test reads it) drops limit out of the register (size 1836, 205), so limit's ref count decides it; rally gets no natural extra read. No effect: chained init in all 6 orders, case-1 statement orders (7), case-4 `rally = curRally; rally++`, limit as bool `wide` (4 + wide: size -4), while-test-top, if/else limit, ternary limit, unsigned limit, `&limit` taken (119), global re-read as limit (153-270), declaration order of limit/rally.
-// 2026-12-13 (iteration 136, rung 3b, ~45 compiles): insdiff --norm 470 -> 426 lines (size 1848 -> 1840, 1329 -> 1355 differing bytes) by writing `state = 4;` after `carClass = career.SelectedClass();` in case 3 (zero=ebx now like the original; this=ebp, limit=edi, loop-top xor/jmp pair missing). No effect: limit merged with count, AI-loop temps/references/store order (size -12), inline m_localPlayer (-8 bytes, 463), state-store order in cases 0/1/2/4, end-of-loop/s++ n-- orders; dead `this` use at while(n>0) plus dead `rally` ref in the state loop still gives 259 on this base (160 on the old base), so the allocation (this>zero>rally>limit in the original) is still unreachable naturally.
-// 2026-12-14 (iteration 147, rung 3b, ~8 compiles): state loop as `while (state < limit)` (test at top, no trailing if/break) gives insdiff --norm 426 -> 421 lines, size 1840 -> 1844, 1355 -> 1297 differing bytes (natural). No effect: `limit = r ? 5 : 4`, case 0 `continue` -> `break`. Worse (460): `goto done` from case 0 (drops the state-99 test), `state != 99` in the loop test, a `cur` copy of state for the switch. Register map still this=ebp/zero=edi/limit in edi vs the original's this=edi/zero=ebx/rally=ebp.
-// 2026-12-15 (iteration 245, ~35 compiles): state loop back to `for (;;) { switch (state) {...} if (state >= limit) break; }`, on control-flow evidence: the original's case 0 success path jumps straight to the switch dispatch (`jmp 0x433c20`), skipping the loop test; a `continue` in `while (state < limit)` jumps to the test (VC6 does not thread 1 < limit), only a loop whose top is the switch gives the original's edge. Undoes iteration 147's metric gain (1844 -> 1840 bytes, 1297 -> 1355 differing, insdiff --norm 421 -> 426 lines); the register map is unchanged. Lead (probe, not kept): with all three case-3 screen accesses through a local `GameScreen59E4* cars = &screen59e4;` the loop gets the original's whole skeleton (entry `jmp` over a back-edge `xor zero,zero`, `push 0; push 0` immediates in case 3, case 1's stage store no longer tail-merged) and the exact size 1848, but SelectedValue is then read as [cars+0x22c] where the original reads [this+0x5c10]; with only Run/SelectedClass through it VC6 folds it back (identical bytes). So in the original the &screen59e4 temp outranks the pooled zero in case 3 because esi (state) is not free there; no source form found that keeps state live across that call. No effect: names of limit/rally (maxState, stateLimit, lastState, curRally, rallyNo: identical bytes, no name tie), limit in a block scope around the loop, `state++` in case 3 (VC6 knows state == 3 in the case and folds it), index forms `s + e - d` / `e + s - d` / `e + (s - d)` / `s - (d - e)` (canonicalised; the original's (s - d) + e order is a register effect), Run(game) with defaulted player/net (header prototype in a scratch copy, identical). Probes: dead `this` use at while(n>0) on this base gives this=edi but zero=ebp, limit=ebx (insdiff changed lines 208 -> 161); plus a dead rally use at the loop bottom rally=ebx, limit=ebp (121).
-// 2026-12-17 (iteration 255, ~30 compiles, 1848 / 1091 differing, 165 insns, no byte change): kept the case-4 `rally = trackSelect.curRally + 1` (the one-use cr temp gone, identical). Case-3 lead (measured, not kept): `carClass = screen59e4.SelectedCar();` (StageScreen's inline accessor, as StartRace uses it) reproduces the original's case-3 code shape exactly: `lea reg,[this+0x59e4]` shared by the Start call's ecx and the carSel / list reads ([reg+0x124], [reg+edx*8+0x12c]) while pairIndex is read through this ([this+0x5c10]), and the zero pool goes to ebx as in the original; but limit takes edi, this ebp, rally stays in memory (1840 B, 1355 differing, 204 insns, --norm 208 vs 159). On that form: renaming limit (4 names), limit declared first, SelectedPair() for unk1c: identical (no name / declaration tie: limit outweighs rally for a reason in the counts). A local `StageScreen* cars` for all three accesses gives 1848 B but reads pairIndex through cars and puts this in ebp (1328, 224 insns). No effect on the current form: `limit <= state` / `!(state < limit)` loop tests, `4 + (r != 0)`, limit stored before DAT_00501464, `for (limit = 4;;)`, `while (1)`, rally / stage init order, case-1 store order (1844 B), unk1c before state in case 3. Left: the original's ranks in the state loop are zero (ebx) > state (esi) > this (edi) > rally (ebp) > limit (memory); every form here ranks limit above rally.
+// FUNCTION: RALLYTROPHY 0x433bc0
+// 2026-12-23 (iteration 321): EXACT (1091 -> 0). Previous lines: commit 2339871e. What did it, each step from the register trace:
+// 1. Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the
+//    screen's address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
+// 2. `this` (priority 320, then 336) has to outrank r2 (336; a tie goes to r2). One more web in a block with `this` does it: SelectedRally().
+// 3. The four exits are `return -1;` as in StartRace, not `goto done`. The first predecessor of the final block decides which split region the
+//    state loop belongs to; with the gotos every definition of rally there was stored to memory at once, now the loop keeps rally in ebp.
+// 4. Scratch rotor: the opponents through the G7_Player setters; first, leg and tyres as values of their own.
+// The two-dimensional opponent and tyre tables are for reading only (no byte depends on them).
 // 2026-12-18 (iteration 269): renamed FUN_00433bc0 -> RunArcade (previous line `int Game::FUN_00433bc0()`: commit 403cd46). Evidence: Game::Run calls it
 // for main menu entry 1 after setting DAT_00501458 = 1 / DAT_0050145c = 0; DAT_00501458 is the arcade flag (TrackSelectMenu::LoadRallyData shows
 // record->arcadeTime instead of record->time when it is set; SaveGame::SaveSlot writes savegame/arcade<slot>.SAV for it) and DAT_0050145c the damage
 // switch (off here). The body races the player against five AI cars (data/AI/ai1.ini, names / icons / classes from the per-rally opponent tables
 // DAT_004f7c30 / DAT_004f7bc8) over each rally's arcade stages (TrackSelectMenu::rally[].firstArcade / numArcade, GetArcadeStageCount) and on a
 // resumed save unlocks the arcade stages (DAT_005014b0) and rallies (DAT_0050149c) reached. StartRace 0x433220 is entry 0, the rally mode.
-// 2026-12-18 (iteration 269, ~40 compiles, 1848 / 1091 unchanged, raw insdiff 329 -/+ lines; previous body: commit 403cd46): kept, identical bytes:
-// the screen result `r` is block-scoped per case (the exact sibling StartRace 0x433220 spells `case 0: { int r = screen2dd4.Run(this); ...`), and
-// its other three meanings get their own names (`stages` = an unlocked rally's arcade stage count, `reached` = stages reached in the resumed rally,
-// `status` = the service area's result); the rally loop is `for (; count > 0; count--, rally++)` with its locals (s, n, s0, n0, m, t, lastA,
-// lastB, d, e, r2) declared in the loop as in StartRace; `arcade` is `resumed` (StartRace's name: set when screen24fc loads a save, it skips the
-// player setup and unlocks the reached stages once) and `unk1c` is `carValue` (the car screen's pairIndex, StartRace's carValue). Not kept:
-// case 2 without r (`state = (playerName.Open(this, 0) == -1) ? 1 : 3;` or if/else): 1832 B / 1316; SelectedCar() / SelectedPair() in case 3
-// on this base 1840 / 1355 (as iteration 255); `RaceSession* rs = &session` (StartRace's form) for the session calls: identical; stage / rally /
-// carValue initialised from rally (`rally = 1; stage = rally; carValue = rally;`, `stage = rally = carValue = 1`, `carValue = stage = rally = 1`):
-// copy-propagated, 1093 (one store moves). Probes (not kept): `(void)&limit` is dropped (identical); a dead `DAT_00508f60 = rally;` at the
-// loop bottom gives rally ebx, limit ebp and no zero register (1328, 319 lines); `volatile int limit` gives the original's zero = ebx, the
-// original's slots for limit [0x28] and resumed [0x2c] and the IV slots of the rally loop follow (raw insdiff 329 -> 259, 1840 B / 1324),
-// but ebp becomes a pooled constant 1 (the 1.00 build's one = ebx role) instead of rally. So the whole frame difference is downstream of
-// limit holding a register: the original ranks rally above both limit and the constant 1 in the state loop. Copy-propagated references
-// do not count, so the missing rally weight must be a reference that survives into the code.
-// 2026-12-18 (iteration 270, ~8 compiles, 1848 / 1091 unchanged): read the original's state loop and count block for a rally use ours lacks.
-// There is none in the final code: rally is ebp from `mov ebp,1` (whose value also feeds the stage / carValue init stores and rally's own home
-// store [esp+0x10]), defined in case 1 (`mov ebp,[esp+0x78]`) and case 4 (`lea ebp,[eax+1]`), spilled at the loop exit and read once by the
-// count block (`sub edx,ebp`); every other state-loop instruction matches ours. The rest of the function (player setup, rally loop) is the same
-// code with ebp / ebx and the rally-loop IV slots renamed, so the whole difference is the state-loop allocation. Probes: without the 1.01
-// `DAT_00508f60 = 0;` store the allocation is unchanged (zero ebp, limit ebx; 1840 / 1332), so the 1.01 store is not what ranks limit over rally.
-// No effect: case 1 stage stored before rally (loads unk2c first as the original: 1093, registers unchanged); `count -= rally - 1;` and
-// `count = count - rally + 1;` (identical). Worse: `return -1;` for the state-99 exit (1828 / 1348).
+// History: analysis/history/unk_4303e0.md
 int Game::RunArcade()
 {
     DAT_00508f60 = 0;
@@ -1572,9 +1546,9 @@ int Game::RunArcade()
                 state = 0;
             } else {
                 // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
-                carClass = screen59e4.list[screen59e4.carSel[0]].car;
                 state = 4;
-                carValue = screen59e4.pairIndex;
+                carClass = screen59e4.SelectedCar();
+                carValue = screen59e4.SelectedPair();
             }
             break;
         case 4:
@@ -1585,10 +1559,10 @@ int Game::RunArcade()
                 int cr = trackSelect.curRally;
                 rally = cr + 1;
 #endif
-                rally = trackSelect.curRally + 1;
+                rally = SelectedRally(trackSelect) + 1;
                 state = 5;
                 if (DAT_00501464 == 2) {
-                    stage = trackSelect.curStage + 1;
+                    stage = SelectedStage(trackSelect) + 1;
                 }
             }
             break;
@@ -1598,7 +1572,7 @@ int Game::RunArcade()
         }
     }
     if (state == 99) {
-        goto done;
+        return -1;
     }
     DAT_00501334 = 1;
     count = 1;
@@ -1614,19 +1588,19 @@ int Game::RunArcade()
     if (!resumed) {
         Player* p = new Player(1, 0);
         p->SetName(DAT_00501338[0]);
-        p->unk20 = DAT_005013ec[0];
-        p->carModel = carClass + 1;
+        ((G7_Player*)p)->SetIcon(DAT_005013ec[0]);
+        ((G7_Player*)p)->SetCarClass(carClass + 1);
         p->startSlot = 6;
-        p->unk24 = carValue;
+        ((G7_Player*)p)->SetCarValue(carValue);
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ai->carModel = DAT_004f7bc8[DAT_0050132c * 5 + k];
-            ai->unk24 = 1;
+            ((G7_Player*)ai)->SetCarClass(DAT_004f7bc8[DAT_0050132c][k]);
+            ((G7_Player*)ai)->SetCarValue(1);
             ai->startSlot = k + 1;
-            ai->SetName(DAT_004f7c30[DAT_0050132c * 5 + k].name);
-            ai->unk20 = DAT_004f7c30[DAT_0050132c * 5 + k].icon;
+            ai->SetName(DAT_004f7c30[DAT_0050132c][k].name);
+            ((G7_Player*)ai)->SetIcon(DAT_004f7c30[DAT_0050132c][k].icon);
             mode.AddPlayer(ai);
         }
     }
@@ -1681,15 +1655,16 @@ int Game::RunArcade()
             }
             service.Init(rally, s, m);
             service.Setup(this);
-            int status = service.Run(this, 0, local->car);
+            Car* car = local->car;
+            int status = service.Run(this, 0, car);
             service.Release();
             if (status == -1) {
-                goto done;
+                return -1;
             }
             for (int t = 0; t < m; t++) {
                 if (DAT_0057b9f4) {
                     SwitchMusic(0, 0);
-                    goto done;
+                    return -1;
                 }
                 BYTE lastA = 0;
                 BYTE lastB = 0;
@@ -1710,9 +1685,11 @@ int Game::RunArcade()
                 mode.unk2c = s;
                 ReleaseFrontEnd();
                 ((G7_Session*)&session)->FUN_0048e660();
-                int d = trackSelect.rally[rally - 1].firstArcade + 1;
-                int e = (rally - 1) * 2;
-                mode.SetUnk844(DAT_004f7c08[s - d + e]);
+                // The original holds each of these three values in a register of its own.
+                int first = trackSelect.rally[rally - 1].firstArcade + 1;
+                int leg = s - first;
+                int tyres = DAT_004f7c08[rally - 1][leg]; // fakematch: one-use locals (2026-12-23)
+                mode.SetUnk844(tyres);
                 mode.SendGrid(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
@@ -1722,7 +1699,7 @@ int Game::RunArcade()
                     n--;
                 } else if (r2 == -2) {
                     SwitchMusic(0, 0);
-                    goto done;
+                    return -1;
                 } else {
                     for (k = 0; k < (int)mode.m_players.size(); k++) {
                         mode.m_players[k]->RestoreChampionship();
@@ -1742,7 +1719,6 @@ int Game::RunArcade()
         PlayVictoryVideo();
         SwitchMusic(0, 0);
     }
-done:
     return -1;
 }
 

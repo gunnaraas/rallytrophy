@@ -27,7 +27,6 @@
 #include "model_triangle_cache.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
-#include "debug_log.h"
 // Stage::~Stage (0x40ebc0): releases all owned sub-objects. Layout: include/stage.h.
 // Stage grid cell population (0x40f390).
 #include "unk_40b560.h"
@@ -45,6 +44,11 @@
 #include <memory>
 #include "unk_472c90.h"
 #include "unk_4137c0.h"
+#include "stage_record.h"
+#include "unk_46eec0.h"
+#include "unk_4af950.h"
+#include "unk_4ba440.h"
+// 2026-12-23 (iteration 319): stage_record.h, unk_46eec0.h, unk_4af950.h and unk_4ba440.h: the constructor's real types.
 // 2026-12-14 (TU audit part 2): merged translation unit (0x40c280..0x411110): the Stage module, formerly unk_40c280.cpp +
 // unk_40c830.cpp + unk_40c9b0.cpp + unk_40ebc0.cpp + unk_40f390.cpp + unk_410720.cpp. Evidence: unk_40c830's pieces
 // (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround Stage::Stage, Stage::~Stage, StageGrid and StageScene::LoadEffect in
@@ -90,7 +94,7 @@ struct StPtrVecIns : std::vector<void*> {
     void PushBack(void* const& x) { Ins(end(), 1, x); }
 };
 #endif
-#define VEC(m) (*(StPtrVecIns*)&(m))   // the member viewed as a pointer vector with the shared insert
+// 2026-12-23 (iteration 319): VEC retired: the Stage members are typed. Previous lines: commit 73a3db46.
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
 #if 0   // 2026-12-15 (iteration 226): phantom Ins (0x4bc680 is the real std::vector insert); pushes are push_back on the real vector type below. Old lines:
 struct StSignVec : std::vector<StSign*> {
@@ -109,74 +113,37 @@ typedef std::vector<StSign*> StSignVec;
 #if 0
 typedef std::vector<U40A7B0Owner*> StSignVec;
 #endif
-typedef std::vector<StageSign*> StSignVec;
+// 2026-12-23 (iteration 319): StSignVec retired: the Stage member is typed. Previous lines: commit 73a3db46.
 #if 0 // 2026-12-15 (iteration 239): the camera parts are Cameras (Stage::cameraZones, StSceneObj retired)
 typedef std::vector<StSceneObj*> StObjVec;
 #endif
-typedef std::vector<Camera*> StObjVec;
+// 2026-12-23 (iteration 319): StObjVec retired: the Stage member is typed. Previous lines: commit 73a3db46.
 #if 0   // iteration 221: moved to include/stage.h
 struct StEntryVec : std::vector<StGridEntry*> {
     void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
     void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
 };
 #endif
-#define VECT(T, p, m) (*(T*)&(p)->m)   // a pointer vector viewed with its element type
+// 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
 #define RAW ((StStageRaw*)this)
 
 
-struct StNetRaces { BYTE pad[0x3680]; struct { int stage; BYTE pad[0x5e4]; } race[1]; };   // GameView: per-race table of 0x5e8 bytes, stage number first
+// 2026-12-23 (iteration 319): StNetRaces retired: StageRecordGameView (include/stage_record.h), as RaceSession::Run. Previous lines: commit 73a3db46.
 #if 0 // 2026-12-15 (iteration 239): ColModel::pad24 (include/unk_419f00.h)
 struct StColTreeStats { BYTE pad[0x24]; int unk24; };   // StColTree: +0x24 is 0 when Build found degenerate triangles
 #endif
-struct StNetInfo { BYTE pad[0x28]; int raceIndex; int stage; };   // DAT_00501450 fields used here
+// 2026-12-23 (iteration 319): StNetInfo retired: NetRace (include/unk_481390.h). Previous lines: commit 73a3db46.
 
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
 // out-of-line string destructor (0x430720); the collision-model path (a later site) has its constructor's _Tidy
 // and its appends expanded, with _Xlen (0x4bd00b) and _Grow (0x402980) as calls.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct StPath {
-    StPath(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    StPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
-    ~StPath();                                                          // 0x430720
-    void Tidy(bool built);                                              // 0x402700
-    StPath& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
-    StPath& Assign(const StPath& x, unsigned int pos, unsigned int n);   // 0x4024f0
-    StPath& Append(const char* s, unsigned int n);                      // 0x403ba0
-    StPath& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-23 (iteration 323): StPath retired: Stage::InitEnvironment takes the std::string. Previous lines: commit 1a3dffb7.
 static inline int Bal(int a) { return a; }
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct StPathLate {
-    StPathLate(const StString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
-    ~StPathLate();                                                      // 0x430720
-    StPathLate& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
-    bool Grow(unsigned int n, bool trim);                               // 0x402980
-    StPathLate& operator+=(const char* s)
-    {
-        unsigned int m = std::char_traits<char>::length(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            std::char_traits<char>::assign(ptr[len = n], char(0));
-        }
-        return *this;
-    }
-    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-23 (iteration 319): StPathLate retired: the path strings are std::string (the inline budget gives the expanded sites). Previous lines: commit 73a3db46.
 
 void __cdecl StageLog(const char* fmt, ...);                 // 0x402c90: the release build's empty debug logger
 // Error-message string: inline _Tidy stores, begin()/end() through the out-of-line _Freeze (0x414750), the stage
@@ -185,100 +152,17 @@ void __cdecl StageLog(const char* fmt, ...);                 // 0x402c90: the re
 // std::logic_error as VC6 lays it out: exception("") out of line, the message copied with assign(x, 0, npos).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct StErrStr {
-    StErrStr(const StMsg& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
-    ~StErrStr();                                                        // 0x430720
-    StErrStr& Assign(const StMsg& x, unsigned int pos, unsigned int n);  // 0x4024f0
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
-class StLogicError : public std::exception {
-public:
-    StLogicError(const StMsg& s) : std::exception(""), str(s) {}
-    virtual ~StLogicError();
-    StErrStr str;
-};
+// 2026-12-23 (iteration 319): StErrStr retired: the messages are std::string. Previous lines: commit 73a3db46.
+// 2026-12-23 (iteration 319): StLogicError retired: the throws are std::logic_error. Previous lines: commit 73a3db46.
 
 // The AI-path string is the fully expanded flavour: the copy constructor's assign(x, 0, npos) and the appends'
 // _Grow are inline, with erase (0x408de0), _Tidy (0x402700), _Grow (0x402980), _Xlen (0x4bd00b), _Eos (0x402960)
 // and _Copy (0x402ab0) as calls, like VC6's <xstring> bodies.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct StPathFull {
-    StPathFull(const StString& x) : alloc(x.alloc)
-    {
-        ptr = 0; len = 0; res = 0;
-        unsigned int n = x.len;
-        if (std::string::npos < n)
-            n = std::string::npos;
-        if ((StString*)this == &x) {
-            Erase(n, std::string::npos);
-            Erase(0, 0);
-        } else if (0 < n && n == x.len && Refcnt(x.c_str()) < 0xfe) {
-            Tidy(true);
-            ptr = (char*)x.c_str();
-            len = x.len;
-            res = x.res;
-            ++Refcnt(ptr);
-        } else if (Grow(n, true)) {
-            memcpy(ptr, x.c_str(), n);
-            ptr[len = n] = 0;
-        }
-    }
-    ~StPathFull();                                                      // 0x430720
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Erase(unsigned int pos, unsigned int n);                       // 0x408de0
-    void Tidy(bool built);                                              // 0x402700
-    bool Grow(unsigned int n, bool trim);                               // 0x402980
-    void Eos(unsigned int n);                                           // 0x402960
-    void Copy(unsigned int n);                                          // 0x402ab0
-    bool GrowInline(unsigned int n, bool trim)
-    {
-        if (0xfffffffd < n)
-            std::_Xlen();
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 0xff) {
-            if (n == 0) {
-                --Refcnt(ptr);
-                Tidy(false);
-                return false;
-            }
-            Copy(n);
-            return true;
-        }
-        if (n == 0) {
-            if (trim)
-                Tidy(true);
-            else if (ptr != 0)
-                Eos(0);
-            return false;
-        }
-        if (res < n || trim && n < res)
-            Copy(n);
-        return true;
-    }
-    StPathFull& operator+=(const char* s) { return Append(s, std::char_traits<char>::length(s)); }
-    StPathFull& Append(const char* s, unsigned int m)
-    {
-        if (std::string::npos - len <= m)
-            std::_Xlen();
-        unsigned int n;
-        if (0 < m && GrowInline(n = len + m, false)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            std::char_traits<char>::assign(ptr[len = n], char(0));
-        }
-        return *this;
-    }
-    static const char* NullStr();                                       // 0x414480: basic_string::_Nullstr out of line
-    const char* c_str() const { return ptr == 0 ? NullStr() : ptr; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-23 (iteration 319): StPathFull retired: the AI path is a std::string. Previous lines: commit 73a3db46.
 
-struct StMeshMats { BYTE pad[0x30]; std::vector<BYTE**> mats; int vertCount; int triCount; };   // first mesh of an object: material slots at +0x30
+// 2026-12-23 (iteration 319): StMeshMats retired: MeshNode, its chunks and their material. Previous lines: commit 73a3db46.
 // 2026-12-15 (iteration 221): StCell moved to include/stage.h (Stage::Cell / CollectHandles are used from other TUs); old lines:
 #if 0
 struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
@@ -300,21 +184,37 @@ typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(St
 struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
 struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
 
-static inline void Normalize(float* v)
+static inline float SquaredLength3(const Vec3& v)
 {
-    float inv = DAT_004e1348 / (float)sqrt(v[2] * v[2] + v[1] * v[1] + v[0] * v[0]);
-    v[0] = inv * v[0];
-    v[1] = inv * v[1];
-    v[2] = inv * v[2];
+    float c = v.z, b = v.y, a = v.x;
+    return a * a + b * b + c * c;
+}
+// 2026-12-23 (iteration 325): __forceinline as the identical helper of the exact Stage::UpdateAnimal (src/unk_416f30.cpp): its two uses then take
+// nothing from the inliner's budget in Stage::Stage (inlsim.py). Previous line: `static inline float Length3(const Vec3& v)`.
+static __forceinline float Length3(const Vec3& v)
+{
+    float c = v.z, b = v.y, a = v.x;
+    return (float)sqrt(a * a + b * b + c * c);
+}
+static inline void Scale(Vec3& v, float k)
+{
+    v.x = k * v.x;
+    v.y = k * v.y;
+    v.z = k * v.z;
 }
 
-static inline void SetStart(StStart& s, float x, float y, float z)
+static inline void SetStart(Vec3& s, float x, float y, float z)
 {
-    s.position[0] = x;
-    s.position[1] = y;
-    s.position[2] = z;
+    s.x = x;
+    s.y = y;
+    s.z = z;
 }
 
+// fakematch: 2026-12-23 (iteration 325): one use. The store has to go through the cache's own pointer: its alias edges put the stores before it ahead of
+// `push a` of the first _itoa in Stage::Stage, as in the original. Belongs into TextureCacheState (include/texture_cache.h) beside SetDetail.
+static inline void SetDeferred(TextureCacheState& cache, int on) { cache.deferred = on; }
+
+static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
 // Loading-bar update of one phase: `done / total` of the phase's span.
 static inline void Progress(LoadScreen* label, float done, float total, const LoadSpan& phase)
 {
@@ -322,22 +222,13 @@ static inline void Progress(LoadScreen* label, float done, float total, const Lo
 }
 
 // The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
-struct StNodeKind : SceneNode {
-    int kind;       // +0x124: 1 = sun light, 2 = city light (type-2 nodes)
-    int colB;       // +0x128: light colour, copied from the scene state
-    int colA;       // +0x12c
-    int param130;   // +0x130: light colour (type 2); set to 1 on parts whose name starts with "z" (type 3)
-};
+// 2026-12-23 (iteration 319): StNodeKind retired: the lights are ShadowObject / CityLight, the parts Camera. Previous lines: commit 73a3db46.
 
 #if 0 // 2026-12-15 (iteration 237): the model-file object is ModelObject (its MeshList at +0x124, include/model_object.h)
 struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: mesh list at +0x124 (SceneNode ends there)
 #endif
 
-static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
-{
-    const char* s = ((SceneNode*)p)->name.ptr;
-    return s ? s : NullStr::Get();
-}
+// 2026-12-23 (iteration 323): NameOf (node name or "") retired: Stage::Stage reads the name with std::string::c_str(). Previous lines: commit 1a3dffb7.
 
 extern float DAT_004e13b4;
 
@@ -350,11 +241,13 @@ static __forceinline int RoundF(float v)
 }
 
 
+#if 0 // 2026-12-23 (iteration 318): FillCells reads GridCell (include/unk_40fcc0.h), ColHolder::box, Checkpoint and NpfRec directly.
 // A grid cell (a StageLoader, 0xb0 bytes) seen through its five own lists at 0x60..0xa0 (StageLoader::w0..w4). The
 // original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
 struct StGridCircle { BYTE pad[0x1c]; float x, y, z, radius; };   // list 2 objects: centre (x, z) and radius
 struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objects: position (x, z)
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
+#endif
 
 extern ConfigKey DAT_004f3b50[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4)
 extern ConfigKey DAT_004f3b70[];   // Fx1UVScale, Fx1UVSpeed (2)
@@ -364,15 +257,19 @@ extern "C" int __cdecl FUN_004ce290(const char* a, const char* b);   // case-ins
 
 #define LOADER ((TextureLoader*)((BYTE*)this + 0xd4))
 
+#if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
 static __forceinline const char* MatName(int* m)
 {
     const char* n = (const char*)m[0x2a];
     if (!n) n = DAT_004e1344;
     return n;
 }
+#endif
 
+#if 0 // 2026-12-22 (iteration 309): retired with LoadEffect's int* material (Sprite::SetColor). Old text:
 static __forceinline void S4(int* m, int a, int b, int c, int d, int v) { m[a] = v; m[b] = v; m[c] = v; m[d] = v; }
 static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; }
+#endif
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
 static LoadSpan DAT_00508490(0.0f, 0.05f);
@@ -552,32 +449,16 @@ void Anchor40c970();
 // SYMBOL: _$E50
 void Anchor40c990();
 
-// NONMATCHING: RALLYTROPHY 0x40c9b0
-// 8451 vs 8656 bytes; the call sequence is identical to the original (217 calls, four string flavours, the
-// logger and the format helper at the error sites). Open: the 21 start-position stores are scheduled
-// differently, the two sign branches' shared tail is kept in the checkpoint copy (the original keeps the sign_
-// copy and jumps back), the plain-object push_back sits before the checkpoint block, and the frame layout.
-// Tried 2026-10-30 night: idx/p in dead param slot a, StBody sized 0x284 (header), int copies of sign pos, dead c[] kept via volatile stores (2957->2656 diff lines); still differs: frame 0x250 vs 0x258 (lodMask is a byte at [ebp-0x44] in the original), start-store scheduling, body->pos copy addressing, sign tail merge.
-// Tried 2026-11-01 re-pass: now 8636 vs 8656 bytes, 1115 insns differ; swapping idx/p scratch slot a->c (alloc byte stays at [ebp+0xb], original [ebp+0x13]) and moving/reordering the i/n/num declarations (10 variants) change nothing or worsen; original has i at [ebp-0x3c] below num[8] (-0x28) and the colModel string (-0x38) while ours puts i/n at -0x20/-0x24 above them, and num at -0x3c - slot assignment is not driven by declaration position; Bal sweeps pointless (call sequence already identical).
-// Pass 2026-11-13: 1034 -> 972 insns differ, 8616 -> 8644 bytes (orig 8656): StVirt::Prepare takes 1 (push 1 at all three sites), PushBack args copied to a local, mf1.v38 loop as i++ then progress with repeated VEC(0x38)[i], net->stage read before idx*0x5e8 and idx = a, S414Vec3 struct copies for bounds[0..5] and s->body->pos; open: s/body reloaded from memory in the original (ours caches in esi/edi), label reloaded from this+0x1364 each time (using it helps bytes, not insns), p in edi in the v48/mf3.v28 loops, frame 0x258 vs 0x250.
-// Pass 2026-11-16 (inline-budget check): 972 -> 967 insns differ, 8644 -> 8648 bytes. Not an inlining difference: the original has no inline push_back here (17 insert calls, ours 18; the missing one is the checkpoint tail, which the original cross-jumps into the sign_ tail via `jmp 0x40dc02`). Checkpoint test now `== 0` with the plain-object block as else (original layout: checkpoint falls through, plain is out of line). Shared-s single push (-67 bytes, 1000 insns) and (void*&)s pushes (s in memory like the original, 1033 insns) were worse; open: sign_ s at [ebp+0xc] with new-temp at [ebp-0x3c], cross-jump of the two sign tails.
-// 2026-12-08: removed the volatile stores/pun on the dead sign copy c (now a typed StMix {int,float,int} local): 5252 -> 5245 differing, size 8649 unchanged.
-// 2026-11-18 (kept: state B): float ext[3]/int c[3] -> StF3/StI3 locals with empty ctor/dtor (the original's EH states 63/64/67) and the cell array as `new StCell[cells]` (EH state 69): 8648 -> 8649 bytes (orig 8656), K 5273 -> 5263. Measured, NOT kept: C = B + colModel appends via real std::string::append through a cast (struct StAppender : std::string, LEVER15; lea order now as original) 8652 bytes, K 5276; D = C + ai-path appends the same way 8655, K 5286; E = D with plain c stores (no volatile) 8655, K 5279, EH sequence `...62,64,65,64,66,67,68,67,59,69,59,70,59,71,72,73,72,78,72,74,75,74,76,77,76,79,72,80,72,71,59` (only two 59 stores differ from the original; saved as scratch/stateE.cpp in the workspace). Failed: StPathLate as a real std::string subclass (extra base EH state + inline dtor, 8689 bytes = +34 gap; Bal(N) no effect), end Bal(1) sweep 0..10 (8655..8694), BYTE lodMask (K +8). Open: frame 0x258 vs 0x250, sign/checkpoint tail cross-jump direction.
-// original: FUN_0040c9b0
-// 2026-12-04 (merge): the FPU control-word pair is 16-bit (`unsigned short`, as defined at 0x4a7d90/0x4a7da0): 5263 -> 5252.
-// 2026-12-06 (vector sweep, not kept): collision-block loop as `n < VEC(0x58).size()` and `total = VEC(0x58).size()` (std::vector view instead of the raw 0x5c/0x60 size): 5252 -> 5252 differing, 947 -> 933 insns, but 8649 -> 8643 bytes; total alone 5269. The original keeps the guard ahead of the loop (no rotation), which the raw form gives.
-// 2026-12-05 (rung 10, debug-log lever: dead here): the 1.00 twin is at 0x40b330..0x40d338 (v100.py/v100log.py start at 0x40c120 is mid-function, so v100log lists 14 of 19 sites). 19 logger calls in 1.00; 3 survive in 1.01 as StageLog calls (the collision-mesh errors, already here); the 16 dropped ones are restored with DEBUG_LOG at their 1.00 positions and arguments. Result: 8649 vs 8656 bytes unchanged, 5252 -> 5253 differing bytes, insdiff output identical with and without the logs (2459 lines); single sites 1-5 give 5253, 6-19 give 5252. Macro spellings `if (0)`, `1 ? (void)0 :`, dead StageLog: same code (5252/5253); a live-looking guard: 9021 bytes. 1.00 has frame 0x22c and no SetProgress calls, so the 1.01 edit added the progress updates; frame 0x258 vs 0x250 stays open.
-// 2026-12-05 (merge): kept the eleven size-neutral restored logs; the five that cost 1 byte ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check") are left out until the extra byte is understood.
-// 2026-12-09 (structure pass): insdiff 1249 -> 750 lines, 5245 -> 5250 differing bytes, 8649 -> 8628 bytes (orig 8656). BEHAVIOUR FIXES: the sky/sun loop walks mf2.v48 (was v28), the parts loop adds a start only when the name starts with "start" (`== 0`; was inverted), the mesh material slots are pointers to material pointers (double load at [ecx]; was single). Levers: Progress(label, done, total, phase) helper (the original computes size before ++i: inline argument order), label reloaded from this+0x1364 per call, StModelFile padded to 0x80 (frame spacing), p as a block-local void* (was a pun on the parameter slot), race index as its own local, unsigned sky-loop counter (-71 lines), collision-blocks loop as `n < VEC(0x58).size()` with n++ in the header and `void* m = new StColModel` (no conversion temp), StMeshMats typed vector for the material slots, StMsg(first,last) iterator-range ctor for the throw messages, ScenePoint grid copies, int light colour copies, Normalize helper for the light frame. Not kept: unsigned counters in the other five loops (+8..+98 lines), lodMask `<= 2` (same as `< 3`). Open: frame/slot layout (this at -0xec vs -0xe4), objects-loop i in memory in the original, track-blocks entry pointer in [ebp+0x10], throw reloads [p+0x118], sign/checkpoint tail cross-jump and EH order 64,59,66.
-// 2026-12-13 (iteration 132, rung 3b, ~45 compiles): sign/checkpoint objects held as `void* s` (PushBack takes it by reference, as the original passes &s at [ebp+0xc] / [ebp-0x20]; typed StSign* made s a register-cached local and the body pointer was forwarded instead of reloaded): 8628 -> 8640 bytes, 5250 -> 5042 differing, insdiff --norm 1404 -> 1290 lines. Not kept: one shared tail after the sign/checkpoint branches (8574-8576 bytes, no line gain), parts loop on its own block-scoped index (1278 lines but p/index frame slots swap, 0 real bytes gained, saved as scratch/var_j1.cpp), function-scope p (+70..230 lines), signed sky-loop index (+68), p-as-StSceneObj* temp at the split push, kind 5/7 start test split (+53 bytes, no tail merge), start-store source order (12 permutations: same code, scheduling is fixed by the compiler). Open: i (index) is cached in edi across calls where the original keeps edi for p and reloads i from [ebp+0x10]; frame 0x25c vs 0x258 (ours has an extra 4-byte slot at -0x24 and the new-temp at -0x34 instead of -0x3c); sign->checkpoint tail jump direction; start-store scheduling.
-// Merge review 2026-12-13: the `void* s` form casts to StSign* at every use (a pun that only makes s address-taken):
-// steering in a non-exact function, NOT merged (lead saved); source unchanged (8628 bytes, 5250 differing).
-// 2026-12-14 (iteration 151, rung 3b, ~70 compiles): insdiff --norm 1404 -> 908 lines, 5250 -> 5199 differing, 8628 -> 8636 bytes (orig 8656). Kept (natural): loops counted as `for (...; i++)` with Progress(..., i + 1, ...) (objects, mf1.v38, mf3.v38, mf3.v28: the original's lea edi,[i+1] / store-after-call shape, mf1.v38 loop now identical); the sign/checkpoint/plain arms share one trailing i++ (sign tail kept, checkpoint jumps back into it as in the original); typed pointer-vector views (StSignVec/StObjVec/StEntryVec, same folded insert) so s, part and e are pushed by reference from their own slots; track-block and release loops as `n < VEC(0x38).size()` (unrotated, as original); objects-loop light pushed through VEC(0x68) (StageLightVector alias removed); lodMask test on SceneNode::flags (byte test); StPathFull copy uses x.c_str() as VC6 assign does; `StAiPath* path` local (stored at [ebp+8], Load through it); `float* f` declared before k (no p copy); unk0/stageCount member stores. Not kept: parts loop with one header/trailing i++ (1031 lines, 8666 bytes), sky loop `for (int obj...; obj++)` (994 lines but 4950 differing bytes, 8645 bytes: only the head's ecx copy differs), own index per loop (no effect / worse), _itoa(unk0) (+5 lines), Progress(const int&) (+40), SceneTransform view for the light frame (+63), struct copy for the sign matrix. Open: p in edi in the objects/parts loops (ours in eax, reloads), kind-2 ==1 push cross-jumped with the light push instead of the lodMask push, start-store scheduling, frame 0x25c vs 0x258 (string slot order, part slot), collision-loop n/m param slots swapped.
-// 2026-12-14 (iteration 152, rung 3b, ~80 compiles): insdiff --norm 908 -> 617 lines, 5199 -> 5131 differing, 8636 -> 8650 bytes (orig 8656), frame now 0x258 as original. Kept (natural): SetStart(start, x, y, z) helper for the seven start positions (stores now in the original order but for one 5.0 store and the 0x130 fstp); StPathLate _Tidy stores as res/len/ptr; sign/checkpoint position copies as ScenePoint assignments (pos copies identical); StMix built by a constructor from the extent fields (EH state after the copies, as original); grid block on the typed members vec164/vec170/vec188/unk194/unk198 (fild/fmul and address CSE now exact; the cell loop on typed members was worse, left as AT); StPathLate/StPathFull appends through std::char_traits<char>::length/copy/assign as <xstring> does (-150 lines in the appends and the ai-path tail; the extra inline locals also fixed the second Normalize x87 order). Not kept: sky loop as signed/header-increment/continue forms (8640 bytes, +20..+40 lines), parts loop with kind-2 (and split) folded into the trailing i++ (8651 bytes, 4583 differing but +53 lines: i becomes a loop register in edi) or a single header i++ (8661, +58), void* light (+86), per-site Normalize sum forms and alias locals (worse), block-scoped num (frame 0x250), light colour fields as a struct copy (+19). Open: p in edi in the objects/parts loops (ours eax; light takes edi), kind-2 ==1 push cross-jumped into the light push instead of the lodMask push, colModel ctor/first append registers (npos/len load order), num above colModel in the frame (-0x28 vs ours -0x40), track-block loop register rotation (eax vs ecx), sky loop counter in ecx.
-// 2026-12-14 (iteration 153, rung 3b, ~85 compiles): insdiff --norm 617 -> 374 lines, 5131 -> 4901 differing, 8650 -> 8633 bytes (orig 8656; the gap grew because wrong extra reloads/temp stores were removed, see below). Kept (natural): `char num[6]` (an 8-byte array is 8-aligned and left a hole: frame layout now identical to the original, -245 bytes); objects and parts loops read the element as `SceneNode* node` with `void* p = node` as the pushed handle (the original keeps the node in edi across new/ctor/Show and reloads the address-taken p only after stores/calls; an address-taken p is always reloaded after a call, probe-checked), light ctor/Show take node, so light loses edi as in the original (objects-loop head, `mov eax,edx` copy and light code now identical); `float* f = (float*)p` taken right after the id store and used for the colour stores (one reload instead of three, as original); parts loop with one trailing i++, the == 1 push written first and the light branch ending in `i++; continue;` (no call sinking into the light push: the == 1 push is now cross-jumped into the plain-object push, the whole parts loop is identical); collision-object model as `void* m` like the collision-block loop (pushed from its own slot, no conversion temps: loop identical but the throw sites); StPathLate _Tidy stores back to ptr/len/res (bytes now match with the original frame). Not kept: signed sky counter in any form (for/while/header increment + continue/function i/int Count helper: never carries the counter in ecx, and the extra diamond temp shifts the scratch rotation of everything after: +63..+94 lines), StNodeVec view for the p pushes (+19 bytes, no cross-jump), node for the else-branch type test too (it follows a store, the original reloads p: +23), hoisted `int st` before the caption branch (+334), _itoa(net->stage - ...) without st (+338), real std::string::append / xstring-shaped append(s, length(s)) + _Eos for colModel (identical code), templated StPathLate, num[5] (same as 6), num[7..16]. Steered lead (not kept, one-use temp): `int st = net->stage; _itoa(st, num, 10);` in the first caption branch too: 374 -> 359 lines, 4896. Open (size -23): sky loop -15 (original: signed counter, `xor ecx,ecx` init and `mov ecx,eax` after both increments, i.e. the head's counter load hoisted into the predecessors; ours unsigned, `inc [mem]`), throw sites -12 (the original reloads [p+0x118] after StageLog; VC6 /Oa CSEs it across the call in ours and in probes), start-store scheduling, colModel ctor/first append and track-block loop scratch registers one step off (rotation), ai-path/colModel append lea operand order.
-// Merge review 2026-12-14 (iteration 153): merged without the collision-object `void* m` (a void* with a cast at every use is a pun; StColModel* m gives 8647 bytes / 4909 differing, closer in size than the agent's 8633 / 4901), and the parts-loop 0x124 tests read through node like the rest of the typed reads (byte-identical). Kept `float* f = (float*)p` (the raw view taken from the untyped handle; from node it is 51 insdiff lines worse).
-// 2026-12-14 (iteration 187, Stage TU, ~4 compiles, still 8647 bytes / 4909 differing, insdiff --norm 420 lines): no change from: StPathLate `len + m` and StPathFull `m + len` in the append Grow argument (the colModel/ai-path `lea [edi+ecx]` and `mov byte [eax+ecx],0` operand order is register-driven, not source order: identical code); NameOf reading a `const char*` field instead of IV (throw sites still CSE [p+0x118] across StageLog); StQuery `: mode(0x11)` initialiser (the 0x13e8 store still lands after the state-44 store). This function's TU context is unchanged by the 175/183 merges (it was always in this file).
-// 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites: no change.
+// FUNCTION: RALLYTROPHY 0x40c9b0
+// Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
+// 2026-12-23 (iteration 325): 8668 / 839 -> EXACT (8656). Four changes, each computed from a trace:
+// - `texCache.deferred = 1` through a reference (SetDeferred): the scheduler then ranks the member stores before it above `push a` of _itoa(a, ...);
+// - vec1c through SetStart, as the seven start positions;
+// - the light's rows: m[8], m[10], then m[4..6], by element (five Row() sites less);
+// - Length3 forced inline, as in the exact Stage::UpdateAnimal: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
+//   (28463, 28499] with the three appends expanding max_size), root's share 67 (below 69), and the total before the last c_str 34972 (in (34964, 35000]).
+// The `node` local in the loop over blockObjs is the lead of iteration 324. No log call and no leftover of the 1.00 build is needed. Previous lines: commit f872774b.
+// History: analysis/history/unk_40c790.md
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[6];
@@ -592,20 +473,20 @@ Stage::Stage(int a, int b, int c, int d)
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     owned13a4 = 0; replayMode = 0; saveHead = 0; unka00 = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
-    texCache.unk14 = 1;                                // StTexCache + 0x14 (0xe8)
+    SetDeferred(texCache, 1);                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageCount = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
     _itoa(a, DAT_00508440, 10);
-    StString& root = name;
+    std::string& root = name;
     root = "data/tracks/track";
     root += DAT_00508440;
     root += "/";
     unsigned short fpcw = SaveSceneControlWord();
 
     // stage config: <root>data/stage<N>.txt
-    StPath cfg(root);
+    std::string cfg(root);
     cfg += "data/stage";
     cfg += _itoa(stageCount, DAT_00508440, 10);
     cfg += ".txt";
@@ -623,233 +504,229 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
     trackRecording = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
-    obj18 = 0; carEnvTex = 0; vec1c.x = 0.0f;
-    vec1c.y = 1000.0f;
-    vec1c.z = 0.0f; cells19c = 0;
+    obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
-    StPath line;                                     // function-scope strings: destroyed at the end
-    StPath text;
-    StNetInfo* net = (StNetInfo*)DAT_00501450;
-    int race = net->raceIndex;
+    std::string line;                                     // function-scope strings: destroyed at the end
+    std::string text;
+    NetRace* net = DAT_00501450;
+    int race = net->unk28;
     text += GetText(race + 0xb4);
     text += " - ";
     if (DAT_00501458 == 0) {
         text += GetText(0x1a);
         text += " ";
-        _itoa(net->stage, num, 10);
+        int stageNumber = net->unk2c;
+        _itoa(stageNumber, num, 10);
         text += num;
     } else {
         text += GetText(0x2a);
         text += " ";
         text += GetText(0x1b);
         text += " ";
-        int st = net->stage; _itoa(st - ((StNetRaces*)DAT_0056b0c8)->race[race].stage, num, 10);
+        int stageNumber = net->unk2c;
+        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[race].best, num, 10);
         text += num;
     }
     text += "\n";
-    line.Assign(text, 0, std::string::npos);
+    line = text;
     line += GetText(0x137);
     ((LoadScreen*)loadingLabel)->SetText(line.c_str());
 
     // model file names
-    StPath stageModel(root);
+    std::string stageModel(root);
     stageModel += "models/stage";
     stageModel += _itoa(stageCount, DAT_00508440, 10);
     stageModel += ".bmf";
-    StPath texDir(root);
+    std::string texDir(root);
     texDir += "textures/";
 
-    StModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &list98, 0);
+    ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
 
-    StPath skyModel(root);
+    std::string skyModel(root);
     skyModel += "models/stage";
     skyModel += _itoa(stageCount, DAT_00508440, 10);
     skyModel += "sky.bmf";
-    StModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &listc0, 0);
+    ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&listc0, 0);
 
     // sky / sun from the sky model
-    for (unsigned int obj = 0; obj < mf2.v48.size(); ) {
-        void* p = mf2.v48[obj];
-        if (_stricmp(NameOf(p), "sky") == 0) {
-            obj++;
-            obj18 = (SceneNode*)p;
-            ((SceneNode*)p)->id = 0;
+    for (int obj = 0; obj < (int)mf2.objects.size(); obj++) {
+        SceneNode* p = mf2.objects[obj];
+        if (_stricmp(((const std::string*)&p->name)->c_str(), "sky") == 0) {
+            obj18 = p;
+            (p)->id = 0;
         } else {
-            if (_stricmp(NameOf(p), "sun") == 0) {
-                Bits(vec1c.x) = Bits(((SceneNode*)p)->position.x);
-                Bits(vec1c.y) = Bits(((SceneNode*)p)->position.y);
-                Bits(vec1c.z) = Bits(((SceneNode*)p)->position.z);
+            if (_stricmp(((const std::string*)&p->name)->c_str(), "sun") == 0) {
+                Bits(vec1c.x) = Bits(p->position.x);
+                Bits(vec1c.y) = Bits(p->position.y);
+                Bits(vec1c.z) = Bits(p->position.z);
             }
             if (p)
-                delete (StVirt*)p;
-            obj++;
+                delete p;
         }
     }
-    for (void** node = (void**)listc0.head; node != 0; ) {       // materials list of the sky model
-        Sprite* m = (Sprite*)node[2];
-        node = (void**)*node;
+    for (SpriteList::Node* node = listc0.m_head; node; ) {       // materials list of the sky model
+        Sprite* m = node->data;
+        node = node->next;
         m->unk98 = 0xf;
         m->unk14 = 0;
     }
 
     // stage objects (model 1, list at +0x48)
-    for (i = 0; i < (int)mf1.v48.size(); i++) {
-        SceneNode* node = (SceneNode*)mf1.v48[i];
-        void* p = node;                       // the untyped handle the lists take by reference (lives in memory)
+    for (i = 0; i < (int)mf1.objects.size(); i++) {
+        SceneNode* node = mf1.objects[i];
+        SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
-            if (((StNodeKind*)node)->kind == 1) {
-                float fz = vec1c.z, fy = vec1c.y, fx = vec1c.x;
-                int c1 = Live(scene).unk1e0, c0 = Live(scene).unk1dc;
+            if (((ShadowObject*)node)->kind == 1) {
                 node->id = 126;
-                float* f = (float*)p;         // light object view: colour ints at 0x128.., frame floats at 0x20..
-                ((StNodeKind*)f)->colA = c1;
-                ((StNodeKind*)f)->colB = c0;
-                ((StNodeKind*)f)->param130 = Live(scene).unk1e4;
-                if (fz * fz + fy * fy + fx * fx > DAT_004e139c) {
+                ShadowObject* light = (ShadowObject*)p;
+                light->color.x = scene.lightColor.x;
+                light->color.y = scene.lightColor.y;
+                light->color.z = scene.lightColor.z;
+                if (SquaredLength3(vec1c) > 0.1f) {
                     float nx = -vec1c.x;
                     float nz = -vec1c.z;
                     float len = (float)sqrt(nx * nx + nz * nz);
-                    if (len > DAT_004e13c8) {
+                    if (len > 1e-5f) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        float k = DAT_004e1348 - f[0x11] * f[0x11];
-                        if (k <= DAT_004e134c)
-                            k = DAT_004e134c;
+                        float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;
+                        if (k <= 0.0f)
+                            k = 0.0f;
                         float s = (float)sqrt(k);
-                        f[0xd] = 1.0f;
-                        f[0xe] = 0.0f;
-                        f[0xc] = 0.0f;
-                        f[0x10] = s * dx;
-                        f[0x12] = s * dz;
-                        X87Cross(&f[8], &f[0xc], &f[0x10]);
-                        Normalize(&f[8]);
-                        X87Cross(&f[0xc], &f[0x10], &f[8]);
-                        Normalize(&f[0xc]);
+                        // 2026-12-23 (iteration 325): single elements through m[], the direction before the up row, as in the exact suspension function
+                        // 0x45ad40 (src/unk_45ad10.cpp, `w2->local.m[5] = ...; X87Cross(&w2->local.m[0], ...)`). Previous lines: commit f872774b.
+                        light->local.m[8] = s * dx;
+                        light->local.m[10] = s * dz;
+                        light->local.m[4] = 0.0f;
+                        light->local.m[5] = 1.0f;
+                        light->local.m[6] = 0.0f;
+                        X87Cross(&light->local.Row(0).x, &light->local.Row(1).x, &light->local.Row(2).x);
+                        Scale(light->local.Row(0), 1.0f / Length3(light->local.Row(0)));
+                        X87Cross(&light->local.Row(1).x, &light->local.Row(2).x, &light->local.Row(0).x);
+                        Scale(light->local.Row(1), 1.0f / Length3(light->local.Row(1)));
                     }
                 }
-            } else if (((StNodeKind*)node)->kind == 2 && node->parent != 0) {
-                StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
+            } else if (((ShadowObject*)node)->kind == 2 && node->parent != 0) {
+                CityLight* light = new CityLight(node, (TextureLoader*)&texCache, &sprite6b4, &sprite788);
                 node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
-                VEC(preloadObjs).PushBack(light);
-                VEC(sceneObjs).PushBack(light);
+                preloadObjs.push_back(light);
+                sceneObjs.push_back(light);
             }
         } else {
             node->id = 1;
-            if (((SceneNode*)p)->type == 1) {
-                ((ModelObject*)p)->TintVertices(Live(scene).placement); // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (was ((StSceneObj*)p)->Place)
-                if ((((SceneNode*)p)->flags & 0x80) != 0) {
-                    StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
-                    for (unsigned int k = 0; k < mesh->mats.size(); k++) {
-                        Sprite* e = (Sprite*)*mesh->mats[k];
-                        Bits(e->unk40[0]) = 0x3e800000;   // 0.25f, copied as an int
-                        Bits(e->unk40[1]) = 0x3e800000;
-                        Bits(e->unk40[2]) = 0x3e800000;
+            if (p->type == 1) {
+                ((ModelObject*)p)->TintVertices(&scene.meshTint.x); // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (was ((StSceneObj*)p)->Place)
+                if ((p->flags & 0x80) != 0) {
+                    MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
+                    for (unsigned int k = 0; k < mesh->chunks.size(); k++) {
+                        Sprite* e = (Sprite*)mesh->chunks[k]->material;
+                        e->unk40[0] = 0.25f;
+                        e->unk40[1] = 0.25f;
+                        e->unk40[2] = 0.25f;
                     }
                 }
             }
         }
-        VEC(sceneObjs).PushBack(p);
-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v48.size(), DAT_00508490);
+        sceneObjs.push_back(p);
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508490, (float)(i + 1) / (float)(int)mf1.objects.size()));
     }
 
     // model 1 list at +0x38
-    for (i = 0; i < (int)mf1.v38.size(); i++) {
-        void* t = mf1.v38[i];
-        VEC(blockObjs).PushBack(t);
-        blockObjs.first[i]->TintVertices(Live(scene).placement);
-        blockObjs.first[i]->SetFlag04(1);
-        blockObjs.first[i]->RebuildTriangleCache();
-        blockObjs.first[i]->id = 1;
-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.v38.size(), DAT_00508488);
+    for (i = 0; i < (int)mf1.blocks.size(); i++) {
+        ModelObject* t = (ModelObject*)mf1.blocks[i];
+        blockObjs.push_back(t);
+        blockObjs[i]->TintVertices(&scene.meshTint.x);
+        blockObjs[i]->SetFlag04(1);
+        blockObjs[i]->RebuildTriangleCache();
+        blockObjs[i]->id = 1;
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508488, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
     int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
-    for (i = 0; i < (int)mf1.v28.size(); ) {
-        SceneNode* node = (SceneNode*)mf1.v28[i];
-        void* p = node;
+    for (i = 0; i < (int)mf1.parts.size(); ) {
+        SceneNode* node = mf1.parts[i];
+        SceneNode* p = node;
         if (node->type == 3) {
             Camera* part = (Camera*)p;   // 2026-12-15 (iteration 239): was `StSceneObj* part = (StSceneObj*)p;` (the type-3 parts are Cameras)
-            VECT(StObjVec, this, cameraZones).push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
-            if (_strnicmp(NameOf(p), "z", 1) == 0)
+            cameraZones.push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
+            if (_strnicmp(((const std::string*)&p->name)->c_str(), "z", 1) == 0)
                 part->autoFov = 1;       // 2026-12-15 (iteration 239): Camera::autoFov 0x130 (was ((StNodeKind*)part)->param130)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
-            if (((StNodeKind*)node)->kind == 1) {
-                VEC(preloadObjs).PushBack(p);
-            } else if (((StNodeKind*)node)->kind == 2) {
-                StCityLight* light = new StCityLight(node, &texCache, &sprite6b4, &sprite788);
-                VEC(preloadObjs).PushBack(light);
-                VEC(sceneObjs).PushBack(light);
+            if (((ShadowObject*)node)->kind == 1) {
+                preloadObjs.push_back(p);
+            } else if (((ShadowObject*)node)->kind == 2) {
+                CityLight* light = new CityLight(node, (TextureLoader*)&texCache, &sprite6b4, &sprite788);
+                preloadObjs.push_back(light);
+                sceneObjs.push_back(light);
                 i++;
                 continue;
             }
-        } else if (_strnicmp(NameOf(p), "split", 5) == 0) {
+        } else if (_strnicmp(((const std::string*)&p->name)->c_str(), "split", 5) == 0) {
             AddSplit((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddSplit (was RAW->AddSplit(p))
         } else {
-            int kind = ((SceneNode*)p)->name.length;   // "start" is 5 characters long
-            if ((kind == 5 || kind == 7) && _strnicmp(NameOf(p), "start", 5) == 0) {
+            int kind = p->name.length;   // "start" is 5 characters long
+            if ((kind == 5 || kind == 7) && _strnicmp(((const std::string*)&p->name)->c_str(), "start", 5) == 0) {
                 AddStart((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddStart (was RAW->AddStart(p))
                 i++;
                 continue;
             }
-            if (_strnicmp(NameOf(p), "sign_", 5) == 0) {
+            if (_strnicmp(((const std::string*)&p->name)->c_str(), "sign_", 5) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision2(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
                 StageSign* s = new StageSign;
-                s->pos = ((SceneNode*)p)->position;
-                memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
-                StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
-                StMix c((int*)&((SceneNode*)p)->boundsA.c);
-                c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
-                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->pos = p->position;
+                memcpy(&s->mat, &p->local, 0x40);
+                Vec3 ext; ext.x = 250.0f; ext.y = 200.0f; ext.z = 250.0f;
+                Vec3 c(p->boundsA.c);
+                c.y = p->boundsA.a.y * 0.2f + p->boundsA.b.y * 0.8f;
+                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)&ext, (const RawVec3*)&p->boundsA.c);
                 s->body->SetCollision2((ModelObject*)p);
-                s->body->position = ((SceneNode*)p)->position;
+                s->body->position = p->position;
                 s->drag = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).push_back(s);
-            } else if (_strnicmp(NameOf(p), "checkpoint", 10) == 0) {
+                signs.push_back(s);
+            } else if (_strnicmp(((const std::string*)&p->name)->c_str(), "checkpoint", 10) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision3(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
                 StageSign* s = new StageSign;
-                s->pos = ((SceneNode*)p)->position;
-                memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
-                StF3 ext; ext.v[0] = 100.0f; ext.v[1] = 100.0f; ext.v[2] = 100.0f;
-                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
+                s->pos = p->position;
+                memcpy(&s->mat, &p->local, 0x40);
+                Vec3 ext; ext.x = 100.0f; ext.y = 100.0f; ext.z = 100.0f;
+                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)&ext, (const RawVec3*)&p->boundsA.c);
                 s->body->SetCollision3((ModelObject*)p);
-                s->body->position = ((SceneNode*)p)->position;
+                s->body->position = p->position;
                 s->drag = 1.45f;
                 s->Sync();
-                VECT(StSignVec, this, signs).push_back(s);
+                signs.push_back(s);
             } else {
-                if ((((SceneNode*)p)->flags & lodMask) == 0)
-                    VEC(preloadObjs).PushBack(p);
+                if ((p->flags & lodMask) == 0)
+                    preloadObjs.push_back(p);
             }
         }
         i++;
     }
 
     // grid from the model bounds
-    *(ScenePoint*)&vec164 = *(ScenePoint*)&mf1.bounds[0];
-    *(ScenePoint*)&vec170 = *(ScenePoint*)&mf1.bounds[3];
-    *(ScenePoint*)&vec188 = *(ScenePoint*)&mf1.bounds[6];
-    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + DAT_004e138c);
-    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + DAT_004e138c);
+    vec164 = *(ScenePoint*)&mf1.trackA;
+    vec170 = *(ScenePoint*)&mf1.trackB;
+    vec188 = *(ScenePoint*)&mf1.trackC;
+    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + 0.5f);
+    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + 0.5f);
     vec170.x = (float)gridCols * vec188.x + vec164.x;
     vec170.z = (float)gridRows * vec188.z + vec164.z;
-    *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
+    vec17c = vec170 - vec164;
     int cells = gridRows * gridCols;
+    cells19c = new StageLoader[cells];
     {
-        cells19c = new StageLoader[cells];
-    }
-    {
-        ScenePoint c(*(ScenePoint*)&vec164);
-        c.x = vec188.x * DAT_004e138c + c.x;
-        float z = vec188.z * DAT_004e138c + c.z;
+        ScenePoint c(vec164);
+        c.x = vec188.x * 0.5f + c.x;
+        float z = vec188.z * 0.5f + c.z;
         for (int r = 0; r < gridRows; r++) {
             float x = c.x;
             for (int cc = 0; cc < gridCols; cc++) {
@@ -862,112 +739,104 @@ Stage::Stage(int a, int b, int c, int d)
             z += vec188.z;
         }
     }
-    DEBUG_LOG("Create track blocks");
-    for (n = 0; n < VEC(blockObjs).size(); n++) {
+    for (n = 0; n < blockObjs.size(); n++) {
         // 2026-12-15 (iteration 240): StageDerived (was `StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);`, node read as `(SceneNode*)e->d[1]`).
-        StageDerived* e = new StageDerived(blockObjs.first[n]);
-        VECT(StEntryVec, this, gridEntries).PushBack(e);
-        StageLoader* cell = Cell((float*)&e->node->boundsA.c);
-        cell->entries.PushBack(e);
+        StageDerived* e = new StageDerived(blockObjs[n]);
+        gridEntries.push_back(e);
+        // fakematch: 2026-12-23 (iteration 325): a local used once. The original's scratch registers from here on need e->node as a value of its own.
+        SceneNode* node = e->node;
+        StageLoader* cell = Cell(&node->boundsA.c.x);
+        cell->nodes.push_back(e);
     }
 
     // collision model (c.bmf)
-    DEBUG_LOG("Import collision data");
-    StPathLate colModel(root);
+    std::string colModel(root);
     colModel += "models/stage";
     colModel += _itoa(stageCount, DAT_00508440, 10);
     colModel += "c.bmf";
-    StModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &listac, 0);
+    ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, (CarList<Sprite*>*)&listac, 0);
 
-    for (i = 0; i < (int)mf3.v48.size(); i++)
-    { void* t = mf3.v48[i]; VEC(colObjs48).PushBack(t); }
-    for (i = 0; i < (int)mf3.v38.size(); i++) {
-        void* t3 = mf3.v38[i]; VEC(colBlocks).PushBack(t3);
-        ((StVirt*)VEC(colBlocks)[i])->Prepare(1);
-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v38.size(), DAT_00508480);
+    for (i = 0; i < (int)mf3.objects.size(); i++) {
+        SceneNode* node = mf3.objects[i];
+        colObjs48.push_back(node);
     }
-    DEBUG_LOG("Create collision blocks");
-    for (n = 0; n < VEC(colBlocks).size(); n++) {
-        void* o = VEC(colBlocks)[n];
+    for (i = 0; i < (int)mf3.blocks.size(); i++) {
+        colBlocks.push_back((ModelObject*)mf3.blocks[i]);
+        colBlocks[i]->SetFlag04(1);
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508480, (float)(i + 1) / (float)(int)mf3.blocks.size()));
+    }
+    for (n = 0; n < colBlocks.size(); n++) {
+        ModelObject* o = colBlocks[n];
 #if 0 // 2026-12-15 (iteration 239): ColHolder / ColModel (StColModel / StColTree retired)
         void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
         ((StColModel*)m)->Update();
         ((StColModel*)m)->tree->Build(0x10);
 #endif
-        void* m = new ColHolder((ModelObject*)o, 0); // the cell/collision lists hold the model pointer itself
-        ((ColHolder*)m)->Update();
-        ((ColHolder*)m)->p->BuildTree(0x10);
-        VEC(colModels).PushBack(m);
-        StageLoader* cell = Cell((float*)&((SceneNode*)o)->boundsA.c);
-        cell->colModels.PushBack(m);
+        ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
+        m->Update();
+        m->p->BuildTree(0x10);
+        colModels.push_back(m);
+        StageLoader* cell = Cell(&o->boundsA.c.x);
+        cell->colModels.push_back(m);
         if (o)
-            delete (StVirt*)o;
-        Progress((LoadScreen*)loadingLabel, (int)(n + 1), VEC(colBlocks).size(), DAT_00508478);
+            delete o;
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508478, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
-    DEBUG_LOG("Create collision objects");
-    for (i = 0; i < (int)mf3.v28.size(); i++) {
-        void* p = mf3.v28[i];
-        if (((SceneNode*)p)->type == 1) {
-            StMeshMats* mesh = (StMeshMats*)((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
-            if (mesh->vertCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no vertices.", NameOf(p));
-                throw StLogicError(StMsg("collision mesh %s has no vertices", NameOf(p)));
+    for (i = 0; i < (int)mf3.parts.size(); i++) {
+        ModelObject* p = mf3.parts[i];
+        if (p->type == 1) {
+            MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
+            if (mesh->extraCount == 0) {
+                StageLog("FATAL ERROR: collision mesh %s has no vertices.", ((const std::string*)&p->name)->c_str());
+                throw std::logic_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
             }
-            if (mesh->triCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no triangles.", NameOf(p));
-                throw StLogicError(StMsg("collision mesh %s has no triangles", NameOf(p)));
+            if (mesh->pad44 == 0) {
+                StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
+                throw std::logic_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
             }
-            ((StVirt*)p)->Prepare(1);
+            (p)->SetFlag04(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
             m->p->BuildTree(0x10);
             if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
-                StageLog("ERROR: collision mesh %s has degenerate triangles.", NameOf(p));
-            StageLoader* cell = Cell((float*)&((SceneNode*)p)->boundsA.c);
-            cell->colModels.PushBack(m);
-            VEC(colModels).PushBack(m);
+                StageLog("ERROR: collision mesh %s has degenerate triangles.", ((const std::string*)&p->name)->c_str());
+            StageLoader* cell = Cell(&p->boundsA.c.x);
+            cell->colModels.push_back(m);
+            colModels.push_back(m);
         }
         if (p)
-            delete (StVirt*)p;
-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.v28.size(), DAT_00508470);
+            delete p;
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508470, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
-    DEBUG_LOG("Load resetpoints");
     // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
     LoadReset();
     // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
     LoadSoundFiles();
-    DEBUG_LOG("Build objects");
     RAW->Build();
-    DEBUG_LOG("Build pvs");
     RAW->Fill();
     ScanEffects();
     // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
     LoadSounds();
-    DEBUG_LOG("Add objects to buffer");
     // 2026-12-15 (iteration 239): ModelCacheState takes the objects as ModelObject (the vector view was std::vector<void*>, the arguments void*)
-    modelCache.Preload(*(std::vector<ModelObject*>*)&VEC(preloadObjs));
-    for (n = 0; n < VEC(blockObjs).size(); n++)
-        modelCache.Release(blockObjs.first[n]);
+    modelCache.Preload(*(std::vector<ModelObject*>*)&preloadObjs);
+    for (n = 0; n < blockObjs.size(); n++)
+        modelCache.Release(blockObjs[n]);
     modelCache.Release((ModelObject*)obj18);
     RestoreSceneControlWord(fpcw);
-    DEBUG_LOG("init environment");
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
     // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
     // 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
     // InitEnvironment(*(const FlareString*)&texDir);
     InitEnvironment(texDir);
-    AiPath* path = new AiPath;
-    aiPath = path;
+    aiPath = new AiPath;
     if (d != 0) {
-        StPathFull ai(root);
+        std::string ai(root);
         ai += "data/stage";
         ai += _itoa(stageCount, DAT_00508440, 10);
         ai += ".ai";
-        DEBUG_LOG("load aidata: %s", ai.c_str());
-        path->Load(ai.c_str());
-        DEBUG_LOG("aidata ok");
+        aiPath->Load(ai.c_str());
     }
     // 2026-12-15 (iteration 234): the real Stage members (StStageRaw::LoadAnimals / Finish were views of Stage::Load / Reset); old lines:
     // RAW->LoadAnimals();
@@ -997,12 +866,20 @@ public:
     SceneDt8 m48, m50;
     SceneDt16 m58;
     SceneDt20 m68;
-    SceneObj7c obj7c;
+    std::string obj7c;
 };
 StageSceneOut::~StageSceneOut()
 {
 }
 
+static inline void ReleaseSample(const SoundSource* source)
+{
+    if (source) {
+        Sample* sample = source->sample;
+        DAT_0056b0b0->ReleaseSample(sample);
+    }
+}
+static inline void ReleaseEvent(const AmbientSound& event) { DAT_0056b0b0->ReleaseSample(event.eventSample); }
 // FUNCTION: RALLYTROPHY 0x40ebc0
 // The body deletes the owned objects in the original's order; the member destruction that follows is generated
 // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
@@ -1010,57 +887,41 @@ Stage::~Stage()
 {
     delete[] cells19c;
     unsigned int i;
-    for (i = 0; i < sceneObjs.Size(); i++) {
-        SceneNode* e = sceneObjs.first[i];
-        if (e)
-            delete e;
+    for (i = 0; i < sceneObjs.size(); i++) {
+        delete sceneObjs[i];
     }
-    for (i = 0; i < blockObjs.Size(); i++) {
-        ModelObject* e = blockObjs.first[i];
-        if (e)
-            delete e;
+    for (i = 0; i < blockObjs.size(); i++) {
+        delete blockObjs[i];
     }
     for (i = 0; i < gridEntries.size(); i++) {
-        SVirtual* e = gridEntries[i];
-        if (e)
-            delete e;
+        delete gridEntries[i];
     }
     for (i = 0; i < objs144.size(); i++) {
-        SVirtual* e = objs144[i];
-        if (e)
-            delete e;
+        delete objs144[i];
     }
     for (i = 0; i < colModels.size(); i++) {
         delete colModels[i];
     }
-    for (i = 0; i < signs.Size(); i++) {
-        delete signs.first[i];
+    for (i = 0; i < signs.size(); i++) {
+        delete signs[i];
     }
     delete owned13a4;
-    if (obj18)
-        delete obj18;
+    delete obj18;
     delete sky;
-    if (obj6b0)
-        delete obj6b0;
+    delete obj6b0;
     // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
-    while (list98.head)
-        list98.RemoveNodeDelete(list98.head);
-    while (listac.head)
-        listac.RemoveNodeDelete(listac.head);
-    while (listc0.head)
-        listc0.RemoveNodeDelete(listc0.head);
+    list98.DeleteAll();
+    listac.DeleteAll();
+    listc0.DeleteAll();
     delete sprite9e0;
     delete sprite9dc;
     delete[] arra08;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
-    if (ambientTrack) {
-        Sample* sample = ambientTrack->sample;
-        DAT_0056b0b0->ReleaseSample(sample);
-    }
+    ReleaseSample(ambientTrack);
     delete ambientTrack;
     for (int k = 0; k < ambientCount; k++) {
-        DAT_0056b0b0->ReleaseSample(ambient[k].eventSample);
+        ReleaseEvent(ambient[k]);
     }
     delete[] ambient;
     delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8
@@ -1068,79 +929,65 @@ Stage::~Stage()
 }
 
 
-// NONMATCHING: RALLYTROPHY 0x40f390
-// reason: built 2370 vs 2340 bytes, frame 0x80 vs 0x78, 411 insns differ (844 insdiff lines); regalloc: orig keeps gx/gy in eax/edx and cell in ebx, ours gx in edi.
-// 2026-12-08: removed the five `*(volatile float*)&diag` reads (plain diag): 2370 bytes / 2150 differing, identical to the volatile version (steering bought nothing).
-// Tried 2026-10/11: decl order, this-> direct, pointer-walk/count-down loops, volatile g, cols/rows locals, rd at function scope, cell at function scope, diag sqrt operand orders (no effect).
-// Residual: gx/cell slots swapped (orig gx -0x1c, cell -0x2c), diag prologue fld order, loop-2 obj spilled to its own slot (frame +8).
-// 2026-11-17: `Vec3Slot p` declared at the top of the type-list loop body (before obj), not inside the != 2 arm: 521 -> 411 insns, invW/invH slots match.
-// 2026-12-05 (math.h f-wrapper sweep): no gain: sqrtf at all three sites gives 674 -> 670 insdiff lines but 2148 -> 2149 bytes (size gap +30 unchanged); not kept.
-// 2026-12-06 (vector sweep, not kept): the cell is a StageLoader (0xb0 bytes, std::vector<int> w0..w4 at 0x60..0xa0; the raw size/index forms match the original's size() shape). Any std::vector inline in this function (w0.size() in the loop heads only, or operator[] only) stops VC6 strength-reducing the inner x/y loops that the original strength-reduces: 2370 -> 2110..2145 bytes (orig 2340), 411 -> 606..624 insns. So the original did not call vector inlines here.
-// 2026-12-06 (rung 10, Sonnet, ~60 compiles): 674 -> 628 insdiff --norm lines (bytes still 2370 vs 2340). Levers kept: `x1 > g->cols` / `y1 > g->rows` operand order (-30 lines) and `float dx = FV(c, 0); dx -= FV(obj, ..);` split subtraction in all five loops (-16; gives the original's fld c / fsub obj). Findings: the header-vector conversion does not apply here (FillCells touches no records48/records2c; GridPtrVec is Build-only); typed StageLoader/GridCell vectors (all five lists or loop 1 only) again lose the inner-loop strength reduction (2109..2142 bytes, 960-1050 lines) because VC6 then enregisters cell/obj/this instead of the original's cell(ebx)/x0(edi)/cell-ptr(esi): the real gap is register priority (orig keeps cell in ebx and gx in eax/[ebp-0x1c]; ours gx in edi, cell spilled). No effect: register/const BYTE* cell, address-taken gx, hoisted/reordered gx/gy/i decls, int i, alias cell copies, CellAt forceinline helper, obj/lim as function-scope variables, operand-swapped radius+obj sums, ch/cw diag forms. A `#define obj <elem->node expr>` in loop 2 (no named obj) gives 619 lines/2367 bytes but is a re-read hack, not kept.
-// 2026-12-09 (rung 2, ~200 compiles): loop 2 d2 as `dx = FV(c,0)-p.x; dy = FV(c,8)-p.z; dx*dx+dy*dy` (the original's fld c/fsub p order) and loop-2 bounds order x0,y1,x1,y0 (24 orders tried per loop): 518 -> 504 insdiff --norm lines, 2150 -> 2091 differing, size 2370 -> 2367. No effect: cw/ch/diag operand forms, gx/cell/gy declaration forms and positions, struct {y,x} for gx/gy, volatile/address-taken gx, extra cell reads, p position (arm/function/cell scope: 627-666 lines). Cause left: the original keeps cell in ebx and gx in memory/eax, ours puts gx in edi (frame 0x80 vs 0x78; loop-2 obj in ebx then spilled).
-// 2026-12-09 (iteration 120, rung 3b, ~75 compiles): diag as `float s = ch * ch; s += cw * cw; sqrt(s)` (accumulated form) fixes the diag prologue hunk: 504 -> 502 insdiff --norm lines, 2091 -> 2090 differing, size unchanged 2367 (kept, natural). Also with `lim = diag; lim *= K; lim += r;` in all five loops: 484 lines (diag-first fld order) but not kept (steering, no byte gain). Found: `x1 = x0 + nx * 2` (fewer gx refs) flips cell into ebx and g into edi/ecx (all x: 651 lines, subsets 482-733, best mask loops {2,3,5} 482 at 2371), so the cell/gx priority is count-sensitive, but g then leaves esi and the prologue differs; same for y1 = y0 + ny*2 (742-792). No effect: (void)cell refs, duplicated head tests (folded), gx/gy decl forms (in-loop, for-init), cell index operand order, volatile gx/gy/cell (610-750 worse), i++ once after if/else (616), lim operand order/double/after-loop square/volatile square, double ch/cw. Left: cell(ebx)/gx register choice with g kept in esi at entry; loop-2 lim fp block scheduled around the XformT arg setup (orig contiguous); else-arm i++ tail.
-// 2026-12-14 (iteration 147, rung 3b, ~100 compiles): 771 -> 644 insdiff --norm lines, 2090 -> 1694 differing, size 2367 -> 2349 (gap +27 -> +9). Kept (natural): ch declared before cw (diag prologue fld order); 0.5f/1.0f/100.0f/25.0f literals for DAT_004e138c/1348/13d4/13d0 (exe values; lim's fld diag; fmul const); loop 1/2 obj typed SceneNode* (boundsA.c/.d, type, local.m, position: g->radius now loaded first); the five lists read as StageIntVec Size()/first[i] through the CellLists view (gx/cell slots -0x1c/-0x2c and esi=g at entry now as original); loop-2 `Vec3Slot p` declared right before X87XformT inside the != 2 arm (frame and the else arm's missing EH store as original, state-0 store placement). No gain: separate loop counters, one i++ after the if/else, int i, x0/x1/y0/y1 orders in loops 1/3, else-arm c forms (c + 0xc in loop, k index, CellLists step), RoundF as one __asm block/inline, margin as a plain float copy (+1 byte), this vs g, cell index forms, diag from g-> directly; real std::vector size() (StageLoader w0..w4) still loses the strength reduction (2142 bytes); retyping StageLoader::w0..w4 as StageIntVec breaks a matched ctor/dtor in unk_40c280.cpp. Left: register names in the list loops (orig cell ebx, i ecx, list begin esi, x0 edi; ours cell edi, i esi, begin ecx, x0 ebx), frame 0x7c vs 0x78, else-arm c init before the n test and n in a register.
-// Merge review 2026-12-14 (iteration 147): merged as reported. CellLists is a second view of the StageLoader cell layout (pad[0x60] + StageIntVec list[5]); it replaces ten raw IV(cell, 0x64..0xa8) offsets. The clean fix (StageLoader::w0..w4 as StageIntVec) breaks a matched ctor/dtor in unk_40c280.cpp.
-// 2026-12-14 (iteration 156, rung 3b, ~16 compiles): loop-2 arms written `if (obj->type == 2) { all-cells arm } else { transform arm }` (arm order swapped, same behaviour): size 2349 -> 2342 (gap +9 -> +2), differing 1694 -> 1682, insdiff --norm 644 -> 661 (arm layout now differs from the original, which has the != 2 arm first). Kept (natural). No gain: for-header i++ with no per-arm i++ (+20..+30 bytes), else loop as if(n>0)+do/while (+21), else loop with c in the for header (identical), named dist temp before InsertA (+12), `int ent = list[1].first[i]` local (626 lines but 2128 differing, not kept), cols*rows operand order. Left: i/cell/n register assignment in the list-2 loop (orig i edi, cell ebx, n spilled), InsertA arg evaluation order (orig loads obj then entry before the fsub).
-// 2026-12-14 merge review: NOT kept: the swapped arms invert the original's block layout (the original lays out the != 2 arm first) and insdiff rose 644 -> 661; size alone does not justify it.
-// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all three sites: no change.
+// FUNCTION: RALLYTROPHY 0x40f390
+// 2026-12-23 (iteration 318): EXACT (2349 / 1693 -> 2340 / 0). Real types throughout: GridCell is the whole 0xb0-byte cell with typed vectors, loop 2 declares its bounds like the
+// other loops, i steps in the for header, no alias of `this`. Previous lines: commit 66df2da8.
+// Enters every object, collision model, checkpoint and speech record of each cell into the timed lists of all cells within its radius.
+// History: analysis/history/unk_40c790.md
 void StageGrid::FillCells()
 {
-    StageGrid* g = this;
-    float invW = 1.0f / g->cellW;
+    float invW = 1.0f / cellW;
+    // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
     int mbits = *(int*)&DAT_004e13b4;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
-    float invH = 1.0f / g->cellH;
-    float ch = g->cellH;
-    float cw = g->cellW;
+    float invH = 1.0f / cellH;
+    float ch = cellH;
+    float cw = cellW;
     float s = ch * ch;
     s += cw * cw;
     float diag = (float)sqrt(s);
-    for (; gy < g->rows; gy++) {
-        for (gx = 0; gx < g->cols; gx++) {
-            CellLists* cell = (CellLists*)g->cells + (g->cols * gy + gx);
+    for (; gy < rows; gy++) {
+        for (gx = 0; gx < cols; gx++) {
+            GridCell* cell = &cells[cols * gy + gx];
             unsigned int i;
-            for (i = 0; i < cell->list[0].Size(); i++) {
-                SceneNode* obj = ((GridNodeRef*)cell->list[0].first[i])->node;
-                float r = g->radius + obj->boundsA.d;
+            for (i = 0; i < cell->nodes.size(); i++) {
+                SceneNode* obj = cell->nodes[i]->node;
+                float r = radius + obj->boundsA.d;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > g->cols) x1 = g->cols;
+                if (x1 > cols) x1 = cols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > g->rows) y1 = g->rows;
+                if (y1 > rows) y1 = rows;
                 float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
-                        BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StageLoader*)c)->x; dx -= obj->boundsA.c.x;
-                        float dy = ((StageLoader*)c)->z; dy -= obj->boundsA.c.z;
+                        GridCell* c = &cells[cols * y + x];
+                        float dx = c->x; dx -= obj->boundsA.c.x;
+                        float dy = c->z; dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
-                            ((TimedLists*)(c + 0xc))->InsertB(cell->list[0].first[i], (float)sqrt(d2) - obj->boundsA.d);
+                            c->lists.InsertB((int)cell->nodes[i], (float)sqrt(d2) - obj->boundsA.d);
                     }
                 }
             }
-            for (i = 0; i < cell->list[1].Size(); ) {
-                SceneNode* obj = ((GridNodeRef*)cell->list[1].first[i])->node;
+            for (i = 0; i < cell->refs.size(); i++) {
+                SceneNode* obj = cell->refs[i]->node;
                 if (obj->type != 2) {
-                    float r = g->radius + obj->boundsA.d;
-                    float rd = r + diag;
-                    int nx = RoundF(rd * invW) + 1;
-                    int ny = RoundF(rd * invH) + 1;
-                    int x0 = gx - nx;
-                    int y1 = gy + ny;
-                    int x1 = nx + gx;
-                    int y0 = gy - ny;
+                    float r = radius + obj->boundsA.d;
+                    int nx = RoundF((r + diag) * invW) + 1;
+                    int ny = RoundF((r + diag) * invH) + 1;
+                    int x0 = gx - nx, x1 = nx + gx;
+                    int y0 = gy - ny, y1 = gy + ny;
                     if (x0 < 0) x0 = 0;
-                    if (x1 > g->cols) x1 = g->cols;
+                    if (x1 > cols) x1 = cols;
                     if (y0 < 0) y0 = 0;
-                    if (y1 > g->rows) y1 = g->rows;
+                    if (y1 > rows) y1 = rows;
                     float lim = diag * 0.5f + r;
                     lim = lim * lim;
                     // 2026-12-22 (iteration 288): p is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot p;`.
@@ -1149,94 +996,88 @@ void StageGrid::FillCells()
                     int y, x;
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
-                            BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                            float dx = ((StageLoader*)c)->x - p.x;
-                            float dy = ((StageLoader*)c)->z - p.z;
+                            GridCell* c = &cells[cols * y + x];
+                            float dx = c->x - p.x;
+                            float dy = c->z - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
-                                ((TimedLists*)(c + 0xc))->InsertA(cell->list[1].first[i], (float)sqrt(d2) - obj->boundsA.d);
+                                c->lists.InsertA((int)cell->refs[i], (float)sqrt(d2) - obj->boundsA.d);
                         }
                     }
-                    i++;
                 } else {
-                    int n = g->rows * g->cols;
-                    BYTE* c = g->cells + 0xc;
-                    for (; n > 0; n--) {
-                        ((TimedLists*)c)->InsertA(cell->list[1].first[i], 0.0f);
-                        c += 0xb0;
-                    }
-                    i++;
+                    for (int k = 0; k < rows * cols; k++)
+                        cells[k].lists.InsertA((int)cell->refs[i], 0.0f);
                 }
             }
-            for (i = 0; i < cell->list[2].Size(); i++) {
-                int obj = cell->list[2].first[i];
-                float r = margin + ((StGridCircle*)obj)->radius;
+            for (i = 0; i < cell->colModels.size(); i++) {
+                ColHolder* obj = cell->colModels[i];
+                float r = margin + obj->box.d;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > g->cols) x1 = g->cols;
+                if (x1 > cols) x1 = cols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > g->rows) y1 = g->rows;
+                if (y1 > rows) y1 = rows;
                 float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StageLoader*)c)->x; dx -= ((StGridCircle*)obj)->x;
-                        float dy = ((StageLoader*)c)->z; dy -= ((StGridCircle*)obj)->z;
+                        GridCell* c = &cells[cols * y + x];
+                        float dx = c->x; dx -= obj->box.c.x;
+                        float dy = c->z; dy -= obj->box.c.z;
                         if (dx * dx + dy * dy < lim)
-                            ((TimedLists*)(c + 0xc))->PushC(obj);
+                            c->lists.PushC((int)obj);
                     }
             }
-            for (i = 0; i < cell->list[3].Size(); i++) {
+            for (i = 0; i < cell->records48.size(); i++) {
                 float rd = diag;
-                int obj = cell->list[3].first[i];
+                Checkpoint* obj = cell->records48[i];
                 rd += 100.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > g->cols) x1 = g->cols;
+                if (x1 > cols) x1 = cols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > g->rows) y1 = g->rows;
+                if (y1 > rows) y1 = rows;
                 float lim = diag * 0.5f + 100.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StageLoader*)c)->x; dx -= ((StGridPoint30*)obj)->x;
-                        float dy = ((StageLoader*)c)->z; dy -= ((StGridPoint30*)obj)->z;
+                        GridCell* c = &cells[cols * y + x];
+                        float dx = c->x; dx -= obj->position.x;
+                        float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
-                            ((TimedLists*)(c + 0xc))->PushD(obj);
+                            c->lists.PushD((int)obj);
                     }
             }
-            for (i = 0; i < cell->list[4].Size(); i++) {
+            for (i = 0; i < cell->records2c.size(); i++) {
                 float rd = diag;
-                int obj = cell->list[4].first[i];
+                NpfRec* obj = cell->records2c[i];
                 rd += 25.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > g->cols) x1 = g->cols;
+                if (x1 > cols) x1 = cols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > g->rows) y1 = g->rows;
+                if (y1 > rows) y1 = rows;
                 float lim = diag * 0.5f + 25.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        BYTE* c = g->cells + (g->cols * y + x) * 0xb0;
-                        float dx = ((StageLoader*)c)->x; dx -= ((SceneNode*)obj)->position.x;
-                        float dy = ((StageLoader*)c)->z; dy -= ((SceneNode*)obj)->position.z;
+                        GridCell* c = &cells[cols * y + x];
+                        float dx = c->x; dx -= obj->pointA[0];
+                        float dy = c->z; dy -= obj->pointA[2];
                         if (dx * dx + dy * dy < lim)
-                            ((StageVecs5*)(c + 0xc))->InsertBack5(obj);
+                            ((StageVecs5*)&c->lists)->InsertBack5((int)obj);
                     }
             }
         }
@@ -1298,6 +1139,7 @@ inline void XformT(float* o, const float* c, const float* m, const float* t)
     }
 }
 
+#if 0 // 2026-12-23 (iteration 318): unused since Build pushes with push_back; GridPtrVec retired.
 // VC6 std::vector<int>::insert(end(), 1, x) with the unreachable arms folded away (see StageInsert in unk_40c280.cpp).
 static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 {
@@ -1332,45 +1174,19 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
         v->last += 1;
     }
 }
+#endif
 
-#pragma optimize("a", off)
-// NONMATCHING: RALLYTROPHY 0x40fcc0
-// 1720 vs 1716 bytes: logic, calls and x87 blocks match; inline-asm helper argument stack slots and the loop-invariant ebx=0 register differ.
-// Tried 2026-10-30 night: 292->187 via `float r2 = rr*rr; if (len < r2)` and local GridPtrVec* r/a for the two Ins calls; loop forms/goto/declaration order/pragma flags (a,g,w,t,y,s) no effect; still differs: original loops are unrotated (head test once, i/ebx=0 in regs) and GridInsert block layout/slots.
-// Tried 2026-11-01 re-pass: ~25 variants (while/for-header/goto loop heads, volatile zero local for the ebx=0 compare, i/made/attached/ScenePoint/r,a declaration order, self pointer, ++i in progress expr, volatile flags, len-after-r2); none below 187 insns differ; still differs: loop-head layout (original unrotated, i in ecx, ebx=0 live) and GridInsert block layout.
-// 2026-11-13 pass: 187 -> 87 insns differ (1722 -> 1709 bytes): loops as `while (1)` + break (unrotated), `++k` in progress expr, GridInsert std::max(1,s) order, e/P!=f/last=e+1 forms, per-loop v=&c->records..; left: ecx/eax regs for nodeFirst[k]->node, branch-3 `mov ecx,eax; add eax,-4` vs lea.
-// 2026-11-17: 92 -> 84 insns (1709 -> 1710 bytes): k shares i (one loop var), allRefs.Ins direct, GridInsert f=last;--f. Left: i/made slot swap (made outranks i), orig `mov ebx,eax` nodeFirst copy, `add eax,-4` vs lea/sub (VC6 normalizes += -1 forms), j*0x48 operand order.
-// 2026-11-18: 21 -> 19 insdiff --norm lines: first-loop body wrapped in { } with `i++` after the closing brace (store lands after the ScenePoint dtor state reset, fixes H3). Failed: add -4 vs sub -4 (f-1, f+=-1, char/unsigned casts, M param, helper Adv, lea forms: VC6 always emits sub/lea), nodeFirst copy ebx (local nf, helper Front, g/n locals), Slot3 element reg (n/g locals), allRefs.Ins via local a/e (worse), made declared inside block (no change norm, raw worse).
-// 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
-// 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
-// 2026-12-06 rung 10 corpus pass (~45 compiles, still 29 bytes): every in-place form of `f = last - 1` (f += -1, f + -1, unsigned/int M variables, GridInsert taking `unsigned M` like the real insert(P, M, X), char* arithmetic, own copy_backward template, forceinline Minus/Back helpers) compiles to `sub eax,4`; forms that name the source separately (d - 1, last - 1 into a new variable) give `lea eax,[ecx-4]` (478 differing bytes). The corpus shows `add reg,-4` only as the pushed ARGUMENT `last - 1` of the _Ucopy call (RecSlot/HashPool/TimedLists vectors), never for a loop-entry pointer; real vector<int> copy_backward (TimedLists::PushC 0x40b560) emits lea. VC6 insert reads _Last directly: `_Ucopy(_Last - _M, _Last, _Last); copy_backward(_P, _Last - _M, _Last); fill(_P, _P + _M, _X); _Last += _M;`.
-// 2026-12-08 (z1, ~55 compiles, 29 -> 12 differing bytes at 1716): loop 1 var i, loop 2 reuses i (store to home), loops 3/4 share ONE other var `k` (i/k split fixes loops 3-4 register style and i/made/rec slot sharing); made declared in its block; GridFrac inline helper (no effect). Left: fild temp slot (orig [ebp-0x14], ours -0x34 / i home -0x10), `push ecx` vs fidiv order in loop 2, two `add eax,-4` vs `sub eax,4`. Failed: loop-2 own var q/k (loops 3-4 register style flips, 360+), int done locals, j/m ints (39). (Merge 2026-12-08: the no-effect GridFrac helper was dropped, still 12.)
-// 2026-12-08 (a2, ~12 compiles, still 12 at 1716): function-scope int temp t/u for the fild value (t = i + 1 / t = ++i, one or two vars), function-scope n, `++i;` before the division (34), (float)(int)n / int n / inline nodes.size() / (i + 1) in loop 2 (773-826, size drops): no change in the fild slot or push ecx order.
-// 2026-12-08 (q5, rung 7, ~5 compiles, still 12 at 1716): LoadSpan-typed forceinline Frac(int done, int total, const LoadSpan&) for both progress expressions (size 1704, 1168 differing: inlined param slots reshuffle registers); named int d1/d2 for the fild value (no change). fild temp [ebp-0x14] vs ours and `push ecx` order and two `add eax,-4` remain.
-// 2026-12-08 (q5 pass 2, ~60 more compiles, still 12 at 1716): findings: original fild temp [ebp-0x14] shares the slot of the XformT/Slot3 argument temps and loop-3 x; ours is a late compiler temp (-0x34; loop 2 uses the i home). Progress expression forms (start-first, span-first, reciprocal, parenthesised, (int)n, implicit n, const n, int n, i+1 then i++): same 12 or 350-900 worse. Scopes: made at body/function scope (35/51), temp/done int locals at function/block scope (folded away by VC6), blocks around loop 1/2/both, k inside loops, i/k declaration order: no change. `add eax,-4`: negative int variable, static const -1, unsigned M, (int)f - 4, f--, &last[-1], last-1 first (467): no change; GridPtrVec/GridInsert retyped to BYTE** elements (records are BYTE* addresses): still 12.
-// 2026-12-09 (slot pass, ~14 compiles, still 12 at 1716): the original's loop 2 var is a pure register (esi, no home store) so its fild temp is [ebp-0x14]; a separate `q` for loop 2 fixes both loop-2 hunks (fild slot and push ecx order) but loop 4 then loads the records2c base straight into eax (orig: via esi), 362+ bytes and size 1714, for any k/i/q/m mix in loops 3-4. SetProgress after the block's closing brace: EH-state store moves (worse).
-// 2026-12-09 (rung 5, brute force, ~330 compiles, still 12 at 1716): permute.py 2 seeds x 40 rounds, declorder.py (nothing to permute), reorder.py (source order already best), 11 hand variants (Slot3 temp, loop-4 while form, unsigned/int loop compares, 0x2c*k operand order, len term order, bool attached, record decl order, nodes.size() inline): none below 12.
-// 2026-12-09 (rung 6, context, ~105 compiles, still 12 at 1716, FillCells unchanged 2091): not a symbol-table reactor: 0..30 unused typedefs at file top, after the last include, and 0..30 external dummy functions before Build change no byte. Also no effect: pragma optimize a/w/on/removed, GridInsert inline/extern forceinline/template, naked function before Build or before FillCells, extra function after Build; only `static` (non-inline) GridInsert changes it (1562 bytes, size 1015).
-// 2026-12-13 (iteration 126, rung 3b, ~80 compiles, still 12 at 1716, FillCells unchanged 2090): `add eax,-4` occurs in the whole exe only at these two sites plus 22 `push eax; push eax; add eax,-4; push eax` Ucopy(last - M) arguments; every other insert's loop entry is `mov edx,[esi+8]; lea eax,[edx-4]; mov ecx,edx` (temp in edx, d copied after). With unsigned M: `d = last; f = last - M` / for-init / std::copy_backward / own CopyBack(F,X,L) arg orders / retyped d / register / (void) refs / split --d;--f all give `mov ecx,[esi+8]; lea eax,[ecx-4]` (load lands in d, 467); `f = last - M; d = f + M` and CopyBack(P, last - M, M) put the load in f but emit `sub eax,4; lea ecx,[eax+4]` (368); in-place f -= M / f += -M / f = f + (0 - M) / (unsigned)-1: sub. Fild slot: loop-2 q (block or function scope, any i/q/k decl order) puts q's home with cell at -0x34 and loop 1's temp follows it (orig: both at -0x14 with x); q + i for loops 3-4 fixes all slots except the fild temps but moves the register base from loop 4 to loop 3 (371); records2c base spellings (i lever) do not move it; a function-scope address-taken int x shared by the fild and loops 3-4 grows the frame (789+).
-// original: FUN_0040fcc0
-// 2026-12-13 (iteration 131, rung 3b, ~50 compiles + probes, 12 -> 8 at 1716, insdiff --norm 6 -> 4, FillCells unchanged 2090): kept (natural): a function-scope `done` count used as the loop-1 progress value (`done = i + 1;` before SetProgress) and as the loop-2 counter, with i back for loops 3-4 (drops k). This fixes loop 2's push ecx order and keeps loop 4's register records base (the lead's q-only form moved it to loop 3, 371; `done + 1` then `done++` in loop 2 brings that back, 371). Left: both filds at -0x34 (done's home and loop 1's codegen temp share the cell/new-temp slot; orig -0x14 with f/x), two `sub eax,4`. Probes (scratch/probe): a fild home or int->float codegen temp (count 2) joins the LAST-created compatible slot in simple functions, but in an EH loop it gets a new slot; here only the cell slot is compatible, so the loop-1 memory locals in -0x30..-0x14 block it. No effect on the slot: done int/unsigned, declared before/after i or in one declarator, statement vs in-expression `done = i + 1`, SetProgress outside the block (EH store moves, 62), for-form loop 2, `++done;` statement, cell function-scope and reused in loops 3-4, new via inline helper; done shared with loop-3 x grows the frame (1745). add -4: probes show `add eax,-4` is VC6's `lea eax,[eax-4]` peephole (pushed Ucopy argument: CSE temp dies into the new value); the original needs the reloaded last in an anonymous temp copied to d BEFORE f = temp - 1; every form tried (named t, char*/unsigned t, const ref, VecEnd() inline returns, (d = last) - 1, f = d - 1, d = last; f = last - 1) puts the load in d (lea, 463-467) or keeps f in place (sub).
-// original: FUN_0040fcc0
-// Merge review 2026-12-13: the shared `unsigned int done` (progress value in loop 1 via `done = i + 1`, loop-2 counter)
-// is a reuse chosen for the slot (the loop-1 assignment is a one-use temp): steering in a non-exact function, NOT
-// merged; saved as a lead (8 bytes). Source unchanged (12 bytes).
-// 2026-12-14 (iteration 148, rung 3b, ~60 compiles, still 12 at 1716, FillCells unchanged 2349): FillCells-style typing does not apply: records48/2c as StageIntVec (CellLists list[3]/[4] or cast) changes Size() semantics, 1782 bytes. add -4: original loads last into eax, copies to ecx, then `add eax,-4` (anonymous temp as f base); tried GridInsert with unsigned M (f -= M, f - M, f + (0 - M), char* M*4, (int)M), integer-add form (unsigned)f + 0xfffffffc (VC6 canonicalises to sub), inline copy_backward helper GCB(F,L,X) in all 6 parameter orders / by-pointer getters GLast()/GLastM() / std::copy_backward / const ref to last (all load into ecx + lea, 465-467). Left: two `add eax,-4`, fild/push ecx order (done lead, 8 bytes, unchanged).
-// 2026-12-14 (iteration 187, Stage TU, re-measure only): still 12 bytes at 1716, insdiff --norm 3 hunks (two `add eax,-4`, loop-2 `push ecx` before fidiv). Build was in this TU before the 175/183 merges, and the rung-6 context probes (typedefs, dummy functions, pragmas) changed no byte, so the merge angle does not apply; no form left untried in the recorded history.
-// 2026-12-15 (iteration 228, rung 1, ~10 compiles): still 12 at 1716. A separate register-only loop-2 counter `q` plus `i` for loops 3-4 fixes BOTH fild slots and the loop-2 push ecx order, but swaps the loop-3/4 base forms (loop 3 gets `mov ebx,[a08]; mov eax,[iv]; add eax,ebx`, loop 4 the folded add): 1716/371, 26 insns; q + k for loops 3-4: only loop 4's `mov esi,[0x24c8]; mov eax,[iv]; add eax,esi` folds (1714/362, 3 hunks with the two add -4). In both: base/offset operand order and real element types (loop 3 Checkpoint* = Stage::arra08 with Cell(&cp->position.x); loop 4 an NpfRec-shaped 0x2c record, pointA at 0x14) change nothing. Header note: StageGrid is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf NpfRec array at 0x24c8/0x24cc).
-// 2026-12-16 (iteration 249, ~45 compiles): still 12 at 1716 (same four hunks). Kept (neutral, same bytes): plain for loops for loops 1 and 2 (no while(1)/break,
-// no inner block with i++ after it: the for form keeps the unrotated head and the EH-state store order) and `int i` / `int k` with uncast `(float)(i + 1)` /
-// `(float)++i` / `k < count48` (the old body is in `#if 0` below the function). Tried: the natural four-loop form with its own loop-2 counter (`int j`, for
-// loop, `(float)(j + 1)`) is the iteration-228 q variant, 371 (loop-2 push order right, both filds at -0x34, loop-3/4 base forms swapped); j/k for loops 3-4
-// 381, j declared at the top 371, loop-2 `++j` in the expression 397; loop-variable names (j/q/a/m, k/i/b) change no byte; the TU's own inline
-// Progress(label, done, total, phase) (Stage::Stage's helper) for both draws: 817 (float args) / 471 (int args); f or cell declared at the loop-body top: no change,
-// d there: 1693. StageGrid -> Stage member conversion not attempted: Build reads Stage's preloadObjs (StVecD<int>), gridEntries/objs144, loadingLabel (int) and
-// npfRecs, which need retyping first, and declaring Build in stage.h moves LoadConfig's symbol count (unk_411170.cpp includes stage.h).
+// FUNCTION: RALLYTROPHY 0x40fcc0
+// 2026-12-23 (iteration 324): 6 -> EXACT. One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that
+// the 1.00 build still uses (see the fakematch line). TRACED: the `records` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not
+// be 0 mod 4 (975 and 919 before); the new inline sites settle that together with the budget. Previous lines: commit 56a4a7e1.
+// History: analysis/history/unk_40c790.md
 void StageGrid::Build()
 {
+    // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. The 1.00 build (0x40e4b0) computes both at these two places
+    // and draws one bar over both loops: (i + 1) / total, then (i + 1 + first) / total. 1.01 has a phase per loop; without the leftovers the
+    // inline budget is larger and one size() that the original calls is expanded in the last push_back.
+    int total = objs.size() + nodes.size();
     int i;
     for (i = 0; i < objs.size(); i++) {
         SceneNode* o = objs[i];
@@ -1400,34 +1216,27 @@ void StageGrid::Build()
                 attached = 1;
             }
         }
+        // 2026-12-23 (iteration 318): `== 0` (was `!attached`, commit 66df2da8): 2 caller nodes keep the inline budget of the pushes.
+        // 2026-12-23 (iteration 324): `!attached` again, the two nodes are not needed any more.
         if (!attached) {
             StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
-            GridRefVec* r = &cell->refs;
-            r->Ins(r->end(), 1, made);
-            GridRefVec* a = &allRefs;
-            a->Ins(a->end(), 1, made);
+            cell->refs.push_back(made);
+            allRefs.push_back(made);
         }
-        label->Draw((float)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
+        label->Draw(SpanAt(DAT_00508468, (float)(i + 1) / (float)objs.size()));
     }
-    int k;
-    for (i = 0; i < nodes.size(); ) {
+    float first = objs.size();
+    for (i = 0; i < nodes.size(); i++) {
         nodes[i]->node->Slot3();
-        unsigned int n = nodes.size();
-        label->Draw((float)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
+        label->Draw(SpanAt(DAT_00508460, (float)(i + 1) / (float)nodes.size()));
     }
-    for (k = 0; k < count48; k++) {
-        BYTE* rec = records48 + k * 0x48;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x30));
-        GridPtrVec* v = &c->records48;
-        GridInsert(v, v->last, x);
+    for (i = 0; i < count48; i++) {
+        Checkpoint* rec = &records48[i];
+        Cell(&rec->position.x)->records48.push_back(rec);
     }
-    for (k = 0; k < count2c; k++) {
-        BYTE* rec = records2c + k * 0x2c;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x14));
-        GridPtrVec* v = &c->records2c;
-        GridInsert(v, v->last, x);
+    for (i = 0; i < count2c; i++) {
+        NpfRec* rec = &records2c[i];
+        Cell(rec->pointA)->records2c.push_back(rec);
     }
 }
 #if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
@@ -1501,7 +1310,7 @@ void StageGrid::Build()
     }
 }
 #endif
-#pragma optimize("a", on)   // the pragma above covers StageGrid::Build only (it was at the end of the old file)
+// 2026-12-23 (iteration 317): the pragma pair around StageGrid::Build (optimize "a" off / on) is retired. Previous lines: commit ee7ce195.
 
 
 
@@ -1518,17 +1327,17 @@ void Stage::ScanEffects()
 {
     unsigned int i, j;
     MeshNode* mesh;
-    for (i = 0; i < blockObjs.Size(); i++) {
-        mesh = blockObjs.first[i]->meshes.At(0);
+    for (i = 0; i < blockObjs.size(); i++) {
+        mesh = blockObjs[i]->meshes.At(0);
         if (mesh) {
             for (j = 0; j < mesh->chunks.size(); j++)
                 LoadEffect((int*)mesh->chunks[j]);
         }
     }
-    for (i = 0; i < sceneObjs.Size(); i++) {
-        SceneNode*& h = sceneObjs.first[i];
+    for (i = 0; i < sceneObjs.size(); i++) {
+        SceneNode*& h = sceneObjs[i];
         if (h->type == 1) {
-            mesh = ((ModelObject*)sceneObjs.first[i])->meshes.At(0);
+            mesh = ((ModelObject*)sceneObjs[i])->meshes.At(0);
             if (mesh) {
                 for (j = 0; j < mesh->chunks.size(); j++)
                     LoadEffect((int*)mesh->chunks[j]);
@@ -1626,26 +1435,12 @@ void Anchor4106f0();
 void Anchor410700();
 
 // original: FUN_00410720
-// NONMATCHING: RALLYTROPHY 0x410720
-// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("loading lake textures") at the top of the water-texture block (1.00 position): no byte changes (2112/895), not kept.
-// Merge review 2026-12-09: merged the waterfall-first arm order only (else-if chain kept, plain return kept): 2101 bytes, insdiff 472 -> 305. NOT merged: plain ifs for the name tests (95 lines with the field-pointer read, 126 without) run compares the original skips (it jumps to the join after a match), and the `const char** pn` field-pointer read in MatName is a one-use pun (steering; 259 with the else-if chain).
-// Tried 2026-10-30 night: p reads via volatile pointer (PV) + kindv re-read in waterfall block gave 167->126; kind still not in edi (any non-volatile kind folds the cascade), 2-3 block store order/ push 0x30 placement and Vec2 copy order differ.
-// Tried 2026-11-01 re-pass: kind re-read as local in waterfall cmp, shared goto STORE tail for the 3 TexScroller blocks (126->106); address-taken/volatile-ptr kind, volatile-store kind, water-block tail variants no help; still differs: kind not in edi in prologue/cascade, 2/3-river store order (zero stores sit before ds loads in original), water block own store tail merges here, name-string ctor Vec2 copy order.
-// 2026-11-16 r26: water loop `int lo = i % 10;` first + `slot[i] =` (idiom: remainder before quotient, no slot++) 106->89 insns, loop now exact; reorder.py found nothing; river2 local texture loads, kind0/kindv init orders (3+3 variants) worse.
-// 2026-11-17 (89 insns, unchanged): hunks are a consequence of kind not in edi (ours puts const 5 in edi in river2); no lever: store-group helpers (Z4/F2/Z2/T/O4), early t0/t1 loads, kind re-read/reassign/merged with kind0, m[] group reorders, (kind^5)==0 all 89-104.
-// 2026-11-18: H2/H1 retried: `register int kind`, split decl/assign, `kind = kindv; kindv = kind`, switch(kind) all 192/192/193/499 vs baseline 192 (no gain); H3 not reached.
-// 2026-11-18 round 2: S1/S2/S4 __forceinline store-group helpers (1.0 x4, 0xf x2, zero x4, zero x2; water 3 groups; waterfall left flat, helpers there +2) 192 -> 166 (raw 172); source order of independent stores is ignored by VC6 (all 120 permutations equal); remaining = kind-in-edi, m[0]/m[1] load + 0xf reg (ecx vs eax), water/waterfall tail merge.
-// 2026-11-18 water-tail pass (30 compiles): the two tails are not identical in the original (A: reload,store; B: reload,xor,store) so VC6 cannot merge them; ours merges the water store into the shared STORE tail. Direct PV[5]=new, p[5]=, typed/volatile store casts, StageAnimator* w, MkW forceinline helper, return/goto END in arm, explicit if(w)/else store 0 (+11..+33 bytes, epilogue duplicated), hand-expanded operator new, own PV[5]=new per scroller site (+33): all 172 raw/-17 or worse. Gap unchanged.
-// 2026-11-18 LEVER8: one variable `kind` (init m[0x2f], stored to kindv, re-assigned `kind = kindv` inside each waterfall/water arm and again after the waterfall load block) puts kind in edi like the original; PV = plain p (param is already a stack slot). 2111/911 -> 2112/895 bytes (2110/890 with `kind==2` at the sx select but gap 18).
-// 2026-12-08 (iteration 81, j6, ~45 compiles): call and store counts equal the original (46 calls, 83 [esi] stores), so no missing statement; the 16-byte gap is the water block's private tail pair (A: reload,store,jmp END; B: reload,xor,store,jmp END) which ours merges into the shared STORE tail: cross-jump runs after register allocation and merges when regs match (ours ecx, original water ecx / shared edx), and the shared reg flips with the register rotation after the river/waterfall texture loads (original loads tex1/tex2 late into eax/ecx with 0xf in ecx; ours hoists tex2 into edx and 0xf into eax). No effect: return/volatile/typed store on the water arm, kind in an int[1] or ref-helper (threads the cascade, +55), kind==2 at the sx select (2110/890, kept), kind reassign moved/removed (+45), tex-load source positions, sx/vx order in the arms, ternary cascade.
-// 2026-12-08 steering cleanup: removed volatile `namep` (raw 0xa8 pointer, now m[0x2a] re-read like the other m[] fields) and `volatile int kindv` (plain `kind = 2/3/6`): 2110/890 differing -> 2101/1281. The kindv spill bought the cascade-join reload and ~390 bytes; restore if the rest ever matches.
-// 2026-12-08 natural-form pass (4 compiles): MatName(m) forceinline helper for the name-or-default read + else-if cascade: 1281 -> 1278; a break-out cascade gave the same; kind stays unspilled (cascade still threaded).
-// 2026-12-08 (iteration 85, n5, ~20 compiles): waterfall block moved last under `if (kind != 2 && kind != 3) { 4/5/6 chain } else { waterfall }` (the original lays the river/water blocks out first, waterfall last, with cmp 2/3 je W): 2101/1278 -> 2107/1260. Kind still threaded through the cascade (arm kind=2 falls straight into the waterfall block) where the original joins and reloads edi from [esp+0x10]; no effect: forceinline EffectKind() helper with single or multiple returns (2098..2143), goto KIND join, struct/int[1]/unsigned/long kind, copy `k2 = kind`. Only volatile blocks the threading.
-// 2026-12-09 (iteration 102, w6, ~80 compiles): insdiff --norm 472 -> 95 (2107 -> 2155 bytes, 1260 -> 1261 differing). Two levers: (1) MatName reads the name through a field pointer (`const char** pn`, `*pn ? *pn : default`): VC6 no longer keeps m[0x2a] in edi across the three compares and reloads it per arm like the original (alone 472 -> 313 with else-if); (2) the cascade as three plain ifs and the waterfall block first in source (`if (kind == 2 || kind == 3)`): the layout now matches the original (waterfall block physically last, EH states waterfall 0/1, river1 2/3, river2 4/5, water 6/7). Left: arm 1/2 fall through into the next test (original jmps to the join, but any else-if/goto/do-while/ternary/forceinline-cascade threads the compare away again, 313-318), water arm A/B tails duplicate the epilogue instead of `jmp END` (return/goto END in the arm: no effect), zero-store group scheduling in the river/waterfall blocks. `(unsigned)(kind - 2) > 1` in the else-if form gives 87 but changes the compare shape and the EH state order: not kept. Switch forms 388-497.
-// 2026-12-14 (iteration 146, rung 3b, ~42 compiles): insdiff --norm 305 -> 97 (2101 -> 2155 bytes, 1278 -> 1261 differing): cascade back to plain ifs (waterfall-first layout) and MatName reads the name twice through a file-local typed view (MatNameView, no local: VC6 reloads it per compare like the original); GetVector2 results copied by typed fields instead of the EffectUV pun (same code). No effect: else-if with the view (261), flat or reordered river store groups (97-117), tex loads before/after stores, water arm goto END/return variants (A/B tails still clone the epilogue, the +27 bytes), y-before-x or by-value Vec2 copies. Left: arms 1/2 fall into the next compare instead of jmp to the join, river tex-load/0xf register rotation, water tail epilogue clones.
-// Merge review 2026-12-14 (iteration 146): kept only the typed ConfigVector2 field copies (de-pun of *(EffectUV*)&): 2101 -> 2107 bytes, 1278 -> 1246 differing, 306 lines. NOT merged again: plain ifs for the name tests (the original jumps to the join after a match; see the 2026-12-09 review) and the MatNameView double read (2167 bytes / 1077 / 259 lines with the else-if chain; a pun view, steering while not exact); the water-arm `return;` is kept.
-// 2026-12-14 (iteration 154, rung 3b, ~42 compiles): MatName as `n = name; if (!n) n = default; return n;` and river1 texture loads moved after the tail stores: insdiff --norm 431 -> 412 lines, 1246 -> 1245 differing (2107 bytes unchanged). No effect or worse: C-style `else kind = m[0x2f]` (2098/1298), `!call` tests, double-read MatName via m[] (same as base), field-pointer volatile read (2167/1097/348, steering), river/waterfall TexScroller args read directly (2046..2095, +20 lines), river2 loads late (1253), reversed river tail stores (1239 bytes but 429 lines), waterfall loads late/mid (2159 / same), water m[1] moves, kind==3 selector, unsigned kind. Left: kind not in edi (name reload per compare), arms 1/2 fall into the next compare, water tail epilogue clones.
-#define PV p
+// FUNCTION: RALLYTROPHY 0x410720
+// 2026-12-22 (iteration 310): exact. The name tests read the material through the mesh (`mesh->material->name`) and the local `m` is taken after them. That load
+// stands in front of `kind == 2` while VC6 threads jumps (c2 0x10708fa7: only a target block whose first instruction is the compare is threaded) and is dropped later as
+// a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->obj (no shared STORE label), one order of the material fields in all four
+// branches (unk38 last, as it already was for the lake), lakeLoaded set before the strlen. Previous lines: commit 5acfd786.
+// History: analysis/history/unk_40c790.md
 void Stage::LoadEffect(int* p)
 {
     Stage& st = *this;
@@ -1653,13 +1448,13 @@ void Stage::LoadEffect(int* p)
 #if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
 #endif
-    int* m = (int*)p[0];                               // the mesh's material
-    int kind = m[0x2f];
-    if (FUN_004ce290("waterfall_1", MatName(m)) == 0) kind = 2;
-    else if (FUN_004ce290("waterfall_2", MatName(m)) == 0) kind = 3;
-    else if (FUN_004ce290("water", MatName(m)) == 0) kind = 6;
+    DynamicMesh* mesh = (DynamicMesh*)p;
+    int kind = mesh->material->unkbc;
+    if (FUN_004ce290("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
+    else if (FUN_004ce290("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
+    else if (FUN_004ce290("water", mesh->material->name.c_str()) == 0) kind = 6;
 
-    TexScroller* s;
+    Sprite* m = mesh->material;
 
     if (kind == 2 || kind == 3) {
         if (st.waterfallLoaded == 0) {
@@ -1674,12 +1469,18 @@ void Stage::LoadEffect(int* p)
             { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508428.x = v.values[0]; DAT_00508428.y = v.values[1]; }
             { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_00508420.x = v.values[0]; DAT_00508420.y = v.values[1]; }
         }
-        m[0x18] = 0x3f800000; m[0x19] = 0x3f800000; m[0x1a] = 0x3f800000; m[0x1b] = 0x3f800000;
-        m[0x26] = 0xf; m[0x1c] = 0; m[0x1d] = 0; m[0xe] = 0xf;
-        m[0x1e] = 0; m[0x1f] = 0; m[0x10] = 0; m[0x11] = 0;
-        m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-        m[0] = (int)st.waterfallTex[0];
-        m[1] = (int)st.waterfallTex[1];
+        m->unk98 = 0xf;
+        Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+        m->unk9c = 2;
+        m->unk18 = 5;
+        m->unk1c = 6;
+        m->unk24 = 4;
+        m->unka0 = 0;
+        Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+        m->unk38 = 0xf;
+        m->texture = st.waterfallTex[0];
+        m->texture2 = st.waterfallTex[1];
         float sx, sy, vx, vy;
         if (kind == 2) {
             sx = DAT_00508438.x; sy = DAT_00508438.y;
@@ -1688,8 +1489,7 @@ void Stage::LoadEffect(int* p)
             sx = DAT_00508430.x; sy = DAT_00508430.y;
             vx = DAT_00508420.x; vy = DAT_00508420.y;
         }
-        s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-        goto STORE;
+        mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
     } else {
         if (kind == 4) {
             if (st.river1Loaded == 0) {
@@ -1702,17 +1502,21 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508418.x = v.values[0]; DAT_00508418.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508410.x = v.values[0]; DAT_00508410.y = v.values[1]; }
             }
-            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-            S2(m, 0x26, 0xe, 0xf);
-            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-            S2(m, 0x1e, 0x1f, 0);
-            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
-            m[0] = (int)st.river1Tex[0];
-            m[1] = (int)st.river1Tex[1];
+            m->unk98 = 0xf;
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->unk38 = 0xf;
+            m->texture = st.river1Tex[0];
+            m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
             sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
-            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-            goto STORE;
+            mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 5) {
             if (st.river2Loaded == 0) {
                 st.river2Tex[0] = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
@@ -1724,21 +1528,25 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508408.x = v.values[0]; DAT_00508408.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508400.x = v.values[0]; DAT_00508400.y = v.values[1]; }
             }
-            S4(m, 0x18, 0x19, 0x1a, 0x1b, 0x3f800000);
-            S2(m, 0x26, 0xe, 0xf);
-            S4(m, 0x1c, 0x1d, 0x10, 0x11, 0);
-            m[0] = (int)st.river2Tex[0];
-            m[1] = (int)st.river2Tex[1];
-            S2(m, 0x1e, 0x1f, 0);
-            m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0x12] = 0; m[0x13] = 0x3f000000;
+            m->unk98 = 0xf;
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->unk38 = 0xf;
+            m->texture = st.river2Tex[0];
+            m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
             sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
-            s = new TexScroller((DynamicMesh*)PV, sx, sy, vx, vy);
-            goto STORE;
+            mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
-                int len = strlen(DAT_004f3ba0);
                 st.lakeLoaded = 1;
+                int len = strlen(DAT_004f3ba0);
                 Texture** slot = st.lakeFrames;
                 for (int i = 0; i < 0x20; i++) {
                     int lo = i % 10;
@@ -1755,20 +1563,21 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_005083e8.x = v.values[0]; DAT_005083e8.y = v.values[1]; }
                 DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
             }
-            S4(m, 0x19, 0x18, 0x1a, 0x1b, 0x3f800000);
-            S4(m, 0x1d, 0x1c, 0x1e, 0x1f, 0);
-            S4(m, 0x11, 0x10, 0x12, 0x13, 0x3f800000);
-            m[0x26] = 0xf; m[0x27] = 2; m[6] = 5; m[7] = 6; m[9] = 4; m[0x28] = 0; m[0xe] = 0x18;
-            m[1] = (int)st.lakeTex;
-            WaterAnimator* w = new WaterAnimator((DynamicMesh*)PV, (WaterOwner*)this, DAT_005083e0,
-                                                 (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
-            PV[5] = (int)w;
-            return;
+            m->unk98 = 0xf;
+            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->unk9c = 2;
+            m->unk18 = 5;
+            m->unk1c = 6;
+            m->unk24 = 4;
+            m->unka0 = 0;
+            Sprite::SetColor(m->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->unk38 = 0x18;
+            m->texture2 = st.lakeTex;
+            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, DAT_005083e0,
+                                          (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
         }
     }
-    return;
-STORE:
-    PV[5] = (int)s;
 }
 
 
@@ -1781,12 +1590,11 @@ void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
     cell->lists.Collect(out);
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
     // 2026-12-19 (iteration 273): StageSign, m_target = body (previous line `U40A7B0Owner**& first = signs.first;`: commit bf7c959).
-    StageSign**& first = signs.first;
-    for (unsigned int i = 0; i < signs.Size(); i++) {
+    for (unsigned int i = 0; i < signs.size(); i++) {
 #if 0 // 2026-12-19 (iteration 273): m_target is body. Old line:
         CarBody* handle = first[i]->m_target;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
 #endif
-        CarBody* handle = first[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
+        CarBody* handle = signs[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
             out->Add((int)handle);
     }
@@ -1902,7 +1710,33 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // on `const StPath&`: all 42 functions of this file (relocation counts too) and the 110 of the twelve other stage.h TUs identical
 // (NOTES iteration 286). A real std::string parameter needs texDir, i.e. Stage::name, as std::string (iteration 262: ~Stage breaks).
 // 2026-12-21 (iteration 286): parameter was `const FlareString& dir` (commit b870862); StPath is the caller's texDir type.
-void Stage::InitEnvironment(const StPath& dir)
+// 2026-12-22 (iteration 297, ~13 compiles, nothing kept: 63): all three hunks are scheduling / register ties, so the window lever
+// (iteration 296) and the paren count tie (StageGrid::Build) were probed: `path.assign(..)`, `layer.append(glow)`, `layer.assign(path)`,
+// `layer.append(map)`, the sky direction through a `Vec3&`, the skid Load through the written-out loader cast, the snow case without
+// its break: 63 each; 1-3 paren pairs around a colour argument: 63 (no float arithmetic in the function, so no paren count);
+// `ConfigVector2 size = { (s2.values[0]), (s2.values[1]) }` copies through fld / fstp (86); the switch without its `weather != 0`
+// guard 1310, digits as `'0' + i / 10` 1607 (code changes). Observation: the skid hunk and the particles-b hunk are the same
+// w-store question in opposite directions (the original hoists unk70.w 0x984 above y / z, ours hoists b->unk60.w 0x6c above
+// unk98..unk1c).
+// 2026-12-22 (iteration 305, scheduler replay, not kept, still 63): particles b's unk70 as four plain stores alone gives 44: with SetColor on both of b's
+// arrays unk60[i] and unk70[i] count as the same c[i], so b+0x6c gets an edge to b+0x7c, one more level of height, and is hoisted above 0x98 / 0x9c.
+// Every consistent choice is worse (insdiff lines, base 30: b 34, all pointers' unk70 44, non-zero colours 46, all unk60 667, all 982), so the original's
+// colour setter probably has another form. Also open: the skid w stores (hoisted in the original), the glow constants 0xb / 1 (1 coloured first).
+// 2026-12-22 (iteration 306, ~55 header variants of Sprite::SetColor, none kept: 63): every setter that writes through a pointer
+// or reference to the colour (float*, float(&)[4], a four-float struct with a Set member, fields r g b a, sub-setters) compiles to
+// the same 63; the alias key is the offset inside the pointee. A Sprite member per colour (this->unk60[3]) removes all the edges
+// (238: the skid block needs them). Constructor / temporary forms are not inlined away (1990-2434), const float& arguments 163,
+// other store orders in the setter 94-1116 (r, g, b, a is right). Scheduler model: no grouping of same-offset edges gives the
+// original's skid order (974, 968, 978, 984, 96c, ...), so there are edges or nodes there that this source does not produce.
+// 2026-12-23 (iteration 316, nothing kept: 63): traced first (hooks 10725b42, 107330fd). The constant webs -1 (eax), 0xb (ecx), 1 (edx) all
+// have priority 18 (9 webs in the tail block x 2 references) and second key 0; a full tie is coloured in the order of first use. No third
+// reference of 1 exists (same instruction set as the original), so 1 must be USED before 0xb. All 3360 orders of the glow fields with
+// -1, 1, 0xb first used in that sequence (same order in both sprites): registers as the original, best 24 differing lines against 30 but
+// 105 differing bytes against 63 (e.g. both `unk98 = 0xb` after `unk3c = 1`: the 0xb stores then come after the stores of 1). Not kept.
+// 2026-12-23 (iteration 325, 15 variants, nothing kept: 63): the colours as three floats plus a separate alpha (alpha after or before, float* or Vec3&) or alpha first inside
+// the setter, for all colours, only unk60 or only unk70: 32 to 50 differing lines against 30 (closest: rgb then alpha for unk60, 32, which puts particles b's 0x6c in place but
+// moves the skid's 0x974 and the glow sprites' 0x720).
+void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
@@ -1923,7 +1757,7 @@ void Stage::InitEnvironment(const StPath& dir)
         }
         Sky* sky = new Sky;
         this->sky = sky;   // the member (the local `sky` is the new Sky)
-        sky->direction = *(Vec3*)&vec1c;
+        sky->direction = vec1c;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original

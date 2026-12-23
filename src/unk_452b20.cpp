@@ -1268,7 +1268,7 @@ void Car::UpdateDriverTilt()
 // SYMBOL: _$E22
 typedef void Generated_455060();
 
-#pragma function(strcmp)
+// 2026-12-23 (iteration 320): `#pragma function(strcmp)` retired with the strcmp calls of LoadDriver (they are _stricmp).
 
 // ---- group I: LoadDriver (0x455070) ----
 
@@ -1570,13 +1570,14 @@ void Car::LoadDriver(const char* dir)
 #endif
         ModelObject* part = driver.parts[i];
         const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
-        if (!strcmp(name, "driver_body")) {
+        // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
+        if (!_stricmp(name, "driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->driverBody = o;
             c->driverBodyPos[0] = o->position.x;
             c->driverBodyPos[1] = o->position.y;
             c->driverBodyPos[2] = o->position.z;
-        } else if (!strcmp(name, "driver_head")) {
+        } else if (!_stricmp(name, "driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->driverHead = o;
             c->driverHeadPos[0] = o->position.x;
@@ -1604,14 +1605,14 @@ void Car::LoadDriver(const char* dir)
 #endif
         ModelObject* part = coDriver.parts[i];
         const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
-        if (!strcmp(name, "co_driver_body")) {
+        if (!_stricmp(name, "co_driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->coDriverBody = o;
             c->coBodyPos[0] = o->position.x;
             c->coBodyPos[1] = o->position.y;
             c->coBodyPos[2] = o->position.z;
             o->AttachTo(c->body);
-        } else if (!strcmp(name, "co_driver_head")) {
+        } else if (!_stricmp(name, "co_driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             c->coDriverHead = o;
             c->coHeadPos[0] = o->position.x;

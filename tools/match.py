@@ -12,6 +12,7 @@ usage: match.py [--quiet] [--changed] [FILE...]   (default: every .c/.cpp under 
   --quiet    don't print MATCH or NONMATCHING lines; compiler output, COMPILE FAILED,
              DIFF blocks of FUNCTION-marked mismatches and the summary are still printed,
              plus one extra line counting MATCH / NONMATCHING / DIFF / COMPILE FAILED.
+             A marker whose definition is not found is reported on stderr (WARNING line).
   --changed  check only src/ files that are modified, staged or untracked relative to
              HEAD (git); if any file under include/ changed, check every file instead.
 Without flags the behaviour and output are unchanged.
@@ -39,8 +40,11 @@ MARKER = re.compile(r"\b(FUNCTION|NONMATCHING):\s*RALLYTROPHY\s+0x([0-9a-fA-F]+)
 DEFINITION = re.compile(r"^[\w\s\*&<>,:]*?((?:\w+::)*(?:operator\s*[^\s(]+|~?\w+))\s*\(")
 
 
-def marked_functions(path):
-    """Yield (address, name or explicit COFF selector, nonmatching) per definition."""
+def marked_functions(path, warn=False):
+    """Yield (address, name or explicit COFF selector, nonmatching) per definition.
+
+    A marker whose definition is not within 15 lines after its comment block (and before the next marker) is skipped;
+    with warn=True (match.py's own runs) each such marker is reported on stderr."""
     lines = open(path).read().splitlines()
     for i, line in enumerate(lines):
         m = MARKER.search(line)
@@ -50,14 +54,21 @@ def marked_functions(path):
         j = i + 1
         while j < len(lines) and lines[j].lstrip().startswith("//"):  # comment block of any length
             j += 1
+        found = False
         for follow in lines[i + 1:j + 15]:
+            if MARKER.search(follow):  # the next marker: never take its definition
+                break
             override = re.match(r"\s*//\s*SYMBOL:\s*(\S+)\s*$", follow)
             if override:
                 symbol = override.group(1)
             d = DEFINITION.match(follow)
             if d and not follow.lstrip().startswith(("/*", "//", "*")):
                 yield int(m.group(2), 16), symbol or d.group(1), m.group(1) == "NONMATCHING"
+                found = True
                 break
+        if not found and warn:
+            print(f"WARNING {path}:{i + 1}: no definition of {m.group(1)} 0x{m.group(2)} within 15 lines after its "
+                  f"comment block (before the next marker); this function is not checked", file=sys.stderr, flush=True)
 
 
 def changed_sources():
@@ -121,9 +132,9 @@ def main(argv):
         if cc.returncode != 0:
             print(f"COMPILE FAILED {src}")
             failed += 1
-            total += sum(1 for f in marked_functions(src) if not f[2])
+            total += sum(1 for f in marked_functions(src, warn=True) if not f[2])
             continue
-        for address, name, nonmatching in marked_functions(src):
+        for address, name, nonmatching in marked_functions(src, warn=True):
             if nonmatching:
                 r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "objcmp.py"),
                                     obj, name, TARGET_EXE, hex(address), str(sizes[address]), limit(address)],

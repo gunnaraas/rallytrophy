@@ -9,9 +9,12 @@
 #include <math.h>
 #include "unk_414330.h"
 #include "scene_object.h"
-struct PV { float x, y, z; PV operator-(const PV& o) const; };
-#pragma comment(linker, "/alternatename:??GPV@@QBE?AU0@ABU0@@Z=?Sub@S414Vec3@@QBEXPAMPBM@Z")          // POD twin of Vec3: the original's n1/n2/diff carry no EH state
-static inline void SubV(const void* a, const void* b, void* out) { *(PV*)out = *(const PV*)a - *(const PV*)b; }
+
+// 2026-12-23 (iteration 316): the player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
+// GetAiPath(); it stands here because any new declaration in include/unk_481390.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
+static inline int SegmentIndex(const Player* player) { return player->segmentIndex; }
+// 2026-12-23 (iteration 318): PV (a POD twin of Vec3), its linker alias and SubV retired, no user left: UpdatePathTarget uses Vec3 itself. Previous lines:
+// commit 66df2da8.
 // 2026-12-21 (iteration 284): PV stays for UpdatePathTarget, where it is measured: P as a Vec3 adds an EH state (maxState 9, the
 // original's 8; 2786 -> 2797 differing) and SubV through Vec3 temps (a Vec3 overload) re-associates Q's length (x87check --sym
 // --resolve --locals 1 regrouped; raw insdiff 568 -> 578). The diff locals of UpdatePathTarget / FUN_0049d060 are Vec3 (identical).
@@ -276,11 +279,13 @@ struct AiSpline : Vec3Slot {
     }
 };
 #endif
+// 2026-12-23 (iteration 317): z as t * t * t: same bytes at every site, but one shared expression less each, which UpdatePredictedTarget
+// needs. Previous line: commit ee7ce195.
 static inline void SetSpline(Vec3Slot& s, float t)
 {
     s.x = t;
     s.y = t * t;
-    s.z = s.y * t;
+    s.z = t * t * t;
 }
 
 // v += s per component (s through a pointer register, as the original's [ebx], [ebx+4], [ebx+8]).
@@ -293,115 +298,84 @@ static __forceinline void AddV(Vec3& v, const Vec3& s)
     v.z += s.z;
 }
 
-// NONMATCHING: RALLYTROPHY 0x49c130
-// Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
-// not matched.
-// Tried 2026-10-31: ~15 variants (member-wise A/B/C init 809->804, z-first init, reads, scoped/reused n1-n3, flat as floats, CopyXZ for A/B/C, D moved into last arm, dead diff removed); original (frame 0x94 vs our 0xb8, ~46 bytes longer) reloads the A/B/C components from memory for each sqrt and shares slots among the Vec3 temps, which no declaration/scoping change reproduced.
-// Tried 2026-11-01 re-pass: dC is computed lazily inside the compares (inline sqrt, original has 2-comp sqrt only on the dA<dB path), 1.0f/0.0f read as DAT_004e1348/DAT_004e134c (C.y, D.y use the global 0, 3 compare/fsub sites), insns 804->777; ~20 more variants (Len2D helper, component reads, shared zero, D field order, double ls for il1-3, q0/q1 placement, total order) did not help or moved size away. Still differs: original reloads A/B/C z from memory (fstp+fld) where we fst, shares zero in st(0) across C.y/D.y, and keeps il sqrt on FPU stack (fdiv st,st(1)).
-// Pass 2026-11-13: SetV member-wise copies for unk60/unkc8/unkd4 (+player->car->body for unkd4), unk134.x=t after f2, len1 local before 1/len, lateral x,z,y store order, sideways z before x: insns differ 176->144, size 2540->2588 (orig 2631); open: k1 lives in ebx (orig memory; volatile pk1 read gives 142 but rejected), vel2 spill layout, sl dup (fld st0/st1) before t, Eval arg pushes hoisted above len2.
-// Tried 2026-11-01 pm: 0.0/1.0/5.0/36.0 compares as DAT_ globals (no change in insns), double ls for acc and segLen/t (matches the original's FPU-resident sqrt; fixes those sequences), k as plain int with k1 read via a pointer: 319->314; ~30 variants (declaration orders of vel/fwd/vel2/dir/dir2, phase/k, full dir2 copy, dir2.y early) no better; the original has dir/dir2/k below pts/w and acc/phase/k1 above, ours puts dir2 above w and phase low, and it reads dir.y from memory in segLen (ours folds).
-// Tried 2026-11-13: q0/q1 locals removed (seg->unk28[i] CSE'd lazily like the original: this/seg registers swap, z read at seg+0x30/0x3c), A/B/C/D y stored after z (C.y init literal 0, DAT_004e134c after SubV), D by members: insns differ 652->411, bytes 3210->2899, size 3802->3819 (orig 3877); original keeps dA/dB on the FPU stack (fst/fxch/fcomp), shares the DAT zero via st(0) for C.y/D.y, and has flat as Vec3 (EH state 6; r2 variant gets size 3868 but scores 433), tail n1/n2/n3/P share one Vec3 slot.
-// Pass 2026-11-16: il1-3 divide by the unrounded double sqrt (fdiv st,st(1)): insns differ 411->409, size 3819->3839 (orig 3877); tried zero-register local, player->car->body reload for flat: no gain.
-// Pass 2026-12-09 (rung 2, ~61 compiles): tail n1/n2/n3/P share one ScenePoint n (Scale/+=/-=, operator- for unk54 and P), Q an AiPoint copy, unk134 via AiSpline::Set, A.y/B.y reset to the global zero, arm2 copies C.y from the car (original mov), n/flat init interleaved: size 3839->3795, bytes differ 2901->2785, insdiff 318->651 (arms now misalign in SequenceMatcher; gnu diff of listings 314->409). Left: the original keeps n.y*k and n.y*forward.y (VC6 folds them after n.y = 0; only an int-typed store `*(int*)&n.y = 0` reproduces it, steering), dead m store (fst dA / mov dB at [0x68]; m-variable forms are eliminated or add fcompp), dA kept on the FPU stack, n3 fst+dot, unk3c operand order, fxch/fdiv vs fdivr in arms.
-// Merge review 2026-12-09: NOT merged (insdiff --norm 318 -> 651, size 3839 -> 3795 of 3877, differing 2901 -> 2785). Lead: the shared ScenePoint n slot (EH state 5), AiSpline::Set for unk134, the A.y/B.y zero resets and arm 2's C.y copy look like the original's shape (masked diff 222 -> 125); the blocker is VC6 folding n.y*k once n.y = 0 (only an int store keeps it, as in 0x49d970/0x49e3d0).
-// 2026-12-09 (Opus, from 0x49e3d0): n1/n2/n3 now scale y with x and z (`n1.y *= il1`): VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept, so n1.y*w, n2.y*w and the n3.y*forward.y term are real multiplies as in the original; unk3c.y = 0 before the n3 normalise and unk3c.x/z scaled by the just-stored unk78 (the original keeps it in st(0)). 3839 -> 3881 bytes (orig 3877), insdiff --norm 318 -> 292, gnu diff 314 -> 290, differing 2901 -> 2984. Lead: the shared-n form of 2026-12-09 should now be retried (n1.y + unk140.y stays in a register only when n2.y = 0 kills the same variable).
-// 2026-12-09 (iteration 116, rung 2b, ~14 compiles): ehmap shows 8 EH states (nearest, A-D, flat, n, Q); flat and the shared tail vector n (n1/n2/n3, y scaled by il) are ScenePoint objects declared together before flat is filled, P and n3 stay POD (PV): state stores 6 (n) and 7 (Q) now sit where the original has them, size 3881 (orig 3877), insdiff --norm 292->288, differing bytes 2984->3114. Variants: n1-only ScenePoint (no flat) 3925/291; flat only 3911/285 (but state 7 at P); flat+PV P/n3 separate n1/n2/n3 3869/301; Q as ScenePoint or built later or inside the if: no gain/worse (297/395). Left: the original keeps n.y*n.y in d1s from memory (mov [n.y],0 late) and has no Q copy at P (P shares the n slot).
-// 2026-12-13 (iteration 125, rung 3b, ~58 compiles): AiSpline moved above the function and unk134 set via AiSpline::Set(t) (6 sites), unk54 via SetV(operator-) (SetV declarations moved up beside SubV), d1s/d2s as one-expression sums (x,y,z / x,z,y): insdiff --norm 288 -> 224, size 3881 -> 3838 (orig 3877), differing 3114 -> 3154. Tried without gain: shared-zero as double z0 (chained or per-site C.y/D.y/A.y/B.y: zero then lives on the FPU stack as in the original, but size drops to 3862-3844 and arms misalign, gnu diff 500+; steered `double z0` + chain only gives 262 vs 266), double dA from an inline sqrt (dA stays in st(0) but the compare becomes fld st(1)/fcompp, original dups before dB), local unk140 reference/pointer (224, size 3819), t as double/split divide forms (fdivr vs original fxch+fdiv unchanged), Set through a local AiSpline reference. Left: original zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx (lea hoisted), ebp zero register for the unk16c/unk30 stores, tail n/P slot sharing.
-// Merge review 2026-12-13: merged the AiSpline Set and the SetV(unk54, unk14c - unk140) copy; the d1s/d2s one-expression sums
-// were NOT merged (they change the float summation order: y + (x + z) -> (x + y) + z), so the old chained sums stay: 3838 bytes,
-// 3151 differing, insdiff --norm 288 -> 234 by the merger's count (224 with the reordered sums).
-// 2026-12-14 (iteration 149, rung 3b, ~40 compiles): steered variant (saved as scratch/steered_v3.cpp, NOT kept: one-use temps) gets insdiff --norm 539 -> 502, size 3838 -> 3856, differing 3151 -> 3060: `double la = X.Length(); double lb = NLEN(nearest); t = la / lb;` in the three arms (reproduces the original's `fxch st(1); fdiv st,st(1)` instead of fdivr, 539 -> 517) and a double t^2 in the arms' AiSpline::Set (`double tt = t*t; y = tt; z = t * tt`: original's `fld t; fmul st,st(1)` for z, 517 -> 502; the shared Set cannot change, 0x49e3d0 gets worse). No gain: `C.y = D.y =` chain 542, double z0 zero holder (842+), double dA/dB in any form (501-518), dC local, inline-sqrt dA/dB in x,y,z / x,z,y term orders, il1 as a one-expression `1.0 / sqrt(..)` (543-555), unk134.x/y/z through SetD in the arms 530. Left: zero held in st(0) from C.y through the arms, dA dup + fcomp st(1), unk134 stores through ecx, tail n/P slot sharing.
-// 2026-12-14 (iteration 156, rung 3b, ~34 compiles): AiSpline::SetD (t^2 held as a double across the y and z stores, as in 0x49e3d0) in the six arm sites, `double pz = P.z` for lp, `double qy, qz` for the Q norm, `double dA`, d1s/d2s summed z, y, x (n.y is 0 there, so the value is unchanged; the original loads the y term second): size 3838 -> 3872 (orig 3877), differing bytes 3151 -> 3174, insdiff --norm lines (match.py then insdiff, +/- count) 236 -> 214. No gain: NLEND unrounded divisor (268), tail Vec3Slot alias for unk140 (size 3857/3835, insdiff 212/230), Q built inside the if (330), one-expression qs (233), unrounded sqrt for iq (239), double dB (229), double t (590), unk78 operand swap (same), chained unk18 = d1 (same). Left: la/lb fxch+fdiv (needs a one-use double temp), zero held on the FPU stack from C.y, unk140 via ebx, ebp zero register, P/Q slot sharing.
-// 2026-12-14 merge review: kept SetD (t^2 used by two stores, as `double width` in 0x49e3d0), double dA (two compares) and the z,y,x d1s/d2s order (the original loads the y term second). Dropped the one-use `double pz` / `double qy, qz` widening copies (steering: 3872 bytes / 3174 / 214 lines, saved as leads/aidriver_49c130_doublecopies_3872.cpp). Kept state: 3838 -> 3850 of 3877, 3151 -> 2728 differing, insdiff 236 -> 217.
-// 2026-12-14 (iteration 159) re-review: SetD reverted. In 0x49e3d0 the original's spline stores are exactly the plain Set sequence (SetD there makes every site worse), so the original had one Set; a double twin used only here is a context steer, not the source. Without SetD: 3838 bytes, 3153 differing, insdiff 221 (double dA and the z,y,x sums kept).
-// 2026-12-17 (iteration 256, math-level sweep): sqrtf at all sites 3153 -> 3159; not kept.
-// 2026-12-17 (iteration 258, ~18 compiles): kept: d1/d2 as NLEN(n) and AddV(n, unk140). The original sums the edge distances as
-// 2026-12-17 (iteration 258 merge): the replaced lines (the d1/d2 sums and `n.x += unk140.x` ...) are in git commit 0b745fb (iteration 257).
-// (z*z + x*x) + y*y (z on the stack, x from its slot, y = n.y + unk140.y kept on the stack: `fld st(2); fmul st,st(3)` last);
-// the chained d1s/d2s gave x*x + (y*y + z*z). Same value here (n.y is 0), but NLEN is the original's tree (the 2026-12-14 line's
-// `the original loads the y term second` is not what the listing shows). AddV: the original adds unk140 through ebx
-// ([ebx], [ebx+4], [ebx+8]); ours read y/z as [edi+0x144]/[edi+0x148] (12 bytes of disp32): 3838 -> 3826 bytes (orig 3877),
-// differing 3153 -> 3167, raw insdiff 933 -> 925, --norm 221 -> 227. Tried without gain: dropping `n.y *= il1` (the original
-// has no y*il instruction, but that is VC6 folding 0 * il while keeping the y store and the later y*w read; without it 0*w
-// folds too: 3806 / 3139 / raw 722 but the y store and multiply vanish, so not kept), ScaleV(n, w) helper (by value, by
-// forceinline or inline, k*v or v*k: identical; the original's w param home [esp+0x10] does not appear), ScaleV for il too
-// (3838 / 3150 / 933), `unk20 = w = ...` (identical), unk134.x/y/z through ((AiSpline*)&unk134) in the arms (identical; the
-// original stores them through the Spline `this` in ecx). Left: w kept on the FPU across the il normalise (original
-// `fst [w]; fst unk20` then the k home), x/y spill pattern in the edge blocks, la/lb fxch+fdiv, P/Q tail.
-// 2026-12-20 (iteration 282, ~8 compiles): 3167 -> 2887 differing (3826 -> 3870 bytes, orig 3877), raw insdiff -/+ lines 925 -> 919, --norm
-// 227 -> 221. Kept: (1) the iteration-281 shared-length lever: dA / dB as `A.Length()` / `B.Length()` written at each use in the two
-// conditions (one CSE each) give the original's `fsqrt; fld st(0)` copy of |A|, `fst [dB]`, `fxch st(1); fcomp st(1); fstp st(0)` and
-// the else path's `fcomp [dB]` reload: 3167 -> 2652, raw 925 -> 915 (old lines in the #if 0 block at the conditions). (2) Behaviour fix:
-// `P.y *= ip` in the P normalise. The original stores the folded 0 * ip into P.y there (`mov [P.y],0` after the 1.0 load) and so keeps
-// the P.y * Q.y term of unk30's dot (fmul [P.y]); ours dropped it (VC6 propagated the earlier P.y = 0), which differs when Q.y is inf /
-// NaN. x87check --sym --resolve --locals: the unk30 event now equal (91 -> 90 differing events, 0 regrouped). Costs 2652 -> 2887
-// differing (positional: +36 bytes, size now 7 short), raw 915 -> 919, --norm 225 -> 221. Not kept: iq = 1 / Q.Length() (Vec3's
-// x, y, z order: x87check 1 regrouped, (x + y) + z where the original adds (y + z) + x; raw 913), the parenthesised one-expression
-// sqrt((Q.y*Q.y + Q.z*Q.z) + Q.x*Q.x) and a file-local inline LenYZX(Q) (both identical to the chained qs: the original's [z, y]
-// x87 holds do not appear). Left: the [esp+0x68] stores of |A| / |B| (the original writes the compared distance to one slot on
-// both paths: an inline by-value parameter home? `LongerXZ(const Vec3&, float d)` for the two C-length compares is copy-propagated,
-// identical bytes, not kept), the lp / P.z hold, the d1 / d2 tail, Q copy slots.
-// 2026-12-20 (iteration 283, ~30 compiles): 3870 / 2887 -> 3882 / 2786 differing (orig 3877), raw insdiff -/+ lines 919 -> 568, --norm 221 ->
-// 174; x87check --sym --resolve --locals 0 regrouped. Kept (sizegap first: the missing computation was the original's `mov [diff.y],0`):
-// (1) `PV diff = (const PV&)unk3c - (const PV&)*POS;` (the operator builds into diff, its y store stays; FUN_0049d060's spelling): +8 B;
-// (2) Q a copy of unk3c and iq = 1 / Q.Length(): the original's [z, y] x87 holds and (y*y + z*z) + x*x tree (iteration 282's
-// regrouping came from the float-ctor Q; with the copy VC6 re-associates Length the original's way, as in FUN_0049d060's vel.Length()):
-// raw 920 -> 575; (3) n declared before flat (EH states 5 / 6 = n / flat as in the original; bytes identical); (4) `n -= flat` at d1 / d2
-// (y - 0 folds: x stored, y held, z held, the original's edge blocks): 2835 -> 2842 positional, size 3870 -> 3886; (5) `float w = unk20 =
-// ...` (fst unk20; fstp w as float stores, no int copy): 2842 -> 2786, raw 575 -> 568. Tried, not kept: SetPV / XZ-only copy for P (P.y
-// copy gone but its zero store still dropped: 3847 / 2902), memberwise P from a named PV (scalar-replaced, frame 0xb8), a pointer
-// LenYZXp(&Q) (memory squares), ScaleK(n, w) with k * v (identical: the original's k home [esp+0x10] shared with il1 / il2 does not
-// appear). LEAD (rule-blocked, not kept): P is the original's n slot (esp+0x18, EH state 5): `n = unk3c - *POS;
-// n.y = 0;` and n for P everywhere gives the original's P.y = 0 store before the if, the dropped y copy and the stored / reloaded P.z
-// (raw 568 -> 451, 3850 / 2908; with lp = n.Length() 444) -- a variable reused for a second meaning, so left to review (NOTES 283).
-// Left: scalar slots (len / car / il / w homes), the zero held in st(0) from C.y, w held on the x87 stack across the il normalise with the
-// scale's own home [esp+0x10], ebp as the zero register, P / lp (see the lead).
-// 2026-12-21 (iteration 284, AI vector types): 3882 / 2786 unchanged (raw insdiff 568, x87check --sym --resolve --locals 0 regrouped,
-// bytes and relocation targets identical) with the AIDriver / AiSegment / AiNode vectors as Vec3 and their casts retired, diff a Vec3,
-// unk134 set through SetSpline. Tried, not kept: SubV through a Vec3 overload (A / B / C / nearest from Vec3 temps): 2784 differing,
-// raw 578, --norm 184, Q's length regrouped (x87check 1 regrouped: a behaviour difference); P as a Vec3: maxState 9 (original 8),
-// 3892 / 2797. So P and SubV stay on the POD PV.
+// ScenePoint (the original's vector class) with the AI code's own length helpers. As members (through `this`) they
+// let VC6 keep y/z on the x87 stack when a call is CSE'd, as the original does; free helpers do not. The assignment
+// from ScenePoint lets operator- results and members be assigned (the derived class hides the base operator=).
+// 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `struct AiVec3 : ScenePoint {` /
+// `AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }`.
+// 2026-12-23 (iteration 318): moved up from UpdatePredictedTarget, UpdatePathTarget uses it too.
+struct AiVec3 : Vec3 {
+    // 2026-12-23 (iteration 318): the vector scale is back, for the edge offsets and headings of UpdatePathTarget (n *= unk20; n *= 1 / length).
+    void operator*=(float k) { x *= k; y *= k; z *= k; }
+    AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
+    // 2026-12-20 (iteration 279): n's length (the t /= n... divisors of UpdatePredictedTarget) is (x + z) + y in the original, but
+    // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
+    // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
+    // 2026-12-23 (iteration 317): LengthXZY() and LengthXZ() retired, no user left (Vec3::Length() everywhere). Previous lines: commit ee7ce195.
+    float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
+    // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
+    // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
+#if 0 // 2026-12-22 (iteration 294): no user left (the cap is the PhysicsStep spelling). Old line (commit c36370d):
+    void operator*=(float k) { x *= k; y *= k; z *= k; }
+#endif
+};
 #define POS (&car->body->position)
-// original sums |nearest|^2 as (x*x + z*z) + y*y
-#define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
+// FUNCTION: RALLYTROPHY 0x49c130
+// 2026-12-23 (iteration 318): EXACT (3882 / 2786 -> 3877 / 0): written in UpdatePredictedTarget's vocabulary (Vec3 operators, Vec3::Length(), literals, unk20 read back at
+// each use, t from the quotient of the lengths); two fakematch lines. Previous lines: commit 66df2da8.
+// Finds the car's place on the AI path: nearest spline piece, the target and look-ahead points, the distances to both track edges, and the heading errors.
+// History: analysis/history/unk_49b8e0.md
 float AIDriver::UpdatePathTarget()
 {
-    Vec3 nearest;
+    AiVec3 nearest;
     segmentPos = 0;
     unk14c.y = 0;
     unk140.y = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
-    int index = player->segmentIndex;
-    AiSegment* seg = path->At(index);
-    AiSegment* next = path->At(index + 1);
-    AiSegment* prev = path->At(index - 1);
+    AiSegment* seg = path->At(SegmentIndex(player));
+    AiSegment* next = path->At(SegmentIndex(player) + 1);
+    AiSegment* prev = path->At(SegmentIndex(player) - 1);
     curSegment = seg;
 
     // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
     // `Vec3 A; A.x = seg->control[0].x - seg->a->x; A.z = seg->control[0].z - seg->a->z; A.y = 0;`, `Vec3 C; C.x = seg->b->x -
     // seg->control[1].x; C.z = seg->b->z - seg->control[1].z; C.y = 0;`, `Vec3 D; D.x = next->control[0].x - seg->b->x; D.z =
     // next->control[0].z - seg->b->z; D.y = DAT_004e134c;`.
-    Vec3 A; A.x = seg->control[0].x - seg->a->position.x; A.z = seg->control[0].z - seg->a->position.z; A.y = 0;
-    float len0 = (float)sqrt(A.z * A.z + A.x * A.x);
+    // 2026-12-23 (iteration 318): the edges as Vec3 operators, Vec3::Length() and the literal 0.0f, as in the exact UpdatePredictedTarget (the notes on SubV and the
+    // component sums below are about the code before that). Previous lines: commit 66df2da8.
+    AiVec3 A;
+    A.x = seg->control[0].x - seg->a->position.x;
+    A.z = seg->control[0].z - seg->a->position.z;
+    A.y = 0.0f;
+    float len0 = A.Length();
     // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
     // lines (commit f1e7bcc): `FUN_004b3dd0(POS, (Vec3*)seg->a, &A, &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[0]), &B,
     // &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[1]), &C, &nearest);`.
     FUN_004b3dd0(POS, &seg->a->position, &A, &nearest);
-    SubV(&nearest, POS, &A);
-    A.y = 0;
-    Vec3 B; B.x = seg->control[1].x - seg->control[0].x; B.z = seg->control[1].z - seg->control[0].z; B.y = 0;
-    float len1 = (float)sqrt(B.z * B.z + B.x * B.x);
+    A = nearest - *POS;
+    A.y = 0.0f;
+    AiVec3 B;
+    B.x = seg->control[1].x - seg->control[0].x;
+    B.z = seg->control[1].z - seg->control[0].z;
+    B.y = 0.0f;
+    float len1 = B.Length();
     FUN_004b3dd0(POS, &seg->control[0], &B, &nearest);
-    SubV(&nearest, POS, &B);
-    B.y = 0;
-    Vec3 C; C.x = seg->b->position.x - seg->control[1].x; C.z = seg->b->position.z - seg->control[1].z; C.y = 0;
-    float len2 = (float)sqrt(C.z * C.z + C.x * C.x);
+    B = nearest - *POS;
+    B.y = 0.0f;
+    AiVec3 C;
+    C.x = seg->b->position.x - seg->control[1].x;
+    C.z = seg->b->position.z - seg->control[1].z;
+    C.y = 0.0f;
+    float len2 = C.Length();
     FUN_004b3dd0(POS, &seg->control[1], &C, &nearest);
-    SubV(&nearest, POS, &C);
-    C.y = DAT_004e134c;
-    Vec3 D; D.x = next->control[0].x - seg->b->position.x; D.z = next->control[0].z - seg->b->position.z; D.y = DAT_004e134c;
-    float len3 = (float)sqrt(D.z * D.z + D.x * D.x);
+    C = nearest - *POS;
+    C.y = 0.0f;
+    AiVec3 D;
+    D.x = next->control[0].x - seg->b->position.x;
+    D.z = next->control[0].z - seg->b->position.z;
+    D.y = 0.0f;
+    float len3 = D.Length();
     float total = len2 + len1 + len0;
 
 #if 0 // 2026-12-20 (iteration 282): the edge distances as repeated Length() calls (one CSE each: the original's `fld st(0)` copy of
@@ -412,8 +386,8 @@ float AIDriver::UpdatePathTarget()
     if (dA < dB && (float)sqrt(C.z * C.z + C.x * C.x) > dA) {
     } else if ((float)sqrt(C.z * C.z + C.x * C.x) > dB) {
 #endif
-    float t;
-    if (A.Length() < B.Length() && (float)sqrt(C.z * C.z + C.x * C.x) > A.Length()) {
+    // 2026-12-23 (iteration 318): C.Length() too, the shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
+    if (A.Length() < B.Length() && A.Length() < C.Length()) {
         // Nearest to the first edge (node a to the first corner point).
         unkc0 = 0;
         float inv0 = DAT_00500cfc / len0;
@@ -422,7 +396,7 @@ float AIDriver::UpdatePathTarget()
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `A -= *(Vec3*)seg->a;`.
         A -= seg->a->position;
-        A.y = 0;
+        A.y = 0.0f;
         // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
         // f1e7bcc): `SubV((&seg->control[0]), seg->a, &nearest);`, `unk140.x = unk134.Spline(prev->control[1].x, seg->a->x,
         // seg->control[0].x, seg->control[1].x);`, `unk140.z = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z,
@@ -430,34 +404,35 @@ float AIDriver::UpdatePathTarget()
         // = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z, seg->control[1].z);`, `unk14c.x = unk134.Spline(seg->a->x,
         // seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z,
         // seg->b->z);`.
-        SubV((&seg->control[0]), &seg->a->position, &nearest);
-        t = A.Length() / NLEN(nearest);
+        // 2026-12-23 (iteration 318): nearest = ... instead of SubV (`nearest` is an AiVec3 for the grouped length, as `n` in UpdatePredictedTarget).
+        nearest = seg->control[0] - seg->a->position;
+        float t = A.Length() / nearest.LengthXZYGrouped();
         unkc4 = (int)t;
-        unk134.x = t;
-        segmentPos = t * len0 / total;
-        unk134.y = t * t;
-        unk134.z = t * t * t;
+        // 2026-12-23 (iteration 318): sum, then `/= total`, in all three arms, as unk2c in UpdatePredictedTarget: the quotient of a parenthesised sum
+        // leaves one x87 copy too many in the scheduling window, and here the statement gives the symbol numbers the SetSpline products need.
+        segmentPos = t * len0;
+        segmentPos /= total;
+        SetSpline(unk134, t);
         pathOffset = unk134.Spline(prev->offsetControl1, seg->a->offset, seg->offsetControl0, seg->offsetControl1);
         unk140.x = unk134.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
         unk140.z = unk134.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
         float t2 = t + inv0;
-        if (t2 <= DAT_004e1348) {
+        if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(unk134, t2);
             unk14c.x = unk134.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
             unk14c.z = unk134.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
         } else {
-            float t3 = t2 - DAT_004e1348;
-            t3 = t3 * len0;
-            t3 = t3 * inv1;
+            // 2026-12-23 (iteration 318): the last factor inside the SetSpline call, in all three arms: its parameter is then the value on the x87 stack.
+            t2 = (t2 - 1.0f) * len0;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t3);
+            SetSpline(unk134, t2 * inv1);
             unk14c.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
             unk14c.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         }
-    } else if ((float)sqrt(C.z * C.z + C.x * C.x) > B.Length()) {
+    } else if (B.Length() < C.Length()) {
         // Nearest to the middle edge.
         unkc0 = 1;
         float inv1 = DAT_00500cfc / len1;
@@ -466,14 +441,13 @@ float AIDriver::UpdatePathTarget()
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `B -= *(Vec3*)(&seg->control[0]);`.
         B -= seg->control[0];
-        B.y = 0;
-        SubV((&seg->control[1]), (&seg->control[0]), &nearest);
-        t = B.Length() / NLEN(nearest);
+        B.y = 0.0f;
+        nearest = seg->control[1] - seg->control[0];
+        float t = B.Length() / nearest.LengthXZYGrouped();
         unkc4 = (int)t;
-        unk134.x = t;
-        segmentPos = (t * len1 + len0) / total;
-        unk134.y = t * t;
-        unk134.z = t * t * t;
+        segmentPos = t * len1 + len0;
+        segmentPos /= total;
+        SetSpline(unk134, t);
         pathOffset = unk134.Spline(seg->a->offset, seg->offsetControl0, seg->offsetControl1, seg->b->offset);
         // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
         // f1e7bcc): `unk140.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk140.z =
@@ -490,19 +464,17 @@ float AIDriver::UpdatePathTarget()
         unk140.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
         unk140.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         float t2 = t + inv1;
-        if (t2 <= DAT_004e1348) {
+        if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(unk134, t2);
             unk14c.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
             unk14c.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         } else {
-            float t3 = t2 - DAT_004e1348;
-            t3 = t3 * len1;
-            t3 = t3 * inv2;
+            t2 = (t2 - 1.0f) * len1;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t3);
+            SetSpline(unk134, t2 * inv2);
             unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
             unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         }
@@ -515,31 +487,28 @@ float AIDriver::UpdatePathTarget()
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `C -= *(Vec3*)(&seg->control[1]);`.
         C -= seg->control[1];
-        C.y = DAT_004e134c;
-        SubV(&seg->b->position, (&seg->control[1]), &nearest);
-        t = C.Length() / NLEN(nearest);
+        C.y = 0.0f;
+        nearest = seg->b->position - seg->control[1];
+        float t = C.Length() / nearest.LengthXZYGrouped();
         unkc4 = (int)t;
-        unk134.x = t;
-        segmentPos = (t * len2 + len1 + len0) / total;
-        unk134.y = t * t;
-        unk134.z = t * t * t;
+        segmentPos = t * len2 + len1 + len0;
+        segmentPos /= total;
+        SetSpline(unk134, t);
         pathOffset = unk134.Spline(seg->offsetControl0, seg->offsetControl1, seg->b->offset, next->offsetControl0);
         unk140.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
         unk140.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         float t2 = t + inv2;
-        if (t2 <= DAT_004e1348) {
+        if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(unk134, t2);
             unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
             unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         } else {
-            float t3 = t2 - DAT_004e1348;
-            t3 = t3 * len2;
-            t3 = t3 * inv3;
+            t2 = (t2 - 1.0f) * len2;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t3);
+            SetSpline(unk134, t2 * inv3);
             unk14c.x = unk134.Spline(seg->control[1].x, seg->b->position.x, next->control[0].x, next->control[1].x);
             unk14c.z = unk134.Spline(seg->control[1].z, seg->b->position.z, next->control[0].z, next->control[1].z);
         }
@@ -553,43 +522,40 @@ float AIDriver::UpdatePathTarget()
     // separate `unk20 = w;` was an int copy through eax) and n declared before flat: n is the original's EH state 5 (its slot, esp+0x18,
     // is the one the edge offsets use), flat state 6. Previous lines (commit 6fad110): `float w = (DAT_004e1348 - segmentPos) *
     // seg->a->width + seg->b->width * segmentPos;`, `unk20 = w;`, `ScenePoint flat;`, `ScenePoint n;`.
-    float w = unk20 = (DAT_004e1348 - segmentPos) * seg->a->width + seg->b->width * segmentPos;
+    // 2026-12-23 (iteration 318): the width is read back from unk20 at every use (no local w): this gives the scale its own slot, as in the original. The
+    // fakematch: the parentheses around the two products only add the one entry the scheduling window was short of. Previous lines: commit 66df2da8.
+    unk20 = ((1.0f - segmentPos) * seg->a->width) + (seg->b->width * segmentPos);
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint n;` / `ScenePoint
     // flat;`.
-    Vec3 n;
+    AiVec3 n;
     Vec3 flat;
-    flat.x = POS->x; flat.y = 0; flat.z = POS->z;
+    flat = *POS;
+    flat.y = 0;
 
     // Distances from the car to the two edges of the track at the target point.
-    n.x = -unk54.z; n.y = 0; n.z = unk54.x;
-    double s1 = sqrt(n.z * n.z + n.x * n.x); float il1 = DAT_004e1348 / s1; // unrounded sqrt stays on the FPU stack
-    n.x *= il1;
-    n.y *= il1; // 0 * il1: scaled anyway, so VC6 no longer treats n.y as 0 and keeps n.y * w
-    n.z *= il1;
-    n.x *= w;
-    n.y = n.y * w; // original multiplies the stored 0
-    n.z *= w;
-    AddV(n, unk140);
+    n.x = -unk54.z;
+    n.y = 0;
+    n.z = unk54.x;
+    n *= 1.0f / n.Length();
+    n *= unk20;
+    n += unk140;
     // 2026-12-20 (iteration 283): the whole-vector subtract (flat.y is 0, so y - 0 folds; exact for every y). The original stores x,
     // keeps y + unk140.y on the x87 stack for the length and reloads x, as this gives; the two component lines kept x on the stack.
     // Previous lines (commit 6fad110), here and at d2: `n.x -= flat.x;`, `n.z -= flat.z;`.
     n -= flat;
-    float d1 = NLEN(n);
+    float d1 = n.LengthXZYGrouped();
     leftEdgeDist = d1;
-    n.x = unk54.z; n.y = 0; n.z = -unk54.x;
-    double s2 = sqrt(n.x * n.x + n.z * n.z); float il2 = DAT_004e1348 / s2; // unrounded sqrt stays on the FPU stack
-    n.x *= il2;
-    n.y *= il2;
-    n.z *= il2;
-    n.x *= w;
-    n.y = n.y * w; // original multiplies the stored 0
-    n.z *= w;
-    AddV(n, unk140);
+    n.x = unk54.z;
+    n.y = 0;
+    n.z = -unk54.x;
+    n *= 1.0f / n.Length();
+    n *= unk20;
+    n += unk140;
     // 2026-12-20 (iteration 283): as at d1 (previous lines `n.x -= flat.x;`, `n.z -= flat.z;`: commit 6fad110).
     n -= flat;
-    float d2 = NLEN(n);
+    float d2 = n.LengthXZYGrouped();
     rightEdgeDist = d2;
-    float w2 = w + w;
+    float w2 = unk20 + unk20;
     if (d2 > w2 || d1 > w2) {
         unk16c = 1;
     } else {
@@ -601,48 +567,42 @@ float AIDriver::UpdatePathTarget()
         rightEdgeDist = -d2;
     }
 
-    PV P;
     // Unit sideways vector; the result is the (negated) heading component along it.
     n.x = unk54.z;
     n.y = 0;
     n.z = -unk54.x;
     unk3c.y = 0;
-    double s3 = sqrt(n.x * n.x + n.z * n.z); float il3 = DAT_004e1348 / s3; // unrounded sqrt stays on the FPU stack
-    n.x *= il3;
-    n.y *= il3;
-    n.z *= il3;
+    n *= 1.0f / n.Length();
     // original keeps the n.y (= 0) term
-    float rs = n.z * forward.z; rs = n.y * forward.y + rs; rs = n.x * forward.x + rs;
-    float result = -rs;
+    float result = -(n.y * forward.y + n.z * forward.z + n.x * forward.x);
     unk78 = pathOffset;
     unk3c.x = n.x * unk78 + unk140.x;
     unk3c.z = n.z * unk78 + unk140.z;
 
-    SubV(&unk3c, POS, &P);
-    P.y = 0;
+    // 2026-12-23 (iteration 318): fakematch: n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
+    // a separate object would need a ninth state), as UpdatePredictedTarget does with its n. Previous lines: commit 66df2da8.
+    n = unk3c - *POS;
+    n.y = 0;
     // 2026-12-20 (iteration 283): Q is a copy of unk3c (the original's int copy from the &unk3c register), and its length below is
     // Q.Length(): VC6 re-associates Vec3::Length to (y*y + z*z) + x*x here and holds y, z on the x87 stack (`fld z; fld y; fld st(0)
     // ...; fstp st(2)`), the original's tree and code (the same idiom as FUN_0049d060's exact vel.Length()). Previous line (commit
     // 6fad110): `Vec3 Q(unk3c.x, unk3c.y, unk3c.z);`.
     // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `Vec3 Q = *(Vec3*)&unk3c;`.
     Vec3 Q = unk3c;
-    float lp = (float)sqrt(P.z * P.z + P.x * P.x);
+    
     // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `if (lp != DAT_004e134c && ((Vec3*)&unk3c)->Length() !=
     // DAT_004e134c) {`.
-    if (lp != DAT_004e134c && unk3c.Length() != DAT_004e134c) {
-        float ip = DAT_004e1348 / lp;
-        P.x *= ip;
-        P.y *= ip; // 2026-12-20 (iteration 282): 0 * ip, as n.y *= il1 above: the original stores the folded 0 here and keeps P.y * Q.y in us
-        P.z *= ip;
+    if (n.Length() != 0.0f && unk3c.Length() != 0.0f) {
+        n *= 1.0f / n.Length();
         // original recomputes |Q| here as (y*y + z*z) + x*x
         // 2026-12-20 (iteration 283): Q.Length() (see Q above). Previous lines (commit 6fad110): `float qs = Q.y * Q.y + Q.z * Q.z;`,
         // `qs = qs + Q.x * Q.x;`, `float iq = DAT_004e1348 / (float)sqrt(qs);`.
-        float iq = DAT_004e1348 / Q.Length();
-        Q.x *= iq;
-        Q.y *= iq;
-        Q.z *= iq;
-        float us = Q.z * P.z; us = Q.y * P.y + us; us = Q.x * P.x + us;
-        unk30 = -us;
+        // 2026-12-23 (iteration 318): the scale in the spelling of the exact Car::PhysicsStep 0x45bc20 and UpdatePredictedTarget (iq held for x).
+        float iq;
+        Q[0] *= (iq = 1.0f / Q.Length());
+        Q[1] *= iq;
+        Q[2] *= iq;
+        unk30 = -(Q.y * n.y + Q.z * n.z + Q.x * n.x);
     } else {
         unk30 = 0;
     }
@@ -656,11 +616,13 @@ float AIDriver::UpdatePathTarget()
         // result is built in diff itself as before). Previous line (commit f1e7bcc): `PV diff = (const PV&)unk3c - (const PV&)*POS;`.
         Vec3 diff = unk3c - *POS;
         diff.y = 0;
+        // 2026-12-23 (iteration 318): unk88 stored in both arms: three paths then end in `return result`, which gives result the reference count its slot needs.
         float v = (rand() % 3000) * 0.00033333333f + 2.0f;
         if (leftEdgeDist < rightEdgeDist) {
-            v = -v;
+            unk88 = -v;
+        } else {
+            unk88 = v;
         }
-        unk88 = v;
     }
     return result;
 }
@@ -705,7 +667,7 @@ static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 void AIDriver::FUN_0049d060()
 {
     AiPath* path = player->GetAiPath();
-    int idx = player->segmentIndex;
+    int idx = SegmentIndex(player);
     AiSegment* seg = path->At(idx);
     Car* car = player->car;
     Vec3 vel;
@@ -848,7 +810,7 @@ void AIDriver::FindNearestSegment(int full)
     Vec3 pos = car->body->position;
     if (!full) {
         for (int i = 0; i < 5; i++) {
-            unsigned index = player->segmentIndex + i;
+            unsigned index = SegmentIndex(player) + i;
             if (index >= path->m_segments.size()) {
                 index -= path->m_segments.size();
             }
@@ -858,7 +820,7 @@ void AIDriver::FindNearestSegment(int full)
                 bestIndex = index;
             }
         }
-        int previous = player->segmentIndex - 1;
+        int previous = SegmentIndex(player) - 1;
         if (previous < 0) {
             previous += path->m_segments.size();
         }
@@ -937,113 +899,26 @@ extern float DAT_004e1348, DAT_004e27c0;
 // from the member and holds &car->body->position (`add eax,0x14`), as these do.
 // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `static inline float LenZXY(const
 // ScenePoint& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }`.
+// 2026-12-22 (iteration 304): the horizontal length, for the two vectors whose y is 0 (lateral, sideways). Previous lines: commit f290d75b
+static inline float LenXZ(const Vec3& v) { return (float)sqrt(v.z * v.z + v.x * v.x); }
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
 // 2026-12-21 (iteration 284): lateral / sideways and unk48 are Vec3, so the Vec3Slot overloads of LenZXY / CopyXZ are the Vec3 ones above.
 // Previous line (commit f1e7bcc): `static inline float LenZXY(const Vec3Slot& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y);
 // }` / `__forceinline static void CopyXZ(Vec3Slot& d, const Vec3Slot& s) { d.x = s.x; d.z = s.z; }` / `__forceinline static void
 // SubXZ(Vec3Slot& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }`.
 __forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
-// NONMATCHING: RALLYTROPHY 0x49d970
-// Now 2612 vs 2631 bytes (2026-12-09 iteration 119 line below). Older note:
-// 2560 vs 2631 bytes; logic complete (racing-line target: spline point, look-ahead point, lateral target, steer
-// inputs unk34/unkc8/unkd4). Differences: stack layout of the Vec3 locals (vel/fwd/vel2 at +0xb0/+0xa4/+0x88 in the
-// original), the original copies only x and z into dir2 and keeps dir.y/dir2.y in the length sums (the build folds the
-// zero stores away), and keeps the look-ahead sums in memory instead of the FPU stack.
-// Tried 2026-10-30 night: ~50 variants; CopyXZ for dir2 (tail-merges the three operator- calls like the original), volatile k (separate k1) gave 372->319; original keeps phase/k1/acc/dir2 spill slots above pts and car above fwd (frame 0xe8 vs 0xf0) and no declaration order/volatile combination reproduced that layout.
-// Tried 2026-11-01 re-pass: 13 variants making dir.y/dir2.y zero stores and the segLen/len2 y terms volatile (keeps the 3-term sums, builds 2520 vs 2631 bytes) all scored 383-415 insns differ vs 319 for the base because the shifted spill layout misaligns the rest; float sum orders (look, segLen z+x+y, len2, dots) match the original.
-// 2026-11-16 r29: Sub/Eval call sites already match structurally (only the callee symbol differs); SubV/PV for dir/dir2/unk60/unkc8/unkd4 (all combos), t/len2 reorders, unk48 temps all 145-490 insns vs 144; kept sideways.z negated after the subtract (144 -> 140 insns).
-// 2026-12-06 rung 10 (Sonnet, ~55 compiles): 2600 -> 2608 bytes (orig 2631), differing bytes 2113 -> 1631: the blend `m` is now computed in the if arm with the x store in each arm and the z store shared (`m = unk80` in the else), the original's tail-merged shape (the 31-byte shortfall was mostly this); `sideways.x/z = unk48.x/z` copies then `-=` pos (aligns the frame slots with the original: car/pts/vel2 offsets now agree). Not fixed: original keeps sl on the FPU with two dead `fld st(0)` copies and stores t then reloads (all-float/double split/order variants tried, 8 forms), stores f1 after the Eval arg pushes, loads unk80 before lateral.x in the else arm (operand order is canonicalised), copies only unk48.z into sideways (a `float sx` local for the x difference breaks the frame alignment; reusing inv/len1/t/u too), k1 in ecx not ebx (non-volatile/index+1/k+1 forms are far worse), statement order of f1/len2/spline stores (6 permutations, current best).
-// 2026-12-08 steering cleanup: removed `int* pk = &k` + volatile k1 read (k1 gone, next = At(k + 1)), the volatile .y reads in the dir/dir2 squared lengths and the u34 dot; plain code 2608 -> 2572 bytes, 1631 -> 1777 differing bytes (the steering bought ~146 bytes and 36 of size). Tried: single-expression sums, x,z,y order, k1 = index + 1 / declared earlier, AiLenSq/AiDot helpers (1781): no change. Follow-up (~25 compiles): the volatile .y reads only mattered because VC6 folds y*y once it has seen dir.y = 0 (the original keeps all three products); AiVec3 with converting ctor/operator= and a LenSq() member (1780), dir.y/dir2.y zeros read from DAT_004e134c (1825-1856, worse), k1 declared after acc (1779) all fail to defeat the fold; dropping the dir.y = 0 stores gives 1742 but changes behaviour, so not kept.
-// 2026-12-08 (ScenePoint lever, Sonnet, ~55 compiles): dir/dir2/vel/fwd/vel2/sideways and the unk60/unkc8/unkd4 differences now go through ScenePoint::operator- (0x414330): call targets match the original except one extra call in the loop switch (the original tail-merges all three dir2 calls, ours merges two) and SplineCoefficients::Eval vs PathSpline::Eval (symbol only); `index` is advanced in the loop instead of a copy `k` (insdiff --norm 553 -> 340 lines, 2572 -> 2580 bytes, differing bytes 1777 -> 1847); unkc8 reads player->car->body like unkd4. Tried without gain: Step/StepXZ forceinline helpers (13 calls, +40..70 bytes), u0/u1 pointer locals for the shared lea (no CSE into ebx), switch case orders/default/y zeros inside cases, k1 variable forms (k1 = k+1, k1++, early/late; 800+ lines or no change), DAT_004e134c for sideways.y/unk48.y/unkc8.y/unkd4.y (+16..32 bytes, same lines), ScenePoint for lateral/sideways/vel/fwd/vel2 (identical output). Left: loop dir2 tail merge, shared `lea ebx` CSE of the seg pointer, the 3-term y sums for segLen/len2/u34 (VC6 folds y*y), original keeps k1 in memory.
-// 2026-12-09 (Opus, from 0x49e3d0): `sideways.y = inv2 * sideways.y` keeps the sideways.y*forward.y term (a component scaled after its zero store is folded only after constant propagation, so it is stored as 0 but not known as 0): 2580 -> 2596 bytes, 1855 -> 1847 differing, insdiff 247 -> 245. The dir/dir2 y*y terms after the loop are a different case (no scale between the zero and the use; not solved).
-// 2026-12-09 (iteration 119, rung 3b, Sonnet, ~68 compiles): 2596 -> 2612 bytes (orig 2631), differing 1847 -> 1309, insdiff --norm 245 -> 100 lines. Register-candidate lever: the original keeps `index` (and path, phase, k1, acc) in memory with ebx free, so the `&seg->unk28[n]` lea is CSE'd into ebx in both dir/dir2 switches and the loop (the single dir2 tail merge and 19+ bytes of size gap); ours gave ebx to `index`. At(owner->unk1a7c) / At(owner->unk1a7c + 1) read the member instead of a local (as 0x49e3d0 does) and `int index = owner->unk1a7c` is a second read right before `phase` (the original stores index there, after the car loads): index is no longer a register candidate. `int k1 = index + 1` after the dir.y/dir2.y zero stores (the original stores k1 after them). Tried without gain: seg2 = At(k1 + 1) (path takes ebx, 2616/554), dir2 declared before pts/at the top (slot layout does not follow declaration order; frame 0xe0 vs 0xe8, dir2 after acc instead of before pts), chained dir2.y = dir.y = 0, AiVec3 dir/dir2 with LengthXZY(), pointer/reference reads of dir for the sums, vel2 assignment permutations (5), look declared before vel/vel2/body, lateral/sideways double temps (lx/lz/sz, 6 forms), unk80/unk11c operand swaps (canonicalised), the unk48->sideways copy forms (z int copy, x = unk48.x - pos.x: 2596/113), t as `double over`/two-step (b: 1284 bytes, 2620, one dead copy instead of the original's two). Leads: (1) the y*y terms of sl and len2 (original keeps all three products; ours folds them once dir.y = 0 is stored): `*(int*)&dir.y = 0` keeps them (2608 bytes) but VC6 then shares one `xor ecx,ecx` for the int zeros (original: separate immediates) and the frame/order gets worse (1668 bytes, 462 lines), so it is not kept; (2) the else arm of u: `double segLenD = segLen; u2 = (u - 1.0f) * segLenD` reproduces the original's `fld segLen; fxch; fsub 1.0; fmul st,st(1); fxch; fstp st(0)` (insdiff 100 -> 86, 2620 bytes, 1323) but is a steering duplicate, so not kept; (3) frame: original dir2 sits right after index (before pts) and the frame is 8 bytes larger.
-// 2026-12-13 (iteration 137, rung 3b, ~8 compiles): unchanged 2612 / 1309 / insdiff --norm 100. Tried without gain: dir/dir2 declaration order, index/phase order, spare 8-byte locals before pts or after w (dropped as unused, no frame change), sl as one expression x,z,y (179 insns raw, same bytes), seg2 = At(index + 2) moved after segLen (2620 bytes, worse). Left: unchanged leads (y*y terms of sl/len2 folded, frame 8 bytes, k1 in memory).
-// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)&body->vel`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
-// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)&body->vel;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
-// 2026-12-14 (iteration 146, rung 3b, ~35 compiles): vel2 = struct copy of body->velocity (`*(Vec3*)body->velocity`, int moves like the original), fwd kept as x,z,y member stores (a struct copy of fwd is worse: x,y,z order): insdiff --norm 100 -> 94, differing 1309 -> 1287, size 2612 unchanged; everything before the sl sum now matches. Tried without gain: vel2/fwd/vel ctor forms (2576-2604 bytes, 227+ lines), do-while loop shape (identical), unkd4 = AsSlot(operator- result) Vec3Slot struct assign (89 lines but 2608 bytes, 1289 differing, extra lea base for the stores; unkc8/unk60 the same way worse), sl as float segLen only (101), sideways = unk48 struct copies (102-108), lateral store order, unk48.y late, unk28/seg2/k1 placement, spline t store order (no change). Left: y*y terms of sl/len2 (the same fold also keeps dir2 below pts/w in the frame), sl dups before t.
-// Merge review 2026-12-14 (iteration 146): `Vec3 vel2 = *(Vec3*)body->velocity;` kept as the file's existing float[3]-as-Vec3 view idiom (26 such casts here); the clean fix is typing CarBody::velocity as a 3-float struct in the shared headers (about 30 uses, not done).
-// 2026-12-14 (iteration 179): the two lines above refer to the CarBody `velocity` float[3] used through casts; since the single CarBody definition (include/unk_41b9e0.h) the member is typed (`vel`), the code was edited accordingly.
-// 2026-12-14 (iteration 155, rung 3b, ~34 compiles): u2 as one expression `(u - 1.0f) * segLen * f2` (same association): 2612 -> 2616 bytes (orig 2631), insdiff --norm 94 -> 92, differing 1287 -> 1319 (the 4-byte shift moves later code; the else arm now only differs in scheduling). Tried without gain: the join fold of the y*y terms is the whole size gap (-10 bytes each in sl and len2): it only breaks when ONE path stores y as an int (`*(int*)&dir.y = 0` in the loop alone keeps both sums, insdiff 99, but VC6 shares one `xor ecx,ecx` for the two int zeros where the original has immediates; volatile float, float*, forceinline ZeroY, zeros placed after acc/ls0, no zero on either path: all fold or worse); CopyXZ for the pre-loop dir2 (identical), lateral.z via double (identical), else-arm unk48.x operand orders/`m = unk80` first/pointer read (canonicalised or 123 lines), SetV in x,z,y order for unkc8 (identical), sideways.x = unk48.x - pos.x with z copied (2604/104: z stays on the FPU via fst, original int-copies it), `double segLen` (QWORD spill, 1881), (u-1)*(segLen*f2) (2620/1292/92, re-association), 1-3 initialised unused locals (lever s: no effect). Left: y*y terms, t dups (`fld st(0); fld st(1)`, fstp+fld before the compare), lateral.z fst vs fstp+fld, sideways z int copy, unkc8 store order x,z,y.
-// 2026-12-14 merge review: kept the one-expression u2 (same association as the two statements): size 2612 -> 2616 toward 2631, insdiff 94 -> 92; differing bytes 1287 -> 1319 only from the 4-byte shift. The loop-only int pun on dir.y/dir2.y (y*y terms back) is steering and was not kept.
-// 2026-12-17 (iteration 256, math-level sweep): sqrtf at the lateral/sideways lengths (963, 982) kept (1319 -> 1318); at 880/931 neutral; in the shared AiVec3 helpers 49e3d0 gets worse (1526 -> 2332).
-// 2026-12-18 (iteration 271): named UpdateLookAheadTarget (previous line `float AIDriver::FUN_0049d970()`: commit da8e196). Evidence: ComputeSteer
-// 0x49c100 calls it between UpdatePathTarget and ProportionalSteer (0x49d950), which steers by (unk110 - steerOffset); it walks the
-// path pieces from the current one (phase unkc0) until their summed length reaches look = forward speed * 1.43 + 1 (at least 5, at
-// most 36 while unk170), stores that segment (unk17c: FUN_0049d060 brakes when its curve value unk14 exceeds 70), evaluates the
-// racing line there (unk140) and 1.25 further (unk14c), offsets the target sideways by the path width (unk48) and sets steerOffset
-// to the heading's component along the unit perpendicular of (target - car). Its float result (0) is discarded.
-// 2026-12-18 (iteration 271, ~35 compiles): 2616 bytes, 1318 -> 1312 differing, raw insdiff 348 -> 340 -/+ lines. Kept: the PathSpline view
-// of unk134 retired (a typed `Vec3Slot* spline = &unk134` with Vec3Slot::Spline: identical bytes; through the member directly 2632 B / 1321, the
-// original keeps &unk134 in ebp for the stores and the calls); no-op casts dropped (`*(float*)&seg->a->offset` etc. on float members, 8 lines;
-// previous text: commit da8e196); vel2's length written out (`sqrt(x*x + y*y + z*z)` gives the original's z, y, x loads, the inline
-// Vec3::Length x, z, y; 1318 -> 1312; the other five term orders 1316-1318, SquaredLength 1318). Probe: 1-7 and 9 typedefs before the function
-// (symbol count): no change at all, so the remaining hunks are not a symbol-count tie. Finding: the frame differs only by dir2's place (the
-// original puts its 12 bytes before pts, ours after acc: pts / w / acc 12 bytes lower); dir2 (and dir) gain weight in the original from the
-// unfolded y*y reads of sl / len2, so the y*y fold is the one cause of both the size gap and the frame shift. Note: the original's last dir.y
-// zero store and the sl read are separated by the At(index + 2) call; an address-taken dir would be reloaded there (not found in source).
-// 2026-12-19 (iteration 276, ~25 compiles): no kept change (2616 B, 1312 differing). Finding: the original's loop is not the inverted
-// while VC6 makes of ours: its bottom test `jne 0x49dc54` jumps back to the header test (fld acc; fcomp look; je exit), which the pre-loop
-// path also falls into; ours jumps past it to the body (0x49dc67). So in the original the header test is a real loop header joined by
-// the back edge, and the post-loop block is reached from it: with constant propagation that does not iterate over the back edge, dir.y /
-// dir2.y are unknown there, which would keep the y*y terms of sl / len2 (ours: exits only from the pre-loop test and the bottom, both
-// after a zero store). Every loop spelling tried is threaded to the body the same way (identical bytes): `for (;;) { if (!(acc < look))
-// break; ...}`, an extra `if (acc >= look) break;` at the bottom, `if (acc < look) continue; break;`, a label + `if (acc < look) goto`.
-// Also identical (y*y still folded): `dir[1]` (Vec3::operator[]) for the zero stores and the sl / len2 reads, `dir2.y = dir.y` in the
-// loop, a Vec3Slot view of dir for the sl read, dir / dir2 as Vec3Slot with whole-struct copies (probe; the y terms stay folded, only the
-// frame moves), 40 / 200 extra float locals before dir (probe: not a candidate-count limit). `#pragma optimize("g", off)`: 4626 B (no).
-// `(segLen - (acc - look)) / sl` (1283 / 342) reads the rounded segLen back from memory: a different computation, not kept. The int pun
-// on dir.y in the loop alone keeps both sums but shares an `xor ecx,ecx` with dir2.y's zero (original: immediates).
-// Also tried: the bottom test on the value of the assignment, `if ((acc += len) >= look) break;` (in the while and in `for (;;)`
-// with a header `if (acc >= look) break;`): VC6 keeps that test AND adds its own copy of the header test jumping to the body (2628 B,
-// 1543 / 654), y*y still folded; a volatile read of acc in the while condition: identical (the copy at the bottom compares the x87 value).
-// 2026-12-20 (iteration 281, ~45 compiles): 1312 -> 406 differing, raw insdiff -/+ lines 340 -> 64; match.py's built size 2616 ->
-// 2656 counts the switch table: the code up to `ret` is 2597 -> 2638 B (original 2631). The first 560 instructions are now the
-// original's; EH: states 3 / 8 at the original's frame offsets (left: a hint on the never-referenced `unused` Vec3Slot, no bytes).
-// (1) Loop: a bool-valued header (`while ((bool)(acc < look))`) is not rotated by VC6 (a plain relational header is copied to the
-// bottom and the back edge threaded into the body, as every spelling of iteration 276 was), and the bottom's own `if (acc >= look)
-// break;` becomes the original's `fst acc; fcomp look; jne header` (1312 -> 1251, raw 340 -> 114). Without the bottom break the bool
-// header gives `fstp acc; jmp header` (1647); the bottom break with a plain header gives three tests (iteration 276). With the post-loop
-// block reached from the real header, the y*y terms of the length sums are kept and dir2 takes the original's slot (0x2c): the
-// iteration 271 / 276 diagnosis confirmed. Identical bytes: `(acc < look) != 0`, `acc < look ? true : false`, an inline `bool
-// Short(float, float)`; not it: `while (look > acc)` (rotated, 1331), `while (!(acc >= look))` + bottom break (rotated, 1312), a `bool
-// more` flag (1285 / 345), `for (; acc < look; acc += ..)` (rotated), `do { if (!(acc < look)) break; ... } while (acc < look)`
-// (rotated), the same do-while with the bottom test on `(acc += ..) < look` (1543: VC6 adds its own header copy). The `(bool)` is a
-// stand-in: the original's header was some non-plain condition (its spelling is unknown); flagged for review. (2) Behaviour fix: u2's
-// product parenthesised (VC6 had re-associated it). (3) The piece length as LenZXY(dir) at each use (t, f1, u2: one CSE, the original's
-// x87 copies and segLen slot; 1250 -> 422, raw 115 -> 78), LenZXY for dir2 / lateral / sideways too (the original's z, x, y order at
-// all four; it also restores m's operand order). (4) sideways through CopyXZ / SubXZ (Vec3Slot forms): the original's z int copy,
-// x from the member and the &position pointer (422 -> 406, raw 78 -> 64; CopyXZ alone 65). Tried, no gain: `(segLen * (u - 1.0f)) *
-// f2` / `f2 * ((u - 1.0f) * segLen)` (1250), unparenthesised `segLen * (u - 1.0f) * f2` (re-associated, 1251); `unk11c * pathWidth`
-// (canonicalised); sl as float (1288; float sl + segLen = sl: 1287), `float segLen = sqrt; double sl = segLen` (identical), `double
-// over = acc - look` (1259: one copy, the original has two), an inline Fraction(double, double) for t (identical: parameters are
-// propagated), a double-returning LenZXY with segLen kept (556 / 100: the copies right, not the u2 arm), the double LenZXY with no
-// segLen (1876: the CSE spills as a QWORD, frame shifts); sideways = unk48 struct copy (958 / 155 lines), sideways.x = unk48.x - pos.x
-// with z copied first (134 lines), `const Vec3& pos` for the subtracts (369 / 82 lines), SubXZ alone (82 lines); lateral through a
-// PerpXZ(d, s) helper (444 / 78), `lateral.y = 0` first (identical), z before x (448 / 102). Left: lateral.z kept by `fst` and squared
-// against its memory copy in the original (ours fstp + fld: the +7 bytes), the u2 arm's fxch / fstp st(0) after the f2 multiply,
-// pathWidth * lateral.x load order in the else arm, unkc8 / unkd4 copy registers, the epilogue's `pop edi` placement.
-// 2026-12-20 (iteration 283, ~20 compiles): 2656 / 406 -> 2648 / 84 differing (match.py size now the original's; code to `ret` 2631 B),
-// raw insdiff -/+ lines 64 -> 52; x87check 0 differing events. Kept: `lateral.y = 0; unk48.y = 0;` before lateral.x / z: the lateral.z
-// store then directly precedes its read in LenZXY and VC6 keeps it (`fst; fmul [z]`, the original's; the +7 bytes and the u2-arm shift).
-// unk48.y moved alone (before lateral.x) is not it (450). Tried, no gain: `lateral.x * pathWidth` / `m = pathWidth` first in the else arm
-// (canonicalised / 313), u2 as two statements `u2 = (u - 1) * len; u2 *= f2` and `f2 * (...)` (identical), a SetPowers(spline, t) helper
-// for the arms (535), SetXZY / a temp Vec3 / SubV for unkc8 (84 / 314 / 128), `unkd4 = ...` through Vec3::operator= (identical),
-// `return DAT_004e134c` (2197: the global is CSE'd from the t test), 1-8 typedefs before the function (identical: no symbol-count tie).
-// Left: the u2 arm pops the length copy after the f2 multiply (original before it), `pathWidth * lateral.x` loads lateral.x first
-// (the original pathWidth; UpdatePredictedTarget has the same else-arm hunk), the unkc8 / unkd4 address chain is a register rotation
-// (car eax -> ecx, body ecx -> edx, temp edx -> eax; UpdatePredictedTarget's identical SetV lines match), the epilogue fld placement.
-// 2026-12-21 (iteration 284, AI vector types): 2648 / 84 unchanged (bytes and relocation targets identical) with sideways / lateral /
-// unused as Vec3 (were Vec3Slot), the members' casts retired, dir / dir2 spelled Vec3 and the Vec3Slot overloads of LenZXY / CopyXZ gone.
-// 2026-12-21 (iteration 285, ~25 compiles): 2648 / 84 unchanged (raw insdiff 52), nothing kept. u2 arm (pop of the length copy after
-// the f2 multiply): `(LenZXY(dir) * (u - 1.0f)) * f2`, `f2 * (...)`, `(float)((u - 1.0f) * LenZXY(dir)) * f2`, a float or double `len`
-// local in the arm: identical (double len 88); `(double)LenZXY(dir)` in the product 2640 B / 554, cast back to float 2652 / 553 (the
-// arm's pop moves to the original's place but adds `fld st(1); fmulp` and flips the if arm's pathWidth * unk11c order: the operand
-// tie-break is count-sensitive here); the f2 quotient inline (a different association, 265). Else arm (`pathWidth * lateral.x` loads
-// lateral.x): `unk140.x + pathWidth * lateral.x`, `lateral.x *= inv` normalise: identical; `m = pathWidth` first 2644 / 327; 1 unused
-// initialised int (probe, lever s): identical, 2-3: 2656 / 407; `(&pathOffset)[1]` probe: identical (folded to the same tree). unkc8 /
-// unkd4 (the original stores the first copy x, z, y and rotates eax / ecx / edx the other way): `unkc8 = ...` and both through Vec3's
-// operator=: identical (not kept: operator= is a header lead to retire). Epilogue fld: pts / w and the body in an inner block ending
-// before `return 0.0f` (probe): identical. Left as before: the four hunks.
+// 2026-12-22 (iteration 303): the racer's car through an accessor (as PlayerCar in unk_403c90.cpp), at the two tail reads of
+// UpdateLookAheadTarget: 84 -> 27 differing bytes (the unkc8 / unkd4 register chain now equals the original; the direct
+// `player->car->body` gives a rotated eax / ecx / edx chain). Previous lines: commit 416f2662.
+static inline Car* PlayerCar(const Player* p) { return p->car; }
+// 2026-12-22 (iteration 305): the interpolated path width through an accessor, at the two reads of UpdateLookAheadTarget's else arm (tag there).
+static inline float PathWidth(const AIDriver* d) { return d->pathWidth; }
+
+// FUNCTION: RALLYTROPHY 0x49d970
+// 2026-12-22 (iteration 305): 18 -> 0, exact: a double length in the u2 arm and an accessor in the else arm (notes at the lines).
+// ehcheck, open: the state 2 funclet destroys the never referenced `unused` at ebp-0x80, ours at ebp-0x68 (empty destructor, no effect).
+// Previous lines: commit 43e1adac.
+// History: analysis/history/unk_49b8e0.md
 float AIDriver::UpdateLookAheadTarget()
 {
     // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):
@@ -1059,8 +934,8 @@ float AIDriver::UpdateLookAheadTarget()
     Player* owner = player;
     Car* car = owner->car;
     AiPath* path = owner->GetAiPath();
-    AiSegment* seg = path->At(owner->segmentIndex);
-    AiSegment* next = path->At(owner->segmentIndex + 1);
+    AiSegment* seg = path->At(SegmentIndex(owner));
+    AiSegment* next = path->At(SegmentIndex(owner) + 1);
     CarBody* body = car->body;
     Vec3 vel;
     vel.x = body->vel.x;
@@ -1085,7 +960,7 @@ float AIDriver::UpdateLookAheadTarget()
             look = 36.0f;
         }
     }
-    int index = owner->segmentIndex;
+    int index = SegmentIndex(owner);
     int phase = unkc0;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
     // dir2;`.
@@ -1255,7 +1130,13 @@ float AIDriver::UpdateLookAheadTarget()
         // by the masked tools: the slots of segLen / f2 swap with it); the original multiplies ((u - 1) * length) * f2 (x87check
         // --sym --resolve --locals: 0 differing events); the length is LenZXY(dir) (the helper's note). Previous line
         // `float u2 = (u - 1.0f) * segLen * f2;`: commit 6c4453f.
-        float u2 = ((u - 1.0f) * LenZXY(dir)) * f2;
+        // 2026-12-22 (iteration 305): the length as a double, the scale by f2 in its own statement. VC6 pops a dead x87 variable at the first
+        // instruction that leaves no expression value on the stack: the product then ends in a variable, so the length is popped before
+        // the f2 multiply (the original's). A float len is copied into the expression and popped after it.
+        // Previous lines: commit 43e1adac.
+        double len = LenZXY(dir);
+        float u2 = (u - 1.0f) * len;
+        u2 *= f2;
         spline->x = u2;
         spline->y = u2 * u2;
         spline->z = u2 * u2 * u2;
@@ -1280,7 +1161,7 @@ float AIDriver::UpdateLookAheadTarget()
 #endif
     // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
     // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
-    float len1 = LenZXY(lateral);
+    float len1 = LenXZ(lateral);
     float inv = 1.0f / len1;
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -1289,33 +1170,36 @@ float AIDriver::UpdateLookAheadTarget()
         m = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
         unk48.x = m * lateral.x + unk140.x;
     } else {
-        unk48.x = pathWidth * lateral.x + unk140.x;
-        m = pathWidth;
+        // fakematch: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
+        // VC6 puts a named local before a memory operand whatever the sort key says and would load lateral.x first; an inline function's result is
+        // a value, so pathWidth stays first, as in the original. Previous lines: commit 43e1adac.
+        unk48.x = PathWidth(this) * lateral.x + unk140.x;
+        m = PathWidth(this);
     }
     unk48.z = m * lateral.z + unk140.z;
-    sideways.y = 0;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
     // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
     CopyXZ(sideways, unk48);
     SubXZ(sideways, car->body->position);
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
+    sideways.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
 #endif
     // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
     // (commit 6c4453f).
-    float inv2 = 1.0f / LenZXY(sideways);
+    float inv2 = 1.0f / LenXZ(sideways);
     sideways.x = inv2 * sideways.x;
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;
-    float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
-    steerOffset = u34;
+    // 2026-12-22 (iteration 304): one expression. Previous lines: commit f290d75b
+    steerOffset = sideways.y * forward.y + sideways.z * forward.z + sideways.x * forward.x;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.
-    SetV(unkc8, unk3c - player->car->body->position);
+    SetV(unkc8, unk3c - PlayerCar(player)->body->position);
     unkc8.y = 0;
-    SetV(unkd4, unk140 - player->car->body->position);
+    SetV(unkd4, unk140 - PlayerCar(player)->body->position);
     unkd4.y = 0;
     return 0.0f;
 }
@@ -1325,100 +1209,76 @@ extern float DAT_00500d08;
 
 __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
-// ScenePoint (the original's vector class) with the AI code's own length helpers. As members (through `this`) they
-// let VC6 keep y/z on the x87 stack when a call is CSE'd, as the original does; free helpers do not. The assignment
-// from ScenePoint lets operator- results and members be assigned (the derived class hides the base operator=).
-// 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `struct AiVec3 : ScenePoint {` /
-// `AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }`.
-struct AiVec3 : Vec3 {
-    AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
-    float LengthXZY() const { return (float)sqrt(x * x + z * z + y * y); } // Length() in this code's term order
-    // 2026-12-20 (iteration 279): n's length (the t /= n... divisors of UpdatePredictedTarget) is (x + z) + y in the original, but
-    // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
-    // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
-    float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
-    float LengthXZ() const { return (float)sqrt(x * x + z * z); }        // horizontal length
-};
 
-// NONMATCHING: RALLYTROPHY 0x49e3d0
-// 3680 vs 3592 bytes; logic complete (control flow, calls and constants checked against the disassembly; not tuned). Finds the AiSegment the car is on from the p 1.43 s
-// ahead of it, evaluates the racing line (Catmull-Rom through the segment's nodes/corner points) at the car and 1.25
-// units ahead, offsets the p sideways by the road width and derives the steering offset (unk34).
-// Tried 2026-11-01 re-pass: lazy dist2 sqrt inside the && compares and 0.0f read as DAT_004e134c for v0/v1/v2/gap/unk14c .y (787->698 insns, 3502->3543 bytes vs 3592); ~30 variants (other .y sites, p.y, unk28, dist order, local pointer/declaration order) no better; still differs: original keeps player in edi/path in ebp (ours ebp/ebx) so the whole register allocation and several fst/fstp reloads of the n/v components differ.
-// Pass 2026-11-13: 720 -> 594 insns differ (3545 -> 3532 bytes vs 3592): u0/u1 as #define expressions not locals (-55), body cached via CarBody* + int-copied velocity, p.y=0 in the cap branch, v0.y/v1.y literal 0.0f at two sites, t2<=1 branch order in cases 1-2. Not fixed: player/index register split (index reloaded from player->unk1a7c; orig keeps it in ebx), x87 preloads in dist0/dist1 Length.
-// Pass 2026-11-16 (L1): 594 -> 564 insns differ (3532 -> 3537 bytes vs 3592): case-3 t2<=1 as the if arm with unk14c.y=0 only in the t2>1 arm (orig jumps over the store), .y zeros as immediates at v1 init/gap/unk14c, v1 init y via DAT, separate lenN/kN for the final normalisation. Ctor forms of v0/v1/v2/gap, pair flips of the other .y sites: worse.
-// 2026-12-05 (math.h f-wrapper sweep): 2797 -> 2789 bytes (3537 vs 3592), 839 -> 837 insdiff lines: `sqrtf` at two of twelve sites (the 1074/1110 lengths); the other ten singles were neutral or worse.
-// 2026-12-06 (rung 10, Sonnet, ~80 compiles): 3537 -> 3601 bytes (orig 3592), differing bytes 2789 -> 2307, register-normalised diff lines 1081 -> 457. Levers that worked: `v.y = 0.0f` stored AFTER v.z (the scheduler hoists the immediate; it also kills the fst CSE of z, so the original's fstp z / fld z reload appears: v0/v1/v2 init, gap), v0/v1 post-SubV y as literal 0.0f; dist0/dist1 as `double y,z` locals with `sqrt((z*z + y*y) + x*x)` (the original's fld y; fld z; fld st(0)... preloads, fstp st(2) leaving the result on the FPU); Len2D(x, double z) for the lazy dist2 compares (fld z; fld x; fmul x; fld st(1)); `double zero = DAT_004e134c` shared by v2.y and gap.y (zero kept in st(0) like the original's fld/fst); `float xx = p.x*p.x` before p.y/p.z are read (fld x scheduled before the int copies); `Car* car` after `unk28 = 0`; side: `float sx` + `double sz = -unk60.x` (squares from the FPU copies, side.z fst); `double width` (the original keeps width in st(0) for both arm stores, pop at arm end); n: `float px = n.x; n.x = n.z; double nz = -px` same shape; unk60/unkc8/unkd4 via SetV(Vec3-minus) with player->car->body re-read for each. Not fixed: the speed-cap arm (original keeps k in st(0) and pops at the merge: float/double k, local outside the if, `speed = cap/speed` all give fmul-consuming + jmp; double speed breaks the fcom), case-body nl/n copies (original copies n y/z twice, by-value PV sum 3635 bytes), v0.x/z + p operand order (compiler canonicalises), zero reused for later .y stores (3573-3593 bytes, worse).
-// 2026-12-06 (merge review): the double field reads (dist0/dist1), `double zero` holder, Len2D double parameter and double sz/nz/width temps were dropped as steering for a partial gain; merged without them: 3568 bytes (orig 3592), 2789 -> 2525 differing, insdiff --norm 839 -> 781 changed lines. The agent's full version (2307 bytes, 3601) used them.
-// 2026-12-08 (rung 10, Opus, ~105 compiles): 2525 -> 2258 differing (3568 -> 3537 bytes vs 3592), insdiff --norm 779 -> 733 lines, raw diff 967 -> 733; typed only. Worked: the later .y zeros read DAT_004e134c (the .rdata 0.0f; VC6 CSEs the global load and holds it in st(0) from v2.y through every case like the original's fld/fst, no holder variable needed); dist0/dist1 as repeated member calls in the conditions (`v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < ...`: a CSE'd inline member keeps y/z on the x87 stack, `fld y; fld z; fld st(0)...`, a named dist local or a free/static helper does not) with the original's x,z,y term order, which matches dist0 and dist1 exactly; a file-local `AiVec3 : Vec3` with LengthXZY()/LengthXZ() members for the vectors (same members added to Vec3 in unk_481390.h changed SaveGame::LoadSlot and SnowFall::SnowFall elsewhere, so they stay local); LengthXZ() for every 2D length (side and n normalise now exact: `fst side.z; fld st(1); fmul st,st(2)`), n swap as `px = n.x; n.x = n.z; n.z = -px`; AiSpline (now a Vec3Slot with an inline Set(t): unk134 goes through ebx as in the original; Spline replaces the duplicate Eval declaration); typed unk2c/unk24/unk80/unkec; case 3 `v2.y = p.y` int copy; the two volatiles removed. Hypotheses that failed: float locals/accessors/by-value PV or scalar helpers for y,z (VC6 copy-propagates plain float copies of stack memory; only conversions or member-call CSEs survive), zyx-order free Length, ScaleXZ member / CSE'd `cap / speed` / LengthXZ in the speed test (k still consumed by `fmul [p.z]` + jmp), width written twice (identical code). `double width` reproduces the original arm exactly (`fld side.x; fmul st,st(1)`, pop at the end, no tail merge) and so does a QWORD `1.0` (wrong constant), so width and k are double-held in the original. Left: speed-cap arm, width arm, case-body n copies (original fld's n.y and spills y/z to two temps in z,y order), lazy v2 compare consumes z (`fmulp`; original keeps it, `fstp st(1)`), n.y*forward.y term folded without the volatile (original reloads n.y), frame slots (n at -132 vs -124, len0/len1 above it).
-// 2026-12-09 (rung 2, Opus, ~95 compiles): 3537 -> 3569 bytes (orig 3592), 2258 -> 1731 differing, gnu diff of normalised listings 587 -> 400 (insdiff --norm 683 -> 754: SequenceMatcher pairs the three near-identical arms one arm off, hunks -327,8/+326,227 and -375,224/+593,4). The n.y*forward.y fold: VC6 propagates a stored constant 0 into later reads (0*x folded away), but a component scaled after its zero store (`v.y *= k`, as the original's full-vector normalise/scale does) is folded only after propagation: the store stays `mov [v.y],0` and later reads of v.y are kept; n.y *= kN reproduces the tail, p.y *= k the cap arm's second zero store. `n = unk48` through ScenePoint::operator= (a reference read of this->unk48 is not matched to the earlier unk48.y = 0 store, so n.y - pos.y is computed as in the original); the arms' n = u0 - a etc. through ScenePoint::operator- (0x414330; restores the frame slots the copy moved); AiVec3 now derives from ScenePoint, p is a ScenePoint (operator* 0x40b0c0 / operator+ 0x419f00 as called). Tried without gain: v0/v1/v2 = n - p instead of SubV (1740), cap-arm statement orders and k*p forms (k still consumed), lenN inlined, pz swap form. Left: speed-cap/width arms (k/width kept on the FPU), case-body n copies, frame slots.
-// 2026-12-09 (iteration 120, rung 3b, ~40 compiles): 3569 -> 3573 bytes (orig 3592), 1731 -> 1633 differing, insdiff --norm 754 -> 86 (the old figure was mostly SequenceMatcher pairing arms one off). Kept: the next-segment index in a named local before the cur/next shuffle (`int following = player->unk1a7c + i + 2;` then At(following): the three arms line up again, -98 bytes differing) and unk48.y = 0 written after side.y (4 bytes closer). Tried without gain: p.z/p.y order and `k` as double, repeated `p.x * (cap / speed)` (1726 differing, same arm), speed as double (+19 bytes, 2241), `double width` (3580 bytes but 1695 differing, steering), loop as for(;;) with break (2985), index forms i + 2 + unk1a7c (canonicalised), side.y = 0.0f / side stores in other orders, LengthXZ with double/float locals or z-first order (worse), n.LengthXZY() as a local / expanded sqrt in the three term orders (worse). Left: speed-cap arm keeps k on the FPU in the original (fld p.z; fmul st,st(1); pop at the merge), the x87 squares of side/n/v2 (original keeps z live, `fstp st(1)`), arm-1 n term order (ours y,z,x vs original x,z,y) and frame slots one dword off.
-// Merge review 2026-12-09: the one-use `following` temp is steering (not exact) and was NOT merged; without it: 3573 bytes, 1667
-// differing (was 1731), insdiff --norm 750 (the 86-line figure needs the temp: it re-pairs the three arms).
-// 2026-12-14 (iteration 148, rung 3b, ~30 compiles): 3573 -> 3590 bytes (orig 3592), 1667 -> 1523 differing, insdiff --norm 750 -> 725. Kept (natural): `double width` (the original holds it on the FPU for both arm stores: -141 differing) and the unk34 dot as an accumulated sum `u34 = n.y*fy; u34 = n.z*fz + u34; u34 = n.x*fx + u34` (the file's idiom; -3 bytes, -9 lines). No gain: double inv/kN/lenN/speed/k, kN without lenN, 1-4 initialised unused locals (lever s: 3584 bytes/1729 differing, worse), swapped operand spellings in the width/else arms (canonicalised), return forms (0.0f/gap.y/v2.y), total and unk24 term orders.
-// Merge review 2026-12-14 (iteration 148): kept `double width` only (the original keeps width on the FPU for both arm stores). The accumulated `float u34` for unk34 was NOT kept: a local only to swap operand order (steering while not exact).
-// 2026-12-14 (iteration 159, rung 3b, ~30 compiles): no kept change (3586 of 3592, 1526 differing, insdiff --norm 736). AiSpline::SetD at the nine sp.Set sites: all 3610/2252/810, t sites only 3596/2039/759, t2 arms only 3590/1957/764, else arms only 3590/2054/802 (the original's Set stores are already the plain Set instruction sequence: fld t; fmul t; fst y; fmul t; fstp z, only the scheduling of the next call's argument loads differs, so SetD is not the original shape here). unk34 term permutations (6) are canonicalised; accumulated float u34 3590/1523/727 (steering, not kept); unk80 operand swap / const float& / accumulated store in the else arm unchanged; unk80 in a one-use local m (z line only) 1519/732 (steering). Left: the speed-cap arm (original keeps k in st(0), final fld p.z; fmul st,st(1), pop after the merge; ours fmul consumes k + jmp: +4 bytes), arm tails.
-// 2026-12-18 (iteration 271): named UpdatePredictedTarget (previous line `float AIDriver::FUN_0049e3d0()`: commit da8e196). Evidence: AIDriver::Update
-// 0x49c020 calls it right before FUN_0049d060 (throttle / brake), which reads the unkd4 (= unk140 - car position) and unk24 it sets;
-// the point is the car's position 1.43 s ahead (DAT_00500d00) with the horizontal speed capped at 15 (DAT_00500d08), the segment is
-// advanced while the next one is closer to that point (FUN_0049d720), and the racing line is evaluated at it (unk140, unk2c = the
-// position along the segment) and 1.25 further (unk14c). Its float result (0) is discarded.
-// 2026-12-18 (iteration 271, ~25 compiles): 3586 / 1526 unchanged (raw insdiff 546, --norm 734). Kept: no-op casts dropped
-// (`((Vec3*)cur->a)->x`, `((Vec3*)cur->b)->x`, `((Vec3*)&next->control[0])->x` are `cur->a->x`, `cur->b->x`, `next->control[0].x`; 22 lines,
-// identical bytes; previous text: commit da8e196). Tried: speed-cap statement orders x,z,y / z,x,y / y,x,z and `speed = cap / speed` with
-// x,z,y (1526-1529: the p.y * k fold happens before the allocation, so k is still consumed by the z multiply); 1-16 typedefs before the
-// function (symbol count): identical every time, so the eax/ecx/edx rotation from the segment-index sum on is not a symbol-count tie.
-// 2026-12-19 (iteration 276, ~6 compiles): no kept change (3586 / 1526). The speed-cap arm: the original keeps ONE value on the x87
-// stack on both paths into the merge (speed on the else path, k = cap / speed after the fdivr on the if path) and pops it there, so z's
-// multiply cannot consume it (`fld p.z; fmul st,st(1)`); `speed = cap / speed` reusing speed for k, and x, z, y order: identical to
-// the k form (consumed + jmp). The register rotation from the segment-index sum on is a consistent eax -> ecx -> edx -> eax renaming
-// (scratch choice, LRU-like); `segmentIndex + 2 + i` / `2 + i + segmentIndex`: canonicalised (identical).
-// 2026-12-20 (iteration 279, ~4 compiles): behaviour fix: with relocations resolved (x87check --sym --resolve, fsqrt chains compared)
-// the three `t /= n.LengthXZY()` divisors add (x + z) + y in the original; VC6 had re-associated ours to (z + y) + x. They call the
-// parenthesised AiVec3::LengthXZYGrouped now; the v0 / v1 / v2 lengths keep LengthXZY (their chains already matched; parentheses
-// in LengthXZY itself broke them: 2167 differing). 1526 -> 1518 differing (3586 bytes). Left: steerOffset's dot adds (x + z) + y
-// where the original adds (y + z) + x, but its y term is 0 * forward.y (n.y = 0): the same value, a tie.
-// 2026-12-20 (iteration 281, no compile): checked against the iteration 281 levers of UpdateLookAheadTarget: its do-while already has
-// the original's shape (bottom test back to the body top, 0x49e571), x87check --sym --resolve --locals: 1 differing event (the
-// steerOffset tie above), its lengths go through AiVec3 helpers already; no new lever applies, still parked.
-// 2026-12-20 (iteration 283, ~5 compiles): 3586 / 1518 -> 3590 / 1519 differing (orig 3592), raw insdiff -/+ lines 520 -> 503; x87check
-// --sym --resolve --locals 1 regrouped -> 0 differing events. Kept: steerOffset's dot parenthesised (VC6 re-associated it to (z + x) +
-// y; the original adds (y + z) + x: the iteration-279 "tie" line above), 1518 -> 1514, raw 512; `n.y = 0` after the swap: the scaled
-// n.z is stored and reloaded for the dot as in the original (raw 512 -> 503, +5 positional, size 3586 -> 3590). Tried: `kN = 1 /
-// n.LengthXZ()` inline (identical). Left: n's squares (the original keeps z, x on the x87 stack: `fld st(1); fmul st,st(2)` ... `fstp
-// st(1)`; ours consumes z, `fld st(0); fmulp`, though side's identical-looking LengthXZ matches), the else arm's pathWidth operand order.
-// 2026-12-21 (iteration 284, AI vector types): 3590 / 1519 unchanged (bytes and relocation targets identical) with the casts retired
-// (members, control points, AiNode position, the sp / AiSpline view: SetSpline(unk134, t)). Tried, not kept: `v0 = n - p;` (and v1,
-// v2) in place of SubV: 3588 / 1738 (SubV through a Vec3 overload was identical here).
+// 2026-12-22 (iteration 294): the horizontal length as statements, x * x first (the spelling of the exact sibling 0x4a0420's
+// `float sq = dir.x * dir.x; sq += dir.z * dir.z;`, src/unk_49fee0.cpp); AiVec3::LengthXZ loads z * z first here, and a direct
+// `sqrt(p.x * p.x + p.z * p.z)` names p.x / p.z before the cap (NOTES "Iteration 293 (VC6 x87 operand order)").
+inline float HorizontalLength(const Vec3& v)
+{
+    float sq = v.x * v.x;
+    sq += v.z * v.z;
+    return (float)sqrt(sq);
+}
+
+// Finds the point the driver aims at a little ahead on the AI path: nearest spline piece, position and width on it, then the steering line and its offset.
+// FUNCTION: RALLYTROPHY 0x49e3d0
+// 2026-12-23 (iteration 317): exact (3590 -> 3592 bytes, 1476 -> 0 differing). What was left was one tie: which square of a length VC6 loads first
+// follows from the number of its shared-expression temp (key 192 * number mod 65536; NOTES). Vector operators, Vec3::Length(), literals
+// 0.0f / 1.0f and PathWidth(this) as in the exact siblings did most of it; the lines tagged fakematch settle the numbers.
+// Previous lines: commit ee7ce195.
+// History: analysis/history/unk_49b8e0.md
 float AIDriver::UpdatePredictedTarget()
 {
     AiVec3 n;
     AiVec3 side;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint p;`.
-    Vec3 p;
+    // 2026-12-22 (iteration 291): an AiVec3 like n / v0 (its operator*= scales the speed cap). Previous line (commit b6b52a8): `Vec3 p;`.
+    AiVec3 p;
 // 2026-12-21 (iteration 284): the `sp` view macro is retired (previous line, commit f1e7bcc: `#define sp (*(AiSpline*)&unk134)`):
 // the arms below read unk134 itself; their previous lines were the same with `sp.Spline(` for `unk134.Spline(` and `sp.Set(x);` for
 // `SetSpline(unk134, x);`, and `cur->a->x` / `cur->b->z` for `cur->a->position.x` / `cur->b->position.z` (AiNode's position member).
     segmentPos = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
-    AiSegment* cur = path->At(player->segmentIndex);
-    AiSegment* next = path->At(player->segmentIndex + 1);
-    AiSegment* prev = path->At(player->segmentIndex - 1);
+    AiSegment* cur = path->At(SegmentIndex(player));
+    AiSegment* next = path->At(SegmentIndex(player) + 1);
+    AiSegment* prev = path->At(SegmentIndex(player) - 1);
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
+#if 0 // 2026-12-22 (iteration 294): the velocity copied whole (Vec3::operator=, the original's int copies) from the named body, as the
+      // exact sibling AIDriver 0x49fee0 does (src/unk_49fee0.cpp: `CarBody* body = car->body; .. Vec3 v(body->vel); v.y = 0;`; without
+      // the local the copy goes through a base pointer, 3591 / 2965), its horizontal length through HorizontalLength (x * x first as in
+      // the original, without the one-use xx). Old lines (commit c36370d):
     p.x = body->vel.x;
     float xx = p.x * p.x;
     p.y = body->vel.y;
     p.z = body->vel.z;
     p.y = 0;
     float speed = (float)sqrt(xx + p.z * p.z);
+#endif
+    p = body->vel;
+    p.y = 0;
+    float speed = HorizontalLength(p);
     if (speed > DAT_00500d08) {
+#if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
+      // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
+      // The scaled p.y (0) is still stored as in the original. Old lines (commit b6b52a8):
         float k = DAT_00500d08 / speed;
         p.x = p.x * k;
         p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
         p.z = p.z * k;
+#endif
+#if 0 // 2026-12-22 (iteration 294): the cap in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp, `vel.x *=
+      // (inv = ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`): k held for x (`fld st(0); fmul p.x`), p.z loaded first, k popped
+      // at the merge, as in the original. Old line (commit c36370d):
+        p *= DAT_00500d08 / speed;
+#endif
+        float k;
+        // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
+        p[0] *= (k = DAT_00500d08 / speed);
+        p[1] = p[1] * k;
+        p[2] = p[2] * k;
     }
     p = car->body->position + p * DAT_00500d00;
     p.y = 0;
@@ -1433,7 +1293,7 @@ float AIDriver::UpdatePredictedTarget()
         if (dCur > dNext) {
             prev = cur;
             cur = next;
-            next = path->At(player->segmentIndex + i + 2);
+            next = path->At(SegmentIndex(player) + i + 2);
         }
         i++;
     } while (dCur > dNext);
@@ -1451,17 +1311,18 @@ float AIDriver::UpdatePredictedTarget()
     v0.x = u0->x - cur->a->position.x;
     v0.z = u0->z - cur->a->position.z;
     v0.y = 0.0f;
-    float len0 = v0.LengthXZ();
+    float len0 = v0.Length();
     FUN_004b3dd0(&p, &cur->a->position, &v0, &n);
-    SubV(&n, &p, &v0);
+    // 2026-12-23 (iteration 317): Vec3::operator- and Vec3::Length() for v0, v1, v2 and the gap (y is 0). Previous lines: commit ee7ce195.
+    v0 = n - p;
     v0.y = 0.0f;
     AiVec3 v1;
     v1.x = u1->x - u0->x;
     v1.z = u1->z - u0->z;
     v1.y = 0.0f;
-    float len1 = v1.LengthXZ();
+    float len1 = v1.Length();
     FUN_004b3dd0(&p, u0, &v1, &n);
-    SubV(&n, &p, &v1);
+    v1 = n - p;
     v1.y = 0.0f;
     AiVec3 v2;
     // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
@@ -1470,117 +1331,125 @@ float AIDriver::UpdatePredictedTarget()
     v2.x = cur->b->position.x - u1->x;
     v2.z = cur->b->position.z - u1->z;
     v2.y = 0.0f;
-    float len2 = v2.LengthXZ();
+    float len2 = v2.Length();
     FUN_004b3dd0(&p, u1, &v2, &n);
-    SubV(&n, &p, &v2);
-    v2.y = DAT_004e134c;
+    v2 = n - p;
+    v2.y = 0.0f;
 
     // Gap between this segment's end and the next segment's first corner.
     AiVec3 gap;
     gap.x = next->control[0].x - cur->b->position.x;
     gap.z = next->control[0].z - cur->b->position.z;
-    gap.y = DAT_004e134c;
-    float lenGap = gap.LengthXZ();
-    float total = len2 + len1 + len0;
+    gap.y = 0.0f;
+    float lenGap = gap.Length();
+    // 2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and t2 at function scope: the shared-expression numbers of the
+    // squares below decide which operand loads first, and they need these counts (NOTES). Previous lines: commit ee7ce195.
+    float total = len2 + len1;
+    total += len0;
+    Vec3Slot* spline;
+    float t2;
 
-    if (v0.LengthXZY() < v1.LengthXZY() && v0.LengthXZY() < v2.LengthXZ()) {
+    if (v0.Length() < v1.Length() && v0.Length() < v2.Length()) {
         // Nearest to the first piece.
         float step0 = DAT_00500cfc / len0;
         float step1 = DAT_00500cfc / len1;
-        v0.x = p.x + v0.x;
-        v0.y = p.y + v0.y;
-        v0.z = p.z + v0.z;
+        v0 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v0 -= *(ScenePoint*)cur->a;`, `n = *(ScenePoint*)u0 - *(ScenePoint*)cur->a;`.
         v0 -= cur->a->position;
-        v0.y = DAT_004e134c;
+        v0.y = 0.0f;
         n = *u0 - cur->a->position;
-        float t = v0.LengthXZY();
+        spline = &unk134;
+        float t = v0.Length();
         t /= n.LengthXZYGrouped();
         unk2c = t * len0 / total;
-        SetSpline(unk134, t);
-        pathWidth = unk134.Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
-        unk140.x = unk134.Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
-        unk140.z = unk134.Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
-        float t2 = t + step0;
-        if (t2 <= DAT_004e1348) {
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
-            unk14c.z = unk134.Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
+        SetSpline(*spline, t);
+        pathWidth = spline->Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
+        unk140.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
+        unk140.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
+        t2 = t + step0;
+        if (t2 <= 1.0f) {
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
+            unk14c.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
         } else {
-            t2 = (t2 - DAT_004e1348) * len0; // original chains ((t2-1)*len)*step through one temp
+            t2 = (t2 - 1.0f) * len0; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step1;
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-            unk14c.z = unk134.Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+            unk14c.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
         }
-    } else if (v2.LengthXZ() > v1.LengthXZY()) {
+    } else if (v2.Length() > v1.Length()) {
         // Nearest to the middle piece.
         float step1 = DAT_00500cfc / len1;
         float step2 = DAT_00500cfc / len2;
-        v1.x = p.x + v1.x;
-        v1.y = p.y + v1.y;
-        v1.z = p.z + v1.z;
+        v1 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v1 -= *(ScenePoint*)u0;`, `n = *(ScenePoint*)u1 - *(ScenePoint*)u0;`.
         v1 -= *u0;
-        v1.y = DAT_004e134c;
+        v1.y = 0.0f;
         n = *u1 - *u0;
-        float t = v1.LengthXZY();
+        spline = &unk134;
+        float t = v1.Length();
         t /= n.LengthXZYGrouped();
-        unk2c = (t * len1 + len0) / total;
-        SetSpline(unk134, t);
-        pathWidth = unk134.Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
-        unk140.x = unk134.Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-        unk140.z = unk134.Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
-        float t2 = t + step1;
-        if (t2 <= DAT_004e1348) {
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-            unk14c.z = unk134.Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+        unk2c = t * len1 + len0;
+        unk2c /= total;
+        SetSpline(*spline, t);
+        pathWidth = spline->Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
+        unk140.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+        unk140.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+        t2 = t + step1;
+        if (t2 <= 1.0f) {
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+            unk14c.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
         } else {
-            t2 = (t2 - DAT_004e1348) * len1; // original chains ((t2-1)*len)*step through one temp
+            t2 = (t2 - 1.0f) * len1; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step2;
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-            unk14c.z = unk134.Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+            unk14c.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
         }
     } else {
         // Nearest to the last piece.
         float step2 = DAT_00500cfc / len2;
         float stepGap = DAT_00500cfc / lenGap;
-        v2.x = p.x + v2.x;
-        v2.y = p.y; // the original copies p.y here; v2.y is reset below
-        v2.z = p.z + v2.z;
+        v2 += p; // v2.y is 0: the original copies p.y here; v2.y is reset below
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v2 -= *(ScenePoint*)u1;`, `n = *(ScenePoint*)cur->b - *(ScenePoint*)u1;`.
         v2 -= *u1;
-        v2.y = DAT_004e134c;
+        v2.y = 0.0f;
         n = cur->b->position - *u1;
-        float t = v2.LengthXZY();
+        spline = &unk134;
+        float t = v2.Length();
         t /= n.LengthXZYGrouped();
-        unk2c = (t * len2 + len1 + len0) / total;
-        SetSpline(unk134, t);
-        pathWidth = unk134.Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
-        unk140.x = unk134.Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-        unk140.z = unk134.Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
-        float t2 = t + step2;
-        if (t2 <= DAT_004e1348) {
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-            unk14c.z = unk134.Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+        unk2c = t * len2 + len1 + len0;
+        unk2c /= total;
+        SetSpline(*spline, t);
+        pathWidth = spline->Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
+        unk140.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+        unk140.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+        t2 = t + step2;
+        if (t2 <= 1.0f) {
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+            unk14c.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
         } else {
-            t2 = (t2 - DAT_004e1348) * len2; // original chains ((t2-1)*len)*step through one temp
+            t2 = (t2 - 1.0f) * len2; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * stepGap;
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(u1->x, cur->b->position.x, next->control[0].x, next->control[1].x);
-            unk14c.z = unk134.Spline(u1->z, cur->b->position.z, next->control[0].z, next->control[1].z);
+            SetSpline(*spline, t2);
+            unk14c.x = spline->Spline(u1->x, cur->b->position.x, next->control[0].x, next->control[1].x);
+            unk14c.z = spline->Spline(u1->z, cur->b->position.z, next->control[0].z, next->control[1].z);
         unk14c.y = 0.0f;
         }
     }
 
     // Blend the node values and take the line direction.
-    unk24 = (DAT_004e1348 - unk2c) * cur->a->width + cur->b->width * unk2c;
+    // 2026-12-23 (iteration 317): fakematch: the blend in statements through a local (operand order). Previous line: commit ee7ce195.
+    float w = 1.0f - unk2c;
+    w *= cur->a->width;
+    w += cur->b->width * unk2c;
+    unk24 = w;
     unkec = cur->unk14;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
     // *(Vec3*)&unk14c - *(Vec3*)&unk140);`.
@@ -1589,16 +1458,17 @@ float AIDriver::UpdatePredictedTarget()
     side.z = -unk60.x;
     side.y = 0;
     unk48.y = 0;
-    float inv = DAT_004e1348 / side.LengthXZ();
+    float inv = 1.0f / side.Length();
     side.x = side.x * inv;
     side.z = side.z * inv;
     if (unk114) {
-        double width = (DAT_004e1348 - unk11c) * unk88 + pathWidth * unk11c;
+        double width = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
         unk48.x = side.x * width + unk140.x;
         unk48.z = side.z * width + unk140.z;
     } else {
-        unk48.x = pathWidth * side.x + unk140.x;
-        unk48.z = pathWidth * side.z + unk140.z;
+        // 2026-12-23 (iteration 317): PathWidth(this) as in the exact UpdateLookAheadTarget. Previous lines: commit ee7ce195.
+        unk48.x = PathWidth(this) * side.x + unk140.x;
+        unk48.z = PathWidth(this) * side.z + unk140.z;
     }
 
     // Steering offset: the target's side of the car's heading.
@@ -1612,15 +1482,17 @@ float AIDriver::UpdatePredictedTarget()
     n.x = n.z;
     n.z = -px;
     n.y = 0;
-    float lenN = n.LengthXZ();
-    float kN = DAT_004e1348 / lenN;
-    n.x = n.x * kN;
-    n.y = n.y * kN; // n.y is 0; scaling it anyway is what keeps the original's n.y * forward.y term below
-    n.z = n.z * kN;
+    float lenN = n.Length();
+    float kN = 1.0f / lenN;
+    n[0] *= kN;
+    n[1] *= kN; // n.y is 0; scaling it anyway is what keeps the original's n.y * forward.y term below
+    n[2] *= kN;
     // 2026-12-20 (iteration 283): parenthesised: VC6 had re-associated the sum to (z + x) + y; the original adds (y + z) + x (x87check
     // --sym --resolve --locals: 1 regrouped -> 0 differing events; the y term is 0 * forward.y, so only signed zeros could differ).
     // Previous line (commit 6fad110): `steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;`.
-    steerOffset = (n.y * forward.y + n.z * forward.z) + n.x * forward.x;
+    // 2026-12-23 (iteration 317): unparenthesised again, as in the exact UpdateLookAheadTarget: with n.Length() above VC6 keeps the original's
+    // (y + z) + x. Previous line: commit ee7ce195.
+    steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(Vec3*)&unk3c - player->car->body->position);` / `((Vec3*)&unkc8)->y = 0;` / `SetV(unkd4, *(Vec3*)&unk140 -
@@ -1629,7 +1501,7 @@ float AIDriver::UpdatePredictedTarget()
     unkc8.y = 0;
     SetV(unkd4, unk140 - player->car->body->position);
     unkd4.y = 0;
-    return DAT_004e134c;
+    return 0.0f;
 }
 #undef u0
 #undef u1
@@ -1641,16 +1513,24 @@ void AIDriver::UpdateStuck()
     UpdateStuckState(lastDt);
 }
 
+// 2026-12-22 (iteration 295): constructors added for CanOvertake's speed1 operand (an empty default one keeps a / b uninitialised as before).
+// 2026-12-23 (iteration 316): the constructors are gone again; Length reads the fields through the accessors, as Vec3 has them (NOTES). Previous
+// lines: commit 75ebb745.
 struct AiVelocity {
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
+    float X() const { return x; }
+    float Y() const { return y; }
+    float Z() const { return z; }
+    float Length() const { return (float)sqrt(X() * X() + Y() * Y() + Z() * Z()); }
     float x, y, z;
 };
 
 // by-value Length: with ax/ay as float locals, a.x stays on the FPU like the original
 // 2026-12-20 (iteration 279): parentheses in Len and q1 keep the original's (z + y) + x / (y + z) + x (d8a61fb had none; VC6 re-associated both)
-static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v.y * v.y) + v.x * v.x); }
+// 2026-12-23 (iteration 316): Len is retired, both speeds are AiVelocity::Length. Previous line: commit 75ebb745.
 
 // NONMATCHING: RALLYTROPHY 0x49f1f0
+// 2026-12-23 (iteration 326, 46 variants, nothing kept, 338): a filled by setters taking references / pointers, a Copy(a, va) helper or indexed
+// stores, in all field orders and three Length() orders: none better than today's form.
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
 // as in the original); b side now matches. Residual: original loads a.y via fld and stores it twice ([34], temp [14]) and a.z via int to
 // [38] then [10]; ours moves y with ints. Older tries: x*x temps, double y/z locals, sqrt(expr), ref copies, Len for b too (514 bytes).
@@ -1683,6 +1563,35 @@ static __forceinline float Len(AiVelocity v) { return (float)sqrt((v.z * v.z + v
 // statement-chain Len and x-first parentheses cost the same); differing x87 events 6 -> 0.
 // 2026-12-21 (iteration 284, AI vector types, 1 compile): `Vec3 b = theirs->body->vel;` in place of the AiVelocity view: 534 / 326
 // (528 / 310 before), not kept: the AiVelocity POD (no destructor) and its cast stay.
+// 2026-12-22 (iteration 295, ~50 compiles): 528 / 310 -> 520 / 333 differing (positional; size now 2 under), raw insdiff 92 -> 61,
+// --norm 34 -> 25; x87check 0 regrouped (its 2 built-only events are the constructed operand's stores of va.y / va.z: same values);
+// --resolve --hidden empty before and after. Operand-order rule (NOTES iteration 293): a.z named before a.y and q2 written
+// `b.z * b.z + b.y * b.y + ..` -- both PREDICTED (the y squares are then the newer leaves and load first, as in the original; 6 raw
+// lines each); with `t.y = a.y` dropped everything after speed1 is the original's but the shifted jump targets. speed1 now takes a
+// constructed AiVelocity(ax, a.y, a.z) (x never stored, as in the original). Left: the a block. The original fld's va.y and stores it
+// to a.y (fst) and to a scalar temp [0x14], int-copies a.z to [0x10] (a materialised, scalarised copy not CSE'd with q1); ours
+// int-copies a.y and builds the constructed operand at [0x40] / [0x44] by fld / fstp. No gain: `t.y = a.y = va.y` chained (y on the
+// FPU as the original, but y*y CSE'd with q1: 525 / raw 102), member-wise t before or after b (scalarised and CSE'd, 493),
+// Len(a) with a.x (471-479), LenX(v, x) helpers (493, or identical when nested), `t = a` before b (526 / raw 87), the constructor by
+// const float& (493) or storing z, y, x (raw 63), Len's pair y first (speed1's squares flip, norm 29).
+// 2026-12-23 (iteration 315, code unchanged): the lead `float ay = va.y; a.y = ay;` measures 522 / 68 differing: the only
+// difference left is the speed1 operand. The original stores va.y from the FPU to a.y and on to a scalar temp [0x14]
+// (`fst`, `fstp`) and int-copies a.z to [0x10]; the lead builds the constructed AiVelocity at [0x40] / [0x44] with fld / fstp.
+// Accessor Y() / Z() arguments into an inline taking const float& give the scalar temps (z first, both by fld, slots
+// swapped); helper, constructor, setter and parameter-order forms gave nothing exact (about 700 variants).
+// 2026-12-23 (iteration 316): 333 -> 338 differing (520 B, positional), raw insdiff 61 -> 51, x87check 8/10 -> 8/8 with 0 differing. The original's scalar temporaries [0x14] / [0x10] are the results of the float accessors:
+// Length written with Y() * Y() and Z() * Z() puts them in the 4-byte slot group and keeps q1's squares apart (a by-value struct or
+// scalar parameter does not: the shared-expression pass sees through it). Left: ours moves a.y by int and copies both with fld / fstp
+// (op 162, added when 10711afa forwards an accessor result); the original forwards va.y (fst, fstp) and copies a.z by int (op 15b),
+// which needs temporaries made by the shared-expression pass itself, as b.y / b.z in speed2 (b is a block copy, its field values are
+// unknown to the pass). With the held-back `float ay = va.y; a.y = ay;` only the copies differ. No whole copy, constructor, setter,
+// operator=, by-value or reference form of a gave both.
+// LEAD, 2026-12-23 (iteration 320, merge review, not merged): `float ay = va.y; a.y = ay;` gives 522 bytes (the exact size), 60 differing. Refused: slot [0x14] is not that local. With it the build
+// stores a.y, reloads it and copies it to [0x14], so [0x14] is the y() temporary of Length(), as [0x10] is z's. Left with it: the original stores y by `fst` + `fstp [0x14]` and copies z by integer moves.
+// 2026-12-23 (iteration 327, traced, 16 variants, code unchanged): the y / z temps are the results of Y() / Z(). Pass 0x10711afa forwards each of them (one
+// definition, one use) and puts an x87 copy (op 162) around the forwarded read, so both are moved by fld / fstp. The original needs plain float copies
+// (op 15b) that this pass does not forward and the shared-expression pass does not see through: z is then an integer move and y, whose value is known
+// from va.y, the fst / fstp. Sq(float) by value, locals in Length(), SquaredLength() and a copy of a: folded into a.y / a.z, or the same op 162.
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;
@@ -1698,13 +1607,26 @@ int AIDriver::CanOvertake(Player* other)
         closeness = 1.0f;
     }
     const Vec3& va = me->car->body->vel;
+#if 0 // 2026-12-22 (iteration 295): a.z named before a.y (operand-order rule: q1's a.y * a.y, now the newer leaf, is loaded first as in
+      // the original; also the original's load order x, z, y). Old line (commit e19f143):
     float ax = va.x; AiVelocity a; a.y = va.y; a.z = va.z;
+#endif
+    // 2026-12-23 (iteration 316): a.x is a field like the others (the ax local before). Previous lines: commit 75ebb745.
+    AiVelocity a; a.x = va.x; a.z = va.z; a.y = va.y;
     AiVelocity b = *(AiVelocity*)&theirs->body->vel;
+#if 0 // 2026-12-22 (iteration 295): speed1 from a constructed AiVelocity (x = ax, y / z = a.y / a.z: the values of the old
+      // copy-then-override t, which also copied the never-written a.x; the one-use t is gone). Old line (commit e19f143):
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
+#endif
+    float speed1 = a.Length();
     float speed2 = b.Length();
     float ratio = speed1 / speed2;
-    float q1 = (a.y * a.y + a.z * a.z) + ax * ax;
+    float q1 = (a.y * a.y + a.z * a.z) + a.x * a.x;
+#if 0 // 2026-12-22 (iteration 295): b.z named before b.y (rule: b.y * b.y loaded first as in the original; same (y + z) + x sum,
+      // the pair commuted). Old line (commit e19f143):
     float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
+#endif
+    float q2 = b.z * b.z + b.y * b.y + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
         result = 1;
     }

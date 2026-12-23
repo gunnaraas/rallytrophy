@@ -189,9 +189,6 @@ public:
     BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
     std::string& Name() { return *(std::string*)nameStorage; } // 2026-12-15 (iteration 222): was WheelNameString&
 #endif
-    float* Axle() { return &local.m[0]; }    // 0x20: wheel axes (UpdateForces), rows of SceneNode::local
-    float* Up() { return &local.m[4]; }      // 0x30
-    float* Forward() { return &local.m[8]; } // 0x40
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
@@ -226,6 +223,8 @@ public:
     // particle spawners test 1 / 2; ParticleWheel::mode / ParticleCar::surfaceKind were views of it).
     int side;                          // 0x2a8
     float load;                        // 0x2ac
+    // 2026-12-23 (iteration 319): InvRadius() added; Axle() / Up() / Forward() retired (they doubled SceneNode::local.Row(0 / 1 / 2)). Previous lines: commit 729ce7f3.
+    float InvRadius() const { return invRadius; }
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
     struct WheelTyreSurface* surface;                       // 0x2b0
 #if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment
