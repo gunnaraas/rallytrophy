@@ -117,6 +117,11 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-23 (iteration 332, 58 variants, code unchanged: 1142 / 183). The success arm as an inline helper (Obstacle pointer or index, CarBody) does
+// not move the argument registers after `diff`. With the zero through the array (`self->obstacles[i].unk0.y = 0`, the rest through `ob`) it has the dead
+// y copy and two separate exits without the v4 / ForwardSpeed changes of iteration 328: 1147 B / 178, x87check 0 differing, cursor based at +4 (original
+// +8), more raw lines than now: not kept (mixed spelling), analysis/leads/scanobstacles_332_fill.patch. The same helper all through `ob`: 1142 / 172, no
+// y copy, more raw lines. r3 and v4 both through oc->body with ocb declared after v4: 223.
 // 2026-12-23 (iteration 326, 49 variants, nothing kept, 183): accessors for car->body / body->position / body->vel at every read, crossed with five
 // spellings of the unk0 copy and obstacles[i] everywhere: all further off. obstacles[i] everywhere bases the cursor at +4 and drops the dead y copy.
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y

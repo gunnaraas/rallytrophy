@@ -12209,3 +12209,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Left, two operand swaps without a rounding difference. Light test 1 x: exactly 6 more symbols between `dir` (9) and `fwd` (10), c.z's number staying at 968 or above. Light test 3 z: exactly one more shared expression between up->z (1334) and
   right->z (1419), none before. Refused: DotZYX for planes 1 and 2 (regroups the sums); vectors declared between dir and fwd (move the unwind states). Grids: 280 + 80 + 72 forms, none meets both.
 - Result of iteration 331: 2073 / 12, no new exact function. Baselines: ehcheck 5 (544 / 539), reloccheck 4 / 0 (was 32 / 0: masked operand swaps in Prepare), relocset 0 of 12, phantoms 401.
+
+## Iteration 332, first part (CanOvertake, ScanObstacles: no gain) (2026-12-23)
+
+- Forms chosen by hand from the conditions of iterations 327 and 328, no new trace. The 1.00 counterparts (0x498640, 0x4993b0) have the same code: no new lead from there.
+- AIDriver::CanOvertake 0x49f1f0 (338): 25 variants (helpers taking the car, the velocity or a / b; a / b as whole copies; speed1 written open): the same or worse.
+- ScanObstacles 0x49ffa0 (183): 58 variants. LEAD analysis/leads/scanobstacles_332_fill.patch (1147 bytes, 178 differing, but 66 diff lines against 58): an inline FillObstacle(this, i, body) that writes unk0.y through this->obstacles[i]
+  gives the dead y copy and the two separate exits without the v4 / ForwardSpeed changes of 328. Not merged: two spellings of one access, cursor base +4 (original +8). No helper form moved the registers after the `diff` call.

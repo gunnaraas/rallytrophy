@@ -1531,6 +1531,9 @@ struct AiVelocity {
 // 2026-12-23 (iteration 316): Len is retired, both speeds are AiVelocity::Length. Previous line: commit 75ebb745.
 
 // NONMATCHING: RALLYTROPHY 0x49f1f0
+// 2026-12-23 (iteration 332, 25 variants, code unchanged: 520 / 338). The 1.00 function (0x498640) is the same code. None nearer: inline Speed(const Car*)
+// helpers (real Vec3 or AiVelocity local) for one or both speeds, Length helpers taking va / a / b, a squared-length helper for q1, a and b as whole
+// struct or Vec3 copies, speed1 written open through the accessors (same bytes), Length through SquaredLength() (same), const float& accessors.
 // 2026-12-23 (iteration 326, 46 variants, nothing kept, 338): a filled by setters taking references / pointers, a Copy(a, va) helper or indexed
 // stores, in all field orders and three Length() orders: none better than today's form.
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
