@@ -12280,3 +12280,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::LoadTextures 0x463940 (35): two conditions. Order (solved): the 1.0f load has to rank below the load of 2 and both blend stores and above the store at 0x98: alias edges from accessor stores at a non-zero offset (BlendOf / StateOf on
   all five stores with a blend group that starts before 0x18). This corrects the note that natural order alone has the right schedule. Registers (open): 1.0f has to be used before the 0xf store at 0xa0 by something that leaves no code; with a
   diagnostic extra 1.0f store the block is the original's instruction for instruction.
+
+## Iteration 333, third part (TraceNodeSweep exact; InitEnvironment condition) and result (2026-12-23)
+
+- TraceNodeSweep 0x4bb3a0: 100 -> EXACT, x87check 7 -> 0 of 30. Computed: material's web takes edx, which empties the index web's allowed set (it splits early and gets edi); twoSided has to be computed before the record is read, then the
+  records' begin is left ebx only; count with a separate loop counter. Left was one operand tie: the inlined parameter for the segment's start needs a number 0 mod 8, the record's 1. Found by a grid of 384 forms (two exact): `start` and
+  `center` references, t2 with the offset taken off at once, NotPositive() (tagged). The segment's members have their names now (was s[k]).
+- When a web must avoid a register, look for a value that can die before that web's last read: computing a derived value early removes the pressure.
+- An inlined parameter is dropped if its argument is a plain local or reference; it keeps a number of its own if the argument is an address expression.
+- Stage::InitEnvironment 0x4137c0 (6): traced: the last block's pieces of -1, 0xb and 1 tie at priority 18 and are numbered in the order of their FIRST USE in the block (103 / 102 / 97); the highest is coloured first. So 1 has to be used
+  before 0xb there, with the load of 1 and the store at 0x6f0 where they are. `sprite6b4.unk3c = 1` before `unk98 = 0xb` gives the registers but moves the store up (6 raw lines against 12): not merged, the original's order contradicts it.
+  8 variants of Sprite's integer types: same bytes.
+- RESULT of iteration 333: 2075 -> 2079 / 6 (CanOvertake, ScanObstacles, PrintWide, TraceNodeSweep).

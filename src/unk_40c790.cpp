@@ -1763,6 +1763,9 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // block (named or inlined results, member or local sky, a digits pointer, a reference to the skid colour, locals for the effects and textures) give the
 // same bytes one by one; 14 traced: each moves all three numbers together or not at all. 384 random mixes of the 14: 12 raw lines (as now), 72 or 130.
 // The other 43 forms tried singly (field and declaration order, references, loader as a local) are 14 to 607.
+// 2026-12-23 (iteration 333, 22 compiles, code unchanged: 6): traced: the tail block's pieces of the constants -1 / 0xb / 1 tie (priority 18) and get their web numbers in
+// the order of first use in the block (103 / 102 / 97); the original needs 1 used before 0xb. sprite6b4.unk3c = 1 before unk98 = 0xb gives the original's registers but moves
+// the load of 1 and the 0x6f0 store up (6 raw lines, now 12). Sprite's int fields as unsigned / long: same bytes. Glow helper, Sprite& and loop: 80 raw lines or more.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
