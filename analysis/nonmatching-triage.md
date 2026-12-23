@@ -15,7 +15,7 @@ Instruction-multiset view: 7 functions are pure register/scheduling permutations
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0x401cf0 | src/unk_401c10.cpp | MeshSet::Load | order+registers | 1213 | 1213 | 12 | 0 | `mov    edx,DWORD PTR [edx]` | `mov    ecx,DWORD PTR [edx]` |  |
 | 0x403ca0 | src/unk_403c90.cpp | ?Load@ReplayFiles@@QAE_NH@Z | other | 1117 | 1117 | 27 | 4 | `push   0x1d4` | `mov    esi,eax` |  |
-| 0x40a850 | src/unk_40a640.cpp | StageSign::Step | size | 2073 | 2098 | 1648 | 9 | `sub    esp,0xc4` | `sub    esp,0xc0` |  |
+| 0x40a850 | src/unk_40a640.cpp | StageSign::Step | size | 2068 | 2098 | 1421 | 12 | `sub    esp,0xc4` | `sub    esp,0xc0` |  |
 | 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8644 | 8656 | 4880 | 34 | `mov    DWORD PTR [ebx+0x13e8],0x11` | `push   0x0` |  |
 | 0x40f390 | src/unk_40c790.cpp | StageGrid::FillCells | size | 2349 | 2340 | 1693 | 18 | `sub    esp,0x78` | `sub    esp,0x7c` |  |
 | 0x40fcc0 | src/unk_40c790.cpp | StageGrid::Build | other | 1716 | 1716 | 12 | 4 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x34],esi` |  |
@@ -29,7 +29,7 @@ Instruction-multiset view: 7 functions are pure register/scheduling permutations
 | 0x433bc0 | src/unk_4303e0.cpp | Game::RunArcade | other | 1848 | 1848 | 1091 | 19 | `xor    ebx,ebx` | `xor    ebp,ebp` |  |
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5026 | 5003 | 3104 | 92 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
-| 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 156 | 2 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x2c],esi` |  |
+| 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 150 | 2 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x2c],esi` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
 | 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13661 | 13705 | 8622 | 34 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |

@@ -188,6 +188,9 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
     this->stage = stage;
 }
 
+// 2026-12-22 (iteration 310): the race's player by index (StageSign::Step).
+inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
+
 // NONMATCHING: RALLYTROPHY 0x40a850
 // reason: Xform+translation x87 block (mn corner) is now inline asm like the original and the ebp frame matches; remaining: original keeps this/list in stack locals (ebp-0x44/-0x54) with different register allocation and FPU scheduling (1970 vs 2098 bytes, 1692 differing).
 // Tried 2026-10-31: ~25 variants; in-place Vec3 copy-then-modify (lo/hi/ax/ay/az as the original's int copies), volatile this/list spill slots, l->items[i]->state re-read, car-first decl order took 417->405 insns; still differs: original keeps i/hit in stack slots with this=esi/list=edi, and slot order of lo/hi/ax/ay/az/v0/w0 plus FPU scheduling.
@@ -264,41 +267,45 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 // corner updates through ExtendAxis, speedSq = dir.SquaredLength() and dir scaled by 1.0f / dir.Length(), drag added with operator+=.
 // Left: in the loop `it` must get ebx and i stay in memory (traced: i has priority 68, it 56 in the first blocks), the first box pointer
 // is not kept in a slot (the frame's missing dword), and the g.y store is scheduled late. Previous lines: commit ce65cf7e.
+// 2026-12-22 (iteration 310): 2073 / 1648 differing -> 2068 / 1421. The loop is a `for` whose tests are all `continue`
+// (traced: the item then gets ebx and i stays in memory), the clock is advanced first, the box holders are locals, mn / mx / s are declared together, the ax edge is scaled by member as in the exact
+// Car::CollectNearbyGeometry, the player is read through PlayerAt at all three sites, body is read back until the integration part.
+// LEAD, not merged (single-use locals, no exact function has them): `float* boxA = &holderA->box.a.x; float* boxB = &holderB->box.a.x;` passed to FUN_004ad1d0
+// give 2098 (the original size) / 18 differing: the original keeps the first box pointer in a slot (frame 0xc4). `SceneBounds& boxA = holderA->box` gives 2098 / 24; an
+// accessor on ColHolder used here and in CollideWithCar (which stays exact) changes nothing. To be added, tagged fakematch, only if the function then goes exact.
+// Left with that form (8 instructions): `fstp [g.y]` and `mov edx,[force.x]` are swapped, and dir's y / z squares are loaded in the other order in
+// SquaredLength and Length (the ay / az operand order flips with the number of symbols; no spelling found with both right). Previous lines: commit 5acfd786.
 void StageSign::Step(int dt)
 {
-    int hits = 0;
     time += dt;
-    RaceMode* mode = race;
-    int i = 0;
-    if (0 < (int)mode->m_players.Size()) {
-        do {
-            Player* it = mode->m_players[i];
-            if (mode->Slot14(it) && mode->m_players[i]->roundState != 3 && mode->m_players[i]->roundState != 2) {
-                Car* car = it->car;
-                CarBody* a = body;
-                CarBody* b = car->body;
-                Vec3 d = a->position; d -= b->position;
-                float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
-                if (distSq <= 1000.0f) {
-                    // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
-                    // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
-                    if (FUN_004ad1d0(&a->attach->box.a.x, &b->attach->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
-                        car->stageRef.applied = 1;
-                        // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
-                        if (it->flagged == 0 && a->CollideWith(b, 1)) {
-                            hits++;
-                            // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
-                            car->stageRef.hits++;
-                        }
-                    }
-                }
-            }
-            i++;
-        } while (i < (int)race->m_players.Size());
-        if (hits) {
-            active = 1;
-            time = 0;
-        }
+    int hits = 0;
+    for (int i = 0; i < (int)race->m_players.Size(); i++) {
+        Player* it = PlayerAt(race, i);
+        if (!race->Slot14(it)) continue;
+        if (PlayerAt(race, i)->roundState == 3) continue;
+        if (PlayerAt(race, i)->roundState == 2) continue;
+        Car* car = it->car;
+        CarBody* a = body;
+        CarBody* b = car->body;
+        Vec3 d = a->position; d -= b->position;
+        float distSq = d.x * d.x; distSq = d.z * d.z + distSq; distSq = d.y * d.y + distSq;
+        if (distSq > 1000.0f) continue;
+        // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
+        // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
+        // 2026-12-22 (iteration 310): the holders are locals as in Car::CollideWithCar 0x458590 (box pointer locals: see the note above Step).
+        ColHolder* holderA = a->attach;
+        ColHolder* holderB = b->attach;
+        if (!FUN_004ad1d0(&holderA->box.a.x, &holderB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
+        car->stageRef.applied = 1;
+        // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
+        if (it->flagged != 0 || !a->CollideWith(b, 1)) continue;
+        hits++;
+        // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
+        car->stageRef.hits++;
+    }
+    if (hits) {
+        active = 1;
+        time = 0;
     }
     if (active) {
         CarBody* a = body;
@@ -327,10 +334,10 @@ void StageSign::Step(int dt)
         Vec3 ax = m.Row(0);
         Vec3 ay = m.Row(1);
         Vec3 az = m.Row(2);
-        Vec3 mn, mx;
-        ax[0] *= hi.x - lo.x;
-        ax[1] *= hi.x - lo.x;
-        ax[2] *= hi.x - lo.x;
+        Vec3 mn, mx, s;
+        ax.x *= hi.x - lo.x;
+        ax.y *= hi.x - lo.x;
+        ax.z *= hi.x - lo.x;
         ay[0] *= hi.y - lo.y;
         ay[1] *= hi.y - lo.y;
         ay[2] *= hi.y - lo.y;
@@ -351,7 +358,6 @@ void StageSign::Step(int dt)
         ExtendAxis(az.x, mn.x, mx.x);
         ExtendAxis(az.y, mn.y, mx.y);
         ExtendAxis(az.z, mn.z, mx.z);
-        Vec3 s;
         s.x = mx.x - mn.x;
         s.y = mx.y - mn.y;
         s.z = mx.z - mn.z;
@@ -398,23 +404,23 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.SetBox(mn, mx);
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
-        CarBody* c = body;
-        c->dt = (float)dt * 0.001f;
+        body->dt = (float)dt * 0.001f;
         Vec3 g(0.0f, 0.0f, 0.0f);
-        g.y = c->mass * -14.715f;
+        g.y = body->mass * -14.715f;
 #if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
-        SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
+        SetFi(&c->force.x, *(int*)&c->force.x, body->force.y + g.y, *(int*)&c->force.z);
 #endif
-        c->force += g;
-        Vec3 dir = c->vel;
+        body->force += g;
+        Vec3 dir = body->vel;
         float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
             Scale(dir, 1.0f / dir.Length());
 #if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
             ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
 #endif
-            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+            body->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
         }
+        CarBody* c = body;
         c->Integrate();
         // 2026-12-19 (iteration 272): FUN_0041fc60 is CarBody::ResolveContacts (previous line `c->FUN_0041fc60(0, st);`: commit 3ac94a9).
         c->ResolveContacts(0, st);

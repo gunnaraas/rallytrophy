@@ -190,6 +190,14 @@ static LONG WINAPI veh(EXCEPTION_POINTERS* e){
         for(j=0;j<7;j++){ unsigned t=W(0x1079d6ec,4*ord[j]),q=bad(W(0x1079d6c8,4*ord[j]))?0:W(W(0x1079d6c8,4*ord[j]),0),x=W(w,0x1c); int in=0; for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==(x&~31u)&&(W(q,8)>>(x&31)&1))in=1; if(!t&&!in)fprintf(out," %d",ord[j]); }
         { unsigned d=W(i,0x18),g=0; if(!bad(d)&&B(d,8)==1&&!bad(W(d,0x18))&&!bad(W(W(d,0x18),8)))g=W(W(W(d,0x18),8),0x1c); if(W(i,4)==0x12&&!bad(d)&&B(d,8)==5&&!bad(W(d,0x28))&&!W(d,0x20)&&(!W(d,0x2c)||(!(B(d,0x10)&15)&&!W(d,0x24)))){ g=W(W(d,0x28),0x18); g=bad(g)?0:W(g,0x1c); } fprintf(out," op %x line %d dest %d\n",W(i,4),(int)*(unsigned short*)(i+0x10),(int)g); } }
       else if(a==0x1073cc74) fprintf(out,"@T got web %x = %d\n",e->ContextRecord->Edx,(int)e->ContextRecord->Ecx);
+      else if(a==0x10732f7c){ /* iteration 310: entry of the register choice: ecx = web, [esp+4] = interference set. One @N2 line per uncoloured neighbour of positive weight that adds to a cost: allowed registers and preferences */
+        typedef unsigned (__fastcall*WB)(unsigned); unsigned w=e->ContextRecord->Ecx,q,x,r,p; int b,j,c; static const char ord[]={1,2,3,7,8,4,6}; q=W(W(e->ContextRecord->Esp,4),0);
+        for(;q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) for(b=0;b<32;b++) if(W(q,8)>>b&1){ x=((WB)0x107258da)(W(q,0)+b); if(bad(x)||(int)W(x,0x3c)<=0)continue;
+          for(c=0,j=0;j<7;j++) for(r=W(W(x,0x20),0);r&&!IsBadReadPtr((void*)r,12);r=W(r,4)) if(W(r,0)==0&&(W(r,8)>>ord[j]&1))c++;
+          if(c!=1&&!W(x,0x34))continue;
+          fprintf(out,"@N2 of web %d: web %d {%d/%d} prio %d weight %d allowed",W(w,0x1c),W(x,0x1c),bad(W(x,0))?-1:(int)W(W(x,0),0x1c),bad(W(x,0))?-1:B(W(x,0),4),W(x,0xc),W(x,0x3c));
+          for(j=0;j<7;j++) for(r=W(W(x,0x20),0);r&&!IsBadReadPtr((void*)r,12);r=W(r,4)) if(W(r,0)==0&&(W(r,8)>>ord[j]&1))fprintf(out," %d",ord[j]);
+          for(p=W(x,0x34);p&&!bad(p);p=W(p,0)) fprintf(out," pref %d:%d",(int)W(W(p,4),0x1c),(int)W(p,8)); fprintf(out,"\n"); } }
       else if(a==0x107330fd){ /* iteration 302: register choice. [esp+0x14] = web, edi = the register chosen: priority, weight, allowed registers, cost of each (lowest wins, first of 1 2 3 7 8 4 6 on a tie) */
         static const char ord[]={1,2,3,7,8,4,6}; unsigned w=W(e->ContextRecord->Esp,0x14),y=W(w,0),q; int j,best=0,bc=0;
         fprintf(out,"@C {%d/%d} web %d prio %d second %u weight %d allowed:",bad(y)?-1:(int)W(y,0x1c),bad(y)?-1:B(y,4),W(w,0x1c),W(w,0xc),W(w,0x40),W(w,0x3c));

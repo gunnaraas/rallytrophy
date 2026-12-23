@@ -86,3 +86,5 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
   `LOOP` (one loop, inner first), `hoist`, `reduce` (candidate for strength reduction), `new IV` / `start` / `update` / `behind`, `combine`, `test candidate`, and the
   preheader and latch after each step. Line numbers are those the compiler sees: compare them with each other, not with the file.
 - `loopcheck.py c2t.out ... [-v]` checks the order rules on these lines and prints the counts. Latches are checked by replaying the insertions.
+
+Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour web of positive weight that adds to the cost of a register for the web being coloured (its number, symbol, priority, weight, allowed registers).

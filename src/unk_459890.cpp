@@ -48,7 +48,7 @@ struct HitBody {
     float f0a4;                        // 0xa4
     BYTE unka8[0xb4 - 0xa8];
     float f0b4;                        // 0xb4
-    float centre[3];                   // 0xb8
+    Vec3 centre;                       // 0xb8 (2026-12-22, iteration 310: was float[3])
     BYTE unkc4[0x124 - 0xc4];
 #if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
@@ -395,6 +395,10 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // sharing `part` gives 150 (not kept, no evidence for one of them). Open as before: loop 2's cursor in edi (800) instead of ebx (900), the pooled
 // zero at `if (v->trunk)`, v's slot (-0x2c, original -0x14); new to the list: the spring cursor of the wheel loop takes ebx, original edx. No effect on
 // them: declaration places, shared indexes / records, getter / setter forms. SetDamage(Clamp01(a), Clamp01(b)) rebases the wheel cursor (1605 or more).
+// 2026-12-22 (iteration 310): 156 -> 150 differing: the body centre is a Vec3 read through body (no centreP local). Previous lines: commit 5acfd786.
+// Traced: the hit loop's cursor costs edi 800 (the body web, weight 8) and ebx 900 (the pooled 0, weight 6, and the pooled 1.0f, weight 3),
+// so it takes edi; the original has ebx. It needs a body web of weight 10 or more, or the two constants together 7 or less. In every probe
+// that met this the trunk test (`test ebx,ebx`) and the wheel loop's spring cursor (edx) came right too, but none kept 3722 bytes.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -413,8 +417,7 @@ void Car::ProcessContacts()
     Vec3 centre;
     const float* trans = body->pos;
     const float* mat = body->matrix;
-    const float* centreP = body->centre;
-    const float* in = centreP;
+    const float* in = &body->centre.x;
     float* out = (float*)&centre;
     BODY_TRANSFORM();
 
@@ -616,7 +619,7 @@ void Car::ProcessContacts()
     // front zone
     if (v->zone750 < 1.0f) {
         HitVec p;
-        p.x = *centreP;
+        p.x = body->centre.x;
         p.y = 0.0f;
         p.z = body->f0b4 - 0.25f;
         float acc = v->zone750;

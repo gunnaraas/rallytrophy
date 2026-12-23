@@ -11534,3 +11534,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   are exact: the order is not proven). DynamicMesh::obj is a StageAnimator* now (was DynMeshObj*, a stand-in).
 - CityLight::Render 0x46f360 (48 -> 0, no fakematch): each `x *= (k = size)` left an x87 copy entry in the 81-entry window; ScaleVec for R and U leaves none. Then quad[i].position = c, FlareUV's last corner as
   the others, Dot(-d, Forward()) as in CarLight::Render.
+
+## Iteration 310, fourth part (StageSign::Step structure, ProcessContacts 150) (2026-12-22)
+
+- StageSign::Step 0x40a850 (2073 / 1648 -> 2068 / 1421 of 2098; x87check --sym 48/48 events, 0 differ, was 1): `for` with all tests as `continue` (traced: `it` gets ebx, i stays in memory),
+  time advanced first, mn / mx / s declared together. With two more locals for the box pointers it is 2098 bytes and 18 differing; not merged (single-use locals without a precedent, as in iteration 248),
+  the exact text is in the comment above the function. What then remains: `fstp [g.y]` against `mov edx,[force.x]`, and dir's y / z squares in SquaredLength and Length. 269 forms of box access,
+  body / c, g, dir and the player reads: none better. An accessor on ColHolder: no effect.
+- Car::ProcessContacts 0x459910 (156 -> 150): traced with a new hook. Loop 2's cursor costs edi 800 (the body web, weight 8) and ebx 900 (the pooled 0, weight 6, and the pooled 1.0f, weight 3). For ebx: a body
+  web of weight 10 or more, or the two constants together 7 or less. That one cause covers three of the four open points (the trunk test and the wheel loop's cursor follow). v's slot is separate: b must rank before a.
+- tools/c2trace/proxy.c: hook 10732f7c prints `@N2` lines: each uncoloured neighbour web that adds to a register's cost, with its weight and allowed registers.
