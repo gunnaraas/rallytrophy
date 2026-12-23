@@ -12008,3 +12008,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - analysis/leads/stage_ctor_322/ is merged except forced_504.patch (diagnosis only; no longer applies).
 - Wish: SceneNode::name as std::string (the constructor reads it through a cast at each use).
 - Result of iteration 323: 2063 -> 2064 / 21. Baselines: ehcheck 6 (535 / 529), reloccheck 37 / 0, relocset 2 of 21 differ, phantoms 405.
+
+## Iteration 324, first part (PrintWide, RainEffect::Update, Sky::Update: unchanged, conditions narrowed) (2026-12-23)
+
+- PrintWide 0x4a97f0 (9): `pen` and `left` share the dead `text` argument slot in the original, baseY has its own. One variable for both: 768 bytes, and pen is then live across the vf68 call: the original has two variables. `left` must be placed
+  before baseY (about 4 counted references, it has 2).
+- RainEffect::Update 0x473470 (36): operand order only. Member-wise copies of axisA / axisB fix the A / B y and z products, but turn B.x and the wind products; sharing the axis vectors moves the frame.
+- Sky::Update 0x475eb0 (49): traced: y has 4 references and takes [ebp+0x10]; s, cs and ty have 3 each, and the two statements that define s are folded into one definition. If s reached 4 references before y, all four slots would be the
+  original's (inferred, not tested).

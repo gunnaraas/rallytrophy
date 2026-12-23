@@ -296,6 +296,9 @@ static inline float GroupedLength(const Vec3& v)
 // the first (kept). The loop's window needs one x87 entry fewer: (float)cos beside sinf gives 29 differing bytes, but no exact function mixes the two
 // for one angle and the consistent pairs are worse (insdiff lines with sqrtf: cosf / sinf 56, cos / sinf 46, cos / sin 60), so not kept: the
 // original has one entry fewer somewhere else in that window. Also open: the length sum (operator=, above) and the tx / ty / cs slot ties.
+// 2026-12-23 (iteration 324, traced slot candidates, ~50 forms, 49 unchanged): y has 4 references and takes +0x10; s, cs, ty have 3
+// each (the two statements of s are folded into one definition). The original's slots (s / v / ty at +0x10, y at +0x14, cs at -0x14)
+// follow if s is counted 4 times and before y. Declaration scope, statement splits and operand swaps do not change the count.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

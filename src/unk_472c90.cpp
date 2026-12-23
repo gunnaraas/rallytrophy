@@ -326,6 +326,9 @@ static inline void Scale(Vec3& v, float k)
 // factor `size` (598): component first, the original needs them below. wind.y/z (30, 160) are early because of the direct `wind.y` / `qa.y = wind.y`
 // uses, below the quotient (931): factor first. With no direct use of wind.y/z (subtract and clear helpers, `qa = wind`) they are late (1111, 1113) and
 // load component first as the original, but wind.x then moves. A.x = s->axisA.x copies make y/z early (599, 601 < factor 736) but move the splash pointer.
+// 2026-12-23 (iteration 324, ~14 forms, 36 unchanged): A / B as the construction's axis vectors (one pair for both uses, loop or
+// function scope) or declared at loop / function scope move the frame (562-787 diff lines). Member copies from s->axisA / axisB (x, y, z)
+// give A.y, A.z, B.y, B.z the original operand order, but B.x, the wind products and the splash pointer's base offset then differ.
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {
