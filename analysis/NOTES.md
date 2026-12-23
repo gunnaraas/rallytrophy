@@ -11183,3 +11183,16 @@ Extra (0x10739b8a): ALU / push / pop with memory source +1, memory destination +
 - Car::LoadTextures 0x463940 (35): the 1.0f load has 8 users and so priority 18 (x 1024); the original's place needs 13 or less: a predecessor edge or another web.
 - T_56b0b0::Update 0x499f80 (60): `fld m[1][2]` needs an alias edge from the y or z store (inferred). CityLight::Render 0x46f360 (82): the first
   DrawQuad window needs two entries fewer; about 40 spellings did not give it.
+
+## Iteration 305 (new / delete in header containers: none kept; four small functions) (2026-12-22)
+
+Each header tested alone over all files, `new T[n]` / `delete[]` for the explicit operator new / operator delete calls:
+- rallytrophy.h Array, unk_4b7a40.h DrawArray, unk_40b560.h GrowArray (`new int[]` only): no byte changes anywhere.
+- unk_481390.h NodeArray, GrowArray `delete[]`: LoadConfig 0x411600 lost by 3 bytes, nothing improves. GrowArray with both: C1001 in many files.
+- stage.h StRecVec: ~Stage 0x40ebc0 lost; also wrong, since TrackPoint has a destructor and delete[] would expect a count in front of the array.
+So the iteration 304 lever is about calls to ordinary functions (PoolFree), not explicit operator calls. Do not repeat this sweep.
+
+- ServiceMenu::Init 0x4470a0 (25): web 73 (`stageNo + 1 + i`, only esi allowed) and web 57 (the hoisted `(rallyNo * 5 + 0x5f) * 2`, eax), both priority 75
+  (variable roles inferred). The original computes the loop's start value before the hoisted expression: a loop preheader order, not a priority; pass not read.
+- ReplayFiles::Load 0x403ca0 (27): the last scratch pick before the car loop's Read `lea` takes edx, so the rotor is at eax; one more pick earlier (mod 3).
+- MeshSet::Load 0x401cf0 (12): 12 variants, 8 identical, 4 worse. StageGrid::Build 0x40fcc0 (12): nothing new tried.
