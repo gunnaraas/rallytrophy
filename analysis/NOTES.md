@@ -11755,3 +11755,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ShadowUpdater::Update 0x4b9d30 (16, unchanged): all three conditions are known; with 2 dummy variables before prod's sums, 20 at `ScenePoint w` and b accumulated (`bx = q.m[0]*n0; bx = q.m[8]*n2 + bx; bx = q.m[4]*n1 + bx;`, as in
   the exact ParallelShadow::RasteriseObject 0x4721b0) the build is EXACT. So only natural code that adds 2 + 20 symbols is missing. LEAD, raw 8: a __forceinline SetInverse(out, m) for invBody / invCam only, component stores for
   the zero and up rows, accumulated b, reordered invProd sums. Held back: it fits only two of the four inversions (on all four 46 or more).
+
+## Iteration 317, first part (ServiceMenu::Init, ReplayFiles::Load, Car::LoadTextures: nothing changed) (2026-12-23)
+
+- ServiceMenu::Init 0x4470a0 (25): only the loop preheader. The original puts stageNo + 1 in eax, stores it to [ebp+0xc] before the `rallyNo * 5` lea and reloads esi at the loop top. The priorities (w73 running n 75, w57 the
+  hoisted (rallyNo * 5 + 0x5f) * 2 75) are not the cause: the start value must stand before the hoisted expression in the preheader. No form tried this round.
+- ReplayFiles::Load 0x403ca0 (27): the scratch rotor is at 1 at the Read `lea` (line 81 of the function) and must be at 2: one more pick (mod 3) between lines 27 and 81 that leaves no instruction. No form tried this round.
+- Car::LoadTextures 0x463940 (35): on the real Sprite with SetColor instead of the FlareSprite view (17 variants): 111 to 951 raw lines against 4. SetColor takes inline budget there: ~string is called out of line (2876 bytes).
+  The view is still to be retired, but not with this spelling. Condition of the rest as before: the `1.0f` load has scheduler priority 18 and needs 13 or less (not measured again).
