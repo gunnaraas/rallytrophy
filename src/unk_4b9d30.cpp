@@ -33,7 +33,9 @@ static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.
 #if 0 // 2026-12-17 (iteration 261): ScenePoint (the SceneNode position and ScenePoint::operator-'s result). Old line:
 static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
 #endif
+#if 0 // 2026-12-22 (iteration 312): the eye row is assigned as axes.Row(3) = cam->position; no user left. Old line:
 static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
+#endif
 // NONMATCHING: RALLYTROPHY 0x4b9d30 (draft: the world-point transform (centre*matA + pos) is the Xform asm block (frame now ebp as original; 1563 vs 1750 bytes, ~1395 differ mostly from shifts). Remaining: EH state 3 and sub esp 0x224 (ours 2 / 0x210), the original reuses the arg slots [ebp+8..0x14] for temporaries (more asm), different dot-product order in the vertex loop)
 // Tried 2026-10-30 night: cam/body matrices via local pointers (cm), 4 early + 5 late dtor objects (V3E w/tmp/X5) gives sp 0x224, EH state 3 and 1748 bytes (326->316 insns; cm alone 308); operand order of the translation products ignores source order, matrix slots ignore declaration order (original: invBody -0x230, invProd -0x1f0, clip -0x1b0, invCam -0x170, invAxes -0x130, prod -0xf0); X5 candidates u/a/d/up all worse.
 // Tried 2026-11-01 re-pass: vertex loop and pre-loop scaling rewritten to the original's fadd association (clip scaled in place after the q copy; u=(g3+g1)+(f4+ang), v=(f8-g2)-g4; a rounding fix, 316->319 insns only because of slot cascade); matrix declaration order (6 orders, incl. original slot order) and q.m[16] position make no difference to slots; temps/volatile on g2/g4 and bm-sum temp variants worse; 313-331 insns differ, too far for permute.
@@ -121,6 +123,14 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // original's grouping written out for invProd and invAxes. The argument homes of both X87Cross calls are right now: they were a window
 // position, not an address expression. Left: operand order of four products (symbol numbers), and the 81-entry window
 // before Multiply(clip) (the original's second window has at most one entry without code between side's y * y and the invAxes.m[13] store).
+// 2026-12-22 (iteration 312): 1750 bytes, raw insdiff -/+ 44 -> 22 lines. Previous lines: commit 8b843699. The scheduling windows match now: the
+// 81-entry windows counted from the function start need no x87 copy entry (op 162) in the side / up lengths (unparenthesised sums, which VC6
+// orders as the original does) and none for the float copies of the scale (`(float)dk * axes.m[8]`, no dkf / ukf locals). The direction's
+// sum keeps its parentheses: unparenthesised VC6 adds x * x first (the original (z + y) + x). The up row, the eye row and the cleared
+// translation row are whole-vector assignments through Row(i), which sets the count of the function's own symbols: the inlined DotZYX
+// parameters are numbered after them, and an x term's operand order is that number mod 8 (all six body / cam sums match; tried
+// with 0 to 39 dummy locals: they match only for multiples of 8). Left: pair order in invProd.m[13] and invAxes.m[13] / m[14], pair and
+// operand order in invProd.m[12]: p1 < p13, p2 < p14 but p12 < p0 (first-use numbers), and row 3 of axes with [13] numbered well above [14].
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -135,14 +145,11 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     invCam.m[13] = -DotZYX(cw.Row(3), cw.Row(1));
     invCam.m[14] = -DotZYX(cw.Row(3), cw.Row(2));
     prod.Multiply(&body->world, &invCam);
-    float* p = prod.m;
     invProd.SetInverseOf(prod);
-    invProd.m[12] = -((p[12] * p[0] + p[14] * p[2]) + p[13] * p[1]);
-    invProd.m[13] = -((p[12] * p[4] + p[13] * p[5]) + p[14] * p[6]);
-    invProd.m[14] = -((p[13] * p[9] + p[14] * p[10]) + p[12] * p[8]);
-    p[13] = 0.0f;
-    p[14] = 0.0f;
-    p[12] = 0.0f;
+    invProd.m[12] = -((prod.m[0] * prod.m[12] + prod.m[2] * prod.m[14]) + prod.m[1] * prod.m[13]);
+    invProd.m[13] = -((prod.m[4] * prod.m[12] + prod.m[5] * prod.m[13]) + prod.m[6] * prod.m[14]);
+    invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
+    prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
 
     ScenePoint w;
     float x = cam->world.m[8];
@@ -179,29 +186,27 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
 #endif
     double dy = axes.m[9], dz = axes.m[10];
     double dk = DAT_004e1348 / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
-    float dkf = (float)dk;
-    axes.m[8] = dkf * axes.m[8];
+    axes.m[8] = (float)dk * axes.m[8];
     axes.m[9] = axes.m[9] * dk;
     axes.m[10] = axes.m[10] * dk;
-    axes.m[4] = 0.0f; axes.m[5] = 1.0f; axes.m[6] = 0.0f;
+    axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
     X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
     double az = axes.m[2], ay = axes.m[1];
-    double ak = DAT_004e1348 / (float)sqrt((axes.m[0] * axes.m[0] + ay * ay) + az * az);
+    double ak = DAT_004e1348 / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
     axes.m[0] = axes.m[0] * ak;
     axes.m[1] = axes.m[1] * ak;
     axes.m[2] = axes.m[2] * ak;
     X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
-    Set3(&axes.m[12], cam->position);
+    axes.Row(3) = cam->position;
     double uy = axes.m[5], uz = axes.m[6];
-    double uk = DAT_004e1348 / (float)sqrt((axes.m[4] * axes.m[4] + uz * uz) + uy * uy);
-    float ukf = (float)uk;
-    axes.m[4] = ukf * axes.m[4];
+    double uk = DAT_004e1348 / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+    axes.m[4] = (float)uk * axes.m[4];
     axes.m[5] = axes.m[5] * uk;
     axes.m[6] = axes.m[6] * uk;
     invAxes.SetInverseOf(axes);
-    invAxes.m[12] = -((axes.m[12] * axes.m[0] + axes.m[14] * axes.m[2]) + axes.m[13] * axes.m[1]);
-    invAxes.m[13] = -((axes.m[13] * axes.m[5] + axes.m[14] * axes.m[6]) + axes.m[12] * axes.m[4]);
-    invAxes.m[14] = -((axes.m[13] * axes.m[9] + axes.m[14] * axes.m[10]) + axes.m[12] * axes.m[8]);
+    invAxes.m[12] = -((axes.m[0] * axes.m[12] + axes.m[2] * axes.m[14]) + axes.m[1] * axes.m[13]);
+    invAxes.m[13] = -((axes.m[5] * axes.m[13] + axes.m[6] * axes.m[14]) + axes.m[4] * axes.m[12]);
+    invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
     clip.Multiply(&body->world, &invAxes);
 
     float k = DAT_004e1be8 / radius;

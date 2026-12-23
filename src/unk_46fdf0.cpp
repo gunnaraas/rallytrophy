@@ -994,6 +994,12 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // with relocations resolved the original computes dn as (z + y) + x and the v0 plane test as (x + y) + z, as written; VC6 had
 // re-associated ours to (x + z) + y and (z + y) + x. Parentheses keep the written association (see Prepare's 2026-12-20 line). The
 // v1 / v2 tests and the squared length already matched. dn alone: 1788 / 1082; v0 alone: 1792 / 1064.
+// 2026-12-22 (iteration 312): the record pointer f steps with j and is read once per mesh right after the kind1c test, its circle by reference
+// (no cp cursor, no faces base), idx[0] is read at both uses (no i0 local: the original masks the zero-extended value once per use) and the
+// planes are named by index (no pl local). 1787 -> 1794 bytes (original 1788), raw insdiff -/+ 319 -> 293 lines. Previous lines: commit 8b843699. Traced by count: the x-term operand
+// orders of the three plane tests follow the number of the function's own symbols mod 8 (checked with 0 to 15 dummy locals). Left: the
+// original keeps i (and the zero of both At calls) in ebp from the entry on, ours starts i at the loop in esi; the second record pointer
+// is anchored at circle.center.z (+0x18), ours at center.y (+0x14); the idx / n0..n2 registers of the three EmitVertex blocks.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
@@ -1008,6 +1014,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         if (mesh->material->kind1c != 1) {
             continue;
         }
+        TriangleRecord* f = table->records[i];
         unsigned nv = mesh->count;
         unsigned nf = mesh->triangleCount;
         if (nv > 0x4000) {
@@ -1017,10 +1024,10 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
         // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
-        float* cp = &table->records[i]->circle.center.z;
-        TriangleRecord* faces = table->records[i];
-        for (unsigned j = 0; j < nf; j++, cp += 8, idx += 3) {
-            TriangleRecord* f = &faces[j];
+        // 2026-12-22 (iteration 312): one record pointer stepped with j, the circle by reference (was a hand-written `cp` cursor beside
+        // `faces[j]`): VC6 makes the second pointer itself, as in the original.
+        for (unsigned j = 0; j < nf; j++, f++, idx += 3) {
+            const SceneSphere& c = f->circle;
             // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
             // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x). Old lines:
 #if 0
@@ -1031,11 +1038,11 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
-            float faceRadius = cp[1];
+            float faceRadius = c.radius;
             Vec3 o;
-            o.x = g_shadowSphere.centre.x - cp[-2];
-            o.y = g_shadowSphere.centre.y - cp[-1];
-            o.z = g_shadowSphere.centre.z - cp[0];
+            o.x = g_shadowSphere.centre.x - c.center.x;
+            o.y = g_shadowSphere.centre.y - c.center.y;
+            o.z = g_shadowSphere.centre.z - c.center.z;
             float s = g_shadowSphere.radius + faceRadius;
             float d = o.z * LightRow(2).z;
             d = o.y * LightRow(2).y + d;
@@ -1048,19 +1055,17 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
                 continue;
             }
             WORD n0, n1, n2;
-            WORD i0 = idx[0];
-            SceneVertex* v0 = verts + i0;
+            SceneVertex* v0 = verts + idx[0];
             SceneVertex* v1 = verts + idx[1];
             SceneVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
-                ShadowPlane* pl = &g_shadowPlanes[k];
-                if ((pl->nx * v0->position.x + v0->position.y * pl->ny) + v0->position.z * pl->nz - pl->d > 0.0f
-                    && v1->position.z * pl->nz + v1->position.y * pl->ny + pl->nx * v1->position.x - pl->d > 0.0f
-                    && v2->position.z * pl->nz + v2->position.y * pl->ny + pl->nx * v2->position.x - pl->d > 0.0f) {
+                if ((g_shadowPlanes[k].nx * v0->position.x + v0->position.y * g_shadowPlanes[k].ny) + v0->position.z * g_shadowPlanes[k].nz - g_shadowPlanes[k].d > 0.0f
+                    && v1->position.z * g_shadowPlanes[k].nz + v1->position.y * g_shadowPlanes[k].ny + g_shadowPlanes[k].nx * v1->position.x - g_shadowPlanes[k].d > 0.0f
+                    && v2->position.z * g_shadowPlanes[k].nz + v2->position.y * g_shadowPlanes[k].ny + g_shadowPlanes[k].nx * v2->position.x - g_shadowPlanes[k].d > 0.0f) {
                     goto skip;
                 }
             }
-            n0 = EmitVertex(i0, v0);
+            n0 = EmitVertex(idx[0], v0);
             n1 = EmitVertex(idx[1], v1);
             n2 = EmitVertex(idx[2], v2);
             g_shadowIndexOut[0] = n0;

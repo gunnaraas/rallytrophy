@@ -11606,3 +11606,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - AIDriver::UpdatePathTarget 0x49c130 (2786): the original loads DAT_004e134c once (0x49c34f), keeps it on the x87 stack and stores it to C.y, D.y, A.y, B.y. Both A.y and B.y from the constant: the top matches and relocset is clean,
   but the later branches move (raw 568 -> 964): trace that block move next.
 - Lever: a getter of a member gives a compare a register operand while webs are coloured, so constants shared with it lose weight.
+
+## Iteration 312, third part (ShadowUpdater::Update 16, ProjectMeshes) (2026-12-22)
+
+- ShadowUpdater::Update 0x4b9d30 (60 -> 16 at 1750 of 1750; raw insdiff -/+ 44 -> 22; x87check 26/26, 0 differ): rows assigned as whole vectors (prod.Row(3), axes.Row(1), axes.Row(3)); no float copies of the
+  scales and no parentheses in the side / up lengths (each leaves an op 162 entry, which moves the 81-entry scheduling windows). Left: pair and operand order in invProd.m[12], m[13], invAxes.m[13], m[14].
+  Rule seen by count (0 to 39 dummy locals): an x term's operand order follows the inline parameter's number mod 8; parameters are numbered after the function's own symbols.
+  LEAD: `double dz = axes.m[10], dy = axes.m[9];` 16 raw lines instead of 22, but breaks the direction row's [z, y] loads.
+- ParallelShadow::ProjectMeshes 0x471ab0 (1787 / 1134 -> 1794 / 1123 of 1788; raw 319 -> 293; x87check 22/22, 1 differs as before): one stepped record pointer, circle by reference, planes by index. Left: i and
+  the zero of both At calls in ebp from the entry; second record pointer anchored at +0x18 (ours +0x14); idx / n0..n2 registers of the EmitVertex blocks (about 60 spellings: none).
