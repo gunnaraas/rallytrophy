@@ -1588,6 +1588,10 @@ struct AiVelocity {
 // operator=, by-value or reference form of a gave both.
 // LEAD, 2026-12-23 (iteration 320, merge review, not merged): `float ay = va.y; a.y = ay;` gives 522 bytes (the exact size), 60 differing. Refused: slot [0x14] is not that local. With it the build
 // stores a.y, reloads it and copies it to [0x14], so [0x14] is the y() temporary of Length(), as [0x10] is z's. Left with it: the original stores y by `fst` + `fstp [0x14]` and copies z by integer moves.
+// 2026-12-23 (iteration 327, traced, 16 variants, code unchanged): the y / z temps are the results of Y() / Z(). Pass 0x10711afa forwards each of them (one
+// definition, one use) and puts an x87 copy (op 162) around the forwarded read, so both are moved by fld / fstp. The original needs plain float copies
+// (op 15b) that this pass does not forward and the shared-expression pass does not see through: z is then an integer move and y, whose value is known
+// from va.y, the fst / fstp. Sq(float) by value, locals in Length(), SquaredLength() and a copy of a: folded into a.y / a.z, or the same op 162.
 int AIDriver::CanOvertake(Player* other)
 {
     int result = 0;

@@ -12098,3 +12098,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ParallelShadow::Prepare 0x470940: 167, unchanged (7 variants, no trace yet).
 - LEVER confirmed again: a helper that takes ALL objects of one step (three vertices) instead of three calls with one each.
 - Result of iteration 326: 2067 -> 2068 / 17, 95.61% of the bytes. Baselines: ehcheck 7 (539 / 532), reloccheck 32 / 0, relocset 1 of 17, phantoms 401.
+
+## Iteration 327, first part (Collide exact) (2026-12-23)
+
+- CarBody::Collide 0x41ca70 (3423 bytes): 54 -> EXACT; src/unk_41b9e0.cpp is complete. ScaleEdge(edge, lo, hi) for the three edges with the width assigned inside the first product: this leaves an x87 copy (op 162, no code) that takes the integer
+  slot of cycle 28, so the EH state store goes to cycle 29. EXTEND for the nine edge components as a macro: the fields have to be named in Collide itself, so that their symbol numbers are below the width's. Unused Vec3 after `pt`: the
+  original has the object (state 8, empty destructor, no instruction), and 1.00 has it too (0x41b170: state 3 at ebp-0x5c). ScaleEdge's form and the Vec3 are tagged fakematch. Found by trying: the body of EXTEND (nine spellings).
+- RULE: ops without code (x87 copies, op 162) still take a scheduler slot. If an integer instruction is issued one cycle too early, look for a float value that is assigned and used in one expression.
+- LEAD (EH data): the unused objects of Collide (built ebp-0x15c, original ebp-0x80) and CollideWith (built ebp-0xa8, original ebp-0x68) both sit too low. Names were tried (8 and 95). Not tried: another size or type of the object, or its scope.
+- LEAD: Car::CollectNearbyGeometry 0x4581f0 (exact, with fakematch parentheses) probably used the same ScaleEdge / EXTEND: with them and without the parentheses its scaling block fits, the query tail then differs (920 of 923 bytes, 73 raw lines).
+  analysis/leads/collectnearby_327_cn.py, variant `unph`. Then both files could share the helpers.
+- CanOvertake 0x49f1f0: unchanged (338), traced: the y / z temps are the results of Y() / Z(); pass 0x10711afa forwards each (one definition, one use) and wraps the read in op 162, so both go by fld / fstp. The original needs plain float copies
+  (op 15b) which that pass does not forward and the shared-expression pass does not see through. 16 variants, none.
+- 2068 -> 2069 / 16, 96.07% of the bytes. Baselines: ehcheck 8 (540 / 532), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.

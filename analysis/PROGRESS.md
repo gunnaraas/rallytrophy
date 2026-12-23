@@ -38,6 +38,7 @@ file (queue and log), and leaves `python3 -I tools/match.py` fully passing.
 - 2026-12-23 (loop iteration 324): TriCollector on std::vector, Car::Car 2790 -> 1214 (15 instructions besides stack slots). StageGrid::Build exact (2065 / 20), Stage::Stage 4702 -> 839.
 - 2026-12-23 (loop iteration 325): Stage::Stage (8656 bytes) and Car::Car (13705 bytes) exact (2067 / 18, 94.80% of the bytes).
 - 2026-12-23 (loop iteration 326): CarBody::CollideWith (6021 bytes) exact (2068 / 17, 95.61% of the bytes), Collide 436 -> 54, ProjectMeshes 1037 -> 597.
+- 2026-12-23 (loop iteration 327): CarBody::Collide exact (2069 / 16, 96.07% of the bytes); the collision file is complete.
 - 2026-12-23 (loop iteration 321): 3 exact: LobbyScreen::Draw (multiplayer lobby), Game::RunArcade (arcade mode) and ServiceMenu::Init (2062 / 23). CollideWith, Collide, UpdateWheelContact, InitEnvironment: no change, conditions re-traced.
 - 2026-12-23 (loop iteration 320): 1 exact, RaceSession::RaceLoop, the main race loop (2059 / 26). AIDriver::ScanObstacles 191 -> 183. ParallelShadow::ProjectMeshes at the exact size (1123 -> 1037). Car::Car 8622 -> 4358; name compares fixed to _stricmp (also in LoadDriver).
 - 2026-12-23 (loop iteration 319): 1 exact, Wheel::UpdateForces, the tyre physics (2058 / 27). Car::ProcessContacts 150 -> 92, seven stand-in types retired. StageSign::Step 1425 -> 18, exact size. Stage::Stage on real types (phantoms 457 -> 439).
