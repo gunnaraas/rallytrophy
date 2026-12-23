@@ -27,7 +27,6 @@
 #include "model_triangle_cache.h"
 #include "unk_414330.h"
 #include "x87_cross.h"
-#include "debug_log.h"
 // Stage::~Stage (0x40ebc0): releases all owned sub-objects. Layout: include/stage.h.
 // Stage grid cell population (0x40f390).
 #include "unk_40b560.h"
@@ -498,6 +497,14 @@ void Anchor40c990();
 // Progress() instead of SpanAt gives 35057 but calls max_size inside three push_backs; a SpanAt-free spelling with the same call set is not found.
 // Open besides: sky loop counter in ecx beside its slot, order of the start stores, light colour stored through its address (component copies: +222 lines),
 // name pointer read again at the throw sites. Previous lines: commit 1a3dffb7.
+// 2026-12-23 (iteration 324): the log calls (iterations 322, 323; 16 in this function) are out again and the light colour is copied by component. Their empty statements count
+// for the inliner: with them the total before the last c_str was 35715, with both changes it is 34987, inside the window (34964, 35000], and that c_str is inlined as
+// in the original. The call set is then right but for one max_size, in the first append `ai += "data/stage"`: its nested budget is 39 there and has to be 41.
+// The 1.00 log texts, in order: "- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check", "Create track blocks", "Import collision data",
+// "Create collision blocks", "Create collision objects", "Load resetpoints", "Build objects", "Build pvs", "Add objects to buffer", "init environment", "load aidata: %s", "aidata ok".
+// The component copy gives the original's direct displacements. That 1.01 has no trace of the logs is inferred from the inline total, not proved.
+// Lead, not merged (a local used once): `SceneNode* node = e->node;` before Cell() in the loop over blockObjs gives the original's registers from there on.
+// 8682 / 4702 differing -> 8668 / 839, raw insdiff 560 -> 202. Previous lines: commit 56a4a7e1.
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[6];
@@ -582,7 +589,6 @@ Stage::Stage(int a, int b, int c, int d)
     std::string texDir(root);
     texDir += "textures/";
 
-    DEBUG_LOG("- Loading track: %s", stageModel.c_str());
     ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
 
     std::string skyModel(root);
@@ -615,16 +621,16 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // stage objects (model 1, list at +0x48)
-    DEBUG_LOG("Store Objects");
     for (i = 0; i < (int)mf1.objects.size(); i++) {
         SceneNode* node = mf1.objects[i];
         SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
-        DEBUG_LOG("imp obj: %s", ((const std::string*)&p->name)->c_str());
         if (node->type == 2) {
             if (((ShadowObject*)node)->kind == 1) {
                 node->id = 126;
                 ShadowObject* light = (ShadowObject*)p;
-                light->color = scene.lightColor;
+                light->color.x = scene.lightColor.x;
+                light->color.y = scene.lightColor.y;
+                light->color.z = scene.lightColor.z;
                 if (SquaredLength3(vec1c) > 0.1f) {
                     float nx = -vec1c.x;
                     float nz = -vec1c.z;
@@ -673,7 +679,6 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // model 1 list at +0x38
-    DEBUG_LOG("Track blocks");
     for (i = 0; i < (int)mf1.blocks.size(); i++) {
         ModelObject* t = (ModelObject*)mf1.blocks[i];
         blockObjs.push_back(t);
@@ -685,7 +690,6 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
-    DEBUG_LOG("Name check");
     int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
         SceneNode* node = mf1.parts[i];
@@ -781,7 +785,6 @@ Stage::Stage(int a, int b, int c, int d)
             z += vec188.z;
         }
     }
-    DEBUG_LOG("Create track blocks");
     for (n = 0; n < blockObjs.size(); n++) {
         // 2026-12-15 (iteration 240): StageDerived (was `StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);`, node read as `(SceneNode*)e->d[1]`).
         StageDerived* e = new StageDerived(blockObjs[n]);
@@ -791,7 +794,6 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // collision model (c.bmf)
-    DEBUG_LOG("Import collision data");
     std::string colModel(root);
     colModel += "models/stage";
     colModel += _itoa(stageCount, DAT_00508440, 10);
@@ -807,7 +809,6 @@ Stage::Stage(int a, int b, int c, int d)
         colBlocks[i]->SetFlag04(1);
         ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508480, (float)(i + 1) / (float)(int)mf3.blocks.size()));
     }
-    DEBUG_LOG("Create collision blocks");
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
 #if 0 // 2026-12-15 (iteration 239): ColHolder / ColModel (StColModel / StColTree retired)
@@ -825,7 +826,6 @@ Stage::Stage(int a, int b, int c, int d)
             delete o;
         ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508478, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
-    DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
         if (p->type == 1) {
@@ -853,26 +853,21 @@ Stage::Stage(int a, int b, int c, int d)
         ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508470, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
-    DEBUG_LOG("Load resetpoints");
     // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
     LoadReset();
     // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
     LoadSoundFiles();
-    DEBUG_LOG("Build objects");
     RAW->Build();
-    DEBUG_LOG("Build pvs");
     RAW->Fill();
     ScanEffects();
     // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
     LoadSounds();
-    DEBUG_LOG("Add objects to buffer");
     // 2026-12-15 (iteration 239): ModelCacheState takes the objects as ModelObject (the vector view was std::vector<void*>, the arguments void*)
     modelCache.Preload(*(std::vector<ModelObject*>*)&preloadObjs);
     for (n = 0; n < blockObjs.size(); n++)
         modelCache.Release(blockObjs[n]);
     modelCache.Release((ModelObject*)obj18);
     RestoreSceneControlWord(fpcw);
-    DEBUG_LOG("init environment");
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
     // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
@@ -885,9 +880,7 @@ Stage::Stage(int a, int b, int c, int d)
         ai += "data/stage";
         ai += _itoa(stageCount, DAT_00508440, 10);
         ai += ".ai";
-        DEBUG_LOG("load aidata: %s", ai.c_str());
         aiPath->Load(ai.c_str());
-        DEBUG_LOG("aidata ok");
     }
     // 2026-12-15 (iteration 234): the real Stage members (StStageRaw::LoadAnimals / Finish were views of Stage::Load / Reset); old lines:
     // RAW->LoadAnimals();
@@ -1227,62 +1220,18 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 }
 #endif
 
-// NONMATCHING: RALLYTROPHY 0x40fcc0
-// 1720 vs 1716 bytes: logic, calls and x87 blocks match; inline-asm helper argument stack slots and the loop-invariant ebx=0 register differ.
-// Tried 2026-10-30 night: 292->187 via `float r2 = rr*rr; if (len < r2)` and local GridPtrVec* r/a for the two Ins calls; loop forms/goto/declaration order/pragma flags (a,g,w,t,y,s) no effect; still differs: original loops are unrotated (head test once, i/ebx=0 in regs) and GridInsert block layout/slots.
-// Tried 2026-11-01 re-pass: ~25 variants (while/for-header/goto loop heads, volatile zero local for the ebx=0 compare, i/made/attached/ScenePoint/r,a declaration order, self pointer, ++i in progress expr, volatile flags, len-after-r2); none below 187 insns differ; still differs: loop-head layout (original unrotated, i in ecx, ebx=0 live) and GridInsert block layout.
-// 2026-11-13 pass: 187 -> 87 insns differ (1722 -> 1709 bytes): loops as `while (1)` + break (unrotated), `++k` in progress expr, GridInsert std::max(1,s) order, e/P!=f/last=e+1 forms, per-loop v=&c->records..; left: ecx/eax regs for nodeFirst[k]->node, branch-3 `mov ecx,eax; add eax,-4` vs lea.
-// 2026-11-17: 92 -> 84 insns (1709 -> 1710 bytes): k shares i (one loop var), allRefs.Ins direct, GridInsert f=last;--f. Left: i/made slot swap (made outranks i), orig `mov ebx,eax` nodeFirst copy, `add eax,-4` vs lea/sub (VC6 normalizes += -1 forms), j*0x48 operand order.
-// 2026-11-18: 21 -> 19 insdiff --norm lines: first-loop body wrapped in { } with `i++` after the closing brace (store lands after the ScenePoint dtor state reset, fixes H3). Failed: add -4 vs sub -4 (f-1, f+=-1, char/unsigned casts, M param, helper Adv, lea forms: VC6 always emits sub/lea), nodeFirst copy ebx (local nf, helper Front, g/n locals), Slot3 element reg (n/g locals), allRefs.Ins via local a/e (worse), made declared inside block (no change norm, raw worse).
-// 2026-11-18 round 2: real std::vector<int>::insert(end(),1,x) / push_back / std::copy_backward(P, last-M, last) / CB() helper / M param / static const 1: all keep `lea eax,[ecx-4]` or `sub eax,4` (real insert: 501 lines, push_back 316). `add eax,-4` appears in matched RecPool::Grow only for the Ucopy(last-M,..) call argument.
-// 2026-12-06 (rung 10, Sonnet): 19 -> 2 insdiff --norm hunks (1714 -> 1716 bytes = original size, 1200 -> 29 differing bytes). Levers: the three hand twin pairs (objFirst/objLast, cell and grid nodeFirst/nodeLast) are real std::vector members (header), so `i >= objs.size()`, `!cell->nodes.empty()`, `nodes.front()->node` give the original's size()/empty() shapes and the `mov ebx,eax` copy; refs/allRefs are a GridRefVec (std::vector<GridRef*> + out-of-line Ins 0x4bc680) used as `GridRefVec* r = &cell->refs; r->Ins(r->end(), 1, made)` and the same through a local `a` for allRefs (local this pointers give the original's lea-ecx-before-push-1 order); second loop `unsigned int n = nodes.size();` before `++i` in the progress expression. Only left: both GridInsert `last - 1` sites emit `sub eax,4` where the original has `add eax,-4` (re-tried f--, f -= 1, &f[-1], f + (-1), char/int casts, d - 1, real std::copy_backward: no change).
-// 2026-12-06 rung 10 corpus pass (~45 compiles, still 29 bytes): every in-place form of `f = last - 1` (f += -1, f + -1, unsigned/int M variables, GridInsert taking `unsigned M` like the real insert(P, M, X), char* arithmetic, own copy_backward template, forceinline Minus/Back helpers) compiles to `sub eax,4`; forms that name the source separately (d - 1, last - 1 into a new variable) give `lea eax,[ecx-4]` (478 differing bytes). The corpus shows `add reg,-4` only as the pushed ARGUMENT `last - 1` of the _Ucopy call (RecSlot/HashPool/TimedLists vectors), never for a loop-entry pointer; real vector<int> copy_backward (TimedLists::PushC 0x40b560) emits lea. VC6 insert reads _Last directly: `_Ucopy(_Last - _M, _Last, _Last); copy_backward(_P, _Last - _M, _Last); fill(_P, _P + _M, _X); _Last += _M;`.
-// 2026-12-08 (z1, ~55 compiles, 29 -> 12 differing bytes at 1716): loop 1 var i, loop 2 reuses i (store to home), loops 3/4 share ONE other var `k` (i/k split fixes loops 3-4 register style and i/made/rec slot sharing); made declared in its block; GridFrac inline helper (no effect). Left: fild temp slot (orig [ebp-0x14], ours -0x34 / i home -0x10), `push ecx` vs fidiv order in loop 2, two `add eax,-4` vs `sub eax,4`. Failed: loop-2 own var q/k (loops 3-4 register style flips, 360+), int done locals, j/m ints (39). (Merge 2026-12-08: the no-effect GridFrac helper was dropped, still 12.)
-// 2026-12-08 (a2, ~12 compiles, still 12 at 1716): function-scope int temp t/u for the fild value (t = i + 1 / t = ++i, one or two vars), function-scope n, `++i;` before the division (34), (float)(int)n / int n / inline nodes.size() / (i + 1) in loop 2 (773-826, size drops): no change in the fild slot or push ecx order.
-// 2026-12-08 (q5, rung 7, ~5 compiles, still 12 at 1716): LoadSpan-typed forceinline Frac(int done, int total, const LoadSpan&) for both progress expressions (size 1704, 1168 differing: inlined param slots reshuffle registers); named int d1/d2 for the fild value (no change). fild temp [ebp-0x14] vs ours and `push ecx` order and two `add eax,-4` remain.
-// 2026-12-08 (q5 pass 2, ~60 more compiles, still 12 at 1716): findings: original fild temp [ebp-0x14] shares the slot of the XformT/Slot3 argument temps and loop-3 x; ours is a late compiler temp (-0x34; loop 2 uses the i home). Progress expression forms (start-first, span-first, reciprocal, parenthesised, (int)n, implicit n, const n, int n, i+1 then i++): same 12 or 350-900 worse. Scopes: made at body/function scope (35/51), temp/done int locals at function/block scope (folded away by VC6), blocks around loop 1/2/both, k inside loops, i/k declaration order: no change. `add eax,-4`: negative int variable, static const -1, unsigned M, (int)f - 4, f--, &last[-1], last-1 first (467): no change; GridPtrVec/GridInsert retyped to BYTE** elements (records are BYTE* addresses): still 12.
-// 2026-12-09 (slot pass, ~14 compiles, still 12 at 1716): the original's loop 2 var is a pure register (esi, no home store) so its fild temp is [ebp-0x14]; a separate `q` for loop 2 fixes both loop-2 hunks (fild slot and push ecx order) but loop 4 then loads the records2c base straight into eax (orig: via esi), 362+ bytes and size 1714, for any k/i/q/m mix in loops 3-4. SetProgress after the block's closing brace: EH-state store moves (worse).
-// 2026-12-09 (rung 5, brute force, ~330 compiles, still 12 at 1716): permute.py 2 seeds x 40 rounds, declorder.py (nothing to permute), reorder.py (source order already best), 11 hand variants (Slot3 temp, loop-4 while form, unsigned/int loop compares, 0x2c*k operand order, len term order, bool attached, record decl order, nodes.size() inline): none below 12.
-// 2026-12-09 (rung 6, context, ~105 compiles, still 12 at 1716, FillCells unchanged 2091): not a symbol-table reactor: 0..30 unused typedefs at file top, after the last include, and 0..30 external dummy functions before Build change no byte. Also no effect: pragma optimize a/w/on/removed, GridInsert inline/extern forceinline/template, naked function before Build or before FillCells, extra function after Build; only `static` (non-inline) GridInsert changes it (1562 bytes, size 1015).
-// 2026-12-13 (iteration 126, rung 3b, ~80 compiles, still 12 at 1716, FillCells unchanged 2090): `add eax,-4` occurs in the whole exe only at these two sites plus 22 `push eax; push eax; add eax,-4; push eax` Ucopy(last - M) arguments; every other insert's loop entry is `mov edx,[esi+8]; lea eax,[edx-4]; mov ecx,edx` (temp in edx, d copied after). With unsigned M: `d = last; f = last - M` / for-init / std::copy_backward / own CopyBack(F,X,L) arg orders / retyped d / register / (void) refs / split --d;--f all give `mov ecx,[esi+8]; lea eax,[ecx-4]` (load lands in d, 467); `f = last - M; d = f + M` and CopyBack(P, last - M, M) put the load in f but emit `sub eax,4; lea ecx,[eax+4]` (368); in-place f -= M / f += -M / f = f + (0 - M) / (unsigned)-1: sub. Fild slot: loop-2 q (block or function scope, any i/q/k decl order) puts q's home with cell at -0x34 and loop 1's temp follows it (orig: both at -0x14 with x); q + i for loops 3-4 fixes all slots except the fild temps but moves the register base from loop 4 to loop 3 (371); records2c base spellings (i lever) do not move it; a function-scope address-taken int x shared by the fild and loops 3-4 grows the frame (789+).
-// original: FUN_0040fcc0
-// 2026-12-13 (iteration 131, rung 3b, ~50 compiles + probes, 12 -> 8 at 1716, insdiff --norm 6 -> 4, FillCells unchanged 2090): kept (natural): a function-scope `done` count used as the loop-1 progress value (`done = i + 1;` before SetProgress) and as the loop-2 counter, with i back for loops 3-4 (drops k). This fixes loop 2's push ecx order and keeps loop 4's register records base (the lead's q-only form moved it to loop 3, 371; `done + 1` then `done++` in loop 2 brings that back, 371). Left: both filds at -0x34 (done's home and loop 1's codegen temp share the cell/new-temp slot; orig -0x14 with f/x), two `sub eax,4`. Probes (scratch/probe): a fild home or int->float codegen temp (count 2) joins the LAST-created compatible slot in simple functions, but in an EH loop it gets a new slot; here only the cell slot is compatible, so the loop-1 memory locals in -0x30..-0x14 block it. No effect on the slot: done int/unsigned, declared before/after i or in one declarator, statement vs in-expression `done = i + 1`, SetProgress outside the block (EH store moves, 62), for-form loop 2, `++done;` statement, cell function-scope and reused in loops 3-4, new via inline helper; done shared with loop-3 x grows the frame (1745). add -4: probes show `add eax,-4` is VC6's `lea eax,[eax-4]` peephole (pushed Ucopy argument: CSE temp dies into the new value); the original needs the reloaded last in an anonymous temp copied to d BEFORE f = temp - 1; every form tried (named t, char*/unsigned t, const ref, VecEnd() inline returns, (d = last) - 1, f = d - 1, d = last; f = last - 1) puts the load in d (lea, 463-467) or keeps f in place (sub).
-// original: FUN_0040fcc0
-// Merge review 2026-12-13: the shared `unsigned int done` (progress value in loop 1 via `done = i + 1`, loop-2 counter)
-// is a reuse chosen for the slot (the loop-1 assignment is a one-use temp): steering in a non-exact function, NOT
-// merged; saved as a lead (8 bytes). Source unchanged (12 bytes).
-// 2026-12-14 (iteration 148, rung 3b, ~60 compiles, still 12 at 1716, FillCells unchanged 2349): FillCells-style typing does not apply: records48/2c as StageIntVec (CellLists list[3]/[4] or cast) changes Size() semantics, 1782 bytes. add -4: original loads last into eax, copies to ecx, then `add eax,-4` (anonymous temp as f base); tried GridInsert with unsigned M (f -= M, f - M, f + (0 - M), char* M*4, (int)M), integer-add form (unsigned)f + 0xfffffffc (VC6 canonicalises to sub), inline copy_backward helper GCB(F,L,X) in all 6 parameter orders / by-pointer getters GLast()/GLastM() / std::copy_backward / const ref to last (all load into ecx + lea, 465-467). Left: two `add eax,-4`, fild/push ecx order (done lead, 8 bytes, unchanged).
-// 2026-12-14 (iteration 187, Stage TU, re-measure only): still 12 bytes at 1716, insdiff --norm 3 hunks (two `add eax,-4`, loop-2 `push ecx` before fidiv). Build was in this TU before the 175/183 merges, and the rung-6 context probes (typedefs, dummy functions, pragmas) changed no byte, so the merge angle does not apply; no form left untried in the recorded history.
-// 2026-12-15 (iteration 228, rung 1, ~10 compiles): still 12 at 1716. A separate register-only loop-2 counter `q` plus `i` for loops 3-4 fixes BOTH fild slots and the loop-2 push ecx order, but swaps the loop-3/4 base forms (loop 3 gets `mov ebx,[a08]; mov eax,[iv]; add eax,ebx`, loop 4 the folded add): 1716/371, 26 insns; q + k for loops 3-4: only loop 4's `mov esi,[0x24c8]; mov eax,[iv]; add eax,esi` folds (1714/362, 3 hunks with the two add -4). In both: base/offset operand order and real element types (loop 3 Checkpoint* = Stage::arra08 with Cell(&cp->position.x); loop 4 an NpfRec-shaped 0x2c record, pointA at 0x14) change nothing. Header note: StageGrid is a Stage view (count48/records48 = checkpointCount/arra08, records2c/count2c = the .npf NpfRec array at 0x24c8/0x24cc).
-// 2026-12-16 (iteration 249, ~45 compiles): still 12 at 1716 (same four hunks). Kept (neutral, same bytes): plain for loops for loops 1 and 2 (no while(1)/break,
-// no inner block with i++ after it: the for form keeps the unrotated head and the EH-state store order) and `int i` / `int k` with uncast `(float)(i + 1)` /
-// `(float)++i` / `k < count48` (the old body is in `#if 0` below the function). Tried: the natural four-loop form with its own loop-2 counter (`int j`, for
-// loop, `(float)(j + 1)`) is the iteration-228 q variant, 371 (loop-2 push order right, both filds at -0x34, loop-3/4 base forms swapped); j/k for loops 3-4
-// 381, j declared at the top 371, loop-2 `++j` in the expression 397; loop-variable names (j/q/a/m, k/i/b) change no byte; the TU's own inline
-// Progress(label, done, total, phase) (Stage::Stage's helper) for both draws: 817 (float args) / 471 (int args); f or cell declared at the loop-body top: no change,
-// d there: 1693. StageGrid -> Stage member conversion not attempted: Build reads Stage's preloadObjs (StVecD<int>), gridEntries/objs144, loadingLabel (int) and
-// npfRecs, which need retyping first, and declaring Build in stage.h moves LoadConfig's symbol count (unk_411170.cpp includes stage.h).
-// 2026-12-22 (iteration 297, ~30 compiles, nothing kept: 12): NEW, the loop-3 / loop-4 base forms (folded `mov eax,[base]; add
-// eax,[iv]` vs `mov reg,[base]; mov eax,[iv]; add eax,reg`) are a COUNT TIE on redundant float parentheses, period 4 and
-// independent of where the pairs sit: this source + 1 or 3 pairs (the Draw fraction `((float)++i / (float)n) * span`, the len sum)
-// folds loop 4 (1714 B / 356), + 4 pairs is 12 again. The iteration-228 loop-2 counter (`int q; for (q = 0; q < nodes.size(); )
-// { nodes[q]..; (float)++q .. }`, loops 3-4 on i) fixes loop 2's `push ecx` but flips both loops (371); q + 3 pairs (Draw
-// fractions, nested, or `(d.z * d.z) + (d.y * d.y) + (d.x * d.x)`, the parenthesised-product style of exact CarEmitterB::Render
-// 0x479530; also 7, 11 .. 31 pairs) gives 8 (1716 B, raw insdiff 12 lines, x87check 0 differing): only the two fild temps
-// (-0x34 vs -0x14) and the two `sub eax,4` are left. Not kept: parentheses picked for a count residue are steering in a
-// non-exact function (lead: w1-scratch/leads/stagegrid_q_parens_8bytes.cpp of the iteration-297 session). Do not move the
-// count: declarations (`for (int q ..)`, `int i, q;`), `!x` / `== 0`, `d.x = d.x - p.x`, a paren around a leaf. GridInsert
-// `int* d = v->last; int* f = d - 1;` at residues 0-3: 463-603 (load lands in d). Residues 3 .. 31: fild slots and sub unchanged.
-// 2026-12-22 (iteration 302, c2 slot rule, NOTES): the first loop's fild temp has 2 references and is placed last (-0x34); the original's
-// -0x14 is the slot right after the 3-reference group (made, this), so it needs 3 counted references. No natural source found.
-// 2026-12-23 (iteration 317): 12 -> 6 differing (1716): real types (records48 / records2c are std::vector<Checkpoint*> and std::vector<NpfRec*>, the arrays Checkpoint* and
-// NpfRec*), four plain push_back calls, Progress() for the two progress lines, no optimize pragma. Left: one slot swap, traced: the original has i at -0x10 and made at -0x18,
-// ours the other way round (references: k 6, two temporaries 5 each, i 4, made 3): i needs 6 references, or 5 and the first place in the tie. One `i` for all four loops
-// gives every slot, but loop 4 then adds in the other order (1714 bytes, 346). Previous lines: commit ee7ce195.
+// FUNCTION: RALLYTROPHY 0x40fcc0
+// 2026-12-23 (iteration 324): 6 -> EXACT. One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that
+// the 1.00 build still uses (see the fakematch line). TRACED: the `records` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not
+// be 0 mod 4 (975 and 919 before); the new inline sites settle that together with the budget. Previous lines: commit 56a4a7e1.
+// History: analysis/history/unk_40c790.md
 void StageGrid::Build()
 {
+    // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. The 1.00 build (0x40e4b0) computes both at these two places
+    // and draws one bar over both loops: (i + 1) / total, then (i + 1 + first) / total. 1.01 has a phase per loop; without the leftovers the
+    // inline budget is larger and one size() that the original calls is expanded in the last push_back.
+    int total = objs.size() + nodes.size();
     int i;
-    int k;
     for (i = 0; i < objs.size(); i++) {
         SceneNode* o = objs[i];
         unsigned int fl = o->flags;
@@ -1312,23 +1261,25 @@ void StageGrid::Build()
             }
         }
         // 2026-12-23 (iteration 318): `== 0` (was `!attached`, commit 66df2da8): 2 caller nodes keep the inline budget of the pushes.
-        if (attached == 0) {
+        // 2026-12-23 (iteration 324): `!attached` again, the two nodes are not needed any more.
+        if (!attached) {
             StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
             cell->refs.push_back(made);
             allRefs.push_back(made);
         }
-        Progress(i + 1, objs.size(), DAT_00508468);
+        label->Draw(SpanAt(DAT_00508468, (float)(i + 1) / (float)objs.size()));
     }
+    float first = objs.size();
     for (i = 0; i < nodes.size(); i++) {
         nodes[i]->node->Slot3();
-        Progress(i + 1, nodes.size(), DAT_00508460);
+        label->Draw(SpanAt(DAT_00508460, (float)(i + 1) / (float)nodes.size()));
     }
-    for (k = 0; k < count48; k++) {
-        Checkpoint* rec = &records48[k];
+    for (i = 0; i < count48; i++) {
+        Checkpoint* rec = &records48[i];
         Cell(&rec->position.x)->records48.push_back(rec);
     }
-    for (k = 0; k < count2c; k++) {
-        NpfRec* rec = &records2c[k];
+    for (i = 0; i < count2c; i++) {
+        NpfRec* rec = &records2c[i];
         Cell(rec->pointA)->records2c.push_back(rec);
     }
 }

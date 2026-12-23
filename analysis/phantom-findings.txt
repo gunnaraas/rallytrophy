@@ -50,7 +50,7 @@ include/unk_40c9b0.h:47 [definite] declared StCityLight::StCityLight, real CityL
 include/unk_40c9b0.h:114 [definite] declared StStageRaw::LoadConfig, real StageConfigLoader::LoadConfig @0x411600 (other class)
 include/unk_40c9b0.h:129 [definite] declared StStageRaw::Build, real StageGrid::Build @0x40fcc0 (other class)
 include/unk_40c9b0.h:130 [definite] declared StStageRaw::Fill, real StageGrid::FillCells @0x40f390 (other class)
-include/unk_40fcc0.h:85 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
+include/unk_40fcc0.h:84 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
 include/unk_4137c0.h:26 [definite] declared FlareStringBase::Tidy, real basic_string::_Tidy @0x402700 (other class)
 include/unk_4137c0.h:27 [definite] declared FlareStringBase::Grow, real basic_string::_Grow @0x402980 (other class)
 include/unk_4137c0.h:62 [definite] declared FlareStringBase::AssignTmp, real basic_string::assign @0x4024f0 (other class)

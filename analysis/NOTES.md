@@ -12035,3 +12035,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   - The five locals of the material loop (l64, l5c, l60, l58, l68) and one more have 6 references each. Their symbols (2949, 2953 to 2957) are made when the allocator spills them, in spill order; list positions 17 to 22 land at -0x68, -0x60, -0x64,
     -0x58, -0x5c, -0x54. The original's slots need the spill order l68, l60, l64, l58, l5c (ours l64, l5c, l60, l58, l68). NOT decided by names, declaration order (8 orders) or assignment order in the two arms (all 120): look at the web
     priorities of the five (hook 10725b42 / 107330fd) and at the form of the flags expression (`(Flags(m) & l58) | l68 | c1c`).
+
+## Iteration 324, third part (StageGrid::Build exact; Stage::Stage 839) (2026-12-23)
+
+- StageGrid::Build 0x40fcc0: 6 -> EXACT: one counter for all four loops, SpanAt(), and two unused leftovers of the 1.00 build (`total`, `first`; checked in the 1.00 code at 0x40e4b0: it adds the two sizes at the start), tagged fakematch.
+- LEVER (leftovers of 1.00): where 1.01 changed a function, look in the 1.00 counterpart for values the new code no longer needs. The authors may have left them in: they emit nothing but take nodes, sites and symbol numbers.
+- Stage::Stage 0x40c9b0: 8682 / 4702 -> 8668 / 839, raw insdiff 560 -> 202, x87check 0 differ. The 16 log calls are OUT again (their nodes put the inline total at 35715; without them and with the light colour by component it is 34987, inside
+  (34964, 35000], and the call set is right but for one max_size). So dead DEBUG_LOG calls are not certain for 1.01: in a function near the 35000 limit test both. The texts are in the comment above the constructor.
+  Open: (1) that max_size in the first `ai += "data/stage"` (nested budget 39, needs 41); (2) registers from the blockObjs loop on: `SceneNode* node = e->node;` before Cell() gives 735 / raw 147 (one use, no sibling: lead); (3) start stores:
+  SetStart(vec1c, 0.0f, 1000.0f, 0.0f) fixes the hunk but moves the call set; (4) light rows: m[8], m[10], then m[4..6], same; (5) `push eax` of `_itoa(a, ...)` too early. 2 to 4 together: raw 159, total 35057.
+- Result of iteration 324: 2064 -> 2065 / 20. Baselines: ehcheck 6 (536 / 530), reloccheck 37 / 0, relocset 3 of 20 (the third is that max_size), phantoms 401.

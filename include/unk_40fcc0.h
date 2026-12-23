@@ -80,8 +80,7 @@ public:
     BYTE pad1368[0x24c8 - 0x1368];
     struct NpfRec* records2c;                      // 0x24c8
     int count2c;                                   // 0x24cc
-    // 2026-12-23 (iteration 317): the loading bar inside one phase, written out in Build before.
-    void Progress(float done, float total, const LoadSpan& phase) { label->Draw((done / total) * phase.span + phase.start); }
+    // 2026-12-23 (iteration 324): Progress() (iteration 317) is retired, Build uses SpanAt(). Previous lines: commit 56a4a7e1.
     GridCell* Cell(float* pos);                    // 0x411080
 };
 #endif
