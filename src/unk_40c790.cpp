@@ -1766,6 +1766,12 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // 2026-12-23 (iteration 333, 22 compiles, code unchanged: 6): traced: the tail block's pieces of the constants -1 / 0xb / 1 tie (priority 18) and get their web numbers in
 // the order of first use in the block (103 / 102 / 97); the original needs 1 used before 0xb. sprite6b4.unk3c = 1 before unk98 = 0xb gives the original's registers but moves
 // the load of 1 and the 0x6f0 store up (6 raw lines, now 12). Sprite's int fields as unsigned / long: same bytes. Glow helper, Sprite& and loop: 80 raw lines or more.
+// 2026-12-23 (iteration 335, 24 forms, code unchanged: 6), traced (scheduler graph and web numbers). (1) Order: every int store of the two glow sprites has one successor (the
+// branch) and priority 3072, so they are issued in source order: 0x18, 0x1c, 0x98, 0x9c, 0x3c is the original's source order, and 1 is first used after 0xb. The earlier lead
+// (1 used first) is closed. (2) Registers: the numbers of -1 / 0xb / 1 (103 / 102 / 97) come from the webs freed by the second region split (rings, 10, -1, _Nullstr, 1, &texCache).
+// Replayed (a model, not compiled): 1 to 15 extra webs made with the locals and freed before that split or after the block, or 1 to 6 neighbouring webs or any one symbol removed, never
+// give 1 a number between the other two. Two of those six not split there would, and so would some sets of 2 or more webs freed there. No source for either found.
+// Setters for the ints (blend pair, 0x98 / 0x9c, depth = 1, all five) shift the inline budget: 108 to 630 lines (now 12); chained 0x3c / 0x98: 24.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage

@@ -12319,3 +12319,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   only invAxes is left. Condition there: D = number(y) - number(z) in the eye row, g = the same in a rotation row; `right` needs D + 2g < 0, `up` and `forward` D + 2g > 0: z is numbered before y in the two rows that are assigned before they
   are normalised, not in `right`. The original writes the negated sums straight into the target matrix: no temporary matrix that is copied.
 - RESULT of iteration 334: 2079 -> 2081 / 4 (FUN_004a2270, Car::LoadTextures).
+
+## Iteration 335, first part (InitEnvironment: the last block is right, the cause is earlier) (2026-12-23)
+
+- Stage::InitEnvironment 0x4137c0 (6): computed from the scheduler graph: every int store of the two glow sprites has priority 3072 and ties go by input position, so the original's SOURCE order is 0x18, 0x1c, 0x98, 0x9c, 0x3c, as ours: 1 is first
+  used after 0xb. The lead "1 used first" (iteration 333) is closed. The exact siblings (Sky::SetBase / AddLayer, ParallelShadow::Create, the flares of Car::LoadTextures) use direct int stores as well.
+- Traced and modelled (webnum.py): -1 / 0xb / 1 take 103 / 102 / 97 from the webs freed in the SECOND region split: `rings`, 10, -1, _Nullstr, 1 and the shared &texCache. The original needs number(-1) > number(1) > number(0xb). In the model that
+  needs two of those six webs not freed there, or two or more extra webs freed there; 1 to 15 extra webs elsewhere or any single symbol do nothing. So the place to look is the ring loop (`rings`, the digits, the &texCache shared by SetBase and
+  AddLayer), not the sprites. 24 forms, none better (digits written out at each key: same 12 raw lines, numbers 101 / 100 / 95).
+- Merge review (grid of 303 forms, all combinations of dropping our locals `glow`, `map`, `sk`, `t` / `o`, `glowSize`, the member / local `sky`, copy-constructed `layer`, whole vectors): the first ones are neutral alone and give 72 raw lines
+  in pairs, the others are worse alone. None under 12. The locals of the ring loop are not the cause.
