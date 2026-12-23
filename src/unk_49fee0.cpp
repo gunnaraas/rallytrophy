@@ -223,6 +223,12 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 // alone (original: load and store of position.y, 6 bytes, and x stored as [ebx-8], 3 bytes against ours [eax], 2). Tried, no dead copy:
 // copy by Vec3 operator=, field-wise, by operator[] or through a Vec3&, with the zero by .y or operator[] (25 pairs). The argument
 // registers after the `diff` call did not move with ownBody / ocb / oc respellings or SquaredLength() / Length() in ForwardSpeed.
+// 2026-12-23 (iteration 328, 60 variants, code unchanged: 1142 / 183). Traced: the registers after `diff` are scratch picks, which turn only for temps of
+// one block. Ours shares &oc->body->vel (r3) with ForwardSpeed's vel.x read and &ocb->vel (v4) with unk40.x, so both are coloured webs (eax) and do not
+// turn; in the original both are scratch picks. Also there r3 takes &position before the by-value argument is pushed, v4 after it. Conditions: neither
+// address shared across blocks, and the body web above `this` (computed: 846 against 860 with v4 read through oc->body and the y copy kept).
+// Leads, not kept: ForwardSpeed taking the CarBody and one `body` local in the success arm: 167; the same with `obstacles[i].unk0.y = 0`: 1147 B / 173,
+// the first form that has the dead y copy and still two separate exits (its cursor is based at +4). Both need v4 to mix oc->body and ocb.
 void AIDriver::ScanObstacles()
 {
     ScenePoint rel;

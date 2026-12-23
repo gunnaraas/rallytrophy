@@ -12123,3 +12123,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   Plane tests: the bases of nx / ny / nz are shared expressions 1453 / 1392 / 1449; 1 or 2 more are needed between nz's and nx's base. Correction to iteration 326: the count of symbols alone cannot do it in this form.
 - Common sign of both functions: SHARED EXPRESSIONS are missing. Next question: which value does the original compute twice there (a repeated member path, an index, a global read again)?
 - Result of iteration 327: 2068 -> 2069 / 16.
+
+## Iteration 328, first part (names decide the slots of unused locals; unwind data of Collide / CollideWith exact) (2026-12-23)
+
+- RULE (traced, c2 0x107011e1, 0x10703f31, frame layout 0x10733d67): every named local gets a provisional offset when it is read; the layout moves only locals that something references. An unused object therefore stays at minus the sizes of all
+  named locals up to and including itself, outer blocks first, within a block by a 16-bucket hash of the NAME (x = (x << 2) + (x >> 4) + c; bucket (x ^ (x >> 16)) & 15; same bucket: last declared first). 359 of 359 test names right.
+  tools/localslots.py computes it. It is EVIDENCE about the original's names and local sizes wherever an unused object shows in the unwind data.
+- Collide (state 8, ebp-0x80) and CollideWith (state 3, ebp-0x68): unwind data now identical, by computed renames only (cc, planes, p, v; v, ta / tb, hit1 / hit2). Many names fit a bucket, so the names are consistent with the original, not proved.
+- Respond 0x41ef60 state 17 (built -328, original -304): the named locals before `unused3` are 24 bytes too many (12 or 8 with another name): a local too many or too large, not a name.
+- AIDriver::UpdateLookAheadTarget 0x49d970 state 2 (built ebp-0x68, original ebp-0x80) is the same kind.
+- TraceNodeSweep 0x4bb3a0 (100): at the loop head the chunk pointer (156) is coloured before the count's widening temp (108); the original needs the count first. 1.00 (0x4b6c20) reads count, then material from one chunk pointer.
+- ScanObstacles 0x49ffa0 (183): the registers after `diff` are scratch picks that rotate only for temps of one block; ours shares &oc->body->vel and &ocb->vel across blocks, so they become coloured webs. Neither may be shared, and the body web has
+  to rank above `this`. LEADS: analysis/leads/scanobstacles_328_mix0.patch (167) and mix1.patch (1147 B / 173, first form with the dead y copy and two separate exits); refused, one read goes through oc->body and its neighbour through ocb.
+- Baselines: 2069 / 16, ehcheck 6 (540 / 534), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.

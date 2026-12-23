@@ -388,6 +388,10 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // declaration orders: the field accessors change no code, nothing below the base.
 // 2026-12-23 (iteration 322, ~1700 variants, code unchanged: 1635 / 100): lead 64 bytes with a one-use count accessor and the
 // vertices declared first: analysis/leads/TraceNodeSweep-count-accessor.cpp.txt.
+// 2026-12-23 (iteration 328, 7 variants, code unchanged: 1635 / 100). Traced colouring of the loop head: the chunk pointer (priority 156) takes ecx before
+// the count's widening temp (108), which then gets ebx, and the records' begin (60) gets edx. Condition for the original's edx / ebx / ecx: the count is
+// coloured before the chunk. 1.00 (0x4b6c20) also reads count, then material from one chunk pointer, and tests the count before storing it. Tried: count
+// as unsigned short, int, in the for's init, `> 0`, and declared before material: none does it.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;
