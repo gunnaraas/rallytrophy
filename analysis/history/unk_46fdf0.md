@@ -189,3 +189,117 @@ Moved unchanged from the comment above the function.
 // is right and one shared expression fewer (mod 4) is needed ahead of it. Computed, not compiled: `d` as one sum instead of three steps
 // removes one (projectmeshes_330_predicted_not_compiled.patch).
 ```
+
+## ParallelShadow::Prepare 0x470940 (exact since 2026-12-23, iteration 332)
+
+Moved unchanged from the comment above the function.
+
+```
+// 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
+// The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
+// 3490 vs 3336 bytes. Same calls, constants, EH states and data flow; the frame differs: the original keeps c at ebp-0x18
+// (ours -0x28), and its inlined point*matrix transforms and cross product keep their pointer arguments in stack temps
+// with the three outputs interleaved; every inline form tried (member, free, Vec3 ctor) is optimised harder.
+// Tried 2026-10-30 night: swapped dot-product operand order (inline and via helper, VC6 emits the same x87 order), Vec3 c at function top / after fwd / per-arm copy-init / per-arm assign / per-section block scope / extra dummy Vec3 / explicit named operator* temp; the original has c at ebp-0x18 and the operator* return temp at ebp-0x24 (ours reversed) and block-scoped c fixes the slot but moves the temp to ebp-0x5c, drops c's stores and grows the function to 3520 bytes.
+// Tried 2026-11-01 re-pass: audited every float sum against the original fadd order; the plane-offset sum 0x50950c was emitted z,y,x (original x,z,y) and the three dot tests are now chained temps in the original z,y,x association; remaining sum diffs are fld/fmul operand order only (a local copy of the dir field hoists the load, volatile reorders the whole run); frame/slot differences unchanged (3537 vs 3336 bytes).
+// 2026-11-13 pass: 260 -> 122 insns differ (3374 -> 3335 vs 3336 bytes): corners' d built per component, 'half' as ScenePoint operator+ (0x419f00), scale calls via ScenePoint (0x40b0c0), sprite colour as a 16-byte Quad4 struct copy, plane-0 sum single expression, 680 centre stores moved before the 640 inverse chain; remaining: corner stores (original loads each lo/hi once and copies registers), x87 fld operand order in plane sums, tail interleave of matrix/const/sprite stores, prologue push edi.
+// 2026-11-13 round 2: 122 -> 40 insns differ (3336 = original size): corner stores chained per component pair, hi copy after the plane-2 sum, `d2 <= r*r` compare (fcompp), light row 1 copied through a float pointer, 640/680 constants/centre stores re-slotted, mesh-> stores direct; remaining: fld operand order in plane sums/first dot, prologue push edi / epilogue pop esi placement, tail chain interleave (centre stores vs 640.m[12]).
+// 2026-11-14 round 11: 40 -> 36 insns differ: tail statement order after the cross asm searched by hill climbing (all stores independent, the scheduler only sees ties); 680/640 constants hoisted among the copies. Remaining: fld operand order in the three plane sums and first dot (commutative operand swaps and parens change nothing), prologue push edi / epilogue pop placement, 640.m[12] chain start.
+// 2026-11-16 operand-order study (study/FINDINGS.md): plane-1 sum as a z,y,x statement chain 36 -> 34 insns differ; fld-vs-memory operand order of the plane sums / first dot is a VC6 tie-break that no source form moved.
+// Prepares the shadow plane for the frame: clip planes from the camera, the light-space matrices and the casters' volume.
+// original: FUN_00470940
+// 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("numpolys: %i", g_shadowTriangleCount) before the triangle-count test (1.00 position): no byte changes (3336/388), not kept.
+// 2026-12-05 (asm->inline-helper sweep): the light-basis cross block (offset DAT_00509680 operands, immediates in the original) as X87Cross: 3346 bytes, insdiff 78 -> 120 (a helper loads its pointers from stack homes); dropping the leading empty `__asm { }` is byte-identical. Neither kept.
+// 2026-12-06 (rung 10, CullSphere lever): not applicable: the only 0xb8..0xc4 accesses are READS of a caster's sphere (o->center/o->radius) and camera->radius, which a typed CullSphere would compile identically; no store group to move. Not tried further.
+// 2026-12-09 (rung 1, ~50 compiles): 388 unchanged. Calls 0x4b5540 is only a name (ViewMat::Multiply vs Mat4Local::Multiply, same address). x-term fld order (c.x*N.x, dir.x*fwd->x) is insensitive to operand/sum order, parens, += vs =, Dot() helper, local copies (cx copy 387), Vec3& / pointer aliases, float-array reads; early return, declaration order of fwd/dir (417 worse), 0.5f/ and 1.01f statement order, flag-op spellings: no change.
+// 2026-12-13 (iteration 124, rung 3b, ~40 compiles): 388 unchanged. Tried: all 12 term-order/operand-order forms of the plane-0 sum (identical output, canonicalised), float and double accumulator chains for plane 0 (412), const float* row pointer for dir (388), double dt (421), Dot() (404), fwd/dir as camera->forward/LightRow(2) direct (1703/547), const Vec3 refs, up/right declared with fwd (396), operand order of the up/right dot chains, hoisted camera->right pointer (388/433), tail statement swaps of 0x509540/0x509550 and 0x5096d4/d8 (388), DAT_00509500 = *fwd copy (1856), c stores before the 0x509500 stores (410). Left: push edi/pop esi placement, fld operand order in 4 sums, centre-transform arg interleave, tail chain interleave.
+// 2026-12-13 (iteration 125, rung 3b, ~60 compiles): 388 unchanged. Tried operand-rank respellings of every x-term base: fwd as Vec3& / camera->forward.x / LightRow(2).x in the first dot, dir via local pointer (404), c as Vec3&/Vec3* (388, reference chain 457/3339), DAT_00509500/10 as Vec3&/Vec3*/n0 pointer for the sum and for the arm stores (388-396, 3339 for refs), plane-0 as float/double chains in x,z,y / z,x,y / y,z,x order (412; (double)c.x first term 396), x-term as c.x*N.x, N.x*c.x, *(&N.x), *(float*)&c, (&c)->x (all 388), Multiply arg via right/local pointer and t14 temp (388), fwd/dir declared at function top (1752 / 395). Orig loads c.x before N.x (local first) and dir.x before fwd->x; ours is the reverse and no base spelling flips it (offset-0 operands tie-break the other way). Left: fld operand order in 4 sums, push edi/pop esi placement, centre-transform arg interleave, tail chain interleave.
+// 2026-12-13 (iteration 131, rung 3b, ~330 compiles): 388 unchanged. Lever (n) generator over the four sites (first dot, plane-0/1/2 sums) x 6 term orders x {one expression, `s=a; s+=b`, `s=b+s`} x x-term operand swap / all-term swap: every form gives 388 (best) or worse (389-412); operand swaps are canonicalised away. Also product temps first, double accumulators, `s=c.x*N.x; s+=z; s+=y` and two-term-then-x chains (q*: 390-1729). Left: fld operand order in 4 sums, push edi/pop esi, centre-transform arg interleave, tail chain interleave.
+// 2026-12-13 (iteration 143, rung 3b, ~35 compiles): 388 unchanged (insdiff --norm 60 lines). Lever (s): 1..8 initialised dummy int locals at the function top and before each of the three plane sections: 60-64 lines, never fewer, no x87 order flipped. Left: fld operand order in 4 sums, push edi/pop esi, centre-transform arg interleave, tail chain interleave.
+// 2026-12-14 (iteration 152, rung 3b, ~45 compiles): 388 unchanged (insdiff --norm 60 lines). Plane-0 sum: orig loads x,z,y terms local-first (ours z,y,x global-first, independent of written order); tried x,z,y chains/float+double accumulators/(a+b)+c, static Dot helpers (x,z,y and z,y,x; both arg orders; pointer form), sum duplicated in both arms (VC6 re-merges: 388), c as ScenePoint (388; init/assign/operator+ forms 390-1753), c via float* view (388), N/c copied into locals (446-449), fwd/up/right/dir hoisted above `flags |= 1` or the ready test to move push edi (1752, size 3333). Left: fld operand order in 4 sums, push edi/pop esi placement, centre-transform arg interleave, tail chain interleave.
+// 2026-12-17 (iteration 256, math-level sweep): fabsf at the four fabs sites 404 -> 719 (size 3328), fabsf at the (float)fabs pair 756, at the compare pair 759; not kept.
+// 2026-12-18 (iteration 271): the leading empty `__asm { }` statement (byte-identical without it, see the 2026-12-05 line) is gone; previous text: da8e196.
+// 2026-12-18 (iteration 271, ~12 compiles, 404 unchanged, raw insdiff 76): (1) the fourth parameter is the lead caster, not a camera: Car::UpdateShadowTarget passes `target` = v->body / v->caster (src/unk_469630.cpp), and it is handed on to RenderToTexture / RasteriseSoftware as their ModelObject* lead. Prototype (header include/unk_46fdf0.h edited in a scratch run, then restored: not this agent's file): `ModelObject* lead` with a file-local `WorldRow(node, row)` accessor (the shape of Camera::Right / Up / Forward) for the three world rows, `lead->world` for the 0x5095c0 copy, X87Xform and Multiply, and RenderToTexture(lead) / RasteriseSoftware(lead) without the `(ModelObject*)camera` cast: byte-identical (404, raw 76); lead for the header owner. (2) push edi / pop esi: the register usage is identical to the original's (same esi / edi lines), only the save nesting differs (original edi outer, pushed before the ready `je`, esi inner, popped after the roots loop; ours esi outer, both after the `je`), and that one-byte shift is most of the 404. Not moved by `if (!ready) return;` (identical) or whole-Vec3 `c = camera->position;` in the six arms (406, raw 80, push placement unchanged), nor by one function-scope `int i` shared by the casters, corners and roots loops (the BuildColourLuts shape; `int i;` or `int i = 0;` with the casters loop continuing from it: identical, VC6 splits the webs).
+// 2026-12-19 (iteration 272): the fourth parameter is the lead caster `ModelObject* lead` (was `Camera* camera`): Car::DrawCar passes the car body
+// or its caster copy and the body hands it on to RenderToTexture / RasteriseSoftware (no `(ModelObject*)camera` cast left). Its rows are read
+// through WorldRow (the shape of Camera::Right / Up / Forward), its world matrix as lead->world; the retyped signature and body (every
+// `camera->` line) are in the previous text: 3ac94a9.
+// 2026-12-20 (iteration 278, ~45 compiles): kept, 404 -> 199 differing (3336 B), raw insdiff 76 -> 98, and seven float sums now computed
+// in the original's association. (1) The edi / esi save nesting: the tail is `if (g_shadowTriangleCount == 0) return;` instead of an
+// `if (g_shadowTriangleCount != 0) { ... }` block. The early return reaches the function exit, so VC6 saves edi (used up to the end) in the
+// entry block before the ready test and restores esi (used up to the roots loop) right after the loop, as the original: 404 -> 115, raw 62.
+// Found by the shape: the original's !ready branch joins before `pop edi`, i.e. edi's save region is the whole function.
+// (2) Behaviour fix: insdiff and match.py mask relocated operands, so sums of globals compare equal whatever their order. Resolving
+// the relocations (objdump of the exe and of the object, scratch script) shows the original computes plane 0 (0x50950c) and the six
+// translation sums -(t . row) as (x + z) + y, while VC6 re-associated our unparenthesised `x + z + y` chains to (z + y) + x (a
+// different rounding). Explicit parentheses `(a + b) + c` keep the written association (VC6 respects them); only the operand order
+// inside the first pair is left (z first, original x first: value-identical). Cost in bytes (scheduling of the tail and of the corners
+// init): 115 -> 197. (3) Tail rewritten row by row with the zero column chained `m[3] = m[7] = m[11] = 0` (stores m[11], m[7], m[3] as
+// the original does in both blocks): every integer store of the tail is now in the original's order; 197 -> 199 bytes, but resolved
+// listing diff 209 -> 167 lines. The asm's own store order as source order: 227. Not kept: the translation sums through a statement
+// chain (`float s0 = x; s0 += z; s0 += y;`: x first as the original, one-use temp), a RowDot(const Vec3&, const float*) helper
+// (identical / raw 108), `y + (x + z)` / `(z + x) + y` (same as the kept form), an early return after RenderToTexture (3356 B).
+// Left: the first-pair operand order in the sums, the fstp placement of the three tail sums (each one or two stores early), the
+// Multiply argument interleave and the corners init schedule (moved by the block-1 parentheses), the sprite colour fstp placement.
+// 2026-12-20 (iteration 281, 1 compile): the lead's rows as `&lead->world.Row(n)` (were `&WorldRow(lead, n)`, the retired file-local
+// helper above) and the light matrix's up row as `DAT_00509680.Row(1) = -DAT_00509560;` (was `*(Vec3*)&DAT_00509680.m[4] = ...`;
+// previous text: commit 6c4453f): bytes identical (3336 / 199).
+// 2026-12-21 (iteration 284, ~7 compiles, 199 unchanged, raw 98): ehcheck: frame and EH states equal the original's (no hint);
+// x87check --sym --resolve --locals 0 differing events. The left hunks are relocation-masked operand-order ties (the x terms of the
+// first dot and the plane sums: the original loads the local / row operand first, ours the global; the tail translation sums: the
+// original's x pair centre-first and z / y terms row-first, ours centre-first throughout) and their schedule fallout (Multiply
+// argument interleave, tail fstp placement). The RasteriseObject levers of this iteration (accumulator chains in the original's load
+// order, name-keyed slot ties) do not apply: the frame already matches and the tied sums are already the original's trees. The
+// operand-order ties are not name-keyed: c renamed p / pos / centre / origin / anchor / q gives identical bytes (199, raw 98).
+// 2026-12-22 (iteration 307): the six dot products through one helper (they had five different spellings); 288 helper forms compiled, 124 -> 120 insdiff lines.
+// Traced: with both operands in memory the load order is the operand sort alone, by base symbol number; the first test needs dir's key above
+// fwd's, the other two up's and right's above dir's. No declaration order of c / dir / fwd / up / right does that. Previous lines: commit 4c674075.
+// 2026-12-22 (iteration 312): the light rows and lead->position are copied as whole vectors (were x / y / z stores): 3336 B, 199
+// differing unchanged, raw insdiff 98 -> 96. Previous lines: commit 8b843699.
+// 2026-12-23 (iteration 317): 199 -> 167 differing (3336 B), x87check 1 -> 0 differing events. Behaviour fix: since iteration 307 plane 0
+// (0x50950c) went through DotFromZ, i.e. (z + y) + x, against the original's (x + z) + y. Plane 0 and both sets of translation sums
+// now go through DotXZY. Not kept (lead): DotXZY for plane 0 and the first translation only, the second written out as before: 144
+// differing. 1..32 dummy locals and helper body / argument orders do not lower it further. Left: the load order of the first dot, the
+// plane-1 z term and the tail sums, and the schedule of the tail.
+// 2026-12-23 (iteration 320): 167 / 3336 B, raw insdiff -/+ 42 / 42, unchanged. The 144 lead was rejected: the resolved original sums
+// both sets of translations as (x + z) + y with the same loads, so nothing in it tells the second set apart from the first. Tried,
+// all worse: casters[i] without `p`, no `r` / `dir` / `r1` / `fwd` local, DotFromZ(d, d) for the length, d through operator-=. No `n`
+// local: identical bytes (not changed).
+// 2026-12-23 (iteration 326): unchanged, 167 / 3336 B, raw insdiff 84. Tried on the tail: SetInverseOf for the written-out copies (a call,
+// 3218 B, 401), Row(3) as the sums' second argument or as the centre's target, the DotXZY arguments swapped (167 each), the sums before the
+// matrix copies (166, raw 84: the same hunks, not kept), m[15] before the sums (172).
+// 2026-12-23 (iteration 327, about 56 variants, nothing kept): 167 differing, unchanged. Traced (operand keys, scheduler windows): the
+// differences are operand orders, the rest follows from them. (1) Light tests, x: the number of `dir` mod 8 has to be above `fwd`'s and
+// below `up`'s and `right`'s (now 9, 10, 15, 20); third test, z: one more shared expression between the second and third test. (2) Plane 1,
+// z: 2 or 3 more global symbols numbered before DAT_00509518 (now 638, c.z 1064). (3) Matrix sums: the 81-entry window that starts at
+// 0x470d24 holds one entry fewer in the original, the x87 copy of a parenthesised pair. Inferred, not proved: the sums are the plain
+// unparenthesised Dot() and VC6 orders the terms x, z, y by their product keys. With today's numbers Dot() everywhere gives z, y, x (140
+// differing, but other rounding), so it is not kept.
+// 2026-12-23 (iteration 329, about 75 variants, over the limit of 60; source unchanged, 167 differing). Traced: the first set calls
+// SetInverseOf (0x472c90), the tail has it expanded with the zeros forwarded. One helper used at both places, `SetInverse(out, m)` =
+// `out.SetInverseOf(m)` plus the three translation sums, gives exactly that when SetInverseOf is an inline member: the first site's budget
+// share refuses it (cost 274), the second one's expands it. With whole-Vec3 rows and the caster loop reading the sphere centre through a
+// reference, all operand orders and the association of both sets of sums are the original's (161 differing / 3336 B, resolved listing
+// 114 -> 92 lines). Lead: analysis/leads/prepare_329_setinverse.patch; not kept, it needs SetInverseOf inline in include/scene_object.h
+// and Vec3 rows in the matrix (raw casts in the patch). RasteriseObject then grows to 1539 B and has to refuse the call.
+// Left on that form: (1) light tests: numbers of dir / right; (2) plane 0, y / z: with g_shadowPlanes[] as the only name at least 3 fewer
+// globals numbered before it, with three separate objects 4 or 5 fewer; (3) the scheduler window of both sets of sums.
+// 2026-12-23 (iteration 330): code unchanged (167). Lead: analysis/leads/prepare_330_17bytes.patch, 17 differing / 3336 B, 0 of 54 float events
+// differ: one SetInverse(out, m) for Prepare's two inverses and RasteriseObject's (exact there; g_origin 0x5095b0 is row 3 of DAT_00509580), the
+// sums as one unparenthesised z + y + x helper (__forceinline) that VC6 regroups to (x + z) + y here and (z + y) + x there, SetInverseOf inline.
+// Not kept: it needs raw casts, `*(Vec3*)&m[i * 4] = ...` for the first four row copies. With Row(i) or constant-row accessors (Right() ..
+// Position(), measured) the same sums come out as (z + y) + x, five real rounding differences that the masked listing hides.
+// So the original's matrix probably has direct Vec3 row members (not tested; every user of SceneTransform::m[] is concerned).
+// Left on the lead: operand orders only, light test 1 x, light test 3 z, plane 0 z and y.
+// 2026-12-23 (iteration 331): 167 -> 15 differing (3336 B), x87check 0 of 54. The lead of iteration 330 on typed rows: DAT_00509680.right / up /
+// forward / position (MatrixRow members of SceneTransform). Traced: a row named as a member is numbered with Prepare's own symbols (m[12]: 539),
+// the same row through any inline accessor (Row(i), a SetRow helper) only after them (1210), and that number decides the sum's grouping. So no
+// accessor can replace the member. Plane 0, z / y: fewer globals have to be named before it (computed: 4 or 5 fewer). SetAffineColumn for both last
+// columns and DAT_00509570 as a whole vector together give the original's order; either one alone changes nothing. The three axes and dir are const
+// references (same bytes as the pointers, no ScenePoint casts). Previous lines: commit 76852f8d.
+// Left, operand order only: (1) light test 1, x: the original loads dir first. dir's symbol number mod 8 has to be above fwd's and below up's and
+// right's while fwd is numbered after dir: exactly 6 more symbols between dir (9) and fwd (10); confirmed with 6 dummy locals. Vectors declared
+// there do it, but the original's unwind states exclude them. (2) light test 3, z: one more shared expression between up->z (1334) and right->z
+// (1419), none before. Tried in grids: 280 forms of the three sections, 80 of one
+// helper for them (far worse), 72 without the locals: none meets both.
+```

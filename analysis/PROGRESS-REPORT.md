@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2074 / 2085 (99.47%) | 721,487 / 742,384 (97.19%) |
+| Byte-exact | 2075 / 2085 (99.52%) | 724,823 / 742,384 (97.63%) |
 | &nbsp;&nbsp;of which C++ | 2035 / 2085 (97.60%) | 677,878 / 742,384 (91.31%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 38 | 43,597 |
-| &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 11 | 20,897 |
+| &nbsp;&nbsp;of which inline assembly (to convert) | 2 | 3,348 |
+| Written, not yet exact | 10 | 17,561 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
 C++     ███████████████████████████░░░ 91.31% of code bytes
-exact   █████████████████████████████░ 97.19% of code bytes
+exact   █████████████████████████████░ 97.63% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -85,7 +85,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car light glows | `0x46e850`–`0x46eec0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | City lens flares | `0x46eec0`–`0x46fa80` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Water animator | `0x46fa80`–`0x46fdf0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
-| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 68 / 69 / 69 | 70.8% | 100.0% | `████████████` |
+| Car shadows (ParallelShadow) | `0x46fdf0`–`0x472c90` | 69 / 69 / 69 | 100.0% | 100.0% | `████████████` |
 | Rain and view-matrix inverse | `0x472c90`–`0x4741a0` | 9 / 10 / 10 | 37.7% | 100.0% | `████████████` |
 | Skid marks | `0x4741a0`–`0x474c50` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Snowfall | `0x474c50`–`0x4758b0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |

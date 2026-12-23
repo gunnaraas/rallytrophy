@@ -2113,6 +2113,10 @@ static inline FlareState* StateOf(FlareSprite* s)
 // Condition: the 0xf web (2 references, priority 18, only edx allowed) must get no register, so the 1.0f web must be live across both 0xf stores
 // and overlap the web of 2; then 2 takes edx and `test dl` follows. This replaces the older condition on the 1.0f load's priority. Colours first
 // gives the registers but stores the colours before 98 / a0 / 9c. int& setters add no scheduler edges (7 forms).
+// 2026-12-23 (iteration 332, 15 variants, nothing kept, still 35): the 1.0f web is not lengthened by one colour object shared by color60 and color40 (declared
+// before the texture store or before unk98), by a temporary colour object, or by Sprite::SetColor for color60 / color40 / color70: the constant is
+// propagated and the object is gone before the registers are chosen (2 in ecx, 0xf in edx, as in every natural order). The exit as `if (!(flags & 2)) { ... }`
+// around the rest: 125 changed lines.
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;

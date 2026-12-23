@@ -12234,3 +12234,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   proved that the original had dead code there; its text is unknown. Tagged fakematch.
 - Game::CreateTextRenderers 0x430cf0 (maxState 11 / 5): still not landed. It would need six invented statements that replace nothing.
 - CarBody::Respond 0x41ef60 state 17 (-328, original -304): unused3 in a block of its own gives -312 with exact code (16 of 24 bytes); the last 8 need two scalar locals fewer before it; 21 forms, none exact. Not merged.
+
+## Iteration 332, fourth part (Prepare exact; LoadTextures unchanged) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940 (3336 bytes): 15 -> EXACT, x87check 0 of 54. Computed: six symbols between dir (9) and fwd (16), four of them with an address expression (dir.z = 1242); test 3 reads LightRow(2) directly, so its address
+  expression sorts first; plane 0 needs number(c.z) + 2 x number(DAT_00509508) >= 2048. References to the light's right row, the caster's right row, the box and its corners and the named 0.01f supply the six without code. Found by a
+  grid of 256 forms (93 exact, the one with the fewest changes kept): the caster loop reads casters[i] without a local. Tagged: a computed set, not evidence of the authors' declarations. The 1.00 counterpart (0x46ab90) gives no source for them.
+- Symbol numbers are handed out in blocks of 32 in the order the pools run out, so a few more symbols can move a later number DOWN.
+- Car::LoadTextures 0x463940 (35): 15 forms, no trace. A shared colour object, temporary colours and SetColor do not lengthen the 1.0f web (the constant is propagated first); `if (!(flags & 2)) { ... }` around the rest: 125 lines against 4.
