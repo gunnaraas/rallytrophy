@@ -2064,6 +2064,10 @@ struct V3 { float x, y, z; };
 // Hand-written x87 blocks (inline assembler in the original).
 
 
+// 2026-12-22 (iteration 311): the point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
+// 0x4721b0 (src/unk_46fdf0.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
+static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
+
 // NONMATCHING: RALLYTROPHY 0x41fc60
 // NONMATCHING: Xform (this+0x15c) and cross-product x87 blocks now inline asm like the original (shape matches); frame already matched; first loop/EH-state structure and slot allocation still differ (1719 of 1861 bytes, 1634 differing).
 // Tried 2026-10-30 night: 17 variants (function-scope Vec3 for EH state 1, v write-back in loop 1, Vec3 copies of n/v/imp/pt, n passed as *(Vec3*)c->n, dot/decl/loop-form changes) only moved 393 to 387-402 insns; original keeps loop-1 accumulators on the FPU stack, copies n/v/imp/pt through Vec3 temps (EH states 5,7,0xa) and is 185 bytes larger, needs a whole-function Vec3-operator rewrite.
@@ -2093,10 +2097,15 @@ struct V3 { float x, y, z; };
 // 2026-12-22 (iteration 310): 1840 -> 1846 bytes (1861), 1535 -> 1390 differing (masked diff 136 -> 121). pos = Vec3(0, 0, 0),
 // `continue` in loop 1, d -= position. Open: cnt / base registers (ebx / edi), loop 1's second pointer &c->v (orig eax = c+0x20), its
 // accumulate arms (`fxch; fadd mem; fxch`), loop 2's edi = c+0x34. Previous lines: commit 5acfd786.
+// 2026-12-22 (iteration 311): 1846 -> 1860 bytes (1861), raw insdiff -/+ 527 -> 190 lines, 56 with slots masked, x87check --sym --resolve --locals 2 -> 0
+// differ; the positional byte count rises 1390 -> 1575 (code one byte short, frame slots below -0x6c still permuted). Previous lines: commit 80d23ce6. What did it: both
+// loops walk `c = elems` with c++ against contactCount (no base / cnt locals: with them c is computed from base + i and the second pointer never
+// forms); Dot by reference in loop 1; r, rn, av and d, lp declared before they are filled (EH markers are barriers), r2 before force2 += j, ln
+// after lp; pen and spd as one negated expression (fewer references: inv shares the loop counter's slot as in the original); lp in one expression.
+// Left: neg.y / neg.z add arms (traced in ours: neg is symbol 12 / 10, t 26 / 30; inferred: the original numbers neg above t); r2 must rank below rn / thresh / k (slot -0x90, ours -0x78); hitNormal / hitPos schedule.
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
-    unsigned cnt = contactCount;
-    if (cnt == 0) {
+    if (contactCount == 0) {
         return;
     }
     Vec3 pos, neg;
@@ -2104,12 +2113,10 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     neg.z = DAT_004e134c; neg.y = DAT_004e134c; neg.x = 0.0f;
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
-    BodyElem* base = elems;
-    BodyElem* c = base;
-    unsigned i;
-    for (i = 0; i < cnt; i++, c = base + i) {
+    BodyElem* c = elems;
+    for (unsigned i = 0; i < contactCount; i++, c++) {
         ScenePoint vv(c->v);
-        float dot = vv.y * c->n.y + vv.z * c->n.z + vv.x * c->n.x;
+        float dot = Dot(vv, c->n);
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
             continue;
@@ -2136,7 +2143,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     pos.y = DAT_004e1348 / pos.y;
     pos.z = DAT_004e1348 / pos.z;
 
-    c = base;
+    c = elems;
     for (unsigned k = 0; k < contactCount; k++, c++) {
         if (c->active != 0) {
         const float* ip = &c->imp.x;
@@ -2145,10 +2152,10 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
         float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
         w.x = tx * ip[0]; w.y = ty * ip[1]; w.z = tz * ip[2];
-        float pen = w.y * c->n.y; pen = w.x * c->n.x + pen; pen = w.z * c->n.z + pen;
-        if ((pen = -pen) > DAT_004e134c) {
-        ScenePoint r(c->pt);
-        Vec3 rn, av;
+        float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
+        if (pen > DAT_004e134c) {
+        Vec3 r, rn, av;
+        r = c->pt;
         r -= centre;
         rn = CrossProduct(r, c->n);
         Xform(&av.x, &rn.x, inertia.m);
@@ -2158,24 +2165,24 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         float jj = inv * pen + inv * pen;
         ScenePoint j(c->n);
         Scale(j, jj);
+        Vec3 r2;
         force2 += j;
-        {
-            ScenePoint r2(c->pt);
-            r2 -= centre;
-            torque2 += CrossProduct(j, r2);
-        }
+        r2 = c->pt;
+        r2 -= centre;
+        torque2 += CrossProduct(j, r2);
         if (car != 0) {
-            float spd = c->n.y * ip[1]; spd = c->n.x * ip[0] + spd; spd = c->n.z * ip[2] + spd;
-            if (thresh < (spd = -spd)) {
-                Vec3 d(c->pt);
+            float spd = -((c->n.y * ip[1] + c->n.x * ip[0]) + c->n.z * ip[2]);
+            if (spd > thresh) {
+                Vec3 d, lp;
+                d = c->pt;
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
                 // 2026-12-22 (iteration 310): the position is subtracted as a whole vector (no position pointer). Previous lines: commit 5acfd786.
                 const float* m = local.m;
                 d -= position;
-                Vec3 lp, ln;
-                float a = d.z * m[2]; a += d.y * m[1]; a += d.x * m[0]; lp.x = a;
-                float b = d.z * m[6]; b += d.y * m[5]; b += d.x * m[4]; lp.y = b;
-                float e = d.z * m[10]; e += d.y * m[9]; e += d.x * m[8]; lp.z = e;
+                lp.x = (d.y * m[1] + d.z * m[2]) + d.x * m[0];
+                lp.y = (d.y * m[5] + d.z * m[6]) + d.x * m[4];
+                lp.z = (d.y * m[9] + d.z * m[10]) + d.x * m[8];
+                Vec3 ln;
                 ln.x = local.m[1] * c->n.y + local.m[2] * c->n.z + c->n.x * local.m[0];
                 ln.y = c->n.x * local.m[4] + (local.m[6] * c->n.z + local.m[5] * c->n.y);
                 ln.z = c->n.x * local.m[8] + (local.m[10] * c->n.z + local.m[9] * c->n.y);

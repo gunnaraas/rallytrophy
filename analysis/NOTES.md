@@ -11572,3 +11572,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   [ebp-0x98]) is an edi-only neighbour of weight 0: one more counted use of it makes edi 1000 against ebx 900 and the cursor takes ebx. No natural source for that use found (about 65 forms).
 - StageSign::Step 0x40a850 (1425; lead form 2098 / 18). (1) The sort key of a square is 3 * 32 * number mod 65536: dir.y must be <= 682 and dir.z >= 683, now 697 / 699: 15 or 16 local symbols fewer with the block still
   starting at 672, i.e. about 14 expression temps fewer before dir. (2) fstp [g.y] before mov edx,[force.x]: needs an edge from the store to the load, probably g's EH marker after the g.y store with g.y reloaded.
+
+## Iteration 311, third part (ShadowUpdater::Update 60 at the original's size; CarBody::ResolveContacts structure) (2026-12-22)
+
+- ShadowUpdater::Update 0x4b9d30 (1743 / 1047 -> 1750 / 60, raw insdiff 124 -> 44, x87check 26/26): (1) the direction row normalised like the other two (y / z held as doubles, TriCollector's spelling), each sum one
+  parenthesised expression: no x87 copy entries in the window; (2) w declared before x / z (its EH marker is a barrier); (3) DotZYX(Row(3), Row(i)) as the exact RasteriseObject 0x4721b0. The X87Cross argument homes
+  were a window position, not address expressions. Left: operand order of three products and one term order (symbol numbers m1, m2 below m13, m14, below m12), and the window before clip.Multiply.
+  LEAD, not merged (unlike spelling of the three normalisations): only the side one accumulated and prod.m[..] read directly: 56.
+- CarBody::ResolveContacts 0x41fc60 (1846 -> 1860 of 1861; raw 527 -> 192; positional 1390 -> 1575, the frame slots below -0x6c are permuted): both loops walk `c = elems` with c++ (base / cnt gone: with them c is
+  computed from base + i and the second pointer never forms); Dot by reference gives eax = c + 0x20; vectors declared before they are filled. Left: neg must be numbered above t (now 12 / 10 against 26 / 30);
+  r2's slot (-0x90, ours -0x78); r2 written by component puts almost every slot right (1394) but is 28 bytes short.
+- Lever: a pointer that is stepped with the counter against `base + i`: only the stepped one gets field pointers from strength reduction.
