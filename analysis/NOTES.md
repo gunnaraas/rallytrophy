@@ -11671,3 +11671,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - LobbyScreen::Draw 0x43b1d0 (5026 -> 4973 of 5003; 3104 -> 2932; raw 1768 -> 1362): `total` in the append helper as in <xstring>. LEAD: `int id = 0x7d + (unk2c ? 0xb2 : 0);` before each Print of button 1 stops the tail
   merge there (5007 bytes); one-use locals, held back. Frame 0xb4 against 0xb8.
 - Game::RunArcade 0x433bc0 (1091, unchanged): `limit` (priority -87) is coloured before `rally` (-156) and takes ebx; the original has rally in ebp, limit in memory, zero in ebx. Condition: limit down or rally up by more than 69.
+
+## Iteration 314, second part (CarBody::CollideWith 81) (2026-12-23)
+
+- CarBody::CollideWith 0x41d7d0 (252 -> 81 of 6021; raw insdiff 104 -> 46; x87check 0 of 133): the plane order was computed from the symbol numbering rule: planes[2].n.y must be the last number of a block of 32, which
+  takes 12 more symbols; confirmed with dummy variables, supplied by writing the twelve contact dots as inline calls (DotGroupYZ, DotGroupXZ) instead of accumulating macros. First case where the rule predicted the fix.
+- Left in CollideWith: one cause, the scratch rotor from the first vertex mask on. The reload of t->v[0] after PlaneMask must be coloured after the first `c = v->pad` web (ours 80 against 68), that of t->v[2] before the third
+  (80 against 84). About 500 forms: none meets both. `A = head` probably follows from it (not proved).
+- CarBody::Collide 0x41ca70: 2290 -> 2258 (raw 883 -> 813): masks start from ~0u, planes with DotXYZ, as in CollideWith. LEAD: `*(int*)&dd <= *(int*)&rr` tested directly without `touch` (raw 808).

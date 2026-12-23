@@ -155,13 +155,14 @@ static inline void Scale(Vec3& v, float k)
 }
 
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
-#define DOT2_ZYX float dot2 = dv.z * Bn[2]; dot2 = dv.y * Bn[1] + dot2; dot2 = dv.x * Bn[0] + dot2;
-#define DOT2_XZY float dot2 = dv.x * Bn[0]; dot2 = dv.z * Bn[2] + dot2; dot2 = dv.y * Bn[1] + dot2;
+// 2026-12-23 (iteration 314): the two sum orders as inline functions, used for both contact velocities. Previous lines (accumulating macros): commit e92556f4.
+static __forceinline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
+static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
 // 2026-12-19 (iteration 277): RECORD calls CarBody::PointVel 0x4204f0 on this / other and counts on contactCount (were
 // `((CPointVel*)this)->PointVel(hit)`, `((CPointVel*)other)->PointVel(hit)`, `B1(this)->cnt = B1(this)->cnt + 1;` and
 // `B1(other)->cnt = B1(other)->cnt + 1;`: previous commit f85f30c).
 // 2026-12-23 (iteration 313): point, normal and velocity as whole-vector copies, dv -= vb. Previous lines: commit ecb20a48.
-#define RECORD(DOT2) \
+#define RECORD(DOT_B) \
     { \
         Vec3 va = PointVel(hit); \
         Vec3 vb = other->PointVel(hit); \
@@ -169,7 +170,7 @@ static inline void Scale(Vec3& v, float k)
         vb.x = v2.x + vb.x; vb.y = v2.y + vb.y; vb.z = v2.z + vb.z; \
         Vec3 dv = va; \
         dv -= vb; \
-        float dot = dv.z * An[2]; dot = dv.y * An[1] + dot; dot = dv.x * An[0] + dot; \
+        float dot = DotGroupYZ(dv, A->n); \
         if (*(unsigned int*)&dot & 0x80000000) { \
             c1->tri = A; \
             c1->pt = hit; \
@@ -181,7 +182,7 @@ static inline void Scale(Vec3& v, float k)
         } \
         if (flag != 0) { \
             dv = -dv; \
-            DOT2 \
+            float dot2 = DOT_B(dv, B->n); \
             if (*(unsigned int*)&dot2 & 0x80000000) { \
                 c2->tri = B; \
                 c2->pt = hit; \
@@ -850,6 +851,8 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // The state-8 object (ebp-0x80): no instruction uses it, its slot is shared with scalars, as with CollideWith's q. Used forms tried in its place: a
 // normal n copied into the pl[].n (positive, negated or all six rows), the centre copy tc, the difference d, cp and nrm: all contradict
 // the original's unwind map or its stores, or are worse than an unused object. Not merged.
+// 2026-12-23 (iteration 314): the vertex masks start from ~0u and the six plane distances use DotXYZ, both as in CollideWith (the first: raw
+// insdiff 883 -> 813, 2290 -> 2258 bytes; the second: same bytes). Previous lines: commit e92556f4.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -929,24 +932,24 @@ int CarBody::Collide(TriCollector* q, int unused)
             sph.d = box.d;
             pt = box.a.z * local.Row(2) + position;
             pl[0].n = local.Row(2);
-            pl[0].d = pt.x * pl[0].n.x + pt.y * pl[0].n.y + pt.z * pl[0].n.z;
+            pl[0].d = DotXYZ(pt, pl[0].n);
             pt = box.b.z * local.Row(2) + position;
             pl[1].n = -local.Row(2);
-            pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
+            pl[1].d = DotXYZ(pt, pl[1].n);
             pt = box.a.x * local.Row(0) + position;
             pl[2].n = local.Row(0);
-            pl[2].d = pt.x * pl[2].n.x + pt.y * pl[2].n.y + pt.z * pl[2].n.z;
+            pl[2].d = DotXYZ(pt, pl[2].n);
             pt = box.b.x * local.Row(0) + position;
             // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
             // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
             pl[3].n = -local.Row(0);
-            pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
+            pl[3].d = DotXYZ(pt, pl[3].n);
             pt = box.a.y * local.Row(1) + position;
             pl[4].n = local.Row(1);
-            pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
+            pl[4].d = DotXYZ(pt, pl[4].n);
             pt = box.b.y * local.Row(1) + position;
             pl[5].n = -local.Row(1);
-            pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
+            pl[5].d = DotXYZ(pt, pl[5].n);
 
             // keep the triangles not entirely outside one of the planes
             Tri* scan = head;
@@ -954,7 +957,8 @@ int CarBody::Collide(TriCollector* q, int unused)
             tail = 0;
             while (scan != 0) {
                 Tri* cur = scan;
-                unsigned int c = VertMask(scan->v[0], pl);
+                unsigned int c = ~0u; // outcode bits shared by all three vertices
+                c &= VertMask(scan->v[0], pl);
                 c &= VertMask(scan->v[1], pl);
                 c &= VertMask(scan->v[2], pl);
                 scan = scan->next;
@@ -1313,6 +1317,12 @@ int ColBody::Collide(TriCollector* q, int unused)
 // The six plane distances are one spelling, DotXYZ(p, planes[k].n) (the third sum's different order came from VC6, not from the source): 299 -> 252 bytes, planes 0 and 1 match,
 // x87check still 0 of 133. Previous lines: commit ef69630f. 252 block forms scanned (setter helpers, m by row or accessor, p per block, N by reference): none better.
 // The original's unwind state 3 (q, ebp-0x68, the slot of v1) is never read or written; Collide's state 8 is the same case.
+// 2026-12-23 (iteration 314): the contact dots through inline functions: planes 0 to 5 and the contact blocks now equal the original (the
+// twelve calls add twelve symbols: planes[2].n.y becomes the last number of its block of 32, planes[2].n.z starts a new block; computed
+// from the trace first, confirmed with 12 dummy variables). A single plain DotXYZ gives the planes too, but sums the shA contacts x, z, y.
+// Left: only the scratch rotor from the first vertex mask to c1 / c2. Traced: the reload of t->v[0] after PlaneMask must be coloured after the
+// first `c = v->pad` web (ours: priority 80 against 68), the reload of t->v[2] before the third one (80 against 84). Then v[0] avoids ecx,
+// the first mask gets ecx and every later scratch register follows. About 450 cull-loop, VertMask and declaration forms: none.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was
@@ -1459,31 +1469,31 @@ int CarBody::CollideWith(CarBody* other, int flag)
                     Vec3 tmp;
                     if ((int)*B->e[0] != gen && shA.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         *B->e[0] = gen;
-                        RECORD(DOT2_ZYX)
+                        RECORD(DotGroupYZ)
                     }
                     if ((int)*B->e[1] != gen && shA.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[1] = gen;
-                        RECORD(DOT2_ZYX)
+                        RECORD(DotGroupYZ)
                     }
                     if ((int)*B->e[2] != gen && shA.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[2] = gen;
-                        RECORD(DOT2_ZYX)
+                        RECORD(DotGroupYZ)
                     }
                     shB.Init(b0, b1, b2, Bn, B->d);
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
                         shB.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
-                        RECORD(DOT2_XZY)
+                        RECORD(DotGroupXZ)
                     }
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
                         shB.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
-                        RECORD(DOT2_XZY)
+                        RECORD(DotGroupXZ)
                     }
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
                         shB.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
-                        RECORD(DOT2_XZY)
+                        RECORD(DotGroupXZ)
                     }
                 }
             }
