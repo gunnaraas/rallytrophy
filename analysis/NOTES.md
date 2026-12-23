@@ -11104,3 +11104,70 @@ guess: `i`'s web splits between latch and loop top). StageGrid::Build 0x40fcc0, 
 - Not proof of the original include: file_error's ctor and compare still come before operator+ in our object, after it in the original. The order also depends on
   this file's helpers: without `s = c + s` in UseStringMembers, or without all helpers, another function is last and operator+ is 328 bytes again.
 - How c1xx mixes header inlines and template members in this late group was not read. /YX creating or reusing the PCH and /Yc + /Yu give the same order.
+
+## Iteration 304 (instruction scheduler; FUN_004ad1d0 exact) (2026-12-22)
+
+T = traced (compared with the running compiler). R = only read. Evidence: hook 1073af90 on 10 files, 33520 of 33606 priorities equal (99.7 %);
+`tools/c2trace/schedsim.py` replays 3833 of 3834 regions in the exact pick order. Known misses: mostly nodes above an address-folding edge
+(movsx case), and one store -> fcomp edge (type 27: real delay 1, computed 2).
+
+### Regions
+- T Driver 0x107374aa: 0x10737a43 finds the end, 0x107396f6 builds the graph, 0x1073a684 rates, 0x1073af90 schedules, 0x1073b176 does a cycle,
+  0x1073b669 appends. CPU class = global 0x107ac0b0 - 3; /G6 gives 3 (0x1073761e). R: the second mode is refused under /G6 (0x107375d6).
+- T A region holds at most 81 (0x51) list entries, from the end of the previous region. It ends earlier at kinds 0x11 / 0x13 / 0x1a (included)
+  and before kind 0x18 or op 0x1b5.
+- T Entries without code count: x87 copies (op 162), EH state markers (op 1a0), fxch (5f). So a markerless or copyless spelling moves every later window.
+- T Fewer than 2 real instructions: not scheduled (0x10737a97).
+- T Calls and 1a0 markers do not end a region; they are full barriers (0x1073a59a).
+
+### Priority (0x1073a684, weights 0x107a0d98 + 16 * class; /G6 row {23,10,10,-1,-2,15,0,0})
+- T `(height + out-edges) * 1024 + 32768 (a source is memory) + 2^23 (feeds the region's closing jump) + 1 (x87 op with memory destination)`.
+- R The critical-path flag weighs nothing under /G6; other classes weigh the height by 2^13.
+- T height = max over out-edges (delay + height of target) + 1; the end node is 0.
+- T out-edges = +0x22 at rating time. Edges added by later address folding are not in it.
+- T Ties: lower input position first (0x1073b147, 0x1073b107). Input position (+0x36, 0x10739a2d) = place in the instruction list on entry.
+
+### Edges (0x107396f6; sources 0x10739c80, destinations 0x10739d02)
+- T Types: 1 RAW, 2 WAR, 4 WAW, 0x20 / 0x40 / 0x80 the same for memory, 0x80000 order.
+- T RAW stops at the last covering write (0x1071d44a). WAR goes to every earlier reader since the last barrier (0x10739f3f).
+- T x87 values are the physical stack (ST(0) = 0x107ad15c): x87 instructions never pass each other, and each gets an edge to every later
+  x87 writer up to the barrier or region end. A barrier therefore lowers the priority of the x87 instructions before it.
+- R Memory aliasing: 0x10702771, cover 0x1071d500.
+
+### Delays
+- T RAW = latency of the writer, +6 for a partial register (0x1077a5b7, table 0x107a6e80). WAR, WAW, barriers 0. Writer op 162: 0.
+- T x87: also writer -> first user of the value (0x1073a91f); a 162 copy passes its predecessors' edges on with delay 0 (0x107657b0).
+- T store -> load 1 for named locals whose address is not taken, else 0. Edge to the closing jump 1 (0x1073a849).
+- T, details R: address folding (0x1073a9fb): add / sub / inc / dec / lea / mov / shl feeding an address may be crossed; repaired by 0x10751ea0.
+
+### Latency / throughput (0x107a0dd8, 12 bytes per op) [T for the ops that occur in the 10 files, else R]
+| ops | latency / throughput | unit |
+|---|---|---|
+| mov lea add sub and or xor cmp push pop inc dec, shifts | 1 / 1 | 0 |
+| imul | 10 / 10 | all |
+| idiv, div | 22, 17 (+24 dword, +8 word) | all |
+| movzx movsx cbw / cdq | 3 / 2 | 0 |
+| fld fxch fabs fchs | 1 / 1 | 2 |
+| fst fstp | 1 / 1, +1 to memory | 2 |
+| fadd fsub fmul fild | 3 / 1 | 2 |
+| fcom | 4 / 1 | 2 |
+| fdiv, fsqrt | 39 / 39, 70 / 70 | 2 |
+| fnstsw, fist | 2, 6 | 2 |
+| jcc, call | 1, 0 | 0 |
+
+Extra (0x10739b8a): ALU / push / pop with memory source +1, memory destination +2; shift by register +3, on memory +2; setcc to memory +1.
+
+### Cycles (0x1073b176, picker 0x1077a3cd) under /G6
+- T Up to 3 picks a cycle (0x107a0d40[3]), each on another unit: one integer / memory, one x87. That is all the "pairing" there is.
+- T Each unit has a queue below 3. An instruction may start if its earliest cycle <= cycle + queue. A pick adds its throughput; every cycle takes 1 off.
+- T Earliest cycle (+0x30) = max over picked predecessors (cycle + queue + delay).
+- T After a pick the scan restarts at the head; it stops when it meets the end node.
+- R The Pentium fxch pairing tests (0x1073b500, 0x1073b4a8) are off for /G6.
+
+### Applied
+- FUN_004ad1d0: centerB's marker after its copy was a barrier that lowered the `fadd` of A.z. Both centres declared first: exact.
+- UpdateLookAheadTarget: the last window ended at the final call; three op 162 copies fewer put call / fld / mov ecx / mov fs in one window (T).
+  The u2 pop is placed by the x87 stack pass before scheduling (pass not read). `pathWidth * lateral.x` is the operand sort: key of pathWidth is
+  0x18007 and it sorts second.
+- CollectNearbyGeometry: tail equals the original when the window ends after {56,57,58,59,61,63} (replay of traced edges, scripts v10.py, climb.py),
+  apart from the 58 / 59 tie, which needs the lea first. The ay hunk: joined model first2.py, best 7 of 11, a hand-built graph and not a trace.

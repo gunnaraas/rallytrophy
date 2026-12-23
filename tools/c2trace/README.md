@@ -61,3 +61,13 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 
 - `1071e1ed`, `1071e235`, `1070429b`, `10736945`: `@J` lines, one per tail merge, retargeted jump or copied block; jump operands print `->label`.
 - The `@I FUNCTION` line shows `esp N`, the value of 0x107ac388 left by the function before.
+
+## Scheduler hooks (iteration 304)
+
+- `1073af90` (list scheduler, after rating): `@D` function and region, then one `@N` line per node: `ok` / `BAD` (real priority against the one
+  computed by `graph()` in proxy.c), input position, line, op, priority, height, latency, unit, predecessors, successors as
+  `>to:type:delay:computed delay:fold`, operands. Node 0 is the start, the last node the end.
+- `1073b669`: `@K instr`, each instruction in the order picked.
+- `schedsim.py c2t.out [NAME]` replays every region with the cycle model and compares it with the `@K` lines; with NAME it prints cycle, node and priority.
+  Trace with `10733b7b,1073af90,1073b669`.
+- Measured on 10 files: 33520 of 33606 priorities equal, 3833 of 3834 regions replayed exactly.

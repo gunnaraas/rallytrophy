@@ -15,16 +15,16 @@ _Updated 2026-12-22 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2037 / 2085 (97.70%) | 614,201 / 742,384 (82.73%) |
-| &nbsp;&nbsp;of which C++ | 2002 / 2085 (96.02%) | 579,771 / 742,384 (78.10%) |
+| Byte-exact | 2038 / 2085 (97.75%) | 617,332 / 742,384 (83.16%) |
+| &nbsp;&nbsp;of which C++ | 2003 / 2085 (96.07%) | 582,902 / 742,384 (78.52%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 34 | 34,418 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 48 | 128,183 |
+| Written, not yet exact | 47 | 125,052 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████░░░░░░░ 78.10% of code bytes
-exact   █████████████████████████░░░░░ 82.73% of code bytes
+C++     ████████████████████████░░░░░░ 78.52% of code bytes
+exact   █████████████████████████░░░░░ 83.16% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -119,7 +119,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 44 / 45 / 45 | 96.2% | 100.0% | `████████████` |
 | File / archive I/O | `0x4a4b10`–`0x4a6600` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
-| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 70 / 73 / 73 | 82.3% | 100.0% | `████████████` |
+| Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 71 / 73 / 73 | 92.0% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
 | Bounding-sphere geometry | `0x4b47e0`–`0x4b5110` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |

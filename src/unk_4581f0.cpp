@@ -228,6 +228,12 @@ inline void Scale(Vec3& v, float s)
 // / lea / stores one slot off; declaration grid of 8 positions 67-103; redundant parentheses on the ax scaling move it (+1: 93, +3: 84) but not
 // to the original: the scheduling-window lever, not reached), (b) the limit store: before the erase it sits above the _Destroy call, after
 // the erase (any of 3 positions) it sinks to the end with the _Last store (90-95). Old lines in dated `#if 0` blocks (commit 10ee0b4).
+// 2026-12-22 (iteration 304, scheduler rules, ~170 variants compiled): 67 unchanged. Both leftover hunks are scheduling. The original stores the limit
+// after the erase call; written that way it lands at the end of our window (67 -> 90 differing), so the line stays before the call for now. VC6 schedules windows of 81 list entries (EH state markers and x87 copies count). Replays of the traced graph give the
+// original's order when a window ends elsewhere. Tail: the window ends after {eax = end, its store, lea &sphere, the limit store, the loads of
+// mn.x and mn.y}, with the lea before the limit store; our window ends at the epilogue. ay scaling: a window that ends at `fld st(0)` of ay[1],
+// with trans's add after that fld, gives the first 7 of 11 instructions; ours ends at the same fld but already holds the add. Not found: which
+// source gives those windows (statement orders, box setters, loops, h / centre spellings and the four declarations' places do not).
 void Car::CollectNearbyGeometry()
 {
     CarBody* body = this->body;

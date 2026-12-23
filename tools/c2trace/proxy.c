@@ -101,6 +101,42 @@ static void prio(unsigned f,unsigned cls,unsigned set){
     for(i=0;i<nw;i++) if(hit[i]) pr[i]+=n*fr*sum[i]; else if(inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) pr[i]-=n*fr; } }
   for(i=0;i<nw;i++){ w=webs[i]; fprintf(out,"@P %s {%d/%d} web %d prio %d calc %d weight %d calc %d refs %d calc %d\n",pr[i]==(int)W(w,0xc)&&wt[i]==(int)W(w,0x3c)?"ok":"BAD",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),W(w,0xc),pr[i],W(w,0x3c),wt[i],W(w,0x24),refs[i]); } fflush(out);
 }
+/* iteration 304: check of the scheduling priority. Hook 1073af90 (start of the list scheduler for one region; ecx = graph) prints the graph: one @N line per
+   instruction (real / computed latency, height, priority) and its outgoing edges as >input:type:delay:computed delay:fold.
+   priority = (height + number of outgoing edges) * 1024 + 32768 if a source is memory + (feeds the flags of a conditional jump << 23) + 1 for an x87 store.
+   height   = max over outgoing edges (delay + height of the target) + 1; the end node has height 0.   Hook 1073b669 prints each picked instruction (@K). */
+static int memop(unsigned o){ for(;o&&!bad(o);o=W(o,0)) if(B(o,8)==6||B(o,8)==2) return 1; return 0; }
+static int lat(unsigned t){ unsigned op; int ms,md,l; if(!t||!(B(t,9)&1))return 0; op=W(t,4); ms=memop(W(t,0x18)); md=memop(W(t,0x1c)); l=op<0x144?(int)W(W(0x10799278,0)+op*12,0):0;
+  if(op==0xc||op==0xd||op==0x1e||op==0x21||op==0x23||op==0x24||op==0xb9||op==0xba||(op>=0x2c&&op<=0x34)) l+=md?2:ms?1:0;
+  else if(op==0x1f||op==0x20){ int z=H(W(t,0x1c),0xa)&0xfff; l+=z==1?0:z==2?8:24; } else if(op>=0x27&&op<=0x2b) l+=B(W(W(t,0x18),0),8)==1?3:md?2:0; else if(op==0x62||op==0x63||op==0xd9||(op>=0x11c&&op<=0x12b)) l+=md; return l; }
+/* a named local whose address is not taken (operand kind 2, storage 3 / 4 / 5, symbol flag +5 & 2 clear): only these get a store-to-load delay of 1 */
+static int plain(unsigned o){ unsigned s; if(B(o,8)!=2)return 0; s=W(o,0x14); return !bad(s)&&B(s,4)>=3&&B(s,4)<=5&&!(B(s,5)&2)&&!(W(0x107adfe0,0)&&((unsigned(__fastcall*)(unsigned))0x1071d788)(s)); }
+static int rbase(unsigned o){ return B(o,8)==1&&!bad(W(o,0x18))?W(W(o,0x18),8):0; }
+static int edel(unsigned e){ unsigned fn_=W(e,8),tn=W(e,0xc),f=W(fn_,0x1c),t=W(tn,0x1c),ty=W(e,0x10),a,b,m,k,i; int d=0,v;
+  if(!f||!t)return 0;
+  if((ty&1)&&W(f,4)!=0x162){ /* register read after write: the latency of the writer, + 6 if a narrower register was written than is read (partial register stall) */
+    for(a=W(f,0x1c);a&&!bad(a);a=W(a,0)) if(rbase(a)) for(b=W(t,0x18);b&&!bad(b);b=W(b,0)) if(rbase(b)==rbase(a)){
+      for(m=W(fn_,0),k=0;m&&m!=tn&&!k;m=W(m,0)) if((i=W(m,0x1c))!=0&&(B(i,9)&1)) for(i=W(i,0x1c);i&&!bad(i);i=W(i,0)) if(rbase(i)==rbase(a)&&(int)W(W(i,0x18),0x20)>=(int)W(W(b,0x18),0x20)) k=1;
+      if(!k){ v=lat(f)+((int)W(W(a,0x18),0x20)<(int)W(W(b,0x18),0x20)?6:0); if(v>d)d=v; } }
+    a=W(f,0x1c); if(a&&(H(a,0xa)&0xf000)==0x4000&&B(a,8)==1&&W(f,4)!=0xe) for(m=W(fn_,0),k=0;m&&!k;m=W(m,0)){ if(!(i=W(m,0x1c)))break; /* x87: also the first instruction that uses the value itself */
+      if((B(i,9)&1)&&((H(i,0xa)&0xf000)==0x4000||B(i,8)==0xe)) for(b=W(i,0x18);b&&!bad(b);b=W(b,0)) if(B(b,8)==1&&W(W(b,0x14),8)==W(W(a,0x14),8)){ k=1; if(m==tn&&lat(f)>d)d=lat(f); break; } } }
+  if((ty&0x80001)==0x80001) return 1; /* producer of the condition of the closing jump */
+  if((ty&0x20)&&d<1) for(a=W(f,0x1c);a&&!bad(a);a=W(a,0)) if(plain(a)) for(b=W(t,0x18);b&&!bad(b);b=W(b,0)) if(plain(b)&&W(W(a,0x14),8)==W(W(b,0x14),8)) d=1;
+  return d; }
+static void graph(unsigned g){
+  static int ht[4000]; unsigned m,e,first=W(g,0),end=W(g,4); int i,h,c,pr,k=0; unsigned t;
+  fprintf(out,"@D %s region\n",bad(fn)?"?":nm(W(fn,0)));
+  ht[H(end,0x36)%4000]=0;
+  for(m=W(end,4);m&&m!=first;m=W(m,4)){ h=0; for(e=W(m,0xc);e&&!bad(e);e=W(e,0)){ i=edel(e)+ht[H(W(e,0xc),0x36)%4000]; if(i>h)h=i; } ht[H(m,0x36)%4000]=h+1; }
+  for(m=first;m&&!IsBadReadPtr((void*)m,0x3c)&&k<4000;m=W(m,0),k++){ t=W(m,0x1c); h=m==end?0:ht[H(m,0x36)%4000]; c=0; for(e=W(m,0xc);e&&!bad(e);e=W(e,0)) if(!(W(e,0x10)==1&&!(B(e,0x16)&0x1f)&&H(e,0x14)&&!edel(e)))c++; /* edges added by the address folding (1073a9fb) of a later node come after this node was rated */
+    if(m==first||m==end){ fprintf(out,"@N xx #%u %s npred %u fold %u edges",H(m,0x36),m==first?"start":"end",H(m,0x20),H(m,0x24)); }
+    else { int fl=0; for(e=W(m,0xc);e&&!bad(e);e=W(e,0)) if((W(e,0x10)&1)&&W(e,0xc)==W(end,4)&&W(W(e,0xc),0x1c)){ unsigned o=W(W(W(e,0xc),0x1c),4); if(o==0xf||o==0x16||o==0x113||o==0x11b)fl=1; }
+      pr=(h<<10)+(c<<10)+(((B(t,9)&1)&&memop(W(t,0x18)))?32768:0)+(fl<<23)+(((B(t,9)&1)&&W(t,0x1c)&&(H(W(t,0x1c),0xa)&0xf000)==0x4000&&memop(W(t,0x1c)))?1:0);
+      fprintf(out,"@N %s #%u line %d op%x %x prio %u calc %d height %u calc %d lat %u calc %d thr %d unit %d npred %u fold %u nsucc %u edges",pr==(int)W(m,0x28)?"ok":"BAD",H(m,0x36),bad(fn)?0:(int)(W(fn,0x24)+H(t,0x10)),W(t,4),t,W(m,0x28),pr,H(m,0x34),h,B(m,0x38),lat(t),(B(t,9)&1)&&W(t,4)<0x144?(int)W(W(0x10799278,0)+W(t,4)*12+4,0):0,B(m,0x39)&7,H(m,0x20),H(m,0x24),H(m,0x22)); }
+    for(e=W(m,0xc);e&&!bad(e);e=W(e,0)) fprintf(out," >%u:%x:%u:%d:%x",H(W(e,0xc),0x36),W(e,0x10),H(e,0x14),edel(e),B(e,0x16)&0x1f);
+    if(m!=first&&m!=end&&(B(t,9)&1)){ unsigned o; fprintf(out," | "); for(o=W(t,0x1c);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out,"; ");} fprintf(out,"<- "); for(o=W(t,0x18);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out,"; ");} } fprintf(out,"\n"); if(m==end)break; }
+  fflush(out);
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
@@ -118,7 +154,7 @@ static LONG WINAPI veh(EXCEPTION_POINTERS* e){
         for(j=0;j<7;j++){ int in=0; for(q=W(W(w,0x20),0);q&&!IsBadReadPtr((void*)q,12);q=W(q,4)) if(W(q,0)==0&&(W(q,8)>>ord[j]&1))in=1; if(in){ int c=(int)W(0x1079d868,4*ord[j]); fprintf(out," %d:%d",ord[j],c); if(!best||c<bc){best=ord[j];bc=c;} } }
         fprintf(out," predict %d got %d\n",best,(int)e->ContextRecord->Edi); }
       else if(a==0x107237f9||a==0x10724a85){ unsigned w=e->ContextRecord->Ecx,y=W(w,0); fprintf(out,"@L %s {%d/%d} web %d from",a==0x107237f9?"new":"free",bad(y)?-1:(int)W(y,0x1c),bad(y)?-1:B(y,4),W(w,0x1c)); { unsigned* q=(unsigned*)e->ContextRecord->Esp; int j,k=0; for(j=0;j<120&&k<5;j++) if(!IsBadReadPtr(q+j,4)&&q[j]>0x10701000&&q[j]<0x10798400&&B(q[j]-5,0)==0xe8){fprintf(out," %x",q[j]);k++;} fprintf(out,"\n"); } } /* web created / returned to the LIFO pool of web numbers */
-      else if(a==0x10725b42)prio(e->ContextRecord->Ecx,e->ContextRecord->Edx,W(e->ContextRecord->Esp,4)); else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
+      else if(a==0x10725b42)prio(e->ContextRecord->Ecx,e->ContextRecord->Edx,W(e->ContextRecord->Esp,4)); else if(a==0x1073af90)graph(e->ContextRecord->Ecx); else if(a==0x1073b669)fprintf(out,"@K %x\n",e->ContextRecord->Ecx); else if(a==0x1073b176)ready(e->ContextRecord->Ecx); else if(a==0x1074b617)slots(0); else if(a==0x10733ce3)slots(1); else dump(e->ContextRecord->Ecx,a); wcount++; if(watch){ if(wcount>=wat){ e->ContextRecord->ContextFlags|=0x10010; e->ContextRecord->Dr0=watch; e->ContextRecord->Dr7=0xD0001; } } put(a,saved[i]); pending=i; e->ContextRecord->Eip=a; e->ContextRecord->EFlags|=0x100; return -1; } }
   if(c==EXCEPTION_SINGLE_STEP&&(e->ContextRecord->Dr6&1)){ unsigned* sp=(unsigned*)e->ContextRecord->Esp; int j,k=0;
     fprintf(out,"W%d eip=%x val=%x stk:",wcount,e->ContextRecord->Eip,*(unsigned*)watch); for(j=0;j<160&&k<14;j++){ if(IsBadReadPtr(sp+j,4))break; if(sp[j]>0x10701000&&sp[j]<0x10798400&&B(sp[j]-5,0)==0xe8){fprintf(out," %x",sp[j]);k++;} }
     if(*(unsigned*)watch&&!bad(*(unsigned*)watch)){fprintf(out," | ");opnd(*(unsigned*)watch,0);if(W(*(unsigned*)watch,0)){fprintf(out," , ");opnd(W(*(unsigned*)watch,0),0);}} fprintf(out,"\n"); fflush(out);

@@ -937,6 +937,8 @@ extern float DAT_004e1348, DAT_004e27c0;
 // from the member and holds &car->body->position (`add eax,0x14`), as these do.
 // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `static inline float LenZXY(const
 // ScenePoint& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }`.
+// 2026-12-22 (iteration 304): the horizontal length, for the two vectors whose y is 0 (lateral, sideways). Previous lines: commit f290d75b
+static inline float LenXZ(const Vec3& v) { return (float)sqrt(v.z * v.z + v.x * v.x); }
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
 // 2026-12-21 (iteration 284): lateral / sideways and unk48 are Vec3, so the Vec3Slot overloads of LenZXY / CopyXZ are the Vec3 ones above.
 // Previous line (commit f1e7bcc): `static inline float LenZXY(const Vec3Slot& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y);
@@ -1071,6 +1073,10 @@ static inline Car* PlayerCar(const Player* p) { return p->car; }
 // two-use member `BlendedWidth()` for the (1 - unk11c) * unk88 + pathWidth * unk11c of both functions + PathWidth() at the else
 // reads: 77 here (the original's else arm; the blend reads stay in order), but UpdatePredictedTarget 1330 -> 1357 at best (its
 // note), so not kept. A setter for the writes: 77 / 1547. Left: the u2 pop, the unkc8 / unkd4 register chain, the epilogue fld.
+// 2026-12-22 (iteration 304, scheduler rules): 27 -> 18 differing, natural code; the epilogue hunk is gone. VC6 schedules windows of 81 instructions, x87
+// copies without code included. The original's last window ends at `mov fs:0`, so the block before it holds no such copy: the length without
+// the y term (-1) and the dot as one expression (-2). The dot then needs sideways.y numbered after x / z: y = 0 after the rotation.
+// Left: the u2 pop, and `pathWidth * lateral.x` (operand sort: pathWidth, key 18007, sorts second; key of lateral.x not read).
 float AIDriver::UpdateLookAheadTarget()
 {
     // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):
@@ -1307,7 +1313,7 @@ float AIDriver::UpdateLookAheadTarget()
 #endif
     // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
     // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
-    float len1 = LenZXY(lateral);
+    float len1 = LenXZ(lateral);
     float inv = 1.0f / len1;
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -1320,23 +1326,23 @@ float AIDriver::UpdateLookAheadTarget()
         m = pathWidth;
     }
     unk48.z = m * lateral.z + unk140.z;
-    sideways.y = 0;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
     // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
     CopyXZ(sideways, unk48);
     SubXZ(sideways, car->body->position);
     float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
+    sideways.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
 #endif
     // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
     // (commit 6c4453f).
-    float inv2 = 1.0f / LenZXY(sideways);
+    float inv2 = 1.0f / LenXZ(sideways);
     sideways.x = inv2 * sideways.x;
     sideways.y = inv2 * sideways.y;
     sideways.z = inv2 * sideways.z;
-    float u34 = sideways.y * forward.y; u34 = sideways.z * forward.z + u34; u34 = sideways.x * forward.x + u34;
-    steerOffset = u34;
+    // 2026-12-22 (iteration 304): one expression. Previous lines: commit f290d75b
+    steerOffset = sideways.y * forward.y + sideways.z * forward.z + sideways.x * forward.x;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.
