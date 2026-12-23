@@ -561,6 +561,13 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // 2026-12-23 (iteration 326): unchanged, 167 / 3336 B, raw insdiff 84. Tried on the tail: SetInverseOf for the written-out copies (a call,
 // 3218 B, 401), Row(3) as the sums' second argument or as the centre's target, the DotXZY arguments swapped (167 each), the sums before the
 // matrix copies (166, raw 84: the same hunks, not kept), m[15] before the sums (172).
+// 2026-12-23 (iteration 327, about 56 variants, nothing kept): 167 differing, unchanged. Traced (operand keys, scheduler windows): the
+// differences are operand orders, the rest follows from them. (1) Light tests, x: the number of `dir` mod 8 has to be above `fwd`'s and
+// below `up`'s and `right`'s (now 9, 10, 15, 20); third test, z: one more shared expression between the second and third test. (2) Plane 1,
+// z: 2 or 3 more global symbols numbered before DAT_00509518 (now 638, c.z 1064). (3) Matrix sums: the 81-entry window that starts at
+// 0x470d24 holds one entry fewer in the original, the x87 copy of a parenthesised pair. Inferred, not proved: the sums are the plain
+// unparenthesised Dot() and VC6 orders the terms x, z, y by their product keys. With today's numbers Dot() everywhere gives z, y, x (140
+// differing, but other rounding), so it is not kept.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -1036,6 +1043,15 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // operand order of the plane tests, which moves with the number of symbols (dummy locals in front of them, diagnosis only, permute it
 // with period 8; six term orders, pointer / reference / helper forms never gave the original's; a uniform unparenthesised form also
 // changes the first test's rounding order).
+// 2026-12-23 (iteration 327, about 58 variants, nothing kept): 597 differing, unchanged. Traced on the one-exit form of EmitVertex
+// (iteration 326): nf's priority is 6 * n(block 8) + 2 * n(9) + 2 * n(10), doubled, = 156 (n = register webs of the block: 8, 9, 6); idx
+// ties at 156 and wins by its later definition. One more web in a face-loop block where idx is only live gives 152. Found by trying: the
+// light test as `*(int*)&dn >= 0` adds that web (dn loaded): idx 152, the original's head registers, 51 resolved diff lines against 148,
+// but 1786 B / 995 differing, and the original has `test [dn], 0x80000000`, so another value has to be the missing web.
+// Plane tests, computed on that form: bases of nx / ny / nz are the shared expressions 1453 / 1392 / 1449, v0..v2 the symbols 29..31. nx is
+// loaded first in all three x terms only if its number mod 4 is 2 with v0 mod 8 in 0..1, or 3 with v0 mod 8 in 0..3 (now 1 and 5), while ny
+// and nz keep 0 and 1. Six dummy locals before v0 move v0 (195) but not the bases: symbols alone cannot do it, the test needs 1 or 2 more
+// shared expressions between nz's base and nx's.
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;

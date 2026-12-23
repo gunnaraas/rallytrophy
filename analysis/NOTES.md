@@ -12111,3 +12111,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - CanOvertake 0x49f1f0: unchanged (338), traced: the y / z temps are the results of Y() / Z(); pass 0x10711afa forwards each (one definition, one use) and wraps the read in op 162, so both go by fld / fstp. The original needs plain float copies
   (op 15b) which that pass does not forward and the shared-expression pass does not see through. 16 variants, none.
 - 2068 -> 2069 / 16, 96.07% of the bytes. Baselines: ehcheck 8 (540 / 532), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.
+
+## Iteration 327, second part (Prepare and ProjectMeshes traced, no bytes) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940 (167): operand orders differ, the rest is scheduling that follows from them. Conditions: light tests, x: dir's symbol number mod 8 above fwd's and below up's and right's (now 9, 10, 15, 20); third test, z: one
+  more shared expression between tests 2 and 3; plane 1, z: 2 or 3 more globals numbered before DAT_00509518; matrix sums: one entry fewer in the 81-entry window from 0x470d24 (inferred: the x87 copy of a parenthesised pair, so
+  probably a plain Dot(); with today's numbers Dot() everywhere gives 140 but another summation order: refused).
+- ParallelShadow::ProjectMeshes 0x471ab0 (597): in the one-exit form nf = 2 * (6*8 + 2*9 + 2*6) = 156 and idx has 156 as well. One more web in a face-loop block where idx is only live gives 152 and the original's head registers.
+  LEAD (analysis/leads/projectmeshes_327_sign_test.patch): the light test as `*(int*)&dn >= 0` adds such a web (resolved diff lines 148 -> 51, but 995 differing bytes, 1786 B); the original has `test [dn],0x80000000`, so the web belongs to
+  another value. Then only the frame slots and the x terms of the three plane tests are left.
+  Plane tests: the bases of nx / ny / nz are shared expressions 1453 / 1392 / 1449; 1 or 2 more are needed between nz's and nx's base. Correction to iteration 326: the count of symbols alone cannot do it in this form.
+- Common sign of both functions: SHARED EXPRESSIONS are missing. Next question: which value does the original compute twice there (a repeated member path, an index, a global read again)?
+- Result of iteration 327: 2068 -> 2069 / 16.
