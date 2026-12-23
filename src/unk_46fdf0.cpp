@@ -554,6 +554,10 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // now go through DotXZY. Not kept (lead): DotXZY for plane 0 and the first translation only, the second written out as before: 144
 // differing. 1..32 dummy locals and helper body / argument orders do not lower it further. Left: the load order of the first dot, the
 // plane-1 z term and the tail sums, and the schedule of the tail.
+// 2026-12-23 (iteration 320): 167 / 3336 B, raw insdiff -/+ 42 / 42, unchanged. The 144 lead was rejected: the resolved original sums
+// both sets of translations as (x + z) + y with the same loads, so nothing in it tells the second set apart from the first. Tried,
+// all worse: casters[i] without `p`, no `r` / `dir` / `r1` / `fwd` local, DotFromZ(d, d) for the length, d through operator-=. No `n`
+// local: identical bytes (not changed).
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -706,9 +710,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
                 Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
                 float r = g_shadowSphere.radius + o->boundsA.d;
-                float dist = d.z * dir.z; // chained: the original sums z, y, x in that association
-                dist = d.y * dir.y + dist;
-                dist = d.x * dir.x + dist;
+                // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
+                // ec81b350).
+                float dist = DotFromZ(d, dir);
                 if (dist >= -r) {
                     d -= dist * dir;
                     if (d.z * d.z + d.y * d.y + d.x * d.x <= r * r)
@@ -1014,6 +1018,14 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // orders of the three plane tests follow the number of the function's own symbols mod 8 (checked with 0 to 15 dummy locals). Left: the
 // original keeps i (and the zero of both At calls) in ebp from the entry on, ours starts i at the loop in esi; the second record pointer
 // is anchored at circle.center.z (+0x18), ours at center.y (+0x14); the idx / n0..n2 registers of the three EmitVertex blocks.
+// 2026-12-23 (iteration 320, about 110 variants): 1794 -> 1788 bytes (= original), 1123 -> 1037 differing positionally; raw insdiff -/+
+// 149/144 -> 148/143. Parts, instructions/bytes original vs before: loop head 33/114 : 33/117, mesh head 33/111 : 34/112, face filter 79/300 :
+// 79/308 (the 8 bytes were `[reg+0x23x]` light reads: now the named reference), planes equal, emit v0 84/319 : 82/315, v1 82/315 : 80/308,
+// v2 80/298 : 80/308, tail 31/124 : 29/119. Open: the zero / i register (constant-zero web priority -51, so 0 is pushed as an
+// immediate; original keeps 0 and i in ebp, obj edi, list esi), cp anchored at center.y (+0x14) against center.z (+0x18), idx / n0..n2
+// registers and `*out++` (three `add eax,2`) in the tail (that spelling alone costs 22 bytes). Tried, not kept: `for (; i < count;)`
+// (i to esi, obj ebx), obj->meshes.At(i) in the loop (calls At in the loop), DotFromZ for dn / d, SquaredLength, k < 3 + break
+// instead of the goto (33 to 48 bytes larger), `light` at function top (pointer hoisted, unlike the original).
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
@@ -1029,12 +1041,13 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             continue;
         }
         TriangleRecord* f = table->records[i];
-        unsigned nv = mesh->count;
         unsigned nf = mesh->triangleCount;
-        if (nv > 0x4000) {
+        // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
+        // commit ec81b350.
+        if (mesh->count > 0x4000) {
             continue;
         }
-        memset(g_shadowRemap, 0xff, nv * 2);
+        memset(g_shadowRemap, 0xff, mesh->count * 2);
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
         // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
@@ -1048,7 +1061,10 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             float dn = f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y + f->normal[0] * LightRow(2).x;
                 if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
 #endif
-            float dn = (f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y) + f->normal[0] * LightRow(2).x;
+            // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
+            // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
+            const Vec3& light = LightRow(2);
+            float dn = (f->normal[2] * light.z + f->normal[1] * light.y) + f->normal[0] * light.x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
@@ -1058,13 +1074,13 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             o.y = g_shadowSphere.centre.y - c.center.y;
             o.z = g_shadowSphere.centre.z - c.center.z;
             float s = g_shadowSphere.radius + faceRadius;
-            float d = o.z * LightRow(2).z;
-            d = o.y * LightRow(2).y + d;
-            d = o.x * LightRow(2).x + d;
+            float d = o.z * light.z;
+            d = o.y * light.y + d;
+            d = o.x * light.x + d;
             if (d > s) {
                 continue;
             }
-            o -= d * LightRow(2);
+            o -= d * light;
             if (o.x * o.x + o.y * o.y + o.z * o.z > s * s) {
                 continue;
             }

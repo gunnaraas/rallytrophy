@@ -11872,3 +11872,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   as [ebx-8] (3 against 2). 25 pairs of copy and zero forms: none keeps the dead copy.
 - AIDriver::CanOvertake 0x49f1f0: unchanged (520 / 338). The lead `float ay = va.y; a.y = ay;` (now 522 / 60) was looked at again under the slot rule and refused: [0x14] is the y() temporary of Length(), filled by a reload of a.y, not the local.
   LESSON for the slot rule: check in the BUILT code that the slot is really the named local's before calling it evidence.
+
+## Iteration 320, second part (ParallelShadow::ProjectMeshes, Prepare) (2026-12-23)
+
+- ParallelShadow::ProjectMeshes 0x471ab0: 1794 / 1123 -> 1788 / 1037 (the exact size), raw insdiff 149 / 144 -> 148 / 143 lines: the size is right, the order and registers hardly moved. The light row is a named reference per face (the
+  original takes its address once and reads dn and d through it); mesh->count at both uses as in the exact RasteriseObject. x87check 1 of 22 before and after: the commuted sum of |o|^2, no value differs.
+- Open there, with the leverage first: (1) the constant 0 and then `i` live in ebp in the original, obj in edi, the list in esi; our constant-0 web has priority -51 (weight 3, 13 references), so 0 is an immediate and i goes to esi;
+  (2) the record cursor is anchored at center.z (+0x18), ours at center.y (+0x14); (3) idx has a stack slot in the original, ours is mostly in ebx; (4) the indices are written with three `*out++` (22 bytes worse on its own).
+- insdiff --resolve prints 0x5096cc for g_shadowVertexBase too: a pairing artifact (iteration 188). The object file has the right symbols at every site (checked again).
+- ParallelShadow::Prepare 0x470940: 167, unchanged; the `dist` chain is DotFromZ like the other six. The 144 lead is rejected for good: the original sums both sets of translations the same way.
