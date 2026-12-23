@@ -11025,3 +11025,12 @@ Ordinal, in block order, of the instruction that defines the web (the last one i
 Open conditions: PrintWide 0x4a97f0, pen or left placed before baseY (291 variants); MeshSet::Load 0x401cf0, one more ecx pick before the
 ModelObject argument (about 370); ReplayFiles::Load 0x403ca0, the rotor is at eax at the first Read `lea`, the original at ecx (about 400;
 guess: `i`'s web splits between latch and loop top). StageGrid::Build 0x40fcc0, `add eax,-4` has its only twin in AllocateVoices 0x498b20 (push_back).
+
+## Iteration 304 (colouring priority applied to four functions) (2026-12-22)
+
+- CarBody::Collide 0x41ca70: 2390 -> 2267 differing (3428 / 3423) from the first loop's store order. Next condition: `it` (priority 41, ebx) must drop
+  to 0 or less, since the original keeps it in [ebp+8] and uses ebx as scratch in the loop (inferred).
+- Stage::InitEnvironment 0x4137c0: the constant webs -1, 0xb and 1 tie at priority 18 and take eax, ecx, edx in that order; the original needs 1 before 0xb
+  (priority 19 or a higher web number). Two other hunks there are scheduling.
+- Car::LoadTextures 0x463940: the registers of the light block already agree; what is left is where 1.0f is loaded and color60[0] stored.
+- ServiceMenu::Init 0x4470a0: webs not identified, nothing tried.

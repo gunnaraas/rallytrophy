@@ -24,7 +24,7 @@ Instruction-multiset view: 13 functions are pure register/scheduling permutation
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | other | 2332 | 2332 | 1473 | 25 | `jne    0x417863` | `jne    0x41786b` |  |
 | 0x418b90 | src/unk_418760.cpp | TriCollector::Cast | size | 2058 | 2054 | 922 | 16 | `jmp    0x41937e` | `jmp    0x419382` |  |
-| 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3430 | 3423 | 2390 | 49 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
+| 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3428 | 3423 | 2267 | 50 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | size | 6013 | 6021 | 5248 | 28 | `mov    DWORD PTR [ebp-0x54],ecx` | `mov    DWORD PTR [ebp-0xc8],ecx` |  |
 | 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1884 | 45 | `je     0x41fc46` | `je     0x41fc45` |  |
 | 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1840 | 1861 | 1535 | 53 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |

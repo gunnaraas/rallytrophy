@@ -871,8 +871,11 @@ int CarBody::Collide(TriCollector* q, int unused)
     Tri* tail = 0;
     Tri** it = q->hits.begin();
     Tri** end = q->hits.end();
-    for (; it != end; it++) {
-            Tri* t = *it;
+    // 2026-12-22 (iteration 304): the original's store order here (vertex marks 0x28 / 0x30 / 0x2c, edges 0x38 / 0x34) is what VC6
+    // emits for ascending source order; with `while` and one `tail = t` after the if / else: 3430 -> 3428 bytes, 2390 -> 2267 differing.
+    // Previous lines: commit f290d75b.
+    while (it != end) {
+            Tri* t = *it++;
             unsigned int s = t->sel;
             float yb = t->v[(s >> 4) & 3]->y;
             float ya = t->v[(s >> 6) & 3]->y;
@@ -884,19 +887,18 @@ int CarBody::Collide(TriCollector* q, int unused)
                     float za = t->v[(s >> 10) & 3]->z;
                     if (za >= mn.z && zb <= mx.z) {
                         t->v[0]->pad = 0;
-                        t->v[2]->pad = 0;
                         t->v[1]->pad = 0;
-                        *t->e[1] = 0;
+                        t->v[2]->pad = 0;
                         *t->e[0] = 0;
+                        *t->e[1] = 0;
                         *t->e[2] = 0;
                         t->next = 0;
                         if (head == 0) {
                             head = t;
-                            tail = t;
                         } else {
                             tail->next = t;
-                            tail = t;
                         }
+                        tail = t;
                     }
                 }
             }
