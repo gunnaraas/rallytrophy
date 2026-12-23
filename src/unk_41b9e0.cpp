@@ -1513,6 +1513,8 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // (-0x138, -0x148, -0x154, -0x160), 234 variants with one other local renamed as well: never -0x130.
 // Response of the body to its contact records (elems): sums the approach velocities per axis, turns each contact into an impulse and
 // a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
+// 2026-12-23 (iteration 332): still open. With unused3 alone in its own block (braces around m and what follows) the slot is -312 and the code exact;
+// the last 8 bytes need two scalar locals fewer, and every removal tried changes the code (21 forms; `static const float eps` included).
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {

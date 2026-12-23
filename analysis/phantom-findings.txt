@@ -436,14 +436,16 @@ src/unk_411170.cpp:323 [suspect] declared XS::CopyX, real basic_string::_Copy @0
 src/unk_414330.cpp:4 [suspect] declared Elem48::Elem48, real DebugLogStub @0x402c90 (address in free text)
 src/unk_414330.cpp:5 [suspect] declared Elem24::Elem24, real DebugLogStub @0x402c90 (address in free text)
 src/unk_414330.cpp:116 [suspect] declared S414Data::~S414Data, real Sprite::~Sprite @0x4a86d0 (address in free text)
-src/unk_419f00.cpp:29 [suspect] declared CStr::Grow, real basic_string::_Grow @0x402980 (undefined ?Grow@CStr@@QAE_NI_N@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
-src/unk_419f00.cpp:30 [suspect] declared CStr::Eos, real basic_string::_Eos @0x402960 (undefined ?Eos@CStr@@QAEXI@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
-src/unk_419f00.cpp:50 [suspect] declared ErrStr::Assign, real basic_string::assign @0x4024f0 (undefined ?Assign@ErrStr@@QAEXABUCStr@@II@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
+src/unk_419f00.cpp:29 [suspect] declared ColString::Grow, real basic_string::_Grow @0x402980 (undefined ?Grow@ColString@@QAE_NI_N@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
+src/unk_419f00.cpp:30 [suspect] declared ColString::Eos, real basic_string::_Eos @0x402960 (undefined ?Eos@ColString@@QAEXI@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
+src/unk_419f00.cpp:50 [suspect] declared ErrStr::Assign, real basic_string::assign @0x4024f0 (undefined ?Assign@ErrStr@@QAEXABUColString@@II@Z (linker /alternatename alias), called from ??0ColModel@@QAE@PAXH@Z)
 src/unk_419f00.cpp:107 [suspect] declared P3::P3, real Vec3::operator- @0x414330 (address in free text)
 src/unk_439170.cpp:59 [suspect] declared NR_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from MenuScreenA48::BuildRects)
 src/unk_43a390.cpp:503 [suspect] declared LL_Vec::Insert, real vector::insert @0x4bc680 (undefined ?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z (linker /alternatename alias), called from LobbyScreen::Layout)
 src/unk_4aaca0.cpp:44 [suspect] declared CvtTwin::Conv, real ConvertImageFormat @0x4ab010 (undefined ?Conv@CvtTwin@@QAEXI@Z (linker /alternatename alias), called from BitmapOps::Downsample)
 src/unk_4aaca0.cpp:200 [suspect] declared AStr::Assign, real basic_string::assign @0x404ba0 (undefined ?Assign@AStr@@QAEXPBDI@Z (linker /alternatename alias), called from ConvertImageFormat)
+src/unk_4aaca0.cpp:236 [suspect] declared ImgString::Grow, real basic_string::_Grow @0x402980 (undefined ?Grow@ImgString@@QAE_NI_N@Z (linker /alternatename alias), called from ConvertImageFormat)
+src/unk_4aaca0.cpp:237 [suspect] declared ImgString::Eos, real basic_string::_Eos @0x402960 (undefined ?Eos@ImgString@@QAEXI@Z (linker /alternatename alias), called from ConvertImageFormat)
 src/unk_4af230.cpp:58 [suspect] declared BStr::Tidy, real basic_string::_Tidy @0x402700 (undefined ?Tidy@BStr@@QAEX_N@Z (linker /alternatename alias), called from ModelFile::ReadMesh)
 src/unk_4af230.cpp:59 [suspect] declared BStr::Grow, real basic_string::_Grow @0x402980 (undefined ?Grow@BStr@@QAE_NI_N@Z (linker /alternatename alias), called from ModelFile::ReadMesh)
 src/unk_4af230.cpp:60 [suspect] declared BStr::Eos, real basic_string::_Eos @0x402960 (undefined ?Eos@BStr@@QAEXI@Z (linker /alternatename alias), called from ModelFile::ReadMesh)
@@ -513,4 +515,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 401 definite (text 379, objects 22), 51 suspect (text 29, objects 22); 24 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_420490.cpp 13, src/unk_44d260.cpp 13, 60 folded
+phantoms: 401 definite (text 379, objects 22), 53 suspect (text 29, objects 24); 24 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_420490.cpp 13, src/unk_44d260.cpp 13, 60 folded

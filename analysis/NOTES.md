@@ -12225,3 +12225,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - TraceNodeSweep 0x4bb3a0 (100): traced: count and loop counter are one web, split, its short part (108) coloured after the chunk (156). A separate loop counter makes the count a short web (224 to 280): ecx as in the original. LEAD
   analysis/leads/TraceNodeSweep-count-first.cpp.txt: 27 bytes, all 30 x87 events equal (7 differ now). Not merged: order of four statements chosen from a grid of 24, the counter used once. Left: records' begin gets edx (original ebx) and the
   chunk ebx (original edx): the chunk has to hold edx when begin is coloured (inferred, not tested).
+
+## Iteration 332, third part (unwind data: 5 -> 2 definite findings) (2026-12-23)
+
+- ColModel's constructor 0x419f30 and ConvertImageFormat 0x4ab010: the local std::string stand-in was called CStr like the real char* wrapper, so its destructor resolved to 0x4bc8b0; renamed ColString / ImgString: 0x430720 as in the original
+  (computed; the VidString precedent of iteration 231). LESSON: a stand-in must not share the name of a real class, `/alternatename` and the resolvers go by name.
+- Config::Validate 0x4079c0: a dead `if (0) { new std::string(message); }` after the throw gives the missing state 11 and replaces the two discarded size() calls (one invented statement for two; all functions of the file exact). Iteration 231
+  proved that the original had dead code there; its text is unknown. Tagged fakematch.
+- Game::CreateTextRenderers 0x430cf0 (maxState 11 / 5): still not landed. It would need six invented statements that replace nothing.
+- CarBody::Respond 0x41ef60 state 17 (-328, original -304): unused3 in a block of its own gives -312 with exact code (16 of 24 bytes); the last 8 need two scalar locals fewer before it; 21 forms, none exact. Not merged.

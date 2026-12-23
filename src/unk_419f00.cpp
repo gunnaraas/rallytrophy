@@ -25,13 +25,13 @@ struct ColSrc { int f[11]; char flag; };
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
 #endif
-struct CStr : XStringRep {
+struct ColString : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
 #if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
 #endif
-    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
+    ColString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
@@ -39,22 +39,22 @@ struct CStr : XStringRep {
 #if 0 // 2026-12-17 (iteration 261): BEHAVIOUR FIX (above). Old line:
     ~CStr() {}
 #endif
-    ~CStr() { TidyIn(true); }
+    ~ColString() { TidyIn(true); }
 };
-#pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:?Grow@ColString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+#pragma comment(linker, "/alternatename:?Eos@ColString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 struct ErrStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    void Assign(const CStr& x, unsigned int pos, unsigned int n);
-    ErrStr(const CStr& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
+    void Assign(const ColString& x, unsigned int pos, unsigned int n);
+    ErrStr(const ColString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
     ~ErrStr();
 };
-#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUCStr@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
+#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUColString@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
 class ColLogicError : public std::exception {
 public:
-    ColLogicError(const CStr& s) : std::exception(""), str(s) {}
+    ColLogicError(const ColString& s) : std::exception(""), str(s) {}
     virtual ~ColLogicError();
     ErrStr str;
 };
@@ -149,6 +149,8 @@ ScenePoint ScenePoint::operator+(const ScenePoint& other) const
 // has). The original probably has it in the class; there it changes no other function except StageConfigLoader::LoadConfig 0x411600
 // (exact -> 3 bytes, a register tie), so it is a file-local helper here.
 // History: analysis/history/unk_419f00.md
+// 2026-12-23 (iteration 332): ehcheck finding gone. The local std::string stand-in CStr is renamed ColString: under the name CStr its destructor
+// resolved to the real char* wrapper's (0x4bc8b0); it is std::string's (0x430720), as in iteration 231 (VidString). Previous lines: commit b86f1ed4.
 static inline float EdgeLengthSq(const Vec3& v) { return (float)(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 ColModel::ColModel(void* meshp, int)
@@ -158,7 +160,7 @@ ColModel::ColModel(void* meshp, int)
     root = (TriNode*)z;
     int srcT;
     if (mesh->nVerts == 0 || (srcT = mesh->nTris) == 0) {
-        throw ColLogicError(CStr("missing collision model"));
+        throw ColLogicError(ColString("missing collision model"));
     }
 #define VM mesh
     pad24 = 1;
