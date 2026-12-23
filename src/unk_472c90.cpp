@@ -317,6 +317,15 @@ static inline void Scale(Vec3& v, float k)
 // raw insdiff 24 -> 16 lines, only A / B y and z left: `const ScenePoint& last = *(ScenePoint*)camera->previousPosition; wind = *(ScenePoint*)&world.m[12];
 // wind -= last;`, `SetZero(wind)`, `qa = wind; qb = wind;`, `SetZero(qc); SetZero(qd);` with an inline SetZero(Vec3&). Without `last`, wind.x is 2 numbers too high.
 // Left: A.y, A.z, B.y, B.z need numbers below the factor and B.x one above it; through any reference helper x comes before y and z. Named here, all three come before it.
+// 2026-12-23 (iteration 334, traced; about 210 compiles, 112 of them the count below; code unchanged): the operand key is the number modulo 2048 (n << 5 in 16 bits). DIAGNOSIS on the
+// lead: with 889, 897 or 929 assigned dummy ints at the head the function is EXACT (every other count from 880 to 935 is not): A.y .. B.z (1160 to 1166) then pass
+// 2048 and sort below `size`, while A.x, B.x (989, 991) and wind.y / z stay above. So the four products are the only thing wrong in the lead, and either some
+// 890 more numbers come before A.y, or y and z are numbered before `size` (542) with B.x after it. Not a residue of the TU: 900 more symbols in the function before, or 900
+// more file-scope names, change no number. 1.00 (0x46da00) has the same operand orders in wind, A and B although its splash part is shorter.
+// Tried for A / B (all keep x 98x to 109x, y and z above it): scale by reference, by pointer, by index, nested, both vectors in one helper, returning the vector, each field
+// by reference, local references and pointers, components in the body; copies by constructor, operator=, Set, per field; size written out, through Lerp, declared early or
+// late; the whole quad as an inline helper (vectors by value or inside): larger or the frame differs. With `Vec3 previousPosition` and SceneTransform `world`
+// the lead needs no casts, but is 20 raw lines (against 16) and the reference `last` must stay (without it 60).
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {

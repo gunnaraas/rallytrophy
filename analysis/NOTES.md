@@ -12292,3 +12292,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   before 0xb there, with the load of 1 and the store at 0x6f0 where they are. `sprite6b4.unk3c = 1` before `unk98 = 0xb` gives the registers but moves the store up (6 raw lines against 12): not merged, the original's order contradicts it.
   8 variants of Sprite's integer types: same bytes.
 - RESULT of iteration 333: 2075 -> 2079 / 6 (CanOvertake, ScanObstacles, PrintWide, TraceNodeSweep).
+
+## Iteration 334, first part (FUN_004a2270 exact; RainEffect condition) (2026-12-23)
+
+- FUN_004a2270 0x4a2270: 1 -> EXACT, no steering. Three scans one after the other, each with its own flag, as in the exact sibling FUN_004a2440: devices, adapters (stores DAT_0056b984, sets its flag, breaks), modes (reads DAT_0056b984 back).
+  About 500 older forms all had the mode scan INSIDE the adapter loop, so no loop or return form could be right. Found by trying the sibling's structure, no trace. With `j` instead of the global read back it stays at 1 byte.
+- LESSON (with PrintWide): one wrong byte can come from a wrong overall structure. Rebuild the function in the structure of its nearest exact sibling before any work on the last bytes.
+- RainEffect::Update 0x473470 (36, lead 32): traced: the operand key is the symbol number mod 2048; in the lead `size` = 542, A.x / B.x = 989 / 991, A.y to B.z = 1160 to 1166. Diagnosis: the lead plus 889, 897 or 929 dummy ints at the head is
+  EXACT (no other count from 880 to 935), so the four products are its only fault. Condition: about 890 more numbers before A.y (y and z wrap below size), or y and z numbered before `size` and B.x after it (likelier: 1.00, 0x46da00, has
+  the same orders with a shorter splash part). Symbols of the previous function or file-scope names change nothing. A Vec3 previousPosition in include/view_object.h: 20 raw lines against the lead's 16.
