@@ -27,7 +27,7 @@ Instruction-multiset view: 11 functions are pure register/scheduling permutation
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 92 | 2 | `xor    edi,edi` | `xor    ebx,ebx` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 77 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
-| 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13661 | 13705 | 8622 | 34 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
+| 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13656 | 13705 | 4358 | 37 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
 | 0x463940 | src/unk_45e480.cpp | Car::LoadTextures | order | 2926 | 2926 | 35 | 0 | `mov    DWORD PTR [eax],edx` | `mov    ecx,0x3f800000` |  |
 | 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 167 | 8 | `fld    DWORD PTR [ebx+0x230]` | `fld    DWORD PTR [edi]` |  |
 | 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | other | 1788 | 1788 | 1037 | 45 | `push   ebp` | `push   esi` |  |

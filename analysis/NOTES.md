@@ -11894,3 +11894,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Header wishes: the accessors as members of RaceMode (Time, IsFrozen, LocalPlayer, IsRunEnded, EndRun) and Player (GetCar, GearMode, HasFinished): + 8 declarations flip LoadConfig 0x411600, to be paid for; DrawContext 0x178 / 0x188
   and StageScene::fog / ambientColor as Vec3; 0x174 and fogColor as one colour class. FUN_004b7c80 / 4b8160 / 4b82f0 are CullViews / DrawViews / BeginQueue of include/unk_4b7a40.h.
 - Tested at once (2026-12-23): CanOvertake with accessors for other->local, Player::car and Car::body (three levels, all reads): identical bytes (520 / 338). The rule does not reach a value that is only tested against zero or used as a base there.
+
+## Iteration 320, fourth part (Car::Car on real types; a wrong library call) (2026-12-23)
+
+- Car::Car 0x45e480: 13661 / 8622 -> 13656 / 4358 (original 13705), raw insdiff 1422 -> 945, --norm 392 -> 327, x87check 0 of 74, phantoms 439 -> 437. LightView, MatView, MatName, NamedObject, ReflectionObject and the CF raw offsets
+  are retired (CarLight, Sprite, SceneTransform, ParallelShadow, the CarSetup arrays). char number[8] with float lamp copies gives the original's frame. SetLampMaterial (five uses) is inferred, not proved.
+- BEHAVIOUR BUG fixed: part and material names are compared with _stricmp (0x4ce290 folds case), not strcmp, in Car::Car and in LoadDriver 0x455070 (src/unk_452b20.cpp), which was a MATCH: the byte match masks call targets, and reloccheck
+  learns a library name's address by majority, so a name that is wrong at EVERY site passes. Audit of all C library names over all paired call sites afterwards: each name has one original address and no two different functions share one.
+- Missing bytes: about 41 of 49 in the "#E1" lights and windows (blocks 21, 22): the original reloads the loop node from [ebp+0x20] in each arm and loads operands into registers first.
+- String stand-ins stay: real std::string / std::vector throughout give 13980 bytes, -740 / +849 lines. In the original the inline total passes 35000 inside `path += "dirt.tga"`; computed caller size 12700 to 13600 nodes (ours 15557) and
+  20 to 90 more small inline functions than ours.
+- Wishes: Car::reflection as ParallelShadow*, Create()'s ShadowEngine parameter as RenderDevice, TriCollector's vector without the TriVector constructor level.
+- Baselines now: 2059 / 26, ehcheck 6 (530 / 524), reloccheck 37 / 0, relocset 4 of 26 differ, phantoms 437.
