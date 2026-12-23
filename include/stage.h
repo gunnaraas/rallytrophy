@@ -245,19 +245,46 @@ struct StString {
 template <class T> struct StVecBase {
     StVecBase(const std::allocator<T>& a = std::allocator<T>()) : alloc(a) { first = 0; last = 0; end = 0; }
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    // 2026-12-23 (iteration 319): the members users call, so that they need no vector view; push_back goes to the real std::vector (its shared insert(end(), 1, x) instance 0x4bc680).
+    unsigned int size() const { return ((const std::vector<T>*)this)->size(); }
+    T& operator[](unsigned int i) { return (*(std::vector<T>*)this)[i]; }
+    void push_back(const T& x) { ((std::vector<T>*)this)->push_back(x); }
     std::allocator<T> alloc;
     T* first;
     T* last;
     T* end;
 };
 // ~vector stays a call (0x401bb0).
-template <class T> struct StPtrVecOut : StVecBase<T*> { ~StPtrVecOut(); };
+// 2026-12-23 (iteration 319): derives from std::vector (was StVecBase<T*>). Previous line: commit 73a3db46.
+template <class T> struct StPtrVecOut : std::vector<T*> { ~StPtrVecOut(); };
 // 2026-12-15 (iteration 228): the same out-of-line ~vector (0x401bb0) on a real std::vector, for Stage::Reset (reserve) at 0x13b8.
 template <class T> struct StPtrVec : std::vector<T*> { ~StPtrVec(); };
+// 2026-12-23 (iteration 319): the collector at Stage + 0x13b8 is one object (was StPtrVec<void> ptrs13b8 + StQuery query13c8): the layout of TriCollector
+// (include/unk_40b560.h), whose own type as the member makes ~Stage inexact (74 insdiff lines). fakematch: StHitVec, which keeps ~Stage 0x40ebc0 exact.
+// std::vector<Tri*> with its destructor as a call (0x401bb0); one constructor level, as the original expands it inside TriCollector's.
+struct StHitVec {
+    StHitVec(const std::allocator<Tri*>& a = std::allocator<Tri*>()) : alloc(a) { first = 0; last = 0; end = 0; }
+    ~StHitVec();                                  // 0x401bb0
+    void reserve(unsigned int n) { ((std::vector<Tri*>*)this)->reserve(n); }
+    std::allocator<Tri*> alloc;
+    Tri** first;
+    Tri** last;
+    Tri** end;
+};
+struct StTriCollector {
+    StTriCollector() { mode = 0x11; }
+    StHitVec hits;                                // +0x00 (Stage + 0x13b8)
+    Tri* head;                                    // +0x10
+    Vec3 mn, mx;                                  // +0x14, +0x20: the query box
+    SceneSphere* sphere;                          // +0x2c: the swept sphere
+    int mode;                                     // +0x30 (Stage + 0x13e8)
+};
 // ~vector inlined with _Destroy as a call (0x403130).
-template <class T> struct StVecD : StVecBase<T> {
-    void Destroy(T* f, T* l);
-    ~StVecD() { Destroy(first, last); alloc.deallocate(first, end - first); first = 0; last = 0; end = 0; }
+// 2026-12-23 (iteration 319): a std::vector now (was StVecBase with its own deallocate). fakematch: the empty Destroy call only adds an inline site, which
+// keeps ~Stage 0x40ebc0 exact (a plain std::vector leaves 81 insdiff lines). Previous lines: commit 73a3db46.
+template <class T> struct StVecD : std::vector<T> {
+    ~StVecD() { Destroy(begin(), end()); }
+    void Destroy(T*, T*) {}
 };
 // ~vector inlined, elements destroyed through their scalar deleting dtor with flag 0.
 template <class T> struct StRecVec : StVecBase<T> {
@@ -421,9 +448,10 @@ public:
     StPtrVecOut<SVirtual> sceneObjs;           // 0x028
     StPtrVecOut<SVirtual> blockObjs;           // 0x038
 #endif
-    StPtrVecOut<void> colObjs48;               // 0x048
-    StVecD<int> colBlocks;                     // 0x058
-    StVecD<int> preloadObjs;                     // 0x068
+    // 2026-12-23 (iteration 319): typed elements for 0x048..0x068, 0x134..0x154. Previous lines: commit 73a3db46.
+    StPtrVecOut<SceneNode> colObjs48;          // 0x048
+    StVecD<ModelObject*> colBlocks;            // 0x058
+    StVecD<SceneNode*> preloadObjs;                  // 0x068
 #if 0 // 2026-12-15 (iteration 234): the type-3 parts of model 1 are the camera zones (ZoneInfo, include/unk_414750.h; Stage::FindCameraZone 0x414870)
     StVecD<int> partObjs;                     // 0x078
 #endif
@@ -444,9 +472,9 @@ public:
     StTexCache texCache;                    // 0x0d4
     StModelCache modelCache;                // 0x0f4
     float unk130;                           // 0x130
-    std::vector<SVirtual*> gridEntries;         // 0x134
-    std::vector<SVirtual*> objs144;         // 0x144
-    std::vector<SBodyAttach*> colModels;    // 0x154
+    std::vector<StageDerived*> gridEntries;     // 0x134
+    std::vector<StageBase*> objs144;        // 0x144
+    std::vector<ColHolder*> colModels;    // 0x154
     StVec3 vec164;                          // 0x164
     StVec3 vec170;                          // 0x170
     StVec3 vec17c;                          // 0x17c
@@ -549,8 +577,8 @@ public:
 #if 0
     StPtrVecOut<void> ptrs13b8;             // 0x13b8
 #endif
-    StPtrVec<void> ptrs13b8;                 // 0x13b8
-    StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
+    StTriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
+    // StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
     // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired); old line:
 #if 0
     BYTE pad13f4[0x15f8 - 0x13f4];

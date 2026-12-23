@@ -43,10 +43,11 @@ void Stage::CollectVisible(Camera* view, DrawContext* context)
 // elems is a real std::vector<U40A7B0Owner*>; plain `i < elems.size()` / elems[i] is exact.
 // 2026-12-15 (iteration 234): elems is Stage::signs (StVecD<U40A7B0Owner*>: Size() / first[i], same code); Finish is Stage::Reset.
 // History: analysis/history/unk_411170.md
+// 2026-12-23 (iteration 319): signs is a std::vector (size() / signs[i] here, in SetRace and StepElements; was Size() / first[i]). Previous lines: commit 73a3db46.
 void Stage::SyncElements()
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
-        signs.first[i]->Sync();
+    for (unsigned int i = 0; i < signs.size(); i++)
+        signs[i]->Sync();
     Reset();
 }
 
@@ -56,8 +57,8 @@ void Stage::SyncElements()
 // commit bf7c959).
 void Stage::SetRace(RaceMode* race)
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
-        signs.first[i]->SetRace(race, this);
+    for (unsigned int i = 0; i < signs.size(); i++)
+        signs[i]->SetRace(race, this);
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
@@ -65,11 +66,11 @@ void Stage::SetRace(RaceMode* race)
 // History: analysis/history/unk_411170.md
 void Stage::StepElements(int a)
 {
-    for (unsigned int i = 0; i < signs.Size(); i++)
+    for (unsigned int i = 0; i < signs.size(); i++)
 #if 0 // 2026-12-19 (iteration 273): the view's Fn is StageSign::Step. Old line:
         ((U40A850Prop*)signs.first[i])->Fn(a);   // 2026-12-15 (iteration 234): the prop view of the owner (was the S6Elem view)
 #endif
-        signs.first[i]->Step(a);
+        signs[i]->Step(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320

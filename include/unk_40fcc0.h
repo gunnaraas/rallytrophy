@@ -8,7 +8,7 @@
 #include <windows.h>
 #include "unk_481390.h"
 #include "unk_414750.h"           // 2026-12-15 (iteration 240): StageBase (was GridRef)
-#include "unk_40b560.h"           // TimedLists
+#include "unk_40c280.h"           // StageLoader
 struct ColHolder;                  // include/unk_419f00.h
 
 #if 0 // 2026-12-23 (iteration 318): views and phantom vectors retired (StageBase, std::vector). Previous lines: commit 66df2da8.
@@ -49,16 +49,8 @@ public:
 #endif
 // 2026-12-23 (iteration 318): the whole cell (a StageLoader, include/unk_40c280.h) with the element type of each list; FillCells read
 // it through CellLists / StageLoader casts before. Previous lines: commit 66df2da8.
-struct GridCell {
-    float x, y, z;                                 // 0x00: cell origin
-    TimedLists lists;                              // 0x0c: filled by FillCells
-    BYTE pad5c[4];
-    std::vector<StageDerived*> nodes;              // 0x60: the track-block entries
-    std::vector<StageBase*> refs;                  // 0x70: loose objects
-    std::vector<ColHolder*> colModels;             // 0x80: collision models
-    std::vector<struct Checkpoint*> records48;     // 0x90
-    std::vector<struct NpfRec*> records2c;         // 0xa0
-};
+// 2026-12-23 (iteration 319): one cell type (was a struct of its own with the same 0xb0 bytes). Previous lines: commit 73a3db46.
+typedef StageLoader GridCell;                      // include/unk_40c280.h
 
 class StageGrid {
 public:

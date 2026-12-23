@@ -58,7 +58,7 @@ struct MeshContainer { unsigned char* At(int i); };                             
 extern int DAT_004f6048;
 extern float DAT_004e138c;
 
-static __forceinline void Reserve(std::vector<void*>& v, unsigned n) { v.reserve(n); }
+// 2026-12-23 (iteration 319): Reserve(vector<void*>&, n) retired (its one use is groundTrace.hits.reserve). Previous line: commit 73a3db46.
 
 extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
 extern float DAT_004e13f4, DAT_004e13f8, DAT_004e138c;
@@ -381,7 +381,8 @@ void Stage::Reset()
     c.z = 0;
     c.x = 0;
     animalDistance = 0;
-    Reserve(ptrs13b8, 256);
+    // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
+    groundTrace.hits.reserve(256);
     saveHead2 = 0;
     for (unsigned i = 0; i < recs13a8.size(); i++)
         recs13a8[i].flag = 1;

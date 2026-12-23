@@ -18,12 +18,13 @@ extern float DAT_004e13e0;
 // History: analysis/history/unk_414750.md
 // 2026-12-15 (iteration 234): Stage member (was ZoneStage::FindZone; first / last = Stage::cameraZones).
 // 2026-12-15 (iteration 236): the zones are Cameras (ZoneInfo retired): position, local rows, farPlane (the range), flag.
+// 2026-12-23 (iteration 319): cameraZones is a std::vector (begin() / end(); was first / last). Previous line: commit 73a3db46.
 Camera* Stage::FindCameraZone(const float* p)
 {
     Camera* found = 0;
     double best = DAT_004e13e0;
     float d2;
-    for (Camera** it = cameraZones.first; it != cameraZones.last; ++it) {
+    for (Camera** it = cameraZones.begin(); it != cameraZones.end(); ++it) {
         Camera* z = *it;
         F3 d;
         d.x = p[0];

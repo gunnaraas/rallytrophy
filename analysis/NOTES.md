@@ -11843,3 +11843,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   pointer in a stack slot of its own, so boxA / boxB are named. The UPod / UV3 / FUN_0040b0c0 stand-ins are retired.
 - Left, two ties: (1) the y / z squares of `dir`: symbols 714 / 716, the original's order appears at 682 / 684 (one block of 32 lower; `ay.x` / `az.x` for `ay[0]` / `az[0]` give those numbers but lose the shape of the sign tests);
   1 to 96 dummies: none. (2) the store of g.y against the load of force.x: ours one step off, with parentheses one step too far the other way.
+
+## Iteration 319, third part (Stage::Stage on real types) (2026-12-23)
+
+- Stage::Stage 0x40c9b0: 8642 -> 8664 bytes (original 8656), 4874 -> 4870 differing, raw insdiff 221 -> 318: MORE lines, kept because the types are real now: std::string for StPath / StPathLate / StPathFull, std::logic_error, ModelFile,
+  ColHolder, StageDerived, SceneNode and typed std::vectors; casts 88 -> 58; phantoms 457 -> 439. GridCell is StageLoader (one cell type). x87check 0 of 37. Seven of thirteen blocks have no differing line.
+- Where the lines are: final loads and AI path 71 / 77, collision file 23 / 22, stage objects 22 / 21, sky loop 20 / 16, track dir and config 9 / 8, track blocks 8 / 8, collision parts 6 / 6.
+- Inliner (traced): every site is refused once the total passes 35000; ours is at 35167 at `ai.c_str()`, which the original still expands. So the code before the AI path must inline to at least 167 less. relocset 3 -> 4 for that reason
+  (3 max_size and 1 _Eos calls the original does not have). Plain stores for the start positions or for both Bits groups expand root's first append wrongly.
+- Sky loop: the original keeps the counter in ecx beside its slot. Throw sites: the original reads the name pointer again.
+- Wishes: ModelCacheState::Preload(vector<SceneNode*>), CityLight's loader as TextureCacheState, list98 / listac / listc0 as CarList<Sprite*>, InitEnvironment(std::string), Checkpoint and PlaceRec as one type.
+- Baselines now: 2057 / 28, ehcheck 6, reloccheck 37 / 0, relocset 4 differ, phantoms 439.
