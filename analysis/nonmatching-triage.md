@@ -52,7 +52,7 @@ Instruction-multiset view: 14 functions are pure register/scheduling permutation
 | 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5688 | 5672 | 3496 | 11 | `mov    DWORD PTR [ebp-0x1c],esi` | `mov    DWORD PTR [ebp-0x20],esi` |  |
 | 0x499f80 | src/sound.cpp | T_56b0b0::Update | other | 1298 | 1298 | 60 | 0 | `mov    edi,DWORD PTR [ebp-0x4]` | `fld    DWORD PTR [ebx+0x18]` |  |
 | 0x49c130 | src/unk_49b8e0.cpp | AIDriver::UpdatePathTarget | size | 3882 | 3877 | 2786 | 56 | `mov    DWORD PTR [esp+0x2c],eax` | `mov    DWORD PTR [esp+0x1c],eax` |  |
-| 0x49d970 | src/unk_49b8e0.cpp | AIDriver::UpdateLookAheadTarget | other | 2648 | 2648 | 84 | 0 | `fxch   st(1)` | `push   eax` |  |
+| 0x49d970 | src/unk_49b8e0.cpp | AIDriver::UpdateLookAheadTarget | other | 2648 | 2648 | 27 | 0 | `fxch   st(1)` | `push   eax` |  |
 | 0x49e3d0 | src/unk_49b8e0.cpp | AIDriver::UpdatePredictedTarget | other | 3592 | 3592 | 1330 | 16 | `mov    eax,DWORD PTR [ecx+0x1a7c]` | `mov    edx,DWORD PTR [ecx+0x1a7c]` |  |
 | 0x49f1f0 | src/unk_49b8e0.cpp | AIDriver::CanOvertake | size | 520 | 522 | 333 | 5 | `fld    DWORD PTR [eax+0x1d0]` | `mov    ecx,DWORD PTR [edi+0x24]` |  |
 | 0x49ffa0 | src/unk_49fee0.cpp | AIDriver::ScanObstacles | size | 1142 | 1149 | 193 | 6 | `lea    eax,[edi+0x1b0]` | `lea    eax,[edi+0x1ac]` |  |

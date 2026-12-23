@@ -94,6 +94,9 @@ static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m,
 // 2026-12-13 (iteration 140, rung 3b, ~40 compiles, still 21 bytes / insdiff 6): lever (s) local-count reactor: 1-8 initialised unused int locals and 1-9 initialised const float* aliases of boxA (inert, identical 6 lines); centre-init reorders (centerB copy before/between A adds, sx accumulated, sx stored before A.y/z adds, centerB elementwise, B.x sum via double): 6-86 lines, none below 6; extra double temp reusing centerA.y (lever t): identical. Left: `mov ecx,A.y` hoisted above the x fadd, centerB stores one slot early.
 // 2026-12-17 (iteration 250, ~2 compiles, still 21 bytes / insdiff 6): centre init with centerA.y/z copies but no x copy and x stored last as `boxA[0] + boxA[3]` (3110 bytes, frame loses the x slot, 2186 differing), `double sx = boxA[0] + boxA[3]` first, then y/z copy, centerB, A.y add (3119, 2268): the centerA.x slot is needed for the 3131 frame, so the x copy must stay before the sum.
 // 2026-12-17 (iteration 256, math-level sweep): fabsf at all 24 fabs sites: no change.
+// 2026-12-22 (iteration 303, scheduler trace, still 21): in the ready list of the cycle after `fld x`, `mov ecx,A.y` (priority 67584, earliest 55)
+// outranks `fadd hi.x` (66560, earliest 56). The original needs the fadd above the load: its x chain one priority unit (1024) longer, or the y copy's
+// chain two shorter than now (below 66560; z's load is 63488). DAT_004e138c as the literal 0.5f: identical code.
 int FUN_004ad1d0(float* boxA, float* boxB, float* matrixA, float* matrixB,
                  float* positionA, float* positionB)
 {

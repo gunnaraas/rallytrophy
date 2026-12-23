@@ -943,6 +943,11 @@ static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x 
 // }` / `__forceinline static void CopyXZ(Vec3Slot& d, const Vec3Slot& s) { d.x = s.x; d.z = s.z; }` / `__forceinline static void
 // SubXZ(Vec3Slot& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }`.
 __forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
+// 2026-12-22 (iteration 303): the racer's car through an accessor (as PlayerCar in unk_403c90.cpp), at the two tail reads of
+// UpdateLookAheadTarget: 84 -> 27 differing bytes (the unkc8 / unkd4 register chain now equals the original; the direct
+// `player->car->body` gives a rotated eax / ecx / edx chain). Previous lines: commit 416f2662.
+static inline Car* PlayerCar(const Player* p) { return p->car; }
+
 // NONMATCHING: RALLYTROPHY 0x49d970
 // Now 2612 vs 2631 bytes (2026-12-09 iteration 119 line below). Older note:
 // 2560 vs 2631 bytes; logic complete (racing-line target: spline point, look-ahead point, lateral target, steer
@@ -1335,9 +1340,9 @@ float AIDriver::UpdateLookAheadTarget()
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.
-    SetV(unkc8, unk3c - player->car->body->position);
+    SetV(unkc8, unk3c - PlayerCar(player)->body->position);
     unkc8.y = 0;
-    SetV(unkd4, unk140 - player->car->body->position);
+    SetV(unkd4, unk140 - PlayerCar(player)->body->position);
     unkd4.y = 0;
     return 0.0f;
 }

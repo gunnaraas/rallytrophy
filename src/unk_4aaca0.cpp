@@ -448,6 +448,10 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // locals in ConvertImageFormat, an unused TgaHeader struct or an 8-value format enum before the function, dropping the unused
 // DAT_004e138c extern. (15 or more such lines between this comment block and the definition only push the definition out of
 // match.py's 15-line marker window, so the function silently drops out of the report: not a match; see NOTES iteration 290.)
+// 2026-12-22 (iteration 303, trace-free probes, nothing kept, 37): case 6's OR order is the operand sort on temp numbers. Probes (change behaviour)
+// `d[k] = w*(7+2k);` before the switch: 1-4 stores keep (a | g) | r, 5-8 give the original's (r | a) | g in case 6. So the original has more distinct
+// expressions before case 6 (probably a number crossing a boundary; not traced). Folded respellings of cases 0-5 add none; inline pack/row helpers
+// move the whole frame (243+ diff lines). The other two hunks are edge-reload order (web numbers), untouched.
 unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
