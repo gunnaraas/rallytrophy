@@ -95,8 +95,9 @@ static void prio(unsigned f,unsigned cls,unsigned set){
   for(b=W(W(f,8),0);b&&!bad(b);b=W(b,0),blk++){ n=0; fr=speed?1<<(B(b,0x6e)&31):1; for(i=0;i<nw;i++)sum[i]=0; { static char hit[4000]; for(i=0;i<nw;i++)hit[i]=0;
     for(t=W(b,0x1c);t&&t!=W(b,0x20);t=W(t,0)) if(B(t,9)&1) for(isdst=0;isdst<2;isdst++) for(o=W(t,isdst?0x1c:0x18);o&&!bad(o);o=W(o,0)) if(B(o,8)==1&&W(0x107a09bc,(H(o,0xa)>>12)*4)==cls){
       w=W(W(o,0x18),8); if(bad(w)||B(w,4)!=2)continue; for(j=0;j<n&&seen[j]!=w;j++); if(j==n&&n<600)seen[n++]=w; if(!isnew(w,set))continue; for(i=0;i<nw&&webs[i]!=w;i++); if(i==nw)continue; hit[i]=1;
-      if(!isdst){ if(W(t,4)==0x164){ wt[i]-=((F1)0x10725b22)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=v?((F2)0x10725751)(t,W(o,0x14)):((F1)0x107254dc)(W(o,0x14)); }
-      else { if(W(t,4)==0x163){ wt[i]-=((F1)0x107254dc)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=!v?((F1)0x10725b22)(W(o,0x14)):(B(o,0x10)&15)?0:((F2)0x10725751)(t,W(o,0x14)); }
+      if(!isdst){ if(W(t,4)==0x164){ fprintf(out,"@Q reload web %d line %d freq %d n-block %d\n",W(w,0x1c),(int)H(t,0x10),fr,blk); wt[i]-=((F1)0x10725b22)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=v?((F2)0x10725751)(t,W(o,0x14)):((F1)0x107254dc)(W(o,0x14)); }
+      else { if(W(t,4)==0x163){ fprintf(out,"@Q spill web %d line %d freq %d n-block %d\n",W(w,0x1c),(int)H(t,0x10),fr,blk); wt[i]-=((F1)0x107254dc)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=!v?((F1)0x10725b22)(W(o,0x14)):(B(o,0x10)&15)?0:((F2)0x10725751)(t,W(o,0x14)); }
+      fprintf(out,"@Q {%d/%d} web %d line %d op%x %s v %d freq %d n-block %d\n",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),(int)H(t,0x10),W(t,4),isdst?"def":"use",v,fr,blk); /* 2026-12-22 (iteration 307): one line per counted reference */
       sum[i]+=v; wt[i]+=v*fr; refs[i]++; }
     for(i=0;i<nw;i++) if(hit[i]) pr[i]+=n*fr*sum[i]; else if(inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) pr[i]-=n*fr; } }
   for(i=0;i<nw;i++){ w=webs[i]; fprintf(out,"@P %s {%d/%d} web %d prio %d calc %d weight %d calc %d refs %d calc %d\n",pr[i]==(int)W(w,0xc)&&wt[i]==(int)W(w,0x3c)?"ok":"BAD",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),W(w,0xc),pr[i],W(w,0x3c),wt[i],W(w,0x24),refs[i]); } fflush(out);

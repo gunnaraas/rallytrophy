@@ -369,6 +369,14 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // the normal-first argument order for t / t2 / den (+8), the den test as `continue` (1629 / 738), set->chunks[i] (1642 / 1138:
 // the zero still loses edi). Left: the loop head (+6 B parts reloads vs the pooled zero), the den-fail pop, the copy-register
 // rotations at the q / hit copies and the final return.
+// 2026-12-22 (iteration 307): 723 -> 102 differing (1630 -> 1635 B, the original's size). Traced
+// (hook 10725b42 / 107330fd): with set->chunks[i] at all four reads i has five uses at the loop head, priority 142, and takes edx before
+// the sd web (124); list then has only edi and the zero loses it. With material and count from one read i has four uses; with the den
+// test as `continue` i's web splits before the inner loop, list gets esi and the zero edi. One more `continue` (the ef or the t test)
+// gives the original's size. Left: the loop head's registers (the original has chunk edx, begin ebx, cnt ecx; ours ecx, edx, ebx), three
+// `s[k] * normal[0]` operand ties (rec's symbol number: record first is 31; 224 / 225, i.e. material before rec, flips them), a few frame
+// slots one place off and the final return's fld. Material first (MSRVTC: chunk, model, twoSided, rec, verts, tri, cnt) has fewer lines with the slots masked
+// (28 against 48) but 1633 B.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;
@@ -406,64 +414,66 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
                 float best = 1.0f;
                 for (unsigned i = 0; i < list->records.size(); i++) {
-                    MeshChunk** parts = set->chunks.begin();
-                    MeshMaterial* model = parts[i]->material;
-                    unsigned cnt = parts[i]->triangleCount;
+                    // 2026-12-22 (iteration 307): the chunk list is indexed per use as the original loads it (material and count from one
+                    // read, vertices and indices from two more); was `MeshChunk** parts = set->chunks.begin();` + parts[i] (commit 75f23497).
+                    MeshChunk* chunk = set->chunks[i];
                     TriangleRecord* rec = list->records[i];
-                    SceneVertex* verts = parts[i]->vertices;
+                    MeshMaterial* model = chunk->material;
+                    unsigned cnt = chunk->triangleCount;
+                    SceneVertex* verts = set->chunks[i]->vertices;
                     unsigned twoSided = model->flags & 1;
-                    unsigned short* tri = parts[i]->indices;
+                    unsigned short* tri = set->chunks[i]->indices;
                     for (; cnt != 0; cnt--, rec++, tri += 3) {
                         // 2026-12-22 (iteration 298): DotZYX here and for t / t2 / den below. Previous lines (commit 10ee0b4): `(d =
                         // rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)`, `(t = (s[5] *
                         // rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,`, `t2 = s[8] * rec->normal[2], t2 = s[7] *
                         // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
                         // rec->normal[0];`.
-                        if (twoSided != 0 || (d = DotZYX(rec->normal, s + 9), *(int*)&d <= 0)) {
-                            float r = rec->circle.radius;
-                            float* sd = s + 9; d = sd[2] * rec->circle.center.z; d = sd[1] * rec->circle.center.y + d; d = sd[0] * rec->circle.center.x + d; d = d - s[12];
-                            if (-r <= d && d <= r + s[13]) {
-                                Vec3 w = *(Vec3*)(s + 3);
-                                AddTo(w, d * *(Vec3*)sd);
-                                Vec3 ef;
-                                Sub3(&ef.x, &w.x, &rec->circle.center.x);
-                                float t;
-                                float den;
-                                float t2;
-                                if (ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
-                                    && (t = DotZYX(s + 3, rec->normal) - rec->offset,
-                                        t2 = DotZYX(s + 6, rec->normal),
-                                        (t2 - rec->offset) * t <= DAT_004e134c)
-                                    ) {
-                                    den = DotZYX(s, rec->normal);
-                                    if (DAT_004e2a98 <= (float)fabs(den)) {
-                                        t = -(t / den);
-                                        if (t >= DAT_004e134c && t <= DAT_004e1348) {
-                                            Vec3 hit = *(Vec3*)(s + 3);
-                                            AddTo(hit, t * *(Vec3*)s);
-                                            if (PointInTri(&hit.x, rec->normal, &verts[tri[0]].position.x, &verts[tri[1]].position.x, &verts[tri[2]].position.x)) {
-                                                switch (DAT_00581e28) {
-                                                case 0:
-                                                    if (t < best)
-                                                        best = t;
-                                                    break;
-                                                case 1:
-                                                    // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
-                                                    if (t < best && SkySampleBit(model, tri, verts, &hit.x))
-                                                        best = t;
-                                                    break;
-                                                case 2:
-                                                    DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit.x) + DAT_00581e20;
-                                                    break;
-                                                }
-                                                if (DAT_00581e20 >= DAT_004e1348)
-                                                    return DAT_004e134c;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        // 2026-12-22 (iteration 307): the tests leave through `continue` (were nested ifs: commit 75f23497).
+                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, s + 9), *(int*)&d <= 0)))
+                            continue;
+                        float r = rec->circle.radius;
+                        float* sd = s + 9; d = sd[2] * rec->circle.center.z; d = sd[1] * rec->circle.center.y + d; d = sd[0] * rec->circle.center.x + d; d = d - s[12];
+                        if (!(-r <= d && d <= r + s[13]))
+                            continue;
+                        Vec3 w = *(Vec3*)(s + 3);
+                        AddTo(w, d * *(Vec3*)sd);
+                        Vec3 ef;
+                        Sub3(&ef.x, &w.x, &rec->circle.center.x);
+                        float t;
+                        float den;
+                        float t2;
+                        if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
+                            && (t = DotZYX(s + 3, rec->normal) - rec->offset,
+                                t2 = DotZYX(s + 6, rec->normal),
+                                (t2 - rec->offset) * t <= DAT_004e134c)))
+                            continue;
+                        den = DotZYX(s, rec->normal);
+                        if (!(DAT_004e2a98 <= (float)fabs(den)))
+                            continue;
+                        t = -(t / den);
+                        if (!(t >= DAT_004e134c && t <= DAT_004e1348))
+                            continue;
+                        Vec3 hit = *(Vec3*)(s + 3);
+                        AddTo(hit, t * *(Vec3*)s);
+                        if (!PointInTri(&hit.x, rec->normal, &verts[tri[0]].position.x, &verts[tri[1]].position.x, &verts[tri[2]].position.x))
+                            continue;
+                        switch (DAT_00581e28) {
+                        case 0:
+                            if (t < best)
+                                best = t;
+                            break;
+                        case 1:
+                            // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
+                            if (t < best && SkySampleBit(model, tri, verts, &hit.x))
+                                best = t;
+                            break;
+                        case 2:
+                            DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit.x) + DAT_00581e20;
+                            break;
                         }
+                        if (DAT_00581e20 >= DAT_004e1348)
+                            return DAT_004e134c;
                     }
                 }
                 return best;

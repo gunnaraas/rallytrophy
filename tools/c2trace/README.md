@@ -56,6 +56,7 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 
 - `10725b42`: colouring priority check (`@P`): the real priority, weight and reference count of each new web beside the values computed from
   the rule (4724 of 4726 webs equal in five files). `ok` / `BAD` starts the line. Formula: comment above `prio` in `proxy.c`.
+  Also `@Q` lines (2026-12-22): one per counted reference of a web (weight, frequency, blocks), and one per reload (0x164) and spill (0x163).
 
 ## Added 2026-12-22 (iteration 304)
 

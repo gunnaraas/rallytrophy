@@ -11396,3 +11396,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   - sqrtf adds one x87 copy entry to the window (see Sky::Update, iteration 305).
 - Lead: TriCollector::SetSphere(SceneSphere*) as an inline member gives Car::PlaceAt 143 -> 101 (the traced condition of its limit store is met), but the new header
   symbol costs LoadConfig 0x411600 6 bytes and UpdatePose 2. Worth it once LoadConfig's symbol-count tie is settled. CollectNearbyGeometry: no gain from it.
+
+## Iteration 307 (`continue` moves web splits; TriCollector::Cast exact, TraceNodeSweep at the original size) (2026-12-22)
+
+- TriCollector::Cast 0x418b90 (922 -> 0, one fakematch): `continue` after the face hit instead of an else around the edge sweeps gave 922 -> 33 and the size. Traced before the change: the
+  pooled zero's web weighed 2 with only edi left, so outPt avoided edi (cost 200) and edge took it. The named 0.0f only lowered that weight, hence its false gain.
+  Rest: declaration places of sph / sm, `n` named in both loops, the reciprocal unnamed (sorts after vx / vy / vz).
+- TraceNodeSweep 0x4bb3a0 (1630 / 723 -> 1635 / 102, original 1635): tests leave through `continue`; material and count from one read of the chunk list, vertices and indices
+  from two more, as the original loads them. Left: loop-head registers (chunk edx, begin ebx, cnt ecx; ours ecx, edx, ebx: a weight-4 neighbour, probably i's first web, must
+  weigh 0 or less), three `s[k] * normal[0]` ties (rec's symbol number, now 31), a few slots, the last return's fld. ehcheck gives 3 hints of 4 bytes there.
+- General lever: `continue` against else / nested if, early in a session: it moves where a register web is split.
