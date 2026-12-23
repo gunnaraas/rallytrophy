@@ -11687,3 +11687,4 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ehcheck baseline 5 -> 6 definite: Respond's unwind state 17 (unused3) at another frame offset. Rule (measured on about 50 variants): an object that no instruction uses gets offset 0x10 plus the size of the named locals declared
   up to and including it, 4 per scalar.
 - Car::ProcessContacts 0x459910 (150, unchanged): 32 forms for one more counted use of the bounds-centre address: none. The lead with one shared `mesh` stays the best.
+- ResolveContacts: Respond's levers there (eps local, SurfaceValue) with and without ToBody, singles and pairs (about 980 forms): none.
