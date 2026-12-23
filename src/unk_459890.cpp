@@ -19,6 +19,7 @@
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in unk_479170.h).
 #include "float_to_int.h"
+#include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
 extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
 // 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
@@ -32,13 +33,9 @@ struct DentMeshList {
 };
 #endif
 // A scene object with a mesh list at +0x124 (the body, the hood and trunk parts).
-struct DentOwner {
-    BYTE unk0[0x124];
 #if 0 // 2026-12-15 (iteration 237): MeshList
     DentMeshList meshes;               // 0x124
 #endif
-    MeshList meshes;                   // 0x124
-};
 // The Car body (Car+0x24).
 // 2026-12-22 (iteration 311): retired: the body is a ModelObject (CarBody derives from it): f0a4 / f0b4 / centre were boundsA.a.y / b.z / c. Old text:
 #if 0
@@ -75,14 +72,12 @@ struct HitPart {
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 #endif
-struct HitPlayer {
-    BYTE unk0[0x30];
-    int noDamage;                      // 0x30
-};
 // Component-wise copy constructor (like ScenePoint, no destructor): the copies and the record cursors then follow
 // the original (cursor based on pos.z, x/z/y store order).
 struct HitVec {
     HitVec() {}
+    HitVec(const float* p) { x = p[0]; y = p[1]; z = p[2]; }
+    HitVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
     HitVec(const HitVec& o) { x = o.x; y = o.y; z = o.z; }
     float x, y, z;
     HitVec operator-(const HitVec& o) const
@@ -116,181 +111,19 @@ inline void Clamp01(float& x)
         x = 1.0f;
     }
 }
-struct HitWheel {                      // 0x330 bytes, from Car+0x28
-    BYTE unk0[0x14];
-    HitVec pos;                        // 0x14
-    BYTE unk20[0x2a0 - 0x20];
-    float brakeDamage;                 // 0x2a0
-    float steerDamage;                 // 0x2a4
-    BYTE unk2a8[0x330 - 0x2a8];
-    float Brake() const { return brakeDamage; }
-    float Steer() const { return steerDamage; }
     // 2026-12-22 (iteration 309): setters beside the getters, used at the end of ProcessContacts' wheel loop.
-    void SetBrake(float f) { brakeDamage = f; }
-    void SetSteer(float f) { steerDamage = f; }
-};
-struct HitSpring {                     // 0x34 bytes, from Car+0xce8
-    HitVec pos;                      // 0x00
-    BYTE unkc[0x34 - 0xc];
-};
-struct HitLamp {                       // 0x10 bytes, from Car+0x1bcf0
-    int* target;                       // 0x00
-    int off;                           // 0x04
-    int on;                            // 0x08
-    BYTE state;                        // 0x0c
-    BYTE unkd[3];
-};
-struct HitObject {
-    BYTE unk0[0x38];
-    int state;                         // 0x38
-};
-struct ContactView {
-    BYTE unk0[0x24];
-    ModelObject* body;                     // 0x24
-    HitWheel wheel[4];                 // 0x28
-    HitSpring spring[4];               // 0xce8
-    BYTE unkdb8[0x1080 - 0xdb8];
-    float hitMin;                      // 0x1080
-    float hitMax;                      // 0x1084
-    BYTE unk1088[0x133c - 0x1088];
-    float brake;                       // 0x133c
-    BYTE unk1340[0x1f68 - 0x1340];
 #if 0 // 2026-12-19 (iteration 273): the Car's crash models are ModelObjects (Car::hoodCrash / trunkCrash, include/unk_45e480.h). Old lines:
     HitPart* hood;                     // 0x1f68
     HitPart* trunk;                    // 0x1f6c
 #endif
-    ModelObject* hood;                 // 0x1f68
-    ModelObject* trunk;                // 0x1f6c
-    BYTE unk1f70[0x1bcf0 - 0x1f70];
-    HitLamp lamp[4];                   // 0x1bcf0
-    HitObject* lampObject;             // 0x1bd30
-    BYTE unk1bd34[0x1becc - 0x1bd34];
-    HitPlayer* player;                 // 0x1becc
-    BYTE unk1bed0[0x1befc - 0x1bed0];
-    int replayMode;                    // 0x1befc
-    BYTE unk1bf00[0x1c730 - 0x1bf00];
-    int hitA;                          // 0x1c730
-    int hitB;                          // 0x1c734
-    BYTE unk1c738[0x1c73c - 0x1c738];
-    float wheelDamage[4];              // 0x1c73c
-    float zone74c;                     // 0x1c74c
-    float zone750;                     // 0x1c750
-    float zone754;                     // 0x1c754
-    float zone758;                     // 0x1c758
-    BYTE unk1c75c[0x1c910 - 0x1c75c];
-    float maxStrength;                 // 0x1c910
-    HitRec rec[0x100];                 // 0x1c914
-    int count;                         // 0x1f114
-    BYTE unk1f118[0x1f2c0 - 0x1f118];
-    int hardHits;                      // 0x1f2c0
-    int breaks;                        // 0x1f2c4
-    BYTE unk1f2c8[4];
-    int hardCount;                     // 0x1f2cc
-    int softCount;                     // 0x1f2d0
-    float lastPos[3];                  // 0x1f2d4
-    float hardPos[3];                  // 0x1f2e0
-    int hardVolume;                    // 0x1f2ec
-    float softPos[3];                  // 0x1f2f0
-    int softVolume;                    // 0x1f2fc
 #if 0 // 2026-12-18 (iteration 265): phantom declaration (the function is Car::ApplyWheel 0x45a7a0; ProcessContacts calls it on this). Old line:
     void ApplyWheel(int n);            // 0x45a7a0
 #endif
-};
-#define CV_OFFSET(m) ((int)&((ContactView*)0)->m)
-typedef char ContactView_check1[CV_OFFSET(lamp) == 0x1bcf0 ? 1 : -1];
-typedef char ContactView_check2[CV_OFFSET(rec) == 0x1c914 ? 1 : -1];
-typedef char ContactView_check3[CV_OFFSET(count) == 0x1f114 ? 1 : -1];
-typedef char ContactView_check4[CV_OFFSET(softVolume) == 0x1f2fc ? 1 : -1];
-typedef char ContactView_check5[CV_OFFSET(zone74c) == 0x1c74c ? 1 : -1];
-typedef char ContactView_check6[CV_OFFSET(spring) == 0xce8 ? 1 : -1];
-typedef char ContactView_check7[CV_OFFSET(hood) == 0x1f68 ? 1 : -1];
-typedef char ContactView_check8[CV_OFFSET(brake) == 0x133c ? 1 : -1];
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as unk_469630.cpp).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define BODY_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 // The same multiply with the translation in the matrix itself (+0x30..0x38).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define MATRIX_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 // A 4x4 matrix with an empty destructor (the part matrices below get EH states).
 // 2026-12-19 (iteration 273): retired: the part matrices are SceneTransform (the same empty ctor / dtor and EH states). Old text:
 #if 0
@@ -327,6 +160,15 @@ static inline void InvertRigid(float* m)
     m[6] = m[9];
     m[9] = t;
 }
+// 2026-12-23 (iteration 319): the ContactView / HitWheel / HitSpring / HitLamp / HitObject / HitPlayer / DentOwner views and the BODY_TRANSFORM /
+// MATRIX_TRANSFORM macros are retired: ProcessContacts reads Car members and calls X87XformT / X87Xform (include/x87_xform.h). The comments
+// above the removed lines are kept. Previous lines: commit 73a3db46.
+// The records at Car+0x1c914 (declared as EmptyBlock<0x28> in the header).
+inline float Brake(const Wheel& w) { return w.brakeDamage; }
+inline float Steer(const Wheel& w) { return w.steer; }
+inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
+inline void SetSteerDamage(Wheel& w, float f) { w.steer = f; }
+inline HitRec* Records(Car* c) { return (HitRec*)c->contacts; }
 // original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
@@ -410,98 +252,98 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // (`mesh = part->meshes.At(0);` instead of `MeshNode* pm`) now puts every stack slot right, v's and the lamp flags' too; only the ebx / edi cause above is left.
 // Traced: the address of body->centre (spilled at [ebp-0x98]) is a second edi-only neighbour of the cursor, of weight 0 and so not counted. One more
 // counted use of it gives edi 1000 against ebx 900 and the cursor takes ebx (probe: d.x computed from body->centre.x in the front zone's loop; changes code).
+// 2026-12-23 (iteration 319): rewritten on the real Car members, still 150 (the same instruction diff as before), x87check 0 of 63. Retired with no
+// byte change: the views, the two macros, ten of the casts. Left as stand-ins: Records() (Car::contacts is EmptyBlock<0x28>), HitRec / HitVec (the
+// record type and its vector; HitVec(const float*) reads the untyped CarSpring::anchor), PartMesh (a ModelObject::Mesh(i)), the four wheel
+// helpers (Wheel::Brake / Steer / SetBrake / SetSteer; without the setters the two stores are int copies and x87check shows 2 events).
+// The lead with one shared `mesh` for body / trunk / hood is still 92 on the typed function (only loop 2's ebx / edi and what follows).
+// ~60 variants for its ebx / edi condition (body centre uses, front point spellings, constant uses): none.
+// 2026-12-23 (iteration 319, merge): 150 -> 92 differing, raw insdiff 170 -> 56: one `mesh` for the mesh being dented (body, then trunk, then hood). It was held back as a variable
+// shared for its slot; taken now because it has one meaning in all three blocks and the original keeps it in one stack slot. Previous lines: commit 73a3db46.
 void Car::ProcessContacts()
 {
-    ContactView* v = (ContactView*)this;
     int i1, i2, i3, i4, i5, i6, i7, i8, i9;
     int w;
-    if (v->count == 0) {
+    if (contactCount == 0) {
         return;
     }
-    if (DAT_0050145c == 0 || (v->replayMode != 2 && v->player->noDamage != 0)) {
-        v->count = 0;
+    if (DAT_0050145c == 0 || (replayMode != 2 && player->unk30 != 0)) {
+        contactCount = 0;
         return;
     }
-    float lo = v->hitMin;
-    float inv = 1.0f / (v->hitMax - lo);
-    ModelObject* body = v->body;
+    float lo = damageSpeedMin;
+    float inv = 1.0f / (damageSpeedMax - lo);
+    ModelObject* body = this->body;
     Vec3 centre;
-    const float* trans = &body->position.x;
-    const float* mat = body->local.m;
-    const float* in = &body->boundsA.c.x;
-    float* out = (float*)&centre;
-    BODY_TRANSFORM();
+    X87XformT(&centre.x, &body->boundsA.c.x, body->local.m, &body->position.x);
 
     // statistics and strength scaling per record
-    for (i1 = 0; i1 < v->count; i1++) {
-        HitRec* r = &v->rec[i1];
+    for (i1 = 0; i1 < contactCount; i1++) {
+        HitRec* r = &Records(this)[i1];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
             Clamp01(s);
-            if (s > v->maxStrength) {
-                v->maxStrength = s;
+            if (s > maxStrength) {
+                maxStrength = s;
             }
         }
         if (r->strength > 15.0f) {
-            v->hardHits++;
+            hardHits++;
         }
         if (r->strength > 15.0f) {
             float f = kHitScale * r->strength * 127.0f;
             int vol = FloatToInt(f);
-            if (vol > v->hardVolume) {
+            if (vol > hardVolume) {
                 if (vol > 0x7f) {
                     vol = 0x7f;
                 } else if (vol < 0) {
                     vol = 0;
                 }
-                v->hardVolume = vol;
-                v->hardCount++;
-                v->hardPos[0] = centre.x;
-                v->hardPos[1] = centre.y;
-                v->hardPos[2] = centre.z;
+                hardVolume = vol;
+                hardCount++;
+                hardPos = centre;
             }
         } else if (r->strength > 6.0f) {
             float f = kHitScale * r->strength * 127.0f;
             int vol = FloatToInt(f);
-            if (vol > v->softVolume) {
+            if (vol > softVolume) {
                 if (vol > 0x7f) {
                     vol = 0x7f;
                 } else if (vol < 0) {
                     vol = 0;
                 }
-                v->softVolume = vol;
-                v->softCount++;
-                v->softPos[0] = centre.x;
-                v->softPos[1] = centre.y;
-                v->softPos[2] = centre.z;
+                softVolume = vol;
+                softCount++;
+                softPos = centre;
             }
         }
         float k = (r->strength - lo) * inv;
         Clamp01(k);
-        v->rec[i1].f1c = k;
-        v->rec[i1].f20 = k * 0.2f;
-        v->rec[i1].f24 = k * 0.7f + 0.1f;
+        Records(this)[i1].f1c = k;
+        Records(this)[i1].f20 = k * 0.2f;
+        Records(this)[i1].f24 = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
-    MeshNode* mesh = PartMesh(v->body, 0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
-    for (i2 = 0; i2 < v->count; i2++) {
-        HitRec* r = &v->rec[i2];
+    // 2026-12-23 (iteration 319): the mesh being dented, also for the trunk and the hood below.
+    MeshNode* mesh = PartMesh(this->body, 0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
+    for (i2 = 0; i2 < contactCount; i2++) {
+        HitRec* r = &Records(this)[i2];
         float fx = r->f1c;
         float fy = r->f20;
         float fz = r->f24;
         mesh->Push(&r->pos.x, fx, fy, fz);
-        v->zone74c += fx * 0.005f;
+        damageBody += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
-            v->zone758 += fx * 0.01f;
+            damageZone1 += fx * 0.01f;
         }
     }
-    Clamp01(v->zone74c);
-    Clamp01(v->zone758);
+    Clamp01(damageBody);
+    Clamp01(damageZone1);
 
     // dents in the trunk and hood parts, in their own frame
 #if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
-    HitPart* part = v->trunk;
+    HitPart* part = trunkCrash;
     if (part) {
         PartMatrix inv2;
         MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
@@ -511,26 +353,23 @@ void Car::ProcessContacts()
         InvertRigid(inv2.m, part->pos[2]);
 #endif
     // 2026-12-22 (iteration 308): each block tests the member and has its own `part`; position copied as floats. Previous lines: commit a913c86d.
-    if (v->trunk) {
-        ModelObject* part = v->trunk;
+    if (trunkCrash) {
+        ModelObject* part = trunkCrash;
         SceneTransform inv2;
-        MeshNode* pm = PartMesh(part, 0);
+        mesh = PartMesh(part, 0);
         inv2 = part->local;
         inv2.m[12] = part->position.x;
         inv2.m[13] = part->position.y;
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
-        for (i3 = 0; i3 < v->count; i3++) {
-            HitRec* r = &v->rec[i3];
+        for (i3 = 0; i3 < contactCount; i3++) {
+            HitRec* r = &Records(this)[i3];
             Vec3 local;
-            const float* in = &r->pos.x;
-            const float* mat = inv2.m;
-            float* out = (float*)&local;
-            MATRIX_TRANSFORM();
+            X87Xform(&local.x, &r->pos.x, inv2.m);
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Push((float*)&local, fx, fy, fz);
+            mesh->Push(&local.x, fx, fy, fz);
         }
     }
 #if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
@@ -542,39 +381,36 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
 #endif
-    if (v->hood) {
-        ModelObject* part = v->hood;
+    if (hoodCrash) {
+        ModelObject* part = hoodCrash;
         SceneTransform inv2;
-        MeshNode* pm = PartMesh(part, 0);
+        mesh = PartMesh(part, 0);
         inv2 = part->local;
         inv2.m[12] = part->position.x;
         inv2.m[13] = part->position.y;
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
-        for (i4 = 0; i4 < v->count; i4++) {
-            HitRec* r = &v->rec[i4];
+        for (i4 = 0; i4 < contactCount; i4++) {
+            HitRec* r = &Records(this)[i4];
             Vec3 local;
-            const float* in = &r->pos.x;
-            const float* mat = inv2.m;
-            float* out = (float*)&local;
-            MATRIX_TRANSFORM();
+            X87Xform(&local.x, &r->pos.x, inv2.m);
             float fx = r->f1c;
             float fy = r->f20;
             float fz = r->f24;
-            pm->Push((float*)&local, fx, fy, fz);
+            mesh->Push(&local.x, fx, fy, fz);
         }
     }
 
     // wheel damage and brake/steering damage
     float extra = 0.0f;
-    if (v->brake > 0.5f) {
-        extra = v->brake * 0.0002f;
+    if (brake > 0.5f) {
+        extra = brake * 0.0002f;
     }
     for (w = 0; w < 4; w++) {
-        if (v->wheelDamage[w] < 1.0f) {
-            HitVec wp = v->spring[w].pos;
-            for (i5 = 0; i5 < v->count; i5++) {
-                HitRec* r = &v->rec[i5];
+        if (wheelDamage[w] < 1.0f) {
+            HitVec wp(spring[w].anchor);
+            for (i5 = 0; i5 < contactCount; i5++) {
+                HitRec* r = &Records(this)[i5];
                 HitVec d = wp - r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24;
@@ -587,19 +423,19 @@ void Car::ProcessContacts()
                         float t = (r2 - d2) * (1.0f / (r2 - g2));
                         k = (3.0f - (t + t)) * r->f1c * t * t;
                     }
-                    v->wheelDamage[w] += k * 0.02f;
+                    wheelDamage[w] += k * 0.02f;
                 }
             }
-            if (v->wheelDamage[w] > 1.0f) {
-                v->wheelDamage[w] = 1.0f;
+            if (wheelDamage[w] > 1.0f) {
+                wheelDamage[w] = 1.0f;
             }
         }
-        if (v->wheel[w].Brake() < 1.0f) {
-            float a = v->wheel[w].Brake() + extra;
-            HitVec wp = v->wheel[w].pos;
-            float b = v->wheel[w].Steer();
-            for (i6 = 0; i6 < v->count; i6++) {
-                HitRec* r = &v->rec[i6];
+        if (Brake(wheel[w]) < 1.0f) {
+            float a = Brake(wheel[w]) + extra;
+            HitVec wp(wheel[w].position);
+            float b = Steer(wheel[w]);
+            for (i6 = 0; i6 < contactCount; i6++) {
+                HitRec* r = &Records(this)[i6];
                 HitVec d = wp - r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24 * 1.5f;
@@ -622,20 +458,20 @@ void Car::ProcessContacts()
             }
             Clamp01(b);
             Clamp01(a);
-            v->wheel[w].SetBrake(a);
-            v->wheel[w].SetSteer(b);
+            SetBrakeDamage(wheel[w], a);
+            SetSteerDamage(wheel[w], b);
         }
     }
 
     // front zone
-    if (v->zone750 < 1.0f) {
+    if (damageZone2 < 1.0f) {
         HitVec p;
         p.x = body->boundsA.c.x;
         p.y = 0.0f;
         p.z = body->boundsA.b.z - 0.25f;
-        float acc = v->zone750;
-        for (i7 = 0; i7 < v->count; i7++) {
-            HitRec* r = &v->rec[i7];
+        float acc = damageZone2;
+        for (i7 = 0; i7 < contactCount; i7++) {
+            HitRec* r = &Records(this)[i7];
             HitVec d = p - r->pos;
             float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
             float rad = r->f24;
@@ -653,14 +489,14 @@ void Car::ProcessContacts()
                 }
             }
         }
-        v->zone750 = acc;
-        Clamp01(v->zone750);
+        damageZone2 = acc;
+        Clamp01(damageZone2);
     }
     // rear zone
-    if (v->zone754 < 1.0f) {
-        float acc = v->zone754;
-        for (i8 = 0; i8 < v->count; i8++) {
-            HitRec* r = &v->rec[i8];
+    if (damageZone3 < 1.0f) {
+        float acc = damageZone3;
+        for (i8 = 0; i8 < contactCount; i8++) {
+            HitRec* r = &Records(this)[i8];
             const HitVec& p = r->pos;
             float dx = p.x;
             float dy = p.y - body->boundsA.a.y;
@@ -680,8 +516,8 @@ void Car::ProcessContacts()
                 }
             }
         }
-        v->zone754 = acc;
-        Clamp01(v->zone754);
+        damageZone3 = acc;
+        Clamp01(damageZone3);
     }
     ApplyWheel(0);
     ApplyWheel(1);
@@ -693,12 +529,12 @@ void Car::ProcessContacts()
     bool lamp1 = false;
     bool lamp2 = false;
     bool lamp3 = false;
-    for (i9 = 0; i9 < v->count; i9++) {
-        float s = v->rec[i9].strength;
+    for (i9 = 0; i9 < contactCount; i9++) {
+        float s = Records(this)[i9].strength;
         if (s > 10.0f) {
-            float px = s * v->rec[i9].dir.x;
-            float py = s * v->rec[i9].dir.y;
-            float pz = s * v->rec[i9].dir.z;
+            float px = s * Records(this)[i9].dir.x;
+            float py = s * Records(this)[i9].dir.y;
+            float pz = s * Records(this)[i9].dir.z;
             if (pz < -10.0f) {
                 lamp0 = true;
             } else if (pz > 10.0f) {
@@ -718,79 +554,77 @@ void Car::ProcessContacts()
         }
         if (s > 25.0f) {
             if (rand() & 1) {
-                v->hitB = 1;
+                hitB = 1;
             } else {
-                v->hitA = 1;
+                hitA = 1;
             }
         } else if (s > 15.0f) {
-            if (s * v->rec[i9].dir.z < -15.0f) {
-                v->hitB = 1;
+            if (s * Records(this)[i9].dir.z < -15.0f) {
+                hitB = 1;
             }
-            if (s * v->rec[i9].dir.z > 15.0f) {
-                v->hitA = 1;
+            if (s * Records(this)[i9].dir.z > 15.0f) {
+                hitA = 1;
             }
         }
     }
     if (lamp0) {
-        v->lamp[0].state = 1;
+        this->lamp0.state = 1;
     }
     if (lamp1) {
-        v->lamp[1].state = 1;
+        this->lamp1.state = 1;
     }
     if (lamp2) {
-        v->lamp[2].state = 1;
+        this->lamp2.state = 1;
     }
     if (lamp3) {
-        v->lamp[3].state = 1;
+        this->lamp3.state = 1;
     }
-    v->lastPos[0] = centre.x;
-    v->lastPos[1] = centre.y;
-    v->lastPos[2] = centre.z;
+    windowPos = centre;
     if (lamp0) {
-        int* t = v->lamp[0].target;
+        Texture** t = this->lamp0.target;
         if (t) {
-            int value = v->lamp[0].on;
+            Texture* value = this->lamp0.on;
             if (*t != value) {
-                v->breaks++;
+                windowBreaks++;
             }
             *t = value;
-            if (v->lampObject) {
-                v->lampObject->state = 0x11;
+            if (marker) {
+                marker->unk38 = 0x11;
             }
         }
     }
     if (lamp1) {
-        int* t = v->lamp[1].target;
+        Texture** t = this->lamp1.target;
         if (t) {
-            int value = v->lamp[1].on;
+            Texture* value = this->lamp1.on;
             if (*t != value) {
-                v->breaks++;
+                windowBreaks++;
             }
             *t = value;
         }
     }
     if (lamp2) {
-        int* t = v->lamp[2].target;
+        Texture** t = this->lamp2.target;
         if (t) {
-            int value = v->lamp[2].on;
+            Texture* value = this->lamp2.on;
             if (*t != value) {
-                v->breaks++;
+                windowBreaks++;
             }
             *t = value;
         }
     }
     if (lamp3) {
-        int* t = v->lamp[3].target;
+        Texture** t = this->lamp3.target;
         if (t) {
-            int value = v->lamp[3].on;
+            Texture* value = this->lamp3.on;
             *t = value;
             if (value) {
-                v->breaks++;
+                windowBreaks++;
             }
             *t = value;
         }
     }
-    v->count = 0;
+    contactCount = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a7a0

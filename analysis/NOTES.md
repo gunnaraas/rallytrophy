@@ -11828,3 +11828,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   sqrtf; the locals target / range / lonSlipForce, which the original computes ahead of their expressions (range is held on the x87 stack to the end); CarBody::Mass() / InvMass(). 0.981f / 0.00981f are 0.1f * 9.81f / 0.001f * 9.81f.
 - Left: the lon test's two pops come after the fcomp in the original (a float-typed sum without a conversion step), and operand-order ties: the camber sign dot, F = lat * latForce + lon * lonForce, dir . lon. To be computed next.
 - LEAD: Wheel::InvRadius() gives 27, but a third new declaration in these headers flips FUN_004a2440 (any two of the three do not).
+
+## Iteration 319, first part (Car::ProcessContacts 92, stand-ins retired) (2026-12-23)
+
+- Car::ProcessContacts 0x459910: 150 -> 92 (3722 bytes, x87check 0 of 63). Seven views (ContactView, HitWheel, HitSpring, HitLamp, HitObject, HitPlayer, DentOwner) and both assembler macros are retired without a byte changed; Car's own
+  members, X87XformT / X87Xform. Then one `mesh` for the body, trunk and hood meshes (one meaning, one slot in the original): raw 170 -> 56.
+- Left: loop 2's record cursor is in edi, the original's in ebx (800 against 900); the trunk's null test and the wheel loop's registers follow. The centre-address web needs one more counted use, or the `body` web weight 10, or the
+  pooled 0 and 1.0f together 7 or less. About 60 forms on the typed code: none under 92.
+- Header wishes: Car::contacts as its record type (now EmptyBlock<0x28>), CarSpring::anchor as a vector, ModelObject::Mesh(int), Wheel::Brake() / Steer() / SetBrake() / SetSteer(), Player::unk30 -> noDamage.
