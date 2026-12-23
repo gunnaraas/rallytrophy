@@ -382,3 +382,76 @@ accumulates the squares (y, z, x order, x*x spilled, sqrt kept on the FPU stack 
 // but regroups float sums (x87check) and raw insdiff goes 568 -> 988: refused.
 // (retired 2026-12-23) #define NLEN(v) ((float)sqrt(((v).x * (v).x + (v).z * (v).z) + (v).y * (v).y))
 ```
+
+## AIDriver::CanOvertake 0x49f1f0 (exact since 2026-12-23, iteration 333)
+
+Moved unchanged from the comment above the function.
+
+```
+// 2026-12-23 (iteration 332, 25 variants, code unchanged: 520 / 338). The 1.00 function (0x498640) is the same code. None nearer: inline Speed(const Car*)
+// helpers (real Vec3 or AiVelocity local) for one or both speeds, Length helpers taking va / a / b, a squared-length helper for q1, a and b as whole
+// struct or Vec3 copies, speed1 written open through the accessors (same bytes), Length through SquaredLength() (same), const float& accessors.
+// 2026-12-23 (iteration 326, 46 variants, nothing kept, 338): a filled by setters taking references / pointers, a Copy(a, va) helper or indexed
+// stores, in all field orders and three Length() orders: none better than today's form.
+// 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
+// as in the original); b side now matches. Residual: original loads a.y via fld and stores it twice ([34], temp [14]) and a.z via int to
+// [38] then [10]; ours moves y with ints. Older tries: x*x temps, double y/z locals, sqrt(expr), ref copies, Len for b too (514 bytes).
+// 2026-11-18: 64 -> 41 insdiff lines (534 bytes): Player* me=player then other->car (prologue order matches); AiVelocity t=a; t.y=ay before Len(t) (y fld'd, stored twice); q1 uses a.y.
+// Round 2: chained t.y = a.y = ay = 43 lines/+7 bytes; Sq/Len2 helpers for distance, b-copy reorders, Len term orders, unshared ax: no gain (43-53).
+// 2026-11-18 round 3: float dz2 = dz*dz local in distance: raw 81 -> 77 (norm 39 unchanged, still 534 bytes). Failed: Len3(z,y,x) floats (full CSE, 109 raw), LenYZ(AiYZ,x) / *(AiYZ*)&a.y (y,z CSE'd with q1), t.x=ax variants (87), q1 via t.x/a.x (87-120), shared xx local (92), distance orderings (no change).
+// 2026-12-06 (rung 10): distance as `double dz2 = (double)offset.z * offset.z;` gives the original's `fld z; fld st(0); fmulp` square (the double-product lever; float dz/Sq/LenC/sqrtf/offset.Length() all give `fmul [mem]`): 313 -> 305 differing bytes, still 534 vs 522. The a-part is the 12-byte gap: the original never stores a.x (x*x is one CSE shared by speed1 and q1, `fld st(0); fmulp`), fld's a.y once and stores it to its home and to a temp, int-copies a.z home -> temp, and squares y/z for speed1 from those temps (not CSE'd with q1). Tried: natural `AiVelocity a = *(AiVelocity*)va` + Len(a)/a.Length() (533/495 bytes), per-field a.x/y/z assigns in all 6 orders x Len z,y,x / x,y,z orders (470-496 bytes: a fully scalarised, y*y/z*z CSE'd with q1), speed1 = Len(*(AiVelocity*)va) before/after a (514-533), double xx = (double)a.x * a.x shared or in a LenD helper (485-544): none better.
+// 2026-12-09 (rung 2, ~75 compiles): 534 -> 522 bytes (size exact), differing 305 -> 163, insdiff --norm 70 -> 60 lines: `AiVelocity a` gets only y/z (x stays the float local ax, never stored), `t = a; t.x = ax; t.y = a.y` (the copy-then-override form; y fld+fst/fstp as the original). Left: the original loads y on the FPU with x and squares y/z of speed1 from the temps, not CSE'd with q1 (ours shares y*y+z*z). The call to 0x414330 differs only by symbol name (alias of ScenePoint::operator-): typing offset as ScenePoint adds EH state (562 bytes), so Sub stays. Tried: ctor-built a/t, LenX(x,v) helper, per-field orders, q1/q2 term orders and positions (VC6 canonicalises), a from *(AiVelocity*)va, float ay locals (524-528).
+// 2026-12-09 (rung 1, ~65 compiles): 522 bytes / 163 differing / insdiff 36 unchanged. Original: y fld+fst [t.y]+fstp [Len param y], z int-copied home -> param, q1 reads the homes (not CSE'd with speed1). Tried: Len(float x, v) / AiYZ helpers (471 bytes, 54 lines), Len by ref, t built from va directly (521-538), ay float local variants (528-541), b member-wise/reordered/Len(b), t/b declaration orders, t=a without t.y=a.y (528 bytes but 25 lines: no CSE of y/z with q1, but y/z int-copied via extra slots; not kept, size gap).
+// 2026-12-09 (rung 3, ~60 compiles): zero-fold does not apply (offset.y = 0 is never scaled; nothing here scales a vector). AiVelocity operator= (inline ScenePoint-style) makes q1 share y*y+z*z more (496 bytes, 41 lines); ScenePoint itself adds a dtor/EH state. A ctor AiVelocity(x,y,z) with `Len(AiVelocity(ax, a.y = ay, a.z))` (ay a float local) gets the original's fld/fst/fstp for y and drops insdiff 36 -> 24, but the param slots land at [40]/[44] not [10]/[14] and size is 519 (334 differing): not kept. Declaration positions of t, Len by const ref/non-inline: no change.
+// Merge review 2026-12-09: a.x is deliberately never written (the original never stores it either; ax is used directly), so `t = a` copies an unset x that `t.x = ax` overwrites at once: results unchanged.
+// 2026-12-13 (iteration 137, rung 3b, ~28 compiles): 522 bytes / 163 differing / insdiff --norm 36 unchanged. Tried without gain: x as double local, q1 term orders, AiVelocity built with aggregate init / per-field assigns in 3 orders / t member-wise in 3 orders then Len(t) (496 bytes, 302 differing, y/z CSE'd with q1), declaration order of b vs a, ctor AiVelocity(x,y,z) with Len(AiVelocity(ax, a.y = ay, a.z)) in 3 declaration orders (516-519 bytes, 323-334 differing, 32-34 insns). Left: y fld+fst+fstp and z int-copy param slots at [10]/[14] vs ours [44]/[40].
+// 2026-12-13 (iteration 139, rung 3b, ~45 compiles): lever (s) sweep, N = 1..12 initialised unused int locals at the top: 522 bytes / 163 differing / insdiff --norm 36 for every N (no reaction at all; also 9 more variants: before result, after me, float/int after ratio, N=3/8); same on the ctor variant Len(AiVelocity(ax, a.y = ay, a.z)) for N = 0..8 (519 bytes / 334 differing / 24 lines, constant). This function has no count-sensitive operand order; the gap is the y/z home and param slots, not an x87 order flip.
+// 2026-12-13 (iteration 142, rung 3b, ~85 compiles): 522 bytes / 163 differing / insdiff --norm 36 unchanged (nothing kept). Original frame read: a = [30..38] in memory with a.x never written, speed1's y/z operands are separate scalar temps [14]/[10] (not a struct: z sits below y; they share slots with q2/bxx and speed1), x stays on the FPU. Tried: scalar Len3(x,y,z) with a.y/a.z, `a.y = ay` chains or ay/az locals (a fully scalarised, y*y/z*z CSE'd with q1: 471 bytes); a 2x2x2x2x2 grid of ay/az local defs x order x Len3 vs memberwise t (471-520 bytes, 314-336 differing); a with a user ctor (non-POD) + ctor-built or memberwise temp, Len by value/const ref/member Length (499-522, 159-334; the temp keeps the y fst/fstp and no CSE but lands in offset's slot [40]/[44] as a struct); t = a; t.y = a.y = va[1] / = ay (522-528). Finding: a stays in memory only when a second struct temp exists (c1/k2 shapes); the missing piece is a temp that is scalarised (fields in [10]/[14]) yet not copy-propagated into a's homes.
+// 2026-12-14 (iteration 181, 2 compiles): 522 bytes / 163 differing / 36 unchanged baseline. q1 from va[1]/va[2] directly: 533 bytes / 324 differing; q1 from t.y/t.z/t.x: 521 bytes / 342 differing. Both worse, reverted; remaining levers are the ones listed above (y/z param slots).
+// 2026-12-17 (iteration 252, ~85 compiles): kept (typing only, bytes unchanged 522 / 163): `Vec3 offset = theirs->body->position - mine->body->position;` (the real Vec3::operator- 0x414330; no EH state: no call while it is alive) replaces the S414Vec3::Sub cast, and `const Vec3& va = me->car->body->vel` replaces the float* view. Tried without gain: real `Vec3 a(vel)` / `Vec3 b(vel)` copies with a.Length() / b.Length() / SquaredLength (477-499 bytes: a fully scalarised on the FPU, no a homes), Vec3 a with LenVec(Vec3 v) by value (570), Vec3(a).Length() (499), Vec3(ax, ay, az).Length() temporaries from float locals or POD members (471-497, y*y / z*z CSE'd with q1), accessor reads va.X()/Y()/Z() (no effect, 163 / 496), POD a + Len(a) by value in five body spellings (member Length, sqrt, local copy, `float r`, const param, plain inline: all 471, the param copy is propagated), AiVel with a component-wise copy ctor (LenV is then called out of line, 516-519), Len3(va.x, va.y, va.z) or va.Length() before / after the a copy (498), Sq(const AiVelocity&) for q1 (496), `t.y = va.y` instead of a.y (538: the aggregate t copy kills the vel.y load CSE), b as Vec3 or member-wise copy with the t hack (525).
+// Finding (iteration 252): the original's a is a memory struct (a.x slot 0x30 never written, as POD a + Len(a) by value gives: c01 shape, 496 bytes), but its speed1 operands y / z are scalar temps at [0x10] / [0x14] (z below y: not a struct), y forwarded from the vel.y fld and z reloaded from a.z, so the param copy is materialised and not copy-propagated; no source form found that keeps the by-value copy from being propagated.
+// 2026-12-18 (iteration 267, 7 compiles, nothing kept, 522 / 163): the speed1 y / z temps sit in the 4-byte temporary group ([0x10] shares with speed1, [0x14]
+// with b.x*b.x), so tried them as an inline helper's LOCALS (lever: helper locals share call temporaries' slots): LenL(const AiVelocity& v, float x) /
+// LenL(AiVelocity v, float x) / LenL(float x, const AiVelocity& v) with `float y = v.y, z = v.z` in both orders: all 471 B / 336 (copy-propagated into
+// a.y / a.z, y*y and z*z CSE'd with q1, as the Len3 params before); helpers that write their parameters (`y *= y; z *= z;` in both orders 504 B / 295,
+// by-value v with v.y *= v.y 540 B / 334) keep them apart but lose the shape.
+// Name lead (iteration 267, for the owner of include/unk_481390.h:80 and src/unk_49fee0.cpp:484/490): CanOvertake(Player* other). It returns 1 when our
+// squared speed beats the other car's by 2.5x (1.5x when the other is the local player within 12 m), and stores in unk9c an overtake push of
+// (speed ratio * closeness + 1) * 2 when ratio >= 1 and (speed1 > 5, speed1 > 2 with unk114 == 1, or the other is local), x1.25 on a hit. Its caller
+// AIDriver::FUN_004a0420 (src/unk_49fee0.cpp) clamps unk110 to +-0.1 when it returns 0 or the other player is not local.
+// 2026-12-18 (iteration 268): renamed FUN_0049f1f0 -> CanOvertake here, in include/unk_481390.h and at the two calls in src/unk_49fee0.cpp (previous text: commit fcea41e).
+// 2026-12-20 (iteration 279, ~5 compiles): behaviour fix: Len (speed1) and q1 were re-associated by VC6 to (x + z) + y; the original
+// adds (z + y) + x / (y + z) + x as written: parentheses keep it. 163 -> 310 differing, 522 -> 528 bytes (all of it from Len; a
+// statement-chain Len and x-first parentheses cost the same); differing x87 events 6 -> 0.
+// 2026-12-21 (iteration 284, AI vector types, 1 compile): `Vec3 b = theirs->body->vel;` in place of the AiVelocity view: 534 / 326
+// (528 / 310 before), not kept: the AiVelocity POD (no destructor) and its cast stay.
+// 2026-12-22 (iteration 295, ~50 compiles): 528 / 310 -> 520 / 333 differing (positional; size now 2 under), raw insdiff 92 -> 61,
+// --norm 34 -> 25; x87check 0 regrouped (its 2 built-only events are the constructed operand's stores of va.y / va.z: same values);
+// --resolve --hidden empty before and after. Operand-order rule (NOTES iteration 293): a.z named before a.y and q2 written
+// `b.z * b.z + b.y * b.y + ..` -- both PREDICTED (the y squares are then the newer leaves and load first, as in the original; 6 raw
+// lines each); with `t.y = a.y` dropped everything after speed1 is the original's but the shifted jump targets. speed1 now takes a
+// constructed AiVelocity(ax, a.y, a.z) (x never stored, as in the original). Left: the a block. The original fld's va.y and stores it
+// to a.y (fst) and to a scalar temp [0x14], int-copies a.z to [0x10] (a materialised, scalarised copy not CSE'd with q1); ours
+// int-copies a.y and builds the constructed operand at [0x40] / [0x44] by fld / fstp. No gain: `t.y = a.y = va.y` chained (y on the
+// FPU as the original, but y*y CSE'd with q1: 525 / raw 102), member-wise t before or after b (scalarised and CSE'd, 493),
+// Len(a) with a.x (471-479), LenX(v, x) helpers (493, or identical when nested), `t = a` before b (526 / raw 87), the constructor by
+// const float& (493) or storing z, y, x (raw 63), Len's pair y first (speed1's squares flip, norm 29).
+// 2026-12-23 (iteration 315, code unchanged): the lead `float ay = va.y; a.y = ay;` measures 522 / 68 differing: the only
+// difference left is the speed1 operand. The original stores va.y from the FPU to a.y and on to a scalar temp [0x14]
+// (`fst`, `fstp`) and int-copies a.z to [0x10]; the lead builds the constructed AiVelocity at [0x40] / [0x44] with fld / fstp.
+// Accessor Y() / Z() arguments into an inline taking const float& give the scalar temps (z first, both by fld, slots
+// swapped); helper, constructor, setter and parameter-order forms gave nothing exact (about 700 variants).
+// 2026-12-23 (iteration 316): 333 -> 338 differing (520 B, positional), raw insdiff 61 -> 51, x87check 8/10 -> 8/8 with 0 differing. The original's scalar temporaries [0x14] / [0x10] are the results of the float accessors:
+// Length written with Y() * Y() and Z() * Z() puts them in the 4-byte slot group and keeps q1's squares apart (a by-value struct or
+// scalar parameter does not: the shared-expression pass sees through it). Left: ours moves a.y by int and copies both with fld / fstp
+// (op 162, added when 10711afa forwards an accessor result); the original forwards va.y (fst, fstp) and copies a.z by int (op 15b),
+// which needs temporaries made by the shared-expression pass itself, as b.y / b.z in speed2 (b is a block copy, its field values are
+// unknown to the pass). With the held-back `float ay = va.y; a.y = ay;` only the copies differ. No whole copy, constructor, setter,
+// operator=, by-value or reference form of a gave both.
+// LEAD, 2026-12-23 (iteration 320, merge review, not merged): `float ay = va.y; a.y = ay;` gives 522 bytes (the exact size), 60 differing. Refused: slot [0x14] is not that local. With it the build
+// stores a.y, reloads it and copies it to [0x14], so [0x14] is the y() temporary of Length(), as [0x10] is z's. Left with it: the original stores y by `fst` + `fstp [0x14]` and copies z by integer moves.
+// 2026-12-23 (iteration 327, traced, 16 variants, code unchanged): the y / z temps are the results of Y() / Z(). Pass 0x10711afa forwards each of them (one
+// definition, one use) and puts an x87 copy (op 162) around the forwarded read, so both are moved by fld / fstp. The original needs plain float copies
+// (op 15b) that this pass does not forward and the shared-expression pass does not see through: z is then an integer move and y, whose value is known
+// from va.y, the fst / fstp. Sq(float) by value, locals in Length(), SquaredLength() and a copy of a: folded into a.y / a.z, or the same op 162.
+```

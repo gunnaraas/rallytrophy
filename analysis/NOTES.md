@@ -12261,3 +12261,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   fields at the dereference, y and z in a later pass), so one uniform text CAN give rows with different operand orders. analysis/leads/shadowupdate_332_uniform.patch: the same helpers for all inverses, normalisations and cross products, 1750
   bytes, 83 differing, dir's length summed in another order (x87check fails): research only, not for merging. With 7 to 9 more symbols its invProd sums are all right. No source for them, 1.00 (0x4b5400) has nothing more. About 545 forms.
 - RESULT of iteration 332: 2073 -> 2075 / 10 (ApplyDetailSettings, ParallelShadow::Prepare), 97.63% of the bytes, ehcheck 5 -> 2 definite. Baselines: ehcheck 2 (545 / 543), reloccheck 4 / 0, relocset 0 of 10, phantoms 401 definite / 53 suspect.
+
+## Iteration 333, first part (CanOvertake and ScanObstacles exact) (2026-12-23)
+
+- AIDriver::CanOvertake 0x49f1f0: 338 -> EXACT. (1) Traced: speed2 is used once, so pass 0x10711afa forwards its statement into the division and simplifies it again; its field reads become loads (op 15d) with op 15b temporaries that do not merge
+  with q2's. speed1 is used three times and is not forwarded; a local inside Length() that is forwarded gives it the same treatment. (2) Read: the x87 allocator 0x1076590f keeps only webs that nest; for z to move through an integer
+  register the fields are copied x, y, z. (3) a.z is numbered before a.y: copy in an inlined constructor, q1 names a.z first. (4) b by the same constructor.
+- AIDriver::ScanObstacles 0x49ffa0: 183 -> EXACT. From iteration 328's condition (which reads share &body->vel) and a grid of 288 paths: r3 through oc->body, v4's velocity through ocb, ForwardSpeed(CarBody*), a `body` local in the success
+  arm (v4 and the local tagged); by trying: the success arm through obstacles[i] with whole-vector assignments: that gives the dead y copy, the +8 cursor and the separate exits. About 430 forms, over the limit.
+- LEVER: when squares or field reads merge with later ones but the original keeps them apart, look whether the earlier statement is forwarded (used once, or holding a local that is).
+- LEVER: a dead copy of one component = a whole-vector assignment followed by a store of that component.

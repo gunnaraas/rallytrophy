@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2075 / 2085 (99.52%) | 724,823 / 742,384 (97.63%) |
-| &nbsp;&nbsp;of which C++ | 2035 / 2085 (97.60%) | 677,878 / 742,384 (91.31%) |
+| Byte-exact | 2077 / 2085 (99.62%) | 726,494 / 742,384 (97.86%) |
+| &nbsp;&nbsp;of which C++ | 2037 / 2085 (97.70%) | 679,549 / 742,384 (91.54%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 38 | 43,597 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 2 | 3,348 |
-| Written, not yet exact | 10 | 17,561 |
+| Written, not yet exact | 8 | 15,890 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     ███████████████████████████░░░ 91.31% of code bytes
-exact   █████████████████████████████░ 97.63% of code bytes
+C++     ███████████████████████████░░░ 91.54% of code bytes
+exact   █████████████████████████████░ 97.86% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -112,9 +112,9 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Game controllers / DirectInput | `0x4952e0`–`0x498360` | 51 / 51 / 51 | 100.0% | 100.0% | `████████████` |
 | Sound (Miles) | `0x498360`–`0x49b630` | 49 / 49 / 49 | 100.0% | 100.0% | `████████████` |
 | Sound sources | `0x49b630`–`0x49b8e0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
-| AI driver | `0x49b8e0`–`0x49f910` | 27 / 28 / 28 | 96.8% | 100.0% | `████████████` |
+| AI driver | `0x49b8e0`–`0x49f910` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
 | AI path | `0x49f910`–`0x49fee0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
-| AI driver opponents | `0x49fee0`–`0x4a14e0` | 7 / 8 / 8 | 79.4% | 100.0% | `████████████` |
+| AI driver opponents | `0x49fee0`–`0x4a14e0` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 44 / 45 / 45 | 96.2% | 100.0% | `████████████` |
