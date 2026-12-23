@@ -1566,6 +1566,8 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 // 2026-12-23 (iteration 314): one reader for the stage's per-surface tables (friction twice, elasticity). Previous lines: commit e92556f4.
 static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->id]; }
+// 2026-12-23 (iteration 315): component-wise scale, used by ResolveContacts (see the fakematch line there).
+static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
 // 2026-12-19 (iteration 276): on the CarBody (was `RespBody* b`, previous commit bed2c18).
 static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
@@ -2053,47 +2055,11 @@ struct V3 { float x, y, z; };
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
-// NONMATCHING: RALLYTROPHY 0x41fc60
-// NONMATCHING: Xform (this+0x15c) and cross-product x87 blocks now inline asm like the original (shape matches); frame already matched; first loop/EH-state structure and slot allocation still differ (1719 of 1861 bytes, 1634 differing).
-// Tried 2026-10-30 night: 17 variants (function-scope Vec3 for EH state 1, v write-back in loop 1, Vec3 copies of n/v/imp/pt, n passed as *(Vec3*)c->n, dot/decl/loop-form changes) only moved 393 to 387-402 insns; original keeps loop-1 accumulators on the FPU stack, copies n/v/imp/pt through Vec3 temps (EH states 5,7,0xa) and is 185 bytes larger, needs a whole-function Vec3-operator rewrite.
-// Tried 2026-11-01 re-pass: fixed dot/pen/denominator/lp/ln/torque sums and the spd data (imp, not v) to the original's fadd order and fields, n passed as c->n; 10 more loop-1 v-copy/writeback variants (Vec3 copies, int-routed v1/v2, holder Vec3, volatile reads) stayed at 379-393 insns; still needs the whole-function Vec3 rewrite (built 1677 vs 1861 bytes).
-// Tried 2026-11-13 pass: kept neg.y = neg.z = DAT and lp/ln as constructed Vec3(x,y,z) (397 -> 385 insns, 1732 -> 1727 bytes); r2/j as Vec3 copy of pt/n then scaled in place gives bigger size (1749-1755) but 408+ insns; rejected loop-count forms (i = cnt; i--), k<cnt loop 2, Vec3 copy of v, unsigned/int/float-compare tests on dot, k134c local (all 393-404 insns).
-// Tried 2026-11-16 pass (r31): reorder.py hill climb on the pos/neg reciprocal stores (385 -> 382 insns, 1727 -> 1738 bytes); scalar px..nz accumulators, V3i (copy-ctor-less Vec3) copies of v/n in loop 1 stayed or got worse (385-421 insns).
-// Tried 2026-12-06 (iteration 58, Sonnet, rung 10): 1737 -> 1796 bytes (original 1861), 284 -> 306 of 564 instructions aligned. Levers: Vec3 compound ops for the original's `fld x; fsub; int-copy y,z` shape (`Vec3 r(pt); r -= pos;`, `d -= pos14`, `*(Vec3*)(this+0x1fc) += j`, `+= FUN_004203e0(j, r2)` with no named temp); a plain V3 copy of c->v in loop 1 (v.x stays on the FPU stack, v.y/v.z go through dword temps; also moves the loop counter to a stack slot like the original); `if ((pen = -pen) > DAT)` / `if ((spd = -spd) > thresh)` for the original's `fchs; fst; fcomp`; lp/ln assigned per component. No 1.00 twin exists (v100.py finds none). Still open: the original holds the loop-2 contact pointer in a stack slot with edi = &c->imp, accumulates only three of the six sums on the FPU, and keeps the last d component on the FPU (`fsub; fst; fmul`).
-// 2026-12-06 merge review: the agent's separate `float vx = c->v[0]` next to the V3 copy (306 of 564 original insns aligned) was NOT kept (a second read of the same field to steer x87 use); with vv.x the pass is 1790 bytes, 1605 differing, 299 of 564 aligned (from 284). The Vec3 field casts use the V(this, off) accessor next to F().
-// 2026-12-09 (iteration 105, rung 2, ~90 compiles): 1790 -> 1846 bytes (original 1861), differing 1605 -> 1543, insdiff --norm 515 -> 296 lines. Levers: ScenePoint copy-ctor locals (vv, t, j: the x copy folds, y/z go through dword temps; t/j scaled in place per component), write-back of the unchanged c->v after the scale (the original stores v.x/y/z back; behaviour-neutral), neg.z then neg.y loaded from DAT separately (keeps both on the FPU), `neg.x > DAT` compare direction, reciprocals in x,y,z / neg,pos order, Bits(const float&) helper (the constant lands in a temp like the original), w products as `tx = w.x; if (sign) tx *= neg.x; else tx *= pos.x` (fld before the test), `c = base + i` in the for step (loop 1 then keeps the counter in memory like the original). Still open: original keeps cnt in edi and base in ebx (we swap them), neg.y/z/pos.y/z arms use `fxch; fadd mem; fxch` and `test [t.y],edx` (we hoist fld + faddp), thresh is an int copy in the original, r/r2 copy scheduling, `V += cross` operand order (original: result + this), loop-2 pointer setup (edi = c+0x34, ebx = c). No header edits needed except possibly ImpStage float member at 0x1080.
-// 2026-12-09 (iteration 119, rung 3b, ~60 compiles): 1846 -> 1841 bytes (original 1861), differing 1543 -> 1563, insdiff --norm 296 -> 216 lines. Worked: reading the rotation rows (this+0x20) and position (this+0x14) through local float pointers m/p flips VC6's operand order for `local * member` to the original's `fld local; fmul member`, and `(d.z -= p[2]) * m[2]` gives the original's `fst`; sums accumulated z,y,x (`a = ..; a += ..`) for lp and the 0x250/0x254/0x258 stores; `spd * inv > F(this,0x240)` gives the original's `fcom mem; jne`. No effect or worse: base declared before cnt (321), k < cnt in loop 2 (302, 1834 bytes), c = base + k in loop 2 (1862 bytes but 331), separate dz copy, component-wise d (fsubr order), second pointer vp = c->v (292), re-reading base for loop 2 (232), BITS test/mask spellings, volatile reads of t, AccV `+=` operand order (VC6 canonicalises result+this to this+result), thresh as int pun and q pointer for 0x240 (-4 lines each, dropped as steering). Still open: cnt/base registers (edi/ebx swapped), the loop-1/loop-2 second induction pointers (orig edi = c+0x34 in loop 2, ours c+0x38), `fadd mem` accumulate arms (ours hoists fld t.y above the sign test), EH state 7 store position.
-// Merge review 2026-12-09: kept with `d.z -= p[2]` as its own statement (natural; 219 lines, 1844 bytes, 1550 differing) instead of the
-// in-expression `(d.z -= p[2]) * m[2]` (216 lines); the pointer locals and accumulated sums are kept as natural (no fakematch tag).
-// 2026-12-13 (iteration 134, rung 3b, ~42 compiles): 1844 -> 1842 bytes (original 1861), differing 1550 -> 1544, insdiff --norm 402 -> 392 lines. Kept (natural): `F(this, 0x240) < spd * inv` and Bits(t.x/y/z) in the loop-1 sign tests. The -17 byte gap is 8 missing fxch: the original accumulates the y/z arms as `fxch st(k); fadd [t.y]; fxch st(k)` with `test [t.y],edx` (constant kept in edx), ours hoists one shared `fld t.y` above the sign test and uses faddp (VC6 head-merges the identical arm loads); operand order (t.y + neg.y), += form, int-array pun, const float* tp, volatile read of t.y in one arm, unsigned >> 31 and `< 0` tests all gave the same hoist or worse. No effect or worse: reversed 0x25c/0x260/0x264 store order (414), lp stores before the 0x258 sum, AddRev(d, s) with `s + d` (canonicalised to this + result, so the original's `fld [eax]; fadd this` for V += cross stays open), const ref to the cross result (reads a stack temp, 423), `k < cnt` in loop 2 (409), `c++`/byte-offset step in loop 1 (437), base re-read for loop 2 (443), Bits(dot) (402), Bits(w.x) in loop 2 (neutral). Still open: edi/ebx cnt/base swap, thresh as int copy (steering), `fld x; fsub; int-copy y,z` for r/r2, the loop-1 fxch accumulate arms.
-// 2026-12-14 (iteration 147, rung 3b, ~42 compiles): no natural gain, source unchanged (1842 bytes, 1544 differing, 392 lines). Steps loop 2 as `c = base + k` gives 1858 bytes / 1509 differing but 459 lines (edi = c, original edi = c+0x34 with c kept in a stack slot), so not kept. No effect: ternary thresh (402), `for (i = 0, c = base; ...)`, c declared inside loop 1 (451), `ScenePoint& vr` for v (509), loop-1 bound read from this+0x23c (416), `n` pointer local in loop 2 (451), `ScenePoint r(pt.x - p.x, pt.y, pt.z)` (443), mixed `+=`/`x = x + t` accumulate arms and swapped spd/ln operands (canonicalised, identical), BITS() on t.y/t.z or t.x (402/392), lp stores moved between the 0x250/0x254/0x258 sums (identical; VC6 schedules them), `spd * inv > F(0x240)` (1844 bytes). Steered but not kept: `Vec3 tq = cross; V.x = tq.x + V.x ...` for the 0x208 add gives 1852 bytes / 1526 differing but 423 lines. Still open: cnt/base edi/ebx, loop-2 induction pointers, thresh int copy, loop-1 fxch arms, inv frame slot (orig ebp-0x20, ours -0x30).
-// 2026-12-14 (iteration 153, rung 3b, ~42 compiles): 1842 bytes (original 1861), differing 1544 -> 1549, insdiff --norm 392 -> 377 lines. Kept (natural): file-local Scale(ScenePoint&, float) for the loop-1 impulse t (copy of n scaled in place; 392 -> 380 together with ip) and for j, and `const float* ip = c->imp` in loop 2 for the imp reads (387 alone; lever g). Steered, not kept: thresh as a one-float struct copy (F1) gives the original's int copy of st+0x1080 (hunk closes, but 380 -> 390 lines without Scale; 380 with it). No effect or worse: base[i]/base[k] indexing in either loop (441-451), Scale on c->imp in place with t re-read (1857 bytes but 518 lines), double accumulators for pos/neg (1926), sign-test spellings (u, +=, t + neg, aliases, z-first order), initialised dummy locals (no effect), n/v/ip+1 pointer locals in loops, np pointer in loop 2 (394-434), accumulated dot. Still open: cnt/base edi/ebx, loop-1 IV (orig eax = c+0x20), loop-1 fxch accumulate arms and `test mem,edx` with the constant held in edx, loop-2 edi = c+0x34.
-// 2026-12-19 (iteration 272): named ResolveContacts (previous line `void CarBody::FUN_0041fc60(void* stage, void* unused)`: commit 3ac94a9). Evidence:
-// loop 1 keeps the recorded contacts (elems / contactCount, filled by CollideWith 0x41d7d0 and ColBody::Collide) whose point velocity
-// runs into the normal and sums their normal impulses per axis and sign; loop 2 scales each by the reciprocal of those sums, turns it
-// into an impulse through the inverse inertia ((r x n) I^-1 x r . n + invMass) and adds it to force2 / torque2, reports contacts faster
-// than the car's car.ini damage speed (Car::damageSpeedMin, 0x1080; 1000 without a car) to Car::AddContact 0x459890 and keeps the
-// strongest one (maxImpact / hitPos / hitImpulse / hitNormal); then Integrate 0x41c010 and contactCount = 0. Callers: Car::ApplyCarCollisions
-// 0x458690 (this Car) and the tumbling prop (src/unk_40a640.cpp, no car). The first argument was read through the ImpStage view
-// (`ImpStage* st = (ImpStage*)stage;`, st->speedThreshold, st->AddContact(&lp.x, &ln.x, spd)); it is the real Car now. Previous text of
-// the retyped lines (`st` is `car` now): 3ac94a9.
-// 2026-12-20 (iteration 279, 1 compile): behaviour fix: the impulse denominator's dot (r x n) I^-1 x r . n was re-associated by VC6 to
-// (x + y) + z; the original adds (y + z) + x, as written: parentheses keep it. 1539 -> 1535 differing (1840 bytes), differing events 10 -> 4.
-// 2026-12-22 (iteration 310): 1840 -> 1846 bytes (1861), 1535 -> 1390 differing (masked diff 136 -> 121). pos = Vec3(0, 0, 0),
-// `continue` in loop 1, d -= position. Open: cnt / base registers (ebx / edi), loop 1's second pointer &c->v (orig eax = c+0x20), its
-// accumulate arms (`fxch; fadd mem; fxch`), loop 2's edi = c+0x34. Previous lines: commit 5acfd786.
-// 2026-12-22 (iteration 311): 1846 -> 1860 bytes (1861), raw insdiff -/+ 527 -> 190 lines, 56 with slots masked, x87check --sym --resolve --locals 2 -> 0
-// differ; the positional byte count rises 1390 -> 1575 (code one byte short, frame slots below -0x6c still permuted). Previous lines: commit 80d23ce6. What did it: both
-// loops walk `c = elems` with c++ against contactCount (no base / cnt locals: with them c is computed from base + i and the second pointer never
-// forms); Dot by reference in loop 1; r, rn, av and d, lp declared before they are filled (EH markers are barriers), r2 before force2 += j, ln
-// after lp; pen and spd as one negated expression (fewer references: inv shares the loop counter's slot as in the original); lp in one expression.
-// Left: neg.y / neg.z add arms (traced in ours: neg is symbol 12 / 10, t 26 / 30; inferred: the original numbers neg above t); r2 must rank below rn / thresh / k (slot -0x90, ours -0x78); hitNormal / hitPos schedule.
-// 2026-12-22 (iteration 312): 1860 -> 1861 bytes (size exact), 1575 -> 4 differing. Zero() by reference, `neg.x += t.x` arms, loop 2 steps c,
-// r2 in its own scope (the asm use sets no longer count it twice), rows first in DotXYZ(), no ip / m pointers. Previous lines: commit 8b843699.
-// Left: the torque2.x add loads [esi+0x208] first; the original loads the cross product's x first.
-// After the merge with Collide's changes (same iteration) torque2.x matches and one product is left: ln.x loads the row first, the original c->n.x. Diagnosed with 1 to 16 assigned dummy
-// variables at six places: the operand orders repeat every 8 symbols and no count gives torque2.x, ln.x, ln.y and ln.z together, so the spacing between the inlined calls differs. One rotate helper
-// for lp / ln / hitImpulse (48 forms): pointer arguments 14 raw lines, others 30 and more, against 4 here; 313 pairs of declaration and spelling variants: none.
+// FUNCTION: RALLYTROPHY 0x41fc60
+// 2026-12-23 (iteration 315): EXACT (4 -> 0 of 1861). ln.x was a tie-break by symbol numbers, computed from the trace (NOTES iteration 315): the address
+// temporary of c->n.x must be 3 mod 4 (it was 1), that of c->n.y odd and of c->n.z even, and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w
+// weighted in place as in Respond (no tx / ty / tz), Scale() for t and j, one counter for both loops as in Respond, no separate `imp`. Previous lines: commit c9eaac7c.
+// History: analysis/history/unk_41b9e0.md
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
     if (contactCount == 0) {
@@ -2104,7 +2070,8 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
     BodyElem* c = elems;
-    for (unsigned i = 0; i < contactCount; i++, c++) {
+    unsigned i;
+    for (i = 0; i < contactCount; i++, c++) {
         ScenePoint vv(c->v);
         float dot = Dot(vv, c->n);
         if ((BITS(dot) & 0x80000000) == 0) {
@@ -2113,12 +2080,12 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         }
         c->active = 1;
         ScenePoint t(c->n);
-        t.x *= dot; t.y *= dot; t.z *= dot;
+        Scale(t, dot);
         c->v = vv;
         c->imp = t;
-        if (Bits(t.x) & 0x80000000) neg.x += t.x; else pos.x += t.x;
-        if (Bits(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
-        if (Bits(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
+        if (BITS(t.x) & 0x80000000) neg.x += t.x; else pos.x += t.x;
+        if (BITS(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
+        if (BITS(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
     }
     if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
     if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
@@ -2133,14 +2100,14 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     pos.y = DAT_004e1348 / pos.y;
     pos.z = DAT_004e1348 / pos.z;
 
-    unsigned k;
-    for (k = 0, c = elems; k < contactCount; k++, c++) {
+    for (i = 0, c = elems; i < contactCount; i++, c++) {
         if (c->active != 0) {
         Vec3 w(c->imp);
-        float tx = w.x; if ((BITS(w.x) & 0x80000000) != 0) tx *= neg.x; else tx *= pos.x;
-        float ty = w.y; if ((BITS(w.y) & 0x80000000) != 0) ty *= neg.y; else ty *= pos.y;
-        float tz = w.z; if ((BITS(w.z) & 0x80000000) != 0) tz *= neg.z; else tz *= pos.z;
-        w.x = tx * c->imp.x; w.y = ty * c->imp.y; w.z = tz * c->imp.z;
+        if (BITS(w.x) & 0x80000000) w.x = w.x * neg.x; else w.x = w.x * pos.x;
+        if (BITS(w.y) & 0x80000000) w.y = w.y * neg.y; else w.y = w.y * pos.y;
+        if (BITS(w.z) & 0x80000000) w.z = w.z * neg.z; else w.z = w.z * pos.z;
+        // fakematch: 2026-12-23 (iteration 315): Scale() reads c->imp through a reference, which numbers its address temporaries before c->n's; three `w.x = w.x * c->imp.x;` lines (as in Respond) swap products below.
+        Scale(w, c->imp);
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
         if (pen > DAT_004e134c) {
         Vec3 r, rn, av;
@@ -2151,10 +2118,9 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         CrossAsm(&rn.x, &av.x, &r.x);
         // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
         float inv = DAT_004e1348 / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
-        float imp = inv * pen;
-        float jj = imp + imp;
+        float jj = inv * pen * 2.0f;
         ScenePoint j(c->n);
-        j.x *= jj; j.y *= jj; j.z *= jj;
+        Scale(j, jj);
         {
         Vec3 r2;
         force2 += j;

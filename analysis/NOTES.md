@@ -11702,3 +11702,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - AIDriver::ScanObstacles 0x49ffa0 (191): the original copies x, y, z of position straight into the cursor and then writes y = 0 through it, no stack temporary: not a by-value vector. Open: one scratch take after the diff call.
 - AIDriver::UpdatePathTarget 0x49c130 (2786): the missing scratch take in arm 1 is an ecx take between the car load and `lea &nearest` that emits no instruction (inferred). Refused: `nearest = a - b` for SubV (2771, but x87check
   regroups sums and raw 568 -> 988).
+
+## Iteration 315, third part (CarBody::ResolveContacts and Stage::UpdateAnimal exact) (2026-12-23)
+
+- CarBody::ResolveContacts 0x41fc60: EXACT (4 -> 0). Computed, not scanned: the sort key of a field read through an address temporary depends on that temporary's number mod 4, the key of a row pointer on its number mod 8.
+  Needed: c->n.x 3 mod 4, c->n.y odd, c->n.z even, ln.x's row 4 or 5 mod 8. Four spellings together give it (w weighted in place, Scale() for t and j, one counter for both loops, no `imp` local); one fakematch: Scale(w, c->imp).
+- Stage::UpdateAnimal 0x417540: EXACT (7 -> 0). Scheduler rule: priority = height, then the number of out-edges, then the lower input position. The stores of a named array whose address is passed on get possible-alias edges from
+  loads through a pointer; a Vec3 temporary does not. PORTING NOTE: the source line `animalDir.y = 0.0f` reads as flattening the direction, but the original binary keeps y = r->b.y - r->a.y (/Oa); a port must keep that y.
+- ShadowUpdater::Update 0x4b9d30 (16, body unchanged): both conditions confirmed with dummy variables: +2 symbols before prod's sums (first field at 24, m[12] = (z + x) + y, m[13] = (y + x) + z, translation first in the x
+  term), and 22 more in all before `axes.Row(3) = cam->position` (or 10 fewer than now, computed). Then the vertex loop needs a third shift. Tried: one Normalize helper (180 forms), Dot by reference, no bw / cw: none.

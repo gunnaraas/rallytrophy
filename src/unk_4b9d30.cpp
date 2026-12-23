@@ -131,6 +131,10 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // parameters are numbered after them, and an x term's operand order is that number mod 8 (all six body / cam sums match; tried
 // with 0 to 39 dummy locals: they match only for multiples of 8). Left: pair order in invProd.m[13] and invAxes.m[13] / m[14], pair and
 // operand order in invProd.m[12]: p1 < p13, p2 < p14 but p12 < p0 (first-use numbers), and row 3 of axes with [13] numbered well above [14].
+// 2026-12-23 (iteration 315): body unchanged (16 bytes); both conditions confirmed with assigned dummy variables (diagnosis only). Two more symbols before prod's sums (first field number 24) with
+// m[12] = (z + x) + y and m[13] = (y + x) + z, translation first in the x term, make the three invProd sums equal; 22 more symbols in all before `axes.Row(3) = cam->position` (axes.m[14] the last number
+// of a block of 32, axes.m[13] the first of the next) make the three invAxes sums equal with the text as it is. Ten fewer would do as well (computed). Tried: one shared Normalize(Vec3&), Dot forms by
+// reference with 0 to 39 dummies, no bw / cw references, y / z / k shared by the three normalisations: none.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
