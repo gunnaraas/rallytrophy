@@ -560,6 +560,10 @@ void LobbyScreen::Layout()
 // of iteration 253 (frame 0xb4 vs 0xb8). Status case 1 as `if (m_joined) { if (host == 0) 0x11e else 0x11d } else 0x122` gives the
 // original's arm layout (0x11e, 0x11d, 0x122 push/jmp blocks; raw insdiff 1767 -> 1765, 5017 / 3097 unchanged): an arm-order change
 // without an exact sibling, not kept.
+// 2026-12-22 (iteration 304): the status text centred through one local x: insdiff --norm output 1212 -> 1178 lines. Traced, not kept: c2 merges the ends of two
+// jumps to one label only from 21 bytes on; with the text id in a local before each case 1 Print call the host arm and case 2 share 21 bytes and the client
+// arm stays apart, as in the original (now host and client merge at 22). That is a one-use local, and with it, or with the status arms in the
+// original's order (iteration 274), the output is longer (1192 / 1189 lines). The larger size gap comes from code before the status switch.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 // 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
 // - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/unk_4303e0.cpp:
@@ -738,8 +742,10 @@ void LobbyScreen::Draw(int noPresent)
             }
             break;
         }
-        float sw = text->GetWidth(status, 0);
-        text->Print(DAT_0056b0ac, DAT_0056aea8 * 512.0f - sw * 0.5f, rowBot, status, 0, 1.0f, 1.0f);
+        // 2026-12-22 (iteration 304): one local, updated in place, as in the original (previous lines: commit 9fb7134f).
+        float x = DAT_0056aea8 * 512.0f;
+        x -= text->GetWidth(status, 0) * 0.5f;
+        text->Print(DAT_0056b0ac, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
         float bx = DAT_0056aea8 * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows

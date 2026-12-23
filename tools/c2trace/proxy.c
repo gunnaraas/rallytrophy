@@ -15,6 +15,7 @@ static void opnd(unsigned o,int d){
   else if(k==7) fprintf(out,"#%x",W(o,0x18));
   else if(k==6){ fprintf(out,"[%x sym%x +%x",W(o,4),W(o,0x14),W(o,0x24));
     if(W(o,0x28)){fprintf(out," B=");opnd(W(o,0x28),d+1);} if(W(o,0x2c)){fprintf(out," I=");opnd(W(o,0x2c),d+1);} fprintf(out," s%x]",W(o,0x30)); }
+  else if(k==4&&W(o,4)==0x154&&!bad(W(o,0x14))) fprintf(out,"->%x",W(W(o,0x14),0x32)); /* iteration 304: a jump's target label instruction */
   else if(k==11&&W(o,4)==0x159){ unsigned l=((unsigned(__fastcall*)(unsigned))0x10703686)(W(o,0x14)); int c=0; fprintf(out,"<set %x:",W(o,0x14)); /* 2026-12-22 (iteration 302): the symbols an asm or call operand stands for */
     for(;l&&!bad(l)&&c<40;l=W(l,0),c++) if(!bad(W(l,4))&&B(W(l,4),4)==12){ unsigned g=W(W(l,4),0x30); fprintf(out," ("); for(;g&&!bad(g)&&c<40;g=W(g,0),c++) if(!bad(W(g,4))) fprintf(out," %d/%d",W(W(g,4),0x1c),B(W(g,4),4)); fprintf(out,")"); } else if(!bad(W(l,4))) fprintf(out," {%d/%d^%d}",W(W(l,4),0x1c),B(W(l,4),4),bad(W(W(l,4),8))?-1:(int)W(W(W(l,4),8),0x1c)); fprintf(out,">"); }
   else fprintf(out,"<k%d op%x %x %x>",k,W(o,4),W(o,0x14),W(o,0x18));
@@ -62,7 +63,7 @@ static int inl(unsigned a,CONTEXT* c){
   unsigned* sp=(unsigned*)c->Esp; int k;
   if(a==0x107180fd&&GetFileAttributes("globals.on")!=0xFFFFFFFF){ FILE* g; char p[99]; static int no; sprintf(p,"g%d.bin",no); g=fopen(p,"wb"); fwrite((void*)0x10799000,1,26324,g); fwrite((void*)0x107ab000,1,224,g); fwrite((void*)0x107ac000,1,9328,g); fclose(g); fprintf(out,"@G %d %s\n",no++,nm(W(c->Ecx,0))); } /* every global of c2 at the start of a function: compare two runs to find state left by the function before */
   if(a==0x107180fd){ FILE* g=fopen("poke.txt","r"); char p[300]; unsigned x,v; if(g){ while(fscanf(g,"%299s %x %x",p,&x,&v)==3) if(strstr(nm(W(c->Ecx,0)),p)) W(x,0)=v; fclose(g); } } /* poke.txt "NAME_PART ADDR VALUE": sets a global at the start of a function (a causal test only) */
-  if(a==0x107180fd){ unsigned f=W(c->Ecx,0); fprintf(out,"@I FUNCTION %s size %d budget %d flags %x eh %x speed %d\n",nm(f),(int)(short)H(f,0x6d),(int)(short)H(f,0x6d)*2<1000?1000:(int)(short)H(f,0x6d)*2,W(f,0x73),W(c->Ecx,0x34)&0x18000,W(0x107ac0b4,0)); }
+  if(a==0x107180fd){ unsigned f=W(c->Ecx,0); fprintf(out,"@I FUNCTION %s size %d budget %d flags %x eh %x speed %d esp %d\n",nm(f),(int)(short)H(f,0x6d),(int)(short)H(f,0x6d)*2<1000?1000:(int)(short)H(f,0x6d)*2,W(f,0x73),W(c->Ecx,0x34)&0x18000,W(0x107ac0b4,0),W(0x107ac388,0)); }
   else if(a==0x107181a8){ idep=c->Edx; fprintf(out,"@I%*s body depth %d budget %d of %s\n",idep*2,"",idep,(int)sp[1],nm(W(c->Ecx,0))); }
   else if(a==0x107181e3) fprintf(out,"@I%*s sites %d\n",idep*2,"",(int)sp[9]);
   else if(a==0x1071870d){ unsigned f=c->Edi,t=c->Ebp; int b=(int)sp[18],s=(int)(short)H(f,0x6d); idep=sp[13]; k=(W(f,0x73)&0x2000)!=0;
@@ -71,6 +72,13 @@ static int inl(unsigned a,CONTEXT* c){
   else if(a==0x10718765) fprintf(out,"@I%*s accepted\n",idep*2,"");
   else if(a==0x10718890){ idep=sp[13]; fprintf(out,"@I%*s nested used %d\n",idep*2,"",(int)c->Eax); }
   else if(a==0x10718bf5) fprintf(out,"@I%*s refused %s flags %x attr %x size %d\n",idep*2,"",nm(c->Edi),W(c->Edi,0x73),W(c->Edi,0x14),(int)(short)H(c->Edi,0x6d));
+  /* iteration 304: jump cleanup. 1071e1ed: size test of a jump/jump cross-jump that matched only partly (ebx = matched bytes, eax = limit); 1071e235: such a merge
+     is done (ebp = the jump whose copy goes, ebx = the jump whose copy stays); 1070429b: a jump gets a new target (ecx = jump, edx = target; caller printed);
+     10735067: one round of the cleanup loop; 10736945: end of the size count of a block that a jump could copy (caller compares with 20 in speed mode). */
+  else if(a==0x1071e1ed) fprintf(out,"@J cross size %d limit %d stays line %d goes line %d\n",(int)c->Ebx,(int)c->Eax,(int)H(c->Ebp,0x10),(int)H(sp[4],0x10));
+  else if(a==0x10736945) fprintf(out,"@J copy of block %x (line %d): size %d limit %d esp %d\n",c->Ebx,(int)H(c->Ebx,0x10),(int)c->Ebp,(int)c->Eax,(int)W(0x107ac388,0));
+  else if(a==0x1071e235) fprintf(out,"@J merged: goes %x line %d stays %x line %d\n",c->Ebp,(int)H(c->Ebp,0x10),c->Ebx,(int)H(c->Ebx,0x10));
+  else if(a==0x1070429b) fprintf(out,"@J retarget %x op%x cond %d line %d -> %x from %x\n",c->Ecx,W(c->Ecx,4),W(c->Ecx,0x20)!=0,(int)H(c->Ecx,0x10),c->Edx,sp[0]);
   else if(a==0x10762258) fprintf(out,"@I%*s dropped after reading\n",idep*2,"");
   else return 0;
   fflush(out); return 1;

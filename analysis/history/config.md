@@ -34,3 +34,44 @@ Throws a filename-bearing missing-variable error for the first entry that was ne
 // inline budget the original spent on something unknown, so the last filename temp (second throw) stays an assign() call (p2A/p2B of 12 probes
 // with 1-3 size() calls at four positions; one call or a position after the erase/loop does nothing, three cut too much).
 // 2026-12-05 (debug-log lever): not applicable. The 1.00 logger sites here are all file_error's "file error: %s %s", which 1.01 still calls (empty FUN_00402c90, already in the header ctor); no compiled-out log to restore.
+
+## 0x408fd0 (exact 2026-12-22, iteration 304)
+
+```
+// Built 328 vs original 347 bytes: epilogues are not cloned any more. This instance matched only while Validate was a
+// naked body (a function after a naked one clones epilogues, see analysis/NOTES.md); with Validate in C++ it does not.
+// 2026-12-03 (cf, ~50 compiles, no gain): trivial/naked-asm function before the use site, use site moved to file top/end or
+// between every function, explicit instantiation, address-of operator+ (g_plus) at three spots, optimize/inline pragmas
+// (file-level and around the use): still 328; the late instance ignores pragmas and ordering. 0x409130/0x409260 clone fine.
+// 2026-12-06 (rung 10, ~60 compiles): cause found, not fixed. VC6 clones these epilogues only when the function compiled
+// IMMEDIATELY before it has a catch handler (std::string::_Copy's try/catch, or any try/catch function; a naked one too):
+// minis `h calls s._Copy(); f returns c + s` give 347 bytes, with any other predecessor 328. 1.00 has 328 as well, so
+// 1.01 changed the late order. The original's late block is ...append(str,pos,n) [_Copy etc., folded], op+ x3, then
+// file_error ctor, compare, _G/~file_error, ConfigEntry ctor; ours (/YX) puts the non-template header inlines (logger,
+// file_error ctor/_G/~, ~ConfigEntry, _G ConfigEntry) between _Copy and op+, and function templates always last
+// (direct/non-inlined use, g_plus, top-of-file use, a try/catch template before op+ in source: all still last). With
+// code before the includes (no PCH) op+1 follows _Copy and is EXACT, but every inline-dependent function breaks. Needs
+// the original's emission order (non-template header inlines after the function templates), not a body change.
+// 2026-12-08 (n3, ~12 compiles, NOT MERGED): exact only with an invented class. Header inlines are emitted in header declaration order (file_error ctor,
+// ~ConfigEntry, ConfigEntry::_G...) before the function templates; a header-inline virtual function with try/catch
+// declared after ConfigEntry (TH in statement_reader.h, referenced by MakeTH at the end of this file) becomes the predecessor of op+
+// and the epilogues are cloned (347 bytes). A real original counterpart is unknown. Rejected at review: TH/MakeTH add code
+// with no counterpart in the game; the lead is a REAL header inline with a catch declared after ConfigEntry.
+// 2026-12-09 (rung 7, 0 compiles): types already right. The VC6 <string> template is `basic_string(_L) += _R` for operator+(const _E*, const basic_string&)
+// (the overload used by `c + s`; (const string&, const char*) is 0x409130, which matches). calls.py shows the same call set as the original
+// (_Grow x2, _Eos, _Xlen, assign(str,pos,n) out of line); the only delta is the 19-byte cloned epilogue (operator_delete at +0x13e vs +0x12b), so no type or overload change can help.
+// 2026-12-13 (iteration 135, rung 3b, ~4 compiles): inline keyword on the use site, result via a local, address-of only (no call), explicit template instantiation: all still 328 / 48 differing bytes; cause stays the late emission order (predecessor without a catch handler).
+// 2026-12-14 (iteration 157, rung 3b, ~28 compiles): EXACT. Late-block order follows definition position: a function template defined
+// between <string> and rallytrophy.h (own header, address taken at file scope) is emitted right before op+ (after the
+// header-inline group); one defined before <string>, after statement_reader.h, in the .cpp, or with a catch-less body
+// lands elsewhere or does not help. A body with a real catch handler (operator new in try, catch(...) { delete; throw; })
+// as predecessor gives the 347-byte clone. Natural fix still unknown (string::_Copy emitted last would do the same).
+// 2026-12-14 merge review: NOT kept: config_guard.h adds a template instance with no counterpart in the game (same reason TH/MakeTH was rejected); the code stays NONMATCHING 328/347. Variant saved as scratchpad leads/config_opplus_guard/.
+// 2026-12-14 (iteration 164, rung 3b, ~1 compile): re-read all 7 passes; the body is already the stock VC6 template (operator+ = basic_string(_L) += _R), so no library-style rewrite (Grow(len+n)/Eos) can change the 19-byte cloned epilogue; the gap is purely the emission order (predecessor needs a catch handler). No new natural lead; stopped early.
+// 2026-12-14 (iteration 174, rung 3b, ~15 compiles): emission-order probes, all still 328/347 and 37 other functions exact: removing g_tidy and g_append (both unnecessary for the matches, only g_erase is needed) or UseStringMembers; ConfigEntry ctor moved to file top. The late block is insensitive to them: always [direct group ending _Copy][logger, file_error ctor/_G/~, ~ConfigEntry/_G][op+ x3]; the original has no ~ConfigEntry in 0x408a60..0x409670 (its predecessor of op+ is _Copy via append(str,pos,n)), so ~ConfigEntry/_GConfigEntry (vtable-driven, emitted from our ConfigEntry ctor) sit between _Copy and op+. Lead: make the ConfigEntry vtable functions come after op+ (or from another TU) without a new class.
+// 2026-12-14 (iteration 174, +2 compiles): moving the ConfigEntry ctor 0x409670 into unk_409690.cpp (config.cpp then only references it) does not help: op+ stays 328, Config::Define breaks (768 vs 760, 455 bytes; the ctor is no longer inlined there) and 0x409670 goes DIFF in unk_409690.cpp. Reverted.
+// 2026-12-22 (iteration 303, traced): not an inline-budget case (same expansions). The state left by the function before is c2's global 0x107ac388:
+// 1 after a function whose locals are esp-relative, 0 after one with an ebp frame (a catch handler forces one). In a two-function test, setting only
+// that global to 0 at the start of operator+ gives the 347-byte form. Moving file_error to its own header, to config.cpp or up to <string>, or an
+// inline user of operator+ in the header, does not change the order (6 variants).
+```

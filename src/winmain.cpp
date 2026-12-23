@@ -302,6 +302,11 @@ int FUN_004a1fe0(HINSTANCE instance)
 // from an outer loop whose natural exit IS the shared tail E (fall-through), an `if (match) { inner loop; break; }` whose inner guard jumps back
 // into E and whose inner bottom falls into a clone; here E is the fall-through of the `found` test, so the source needs a construct whose
 // fall-through exit (not a then arm) is the return-0 block. `if (!found) return found;` and the miss as `return found = false;` (same 1 byte).
+// 2026-12-22 (iteration 304, traced; ~22 variants, no gain): how c2 gets the two layouts. Ours: the two `return 0` blocks match for 7 bytes, below the 21 a merge of two
+// jumps needs, so each stays and gets its own copy of the 8-byte epilogue; the guard goes to the second. Original: one return-0 block with three predecessors.
+// c2 orders such a block after the loop; it comes back up only if the `!found` arm still holds an instruction when 0x1073663c runs (the arm's jump is then
+// replaced by moving the block, and the loop's exit jump by a copy). In the original that instruction emits no bytes; an empty arm folds to one `je` (451 bytes).
+// The one remover read after that point is 0x10736b27 (a register load whose value is already there). No natural source for such a load found.
 int FUN_004a2270(void)
 {
     bool found = false;

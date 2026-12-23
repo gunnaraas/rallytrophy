@@ -56,3 +56,8 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 
 - `10725b42`: colouring priority check (`@P`): the real priority, weight and reference count of each new web beside the values computed from
   the rule (4724 of 4726 webs equal in five files). `ok` / `BAD` starts the line. Formula: comment above `prio` in `proxy.c`.
+
+## Added 2026-12-22 (iteration 304)
+
+- `1071e1ed`, `1071e235`, `1070429b`, `10736945`: `@J` lines, one per tail merge, retargeted jump or copied block; jump operands print `->label`.
+- The `@I FUNCTION` line shows `esp N`, the value of 0x107ac388 left by the function before.

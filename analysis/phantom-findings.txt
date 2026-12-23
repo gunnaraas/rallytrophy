@@ -194,7 +194,7 @@ include/unk_4b8b10.h:73 [definite] declared MeshChunkVec::Ins, real vector::inse
 include/unk_4b8b10.h:86 [definite] declared MeshModel::MeshModel, real SceneEntry::SceneEntry @0x4b8640 (other class)
 include/unk_4b8b10.h:87 [definite] declared MeshModel::operator=, real SceneEntry::operator= @0x4b8680 (other class)
 include/unk_4b8b10.h:88 [definite] declared MeshModel::~MeshModel, real SceneEntry::~SceneEntry @0x4b89f0 (other class)
-src/config.cpp:134 [definite] declared ConfigStringErase::Erase, real basic_string::erase @0x408de0 (undefined ?Erase@ConfigStringErase@@QAEAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z, called from Config::ParseString)
+src/config.cpp:137 [definite] declared ConfigStringErase::Erase, real basic_string::erase @0x408de0 (undefined ?Erase@ConfigStringErase@@QAEAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z, called from Config::ParseString)
 src/scene_object.cpp:16 [definite] declared SceneStringView::Assign, real basic_string::assign @0x4024f0 (undefined ?Assign@SceneStringView@@QAEAAV1@ABV1@II@Z, called from SceneNode::CopyFrom)
 src/unk_401c10.cpp:37 [definite] declared MsgStr::~MsgStr, real MenuLabel::~MenuLabel @0x430720 (other class)
 src/unk_401c10.cpp:38 [definite] declared MsgStr::Tidy, real basic_string::_Tidy @0x402700 (other class)

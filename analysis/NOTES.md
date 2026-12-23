@@ -11044,3 +11044,63 @@ guess: `i`'s web splits between latch and loop top). StageGrid::Build 0x40fcc0, 
   Car::Car 0x45e480 1692 -> 1690 with both (not applied), 0x4766d0 and DecodeArgb32 unchanged. Rule for new code: write new / delete.
 - ehcheck baseline is now 4 definite: ConvertImageFormat's state 12 funclet (~CStr against 0x430720), as in the ColModel ctor. Both go when the
   string stand-ins do.
+
+## Iteration 304 (jump cleanup, tail merging, end-of-function copies, predecessor effect; std::operator+ exact) (2026-12-22)
+
+[T] traced or tested by changing the state; [R] only read in the decompilation. Hooks added to e2/tools/c2trace/proxy.c: `@J` lines at
+1071e1ed, 1071e235, 1070429b, 10736945; `esp N` (value of 0x107ac388) on the `@I FUNCTION` line; jump operands print `->label`.
+
+### Order of the passes (0x10757fc2)
+1. Blocks are ordered early (0x1070448f inside 0x107053de). A block with several predecessors came out after all of them: `fail: return 0;` written before the
+   loop and also reached from it moves behind the loop [T for FUN_004a2270 with goto; "after all predecessors" is the inference].
+2. After register allocation: 0x10735042 (cleanup), 0x1073536c, 0x10735042 again, 0x1073663c (move / copy), 0x10704de1, 0x10704ea7, 0x10736ab0, 0x10736b27
+   (register contents), 0x107374aa (scheduler), 0x1073e113, 0x1073e591 [R for the full list; order of cleanup -> 1073663c -> 10736ab0 T].
+3. Only then is 0x107ac388 set for the current function [R; effect T].
+
+### Cleanup, 0x10735042 -> 0x10735067
+- Whole function in text order, repeated until nothing changes, at most 17 rounds; after a change it backs up to the previous jump or label [R].
+- `jcc X; jmp L; X:` becomes `jncc L` (0x10723e43), only if nothing real and no label lies between [R; the `je` result is what every empty arm gives].
+- Jump against the code that falls into its target (0x1073d701): any common end of one instruction or more; the jumping copy goes. In speed mode the comparison
+  stops at a conditional jump [R; one such retarget seen, caller 1073d7d7].
+- Label not reached by falling through (0x1073d2c5 / 0x1074d84f): two jumps with any common end share a new block in front of the label [R].
+- Jump against jump, same label (0x1073d211 / 0x1071dfc6):
+  - the label's jump list has the newest reference first; each entry (the copy that STAYS) is compared with every later entry (the copy that GOES) [R];
+  - instructions are compared backwards with 0x1073d365 (registers included) [R];
+  - if the whole block of the "goes" jump matched (a jump or return stands before it): merged at any length [R]. If only the "stays" side is a whole block: roles swap [R];
+  - otherwise matched bytes (the jump included, 0x10737ad8) must be MORE than 20 for speed, 2 for size [T: 7 not merged, 21 and 22 merged];
+  - a partly merged survivor is marked (+0x12) so later merges with it pass the limit [R].
+
+### Move and copy, 0x1073663c
+- `jmp L` followed directly by a label P, with L further down and a jump or return before L: the blocks P..L go behind L's block and the jump disappears
+  [T: probe of FUN_004a2270, 1073663c -> 10736ab0].
+- Every other `jmp L`: if the code at L up to its next unconditional jump or return is AT MOST 20 bytes (speed; 2 for size), the jump is replaced by a copy
+  [T: 8, 10, 20 copied; 21, 22, 24 not]. This is "epilogue cloning". Conditional jumps never get a copy, they keep L.
+- Text order: a block completed by an earlier copy can itself be copied.
+
+### The predecessor effect
+- 0x107ac388 = 1: locals are esp-relative; 0: ebp frame. Written at the end of the pipeline (0x10757fc2). The length estimate reads it: 0x10737ad8 -> 0x10737aee ->
+  0x1077bfc0 -> 0x1077c92f, one more byte (SIB) per esp-relative stack operand; 0x1073fd1d reads it too, after it is set [R for the call chain].
+- 0x10735067 and 0x1073663c measure BEFORE the write, so they use the PREVIOUS function's frame kind [T].
+- std::operator+(const char*, const string&): the end block counts 20 bytes with the flag 0 (copied, 347 bytes) and 21 with 1 (not copied, 328). Same source, flag set by
+  poke.txt. The two sibling operator+ count 20 with the flag 1, so they never depended on it [T].
+- So the effect can only change a function that has a block of 20 / 21 bytes at one of these two limits (or a merge at the same limit).
+
+### FUN_004a2270 0x4a2270 (still 1 byte)
+- Ours: two `return 0` blocks, common end 7 bytes, not merged; each gets a copy of the 8-byte epilogue; the guard keeps the second [T].
+- Original: one block, predecessors `!found`, guard, loop bottom. It is ordered after the loop and comes back up by the move rule, so the `!found` arm must still
+  hold an instruction at 0x1073663c [T with the probe store], which emits nothing in the end. Candidate remover: 0x10736b27, a register load of a value already there [R].
+- The other way (the miss block merged into the early one) needs the miss block to be a whole block; it follows the loop's `jl`, so it is not.
+- 21 natural variants aimed at this: none.
+
+### LobbyScreen::Draw 0x43b1d0 (the task calls it Frame)
+- Before: host and client Print arm merged at 22 bytes. Original: host arm and case 2 merged, client arm apart. With the id in a local before the call: host arm and
+  case 2 merge at 21 bytes, client arm apart, button switch equal to the original apart from stack offsets [T].
+
+### config.cpp: which function precedes operator+
+- Visible original order: string(alloc), string(copy), logic_error / runtime_error(string), append(n,c), erase, append(str,pos,n), operator+ x3, file_error ctor, compare, ...
+  Members already defined in an earlier object do not show. In our objects append(str,pos,n) is followed by append(ptr,n), assign(ptr,n), max_size, _Copy, so
+  string::_Copy (try / catch, ebp frame) is the likely predecessor (inference).
+- `#include <string>` ahead of rallytrophy.h: _Copy comes last before operator+; exact. After <windows.h> it has no effect. <vector> or <stdexcept> alone: none.
+- Not proof of the original include: file_error's ctor and compare still come before operator+ in our object, after it in the original. The order also depends on
+  this file's helpers: without `s = c + s` in UseStringMembers, or without all helpers, another function is last and operator+ is 328 bytes again.
+- How c1xx mixes header inlines and template members in this late group was not read. /YX creating or reusing the PCH and /Yc + /Yu give the same order.
