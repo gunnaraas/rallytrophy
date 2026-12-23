@@ -40,6 +40,20 @@ struct ScenePoint {
 };
 #endif
 
+// 2026-12-23 (iteration 331): the vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
+// operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
+// differ, among them SceneNode::CopyFrom 0x4b2a10 and CarBody::UpdateInertia 0x41bed0).
+struct MatrixRow {
+    MatrixRow& operator=(const Vec3& v)
+    {
+        x = v.x;
+        y = v.y;
+        z = v.z;
+        return *this;
+    }
+    float x, y, z;
+};
+
 struct SceneTransform {
     SceneTransform() {}
     ~SceneTransform() {}
@@ -73,7 +87,21 @@ struct SceneTransform {
     // Vec3 + float; the users' `*(Vec3*)&m[i * 4]` casts read the rows through these.
     Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
     const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
-    float m[16];
+    // 2026-12-23 (iteration 331): m[] and the rows by name. fakematch: only the spelling is a residue choice (NOTES iteration 199): `MatrixRow row[4]`
+    // flips LoadConfig 0x411600, rows that include the fourth float flip Car::Car and SnowFall; this one keeps every function.
+    union {
+        float m[16];
+        struct {
+            MatrixRow right;
+            float w0;
+            MatrixRow up;
+            float w1;
+            MatrixRow forward;
+            float w2;
+            MatrixRow position;
+            float w3;
+        };
+    };
 };
 
 struct SceneBounds {

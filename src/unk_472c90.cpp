@@ -12,26 +12,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-// FUNCTION: RALLYTROPHY 0x472c90
-void SceneTransform::SetInverseOf(const SceneTransform& src)
-{
-    m[0] = src.m[0];
-    m[1] = src.m[4];
-    m[2] = src.m[8];
-    m[3] = src.m[3];
-    m[4] = src.m[1];
-    m[5] = src.m[5];
-    m[6] = src.m[9];
-    m[7] = src.m[7];
-    m[8] = src.m[2];
-    m[9] = src.m[6];
-    m[10] = src.m[10];
-    m[11] = src.m[11];
-    m[12] = src.m[12];
-    m[13] = src.m[13];
-    m[14] = src.m[14];
-    m[15] = src.m[15];
-}
+// 2026-12-23 (iteration 331): SceneTransform::SetInverseOf 0x472c90 is an inline function of src/unk_46fdf0.cpp (previous lines: commit
+// 76852f8d).
 
 // Writing the normal through a Vec3 pointer gives the original single induction pointer per vertex field.
 static inline void ClearVec(Vec3* p)

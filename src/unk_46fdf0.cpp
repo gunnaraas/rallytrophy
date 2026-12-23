@@ -472,6 +472,30 @@ struct Quad4 { float a, b, c, d; };
 static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
 #endif
 
+// 2026-12-23 (iteration 331): inline in this file (was an ordinary function in src/unk_472c90.cpp, commit 76852f8d): the original expands it in
+// the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this file's initialiser pair
+// (0x472c60 / 0x472c80), where the linker puts the inline functions of a file.
+// FUNCTION: RALLYTROPHY 0x472c90
+inline void SceneTransform::SetInverseOf(const SceneTransform& src)
+{
+    m[0] = src.m[0];
+    m[1] = src.m[4];
+    m[2] = src.m[8];
+    m[3] = src.m[3];
+    m[4] = src.m[1];
+    m[5] = src.m[5];
+    m[6] = src.m[9];
+    m[7] = src.m[7];
+    m[8] = src.m[2];
+    m[9] = src.m[6];
+    m[10] = src.m[10];
+    m[11] = src.m[11];
+    m[12] = src.m[12];
+    m[13] = src.m[13];
+    m[14] = src.m[14];
+    m[15] = src.m[15];
+}
+
 // 2026-12-23 (iteration 317): dot product summed (x + z) + y, the original's association in the plane-0 distance and the light
 // matrix's two sets of translation sums (its other sums are z, y, x: DotFromZ).
 static inline float DotXZY(const Vec3& a, const Vec3& b)
@@ -486,6 +510,23 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
     d += a.y * b.y;
     d += a.x * b.x;
     return d;
+}
+// 2026-12-23 (iteration 331): moved up from RasteriseObject, forced inline: VC6 regroups the sum to (x + z) + y in Prepare and keeps
+// (z + y) + x in RasteriseObject, as the original in both.
+static __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+// 2026-12-23 (iteration 331, form of iteration 330): the inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
+static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
+{
+    out.SetInverseOf(m);
+    out.m[12] = -DotZYX(m.Row(0), m.Row(3));
+    out.m[13] = -DotZYX(m.Row(1), m.Row(3));
+    out.m[14] = -DotZYX(m.Row(2), m.Row(3));
+}
+// 2026-12-23 (iteration 331): the last column (0, 0, 0, 1) of a rigid transform, for both light matrices below.
+static inline void SetAffineColumn(SceneTransform& out)
+{
+    out.m[3] = out.m[7] = out.m[11] = 0.0f;
+    out.m[15] = 1.0f;
 }
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
@@ -584,6 +625,17 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // Position(), measured) the same sums come out as (z + y) + x, five real rounding differences that the masked listing hides.
 // So the original's matrix probably has direct Vec3 row members (not tested; every user of SceneTransform::m[] is concerned).
 // Left on the lead: operand orders only, light test 1 x, light test 3 z, plane 0 z and y.
+// 2026-12-23 (iteration 331): 167 -> 15 differing (3336 B), x87check 0 of 54. The lead of iteration 330 on typed rows: DAT_00509680.right / up /
+// forward / position (MatrixRow members of SceneTransform). Traced: a row named as a member is numbered with Prepare's own symbols (m[12]: 539),
+// the same row through any inline accessor (Row(i), a SetRow helper) only after them (1210), and that number decides the sum's grouping. So no
+// accessor can replace the member. Plane 0, z / y: fewer globals have to be named before it (computed: 4 or 5 fewer). SetAffineColumn for both last
+// columns and DAT_00509570 as a whole vector together give the original's order; either one alone changes nothing. The three axes and dir are const
+// references (same bytes as the pointers, no ScenePoint casts). Previous lines: commit 76852f8d.
+// Left, operand order only: (1) light test 1, x: the original loads dir first. dir's symbol number mod 8 has to be above fwd's and below up's and
+// right's while fwd is numbered after dir: exactly 6 more symbols between dir (9) and fwd (10); confirmed with 6 dummy locals. Vectors declared
+// there do it, but the original's unwind states exclude them. (2) light test 3, z: one more shared expression between up->z (1334) and right->z
+// (1419), none before. Tried in grids: 280 forms of the three sections, 80 of one
+// helper for them (far worse), 72 without the locals: none meets both.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -594,18 +646,18 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowVertexCount = 0;
         g_shadowTriangleCount = 0;
         Vec3 c;
-        Vec3& dir = LightRow(2);
-        Vec3* fwd = &lead->world.Row(2);
+        const Vec3& dir = LightRow(2);
+        const Vec3& fwd = lead->world.Row(2);
         // Keep the source products in the target's observed z/y/x accumulator order.
-        float dt = DotFromZ(*fwd, dir);
+        float dt = DotFromZ(fwd, dir);
         if (dt <= 0.0f) {
-            DAT_00509500 = *fwd;
+            DAT_00509500 = fwd;
             c = lead->position;
-            c += *(ScenePoint*)fwd * (lead->boundsA.b.z + 0.01f);
+            c += fwd * (lead->boundsA.b.z + 0.01f);
         } else {
-            DAT_00509500 = -*fwd;
+            DAT_00509500 = -fwd;
             c = lead->position;
-            c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
+            c += fwd * (lead->boundsA.a.z - 0.01f);
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
         // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
@@ -616,29 +668,29 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
         DAT_0050950c = DotXZY(DAT_00509500, c);
 
-        Vec3* up = &lead->world.Row(1);
-        float ut = DotFromZ(*up, dir);
+        const Vec3& up = lead->world.Row(1);
+        float ut = DotFromZ(up, dir);
         if (ut <= 0.0f) {
-            DAT_00509510 = *up;
+            DAT_00509510 = up;
             c = lead->position;
-            c += *(ScenePoint*)up * (lead->boundsA.b.y + 0.01f);
+            c += up * (lead->boundsA.b.y + 0.01f);
         } else {
-            DAT_00509510 = -*up;
+            DAT_00509510 = -up;
             c = lead->position;
-            c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
+            c += up * (lead->boundsA.a.y - 0.01f);
         }
         DAT_0050951c = DotFromZ(DAT_00509510, c);
 
-        Vec3* right = &lead->world.Row(0);
-        float rt = DotFromZ(*right, dir);
+        const Vec3& right = lead->world.Row(0);
+        float rt = DotFromZ(right, dir);
         if (rt <= 0.0f) {
-            DAT_00509520 = *right;
+            DAT_00509520 = right;
             c = lead->position;
-            c += *(ScenePoint*)right * (lead->boundsA.b.x + 0.01f);
+            c += right * (lead->boundsA.b.x + 0.01f);
         } else {
-            DAT_00509520 = -*right;
+            DAT_00509520 = -right;
             c = lead->position;
-            c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
+            c += right * (lead->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DotFromZ(DAT_00509520, c);
         Vec3 lo = lead->boundsA.a;
@@ -662,19 +714,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.z *= 0.5f;
         X87Xform(&g_shadowSphere.centre.x, &half.x, lead->world.m);
         DAT_005095c0 = lead->world;
-        DAT_00509680.m[0] = lightMatrix.m[0];
-        DAT_00509680.m[1] = lightMatrix.m[1];
-        DAT_00509680.m[2] = lightMatrix.m[2];
-        const float* r1 = &lightMatrix.m[4];
-        DAT_00509680.m[4] = r1[0];
-        DAT_00509680.m[5] = r1[1];
-        DAT_00509680.m[6] = r1[2];
-        DAT_00509680.m[8] = lightMatrix.m[8];
-        DAT_00509680.m[9] = lightMatrix.m[9];
-        DAT_00509680.m[10] = lightMatrix.m[10];
-        DAT_00509680.m[12] = g_shadowSphere.centre.x;
-        DAT_00509680.m[13] = g_shadowSphere.centre.y;
-        DAT_00509680.m[14] = g_shadowSphere.centre.z;
+        DAT_00509680.right = LightRow(0);
+        DAT_00509680.up = LightRow(1);
+        DAT_00509680.forward = LightRow(2);
+        DAT_00509680.position = g_shadowSphere.centre;
         // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
         // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum). Old lines:
 #if 0
@@ -687,12 +730,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
 #endif
-        DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
-        DAT_00509680.m[15] = 1.0f;
-        DAT_00509640.SetInverseOf(DAT_00509680);
-        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), DAT_00509680.Row(3));
-        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), DAT_00509680.Row(3));
-        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), DAT_00509680.Row(3));
+        SetAffineColumn(DAT_00509680);
+        SetInverse(DAT_00509640, DAT_00509680);
         DAT_00509600.Multiply(&lead->world, &DAT_00509640);
 
         Vec3 corners[8];
@@ -714,9 +753,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         }
         DAT_005096e0 = maxX * 1.01f;
         g_shadowSphere.radius = lead->boundsA.d;
-        DAT_00509570.x = lightMatrix.m[0];
-        DAT_00509570.y = lightMatrix.m[1];
-        DAT_00509570.z = lightMatrix.m[2];
+        DAT_00509570 = LightRow(0);
         DAT_005096dc = maxY * 1.01f;
         DAT_005096d8 = 0.5f / DAT_005096e0;
         DAT_005096d4 = 0.5f / DAT_005096dc;
@@ -734,7 +771,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         for (int v = 0; v < n; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
-                Vec3 d; d.x = g_shadowSphere.centre.x - o->boundsA.c.x; d.y = g_shadowSphere.centre.y - o->boundsA.c.y; d.z = g_shadowSphere.centre.z - o->boundsA.c.z;
+                const Vec3& centre = g_shadowSphere.centre;
+                Vec3 d; d.x = centre.x - o->boundsA.c.x; d.y = centre.y - o->boundsA.c.y; d.z = centre.z - o->boundsA.c.z;
                 float r = g_shadowSphere.radius + o->boundsA.d;
                 // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
                 // ec81b350).
@@ -754,10 +792,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         flags &= 0xfe;
         mesh->vertexCount = g_shadowVertexCount;
         mesh->primitiveCount = g_shadowTriangleCount;
-        DAT_00509680.m[0] = DAT_00509570.x;
-        DAT_00509680.m[1] = DAT_00509570.y;
-        DAT_00509680.m[2] = DAT_00509570.z;
-        DAT_00509680.Row(1) = -DAT_00509560;
+        DAT_00509680.right = DAT_00509570;
+        DAT_00509680.up = -DAT_00509560;
         __asm {
             mov ecx, offset DAT_00509680
             mov edx, offset DAT_00509680 + 0x10
@@ -812,28 +848,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509640.m[11] = 0.0f;
             DAT_00509640.m[15] = 1.0f;
 #endif
-        DAT_00509680.m[3] = DAT_00509680.m[7] = DAT_00509680.m[11] = 0.0f;
-        DAT_00509680.m[12] = g_shadowSphere.centre.x;
-        DAT_00509680.m[13] = g_shadowSphere.centre.y;
-        DAT_00509680.m[14] = g_shadowSphere.centre.z;
-        DAT_00509680.m[15] = 1.0f;
-        DAT_00509640.m[0] = DAT_00509680.m[0];
-        DAT_00509640.m[1] = DAT_00509680.m[4];
-        DAT_00509640.m[2] = DAT_00509680.m[8];
-        DAT_00509640.m[3] = 0.0f;
-        DAT_00509640.m[4] = DAT_00509680.m[1];
-        DAT_00509640.m[5] = DAT_00509680.m[5];
-        DAT_00509640.m[6] = DAT_00509680.m[9];
-        DAT_00509640.m[7] = 0.0f;
-        DAT_00509640.m[8] = DAT_00509680.m[2];
-        DAT_00509640.m[9] = DAT_00509680.m[6];
-        DAT_00509640.m[10] = DAT_00509680.m[10];
-        DAT_00509640.m[11] = 0.0f;
-        // 2026-12-23 (iteration 317): the second translation through DotXZY too, the same sums (previous lines: commit ee7ce195).
-        DAT_00509640.m[12] = -DotXZY(DAT_00509680.Row(0), g_shadowSphere.centre);
-        DAT_00509640.m[13] = -DotXZY(DAT_00509680.Row(1), g_shadowSphere.centre);
-        DAT_00509640.m[14] = -DotXZY(DAT_00509680.Row(2), g_shadowSphere.centre);
-        DAT_00509640.m[15] = 1.0f;
+        SetAffineColumn(DAT_00509680);
+        DAT_00509680.position = g_shadowSphere.centre;
+        SetInverse(DAT_00509640, DAT_00509680);
         *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
         spriteB.unk60[0] *= 0.9f;
         spriteB.unk40[0] = 0.0f;
@@ -1124,7 +1141,6 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // 2026-12-22 (iteration 296): a dot product summed z, y, x, the spelling of the exact sibling 0x41a890's PlaneD
 // (src/unk_419f00.cpp: `return a.z * n.z + a.y * n.y + a.x * n.x;`). RasteriseObject's g_origin is minus the
 // translation row dotted with each rotation row.
-static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 
 // original: FUN_004721b0
 // FUNCTION: RALLYTROPHY 0x4721b0
@@ -1142,7 +1158,8 @@ static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     DAT_00509600.Multiply(&obj->world, &DAT_00509640);
-    DAT_00509580.SetInverseOf(DAT_00509600);
+    // 2026-12-23 (iteration 331): g_origin 0x5095b0 is row 3 of DAT_00509580, so SetInverse writes it (previous lines: commit 76852f8d).
+    SetInverse(DAT_00509580, DAT_00509600);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
     // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
@@ -1156,9 +1173,6 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     g_origin.y = -((m[6] * m[14] + m[5] * m[13]) + m[4] * m[12]);
     g_origin.z = -((m[10] * m[14] + m[9] * m[13]) + m[8] * m[12]);
 #endif
-    g_origin.x = -DotZYX(DAT_00509600.Row(0), DAT_00509600.Row(3));
-    g_origin.y = -DotZYX(DAT_00509600.Row(1), DAT_00509600.Row(3));
-    g_origin.z = -DotZYX(DAT_00509600.Row(2), DAT_00509600.Row(3));
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / DAT_005096e0;

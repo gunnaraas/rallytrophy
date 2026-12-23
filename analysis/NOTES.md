@@ -12198,3 +12198,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ShadowUpdater::Update 0x4b9d30 (16): with the reordered invProd sums and an accumulated b exactly 2 + 20 dummies are exact; 1 + 20, 2 + 19, 2 + 21 and 2 + 10 are not. A grid of 384 natural forms gave nothing; no source for the 22 symbols found.
 - Stage::InitEnvironment 0x4137c0 (6): 16 neutral upstream forms move the web numbers of -1 / 0xb / 1 (103 / 102 / 99) together or not at all; 384 mixes: 12 raw lines at best, as now.
 - WrappedGlyphFont::PrintWide 0x4a97f0 (9): 96 forms of `left = x` with `pen = left`: 68 raw lines or more (18 now).
+
+## Iteration 331, second part (Prepare 167 -> 15 with typed matrix rows) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940: 167 -> 15 (3336 bytes, x87check 0 of 54), no raw casts. SceneTransform has a union of m[16] and the rows right / up / forward / position (MatrixRow, x y z) with w0..w3. SetInverseOf 0x472c90 is inline in
+  src/unk_46fdf0.cpp (still exact), SetInverse() serves Prepare twice and RasteriseObject once, SetAffineColumn() twice. The lead patches of 329 and 330 are deleted (in git at commit 7cca5d8f).
+- Traced: a row named as a member gets its symbol number among Prepare's own symbols (m[12]: 539), through Row(i) later (1210); the number is part of the key that groups the sums. An accessor cannot replace the member.
+- CORRECTION to iteration 330: the rows were probably not Vec3 members. VC6 accepts them in the union, but matrix copies then go member by member (21 functions differ, SceneNode::CopyFrom and UpdateInertia among them).
+- Header spelling is a residue choice (tagged): `MatrixRow row[4]` flips LoadConfig, rows with the fourth float flip Car::Car and SnowFall.
+- Left, two operand swaps without a rounding difference. Light test 1 x: exactly 6 more symbols between `dir` (9) and `fwd` (10), c.z's number staying at 968 or above. Light test 3 z: exactly one more shared expression between up->z (1334) and
+  right->z (1419), none before. Refused: DotZYX for planes 1 and 2 (regroups the sums); vectors declared between dir and fwd (move the unwind states). Grids: 280 + 80 + 72 forms, none meets both.
+- Result of iteration 331: 2073 / 12, no new exact function. Baselines: ehcheck 5 (544 / 539), reloccheck 4 / 0 (was 32 / 0: masked operand swaps in Prepare), relocset 0 of 12, phantoms 401.
