@@ -1628,6 +1628,10 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 }
 
 
+// A sprite colour with alpha stored first. All other colours go through Sprite::SetColor (r, g, b, a).
+// fakematch: 2026-12-23 (iteration 330): one use (the skid colour). The order alpha, r, g, b is the original's there (see InitEnvironment's note).
+static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
+
 // NONMATCHING: RALLYTROPHY 0x4137c0
 // 2026-11-17: sprite int stores via SetI (pins them in source order against the fstp copies; only works for
 // pointer-reloaded bases, `this`-based SetI is a no-op and adding many SetI sites changes unrelated codegen): 9 hunks left.
@@ -1745,6 +1749,16 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // (2) Registers of 0xb / 1. This corrects iteration 316: a full tie goes to the highest web NUMBER, not to the first use. The numbers are reused
 // from freed webs, last in first out. Condition: number(-1) > number(1) > number(0xb); ours are 96, 60, 95 (-1, 1, 0xb). They depend on the webs
 // of the code before, not on the order of the glow fields. 20 neutral spellings upstream shift all three but never swap the last two.
+// 2026-12-23 (iteration 330, 48 variants): 27 -> 18 (18 raw lines, 22 before). skid and env are real std::string (`skid = dir + "SkidMark1.tga"`,
+// `env += num`; FlareStringInl / MissingText2 before, which iteration 264 could not replace), the skid colour is read from scene.skidMarkColor, weather and
+// the flare path are read from StageScene, and every unk60 goes through SetTint. Previous lines: commit 5ddc1e21. With Sprite::SetColor for the
+// skid the real strings give 82 raw lines. LEAD: SetTint for the skid's unk60 only: 12 raw lines, all from the 0xb / 1 registers; the other four
+// unk60 have alpha last in the original (0x6c, 0x720, 0x7f4: the other 6 lines).
+// Registers of 0xb / 1, replayed from the trace (all 304 new / free events right): the trio takes its numbers in the order -1, 0xb, 1 from one batch
+// of webs freed together, highest first, so 1 gets the lowest. The original's 1 > 0xb needs that batch to END at 0xb, so that 1 takes the top of the batch
+// freed before. No single added or removed web does that; the smallest changes found need three. Field orders and locals cannot do it.
+// 2026-12-23 (iteration 330, merge review): 27 -> 6. Merged: SetTint for the skid's unk60 only (the LEAD above), not for all five. The original stores alpha
+// first there and last at the other four, so this is the order its instructions show. Four plain assignments in that order give 150 raw lines.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1756,7 +1770,7 @@ void Stage::InitEnvironment(const std::string& dir)
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         std::string path;
-        path = "data/global/flares/" + Live(scene).flarePath;
+        path = "data/global/flares/" + scene.obj7c;
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
@@ -1793,7 +1807,7 @@ void Stage::InitEnvironment(const std::string& dir)
             this->sky->AddLayer(layer.c_str(), (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (Live(scene).weather != 0) switch (Live(scene).weather) {
+    if (scene.weatherEffect != 0) switch (scene.weatherEffect) {
     case 1:
         obj6b0 = new RainEffect((TextureLoader*)&texCache, 0x400, 0x200);
         break;
@@ -1802,8 +1816,8 @@ void Stage::InitEnvironment(const std::string& dir)
         break;
     }
 #define loader ((TextureLoader*)&texCache)
-    FlareStringInl skid;
-    skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
+    std::string skid;
+    skid = dir + "SkidMark1.tga";
     Texture* sk = loader->Load(skid.c_str(), 0x40);
     // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
     // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
@@ -1814,14 +1828,14 @@ void Stage::InitEnvironment(const std::string& dir)
     sprites908[0].unk9c = 2;
     sprites908[0].unk18 = 5;
     sprites908[0].unk1c = 6;
-    Sprite::SetColor(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
+    SetTint(sprites908[0].unk60, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
     Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
     Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
     Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
     sprites908[0].unka0 = 0xf;
 
-    FlareStringInl env;
-    env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
+    std::string env;
+    env = dir + "CarBodyEnv";
 #if 0 // 2026-12-17 (iteration 252): num in its own block, 20 bytes (shared the msg/loc slot group, so the CarBodyEnv temporary
       // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
@@ -1834,11 +1848,11 @@ void Stage::InitEnvironment(const std::string& dir)
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
     FUN_004c1902(stageCount, num, 10);
-    env.Add(num);
-    env.Add(".tga");
+    env += num;
+    env += ".tga";
     carEnvTex = loader->Load(env.c_str(), 0x40);
-    env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
-    env.Add("textures/particles.tga");
+    env = name;
+    env += "textures/particles.tga";
     FlareRect rc = Live(scene).flareRect;
     sprite9dc = new Sprite;
     sprite9dc->texture = loader->Load(env.c_str(), 0x40);

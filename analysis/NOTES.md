@@ -12165,3 +12165,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::LoadTextures (35): in natural store order the schedule is right and only the registers of 2 / 0xf / 1.0f are wrong: the 1.0f web has to be live across both 0xf stores, so that 0xf gets no register.
 - Result of iteration 329: 2071 -> 2072 / 13, 96.92% of the bytes. Baselines: ehcheck 5 (543 / 538), reloccheck 32 / 0, relocset 1 of 13, phantoms 401.
 - LESSON confirmed: writing the uneven lines ONE way removed 3 of the 4 last hunks of ProjectMeshes; the references that had been tuned in became unnecessary.
+
+## Iteration 330, first part (InitEnvironment 6, real strings; conditions of three near misses) (2026-12-23)
+
+- Stage::InitEnvironment 0x4137c0: 27 -> 6. skid and env are real std::string (FlareStringInl and MissingText2 have no live user left: header wish), the colours, weather and flare path are read from the typed StageScene, and the skid's colour is
+  written alpha first (SetTint, one use, tagged; the original's instructions show that order only there; four plain assignments: 150 raw lines). Refused: SetTint for all five colours (18), it contradicts the original at three of them.
+  Left: registers of 0xb / 1. Replayed web number allocator (all 304 new / free events right): the trio takes its numbers in the order -1, 0xb, 1 from one batch of webs freed together, highest first; the original needs the batch to END at 0xb, so
+  that 1 takes the top of the batch freed before. No single added or removed web does it, the smallest changes found need three.
+- ShadowUpdater::Update 0x4b9d30 (16): reproduced that 2 + 20 dummies, the reordered invProd sums and an accumulated b give an EXACT build. key.py: unparenthesised sums are sorted by the sum of the two field numbers. One uniform text for the
+  three invProd sums cannot give the original (6 term orders, 2 factor orders, every start number): either something before already numbers prod's fields, or the three texts differ in the original.
+- RainEffect::Update (36) and PrintWide (9): conditions unchanged, no variant compiled (about 260 and 290 forms are on record).
+- The 1.00 counterpart of InitEnvironment exists (tail 0x4124a7 to 0x412a5c) although v100.py lists none; same stores, same registers.

@@ -513,4 +513,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 401 definite (text 379, objects 22), 51 suspect (text 29, objects 22); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_420490.cpp 13, src/unk_44d260.cpp 13, 60 folded
+phantoms: 401 definite (text 379, objects 22), 51 suspect (text 29, objects 22); 24 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_420490.cpp 13, src/unk_44d260.cpp 13, 60 folded

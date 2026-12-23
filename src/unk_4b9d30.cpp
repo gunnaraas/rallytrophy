@@ -146,6 +146,10 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // iteration 316 was not reproduced); about 270 mixes each of component / whole-row stores, accumulated b and sum orders: best 18 raw lines, not exact.
 // 2026-12-23 (iteration 323): body unchanged (16 bytes). tools/v100log.py lists no dropped log call for this function, so dead DEBUG_LOG calls give no
 // symbols here. 11 forms (b accumulated in b.x / b.y by `=` or `+=`, references to prod / axes for the translation sums): 29 to 54 raw lines, 22 now.
+// 2026-12-23 (iteration 330): body unchanged (16 bytes). Confirmed again: 2 + 20 assigned dummies, the reordered invProd sums and accumulated b are exact.
+// Computed with key.py (checked against six builds): unparenthesised sums are sorted by the sum of the two field numbers, so ONE text for the three
+// invProd sums (6 term orders, 2 factor orders, with or without parentheses, any start number, one block jump) gives at most one of the three rows. DotZYX
+// for all four inversions with 0 to 15 dummies: 48 raw lines at best. So prod's fields are numbered by something before these sums, or the three texts differ.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
