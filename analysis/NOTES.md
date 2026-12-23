@@ -11969,3 +11969,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Computed: ~Stage needs 1528 to 1566 nodes with the real members (1560 with two inline release helpers: exact); Stage::Stage's inline total before the last c_str must be in (34964, 35000].
 - Wish: one class for ShadowObject::q128 and StageScene::m3c.
 - Result of iteration 322: 2062 -> 2063 / 22. Baselines: ehcheck 6 (534 / 528), reloccheck 37 / 0, relocset 3 of 22 differ, phantoms 429.
+
+## Iteration 323, first part (MeshSet::Load exact; variable identity decides slots) (2026-12-23)
+
+- MeshSet::Load 0x401cf0: 7 -> EXACT. One local `MeshNode* node` for the first part and for every frame part, and a counter `j` of its own for the subs loop. Each change alone keeps the slots swapped.
+- RULE (traced): reloads at a loop latch go out in ascending web number; a split makes its new webs in symbol order, from free numbers popped in descending order here. So a slot or reload swap between two loops' locals can be decided by
+  which locals are ONE variable and which are separate, not only by declaration order or names. Try it at: StageGrid::Build (slots of i / made; not tested yet).
+- ShadowUpdater::Update 0x4b9d30: 16, unchanged. 1.00 has no dropped log call there; 11 forms 29 to 54 raw lines against 22. ShadowVertex / ShadowMesh look like views of SceneVertex / MeshChunk (u / v at 0x24 / 0x28 missing in SceneVertex): header wish.
