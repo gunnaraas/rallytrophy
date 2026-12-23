@@ -150,6 +150,10 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // Computed with key.py (checked against six builds): unparenthesised sums are sorted by the sum of the two field numbers, so ONE text for the three
 // invProd sums (6 term orders, 2 factor orders, with or without parentheses, any start number, one block jump) gives at most one of the three rows. DotZYX
 // for all four inversions with 0 to 15 dummies: 48 raw lines at best. So prod's fields are numbered by something before these sums, or the three texts differ.
+// 2026-12-23 (iteration 331, 384-form grid): body unchanged (16 bytes, raw insdiff 22). Dummies again: 2 + 20 is exact, 1 + 20, 2 + 19 and 2 + 21 are not;
+// 2 + 10 is not either (30 raw lines, with accumulated b), against the "ten fewer" computed in iteration 315. Grid: invProd as now / reordered /
+// DotZYX, member stores for the zero, up and eye rows, accumulated b, no bw / cw references, y / z / scale shared by the three normalisations, no
+// cl pointer. Best 18 raw lines: the reordered invProd sums alone, whose three rows are not spelled alike, so not kept. None exact.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

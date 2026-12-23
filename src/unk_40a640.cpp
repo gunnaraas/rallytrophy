@@ -301,6 +301,12 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // operator* result mod 8 above that of the force pointer. A form that meets A and B (three member additions for `s += mn`, begin()[i] in
 // PlayerAt, a whole copy of angVel, SquaredLength() in the final test, no holderB) puts dir's squares in the original's order but flips C: 20.
 // (D) open: the original loads y before z in dir.Length(); the cause was not found. Also open: g.y's store against force.x's load.
+// 2026-12-23 (iteration 331, about 780 forms, more than the 500 planned): body unchanged (18 bytes). Corrects the condition: dir.y has to be symbol
+// 681 exactly, not 681 or 682. The product key wraps at 683 for SquaredLength's squares but at 682 for the squares under Length()'s sqrt (op 15d), so
+// only 681 puts y first in both (computed, then confirmed: traced numbers 681 / 683, drag relation 579 mod 8 > 674 mod 8).
+// LEAD, not merged: analysis/leads/step_331_one_swap.patch, 12 bytes, one swapped pair left (`fstp [g.y]` before the load of force.x). Its
+// parts were chosen by score (a reference for b's reads only, no holderB but holderA kept, begin()[i], s added per member, `a` reused for body).
+// Left: both instructions are ready in cycle 0 of the window; the original has the store first. No spelling of g.y or force += g gives that.
 void StageSign::Step(int dt)
 {
     time += dt;

@@ -174,6 +174,8 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 // 2026-12-23 (iteration 324, 9 differing, unchanged): traced pen and left as one variable (`pen += bearing; ... pen += advance;`, 9
 // spellings, all identical, 768 bytes): pen then lives across the vf68 call and is not offered to the x87 stack at all, so the
 // original has two variables here (pen not live across the call, left sharing pen's home slot).
+// 2026-12-23 (iteration 331, 101 forms): body unchanged (9 bytes). `left = x` at the top with `pen = left` (96 mixes of place, newline, space and end
+// forms): 68 to 268 raw lines, 18 now: pen = left is copy-propagated or pen lives across the call. Glyph body written twice (5): 39 to 301, not merged.
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {

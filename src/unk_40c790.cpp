@@ -1759,6 +1759,10 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // freed before. No single added or removed web does that; the smallest changes found need three. Field orders and locals cannot do it.
 // 2026-12-23 (iteration 330, merge review): 27 -> 6. Merged: SetTint for the skid's unk60 only (the LEAD above), not for all five. The original stores alpha
 // first there and last at the other four, so this is the order its instructions show. Four plain assignments in that order give 150 raw lines.
+// 2026-12-23 (iteration 331, 443 forms, nothing kept: 6): the trio's web numbers are 103, 102, 99 (-1, 0xb, 1; traced). Sixteen neutral forms before the glow
+// block (named or inlined results, member or local sky, a digits pointer, a reference to the skid colour, locals for the effects and textures) give the
+// same bytes one by one; 14 traced: each moves all three numbers together or not at all. 384 random mixes of the 14: 12 raw lines (as now), 72 or 130.
+// The other 43 forms tried singly (field and declaration order, references, loader as a local) are 14 to 607.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage

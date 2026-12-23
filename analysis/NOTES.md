@@ -12189,3 +12189,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   first four row copies have to be direct Vec3 copies of m[i*4] (raw casts); Row(i) regroups five sums (a rounding difference; check with insdiff --resolve, the masked scan hides it). Inferred: the original's matrix has real Vec3 row members:
   a header round for SceneTransform. SetInverseOf inline in include/scene_object.h does not work (LoadConfig flips, ShadowUpdater::Update and TraceNodeSweep grow); inline in src/unk_46fdf0.cpp it does. Left: light test 1 x, light test 3 z, plane 0 z / y.
 - Result of iteration 330: 2072 -> 2073 / 12, 97.16% of the bytes. Baselines: ehcheck 5 (544 / 539), reloccheck 32 / 0, relocset 0 of 12, phantoms 401.
+
+## Iteration 331, first part (four near misses: no bytes; Step's condition corrected) (2026-12-23)
+
+- StageSign::Step 0x40a850 (18): CORRECTION: dir.y has to be symbol 681 exactly (the key of a product wraps at 683 for SquaredLength's squares, at 682 for those under Length()'s sqrt). LEAD analysis/leads/step_331_one_swap.patch (12 bytes, x87check
+  0 of 48): fields 681 / 683 and the drag relation right; one swapped pair left: `fstp [g.y]` against the load of force.x, both ready in cycle 0, the original stores first. Its parts were picked by score (a reference only for b, holderA kept but
+  holderB dropped, ...): not merged. About 780 forms.
+- ShadowUpdater::Update 0x4b9d30 (16): with the reordered invProd sums and an accumulated b exactly 2 + 20 dummies are exact; 1 + 20, 2 + 19, 2 + 21 and 2 + 10 are not. A grid of 384 natural forms gave nothing; no source for the 22 symbols found.
+- Stage::InitEnvironment 0x4137c0 (6): 16 neutral upstream forms move the web numbers of -1 / 0xb / 1 (103 / 102 / 99) together or not at all; 384 mixes: 12 raw lines at best, as now.
+- WrappedGlyphFont::PrintWide 0x4a97f0 (9): 96 forms of `left = x` with `pen = left`: 68 raw lines or more (18 now).
