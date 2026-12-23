@@ -1945,6 +1945,11 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // (238: the skid block needs them). Constructor / temporary forms are not inlined away (1990-2434), const float& arguments 163,
 // other store orders in the setter 94-1116 (r, g, b, a is right). Scheduler model: no grouping of same-offset edges gives the
 // original's skid order (974, 968, 978, 984, 96c, ...), so there are edges or nodes there that this source does not produce.
+// 2026-12-23 (iteration 316, nothing kept: 63): traced first (hooks 10725b42, 107330fd). The constant webs -1 (eax), 0xb (ecx), 1 (edx) all
+// have priority 18 (9 webs in the tail block x 2 references) and second key 0; a full tie is coloured in the order of first use. No third
+// reference of 1 exists (same instruction set as the original), so 1 must be USED before 0xb. All 3360 orders of the glow fields with
+// -1, 1, 0xb first used in that sequence (same order in both sprites): registers as the original, best 24 differing lines against 30 but
+// 105 differing bytes against 63 (e.g. both `unk98 = 0xb` after `unk3c = 1`: the 0xb stores then come after the stores of 1). Not kept.
 void Stage::InitEnvironment(const StPath& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage

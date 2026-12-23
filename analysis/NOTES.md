@@ -11738,3 +11738,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   more webs there. LEAD: `c &= ` in both arms of VertMask, c by reference: raw 428 -> 151, but CollideWith 46 -> 1000 or more.
 - CarBody::CollideWith 0x41d7d0 (81, unchanged): first pad 68 against the v[0] reload 80, second reload 88 / pad 84, third reload 80 / pad 84; the original needs first pad above its reload and third reload above its pad.
   55 VertMask signatures give identical code.
+
+## Iteration 316, third part (InitEnvironment's condition corrected; nothing kept) (2026-12-23)
+
+- Stage::InitEnvironment 0x4137c0 (63): CORRECTION of iteration 315, first part: no priority of 19 is needed. The constants -1, 0xb and 1 all have priority 18, and a full tie is coloured in order of first use in the source: 1 must be
+  used before 0xb. All 3360 orders of the glow fields: at best 24 raw lines against 30, but 105 bytes against 63. One InitGlow(Sprite&, ...) helper for the two equal blocks (20 parameter lists): 38 raw lines, the order of the
+  parameters has no effect (constant arguments are substituted before the webs are made). Other rest: skid fstp order, sprite b's colour stores.
+- Car::UpdateWheelContact 0x45c700 (77): the normal pointer's latch value must be in ecx (ours eax, the counter's register, which gives its chain height 11 against 7). The pass that chooses that register is not found: neither the
+  colouring hook 107330fd nor the scratch hook 1073c97c shows the latch pieces.

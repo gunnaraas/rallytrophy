@@ -1815,6 +1815,10 @@ static inline void W7_ScaleNegated(Vec3& d, const float& length)
 // nothing (not a symbol-number tie). No gain: `int& surface` (73 diff lines against 26) / `ScenePoint& normal` for the hit arrays (54),
 // `float radius = tireWidth; radius *= 0.45f` (36), local as a whole Vec3 copy (110), the asm operand homes in any order or in a block,
 // `Vec3 dir(..)` / `dir = ..`, `world +=`, t declared later. Left: prologue leas, matrix pointer load, `add ecx,0x5a`, latch.
+// 2026-12-23 (iteration 316, traced, no change: 77): the latch registers follow from the scheduler's anti-dependence. In ours the normal
+// pointer's latch value is in eax, the counter's register, so its chain gets height 11 (surface 7) and goes first; with ecx (the surface's
+// register) the order would be the original's. The latch pieces of both pointers (priority 20) do not appear in the colouring hook
+// 107330fd nor in the scratch-pick hook 1073c97c, so which pass chooses eax is still not known.
 // 2026-12-15 (iteration 215): Car members instead of the W6_Car view (tireWidth, tireMass, invTireMass, dt, invDt, body->rot / pos, vec1464, stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface), 1138 bytes / 235 differing as before. The r / wp float* walk over spring[0].vel / wheel[0].vec124.z stays: the typed `Wheel* w` / `CarSpring* sp` loops build 1132-1135 bytes / 561-571 differing (the base registers move). The hitNormal copy stays a ScenePoint copy (the Vec3 assignment: 1135 / 277); query, stage tables, CarBody::d230 (float depth) and the W6_Pair copy into Wheel::params (Vec3) keep their file-local views.
 // 2026-12-18 (iteration 265, ~45 compiles; placed above the iteration-260/261 lines so the marker still finds the definition): kept 1138 / 235 -> 1144 / 182 (the original's size), raw insdiff -/+ lines 96 -> 45. Three natural
 // changes, same values: (1) the bump-stop test through int locals as ApplySuspensionForces writes it (235 -> 220: the original's eax compare
