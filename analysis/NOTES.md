@@ -11638,3 +11638,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   (mod 3) behind from arm 1 on. Condition: one more scratch take between the car load and `lea &nearest` in arm 1.
 - AIDriver::UpdatePredictedTarget 0x49e3d0 (1330, code unchanged): first difference is a scratch register in the segment-advance loop; x and z adds of the three arms load the addend first in the original.
 - StageGrid::FillCells 0x40f390 (1693, unchanged): the frame is 0x7c, the original's 0x78.
+
+## Iteration 313, second part (CarBody::CollideWith 299) (2026-12-23)
+
+- CarBody::CollideWith 0x41d7d0 (6013 / 5248 -> 6021 / 299 of 6021; raw insdiff 736 -> 102; x87check 133 events, 64 -> 0 differ): contact records and plane normals as whole-vector copies, one element pointer per cull loop
+  taken from om->tris, `if (head == 0)`, VertMask with one exit.
+- CarBody::Collide 0x41ca70: 2258 -> 2290 (raw 813 -> 885), only from VertMask's one exit; kept because CollideWith's instructions show the join in eax at all three uses.
+- Rule (traced, combine pass 0x10746a2f): a loop pointer copied from another local is merged with the field pointer and gets its offset; one loaded from the member stays the plain element pointer.
+- Collide's unwind state 8 and CollideWith's state 3 belong to objects that no instruction uses (slots shared with scalars): probably unused vectors in the original source (inferred). CollideWith already has one (`q`); an
+  unused Vec3 in Collide would give raw 645 to 685: held back until Collide is close.
+- CollideWith, left: load order in three plane products, the scratch rotor one step off from the first mask on (first vertex must get edx, third ecx), `A = head` stored later.

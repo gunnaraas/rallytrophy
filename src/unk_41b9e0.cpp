@@ -160,19 +160,21 @@ static inline void Scale(Vec3& v, float k)
 // 2026-12-19 (iteration 277): RECORD calls CarBody::PointVel 0x4204f0 on this / other and counts on contactCount (were
 // `((CPointVel*)this)->PointVel(hit)`, `((CPointVel*)other)->PointVel(hit)`, `B1(this)->cnt = B1(this)->cnt + 1;` and
 // `B1(other)->cnt = B1(other)->cnt + 1;`: previous commit f85f30c).
+// 2026-12-23 (iteration 313): point, normal and velocity as whole-vector copies, dv -= vb. Previous lines: commit ecb20a48.
 #define RECORD(DOT2) \
     { \
         Vec3 va = PointVel(hit); \
         Vec3 vb = other->PointVel(hit); \
         va.x = v1.x + va.x; va.y = v1.y + va.y; va.z = v1.z + va.z; \
         vb.x = v2.x + vb.x; vb.y = v2.y + vb.y; vb.z = v2.z + vb.z; \
-        Vec3 dv = va; dv.x = va.x - vb.x; dv.y = va.y - vb.y; dv.z = va.z - vb.z; \
+        Vec3 dv = va; \
+        dv -= vb; \
         float dot = dv.z * An[2]; dot = dv.y * An[1] + dot; dot = dv.x * An[0] + dot; \
         if (*(unsigned int*)&dot & 0x80000000) { \
             c1->tri = A; \
-            c1->pt.x = hit.x; c1->pt.y = hit.y; c1->pt.z = hit.z; \
-            c1->n.x = An[0]; c1->n.y = An[1]; c1->n.z = An[2]; \
-            c1->v.x = dv.x; c1->v.y = dv.y; c1->v.z = dv.z; \
+            c1->pt = hit; \
+            c1->n = A->n; \
+            c1->v = dv; \
             Scale(c1->v, f1); \
             c1++; \
             contactCount = contactCount + 1; \
@@ -182,9 +184,9 @@ static inline void Scale(Vec3& v, float k)
             DOT2 \
             if (*(unsigned int*)&dot2 & 0x80000000) { \
                 c2->tri = B; \
-                c2->pt.x = hit.x; c2->pt.y = hit.y; c2->pt.z = hit.z; \
-                c2->n.x = Bn[0]; c2->n.y = Bn[1]; c2->n.z = Bn[2]; \
-                c2->v.x = dv.x; c2->v.y = dv.y; c2->v.z = dv.z; \
+                c2->pt = hit; \
+                c2->n = B->n; \
+                c2->v = dv; \
                 Scale(c2->v, f2); \
                 c2++; \
                 other->contactCount = other->contactCount + 1; \
@@ -772,15 +774,18 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 // Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
 static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 {
+    // 2026-12-23 (iteration 313): one exit, as in CollideWith's three joins (the result is in eax on both arms). Previous lines: commit ecb20a48.
+    unsigned int mask;
     unsigned int c = v->pad;
     if (c == 0) {
         // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
         // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
-        c = CarBody::PlaneMask(&pl[0].n.x, &v->x);
-        v->pad = c | 0x100;
-        return c;
+        mask = CarBody::PlaneMask(&pl[0].n.x, &v->x);
+        v->pad = mask | 0x100;
+    } else {
+        mask = c & 0x3f;
     }
-    return c & 0x3f;
+    return mask;
 }
 
 // 2026-12-19 (iteration 276): row i of a rotation matrix as a vector (CarBody::Collide reads the body's axes, SceneNode::local rows
@@ -839,6 +844,10 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // edi and t spilled as the original); cp beside nrm; centre distance as t - m. Open: the first loop's `it` gets ebx (colouring priority
 // 41, the original leaves it in [ebp+8]); the mask loop keeps c in memory (original: ebx); our centre copy is hoisted out of the inner
 // loop (original: inside); hit store order. Previous lines of the body: commit 8b843699.
+// 2026-12-23 (iteration 313): 2258 -> 2290 differing, raw insdiff 813 -> 885 from VertMask's one exit (it brings CollideWith to its exact size).
+// The state-8 object (ebp-0x80): no instruction uses it, its slot is shared with scalars, as with CollideWith's q. Used forms tried in its place: a
+// normal n copied into the pl[].n (positive, negated or all six rows), the centre copy tc, the difference d, cp and nrm: all contradict
+// the original's unwind map or its stores, or are worse than an unused object. Not merged.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -1293,6 +1302,13 @@ int ColBody::Collide(TriCollector* q, int unused)
 // (their local shape equals the member-wise one, the positive rows' does not), i.e. the copy type is the cause; see NOTES iteration 288.
 // Kept (same bytes and relocations): the box read through the typed ColHolder (`col->box.a / b / c / d`, no float* cast or raw
 // indices) and Collide's VertMask for the cell masks.
+// 2026-12-23 (iteration 313): 6013 / 5248 -> 6021 (size exact) / 299 bytes, raw insdiff --resolve 736 -> 102 lines, x87check 64 -> 0 of 133. Kept:
+// the contact records as whole-vector copies (RECORD); planes N = m; each cull loop with its own element pointer taken from om->tris (a
+// pointer copied from another local gets the loop optimiser's +4 base, one loaded from the member does not: combine pass 0x10746a2f);
+// `if (head == 0)`; hits / gen before v1; An after a0..a2; VertMask with one exit. Previous lines: commit ecb20a48.
+// Left: operand order (N or p loaded first) of three plane products; the scratch register rotor is one step off from the first mask on
+// (traced: the original gives the first vertex edx and the third ecx, ours the reverse), which also orders c1 / c2; `A = head` is stored later.
+// The original's unwind state 3 (q, ebp-0x68, the slot of v1) is never read or written; Collide's state 8 is the same case.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
     // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was
@@ -1312,9 +1328,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         const Vec3& m = local.Row(2);
         p = col->box.a.z * m + position;
         Vec3& N = planes[0].n;
-        N.x = m.x;
-        N.y = m.y;
-        N.z = m.z;
+        N = m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
         planes[0].d = d;
     }
@@ -1330,9 +1344,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         const Vec3& m = local.Row(0);
         p = col->box.a.x * m + position;
         Vec3& N = planes[2].n;
-        N.x = m.x;
-        N.y = m.y;
-        N.z = m.z;
+        N = m;
         float d = N.x * p.x; d += N.y * p.y; d += N.z * p.z;
         planes[2].d = d;
     }
@@ -1348,9 +1360,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         const Vec3& m = local.Row(1);
         p = col->box.a.y * m + position;
         Vec3& N = planes[4].n;
-        N.x = m.x;
-        N.y = m.y;
-        N.z = m.z;
+        N = m;
         float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
         planes[4].d = d;
     }
@@ -1366,23 +1376,26 @@ int CarBody::CollideWith(CarBody* other, int flag)
     // cull the other body's triangles against this body's box
     ColModel* om = other->attach->p;
     om->Transform(other->local.m, &other->position.x);
-    Tri* tris = (Tri*)om->tris;
-    int ntris = om->nTris;
+    // 2026-12-23 (iteration 313): each loop starts its own pointer from om->tris and steps it with the counter (the original's second
+    // pointer is the plain element pointer, no offset). Previous lines: commit ecb20a48.
     int i;
+    Tri* z = (Tri*)om->tris;
     i = 0;
-    if (ntris > 0) {
+    if (om->nTris > 0) {
         do {
-            tris[i].v[0]->pad = 0; tris[i].v[1]->pad = 0; tris[i].v[2]->pad = 0;
-            *tris[i].e[0] = 0; *tris[i].e[1] = 0; *tris[i].e[2] = 0;
+            z->v[0]->pad = 0; z->v[1]->pad = 0; z->v[2]->pad = 0;
+            *z->e[0] = 0; *z->e[1] = 0; *z->e[2] = 0;
             i++;
-        } while (i < ntris);
+            z++;
+        } while (i < om->nTris);
     }
+    int ntris = om->nTris;
     Tri* head = 0;
     Tri* tail = 0;
+    Tri* t = (Tri*)om->tris;
     i = 0;
     if (ntris > 0) {
         do {
-            Tri* t = &tris[i];
             int near1 = cc.Contains(t->c, t->r);
             if (near1) {
                 unsigned int c = ~0u; // outcode bits shared by all three vertices
@@ -1392,15 +1405,16 @@ int CarBody::CollideWith(CarBody* other, int flag)
                 c &= VertMask(t->v[2], planes);
                 if (c == 0) {
                     t->next = 0;
-                    if (head != 0) {
-                        tail->next = t;
-                    } else {
+                    if (head == 0) {
                         head = t;
+                    } else {
+                        tail->next = t;
                     }
                     tail = t;
                 }
             }
             i++;
+            t++;
         } while (i < ntris);
     }
     if (head == 0) {
@@ -1420,9 +1434,9 @@ int CarBody::CollideWith(CarBody* other, int flag)
     Tri* A = head;
     BodyElem* c1 = elems + contactCount;
     BodyElem* c2 = other->elems + other->contactCount;
-    Vec3 v1 = vel;
     int hits = 0;
     int gen = 1;
+    Vec3 v1 = vel;
     Vec3 v2 = other->vel;
     // 2026-12-19 (iteration 277): invMass (was `FL(this, 0x130)` / `FL(other, 0x130)` in the three lines, previous commit f85f30c).
     float f = DAT_004e1348 / (invMass + other->invMass);
@@ -1435,10 +1449,10 @@ int CarBody::CollideWith(CarBody* other, int flag)
     f2 *= f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
-        float* An = &A->n.x;
         float* a0 = &A->v[0]->x;
         float* a1 = &A->v[1]->x;
         float* a2 = &A->v[2]->x;
+        float* An = &A->n.x;
         shA.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
