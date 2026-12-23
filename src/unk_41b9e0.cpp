@@ -921,7 +921,9 @@ int CarBody::Collide(TriCollector* q, int unused)
             pl[2].n = local.Row(0);
             pl[2].d = pt.x * local.Row(0).x + pt.y * local.Row(0).y + pt.z * local.Row(0).z;
             pt = bp[3] * local.Row(0) + pp;
-            pl[3].n.x = -local.Row(0).x; pl[3].n.y = -local.Row(0).y; pl[3].n.z = -local.Row(0).z;
+            // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
+            // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
+            pl[3].n = -local.Row(0);
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
             pt = bp[1] * local.Row(1) + pp;
             pl[4].n = local.Row(1);

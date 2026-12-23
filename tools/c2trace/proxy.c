@@ -53,10 +53,32 @@ static void ready(unsigned cyc){
     if(B(t,9)&1){ fprintf(out," "); if(W(t,0x1c))opnd(W(t,0x1c),4); fprintf(out,"<-"); for(o=W(t,0x18);o&&!bad(o);o=W(o,0))opnd(o,4); } }
   fprintf(out,"\n"); fflush(out);
 }
+/* iteration 303: inline.c. One line per inline decision, indented by depth. Hooks: 107180fd (function start), 107181a8 (expansion of one body: depth,
+   budget), 107181e3 (its number of candidate sites), 1071870d (a site is judged), 10718765 (accepted), 10718890 (what the nested expansions used),
+   10718bf5 (candidate refused before the count: flags), 10762258 (body read, then dropped). */
+static char* nm(unsigned s){ return bad(s)?"?":(IsBadStringPtr((char*)W(s,0x18),400)?"?":(char*)W(s,0x18)); }
+static int idep;
+static int inl(unsigned a,CONTEXT* c){
+  unsigned* sp=(unsigned*)c->Esp; int k;
+  if(a==0x107180fd&&GetFileAttributes("globals.on")!=0xFFFFFFFF){ FILE* g; char p[99]; static int no; sprintf(p,"g%d.bin",no); g=fopen(p,"wb"); fwrite((void*)0x10799000,1,26324,g); fwrite((void*)0x107ab000,1,224,g); fwrite((void*)0x107ac000,1,9328,g); fclose(g); fprintf(out,"@G %d %s\n",no++,nm(W(c->Ecx,0))); } /* every global of c2 at the start of a function: compare two runs to find state left by the function before */
+  if(a==0x107180fd){ FILE* g=fopen("poke.txt","r"); char p[300]; unsigned x,v; if(g){ while(fscanf(g,"%299s %x %x",p,&x,&v)==3) if(strstr(nm(W(c->Ecx,0)),p)) W(x,0)=v; fclose(g); } } /* poke.txt "NAME_PART ADDR VALUE": sets a global at the start of a function (a causal test only) */
+  if(a==0x107180fd){ unsigned f=W(c->Ecx,0); fprintf(out,"@I FUNCTION %s size %d budget %d flags %x eh %x speed %d\n",nm(f),(int)(short)H(f,0x6d),(int)(short)H(f,0x6d)*2<1000?1000:(int)(short)H(f,0x6d)*2,W(f,0x73),W(c->Ecx,0x34)&0x18000,W(0x107ac0b4,0)); }
+  else if(a==0x107181a8){ idep=c->Edx; fprintf(out,"@I%*s body depth %d budget %d of %s\n",idep*2,"",idep,(int)sp[1],nm(W(c->Ecx,0))); }
+  else if(a==0x107181e3) fprintf(out,"@I%*s sites %d\n",idep*2,"",(int)sp[9]);
+  else if(a==0x1071870d){ unsigned f=c->Edi,t=c->Ebp; int b=(int)sp[18],s=(int)(short)H(f,0x6d); idep=sp[13]; k=(W(f,0x73)&0x2000)!=0;
+    fprintf(out,"@I%*s line %d site-left %d size %d budget %d total %d %s%s -> %s\n",idep*2,"",(int)(W(sp[7],0x24)+H(t,0x10)),(int)sp[12],s,b,(int)W(0x1079f234,0),k?"FORCE ":"",nm(f),
+      (int)c->Esi!=(int)c->Edx?"CALL (argument count)":idep>(int)(W(c->Ebx,8)&255)?"CALL (depth)":k?"inline":(b<s&&s>40)?"CALL (budget)":(int)W(0x1079f234,0)>35000?"CALL (total)":"inline"); }
+  else if(a==0x10718765) fprintf(out,"@I%*s accepted\n",idep*2,"");
+  else if(a==0x10718890){ idep=sp[13]; fprintf(out,"@I%*s nested used %d\n",idep*2,"",(int)c->Eax); }
+  else if(a==0x10718bf5) fprintf(out,"@I%*s refused %s flags %x attr %x size %d\n",idep*2,"",nm(c->Edi),W(c->Edi,0x73),W(c->Edi,0x14),(int)(short)H(c->Edi,0x6d));
+  else if(a==0x10762258) fprintf(out,"@I%*s dropped after reading\n",idep*2,"");
+  else return 0;
+  fflush(out); return 1;
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
-  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b)fn=e->ContextRecord->Ecx; if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
+  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b)fn=e->ContextRecord->Ecx; if(inl(a,e->ContextRecord)); else if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
         fprintf(out,"@L reload {%d/%d^%d} web %d\n",W(e->ContextRecord->Ecx,0x1c),B(e->ContextRecord->Ecx,4),bad(W(e->ContextRecord->Ecx,8))?-1:(int)W(W(e->ContextRecord->Ecx,8),0x1c),W(e->ContextRecord->Edx,0x1c)); }
       else if(a==0x1073c97c){ /* iteration 302: block-local scratch register request; ecx = operand, edx = instruction; free registers and the eax/ecx/edx rotor before the pick */
         unsigned o=e->ContextRecord->Ecx,w=W(o,0x18),r=W(0x1079d710,0),i=e->ContextRecord->Edx; int j; static const char ord[]={1,2,3,7,8,4,6};

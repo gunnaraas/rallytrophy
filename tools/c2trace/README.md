@@ -44,3 +44,12 @@ Register numbers: 1 eax, 2 ecx, 3 edx, 4 ebx, 6 ebp, 7 esi, 8 edi. Let one trace
 parallel. The rules read with these hooks are in analysis/NOTES.md, iteration 302.
 
 c2 0x10707e22 numbers the shared-expression temps: one per distinct (opcode, type, operands), in block-walk order.
+
+## Added 2026-12-22 (iteration 303)
+
+Inline decisions (`@I`, one line per call site: callee, node count, budget, verdict), hooks
+`107180fd,107181a8,107181e3,1071870d,10718765,10718890,10718bf5,10762258`. `inlsim.py OUT/c2t.out NAME` replays them;
+with two numbers it lists the calls left for each caller node count in that range, which gives the count the original had.
+
+Two files in OUT, read by the proxy when present: `globals.on` writes every c2 global at each function start (`gN.bin`), to compare what
+the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a global there, as a causal test only.

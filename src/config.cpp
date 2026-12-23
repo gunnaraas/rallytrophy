@@ -561,6 +561,10 @@ typedef void Inst_408ef0();
 // 2026-12-14 (iteration 164, rung 3b, ~1 compile): re-read all 7 passes; the body is already the stock VC6 template (operator+ = basic_string(_L) += _R), so no library-style rewrite (Grow(len+n)/Eos) can change the 19-byte cloned epilogue; the gap is purely the emission order (predecessor needs a catch handler). No new natural lead; stopped early.
 // 2026-12-14 (iteration 174, rung 3b, ~15 compiles): emission-order probes, all still 328/347 and 37 other functions exact: removing g_tidy and g_append (both unnecessary for the matches, only g_erase is needed) or UseStringMembers; ConfigEntry ctor moved to file top. The late block is insensitive to them: always [direct group ending _Copy][logger, file_error ctor/_G/~, ~ConfigEntry/_G][op+ x3]; the original has no ~ConfigEntry in 0x408a60..0x409670 (its predecessor of op+ is _Copy via append(str,pos,n)), so ~ConfigEntry/_GConfigEntry (vtable-driven, emitted from our ConfigEntry ctor) sit between _Copy and op+. Lead: make the ConfigEntry vtable functions come after op+ (or from another TU) without a new class.
 // 2026-12-14 (iteration 174, +2 compiles): moving the ConfigEntry ctor 0x409670 into unk_409690.cpp (config.cpp then only references it) does not help: op+ stays 328, Config::Define breaks (768 vs 760, 455 bytes; the ctor is no longer inlined there) and 0x409670 goes DIFF in unk_409690.cpp. Reverted.
+// 2026-12-22 (iteration 303, traced): not an inline-budget case (same expansions). The state left by the function before is c2's global 0x107ac388:
+// 1 after a function whose locals are esp-relative, 0 after one with an ebp frame (a catch handler forces one). In a two-function test, setting only
+// that global to 0 at the start of operator+ gives the 347-byte form. Moving file_error to its own header, to config.cpp or up to <string>, or an
+// inline user of operator+ in the header, does not change the order (6 variants).
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
 typedef void Inst_408fd0();

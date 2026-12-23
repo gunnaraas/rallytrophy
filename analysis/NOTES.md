@@ -10942,3 +10942,46 @@ code), ColModel ctor 0x419f30 and SlotMenu::Frame 0x44ed90 (one fakematch each).
 - SlotMenu::Frame: `len = n; assign(ptr[len], char(0))` in EosInline; xstring has `_Ptr[_Len = _N]`, so probably not the original text.
 - ehcheck baseline is now 3 definite: ColModel ctor's state 0 funclet (~CStr against 0x430720), visible since the function is exact.
 - Lead: other float constants held as externs or `static const float` where the original has literals (Poll and InitParticles).
+
+## Iteration 303 (inline expansion rules read from c2.dll; VidImage::LoadTga exact) (2026-12-22)
+
+[T] = seen in a trace or a replay of one; [R] = only read in the decompilation. inline.c's 0x1075xxxx functions only substitute arguments; the decision
+is in 0x107180fd / 0x107181a8 / 0x10718a2a (c2). c1xx supplies the node count and the flags; c2 decides per call site.
+
+1. Size [T]. The callee's size is the short at symbol +0x6d, read from the IL (0x10741642), so it is the front end's node count, before any
+   expansion. Every caller has one too. Measured: empty function 12, `g=1;` 4, `g=k;` 5, call 4 + 2 per argument, `if(g)k=1;` 12, each pair of braces
+   round a single statement +2, `!= 0` / `== 0` test +2, `break;` 1, `for(int i=0;i<g;++i)k=1;` 28 against 20 for the counted-down form,
+   switch with 3 cases + default 41 against 58 for the same if / else-if chain. Typedefs, line breaks and unused declarations cost nothing.
+2. Budget of a function [T]: 2 x its own size, at least 1000, at most 35000 (0x107180fd).
+3. Sites are judged in instruction order, outer first, each callee's own sites right after it is expanded (depth first) [T].
+4. Verdict at a site (0x10718711..0x1071875d) [T unless noted]: CALL if the argument count differs [R]; CALL if depth > 8 (default inline_depth);
+   __forceinline (flag 0x2000) skips the next two; CALL if size > 40 and size > budget; CALL if the running total > 35000 [R].
+   So a body of 40 nodes or less is always taken, whatever the budget.
+5. Spending [T]: size > 40 is subtracted, size <= 40 is free. The nested expansions' spending is subtracted from the parent as well.
+   __forceinline bodies and what is spent inside them are free for the parent [T, 107 forced sites in replayed functions].
+6. Budget of an expanded body [T] = budget left / sites left (this one included), rounded down. This is why the LAST site gets the most: the divisor falls.
+   More sites after a throw make its share smaller; more nodes anywhere in the caller make every share larger.
+7. Refused before the count (0x10718a2a, 0x10714b55), so they do not take part in the division [T]: not an inline candidate (flag 0x40 clear),
+   varargs, a body with try / catch (flag 0x200, e.g. string::_Copy), and a body with destructor states (flags 0x300) when the CALLER
+   has no EH states (caller +0x34 & 0x18000). Recursion: a function being expanded is not expanded again (flag 0x10).
+8. In one test a plain 19-node function was refused (flag 0x40 clear), `#pragma inline_depth(2)` did not lower the depth, and
+   `auto_inline(off)` did not stop an `inline` function [T, one case each].
+9. Not budget: a function after one with an ebp frame. c2 global 0x107ac388 is 1 after esp-relative code, 0 after an ebp frame, and is read before the
+   next function sets it. Setting it alone to 0 gives the cloned epilogues of std::operator+ [T: the only one of 58 differing small-valued globals with the effect; 3 of them crashed the compiler when set].
+   That it works through the code-size estimate (0x10738ace) is a guess.
+
+10. An operator+ returning a std::string is judged and accepted, then dropped once its body is read (0x10762258; caused by the hidden return object,
+   0x107183xx, ___$ReturnUdt, and the EH flag [R]). It stays a call but its size has already been subtracted [T: Stage::InitEnvironment and others].
+
+Checked over every function in 10 traced files: 251 functions, 5402 decisions, 248 replay exactly. The other 3: one uses inline_depth(0) (the replay
+assumes 8); in LobbyScreen::Frame and MenuScreen2A8::Frame one vector operator[] site passes the budget test but is then left as a call and not
+charged [T]. That is the path 0x1071828e: a call whose value is needed while a special operation is pending (op 0x1aa, or intrinsic 0xde / 0xdf / 0x184)
+is given up [R; which one applies here was not traced].
+
+Evidence: replay (tools/c2trace/inlsim.py) equals the trace for LoadTga 108, ConvertImageFormat 76, Stage::Stage 310, Car::Car 218 decisions.
+Prediction then test: LoadTga needs 1727..1790 nodes; padded to 1747, the call list was the original's; natural source with 1729 is exact.
+
+Applied: LoadTga 0x4abf30 exact (natural code). CarBody::Collide 0x41ca70 calls Vec3's unary minus for pl[3] as for pl[1] / pl[5]; its call count is
+now equal, 3430 against 3423 bytes. Stage::Stage and Car::Car expand the same calls as the original, so their size gaps are not inlining.
+operator+ 0x408fd0: needs the function before it to have an ebp frame. ConvertImageFormat 0x4ab010: about 230 nodes of real source missing.
+UpdateLookAheadTarget 0x49d970: 84 -> 27 with the car read through an accessor at both of its reads.

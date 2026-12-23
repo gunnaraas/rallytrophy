@@ -104,7 +104,7 @@ VidImage* VidImage::Create(int w, int h, int fmt)
     if (bpp && w && h) {
         int rowBytes = bpp * w;
         data = (unsigned char*)fun_004c1276(rowBytes * h);
-        if (!data) {
+        if (data==0) {
             throw std::runtime_error(std::string(outOfMemory));
         }
         palette = 0;
@@ -306,6 +306,10 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // 2026-12-18 (iteration 269, 1 compile): takes the VidImage (was the ImgW5 view: stride / bpp / bytesPerPixel / pixels are pitch / bits / bpp / data) and calls
 // DecodeArgb32(img) with its one parameter (was DecodeArgb32(img, edx)); previous text: commit 403cd46. Same 2282 / 1241. The edx parameter stays: this is
 // VidImage::Convert under the fastcall form (the member form was measured at +2 in iteration 262).
+// 2026-12-22 (iteration 303, replayed with tools/c2trace/inlsim.py): real std::string at all seven throws gives the original's string calls when the
+// function has only the 21 string sites (SetFormat, RowBytes, Green, NewPalette, SetGrey written out) and a node count of 1940..1985; written out
+// it has 1688 (1728 with counted-up loops). So AStr / CStr can go once about 230 nodes of real source are found. Padded to 1960 the first
+// difference left is the zero / src register pair (ebx / ebp). Nothing kept.
 void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
 {
     if (fmt == (unsigned int)img->format) return;
@@ -550,72 +554,53 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
     return result;
 }
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (same static as the rest of the file): 2034 bytes, 478 -> 474 differing, insdiff --norm 110 -> 102 lines; the other leads above are unchanged.
-// NONMATCHING: RALLYTROPHY 0x4abf30
-// TGA loader exception temporaries, header access widths and RLE loop scheduling differ.
-// Tried 2026-10-31: 395->172: switch() for format/palette depth (cmp/je chain, signed count), pixel[8] (moves it with the string temps), bpp stores before width/height, per-branch row/step setup from a (header[17]>>5)&1 flag, ReadByte declared int (no movzx), n computed inside each RLE arm; Bal(1) sweeps (start/mid/end, 1-13) and throw/ctor forms did not change the third throw. Still differs: stack slots of the exception temps (orig pixel above them), third throw's std::string ctor/copy inlined in the original only, flag/type register swap (cl/dl).
-// Tried 2026-11-01 re-pass: 6 discarded Bal(1) at function start (the sweep that matters; 3-5 give 136, 2 none) 172->114; ~35 variants: pixel/header decl order and scope (no effect or worse), inline_depth 0-255, named string/throw forms for the pixel-alloc throw; still differs: exception-temp slot (orig 0x30, ours 0x28, pixel swapped with it), esi/edi in the string copy, one string tail inlined (store) where ours calls out of line, cl/dl flag swap.
-// 2026-11-16 pass: pixel[8] -> pixel[5] (any size 3-5 puts the exception temps below it, as in the original; texel reads are at most 4 bytes), row/step setup reads img->stride per branch (no hoist) 114 -> 86 insns, 2023 -> 2030 bytes; ~60 variants rejected: Bal grids, top/type declaration forms (int/uint/short top cost movzx/xor), pixel/header order, HStr twin for site-1 temp (worse), msg local (306 insns). Left: logic_error copy _Eos stays out of line at the last throw (inline budget), top/type cl/dl swap, h/w registers follow it.
-// 2026-12-06 rung 10: file-static `static const char* outOfMemory` for this function (as VidImage::Create) fixes the edi/esi string-pointer swap at both Out-of-memory throws (587 -> 583; FUN_004ab910 keeps the extern: the static changed its size); Bal(1) x14 (13 is still 583; 14-24 give 525) lets the third logic_error copy inline its _Eos like the original (2030 -> 2032 bytes); `unsigned top` instead of uchar (xor edx,edx + cmp edx,ebx, but the original size and the loop registers) 525 -> 106 differing bytes at 2034. Left: top is edx/type cl in ours, original top cl (uchar, test cl,cl)/type dl; ~50 variants of top/type declaration/placement/use count, switch dispatch, split row/step ifs gave nothing.
-// 2026-12-06 merge review: NOT adopted: the file-static outOfMemory (a different data object than PTR_s_Out_of_memory_0050216c, which the rest of this file and the original use) and the 22 Bal(1) calls (steering is only allowed in an exact function). Kept only `unsigned top`: 587 -> 559, 2032 vs 2034 bytes. The 106-byte state (static + 22 Bal + unsigned top) is the lead if the cl/dl top/type swap is ever solved.
-// 2026-12-06 rung 2 (size gap): the missing 2 bytes are the third logic_error copy's inlined _Eos (mov ecx,[esp]/mov [esp],ebp/mov byte [ecx+ebp],0 vs push/lea/call out of line); only Bal(1) x22 closes it (2034, 110 differing), no Bal-free form found. ~20 variants on that base: top as uchar/char/schar/bool/&32/ushort/macro (529-580, 2029-2040 bytes; uchar shifts ebx-zero and cmp/test selection globally), local `type` int/uchar/uint at function head or before switch (1424+ worse). Nothing adopted.
-// 2026-12-08 steering cleanup (merge): the six discarded Bal(1) calls removed (steering in a non-exact function): 2032/559 -> 1900/829; the size drop (134 bytes) shows the std::string ops go out of line without them, so the original has real inline expansions here that ours lacks (a lead: hand-expanded string helpers, inline accessors).
-// 2026-12-08 inline-site hunt (Sonnet, ~55 compiles): the original's third string site is the most expanded one (ctor assign fully inline with max_size/_Xlen, logic_error copy _Grow + inline _Eos); ours is shaped like sites 1-2. Statements BEFORE the first throw raise it: 2 real inline calls (`int m=Mode(Mode(0xa1))`) -> 2030 bytes/740 differing, >=14 -> 2034/110, 3-4 same as 2, 5 drops back; discarded Bal after throw 1 overshoots (2161), trailing ones shrink it (1739); value-used accessors for header reads (Le16, Fld, a TgaHeader struct with 9 getters) all land AFTER the sites and shrink them (1758-1993); unused inline definitions, `std::logic_error(const char*)`, named msg local, PxStr twin with inline _Eos at site 3 (1937 but 920 differing) gave nothing. No natural inline site before throw 1 found.
-// 2026-12-08 iteration 85 (~25 compiles): calls.py: at site 3 ours calls _Eos in the string ctor and assign for the logic_error copy; the original inlines both (copy = _Tidy+_Grow calls). Probes: 2 discarded inline calls anywhere before site 3 (start, after the header read, before the palette or the pixel alloc) give 2030/740 with only the two _Eos left out of line; after site 3 they shrink it (1798); 4 -> 2032/817, 8 -> 1993, 14 at the header -> 2161 (overshoot), 14 at the start with the file-static outOfMemory -> 2034/106 (the old ballast state). Real candidates tried before site 3: Le16() header-field helper (x3, not counted), SetEntry() palette helper (byte args 1896/1412, uint args 1984/1441: copy expands but the ctor collapses, palette code changes), SetDepth() bpp/bytesPerPixel/stride helper (1937/1500, same shape), +SetSize() (1904/1459), FormatForDepth() switch helper (1947/1454). The file-static outOfMemory alone: 829 -> 825 (not kept, see 2026-12-06 review). Open.
-// 2026-12-13 (iteration 123, rung 3b, ~65 compiles): format from header[16] as an if/else-if chain instead of switch: 2 more string expansions inline (1900 -> 2030 bytes vs 2034, 829 -> 772 differing, insdiff 158 -> 120; only the two logic_error-copy _Eos calls at sites 2/3 stay out of line). The inline budget follows how many tests precede the throws: 3-6 discarded `if (header[16]==1) {}` after the original switch give 2032/559 (88 lines) and 6 give 2034/110 (62 lines; steering, not kept); a hybrid `if (==16) ... else switch` 764/112; the chain emits jne layout where the original has cmp/je x3 + default first (switch layout), so a natural source with more test nodes AND a switch is still the lead. Not it: preset format + switch, ternary, palette switch as if chain (1175), second switch (2055), case 8, local bpp (int/uchar), uchar/char/bool top and typed `type` local with the extra tests (529, top cl/dl swap stays), file-static string pointer (54 lines, different data object).
-// 2026-12-14 (iteration 144, rung 3b, ~75 compiles): `unsigned char top` with the if-chain format (cl/dl top/type swap gone, insdiff 120 -> 88 lines, 2030 vs 2034, raw differing 772 -> 864), RLE `total` local dropped and w loaded before h in the 0x9 branch (lever u): 2032 bytes/101 lines alone; dropping total in both RLE branches alone gives 2034 bytes/616 differing/110 lines, but the original keeps total (imul esi,edx stored before the top test) and every form that keeps it in both branches lands 118-125 lines; top as `header[17]&32` / bool / header read in place, done+=n placements, palette test as switch, hoisted top/bpp/width reads, format switch (1900 bytes) all no better. Left: total spill in the RLE branches, the two logic_error-copy _Eos calls (2+2 bytes), 0x4abf30 string temps.
-// Merge review 2026-12-14 (iteration 144): NOT merged. The 120 -> 88 line gain needs `total` dropped from the RLE branches (and w/h order differing per branch), but the original computes total (imul, stored before the top test) and differing bytes rose 772 -> 864; `unsigned char top` alone is worse (2028 bytes, 121 lines).
-// 2026-12-14 (iteration 154, rung 3b, ~22 compiles): RLE branches load width before height (`int w=..; int h=..; int total=w*h`) and the 0x9 branch drops its `stride` local (reads img->stride like the 0xa branch): 2030 -> 2034 bytes (size gap closed), 772 -> 478 differing, insdiff 122 -> 112 lines. Not it: top as uchar on this base (2032/786, 99 lines), h*w order, x/done order, 0x9 step/row swap (2025), uchar top via ?: or declared early. Left: total spill/top test (test cl,cl vs cmp reg,ebx) and top/type register swap, format chain layout, two _Eos calls.
-// 2026-12-18 (iteration 267): renamed FUN_004abf30 -> LoadTga: reads a Targa file (18-byte header, optional colour map for types 1/9 with 16/24/32-bit
-// entries, raw types 1/2, RLE types 9/10, bottom-up unless header[17] bit 5), sets width/height/format/bpp and returns 0 for other types. Called by
-// VidImage::Init1 0x4aacd0 (the VidImage(const char* fileName) constructor) through the phantom VidImage::Sub4abf30(int); include/unk_4ab910.h still declares
-// FUN_004abf30 (lead for the header owner: declare `int VidImage::LoadTga(const char*)` at 0x4abf30 and retire Sub4abf30).
-// 2026-12-18 (iteration 267, ~4 compiles): typing only, bytes unchanged (2034 / 474): the real File::Error / File::Skip (RT_FILE_CHUNK_HELPERS at the top of
-// this file, as src/unk_4af230.cpp; every function of the file unchanged) and the real `char FileReadByte(void*)` 0x4a5ec0 replace the ImageFileOps view
-// (previous text: commit de55727); `char packet` because FileReadByte returns char (packet & 128 and (packet & 127) + 1 are the same for the sign-extended
-// value; `int packet = FileReadByte(...)` sign-extends first: 1910 bytes / 853). ImageFileOps is now unused everywhere (3 definite phantom rows to retire).
-// 2026-12-18 (iteration 268): a VidImage member (the thiscall Init1 makes: image in ecx, name pushed, edx untouched; the fastcall form passed
-// an unused edx), as Save 0x4ac730: img->width/height/stride/bpp/bytesPerPixel/format/pixels/palette are width/height/pitch/bits/bpp/format/
-// data/palette (previous text, `int __fastcall LoadTga(ImgW5* img, int, const char* name)`: commit fcea41e).
-// 2026-12-22 (iteration 290, ~12 compiles, nothing kept, 2034 / 474): the first hunk is the format dispatch. The original is a switch
-// (cmp/je 16, 24, 32, then the default store `format = 0` first and the cases in reverse order); the if / else-if chain computes the
-// same (16 -> 1, 24 -> 3, 32 -> 7, else 0), so no behaviour difference hides there: it is the inline-budget stand-in of iteration 123.
-// The switch today: 1904 / 818 (site 3's logic_error copy and string ctor go out of line again); switch + 5, 10, 12 or 14 typedef lines
-// right before the definition: 1904 / 818; switch + a `first` colour-map-start local: 1903 / 1442. All three throws' relocation targets
-// resolve to the original's (insdiff --resolve --hidden: nothing). Every original throw site that inlines more than the others is the
-// last one of its function (ConvertImageFormat site 7, LoadTga site 3): a lead on the budget's order, not tested further.
+// FUNCTION: RALLYTROPHY 0x4abf30
+// 2026-12-22 (iteration 303): EXACT (2034). The inline budget is 2 x the caller's node count (c2 0x107180fd, rules in NOTES iteration 303). The
+// original's calls at the third throw need a count of 1727..1790 (tools/c2trace/inlsim.py); the old body had 1668, 1645 with the switch. Braced bodies,
+// counted-up loops and explicit != 0 / == 0 tests give 1729 and no other code. With the calls right the rest was visible: `unsigned char top`,
+// total = width * height, a `last` row index, step before row. Previous lines: commit 416f2662.
+// History: analysis/history/unk_4aaca0.md
 int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);
-    if (file.Error()) throw std::logic_error(std::string("Bitmap not loaded"));
+    if (file.Error()) { throw std::logic_error(std::string("Bitmap not loaded")); }
     unsigned char header[18];
     unsigned char pixel[5];   // the original reserves this little; like it, an unvalidated bpp > 40 would overrun it
     file.Read(header,18);
     file.Skip(header[0]);
     int count=header[5]|header[6]<<8;
-    if (header[16]==16) format=1; else if (header[16]==24) format=3; else if (header[16]==32) format=7; else format=0;
+    switch (header[16]) {
+    case 16: format=1; break;
+    case 24: format=3; break;
+    case 32: format=7; break;
+    default: format=0; break;
+    }
     if (header[2]==1 || header[2]==9) {
         palette=(unsigned char*)PoolAlloc(0x300);
-        if (!palette) throw std::logic_error(std::string(outOfMemory));
+        if (palette==0) { throw std::logic_error(std::string(outOfMemory)); }
         unsigned char* p=palette+(header[3]|header[4]<<8)*3;
         switch (header[7]) {
-        case 16:
-            for (; count>0; --count, p+=3) {
+        case 16: {
+            for (int i=0; i<count; ++i, p+=3) {
                 file.Read(pixel,2);
                 unsigned int v=pixel[0]|pixel[1]<<8;
                 p[0]=(unsigned char)(v<<3); p[1]=(v>>2)&0xf8; p[2]=(v>>7)&0xf8;
             }
             break;
-        case 24:
-            for (; count>0; --count, p+=3) {
+        }
+        case 24: {
+            for (int i=0; i<count; ++i, p+=3) {
                 file.Read(pixel,3);
                 p[0]=pixel[0]; p[1]=pixel[1]; p[2]=pixel[2];
             }
             break;
-        case 32:
-            for (; count>0; --count, p+=3) {
+        }
+        case 32: {
+            for (int i=0; i<count; ++i, p+=3) {
                 file.Read(pixel,4);
                 p[0]=pixel[0]; p[1]=pixel[1]; p[2]=pixel[2];
             }
+        }
         }
     }
     width=header[12]|header[13]<<8;
@@ -623,61 +608,62 @@ int VidImage::LoadTga(const char* name)
     bits=header[16]; bpp=(bits+7)>>3;
     pitch=width*bpp;
     data=(unsigned char*)PoolAlloc(bpp*height*width);
-    if (!data) throw std::logic_error(std::string(outOfMemory));
-    unsigned top=(header[17]>>5)&1;
+    if (data==0) { throw std::logic_error(std::string(outOfMemory)); }
+    unsigned char top=(header[17]>>5)&1;
     if (header[2]==1 || header[2]==2) {
-        if (top) file.Read(data,bpp*height*width);
-        else {
+        if (top!=0) {
+            file.Read(data,bpp*height*width);
+        } else {
             unsigned char* row=data+(height-1)*pitch;
             int stride=pitch;
-            for (int y=0; y<height; row-=stride, ++y) file.Read(row,stride);
+            for (int y=0; y<height; row-=stride, ++y) { file.Read(row,stride); }
         }
     } else if (header[2]==9) {
-        int w=width; int h=height; int total=w*h;
+        int total=width*height;
         int x=0, done=0;
         unsigned char* row; int step;
-        if (top) { row=data; step=pitch; }
-        else { row=data+(h-1)*pitch; step=-pitch; }
+        if (top!=0) { step=pitch; row=data; } else { int last=height-1; step=-pitch; row=data+last*pitch; }
         while (done<total) {
             char packet=FileReadByte(&file);
             if (packet&128) {
                 int n=(packet&127)+1;
                 done+=n;
                 unsigned char v=FileReadByte(&file);
-                for (; n>0; --n) {
+                for (int i=0; i<n; ++i) {
                     row[x++]=v;
                     if (x>=pitch) { x=0; row+=step; }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
-                for (; n>0; --n) {
+                for (int i=0; i<n; ++i) {
                     row[x++]=FileReadByte(&file);
                     if (x>=pitch) { x=0; row+=step; }
                 }
             }
         }
     } else if (header[2]==10) {
-        int w=width; int h=height; int total=w*h;
+        int total=width*height;
         int x=0, done=0;
         unsigned char* row; int step;
-        if (top) { step=pitch; row=data; }
-        else { step=-pitch; row=data+(h-1)*pitch; }
+        if (top!=0) { step=pitch; row=data; } else { int last=height-1; step=-pitch; row=data+last*pitch; }
         while (done<total) {
             char packet=FileReadByte(&file);
             if (packet&128) {
                 int n=(packet&127)+1;
                 done+=n;
                 file.Read(pixel,bpp);
-                for (; n>0; --n) for (int k=0; k<bpp; ++k) {
-                    row[x++]=pixel[k];
-                    if (x>=pitch) { x=0; row+=step; }
+                for (int i=0; i<n; ++i) {
+                    for (int k=0; k<bpp; ++k) {
+                        row[x++]=pixel[k];
+                        if (x>=pitch) { x=0; row+=step; }
+                    }
                 }
             } else {
                 int n=(packet&127)+1;
                 done+=n;
                 n*=bpp;
-                for (; n>0; --n) {
+                for (int i=0; i<n; ++i) {
                     row[x++]=FileReadByte(&file);
                     if (x>=pitch) { x=0; row+=step; }
                 }
