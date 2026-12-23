@@ -11171,3 +11171,10 @@ Extra (0x10739b8a): ALU / push / pop with memory source +1, memory destination +
   0x18007 and it sorts second.
 - CollectNearbyGeometry: tail equals the original when the window ends after {56,57,58,59,61,63} (replay of traced edges, scripts v10.py, climb.py),
   apart from the 58 / 59 tie, which needs the lea first. The ay hunk: joined model first2.py, best 7 of 11, a hand-built graph and not a trace.
+
+## Iteration 305 (scheduler and colouring rules on InitEnvironment, UpdateWheelContact, PlaceAt) (2026-12-22)
+
+- Stage::InitEnvironment 0x4137c0 (63): the hoisted w store comes from an alias edge between two inlined Sprite::SetColor calls (same c[i] parameter).
+  Four plain stores at one site give 44; not kept, since no consistent use does. Lead: another form of the setter in include/sprite.h.
+- Car::UpdateWheelContact 0x45c700 (84): the original's latch updates the surface-id induction variable first; 11 spellings, creation order not traced.
+- Car::PlaceAt 0x45cc30 (143): the `limit = 0x11` store has priority 16384 and needs about 24576 to land before the sphere store.

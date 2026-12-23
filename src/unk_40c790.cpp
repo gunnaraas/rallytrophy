@@ -1923,6 +1923,10 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // guard 1310, digits as `'0' + i / 10` 1607 (code changes). Observation: the skid hunk and the particles-b hunk are the same
 // w-store question in opposite directions (the original hoists unk70.w 0x984 above y / z, ours hoists b->unk60.w 0x6c above
 // unk98..unk1c).
+// 2026-12-22 (iteration 305, scheduler replay, not kept, still 63): particles b's unk70 as four plain stores alone gives 44: with SetColor on both of b's
+// arrays unk60[i] and unk70[i] count as the same c[i], so b+0x6c gets an edge to b+0x7c, one more level of height, and is hoisted above 0x98 / 0x9c.
+// Every consistent choice is worse (insdiff lines, base 30: b 34, all pointers' unk70 44, non-zero colours 46, all unk60 667, all 982), so the original's
+// colour setter probably has another form. Also open: the skid w stores (hoisted in the original), the glow constants 0xb / 1 (1 coloured first).
 void Stage::InitEnvironment(const StPath& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
