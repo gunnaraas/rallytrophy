@@ -8,7 +8,10 @@
 #include <windows.h>
 #include "unk_481390.h"
 #include "unk_414750.h"           // 2026-12-15 (iteration 240): StageBase (was GridRef)
+#include "unk_40b560.h"           // TimedLists
+struct ColHolder;                  // include/unk_419f00.h
 
+#if 0 // 2026-12-23 (iteration 318): views and phantom vectors retired (StageBase, std::vector). Previous lines: commit 66df2da8.
 struct GridNodeRef { int pad; SceneNode* node; };  // element of the list at +0x134 and of the cell list at +0x64
 // 2026-12-15 (iteration 240): GridRef is StageBase (include/unk_414750.h: ctor 0x416df0, vptr + node). Old line:
 #if 0
@@ -43,13 +46,16 @@ class GridRefVec : public std::vector<StageBase*> {
 public:
     void Ins(iterator pos, int n, StageBase* const& x);  // 0x4bc680
 };
-
+#endif
+// 2026-12-23 (iteration 318): the whole cell (a StageLoader, include/unk_40c280.h) with the element type of each list; FillCells read
+// it through CellLists / StageLoader casts before. Previous lines: commit 66df2da8.
 struct GridCell {
-    BYTE pad0[0x60];
-    std::vector<GridNodeRef*> nodes;               // 0x60: first at 0x64, last at 0x68
-    GridRefVec refs;                               // 0x70: first at 0x74, last at 0x78
-    BYTE pad80[0x90 - 0x80];
-    // 2026-12-23 (iteration 317): typed; GridPtrVec before (here and BYTE* in StageGrid). Previous lines: commit ee7ce195.
+    float x, y, z;                                 // 0x00: cell origin
+    TimedLists lists;                              // 0x0c: filled by FillCells
+    BYTE pad5c[4];
+    std::vector<StageDerived*> nodes;              // 0x60: the track-block entries
+    std::vector<StageBase*> refs;                  // 0x70: loose objects
+    std::vector<ColHolder*> colModels;             // 0x80: collision models
     std::vector<struct Checkpoint*> records48;     // 0x90
     std::vector<struct NpfRec*> records2c;         // 0xa0
 };
@@ -62,15 +68,15 @@ public:
     std::vector<SceneNode*> objs;                  // 0x68: first at 0x6c, last at 0x70
     BYTE pad78[0x130 - 0x78];
     float radius;                                  // 0x130
-    std::vector<GridNodeRef*> nodes;               // 0x134: first at 0x138, last at 0x13c
-    GridRefVec allRefs;                            // 0x144
+    std::vector<StageBase*> nodes;                 // 0x134: first at 0x138, last at 0x13c
+    std::vector<StageBase*> allRefs;               // 0x144
     BYTE pad154[0x188 - 0x154];
     float cellW;                                   // 0x188
     BYTE unk18c[4];
     float cellH;                                   // 0x190
     int cols;                                      // 0x194
     int rows;                                      // 0x198
-    BYTE* cells;                                   // 0x19c
+    GridCell* cells;                               // 0x19c
     BYTE pad1a0[0xa04 - 0x1a0];
     int count48;                                   // 0xa04
     struct Checkpoint* records48;                  // 0xa08

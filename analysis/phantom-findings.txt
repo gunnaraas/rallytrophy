@@ -66,12 +66,7 @@ include/unk_40c9b0.h:47 [definite] declared StCityLight::StCityLight, real CityL
 include/unk_40c9b0.h:114 [definite] declared StStageRaw::LoadConfig, real StageConfigLoader::LoadConfig @0x411600 (other class)
 include/unk_40c9b0.h:129 [definite] declared StStageRaw::Build, real StageGrid::Build @0x40fcc0 (other class)
 include/unk_40c9b0.h:130 [definite] declared StStageRaw::Fill, real StageGrid::FillCells @0x40f390 (other class)
-include/unk_40fcc0.h:24 [definite] declared GridPtrVec::Size, real DwordVec::Size @0x414460 (other class)
-include/unk_40fcc0.h:25 [definite] declared GridPtrVec::Ucopy, real Fun_00424320 @0x424320 (other class)
-include/unk_40fcc0.h:26 [definite] declared GridPtrVec::Ufill, real Fun_00424350 @0x424350 (other class)
-include/unk_40fcc0.h:31 [definite] declared GridPtrVec::Ins, real vector::insert @0x4bc680 (other class)
-include/unk_40fcc0.h:44 [definite] declared GridRefVec::Ins, real vector::insert @0x4bc680 (other class)
-include/unk_40fcc0.h:87 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
+include/unk_40fcc0.h:93 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
 include/unk_4137c0.h:26 [definite] declared FlareStringBase::Tidy, real basic_string::_Tidy @0x402700 (other class)
 include/unk_4137c0.h:27 [definite] declared FlareStringBase::Grow, real basic_string::_Grow @0x402980 (other class)
 include/unk_4137c0.h:62 [definite] declared FlareStringBase::AssignTmp, real basic_string::assign @0x4024f0 (other class)
@@ -536,7 +531,6 @@ include/unk_409690.h:86 [folded] declared VidEmpty::Empty, real RaceMode::Lock @
 include/unk_40a7b0.h:99 [folded] declared U40B4Elem4::U40B4Elem4, real FUN_00490ad0 @0x490ad0 (undefined ??0U40B4Elem4@@QAE@XZ, called from U40B4E0::U40B4E0; folded address: 3-byte stub)
 include/unk_40a7b0.h:100 [folded] declared U40B4Elem8::U40B4Elem8, real FUN_00490ad0 @0x490ad0 (undefined ??0U40B4Elem8@@QAE@XZ, called from U40B4E0::U40B4E0; folded address: 3-byte stub)
 include/unk_40c280.h:21 [folded] declared StageIntVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
-include/unk_40fcc0.h:27 [folded] declared GridPtrVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 include/unk_414fe0.h:15 [folded] declared PlaceStr::MaxSize, real basic_string::max_size @0x402aa0 (other class; folded address: 6-byte stub)
 include/unk_4266c0.h:16 [folded] declared GameScreen2DD4::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
 include/unk_427600.h:21 [folded] declared GameScreen11A4::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
@@ -587,4 +581,4 @@ src/unk_46fdf0.cpp:85 [folded] declared ShadowMat::~ShadowMat, real DebugLogStub
 src/unk_4b8b10.cpp:246 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 src/unk_4b9b20.cpp:17 [folded] declared ChunkVec::Destroy, real Noop403130 @0x403130 (other class; folded address: 3-byte stub)
 
-phantoms: 462 definite (text 433, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 66 folded
+phantoms: 457 definite (text 428, objects 29), 58 suspect (text 35, objects 23); 25 undefined call targets unclassifiable; top files (definite): src/unk_441370.cpp 27, src/unk_452b20.cpp 22, src/unk_4303e0.cpp 17, src/unk_40c790.cpp 16, include/stage.h 14, 65 folded

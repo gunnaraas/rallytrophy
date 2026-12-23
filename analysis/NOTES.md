@@ -11803,3 +11803,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Its x87check events (14 before, 13 now) were read by hand: none is a real difference (the tool loses the esp offset). So the open list of iteration 317, third part, is UpdatePathTarget and Wheel::UpdateForces.
 - Left (built - original bytes): button loop -34 (the host and client Print tails merge in ours, from 21 common bytes on; `unk2c ? 0x12f : 0x7d` and similar give the same code), status -7, session rows +1 -2 +3 +3 +3 +4 +11 (registers).
 - reloccheck baseline is now 39 findings, 0 definite (46 before: the constants of Draw are resolved).
+
+## Iteration 318, second part (StageGrid::FillCells exact) (2026-12-23)
+
+- StageGrid::FillCells 0x40f390: EXACT (2349 / 1693 -> 2340 / 0; x87check 2 -> 0). Only real types and one consistent form of the five loops: GridCell is the whole 0xb0-byte cell (origin, TimedLists, five typed std::vectors), cells is
+  GridCell*, loop 2 declares x0 / x1 / y0 / y1 like the others, `i` steps in the for header, no `StageGrid* g = this`. The frame (0x7c against 0x78) and the x0 web, traced several times before, were consequences of the stand-ins.
+  LESSON: retire views and stand-ins of a function before tracing its registers. One fakematch: the margin copied as a word.
+- StageGrid::Build stays at 6; `attached == 0` for `!attached` keeps the pushes inline with the new types (2 caller nodes).
+- Baselines now: phantoms 457 definite, reloccheck 37 / 0, relocset 29 functions.
+- Header wishes: TimedLists::InsertA / InsertB / PushC / PushD should take typed pointers; the fifth push (0x40c280) should be a TimedLists method; GridCell and StageLoader (include/unk_40c280.h) are the same cell.
