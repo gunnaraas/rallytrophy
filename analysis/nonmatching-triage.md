@@ -44,7 +44,7 @@ Instruction-multiset view: 12 functions are pure register/scheduling permutation
 | 0x470940 | src/unk_46fdf0.cpp | ParallelShadow::Prepare | other | 3336 | 3336 | 199 | 24 | `fld    DWORD PTR [ebx+0x230]` | `fld    DWORD PTR [edi]` |  |
 | 0x471ab0 | src/unk_46fdf0.cpp | ParallelShadow::ProjectMeshes | other | 1788 | 1788 | 1080 | 54 | `push   ebp` | `push   esi` |  |
 | 0x473470 | src/unk_472c90.cpp | RainEffect::Update | size | 3304 | 3324 | 2747 | 30 | `mov    DWORD PTR [ebp-0x124],ebx` | `je     0x474147` |  |
-| 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | other | 1441 | 1441 | 56 | 16 | `mov    BYTE PTR [ebp-0x4],0x6` | `lea    ecx,[ebp-0x54]` |  |
+| 0x475eb0 | src/unk_4758b0.cpp | Sky::Update | other | 1441 | 1441 | 49 | 16 | `fld    DWORD PTR [eax+0x8]` | `fld    DWORD PTR [eax+0x4]` |  |
 | 0x4766d0 | src/unk_4766d0.cpp | WindowRain::WindowRain | size | 934 | 924 | 338 | 15 | `jle    0x4769e5` | `jle    0x4769ef` |  |
 | 0x48b080 | src/unk_4856e0.cpp | RaceMode::PointsScreen | other | 1422 | 1422 | 766 | 13 | `push   edi` | `mov    ebp,ecx` |  |
 | 0x493650 | src/unk_491fb0.cpp | RaceSession::RaceLoop | size | 5688 | 5672 | 3496 | 11 | `mov    DWORD PTR [ebp-0x1c],esi` | `mov    DWORD PTR [ebp-0x20],esi` |  |

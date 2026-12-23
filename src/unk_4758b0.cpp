@@ -196,7 +196,8 @@ void Sky::Render(SkyDevice* device, Camera* camera)
 // n.y product loads n.y first (`fld n.y; fmul inv`), as in the original (inline, the n.y operands were swapped).
 static __forceinline void Normalize(Vec3& v)
 {
-    float len = (float)sqrt(v.z * v.z + v.x * v.x + v.y * v.y);
+    // 2026-12-22 (iteration 305): sqrtf (previous lines: commit 7e984d50).
+    float len = sqrtf(v.z * v.z + v.x * v.x + v.y * v.y);
     float inv = 1.0f / len;
     v.x = inv * v.x;
     v.y = v.y * inv;
@@ -291,6 +292,10 @@ static inline float GroupedLength(const Vec3& v)
 // extra EH state); operator=(Vec3) by value fixes the length but changes the copy (1440 B / 831). So the trigger is the user operator=
 // itself, not a member-wise copy (the copy constructor's identical field copies do not regroup: NOTES 295 point 3, c9). Read-side /
 // write-side split helpers through float[3] arrays: 1471 B, not informative. Left as before.
+// 2026-12-22 (iteration 305, scheduler replay, hooks 1073af90 / 1073b669): both scheduling hunks are positions of the 81-entry windows. sqrtf in Normalize moves
+// the first (kept). The loop's window needs one x87 entry fewer: (float)cos beside sinf gives 29 differing bytes, but no exact function mixes the two
+// for one angle and the consistent pairs are worse (insdiff lines with sqrtf: cosf / sinf 56, cos / sinf 46, cos / sin 60), so not kept: the
+// original has one entry fewer somewhere else in that window. Also open: the length sum (operator=, above) and the tx / ty / cs slot ties.
 void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
 {
     int hasLens = camera->hasPrevious;

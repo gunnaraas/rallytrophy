@@ -11178,3 +11178,8 @@ Extra (0x10739b8a): ALU / push / pop with memory source +1, memory destination +
   Four plain stores at one site give 44; not kept, since no consistent use does. Lead: another form of the setter in include/sprite.h.
 - Car::UpdateWheelContact 0x45c700 (84): the original's latch updates the surface-id induction variable first; 11 spellings, creation order not traced.
 - Car::PlaceAt 0x45cc30 (143): the `limit = 0x11` store has priority 16384 and needs about 24576 to land before the sphere store.
+- Sky::Update 0x475eb0: window positions explain both scheduling hunks (comment above the function). cosf / sinf / sqrtf add x87 copy entries compared with
+  (float)cos and so on, so they shift every later window: a probe for finding which window is off, not a fix by itself.
+- Car::LoadTextures 0x463940 (35): the 1.0f load has 8 users and so priority 18 (x 1024); the original's place needs 13 or less: a predecessor edge or another web.
+- T_56b0b0::Update 0x499f80 (60): `fld m[1][2]` needs an alias edge from the y or z store (inferred). CityLight::Render 0x46f360 (82): the first
+  DrawQuad window needs two entries fewer; about 40 spellings did not give it.
