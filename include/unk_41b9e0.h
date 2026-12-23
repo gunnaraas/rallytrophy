@@ -232,6 +232,8 @@ public:
 #endif
     float mass;                         // 0x12c
     float invMass;                      // 0x130
+    float Mass() const { return mass; }        // 2026-12-23 (iteration 318): both read by Wheel::UpdateForces
+    float InvMass() const { return invMass; }
     DV3 scale;                          // 0x134
     FV3 scaleInv;                       // 0x140
 #if 0 // 2026-12-15 (iteration 218): Quat

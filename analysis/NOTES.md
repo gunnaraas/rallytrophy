@@ -11819,3 +11819,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   back at each use -> 249; t as the quotient of the two lengths -> 120; the shorter length on the left -> 88; then `Q[0] *= (iq = ...)` as in PhysicsStep, unk88 stored in both arms (a third path to `return result`), t2 per arm.
 - Scheduler: `x = sum; x /= total;` leaves one x87 copy less in the 81-entry window than `(sum) / total`. Two fakematch lines: parentheses in the width sum, n reused for the car-to-target offset (the original uses n's own slot).
 - PV / SubV and their linker alias are retired. The "missing scratch take in arm 1" (iterations 313, 315) and the note that PV must stay were wrong: consequences of the old spelling. relocset now: 28 functions, 3 differ.
+
+## Iteration 318, fourth part (Wheel::UpdateForces at the exact size) (2026-12-23)
+
+- Wheel::UpdateForces 0x46c790: 3567 / 1839 -> 3573 / 41 (the exact size), x87check 8 -> 0 of 80. The 8 events were no wrong formulas (names of locals, one store order). Two REAL precision differences that x87check does not show are
+  fixed: latSlipState is blended with the unrounded target, and the slip length is taken from the unrounded z and rounded before its compare. With this and iteration 318, parts 1 and 3, no unfinished function has a known float difference.
+- What did it: Abs() (float) in the products against the double fabs() in the two quotients; X87XformT / X87Rotate calls instead of the assembler macro; the unit components and the forces they become in the same two variables (frame 0xe4);
+  sqrtf; the locals target / range / lonSlipForce, which the original computes ahead of their expressions (range is held on the x87 stack to the end); CarBody::Mass() / InvMass(). 0.981f / 0.00981f are 0.1f * 9.81f / 0.001f * 9.81f.
+- Left: the lon test's two pops come after the fcomp in the original (a float-typed sum without a conversion step), and operand-order ties: the camber sign dot, F = lat * latForce + lon * lonForce, dir . lon. To be computed next.
+- LEAD: Wheel::InvRadius() gives 27, but a third new declaration in these headers flips FUN_004a2440 (any two of the three do not).
