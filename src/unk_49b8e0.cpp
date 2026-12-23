@@ -294,6 +294,9 @@ static __forceinline void AddV(Vec3& v, const Vec3& s)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49c130
+// 2026-12-22 (iteration 312), lead only, code unchanged: the original reads DAT_004e134c once (`fld` at 0x49c34f) and keeps it on the
+// x87 stack for C.y, D.y and the branch stores A.y / B.y (`fstp` of st(0) at 0x49c4bd / 0x49c752). Spelling B.y alone as
+// DAT_004e134c: raw 568 -> 549 (3884 bytes), not kept (A.y spelled so too moves the branch layout: raw about 960); relocset still differs.
 // Target point and lateral offset along the AI path. Logic complete; instruction scheduling and stack slots
 // not matched.
 // Tried 2026-10-31: ~15 variants (member-wise A/B/C init 809->804, z-first init, reads, scoped/reused n1-n3, flat as floats, CopyXZ for A/B/C, D moved into last arm, dead diff removed); original (frame 0x94 vs our 0xb8, ~46 bytes longer) reloads the A/B/C components from memory for each sqrt and shares slots among the Vec3 temps, which no declaration/scoping change reproduced.

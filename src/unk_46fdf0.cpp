@@ -540,6 +540,8 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // 2026-12-22 (iteration 307): the six dot products through one helper (they had five different spellings); 288 helper forms compiled, 124 -> 120 insdiff lines.
 // Traced: with both operands in memory the load order is the operand sort alone, by base symbol number; the first test needs dir's key above
 // fwd's, the other two up's and right's above dir's. No declaration order of c / dir / fwd / up / right does that. Previous lines: commit 4c674075.
+// 2026-12-22 (iteration 312): the light rows and lead->position are copied as whole vectors (were x / y / z stores): 3336 B, 199
+// differing unchanged, raw insdiff 98 -> 96. Previous lines: commit 8b843699.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -555,18 +557,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = DotFromZ(*fwd, dir);
         if (dt <= 0.0f) {
-            DAT_00509500.x = fwd->x;
-            DAT_00509500.y = fwd->y;
-            DAT_00509500.z = fwd->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509500 = *fwd;
+            c = lead->position;
             c += *(ScenePoint*)fwd * (lead->boundsA.b.z + 0.01f);
         } else {
             DAT_00509500 = -*fwd;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)fwd * (lead->boundsA.a.z - 0.01f);
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
@@ -580,18 +576,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         Vec3* up = &lead->world.Row(1);
         float ut = DotFromZ(*up, dir);
         if (ut <= 0.0f) {
-            DAT_00509510.x = up->x;
-            DAT_00509510.y = up->y;
-            DAT_00509510.z = up->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509510 = *up;
+            c = lead->position;
             c += *(ScenePoint*)up * (lead->boundsA.b.y + 0.01f);
         } else {
             DAT_00509510 = -*up;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
         }
         DAT_0050951c = DotFromZ(DAT_00509510, c);
@@ -599,18 +589,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         Vec3* right = &lead->world.Row(0);
         float rt = DotFromZ(*right, dir);
         if (rt <= 0.0f) {
-            DAT_00509520.x = right->x;
-            DAT_00509520.y = right->y;
-            DAT_00509520.z = right->z;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            DAT_00509520 = *right;
+            c = lead->position;
             c += *(ScenePoint*)right * (lead->boundsA.b.x + 0.01f);
         } else {
             DAT_00509520 = -*right;
-            c.x = lead->position.x;
-            c.y = lead->position.y;
-            c.z = lead->position.z;
+            c = lead->position;
             c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
         }
         DAT_0050952c = DotFromZ(DAT_00509520, c);

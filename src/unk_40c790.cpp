@@ -1092,6 +1092,10 @@ Stage::~Stage()
 // 2026-12-14 (iteration 156, rung 3b, ~16 compiles): loop-2 arms written `if (obj->type == 2) { all-cells arm } else { transform arm }` (arm order swapped, same behaviour): size 2349 -> 2342 (gap +9 -> +2), differing 1694 -> 1682, insdiff --norm 644 -> 661 (arm layout now differs from the original, which has the != 2 arm first). Kept (natural). No gain: for-header i++ with no per-arm i++ (+20..+30 bytes), else loop as if(n>0)+do/while (+21), else loop with c in the for header (identical), named dist temp before InsertA (+12), `int ent = list[1].first[i]` local (626 lines but 2128 differing, not kept), cols*rows operand order. Left: i/cell/n register assignment in the list-2 loop (orig i edi, cell ebx, n spilled), InsertA arg evaluation order (orig loads obj then entry before the fsub).
 // 2026-12-14 merge review: NOT kept: the swapped arms invert the original's block layout (the original lays out the != 2 arm first) and insdiff rose 644 -> 661; size alone does not justify it.
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at all three sites: no change.
+// 2026-12-22 (iteration 312, colouring traced; code unchanged, 2349 / 1693): the loop-1 x0 web (priority 880) is coloured before the piece of the cell web (1112,
+// which exists only after the loop 3-5 inner pointer webs, 832 / 800, are coloured) and takes ebx, so the cell is left with edi. The original needs x0 unable to
+// take ebx, or below 800. Test: y0 / y1 declared before x0 / x1 in loop 1 puts x0 in ecx and the cell in ebx, but 2359 / 1988 (x0 is edi in the original).
+// No gain: ~440 forms (continue, typed cell / c, counter per loop, x0..y1 / clamp orders per loop, clamp forms, shared locals, else-arm loop forms).
 void StageGrid::FillCells()
 {
     StageGrid* g = this;

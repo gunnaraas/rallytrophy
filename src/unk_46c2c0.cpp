@@ -343,14 +343,18 @@ void Wheel::UpdateForces()
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
         lon = CrossProduct(axleW, normal);
-        float lx2 = lon.x * lon.x; float lonLen2; lonLen2 = lon.y * lon.y; lonLen2 = lon.z * lon.z + lonLen2; lonLen2 = lonLen2 + lx2;
+        // 2026-12-22 (iteration 312): y and z held as doubles for the compare, as the exact TriCollector normalisations (src/unk_418760.cpp); the square root sums the members again:
+        // the original's [z, y, z] x87 stack and x * x temp at [ebp-0x14]. 3553 -> 3561 bytes (original 3573), 2280 -> 1800 differing. Open: the original pops
+        // the two held values after the fcomp, this one before it. Previous lines: commit 8b843699.
+        double zv = lon.z, yv = lon.y;
+        float lonLen2 = (float)(lon.x * lon.x + (zv * zv + yv * yv));
         if (lonLen2 < 0.0001f) {
             lon = forwardW;
         } else {
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
             float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
 #endif
-            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lx2);
+            float inv = 1.0f / (float)sqrt(lon.y * lon.y + lon.z * lon.z + lon.x * lon.x);
             lon.x = inv * lon.x;
             lon.y = inv * lon.y;
             lon.z = inv * lon.z;

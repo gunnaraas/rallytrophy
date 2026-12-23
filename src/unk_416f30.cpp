@@ -401,6 +401,14 @@ static __forceinline void Scale(Vec3& v, float k)
 }
 
 // NONMATCHING: RALLYTROPHY 0x417540
+// 2026-12-22 (iteration 312): 496 -> 7 differing (2332 of 2332 bytes), x87check 62/62, 0 differ. Stage::GetReplayMode() at every read
+// (the compare then takes a register operand while webs are coloured: weight 0 for the constant 1, immediates as the original);
+// obj->local.Row(n) at every row use. Open: two load orders only: local30 against r->a.x, and the zero store of animalDir.y against
+// the y subtract (moving `animalDir.y = 0` after the difference stays refused: it reads as another result).
+// LEAD, not merged: `animalDir.y = 0.0f` after `animalPhase = 0.0f` leaves only the first pair. It is probably the author's line (flatten the direction), undone by /Oa in the original
+// binary, where y ends as r->b.y - r->a.y; to be merged, with that said beside it, only if the function goes exact. Traced (1073af90) for the first pair: both loads have height 203; r->a.x
+// has 5 successors, three of them the stores of up[] (a pointer of unknown target against a local whose address is taken), local30's load 3: the original has at least 2 fewer or
+// 2 more. up as Vec3 / RawVec3 / AVec / const, at 9 places, and 40 orders of the block: none.
 // 2026-12-22 (iteration 311): 629 -> 496 differing (2329 of 2332 bytes), x87check 0 events differ. Open: (a) the constant 1 has two
 // references (animalActive = 1, replayMode == 1), weight 1, so it takes edi (`@C` web from v1, allowed 8 only); the original uses the
 // immediate at both, i.e. one reference / weight 0 there; (b) local30 and r->a.x load order (scheduler priority: 6 successors against 3);
@@ -497,7 +505,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
     if (animalRecord == -1) {
         unsigned int i = 0;
         int local30 = 0;
-        if (replayMode == 2) {
+        if (GetReplayMode() == 2) {
             if (saveHead <= 0) goto tail;
             if (!(saveHead2 < saveHead)) saveHead2 = 0;
             int k = saveHead2;
@@ -538,7 +546,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
         }        if (idx != 0xffffffff) {
             r = &recs13a8[idx];
             r->flag = 0;
-            if (replayMode != 2) {
+            if (GetReplayMode() != 2) {
                 int lim = RoundF(scene.animalPropability * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
@@ -569,7 +577,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             Scale(animalDir, DAT_004e1348 / Length3(animalDir));
             float up[3] = { 0.0f, 1.0f, 0.0f };
             X87Cross(&animalSide.x, up, &animalDir.x);
-            if (replayMode == 1) {
+            if (GetReplayMode() == 1) {
                 int n = saveHead;
                 saveBlock[2 * n] = idx;
                 saveBlock[2 * n + 1] = time;
@@ -700,20 +708,19 @@ tail:
         owned13a4->Interp(animalPhase);
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
-            Vec3* ov = (Vec3*)&obj->local.m[8];
-            *ov = frontNormal;
-            *ov -= backNormal;
+            // 2026-12-22 (iteration 312): the matrix rows are SceneTransform::Row(n) at every use (as iteration 311's "rows are read by reference"). Previous lines: commit 8b843699.
+            obj->local.Row(2) = frontNormal;
+            obj->local.Row(2) -= backNormal;
             // 2026-12-22 (iteration 311): each operand pointer is taken where it is first used, in both branches. Previous lines: commit 80d23ce6.
-            Vec3* o2 = (Vec3*)&obj->local.m[0];
 #if 0 // 2026-12-17 (iteration 255): the same AVec::Length() normalise as DIR's (the original's fld z / y / x reloads); identical bytes. Old lines:
             float q = ov->x * ov->x;
             q = ov->y * ov->y + q;
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            Scale(*ov, DAT_004e1348 / Length3(*ov));
-            *o2 = animalSide;
-            X87Cross(&obj->local.m[4], &ov->x, &o2->x);
+            Scale(obj->local.Row(2), DAT_004e1348 / Length3(obj->local.Row(2)));
+            obj->local.Row(0) = animalSide;
+            X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = vec1378;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
@@ -721,11 +728,9 @@ tail:
             obj->position.y = (frontNormal.y + backNormal.y) * DAT_004e138c;
             return;
         }
-        Vec3* ov = (Vec3*)&obj->local.m[8];
-        *ov = animalDir;
-        Vec3* o2 = (Vec3*)&obj->local.m[0];
-        *o2 = animalSide;
-        X87Cross(&obj->local.m[4], &ov->x, &o2->x);
+        obj->local.Row(2) = animalDir;
+        obj->local.Row(0) = animalSide;
+        X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
         obj->position = vec1378;
     }
 }

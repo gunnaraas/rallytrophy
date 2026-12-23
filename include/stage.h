@@ -335,6 +335,7 @@ public:
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
+    int GetReplayMode() const { return replayMode; }   // 2026-12-22 (iteration 312)
     // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
     void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint

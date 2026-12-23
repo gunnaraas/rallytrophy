@@ -11590,3 +11590,19 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   instead of the float view, no `mt` local (m gets edi, t is spilled), cp beside nrm in the Overlap block (EH states 0x10 -> 0x12), the triangle's centre copied, distance t - m.
   LEAD, not merged: the original has one more object with an empty destructor after pt (EH state 8, ebp-0x80). An unused Vec3 there gives raw 683 and the original's frame 0x178; what the object is, is not known.
   Open: the first loop's `it` (priority 41, only ebx allowed; original in [ebp+8]); the mask loop's c (original ebx, ours in memory, ebx holds v); the centre copy inside the inner loop; hit store order.
+- StageGrid::FillCells 0x40f390 (2349 of 2340, 1693, unchanged), traced: the cell's web starts at priority -1072 and is cut back once for each inner pointer web of loops 3 to 5 (832, 800); its last piece has priority 1112,
+  but loop 1's x0 (880) is coloured before that piece exists and takes ebx, so the cell gets edi. Inferred condition: x0 must not be able to take ebx, or rank below 800. About 440 forms: none. Reordered
+  declarations in a single loop give small gains (loop 3: norm 363 -> 342; loop 2: raw 719 -> 679), refused as steering. The extra frame dword is not identified: the original shares [ebp-0x30] between loop 1's
+  `r + diag` temporary and x1.
+
+## Iteration 312, second part (UpdateAnimal 7, UpdateForces 1800, Prepare, UpdatePathTarget) (2026-12-22)
+
+- Stage::UpdateAnimal 0x417540 (496 -> 7; 2332 of 2332; x87check 62/62): Stage::GetReplayMode() at all three reads (the constant 1 then has weight 0: immediates); obj->local.Row(n) at every use instead of row pointers.
+  LEAD: the zero of animalDir.y after animalPhase = 0 leaves one pair of loads; see the comment above the function (author's flattening undone by /Oa). The pair: local30 against r->a.x, equal height, 3 against 5
+  successors; three of the five are the stores of up[].
+- Wheel::UpdateForces 0x46c790 (3553 / 2280 -> 3561 / 1800 of 3573; x87check unchanged at 8): lon's length with y and z held as doubles. `(double)` casts gave 1793: refused, no precedent. LEAD: `float range = 1.5707964f - limit;`
+  used in u: raw 512 -> 474 on the old form, single-use local.
+- ParallelShadow::Prepare 0x470940 (199): whole-vector copies; same bytes, raw 98 -> 96.
+- AIDriver::UpdatePathTarget 0x49c130 (2786): the original loads DAT_004e134c once (0x49c34f), keeps it on the x87 stack and stores it to C.y, D.y, A.y, B.y. Both A.y and B.y from the constant: the top matches and relocset is clean,
+  but the later branches move (raw 568 -> 964): trace that block move next.
+- Lever: a getter of a member gives a compare a register operand while webs are coloured, so constants shared with it lose weight.
