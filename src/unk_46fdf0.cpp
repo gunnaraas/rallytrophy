@@ -558,6 +558,9 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 // both sets of translations as (x + z) + y with the same loads, so nothing in it tells the second set apart from the first. Tried,
 // all worse: casters[i] without `p`, no `r` / `dir` / `r1` / `fwd` local, DotFromZ(d, d) for the length, d through operator-=. No `n`
 // local: identical bytes (not changed).
+// 2026-12-23 (iteration 326): unchanged, 167 / 3336 B, raw insdiff 84. Tried on the tail: SetInverseOf for the written-out copies (a call,
+// 3218 B, 401), Row(3) as the sums' second argument or as the centre's target, the DotXZY arguments swapped (167 each), the sums before the
+// matrix copies (166, raw 84: the same hunks, not kept), m[15] before the sums (172).
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -947,11 +950,9 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
 inline WORD EmitVertex(WORD vi, SceneVertex* src)
 {
-    WORD* slot = &g_shadowRemap[vi];
-    WORD n = *slot;
+    WORD n = g_shadowRemap[vi];
     if (n == 0xffff) {
-        n = (WORD)g_shadowVertexBase;
-        *slot = n;
+        WORD index = g_shadowRemap[vi] = (WORD)g_shadowVertexBase;
         g_shadowVertexOut->x = src->position.x;
         g_shadowVertexOut->y = src->position.y;
         g_shadowVertexOut->z = src->position.z;
@@ -962,17 +963,12 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
         g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
         g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
         g_shadowVertexOut->colour[3] = 0;
-        float q = dd.z * g_shadowAxes.uz;
-        q = dd.y * g_shadowAxes.uy + q;
-        q = dd.x * g_shadowAxes.ux + q;
-        g_shadowVertexOut->u = q + 0.5f;
-        q = dd.z * g_shadowAxes.vz;
-        q = dd.y * g_shadowAxes.vy + q;
-        q = dd.x * g_shadowAxes.vx + q;
-        g_shadowVertexOut->v = q + 0.5f;
+        g_shadowVertexOut->u = dd.x * g_shadowAxes.ux + dd.y * g_shadowAxes.uy + dd.z * g_shadowAxes.uz + 0.5f;
+        g_shadowVertexOut->v = dd.x * g_shadowAxes.vx + dd.y * g_shadowAxes.vy + dd.z * g_shadowAxes.vz + 0.5f;
         g_shadowVertexCount++;
         g_shadowVertexOut++;
         g_shadowVertexBase++;
+        return index;
     }
     return n;
 }
@@ -1026,6 +1022,20 @@ inline WORD EmitVertex(WORD vi, SceneVertex* src)
 // registers and `*out++` (three `add eax,2`) in the tail (that spelling alone costs 22 bytes). Tried, not kept: `for (; i < count;)`
 // (i to esi, obj ebx), obj->meshes.At(i) in the loop (calls At in the loop), DotFromZ for dn / d, SquaredLength, k < 3 + break
 // instead of the goto (33 to 48 bytes larger), `light` at function top (pointer hoisted, unlike the original).
+// 2026-12-23 (iteration 326): 1037 -> 597 differing (1788 -> 1785 B against 1788), raw insdiff 291 -> 170 lines. Previous lines: commit
+// 287a887f. Read from the listing: vertex and triangle counts are zero-extended into registers before the 0x4000 test (`nv` local); three
+// `add eax, 2` after the emissions (`*g_shadowIndexOut++`, also in the 1.00 counterpart 0x46bdf0). Traced: the triangle pointer's step
+// variable sits at +0x18 when the radius is read from f first and the centre through a reference after it (induction-variable merge
+// 0x10746a2f); `*slot = n` gave an alias edge to the load of src->position.x, a direct g_shadowRemap[vi] store does not; the u / v sums as
+// one expression make EmitVertex small enough that the third copy still inlines Vec3::operator-= (budget 53 nodes, 54 needed before).
+// Loop head: nf gets its register before idx only if idx's colouring priority (round 2) is below nf's 156; the separate `return index`
+// gives 132 and the original's head registers. Found by trying: which of the return / type spellings of EmitVertex meets that (48 forms).
+// Not kept: one exit (`n = index;` as the last statement of the block): emissions, index tail and frame slots exact, raw insdiff 161, but
+// idx ties at 156, the head registers move and the size is 1791 (1129 differing). `if (n != 0xffff) return n;`: 556 differing, but je + jmp
+// where the original has one jne. Left: both at once, i.e. one exit with idx at 155 or less; n1 in ebp (original: stack slot 0x14); the
+// operand order of the plane tests, which moves with the number of symbols (dummy locals in front of them, diagnosis only, permute it
+// with period 8; six term orders, pointer / reference / helper forms never gave the original's; a uniform unparenthesised form also
+// changes the first test's rounding order).
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
     unsigned i = 0;
@@ -1041,20 +1051,20 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             continue;
         }
         TriangleRecord* f = table->records[i];
+        unsigned nv = mesh->count;
         unsigned nf = mesh->triangleCount;
         // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
         // commit ec81b350.
-        if (mesh->count > 0x4000) {
+        if (nv > 0x4000) {
             continue;
         }
-        memset(g_shadowRemap, 0xff, mesh->count * 2);
+        memset(g_shadowRemap, 0xff, nv * 2);
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
         // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
         // 2026-12-22 (iteration 312): one record pointer stepped with j, the circle by reference (was a hand-written `cp` cursor beside
         // `faces[j]`): VC6 makes the second pointer itself, as in the original.
         for (unsigned j = 0; j < nf; j++, f++, idx += 3) {
-            const SceneSphere& c = f->circle;
             // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
             // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x). Old lines:
 #if 0
@@ -1068,11 +1078,12 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
-            float faceRadius = c.radius;
+            float faceRadius = f->circle.radius;
+            const Vec3& center = f->circle.center;
             Vec3 o;
-            o.x = g_shadowSphere.centre.x - c.center.x;
-            o.y = g_shadowSphere.centre.y - c.center.y;
-            o.z = g_shadowSphere.centre.z - c.center.z;
+            o.x = g_shadowSphere.centre.x - center.x;
+            o.y = g_shadowSphere.centre.y - center.y;
+            o.z = g_shadowSphere.centre.z - center.z;
             float s = g_shadowSphere.radius + faceRadius;
             float d = o.z * light.z;
             d = o.y * light.y + d;
@@ -1098,10 +1109,9 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             n0 = EmitVertex(idx[0], v0);
             n1 = EmitVertex(idx[1], v1);
             n2 = EmitVertex(idx[2], v2);
-            g_shadowIndexOut[0] = n0;
-            g_shadowIndexOut[1] = n1;
-            g_shadowIndexOut[2] = n2;
-            g_shadowIndexOut += 3;
+            *g_shadowIndexOut++ = n0;
+            *g_shadowIndexOut++ = n1;
+            *g_shadowIndexOut++ = n2;
             g_shadowTriangleCount++;
     skip:;
         }

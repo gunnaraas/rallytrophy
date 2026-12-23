@@ -12084,3 +12084,17 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   Condition (inferred, not traced): color60[0] has to rank below unka0 or follow it in the input, and the 1.0f load needs about 11000 to 12000.
 - CanOvertake 0x49f1f0 (338) and ScanObstacles 0x49ffa0 (183) were NOT traced. Next attempt: trace first. CanOvertake: where the y / z temps of `a` come from (`fst` to a.y, a.z copied by integer move). ScanObstacles: the register rotation at the
   calls after `diff`; the dead copy of ob->unk0.y (the 7 bytes) may follow from it (guess).
+
+## Iteration 326, second part (CollideWith exact; Collide 54; ProjectMeshes 597) (2026-12-23)
+
+- CarBody::CollideWith 0x41d7d0 (6021 bytes): 81 -> EXACT, no fakematch. One helper TriMask(v0, v1, v2, pl) in both triangle loops (1.00's Collide 0x41b5e8 also loads the three vertices before the first mask), VertMask forced inline inside it.
+  Computed: the pad webs have to outrank the v[] reloads (68 against 80 before). Found by trying: `Tri* A = head;` before the two shapes. Its EH data has one difference outside the function bytes: the state 3 funclet destroys the unused
+  Vec3 `q` at ebp-0xa8, the original at ebp-0x68 (slot depends on the name; about 95 names tried). It was there before; ehcheck lists only MATCH functions, so its count goes 6 -> 7.
+- CarBody::Collide 0x41ca70: 436 -> 54, sizes equal, by the same helper. LEAD: an unused Vec3 after `pt` (the original's state-8 object) leaves 6 bytes: `mov byte [ebp-4],4` is issued in cycle 28 before `fmul st,st(1)` (0x41cb0c), the original
+  issues it in cycle 29 or later: another integer instruction is ready in cycle 28 there, or the mark is ready later. About 480 spellings of the scaling, mn / mx and transform arguments did not move it: do not scan these again.
+- ParallelShadow::ProjectMeshes 0x471ab0: 1037 -> 597 (1785 of 1788 bytes, raw 291 -> 170). `nv` local, `*g_shadowIndexOut++` three times (also in 1.00, 0x46bdf0), centre through a reference after the radius, u / v as one expression,
+  EmitVertex without the slot pointer. LEAD (analysis/leads/projectmeshes_326_one_exit.patch): EmitVertex with one exit makes emissions, index tail and frame slots exact (raw 161), but idx then ties with nf at priority 156 and the head registers
+  move (1129 differing): idx has to be 155 or less. Plane tests: operand order moves with the symbol count, period 8. The one x87 event reported is a misread slot: both listings square [esp+0x10].
+- ParallelShadow::Prepare 0x470940: 167, unchanged (7 variants, no trace yet).
+- LEVER confirmed again: a helper that takes ALL objects of one step (three vertices) instead of three calls with one each.
+- Result of iteration 326: 2067 -> 2068 / 17, 95.61% of the bytes. Baselines: ehcheck 7 (539 / 532), reloccheck 32 / 0, relocset 1 of 17, phantoms 401.

@@ -1,0 +1,42 @@
+--- src/unk_46fdf0.cpp	2026-12-23 06:21:51.583324911 -0600
++++ /tmp/claude-1000/s/979455810726/scratchpad/ws/ac1-scratch/b3_unk.cpp	2026-12-23 06:17:20.657021191 -0600
+@@ -558,9 +558,6 @@
+ // both sets of translations as (x + z) + y with the same loads, so nothing in it tells the second set apart from the first. Tried,
+ // all worse: casters[i] without `p`, no `r` / `dir` / `r1` / `fwd` local, DotFromZ(d, d) for the length, d through operator-=. No `n`
+ // local: identical bytes (not changed).
+-// 2026-12-23 (iteration 326): unchanged, 167 / 3336 B, raw insdiff 84. Tried on the tail: SetInverseOf for the written-out copies (a call,
+-// 3218 B, 401), Row(3) as the sums' second argument or as the centre's target, the DotXZY arguments swapped (167 each), the sums before the
+-// matrix copies (166, raw 84: the same hunks, not kept), m[15] before the sums (172).
+ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
+ {
+     flags |= 1;
+@@ -968,7 +965,7 @@
+         g_shadowVertexCount++;
+         g_shadowVertexOut++;
+         g_shadowVertexBase++;
+-        return index;
++        n = index;
+     }
+     return n;
+ }
+@@ -1022,20 +1019,6 @@
+ // registers and `*out++` (three `add eax,2`) in the tail (that spelling alone costs 22 bytes). Tried, not kept: `for (; i < count;)`
+ // (i to esi, obj ebx), obj->meshes.At(i) in the loop (calls At in the loop), DotFromZ for dn / d, SquaredLength, k < 3 + break
+ // instead of the goto (33 to 48 bytes larger), `light` at function top (pointer hoisted, unlike the original).
+-// 2026-12-23 (iteration 326): 1037 -> 597 differing (1788 -> 1785 B against 1788), raw insdiff 291 -> 170 lines. Previous lines: commit
+-// 287a887f. Read from the listing: vertex and triangle counts are zero-extended into registers before the 0x4000 test (`nv` local); three
+-// `add eax, 2` after the emissions (`*g_shadowIndexOut++`, also in the 1.00 counterpart 0x46bdf0). Traced: the triangle pointer's step
+-// variable sits at +0x18 when the radius is read from f first and the centre through a reference after it (induction-variable merge
+-// 0x10746a2f); `*slot = n` gave an alias edge to the load of src->position.x, a direct g_shadowRemap[vi] store does not; the u / v sums as
+-// one expression make EmitVertex small enough that the third copy still inlines Vec3::operator-= (budget 53 nodes, 54 needed before).
+-// Loop head: nf gets its register before idx only if idx's colouring priority (round 2) is below nf's 156; the separate `return index`
+-// gives 132 and the original's head registers. Found by trying: which of the return / type spellings of EmitVertex meets that (48 forms).
+-// Not kept: one exit (`n = index;` as the last statement of the block): emissions, index tail and frame slots exact, raw insdiff 161, but
+-// idx ties at 156, the head registers move and the size is 1791 (1129 differing). `if (n != 0xffff) return n;`: 556 differing, but je + jmp
+-// where the original has one jne. Left: both at once, i.e. one exit with idx at 155 or less; n1 in ebp (original: stack slot 0x14); the
+-// operand order of the plane tests, which moves with the number of symbols (dummy locals in front of them, diagnosis only, permute it
+-// with period 8; six term orders, pointer / reference / helper forms never gave the original's; a uniform unparenthesised form also
+-// changes the first test's rounding order).
+ void ParallelShadow::ProjectMeshes(ModelObject* obj)
+ {
+     unsigned i = 0;
