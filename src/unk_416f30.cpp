@@ -3,6 +3,7 @@
 // 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
 // Stage animals/props (0x416f30 group).
 #include "nullstr.h"
+#include "debug_log.h"
 #include "stage.h"             // 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
 #include "unk_416f30.h"
 #include <string>
@@ -252,32 +253,7 @@ struct AnimTraceView {
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
 // (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
 // destructor called through a cast. Every function of this file identical (Stage::FUN_00417540 1480, raw insdiff unchanged).
-struct PropPath : XStringRep {
-    // 2026-12-15 (iteration 228): the source is Stage::name (StString, same layout), no longer a std::string view of it; old line:
-#if 0
-    PropPath(const std::string& x) : alloc(*(const std::allocator<char>*)&x) { Tidy(false); Assign(x, 0, std::string::npos); }
-#endif
-#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
-    PropPath(const StString& x) : alloc(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
-    ~PropPath() { ((std::string*)this)->~basic_string(); }
-#endif
-    PropPath(const StString& x) : XStringRep(x.alloc) { Tidy(false); Assign(x, 0, std::string::npos); }
-    ~PropPath() { TidyIn(true); }
-    void Tidy(bool built);                                               // 0x402700
-#if 0
-    PropPath& Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
-#endif
-    PropPath& Assign(const StString& x, unsigned int pos, unsigned int n); // 0x4024f0
-    PropPath& Append(const char* s, unsigned int n);                     // 0x403ba0
-    PropPath& operator+=(const char* s) { return Append(s, strlen(s)); }
-    const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
-#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-#endif
-};
+// 2026-12-23 (iteration 323): PropPath retired: Stage::Load's paths are std::strings. Previous lines: commit 1a3dffb7.
 
 // Loop locals of PropStage::Load (both have empty destructors: cleanup states 2 and 3).
 // 2026-12-06: the LoadProp/LoadVec3 twins (`struct LoadProp { float v[6]; float length; int checkpoint; int flag; ~LoadProp() {} };`,
@@ -287,6 +263,17 @@ struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 #endif
 extern float DAT_004e138c;                                                    // 0.5f
 
+static inline void Scale(Vec3& v, float k)
+{
+    v.x = k * v.x;
+    v.y = k * v.y;
+    v.z = k * v.z;
+}
+
+// fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the file block stay calls only with one more inline site behind them (inlsim.py: 834 nodes
+// without it, 889 with it; the function has 879).
+static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
+
 /* FUNCTION: RALLYTROPHY 0x416f30 */
 // Matched 2026-11-17. Levers: the 0.5f literal (not DAT_004e138c, which made VC6 fld the constant first) with the x
 // sum in a local `sx`; operand order of the x/z midpoint sums; StageNearestCheckpoint (0x414dc0) and MeshAt (0x4a6800)
@@ -294,12 +281,14 @@ extern float DAT_004e138c;                                                    //
 // 2026-12-04 rung 0: fixed 1 relocation target (_itoa buffer DAT_005084f4, not DAT_00508440).
 // 2026-12-09: 0x417ee0 exact via PropPoint (forceinline op=) as StageProp::a/b.
 // 2026-12-06: real StageProp/ScenePoint locals and props.push_back(prop) (the out-of-line insert 0x417ee0); still exact.
+// 2026-12-23 (iteration 323): exact on real std::strings, with the log call of the 1.00 build; the middle point in Vec3 operators (was component by component, with the
+// lever `sx` above). Previous lines: commit 1a3dffb7.
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void Stage::Load()
 {
     owned13a4 = 0;
     if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
-        PropPath path(name);
+        std::string path = name;
         path += "data/stage";
         path += _itoa(stageCount, DAT_005084f4, 10);
         path += ".apf";
@@ -317,13 +306,9 @@ void Stage::Load()
                     StageProp prop;                       // two 12-byte reads: segment start and end
                     f.Read(&prop, 0xc);
                     f.Read(&prop.b, 0xc);
-                    ScenePoint mid;
-                    float sx = prop.b.x + prop.a.x;
-                    mid.y = prop.a.y + prop.b.y;
-                    mid.z = prop.b.z + prop.a.z;
-                    mid.x = sx * 0.5f;
-                    mid.y *= 0.5f;
-                    mid.z *= 0.5f;
+                    ScenePoint mid = prop.a;
+                    mid += prop.b;
+                    Scale(mid, 0.5f);
                     Checkpoint* cp = NearestCheckpoint(&mid, 0);
                     if (cp) {
                         float dx = prop.b.x - prop.a.x;
@@ -333,13 +318,15 @@ void Stage::Load()
                         dx = (float)sqrt(dz * dz + dx * dx);
                         prop.length = dx;
                         recs13a8.push_back(prop);
+                    } else {
+                        DEBUG_LOG("cannot find nearest resetpoint for animal path %i", i);
                     }
                 }
             }
             f.Close();
-            PropPath model(name);
+            std::string model = name;
             model += "models/animal_run.bmf";
-            PropPath tex(name);
+            std::string tex = name;
             tex += "textures/";
             // 2026-12-15 (iteration 228): the model file is ModelFile; list98 is the same 0x14-byte list as List<Sprite*> (the class's own member would be
             // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
@@ -350,11 +337,9 @@ void Stage::Load()
             owned13a4 = a;
             a->Load(&m);
             for (int k = 0; k < (int)m.objects.size(); k++) {
-                SceneNode* o = (SceneNode*)m.objects[k];
-                if (o)
-                    delete o;
+                delete m.objects[k];
             }
-            a->loop = 1;
+            SetLoop(a, 1);
             a->owner->id = 0x7f;
             MeshNode* mesh = a->owner->meshes.At(0);
             for (unsigned i = 0; i < mesh->chunks.size(); i++)
@@ -382,7 +367,8 @@ void Stage::Reset()
     c.x = 0;
     animalDistance = 0;
     // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
-    groundTrace.hits.reserve(256);
+    // 2026-12-23 (iteration 323): through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original. Previous line: commit 1a3dffb7.
+    groundTrace.Reserve(256);
     saveHead2 = 0;
     for (unsigned i = 0; i < recs13a8.size(); i++)
         recs13a8[i].flag = 1;
@@ -394,12 +380,6 @@ static __forceinline float Length3(const Vec3& v)
     return (float)sqrt(a * a + b * b + c * c);
 }
 
-static __forceinline void Scale(Vec3& v, float k)
-{
-    v.x = k * v.x;
-    v.y = k * v.y;
-    v.z = k * v.z;
-}
 
 // FUNCTION: RALLYTROPHY 0x417540
 // 2026-12-23 (iteration 315): EXACT (7 -> 0 of 2332). The up axis is a Vec3 temporary: the scheduler gave the load of r->a.x two more out-edges than the load of local30 (three

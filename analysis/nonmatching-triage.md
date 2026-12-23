@@ -14,7 +14,7 @@ Instruction-multiset view: 9 functions are pure register/scheduling permutations
 | Address | File | Function | Cause | Built | Orig | Diff bytes | Inst delta | First original | First built | ret / EH-state notes |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0x40a850 | src/unk_40a640.cpp | StageSign::Step | order | 2098 | 2098 | 18 | 0 | `fstp   DWORD PTR [ebp-0xc0]` | `mov    edx,DWORD PTR [esi+0x1e4]` |  |
-| 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8664 | 8656 | 4870 | 41 | `mov    ecx,DWORD PTR [ebp+0x10]` | `mov    eax,DWORD PTR [ebp+0x8]` |  |
+| 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8682 | 8656 | 4702 | 13 | `mov    ecx,DWORD PTR [ebp+0x10]` | `mov    eax,DWORD PTR [ebp+0x8]` |  |
 | 0x40fcc0 | src/unk_40c790.cpp | StageGrid::Build | other | 1716 | 1716 | 6 | 0 | `mov    DWORD PTR [ebp-0x10],ecx` | `mov    DWORD PTR [ebp-0x18],ecx` |  |
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | other | 3423 | 3423 | 436 | 20 | `mov    DWORD PTR [ebp-0x4c],ecx` | `mov    DWORD PTR [ebp-0x48],ecx` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,7,8,7,9,7,10,7,11,7,12,7,13,7,5,15,17,15,5 |

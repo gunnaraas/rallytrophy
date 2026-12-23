@@ -82,19 +82,20 @@ static __forceinline double SumSq(double z, double y) { double yy = y * y; retur
 // 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
 void Stage::AddPoint()
 {
-    int n = trackPoints.Size();
+    // 2026-12-23 (iteration 322): Stage::trackPoints is a std::vector<TrackPoint>. Previous lines: commit 0ef44b3d.
+    int n = trackPoints.size();
     int i = n - 1;
     TrackObj* o = trackObj;
     TrackBody* body = o->body;
     Vec3 pos(body->m.translation());
-    TrackPoint* p = trackPoints.first;
+    TrackPoint* p = trackPoints.begin();
     Vec3 d = pos - *(Vec3*)p[i].pos;
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
         tp.index = n;
         memcpy(&tp, &o->body->m, 0x40);
-        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints.first[i].distance;
+        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints[i].distance;
         trackPoints.push_back(tp);
     }
 }
@@ -180,7 +181,7 @@ struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor a
 // Stage::~Stage 0x40ebc0 (2001 B / 237 differing, orig 1975: the member's destructor expands differently) in src/unk_40c790.cpp.
 void Stage::LoadReset()
 {
-    std::string path = *(std::string*)&name + "data/reset";
+    std::string path = name + "data/reset";   // 2026-12-23 (iteration 322): Stage::name is a std::string. Previous line: commit 0ef44b3d.
     char* num = DAT_005084e4;
     _itoa(stageCount, num, 10);
     path += num;

@@ -753,10 +753,10 @@ void ModelFile::ReadLight(File* file)
     float b = ReadModelFloat(file);
     float c = ReadModelFloat(file);
     float d = ReadModelFloat(file);
-    o->q128.a = vx;
-    o->q128.b = vy;
-    o->q128.d = 0;
-    o->q128.c = vz;
+    o->color.x = vx;
+    o->color.y = vy;
+    o->color134 = 0;
+    o->color.z = vz;
     o->f174 = a;
     o->f170 = d;
     o->f16c = c;

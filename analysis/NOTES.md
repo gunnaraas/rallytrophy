@@ -11996,3 +11996,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - TriCollector with the plain vector (measured in a scratch copy): `hits.clear()` keeps Stage::UpdateAnimal exact (landed, works with TriVector too); an inline member `void Clear() { hits.clear(); }` also keeps StageSign::Step at 18.
   Still expanding erase inline: Car::PlaceAt (3646 against 3623) and ViewManager::UpdatePose (3512 against 3489), also with Reset() = clear + limit. TriCollector::Gather expands insert (original: call 0x4bc680) with push_back, insert(end, x),
   insert(end, 1, x), Add(), and with the box test as an inline function. NEXT: compute the budget of these three with inlsim.py (more sites or fewer nodes: accessors, real operators); then the header line and the two leads.
+
+## Iteration 323, fourth part (include/stage.h on real containers; Stage::Stage 4702) (2026-12-23)
+
+- include/stage.h has real std::string, std::vector and Vec3 members; StString, StVecBase, StPtrVecOut, StPtrVec, StHitVec, StVecD, StRecVec, TrackPointVec, StVec3, StStart, StQuery, StNode, StNodeD, StList, SndPath, PropPath, StPath, NameOf
+  retired (previous lines: commit 8ca434e0). ShadowObject::color, StageScene::meshTint / lightColor are Vec3. Stage::Load, Stage::Reset, LoadSoundFiles stay exact on real strings with the 1.00 log calls (two tagged one-use helpers: Sfx, SetLoop).
+  Phantoms 429 -> 405 definite, relocset 3 -> 2 differ. LoadConfig 0x411600 paid by removing two unused classes.
+- RULE: a reserve() one inline level down (a Reserve member of the collector) leaves its size() a call, as in the original.
+- Stage::Stage 0x40c9b0: 8664 / 4870 -> 8682 / 4702, raw insdiff 688 -> 558, x87check 0 of 37. All 19 log calls of 1.00 are in. The inline total before the last c_str is 35715 and must be in (34964, 35000]: about 715 too many; candidate: a cheaper
+  spelling of a helper used many times (Row(i): 16 uses of 31 nodes). Progress() for SpanAt: 35057 but three push_backs call max_size. Open: sky loop counter in ecx beside its slot, order of the start stores, light colour, name read again at the throws.
+- analysis/leads/stage_ctor_322/ is merged except forced_504.patch (diagnosis only; no longer applies).
+- Wish: SceneNode::name as std::string (the constructor reads it through a cast at each use).
+- Result of iteration 323: 2063 -> 2064 / 21. Baselines: ehcheck 6 (535 / 529), reloccheck 37 / 0, relocset 2 of 21 differ, phantoms 405.

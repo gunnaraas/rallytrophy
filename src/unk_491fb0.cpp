@@ -1466,7 +1466,7 @@ int RaceSession::RaceLoop(int demo)
 #if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
 #endif
-                        StVec3* limits = &m_stage->vec24d8;
+                        Vec3* limits = &m_stage->vec24d8;   // 2026-12-23 (iteration 323): was StVec3*
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {

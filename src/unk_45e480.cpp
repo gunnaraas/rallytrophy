@@ -902,12 +902,12 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         skid[i].SetQuality(slot);
     }
     ShadowCaster* so = new ShadowCaster;
-    Set3f(&so->q128.a, shadowTint.x, shadowTint.y, shadowTint.z);
-    Set4f(&so->q128.a, 1.0f, 1.0f, 0.85f, 0.0f);
+    Set3f(&so->color.x, shadowTint.x, shadowTint.y, shadowTint.z);
+    Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->f174 = 1.0f;
     so->id = ~(1 << DAT_00508f60) & 0x7f;
     shadow = so;
-    so->q128.d = 0;
+    so->color134 = 0;
     so->f158 = 150.0f;
     so->f16c = 0.08726646751f;
     so->f170 = 1.04719758034f;
