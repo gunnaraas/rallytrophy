@@ -282,18 +282,18 @@ public:
 };
 #endif
 // Inverts a rotation + translation matrix in place (inlined in the original).
-static inline void InvertRigid(float* m, float tz)
+static inline void InvertRigid(float* m)
 {
-    float a0 = m[0], a1 = m[1], a4 = m[4], a5 = m[5], a8 = m[8], a9 = m[9];
-    float x = a0 * m[12];
-    x = m[2] * tz + x;
-    x = -(a1 * m[13] + x);
-    float y = a4 * m[12];
-    y = m[6] * tz + y;
-    y = -(a5 * m[13] + y);
-    float z = a8 * m[12];
-    z = m[10] * tz + z;
-    z = -(a9 * m[13] + z);
+    // 2026-12-22 (iteration 308): the rows are read from m directly and the z translation from m[14] (was six named copies a0..a9 and a parameter; previous lines: commit a913c86d).
+    float x = m[0] * m[12];
+    x = m[2] * m[14] + x;
+    x = -(m[1] * m[13] + x);
+    float y = m[4] * m[12];
+    y = m[6] * m[14] + y;
+    y = -(m[5] * m[13] + y);
+    float z = m[8] * m[12];
+    z = m[10] * m[14] + z;
+    z = -(m[9] * m[13] + z);
     m[12] = x;
     m[13] = y;
     m[14] = z;
@@ -369,6 +369,13 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // 2026-12-22 (iteration 307, ~9 variants): 3722 / 344 unchanged. Scheduler trace of the trunk block: the position.z load has priority 130048
 // (height 92), the rep movs 120832, so z is loaded first; the original has it after the copy and the x / y loads. No gain: r->f1c.. passed to
 // Push directly (worse), one shared i, HitRec& in loop 2, `!= NULL` null tests (identical), inv2 declared at the top or a second part local (worse).
+// 2026-12-22 (iteration 308, ~350 variants): 344 -> 178 differing (3722 B). Kept, all natural: `if (v->trunk) { ModelObject* part = v->trunk; ..`
+// (own `part` per block; the shared one tested first loaded position ahead of the rep movs), the translation copied as three plain floats (the int
+// puns are gone), InvertRigid without the six named copies, trans before mat, in / mat / out in the transform loops. The trunk / hood load order now
+// equals the original's. Open: (1) loop 2: the cursor web (priority 97) has edi 800 against ebx 900 and takes edi; the original needs ebx cheaper,
+// i.e. the zero web's remaining register and the ebx-only neighbours the other way round; (2) `cmp ebx,ecx` against `test ebx,ebx`: the zero is
+// still pooled in ecx after the clamps; (3) v's spill slot (-0x30, original -0x14). No gain: clamp helpers on the zones, null-test spellings,
+// `continue` in loops 2 / 5 and the wheel loop, the block as one inline helper (same bytes), memcpy for the matrix, row dot helpers.
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -385,8 +392,8 @@ void Car::ProcessContacts()
     float inv = 1.0f / (v->hitMax - lo);
     HitBody* body = v->body;
     Vec3 centre;
-    const float* mat = body->matrix;
     const float* trans = body->pos;
+    const float* mat = body->matrix;
     const float* centreP = body->centre;
     const float* in = centreP;
     float* out = (float*)&centre;
@@ -486,20 +493,22 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
 #endif
-    ModelObject* part = v->trunk;
-    if (part) {
+    // 2026-12-22 (iteration 308): each block tests the member and has its own `part`; position copied as floats. Previous lines: commit a913c86d.
+    if (v->trunk) {
+        ModelObject* part = v->trunk;
         SceneTransform inv2;
         MeshNode* pm = part->meshes.At(0);
         inv2 = part->local;
-        *(int*)&inv2.m[12] = *(int*)&part->position.x;
-        *(int*)&inv2.m[13] = *(int*)&part->position.y;
-        InvertRigid(inv2.m, part->position.z);
+        inv2.m[12] = part->position.x;
+        inv2.m[13] = part->position.y;
+        inv2.m[14] = part->position.z;
+        InvertRigid(inv2.m);
         for (i3 = 0; i3 < v->count; i3++) {
             HitRec* r = &v->rec[i3];
             Vec3 local;
             const float* in = &r->pos.x;
-            float* out = (float*)&local;
             const float* mat = inv2.m;
+            float* out = (float*)&local;
             MATRIX_TRANSFORM();
             float fx = r->f1c;
             float fy = r->f20;
@@ -507,7 +516,6 @@ void Car::ProcessContacts()
             pm->Push((float*)&local, fx, fy, fz);
         }
     }
-    part = v->hood;
 #if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
     if (part) {
         PartMatrix inv2;
@@ -517,19 +525,21 @@ void Car::ProcessContacts()
         *(int*)&inv2.m[13] = *(int*)&part->pos[1];
         InvertRigid(inv2.m, part->pos[2]);
 #endif
-    if (part) {
+    if (v->hood) {
+        ModelObject* part = v->hood;
         SceneTransform inv2;
         MeshNode* pm = part->meshes.At(0);
         inv2 = part->local;
-        *(int*)&inv2.m[12] = *(int*)&part->position.x;
-        *(int*)&inv2.m[13] = *(int*)&part->position.y;
-        InvertRigid(inv2.m, part->position.z);
+        inv2.m[12] = part->position.x;
+        inv2.m[13] = part->position.y;
+        inv2.m[14] = part->position.z;
+        InvertRigid(inv2.m);
         for (i4 = 0; i4 < v->count; i4++) {
             HitRec* r = &v->rec[i4];
             Vec3 local;
             const float* in = &r->pos.x;
-            float* out = (float*)&local;
             const float* mat = inv2.m;
+            float* out = (float*)&local;
             MATRIX_TRANSFORM();
             float fx = r->f1c;
             float fy = r->f20;

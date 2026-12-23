@@ -377,6 +377,12 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // `s[k] * normal[0]` operand ties (rec's symbol number: record first is 31; 224 / 225, i.e. material before rec, flips them), a few frame
 // slots one place off and the final return's fld. Material first (MSRVTC: chunk, model, twoSided, rec, verts, tri, cnt) has fewer lines with the slots masked
 // (28 against 48) but 1633 B.
+// 2026-12-22 (iteration 308, ~2500 variants): 102 -> 100 differing (1635 B). Kept: `return 1.0f` (was DAT_004e1348, commit a913c86d): the last return's fld is now
+// in the original's place. Traced: i takes edi (and the zero stays pooled) only if a short web takes edx at the loop head, so that i has no register left
+// and is split before set (priority 20) is coloured. That happens when material is read while the chunk web is still live (material before count); the
+// original reads count first and still has i in edi, with five uses of i. All orders of the six reads with chunk-> for material and count, three quarters of the orders
+// with set->chunks[i] throughout, and samples of the other mixes, 64 `continue` / nested combinations, counted-up and int loops: none gives that. A chunk local used for the count alone (material, twoSided,
+// record, indices, vertices, count) gives 41 bytes with all slots right, but loads the chunk pointer once instead of three times: not kept (one-use local).
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;
@@ -386,7 +392,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
         SegmentInfo* seg = &DAT_00581de8;
         if ((n->flags & 4) == 0) {
             if ((n->flags & 8) == 0)
-                return DAT_004e1348;
+                return 1.0f;
             SceneTransform m;
             // 2026-12-22 (iteration 298): DotZYX rows. Previous lines (commit 10ee0b4): `float* w = n->world.m;`, `m.SetInverseOf(n->world);`,
             // `m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);`, `m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);`,
@@ -480,6 +486,6 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             }
         }
     }
-    return DAT_004e1348;
+    return 1.0f;
 }
 

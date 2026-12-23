@@ -11445,3 +11445,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Operand sort key also depends on the symbol number mod 8 for the inlined `this` local (UpdatePose, `look += d * t`: 604 against 710 swaps, 607 does not).
 - TrackSelectMenu::Setup 0x4418d0 reacts to the symbol count too (off at about 1 of 64 residues, 718 bytes).
 - Open: CollectNearbyGeometry's ay scaling window; PlaceAt's windows (trans / pos zero stores, the push before Collect, `dir *= k`, b's home store, qp loads, settle-loop dir.x), not traced.
+
+## Iteration 308 (Car::ProcessContacts 344 -> 178; TraceNodeSweep's loop head) (2026-12-22)
+
+- Car::ProcessContacts 0x459910 (3722, 344 -> 178): each part block tests the member and declares its own `part` (299 -> 213; a shared `part` tested first put the position loads ahead of
+  `rep movs`); the translation copied as plain floats, the integer puns gone (213 -> 178); InvertRigid reads m[] directly. Open: loop 2's cursor web (priority 97) has edi 800 / ebx 900
+  and needs ebx cheaper; `cmp ebx,ecx` against `test ebx,ebx` (zero still pooled after the clamps); v's spill slot (-0x30, original -0x14).
+- TraceNodeSweep 0x4bb3a0 (1635, 102 -> 100, literal 1.0f returns). The deciding web is `set` (priority 20 to 24), not i's neighbour (corrects iteration 307): if i still has a free register
+  when set is coloured, set takes edi and the zero loses it. i is split in time only when a short web takes edx at the loop head, i.e. material read before count; the original reads
+  count first and still has i in edi. Pointer: material, twoSided, rec, indices, vertices, count with a chunk local for the count alone gives 41 with all slots right, one tie left (not
+  kept: one-use local, chunk pointer loaded once).

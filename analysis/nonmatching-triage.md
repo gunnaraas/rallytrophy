@@ -31,7 +31,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 5026 | 5003 | 3104 | 92 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x4581f0 | src/unk_4581f0.cpp | Car::CollectNearbyGeometry | order | 923 | 923 | 24 | 0 | `fmul   DWORD PTR [ebp-0x48]` | `add    edx,0x14` |  |
-| 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 344 | 14 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x30],esi` |  |
+| 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 178 | 14 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x30],esi` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 84 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |
 | 0x45cc30 | src/unk_45ad10.cpp | Car::PlaceAt | other | 3623 | 3623 | 124 | 4 | `mov    DWORD PTR [esi+0x54],ecx` | `fstp   DWORD PTR [esi+0x14]` |  |
 | 0x45e480 | src/unk_45e480.cpp | ??0Car@@QAE@PAVTextureCacheState@@HHHHHI@Z | size | 13661 | 13705 | 8622 | 34 | `mov    DWORD PTR [ebx+0x8],0x2` | `xor    ecx,ecx` |  |
@@ -52,4 +52,4 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x4a2270 | src/winmain.cpp | FUN_004a2270 | other | 461 | 461 | 1 | 0 | `jle    0x4a22eb` | `jle    0x4a232f` |  |
 | 0x4a97f0 | src/unk_4aa430.cpp | WrappedGlyphFont::PrintWide | other | 782 | 782 | 9 | 0 | `mov    DWORD PTR [esp+0x5c],ecx` | `mov    DWORD PTR [esp+0xc],ecx` |  |
 | 0x4b9d30 | src/unk_4b9d30.cpp | ShadowUpdater::Update | size | 1704 | 1750 | 1182 | 32 | `mov    DWORD PTR [ebp-0x64],ecx` | `mov    DWORD PTR [ebp-0x54],ecx` |  |
-| 0x4bb3a0 | src/unk_4bb170.cpp | TraceNodeSweep | other | 1635 | 1635 | 102 | 10 | `mov    DWORD PTR [ebp-0x44],edx` | `mov    DWORD PTR [ebp-0x48],edx` |  |
+| 0x4bb3a0 | src/unk_4bb170.cpp | TraceNodeSweep | other | 1635 | 1635 | 100 | 10 | `mov    DWORD PTR [ebp-0x44],edx` | `mov    DWORD PTR [ebp-0x48],edx` |  |
