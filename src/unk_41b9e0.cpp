@@ -795,12 +795,9 @@ inline Vec3& Axis(SceneTransform& m, int i) { return *(Vec3*)&m.m[i * 4]; }
 static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 {
     hit->tri = t;
-    hit->pt.x = cp.x;
-    hit->pt.y = cp.y;
-    hit->pt.z = cp.z;
-    hit->n.x = n.x;
-    hit->n.y = n.y;
-    hit->n.z = n.z;
+    // 2026-12-22 (iteration 312): whole-vector copies, same bytes. Previous lines: commit 8b843699.
+    hit->pt = cp;
+    hit->n = n;
     hit++;
 }
 
@@ -837,6 +834,11 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
 // 2026-12-22 (iteration 288, shared-cause check for CollideWith's frame layout, no compile of its own): Collide's plane copies are not
 // count-sensitive the way CollideWith's are (iteration 286: its negated normals as block copies change nothing). Kept, same bytes: VertMask
 // calls the real CarBody::PlaneMask (was the CPMask view; the call now resolves to 0x41ba60). 3416 / 2393, raw insdiff 1259 unchanged.
+// 2026-12-22 (iteration 312): 3428 / 2267 -> 3426 / 2258 bytes / differing, raw insdiff 1248 -> 815 lines (683 with the lead at pl[]),
+// x87check 1 -> 0. Every plane d reads its own pl[i].n; points add `position`; SceneBounds instead of the float view; no `mt` local (m in
+// edi and t spilled as the original); cp beside nrm; centre distance as t - m. Open: the first loop's `it` gets ebx (colouring priority
+// 41, the original leaves it in [ebp+8]); the mask loop keeps c in memory (original: ebx); our centre copy is hoisted out of the inner
+// loop (original: inside); hit store order. Previous lines of the body: commit 8b843699.
 int CarBody::Collide(TriCollector* q, int unused)
 {
     ColHolder* b = attach;
@@ -844,21 +846,21 @@ int CarBody::Collide(TriCollector* q, int unused)
     if (b == 0) {
         return 0;
     }
-    float* bp = &b->box.a.x;
+    const SceneBounds& box = b->box;
     Vec3 ex = local.Row(0);
     Vec3 ey = local.Row(1);
     Vec3 ez = local.Row(2);
     Vec3 mn, mx;
-    ex.x = (bp[3] - bp[0]) * ex.x;
-    ex.y = (bp[3] - bp[0]) * ex.y;
-    ex.z = (bp[3] - bp[0]) * ex.z;
-    ey.x = (bp[4] - bp[1]) * ey.x;
-    ey.y = (bp[4] - bp[1]) * ey.y;
-    ey.z = (bp[4] - bp[1]) * ey.z;
-    ez.x = (bp[5] - bp[2]) * ez.x;
-    ez.y = (bp[5] - bp[2]) * ez.y;
-    ez.z = (bp[5] - bp[2]) * ez.z;
-    Xform(&mn.x, bp, &local.Row(0).x, &position.x);
+    ex.x = (box.b.x - box.a.x) * ex.x;
+    ex.y = (box.b.x - box.a.x) * ex.y;
+    ex.z = (box.b.x - box.a.x) * ex.z;
+    ey.x = (box.b.y - box.a.y) * ey.x;
+    ey.y = (box.b.y - box.a.y) * ey.y;
+    ey.z = (box.b.y - box.a.y) * ey.z;
+    ez.x = (box.b.z - box.a.z) * ez.x;
+    ez.y = (box.b.z - box.a.z) * ez.y;
+    ez.z = (box.b.z - box.a.z) * ez.z;
+    Xform(&mn.x, &box.a.x, &local.Row(0).x, &position.x);
     mx = mn;
     if (NEG(ex.x)) mn.x = mn.x + ex.x; else mx.x = mn.x + ex.x;
     if (NEG(ex.y)) mn.y = mn.y + ex.y; else mx.y = mn.y + ex.y;
@@ -910,27 +912,28 @@ int CarBody::Collide(TriCollector* q, int unused)
             CPlane sph;
             CPlane pl[6];
             ScenePoint pt;
-            Vec3 pp = position;
-            Xform(&sph.n.x, bp + 6, &local.Row(0).x, &position.x);
-            sph.d = bp[9];
+            // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
+            // LEAD, not merged: the original's unwind map has one more empty-destructor object here (state 8, ebp-0x80); what it is, is not known.
+            Xform(&sph.n.x, &box.c.x, &local.Row(0).x, &position.x);
+            sph.d = box.d;
+            pt = box.a.z * local.Row(2) + position;
             pl[0].n = local.Row(2);
-            pt = bp[2] * local.Row(2) + pp;
-            pl[0].d = pt.x * local.Row(2).x + pt.y * local.Row(2).y + pt.z * local.Row(2).z;
-            pt = bp[5] * local.Row(2) + pp;
+            pl[0].d = pt.x * pl[0].n.x + pt.y * pl[0].n.y + pt.z * pl[0].n.z;
+            pt = box.b.z * local.Row(2) + position;
             pl[1].n = -local.Row(2);
             pl[1].d = pt.x * pl[1].n.x + pt.y * pl[1].n.y + pt.z * pl[1].n.z;
-            pt = bp[0] * local.Row(0) + pp;
+            pt = box.a.x * local.Row(0) + position;
             pl[2].n = local.Row(0);
-            pl[2].d = pt.x * local.Row(0).x + pt.y * local.Row(0).y + pt.z * local.Row(0).z;
-            pt = bp[3] * local.Row(0) + pp;
+            pl[2].d = pt.x * pl[2].n.x + pt.y * pl[2].n.y + pt.z * pl[2].n.z;
+            pt = box.b.x * local.Row(0) + position;
             // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
             // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
             pl[3].n = -local.Row(0);
             pl[3].d = pt.x * pl[3].n.x + pt.y * pl[3].n.y + pt.z * pl[3].n.z;
-            pt = bp[1] * local.Row(1) + pp;
+            pt = box.a.y * local.Row(1) + position;
             pl[4].n = local.Row(1);
             pl[4].d = pt.x * pl[4].n.x + pt.y * pl[4].n.y + pt.z * pl[4].n.z;
-            pt = bp[4] * local.Row(1) + pp;
+            pt = box.b.y * local.Row(1) + position;
             pl[5].n = -local.Row(1);
             pl[5].d = pt.x * pl[5].n.x + pt.y * pl[5].n.y + pt.z * pl[5].n.z;
 
@@ -964,14 +967,12 @@ int CarBody::Collide(TriCollector* q, int unused)
             DAT_00508510.Init();
             int result = 0;
             Tri3 ta, tb;
-            Vec3 cp;
             BodyElem* hit = elems;
-            Tri* mt = (Tri*)model->tris;
             int nTris = model->nTris;
             int cnt = 0;
             int gen = 1;
             for (Tri* t = head; t != 0; t = t->next, gen++) {
-                Tri* m = mt;
+                Tri* m = (Tri*)model->tris;
                 const float* v0 = &t->v[0]->x;
                 const float* v1 = &t->v[1]->x;
                 const float* v2 = &t->v[2]->x;
@@ -979,7 +980,12 @@ int CarBody::Collide(TriCollector* q, int unused)
                 ta.Init(v0, v1, v2, &tn->x, t->d);
                 for (int n = nTris; n != 0; n--, m++) {
                         float rr = (m->r + t->r) * (m->r + t->r);
-                        float dx = m->c[0] - t->c[0], dy = m->c[1] - t->c[1], dz = m->c[2] - t->c[2];
+                        // 2026-12-22 (iteration 312): the original copies the centre (y and z through the stack), 12 bytes of its frame.
+                        RawVec3 tc;
+                        tc.x = t->c[0];
+                        tc.y = t->c[1];
+                        tc.z = t->c[2];
+                        float dx = tc.x - m->c[0], dy = tc.y - m->c[1], dz = tc.z - m->c[2];
                         float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
@@ -987,6 +993,9 @@ int CarBody::Collide(TriCollector* q, int unused)
                             const float* w1 = &m->v[1]->x;
                             const float* w2 = &m->v[2]->x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
+                                // 2026-12-22 (iteration 312): declared here, not before the loops: the original is in EH state 0x10
+                                // (not 0x11) at the loop entry and goes to 0x12 in one store.
+                                Vec3 cp;
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
                                     *m->e[0] = gen;

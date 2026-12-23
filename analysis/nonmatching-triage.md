@@ -21,7 +21,7 @@ Instruction-multiset view: 8 functions are pure register/scheduling permutations
 | 0x40fcc0 | src/unk_40c790.cpp | StageGrid::Build | other | 1716 | 1716 | 12 | 4 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x34],esi` |  |
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | size | 2329 | 2332 | 496 | 8 | `mov    eax,DWORD PTR [ebp-0x2c]` | `mov    edx,DWORD PTR [edi]` |  |
-| 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3428 | 3423 | 2267 | 50 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
+| 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3426 | 3423 | 2258 | 25 | `mov    DWORD PTR [ebp-0x4c],ecx` | `mov    DWORD PTR [ebp-0x48],ecx` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,7,8,7,9,7,10,7,11,7,12,7,13,7,5,15,17,15,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | size | 6013 | 6021 | 5248 | 28 | `mov    DWORD PTR [ebp-0x54],ecx` | `mov    DWORD PTR [ebp-0xc8],ecx` |  |
 | 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1864 | 21 | `je     0x41fc46` | `je     0x41fc45` |  |
 | 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | size | 1860 | 1861 | 1575 | 22 | `je     0x420393` | `je     0x420392` |  |

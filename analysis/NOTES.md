@@ -11583,3 +11583,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   computed from base + i and the second pointer never forms); Dot by reference gives eax = c + 0x20; vectors declared before they are filled. Left: neg must be numbered above t (now 12 / 10 against 26 / 30);
   r2's slot (-0x90, ours -0x78); r2 written by component puts almost every slot right (1394) but is 28 bytes short.
 - Lever: a pointer that is stepped with the counter against `base + i`: only the stepped one gets field pointers from strength reduction.
+
+## Iteration 312, first part (CarBody::Collide) (2026-12-22)
+
+- CarBody::Collide 0x41ca70 (3428 -> 3426 of 3423; raw insdiff 1248 -> 815; x87check 38/38, 1 -> 0 differ; the same 39 calls): each plane's d reads its own pl[i].n, the points add `position` itself (no copy), SceneBounds
+  instead of the float view, no `mt` local (m gets edi, t is spilled), cp beside nrm in the Overlap block (EH states 0x10 -> 0x12), the triangle's centre copied, distance t - m.
+  LEAD, not merged: the original has one more object with an empty destructor after pt (EH state 8, ebp-0x80). An unused Vec3 there gives raw 683 and the original's frame 0x178; what the object is, is not known.
+  Open: the first loop's `it` (priority 41, only ebx allowed; original in [ebp+8]); the mask loop's c (original ebx, ours in memory, ebx holds v); the centre copy inside the inner loop; hit store order.
