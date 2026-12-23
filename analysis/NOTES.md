@@ -11987,3 +11987,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - METHOD: measure the number instead of guessing: trace.sh with hook 107281cd and a line window gives `op16d r..:14a{NUMBER/3} <- r..{1/5}, #OFFSET` for a member read. The trace's line numbers are not the file's: search the member's offset first.
 - Car::ProcessContacts 0x459910: 92, unchanged. The one log call of 1.00 ("damagehits: %i") is in. StageSign::Step 0x40a850: 18, unchanged; no log call in 1.00 (counterpart 0x4098b0, not mapped by v100.py); 157 removals of locals do not flip y / z.
 - So far dead log calls were missing in Stage::Stage (5) and ProcessContacts (1) and changed no bytes in either.
+
+## Iteration 323, third part (Car::Car 2790; the way to a plain vector in TriCollector) (2026-12-23)
+
+- Car::Car 0x45e480: 13662 / 2836 -> 13665 / 2790, raw insdiff 776 -> 629: CarString::AssignInline keeps the buffer pointer in a local, as ObjectName::Assign. All 29 log calls of 1.00 are format strings only and already here: no sites from them.
+  Simulated with real strings / vectors: S 12900 to 13250 nodes and 215 to 222 sites from `dir += number` on; the best real form has 14676 and 209.
+- LEADS car_ctor_323a.patch (one setter per material field: 13705 bytes = the original's length, 2180) and car_ctor_323b.patch (1618, push_back through a vector view): both need `std::vector<Tri*> hits` in TriCollector.
+- TriCollector with the plain vector (measured in a scratch copy): `hits.clear()` keeps Stage::UpdateAnimal exact (landed, works with TriVector too); an inline member `void Clear() { hits.clear(); }` also keeps StageSign::Step at 18.
+  Still expanding erase inline: Car::PlaceAt (3646 against 3623) and ViewManager::UpdatePose (3512 against 3489), also with Reset() = clear + limit. TriCollector::Gather expands insert (original: call 0x4bc680) with push_back, insert(end, x),
+  insert(end, 1, x), Add(), and with the box test as an inline function. NEXT: compute the budget of these three with inlsim.py (more sites or fewer nodes: accessors, real operators); then the header line and the two leads.

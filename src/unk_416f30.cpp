@@ -583,7 +583,7 @@ tail:
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
-        trace->hits.Erase(trace->hits.begin(), trace->hits.end());
+        trace->hits.clear(); // 2026-12-23 (iteration 323): was TriVector::Erase(begin(), end()), commit 553a0dce
         // 2026-12-19 (iteration 277): the TriCollector (previous line `trace->mode = 0xf;`: commit f85f30c).
         trace->limit = 0xf;
         // 2026-12-22 (iteration 308): TriCollector::SetSphere (same bytes; the box stays, lo / hi are AnimVec). Previous line: commit a913c86d.

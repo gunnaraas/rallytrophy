@@ -171,12 +171,15 @@ public:
         CARSTRING_GROW_BODY((ptr = 0, len = 0, res = 0))
     }
     // assign(const char*) expanded inline (the name of the left rear light glow object).
+    // 2026-12-23 (iteration 323): the buffer pointer is taken before the copy, as in ObjectName::Assign. Previous lines: commit 1a3dffb7.
     void AssignInline(const char* s)
     {
         unsigned int n = strlen(s);
         if (GrowCallTidyCall(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
+            char* p = ptr;
+            memcpy(p, s, n);
+            len = n;
+            p[n] = 0;
         }
     }
     const char* c_str() const { return ptr == 0 ? NullStr::Get() : ptr; }
@@ -374,6 +377,17 @@ struct TexView {
 // call (frame +4). That needs `std::vector<Tri*> hits` in TriCollector instead of TriVector (one constructor level less). With it the reset
 // block and the driverDir block are exact: analysis/leads/car_ctor_322.patch, 2745 differing.
 // In the original the share at `dir += number` is below 111 and at the next `+=` at least 111; we have too few sites there (163, about 222-247 needed).
+// 2026-12-23 (iteration 323): 13662 -> 13665 bytes, 2836 -> 2790 differing, raw insdiff 776 -> 629 lines. CarString::AssignInline keeps the buffer
+// pointer in a local across the copy, as ObjectName::Assign does. Previous lines: commit 1a3dffb7.
+// 1.00 log calls: all 29 of 0x4583b0 pass only a format string and all are here already, at the same places: no missing inline sites come from them.
+// Inline budget, simulated with real std::string / std::vector: the original's calls (from `dir += number` on) all fit S of about 12900 to 13250 nodes
+// with about 215 to 222 sites. The best real-string form has 14676 nodes and 209 sites (14244 bytes), so 1500 to 2000 nodes are still too many.
+// `reserve` is a call in the original where a direct site would be inlined, so it probably sits in an inline TriCollector member (a guess).
+// Loop node, traced: its web has weight 4 when it is coloured and gets edi; the original keeps it in memory, which needs weight 0: one reload marker
+// more or one reference less. The `while (node)` form, field setters, arm helpers and direct Data() calls do not change that with the header patch.
+// Leads (both need the header line of analysis/leads/car_ctor_322.patch): analysis/leads/car_ctor_323a.patch, one setter per material field in the
+// loop: 13705 bytes, the original's length, 2180 differing; analysis/leads/car_ctor_323b.patch, setters and push_back through a vector view: 1618.
+// Without the header line the same setters move the frame: 10395 to 10501 differing.
 Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
