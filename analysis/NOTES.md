@@ -12045,3 +12045,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   Open: (1) that max_size in the first `ai += "data/stage"` (nested budget 39, needs 41); (2) registers from the blockObjs loop on: `SceneNode* node = e->node;` before Cell() gives 735 / raw 147 (one use, no sibling: lead); (3) start stores:
   SetStart(vec1c, 0.0f, 1000.0f, 0.0f) fixes the hunk but moves the call set; (4) light rows: m[8], m[10], then m[4..6], same; (5) `push eax` of `_itoa(a, ...)` too early. 2 to 4 together: raw 159, total 35057.
 - Result of iteration 324: 2064 -> 2065 / 20. Baselines: ehcheck 6 (536 / 530), reloccheck 37 / 0, relocset 3 of 20 (the third is that max_size), phantoms 401.
+
+## Iteration 325, first part (leftovers of 1.00: nothing in four functions) (2026-12-23)
+
+- ScanObstacles 0x49ffa0 (183) and CanOvertake 0x49f1f0 (338): the 1.00 counterparts (0x4993b0, 0x498640) are identical after masking: no leftovers, and no second witness.
+- ShadowUpdater::Update 0x4b9d30 (16; 1.00 at 0x4b5400): the only code change is the clip translation. 1.00 adds cl[12] / cl[13] per vertex (0x4b5a26, 0x4b5a45), 1.01 computes `angle + cl[12]` and `0.5 - cl[13]` before the loop. Every value is used in
+  both builds: no candidate for the 2 + 20 missing symbols. 1.00 has the same product order in b (q0, q8, q4).
+- StageSign::Step 0x40a850 (18; 1.00 at 0x4098b0 to 0x409db7): 1.00 has no box-axis sweep. It has a timer instead (0x409a90 to 0x409ae3: m_60 -= dt; when negative it copies the position, sets 100, radius 6.0, and runs a query), and stop
+  thresholds of 0.0001 (1.01: 0.001). As unused leftovers these emit code, add an EH state or change nothing (25 combinations). The sort key of a square is 96 * symbol number mod 65536; dir.y / dir.z are 714 / 716, and y comes first only if the wrap
+  falls between them: y at 682 or lower, or some 650 symbols more. Leftovers only ADD symbols, so what is missing is FEWER symbols (32 or more) before `dir`; the sweep is new in 1.01, so 1.00 cannot show it.
