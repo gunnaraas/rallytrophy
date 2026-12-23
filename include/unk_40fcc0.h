@@ -49,8 +49,9 @@ struct GridCell {
     std::vector<GridNodeRef*> nodes;               // 0x60: first at 0x64, last at 0x68
     GridRefVec refs;                               // 0x70: first at 0x74, last at 0x78
     BYTE pad80[0x90 - 0x80];
-    GridPtrVec records48;                          // 0x90
-    GridPtrVec records2c;                          // 0xa0
+    // 2026-12-23 (iteration 317): typed; GridPtrVec before (here and BYTE* in StageGrid). Previous lines: commit ee7ce195.
+    std::vector<struct Checkpoint*> records48;     // 0x90
+    std::vector<struct NpfRec*> records2c;         // 0xa0
 };
 
 class StageGrid {
@@ -72,15 +73,17 @@ public:
     BYTE* cells;                                   // 0x19c
     BYTE pad1a0[0xa04 - 0x1a0];
     int count48;                                   // 0xa04
-    BYTE* records48;                               // 0xa08
+    struct Checkpoint* records48;                  // 0xa08
     BYTE pad_a0c[0x1364 - 0xa0c];
 #if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h)
     LoadingLabel* label;                           // 0x1364
 #endif
     LoadScreen* label;                             // 0x1364
     BYTE pad1368[0x24c8 - 0x1368];
-    BYTE* records2c;                               // 0x24c8
+    struct NpfRec* records2c;                      // 0x24c8
     int count2c;                                   // 0x24cc
+    // 2026-12-23 (iteration 317): the loading bar inside one phase, written out in Build before.
+    void Progress(float done, float total, const LoadSpan& phase) { label->Draw((done / total) * phase.span + phase.start); }
     GridCell* Cell(float* pos);                    // 0x411080
 };
 #endif

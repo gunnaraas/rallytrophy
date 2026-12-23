@@ -71,7 +71,7 @@ include/unk_40fcc0.h:25 [definite] declared GridPtrVec::Ucopy, real Fun_00424320
 include/unk_40fcc0.h:26 [definite] declared GridPtrVec::Ufill, real Fun_00424350 @0x424350 (other class)
 include/unk_40fcc0.h:31 [definite] declared GridPtrVec::Ins, real vector::insert @0x4bc680 (other class)
 include/unk_40fcc0.h:44 [definite] declared GridRefVec::Ins, real vector::insert @0x4bc680 (other class)
-include/unk_40fcc0.h:84 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
+include/unk_40fcc0.h:87 [definite] declared StageGrid::Cell, real Stage::Cell @0x411080 (other class)
 include/unk_4137c0.h:26 [definite] declared FlareStringBase::Tidy, real basic_string::_Tidy @0x402700 (other class)
 include/unk_4137c0.h:27 [definite] declared FlareStringBase::Grow, real basic_string::_Grow @0x402980 (other class)
 include/unk_4137c0.h:62 [definite] declared FlareStringBase::AssignTmp, real basic_string::assign @0x4024f0 (other class)

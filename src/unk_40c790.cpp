@@ -1345,7 +1345,6 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
     }
 }
 
-#pragma optimize("a", off)
 // NONMATCHING: RALLYTROPHY 0x40fcc0
 // 1720 vs 1716 bytes: logic, calls and x87 blocks match; inline-asm helper argument stack slots and the loop-invariant ebx=0 register differ.
 // Tried 2026-10-30 night: 292->187 via `float r2 = rr*rr; if (len < r2)` and local GridPtrVec* r/a for the two Ins calls; loop forms/goto/declaration order/pragma flags (a,g,w,t,y,s) no effect; still differs: original loops are unrotated (head test once, i/ebx=0 in regs) and GridInsert block layout/slots.
@@ -1394,9 +1393,14 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // `int* d = v->last; int* f = d - 1;` at residues 0-3: 463-603 (load lands in d). Residues 3 .. 31: fild slots and sub unchanged.
 // 2026-12-22 (iteration 302, c2 slot rule, NOTES): the first loop's fild temp has 2 references and is placed last (-0x34); the original's
 // -0x14 is the slot right after the 3-reference group (made, this), so it needs 3 counted references. No natural source found.
+// 2026-12-23 (iteration 317): 12 -> 6 differing (1716): real types (records48 / records2c are std::vector<Checkpoint*> and std::vector<NpfRec*>, the arrays Checkpoint* and
+// NpfRec*), four plain push_back calls, Progress() for the two progress lines, no optimize pragma. Left: one slot swap, traced: the original has i at -0x10 and made at -0x18,
+// ours the other way round (references: k 6, two temporaries 5 each, i 4, made 3): i needs 6 references, or 5 and the first place in the tie. One `i` for all four loops
+// gives every slot, but loop 4 then adds in the other order (1714 bytes, 346). Previous lines: commit ee7ce195.
 void StageGrid::Build()
 {
     int i;
+    int k;
     for (i = 0; i < objs.size(); i++) {
         SceneNode* o = objs[i];
         unsigned int fl = o->flags;
@@ -1427,32 +1431,22 @@ void StageGrid::Build()
         }
         if (!attached) {
             StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
-            GridRefVec* r = &cell->refs;
-            r->Ins(r->end(), 1, made);
-            GridRefVec* a = &allRefs;
-            a->Ins(a->end(), 1, made);
+            cell->refs.push_back(made);
+            allRefs.push_back(made);
         }
-        label->Draw((float)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
+        Progress(i + 1, objs.size(), DAT_00508468);
     }
-    int k;
-    for (i = 0; i < nodes.size(); ) {
+    for (i = 0; i < nodes.size(); i++) {
         nodes[i]->node->Slot3();
-        unsigned int n = nodes.size();
-        label->Draw((float)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
+        Progress(i + 1, nodes.size(), DAT_00508460);
     }
     for (k = 0; k < count48; k++) {
-        BYTE* rec = records48 + k * 0x48;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x30));
-        GridPtrVec* v = &c->records48;
-        GridInsert(v, v->last, x);
+        Checkpoint* rec = &records48[k];
+        Cell(&rec->position.x)->records48.push_back(rec);
     }
     for (k = 0; k < count2c; k++) {
-        BYTE* rec = records2c + k * 0x2c;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x14));
-        GridPtrVec* v = &c->records2c;
-        GridInsert(v, v->last, x);
+        NpfRec* rec = &records2c[k];
+        Cell(rec->pointA)->records2c.push_back(rec);
     }
 }
 #if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
@@ -1526,7 +1520,7 @@ void StageGrid::Build()
     }
 }
 #endif
-#pragma optimize("a", on)   // the pragma above covers StageGrid::Build only (it was at the end of the old file)
+// 2026-12-23 (iteration 317): the pragma pair around StageGrid::Build (optimize "a" off / on) is retired. Previous lines: commit ee7ce195.
 
 
 

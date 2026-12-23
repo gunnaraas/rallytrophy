@@ -11785,3 +11785,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   mod 4 above that of unk11c's (inferred from about 25 variants).
 - What did it: Vec3 operators and Vec3::Length() instead of SubV / LengthXZ, literals 0.0f / 1.0f, PathWidth(this) and `n[i] *= kN` as in the exact UpdateLookAheadTarget, SetSpline with t * t * t. Two fakematch spots (total in two
   statements with spline / t2 at function scope; the width blend through a local). They are not proven to be the authors' spelling: `p[1] *= k` with `p[2] = p[2] * k` instead of the split total is exact as well.
+
+## Iteration 317, fifth part (StageGrid::Build 6; conditions for three tiny ones) (2026-12-23)
+
+- StageGrid::Build 0x40fcc0: 12 -> 6 of 1716. Real types: GridCell::records48 / records2c are std::vector<Checkpoint*> / std::vector<NpfRec*>, StageGrid's arrays Checkpoint* / NpfRec*, plain push_back, StageGrid::Progress(), the
+  optimize pragma pair retired. x87check shows 1 of 12: the same sum, only the slot of i. Left: one slot swap (original i -0x10, made -0x18; references k 6, two temporaries 5, i 4, made 3; i needs 6, or 5 and first in the tie).
+  Loops 3 and 4 in seven forms each, four choices of the counters (196): none. One i for all loops: slots right, loop 4's add reversed (33 raw lines). (StageCell in stage.h calls the 0xa08 records PlaceRec; the game code Checkpoint.)
+- FUN_004a2270 (1): tail merge. Ours has two `return 0` blocks with a common end of 7 bytes, under the 21-byte limit; the original has one block. About 100 forms: none.
+- WrappedGlyphFont::PrintWide 0x4a97f0 (9): slots by reference count. baseY 4, bearing / advance / pen 3, left 2, so baseY takes the dead `text` argument slot. pen or left needs at least 4 counted references. 20 forms: none.
+- MeshSet::Load 0x401cf0 (12): latch reloads go in ascending web number: ours idx 10, i 13, s 78; the original needs i < idx < s. The numbers are reused from webs freed earlier, many in the throw block, so the MsgStr / MsgError
+  stand-ins matter. Real std::string / std::logic_error give the original's calls only with 799 to 873 caller nodes; the natural form has 948, the lowest reached about 885.
