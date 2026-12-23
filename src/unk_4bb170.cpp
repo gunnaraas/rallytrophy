@@ -392,6 +392,9 @@ static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] 
 // the count's widening temp (108), which then gets ebx, and the records' begin (60) gets edx. Condition for the original's edx / ebx / ecx: the count is
 // coloured before the chunk. 1.00 (0x4b6c20) also reads count, then material from one chunk pointer, and tests the count before storing it. Tried: count
 // as unsigned short, int, in the for's init, `> 0`, and declared before material: none does it.
+// 2026-12-23 (iteration 332, code unchanged: 1635 / 100). Traced: count and loop counter are one web here (weight -20), so it is split and its short part (176, then 108)
+// is coloured after the chunk (156). With a separate loop counter the count is a short web (224 to 280) and gets ecx, the list's data eax. Still open: the records' begin
+// must find edx taken by the chunk. Best form, 27 bytes and all x87 events equal, not merged: analysis/leads/TraceNodeSweep-count-first.cpp.txt.
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
     TraceSeg loc;

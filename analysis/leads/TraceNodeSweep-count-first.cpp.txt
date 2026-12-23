@@ -1,0 +1,14 @@
+TraceNodeSweep 0x4bb3a0 (src/unk_4bb170.cpp), lead of iteration 332 (2026-12-23), NOT merged: 100 -> 27 differing bytes, 1635 / 1635,
+x87check events 30 / 30, 7 -> 0 differ, vscan lines 116 -> 30. Not merged: `cnt` has one use, the order was found with a 24-order grid,
+and the function is not exact. Replaces the loop head in the triangle walk:
+
+                    unsigned cnt = set->chunks[i]->triangleCount;
+                    SceneVertex* verts = set->chunks[i]->vertices;
+                    TriangleRecord* rec = list->records[i];
+                    MeshMaterial* model = set->chunks[i]->material;
+                    unsigned twoSided = model->flags & 1;
+                    unsigned short* tri = set->chunks[i]->indices;
+                    for (unsigned t3 = cnt; t3 != 0; t3--, rec++, tri += 3) {
+
+Left: the records' begin is in edx (original ebx), the chunk of the count in ebx (original edx), and the reads are in this order
+(original: begin, count, material, vertices, indices).

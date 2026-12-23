@@ -12216,3 +12216,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - AIDriver::CanOvertake 0x49f1f0 (338): 25 variants (helpers taking the car, the velocity or a / b; a / b as whole copies; speed1 written open): the same or worse.
 - ScanObstacles 0x49ffa0 (183): 58 variants. LEAD analysis/leads/scanobstacles_332_fill.patch (1147 bytes, 178 differing, but 66 diff lines against 58): an inline FillObstacle(this, i, body) that writes unk0.y through this->obstacles[i]
   gives the dead y copy and the two separate exits without the v4 / ForwardSpeed changes of 328. Not merged: two spellings of one access, cursor base +4 (original +8). No helper form moved the registers after the `diff` call.
+
+## Iteration 332, second part (ApplyDetailSettings exact; TraceNodeSweep lead at 27) (2026-12-23)
+
+- MenuScreen2A8::ApplyDetailSettings 0x42a210: 46 -> EXACT (159 -> 165 bytes) with `if (*GetCaps() & 4) x = 1; else x = 0;`. Traced: `>> 2 & 1` and `?:` are one shift tree before the unused-bits pass 0x1072865c, which drops a mask whose upper
+  24 bits nobody reads; with if / else that pass sees a branch, which becomes the shift one pass later, and the byte's widening is the `and ecx,0xff`.
+- LEVER: where the original has `and r,0xff; shr r,n; and r,1` (or a setcc with an extra mask), try if / else assigning constants.
+- TraceNodeSweep 0x4bb3a0 (100): traced: count and loop counter are one web, split, its short part (108) coloured after the chunk (156). A separate loop counter makes the count a short web (224 to 280): ecx as in the original. LEAD
+  analysis/leads/TraceNodeSweep-count-first.cpp.txt: 27 bytes, all 30 x87 events equal (7 differ now). Not merged: order of four statements chosen from a grid of 24, the counter used once. Left: records' begin gets edx (original ebx) and the
+  chunk ebx (original edx): the chunk has to hold edx when begin is coloured (inferred, not tested).
