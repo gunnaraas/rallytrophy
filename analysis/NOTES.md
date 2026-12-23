@@ -12029,3 +12029,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   Open: number[] at -0x80 (original -0x70), tyreLod -0x78 (-0x80), l68 / l64 / l60 / l5c turned by one slot; operand form of meshes.At(0) before SetDeformSource; first `so->color134` store 3 instructions late; vec1bcc4's insert and the path
   copy are stand-ins. The real-string version is analysis/leads/car_ctor_324_real.patch (13478 / 8786).
 - LoadConfig 0x411600 paid with one more typed Stage word in include/unk_411600.h (exact at +1, +6, +8, +9, +10, +13 declarations from the unpaid state).
+- Car::Car's slots, traced (hooks 10733b7b,1074b617,10733ce3 with the current source; the first hook is needed): with this frame the slots are sorted by references * 1000 / size, descending, first slot at the highest address.
+  - number[8]: 7 references, key 875. The 16-byte slot of tyreLod also holds three 16-byte objects with 2 references each (symbols 22, 23, 24): 15 references, key 937, so it comes first; in the original number comes first: that slot has at most
+    13 references (one of the three objects is not there: probably one of the stand-in strings) or number has 8.
+  - The five locals of the material loop (l64, l5c, l60, l58, l68) and one more have 6 references each. Their symbols (2949, 2953 to 2957) are made when the allocator spills them, in spill order; list positions 17 to 22 land at -0x68, -0x60, -0x64,
+    -0x58, -0x5c, -0x54. The original's slots need the spill order l68, l60, l64, l58, l5c (ours l64, l5c, l60, l58, l68). NOT decided by names, declaration order (8 orders) or assignment order in the two arms (all 120): look at the web
+    priorities of the five (hook 10725b42 / 107330fd) and at the form of the flags expression (`(Flags(m) & l58) | l68 | c1c`).
