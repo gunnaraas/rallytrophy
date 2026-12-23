@@ -12176,3 +12176,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   three invProd sums cannot give the original (6 term orders, 2 factor orders, every start number): either something before already numbers prod's fields, or the three texts differ in the original.
 - RainEffect::Update (36) and PrintWide (9): conditions unchanged, no variant compiled (about 260 and 290 forms are on record).
 - The 1.00 counterpart of InitEnvironment exists (tail 0x4124a7 to 0x412a5c) although v100.py lists none; same stores, same registers.
+
+## Iteration 330, second part (ProjectMeshes exact; Prepare lead at 17) (2026-12-23)
+
+- ParallelShadow::ProjectMeshes 0x471ab0 (1788 bytes): 597 -> EXACT, x87check 0 of 22. EmitVertex with one exit, PlaneDistance() for plane tests 2 and 3, references for the face, the sphere and the planes at the head of the loop body, `d` in three
+  steps. Computed: test 1 is (x + y) + z, `planes` stands before v0, and the count of shared expressions before v0 changes by one (predicted, then confirmed by one compile: 24 -> 14 lines). Found by a grid: which neutral forms supply
+  that count (336 + 451 forms, one exact; tagged fakematch). The lead patches of iterations 326 to 330 are deleted (in git at commit 0acd26a1).
+- CORRECTION to iteration 329: the "one hunk" lead had the first plane test as (z + y) + x, a real rounding difference, not an operand tie. The merge review had read the diff the wrong way round: in tools/c2trace/vscan.py's diff lines `-` is the
+  ORIGINAL and `+` is OURS. The 632 variants of that review aimed at the wrong target.
+- METHOD that worked: trace -> condition (a count is off by one, mod 4) -> ONE bounded grid over readable neutral forms (references, declaration places, steps of a sum), scored by diff lines. A grid without the condition found nothing.
+- ParallelShadow::Prepare 0x470940 (167): LEAD analysis/leads/prepare_330_17bytes.patch, 17 bytes, x87check 0 of 54: SetInverse(out, m) for both steps and for RasteriseObject; both sets of sums and the scheduler window are the original's. Blocker: the
+  first four row copies have to be direct Vec3 copies of m[i*4] (raw casts); Row(i) regroups five sums (a rounding difference; check with insdiff --resolve, the masked scan hides it). Inferred: the original's matrix has real Vec3 row members:
+  a header round for SceneTransform. SetInverseOf inline in include/scene_object.h does not work (LoadConfig flips, ShadowUpdater::Update and TraceNodeSweep grow); inline in src/unk_46fdf0.cpp it does. Left: light test 1 x, light test 3 z, plane 0 z / y.
+- Result of iteration 330: 2072 -> 2073 / 12, 97.16% of the bytes. Baselines: ehcheck 5 (544 / 539), reloccheck 32 / 0, relocset 0 of 12, phantoms 401.
