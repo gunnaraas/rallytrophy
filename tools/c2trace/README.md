@@ -88,3 +88,14 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 - `loopcheck.py c2t.out ... [-v]` checks the order rules on these lines and prints the counts. Latches are checked by replaying the insertions.
 
 Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour web of positive weight that adds to the cost of a register for the web being coloured (its number, symbol, priority, weight, allowed registers).
+
+## Added 2026-12-22 (iteration 313): symbol numbers
+
+- `10707e6a`: creation of a temporary (`@E num op <- operands`). `107017eb` / `10706247`: symbol taken from / returned to the pool
+  (`@Y`: kind, class, number, callers; `free`).
+- Class 1 numbers follow the order of first mention: a named local or reference takes one, each field of a frame local takes one
+  (right side of an assignment before the left side), a local with a constructor takes two. Blocks hold 32 numbers.
+- An inlined call numbers its parameters `this` first, then the last to the first. A parameter that can be substituted by its
+  argument gives its number back after the body, and the last number given back is used first.
+- Product of two fields of frame locals: the larger field number comes first. Sum of two such products: the larger sum of the two
+  numbers comes first. `key.py` has `field`, `deref` and `first_mentions`; run it for the self-test.

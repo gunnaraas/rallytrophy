@@ -17,7 +17,7 @@ def cc(tag,n,src):
 def scan(tag,file,addr,variants,base,show=0,quiet=True,exact=None):
     sym=next(n for a,n,_ in marked_functions(f'{R}/{file}') if a==addr)
     t=time.time()
-    with cf.ThreadPoolExecutor(8) as ex: res=list(ex.map(lambda kv:cc(tag,*kv),dict(base=base,**variants).items()))
+    with cf.ThreadPoolExecutor(6) as ex: res=list(ex.map(lambda kv:cc(tag,*kv),dict(base=base,**variants).items()))
     out={}
     for n,d,e in res:
         if not d: print('FAIL',n,e.replace('\n',' ')); continue

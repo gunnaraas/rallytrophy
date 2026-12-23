@@ -11650,3 +11650,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - CollideWith, left: load order in three plane products, the scratch rotor one step off from the first mask on (first vertex must get edx, third ecx), `A = head` stored later.
 - CollideWith, planes: all six distances as DotXYZ(p, planes[k].n): 299 -> 252, planes 0 and 1 equal the original (x87check 0 of 133). A sum order that differs in one of several identical blocks is VC6's regrouping of one
   helper, not the author's: write the helper. Left there: operand order in planes 2, 4 and 5 and the start of the cull (symbol numbers).
+
+## Iteration 313, fourth part (the symbol numbering rule; ResolveContacts 4 and ShadowUpdater::Update 16 unchanged) (2026-12-23)
+
+- Rule, proved by trace (hooks 10707e6a, 107017eb, 10706247; tools/c2trace/README.md; key.py has field / deref / first_mentions and a self-test): symbols are numbered at first mention, right side of an assignment before
+  the left; a named local or reference takes one number, each field of a frame local one, a local with a constructor two; an inlined call numbers `this` first, then its parameters from last to first, and a parameter replaced
+  by its argument gives its number back after the body (last given back, first reused). Product of two frame-local fields: larger number first. Sum of two such products: larger sum of numbers first.
+- ShadowUpdater::Update, conditions: the invProd fields start at 22; the original's order needs 19, 20, 23 or 24. invAxes.m[13] needs n(13) - n(14) > n(6) - n(5), m[14] needs > n(10) - n(9). Leads: x read just before the sums
+  (23, one load moves); `w` declared with the matrices (24, EH state breaks); invProd written through Row(3).x / .y / .z (10 bytes, but the other inverses use m[]: refused); dz before dy and uz before uy (both invAxes lines,
+  but the normalisations move). One shared inverse helper (544 forms) and natural places for one more symbol (512 forms): none.
+- ResolveContacts, LEAD with a different single hunk: `ToBody(local, v, out)` for lp and ln with DotXYZ(v, m.Row(i)) and Scale(j, jj) makes ln.x equal; then the x product of spd is swapped (c->n.x and c->imp.x tie). 737 forms of
+  that helper and 477 combinations on top: none exact.
