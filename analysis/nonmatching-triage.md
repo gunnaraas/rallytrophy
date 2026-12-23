@@ -22,7 +22,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
 | 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | order | 2332 | 2332 | 7 | 0 | `mov    eax,DWORD PTR [ebp-0x2c]` | `mov    edx,DWORD PTR [edi]` |  |
 | 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3426 | 3423 | 2290 | 27 | `mov    DWORD PTR [ebp-0x4c],ecx` | `mov    DWORD PTR [ebp-0x50],ecx` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,7,8,7,9,7,10,7,11,7,12,7,13,7,5,15,17,15,5 |
-| 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | other | 6021 | 6021 | 299 | 0 | `push   ebx` | `faddp  st(1),st` |  |
+| 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | other | 6021 | 6021 | 252 | 0 | `mov    DWORD PTR [ebp-0x44],ecx` | `mov    DWORD PTR [ebp-0x40],edx` |  |
 | 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | other | 3319 | 3319 | 104 | 16 | `fld    DWORD PTR [edi+0x4]` | `fld    DWORD PTR [edi]` |  |
 | 0x41fc60 | src/unk_41b9e0.cpp | CarBody::ResolveContacts | other | 1861 | 1861 | 4 | 4 | `fld    DWORD PTR [ebx]` | `fld    DWORD PTR [esi+0x20]` |  |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |

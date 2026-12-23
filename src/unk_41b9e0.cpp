@@ -772,6 +772,8 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 }
 
 // Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
+// 2026-12-23 (iteration 313): moved up from the Respond helpers; CollideWith's planes use it too.
+static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline unsigned int VertMask(TVert* v, const CPlane* pl)
 {
     // 2026-12-23 (iteration 313): one exit, as in CollideWith's three joins (the result is in eax on both arms). Previous lines: commit ecb20a48.
@@ -1308,6 +1310,8 @@ int ColBody::Collide(TriCollector* q, int unused)
 // `if (head == 0)`; hits / gen before v1; An after a0..a2; VertMask with one exit. Previous lines: commit ecb20a48.
 // Left: operand order (N or p loaded first) of three plane products; the scratch register rotor is one step off from the first mask on
 // (traced: the original gives the first vertex edx and the third ecx, ours the reverse), which also orders c1 / c2; `A = head` is stored later.
+// The six plane distances are one spelling, DotXYZ(p, planes[k].n) (the third sum's different order came from VC6, not from the source): 299 -> 252 bytes, planes 0 and 1 match,
+// x87check still 0 of 133. Previous lines: commit ef69630f. 252 block forms scanned (setter helpers, m by row or accessor, p per block, N by reference): none better.
 // The original's unwind state 3 (q, ebp-0x68, the slot of v1) is never read or written; Collide's state 8 is the same case.
 int CarBody::CollideWith(CarBody* other, int flag)
 {
@@ -1327,50 +1331,38 @@ int CarBody::CollideWith(CarBody* other, int flag)
     {
         const Vec3& m = local.Row(2);
         p = col->box.a.z * m + position;
-        Vec3& N = planes[0].n;
-        N = m;
-        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
-        planes[0].d = d;
+        planes[0].n = m;
+        planes[0].d = DotXYZ(p, planes[0].n);
     }
     {
         const Vec3& m = local.Row(2);
         p = col->box.b.z * m + position;
-        Vec3& N = planes[1].n;
-        N = -m;
-        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
-        planes[1].d = d;
+        planes[1].n = -m;
+        planes[1].d = DotXYZ(p, planes[1].n);
     }
     {
         const Vec3& m = local.Row(0);
         p = col->box.a.x * m + position;
-        Vec3& N = planes[2].n;
-        N = m;
-        float d = N.x * p.x; d += N.y * p.y; d += N.z * p.z;
-        planes[2].d = d;
+        planes[2].n = m;
+        planes[2].d = DotXYZ(p, planes[2].n);
     }
     {
         const Vec3& m = local.Row(0);
         p = col->box.b.x * m + position;
-        Vec3& N = planes[3].n;
-        N = -m;
-        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
-        planes[3].d = d;
+        planes[3].n = -m;
+        planes[3].d = DotXYZ(p, planes[3].n);
     }
     {
         const Vec3& m = local.Row(1);
         p = col->box.a.y * m + position;
-        Vec3& N = planes[4].n;
-        N = m;
-        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
-        planes[4].d = d;
+        planes[4].n = m;
+        planes[4].d = DotXYZ(p, planes[4].n);
     }
     {
         const Vec3& m = local.Row(1);
         p = col->box.b.y * m + position;
-        Vec3& N = planes[5].n;
-        N = -m;
-        float d = N.x * p.x; d += N.z * p.z; d += N.y * p.y;
-        planes[5].d = d;
+        planes[5].n = -m;
+        planes[5].d = DotXYZ(p, planes[5].n);
     }
 
     // cull the other body's triangles against this body's box
@@ -1562,7 +1554,6 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 
 // 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
-static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline float Grip(const Stage* s, const BodyElem* c) { return s->bodyFriction[c->tri->id]; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
 // 2026-12-19 (iteration 276): on the CarBody (was `RespBody* b`, previous commit bed2c18).

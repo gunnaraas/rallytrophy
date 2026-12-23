@@ -11648,3 +11648,5 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Collide's unwind state 8 and CollideWith's state 3 belong to objects that no instruction uses (slots shared with scalars): probably unused vectors in the original source (inferred). CollideWith already has one (`q`); an
   unused Vec3 in Collide would give raw 645 to 685: held back until Collide is close.
 - CollideWith, left: load order in three plane products, the scratch rotor one step off from the first mask on (first vertex must get edx, third ecx), `A = head` stored later.
+- CollideWith, planes: all six distances as DotXYZ(p, planes[k].n): 299 -> 252, planes 0 and 1 equal the original (x87check 0 of 133). A sum order that differs in one of several identical blocks is VC6's regrouping of one
+  helper, not the author's: write the helper. Left there: operand order in planes 2, 4 and 5 and the start of the cull (symbol numbers).
