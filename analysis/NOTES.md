@@ -11777,3 +11777,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   original keeps the plane pointer in a local, same sums), ParallelShadow::ProjectMeshes (1: y * y + z * z against z * z + y * y, same value; the tool calls its result unreliable), ReplayFiles::Load (1 event against 0: a float
   copied by fld / fstp against by int).
 - Open, to be read by hand before a port relies on them: AIDriver::UpdatePathTarget 0x49c130 (39, 118 against 125 events), LobbyScreen::Draw 0x43b1d0 (14, 38 against 37), Wheel::UpdateForces 0x46c790 (8 of 80).
+
+## Iteration 317, fourth part (AIDriver::UpdatePredictedTarget exact) (2026-12-23)
+
+- AIDriver::UpdatePredictedTarget 0x49e3d0: EXACT (1476 -> 0; 3592 bytes). The two missing bytes were the sum of several length sites (+2, +2, -4, +2), no structural difference. Operand order of a square: key 192 * number mod 65536
+  for shared-expression temporaries, 96 * leaf number for frame fields. Conditions met: v1's z temporary offset <= 202 and v2's y >= 203; side.z's key below side.x's leaf key; for pathWidth * unk11c the number of pathWidth's address
+  mod 4 above that of unk11c's (inferred from about 25 variants).
+- What did it: Vec3 operators and Vec3::Length() instead of SubV / LengthXZ, literals 0.0f / 1.0f, PathWidth(this) and `n[i] *= kN` as in the exact UpdateLookAheadTarget, SetSpline with t * t * t. Two fakematch spots (total in two
+  statements with spline / t2 at function scope; the width blend through a local). They are not proven to be the authors' spelling: `p[1] *= k` with `p[2] = p[2] * k` instead of the split total is exact as well.
