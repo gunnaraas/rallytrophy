@@ -12076,3 +12076,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Still stand-ins in the file: CarString, CtorPathString, PtrVec. Wish: a 4-float colour in ShadowObject at 0x128 would replace the `tint` pointer.
 - History moves: helpers belong above the marker, and a `// SYMBOL:` line must stay with it (match.py takes the first definition after the marker).
 - Result of iteration 325: 2065 -> 2067 / 18, 94.80% of the bytes. Baselines: ehcheck 6 (538 / 532), reloccheck 37 / 0, relocset 2 of 18, phantoms 401.
+
+## Iteration 326, first part (LoadTextures, CanOvertake, ScanObstacles: no gain) (2026-12-23)
+
+- Mostly trial scans (351 variants), nothing kept. Not to be repeated: reference setters on the light block of LoadTextures (256), other ways to fill `a` in CanOvertake (46), accessors at the reads of ScanObstacles (49).
+- Car::LoadTextures 0x463940 (35): scheduler replay of the light block is exact. color60[0] has priority 10240, the same as unk98 / unka0, and leaves before unka0 by input number; the 1.0f load has 18432 and no predecessor.
+  Condition (inferred, not traced): color60[0] has to rank below unka0 or follow it in the input, and the 1.0f load needs about 11000 to 12000.
+- CanOvertake 0x49f1f0 (338) and ScanObstacles 0x49ffa0 (183) were NOT traced. Next attempt: trace first. CanOvertake: where the y / z temps of `a` come from (`fst` to a.y, a.z copied by integer move). ScanObstacles: the register rotation at the
+  calls after `diff`; the dead copy of ob->unk0.y (the 7 bytes) may follow from it (guess).

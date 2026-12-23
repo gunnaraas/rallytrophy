@@ -1529,6 +1529,8 @@ struct AiVelocity {
 // 2026-12-23 (iteration 316): Len is retired, both speeds are AiVelocity::Length. Previous line: commit 75ebb745.
 
 // NONMATCHING: RALLYTROPHY 0x49f1f0
+// 2026-12-23 (iteration 326, 46 variants, nothing kept, 338): a filled by setters taking references / pointers, a Copy(a, va) helper or indexed
+// stores, in all field orders and three Length() orders: none better than today's form.
 // 2026-11-17: 58 -> 53 insns (496 bytes vs 522; insdiff 114 -> 104 lines): a from float locals ax/ay + by-value Len(a) (a.x stays on the FPU
 // as in the original); b side now matches. Residual: original loads a.y via fld and stores it twice ([34], temp [14]) and a.z via int to
 // [38] then [10]; ours moves y with ints. Older tries: x*x temps, double y/z locals, sqrt(expr), ref copies, Len for b too (514 bytes).

@@ -117,6 +117,8 @@ static inline float ForwardSpeed(const Vec3& fwd, Car* car)
 }
 
 // NONMATCHING: RALLYTROPHY 0x49ffa0
+// 2026-12-23 (iteration 326, 49 variants, nothing kept, 183): accessors for car->body / body->position / body->vel at every read, crossed with five
+// spellings of the unk0 copy and obstacles[i] everywhere: all further off. obstacles[i] everywhere bases the cursor at +4 and drops the dead y copy.
 // 2026-12-09 (iteration 106, rung 3, ~20 compiles): zero-fold lever does not apply here: the original already keeps diff.y * forward.y
 // and drops rel.y in Length(), as ours does (checked in the listings). Tried: ob declared inside the branch (92 lines), diff = rel copy
 // (137), ownFwd after unkbc (92), no gain over 90 (insdiff --norm, 1142 of 1149 B).
