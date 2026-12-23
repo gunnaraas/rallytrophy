@@ -461,6 +461,13 @@ void Anchor40c970();
 // SYMBOL: _$E50
 void Anchor40c990();
 
+// 2026-12-23 (iteration 322): five DEBUG_LOG calls added ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check"): the 1.00
+// build logs them at these places (0x40b330..0x40d338). Raw insdiff 698 -> 688, bytes unchanged (8664 / 4870).
+// Lead, not merged: with real std::vector / std::string members in include/stage.h, starts[] as Vec3, SpanAt for Progress and the light colour as one class
+// assignment, raw is 636 (8661 bytes) and ~Stage stays exact. Held back: the colour assignment needs casts until ShadowObject::q128 and StageScene::m3c share a
+// class (without it raw is 787), and Stage::Load, Stage::Reset and LoadSoundFiles then differ, and LoadConfig flips (6 bytes). With __forceinline on
+// Length3, Scale, SetStart (chosen by a scan, so steering) the vector / string call set is right and raw is 543; NameOf and node accessors: 504.
+// Still open there: sky loop counter in ecx beside its slot, colour registers, order of the start stores, name pointer read again at the throw sites.
 // NONMATCHING: RALLYTROPHY 0x40c9b0
 // 8451 vs 8656 bytes; the call sequence is identical to the original (217 calls, four string flavours, the
 // logger and the format helper at the error sites). Open: the 21 start-position stores are scheduled
@@ -584,6 +591,7 @@ Stage::Stage(int a, int b, int c, int d)
     std::string texDir(root);
     texDir += "textures/";
 
+    DEBUG_LOG("- Loading track: %s", stageModel.c_str());
     ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
 
     std::string skyModel(root);
@@ -616,9 +624,11 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // stage objects (model 1, list at +0x48)
+    DEBUG_LOG("Store Objects");
     for (i = 0; i < (int)mf1.objects.size(); i++) {
         SceneNode* node = mf1.objects[i];
         SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
+        DEBUG_LOG("imp obj: %s", NameOf(p));
         if (node->type == 2) {
             if (((ShadowObject*)node)->kind == 1) {
                 node->id = 126;
@@ -674,6 +684,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // model 1 list at +0x38
+    DEBUG_LOG("Track blocks");
     for (i = 0; i < (int)mf1.blocks.size(); i++) {
         ModelObject* t = (ModelObject*)mf1.blocks[i];
         blockObjs.push_back(t);
@@ -685,6 +696,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
+    DEBUG_LOG("Name check");
     int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
         SceneNode* node = mf1.parts[i];

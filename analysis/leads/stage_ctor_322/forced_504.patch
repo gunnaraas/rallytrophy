@@ -1,0 +1,209 @@
+--- a/src/unk_40c790.cpp
++++ b/src/unk_40c790.cpp
+@@ -199,30 +199,32 @@
+ struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
+ struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
+ 
+-static inline float SquaredLength3(const StVec3& v)
++static __forceinline float SquaredLength3(const StVec3& v)
+ {
+     float c = v.z, b = v.y, a = v.x;
+     return a * a + b * b + c * c;
+ }
+-static inline float Length3(const Vec3& v)
++static __forceinline float Length3(const Vec3& v)
+ {
+     float c = v.z, b = v.y, a = v.x;
+     return (float)sqrt(a * a + b * b + c * c);
+ }
+-static inline void Scale(Vec3& v, float k)
++static __forceinline void Scale(Vec3& v, float k)
+ {
+     v.x = k * v.x;
+     v.y = k * v.y;
+     v.z = k * v.z;
+ }
+ 
+-static inline void SetStart(StStart& s, float x, float y, float z)
++static inline SceneNode* NodeOf(const StageDerived* block) { return block->node; }
++static __forceinline void SetStart(Vec3& s, float x, float y, float z)
+ {
+-    s.position[0] = x;
+-    s.position[1] = y;
+-    s.position[2] = z;
++    s.x = x;
++    s.y = y;
++    s.z = z;
+ }
+ 
++static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
+ // Loading-bar update of one phase: `done / total` of the phase's span.
+ static inline void Progress(LoadScreen* label, float done, float total, const LoadSpan& phase)
+ {
+@@ -238,8 +240,7 @@
+ 
+ static inline const char* NameOf(void* p)    // object name (std::string at +0x114), "" when empty
+ {
+-    const char* s = ((SceneNode*)p)->name.ptr;
+-    return s ? s : NullStr::Get();
++    return ((SceneNode*)p)->name.ptr == 0 ? NullStr::Get() : ((SceneNode*)p)->name.ptr;
+ }
+ 
+ extern float DAT_004e13b4;
+@@ -461,13 +462,6 @@
+ // SYMBOL: _$E50
+ void Anchor40c990();
+ 
+-// 2026-12-23 (iteration 322): five DEBUG_LOG calls added ("- Loading track: %s", "Store Objects", "imp obj: %s", "Track blocks", "Name check"): the 1.00
+-// build logs them at these places (0x40b330..0x40d338). Raw insdiff 698 -> 688, bytes unchanged (8664 / 4870).
+-// Lead, not merged: with real std::vector / std::string members in include/stage.h, starts[] as Vec3, SpanAt for Progress and the light colour as one class
+-// assignment, raw is 636 (8661 bytes) and ~Stage stays exact. Held back: the colour assignment needs casts until ShadowObject::q128 and StageScene::m3c share a
+-// class (without it raw is 787), and Stage::Load, Stage::Reset and LoadSoundFiles then differ, and LoadConfig flips (6 bytes). With __forceinline on
+-// Length3, Scale, SetStart (chosen by a scan, so steering) the vector / string call set is right and raw is 543; NameOf and node accessors: 504.
+-// Still open there: sky loop counter in ecx beside its slot, colour registers, order of the start stores, name pointer read again at the throw sites.
+ // NONMATCHING: RALLYTROPHY 0x40c9b0
+ // 8451 vs 8656 bytes; the call sequence is identical to the original (217 calls, four string flavours, the
+ // logger and the format helper at the error sites). Open: the 21 start-position stores are scheduled
+@@ -527,7 +521,7 @@
+ 
+     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
+     _itoa(a, DAT_00508440, 10);
+-    std::string& root = *(std::string*)&name;
++    std::string& root = name;
+     root = "data/tracks/track";
+     root += DAT_00508440;
+     root += "/";
+@@ -616,7 +610,7 @@
+                 delete p;
+         }
+     }
+-    for (void** node = (void**)listc0.head; node != 0; ) {       // materials list of the sky model
++    for (void** node = (void**)listc0.m_head; node != 0; ) {       // materials list of the sky model
+         Sprite* m = (Sprite*)node[2];
+         node = (void**)*node;
+         m->unk98 = 0xf;
+@@ -633,9 +627,7 @@
+             if (((ShadowObject*)node)->kind == 1) {
+                 node->id = 126;
+                 ShadowObject* light = (ShadowObject*)p;
+-                light->q128.a = scene.m3c.x;
+-                light->q128.b = scene.m3c.y;
+-                light->q128.c = scene.m3c.z;
++                *(Vec3*)&light->q128 = *(Vec3*)&scene.m3c;
+                 if (SquaredLength3(vec1c) > 0.1f) {
+                     float nx = -vec1c.x;
+                     float nz = -vec1c.z;
+@@ -680,7 +672,7 @@
+             }
+         }
+         sceneObjs.push_back(p);
+-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.objects.size(), DAT_00508490);
++        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508490, (float)(i + 1) / (float)(int)mf1.objects.size()));
+     }
+ 
+     // model 1 list at +0x38
+@@ -692,7 +684,7 @@
+         blockObjs[i]->SetFlag04(1);
+         blockObjs[i]->RebuildTriangleCache();
+         blockObjs[i]->id = 1;
+-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf1.blocks.size(), DAT_00508488);
++        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508488, (float)(i + 1) / (float)(int)mf1.blocks.size()));
+     }
+ 
+     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
+@@ -799,7 +791,7 @@
+         // 2026-12-15 (iteration 240): StageDerived (was `StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);`, node read as `(SceneNode*)e->d[1]`).
+         StageDerived* e = new StageDerived(blockObjs[n]);
+         gridEntries.push_back(e);
+-        StageLoader* cell = Cell((float*)&e->node->boundsA.c);
++        StageLoader* cell = Cell((float*)&NodeOf(e)->boundsA.c);
+         cell->nodes.push_back(e);
+     }
+ 
+@@ -819,7 +811,7 @@
+     for (i = 0; i < (int)mf3.blocks.size(); i++) {
+         colBlocks.push_back((ModelObject*)mf3.blocks[i]);
+         colBlocks[i]->SetFlag04(1);
+-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.blocks.size(), DAT_00508480);
++        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508480, (float)(i + 1) / (float)(int)mf3.blocks.size()));
+     }
+     DEBUG_LOG("Create collision blocks");
+     for (n = 0; n < colBlocks.size(); n++) {
+@@ -837,7 +829,7 @@
+         cell->colModels.push_back(m);
+         if (o)
+             delete o;
+-        Progress((LoadScreen*)loadingLabel, (int)(n + 1), colBlocks.size(), DAT_00508478);
++        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508478, (float)((int)(n + 1)) / (float)colBlocks.size()));
+     }
+     DEBUG_LOG("Create collision objects");
+     for (i = 0; i < (int)mf3.parts.size(); i++) {
+@@ -864,7 +856,7 @@
+         }
+         if (p)
+             delete p;
+-        Progress((LoadScreen*)loadingLabel, i + 1, (int)mf3.parts.size(), DAT_00508470);
++        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508470, (float)(i + 1) / (float)(int)mf3.parts.size()));
+     }
+ 
+     DEBUG_LOG("Load resetpoints");
+@@ -932,12 +924,20 @@
+     SceneDt8 m48, m50;
+     SceneDt16 m58;
+     SceneDt20 m68;
+-    SceneObj7c obj7c;
++    std::string obj7c;
+ };
+ StageSceneOut::~StageSceneOut()
+ {
+ }
+ 
++static inline void ReleaseSample(const SoundSource* source)
++{
++    if (source) {
++        Sample* sample = source->sample;
++        DAT_0056b0b0->ReleaseSample(sample);
++    }
++}
++static inline void ReleaseEvent(const AmbientSound& event) { DAT_0056b0b0->ReleaseSample(event.eventSample); }
+ // FUNCTION: RALLYTROPHY 0x40ebc0
+ // The body deletes the owned objects in the original's order; the member destruction that follows is generated
+ // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
+@@ -964,30 +964,22 @@
+         delete signs[i];
+     }
+     delete owned13a4;
+-    if (obj18)
+-        delete obj18;
++    delete obj18;
+     delete sky;
+-    if (obj6b0)
+-        delete obj6b0;
++    delete obj6b0;
+     // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
+-    while (list98.head)
+-        list98.RemoveNodeDelete(list98.head);
+-    while (listac.head)
+-        listac.RemoveNodeDelete(listac.head);
+-    while (listc0.head)
+-        listc0.RemoveNodeDelete(listc0.head);
++    list98.DeleteAll();
++    listac.DeleteAll();
++    listc0.DeleteAll();
+     delete sprite9e0;
+     delete sprite9dc;
+     delete[] arra08;
+     delete aiPath;
+     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
+-    if (ambientTrack) {
+-        Sample* sample = ambientTrack->sample;
+-        DAT_0056b0b0->ReleaseSample(sample);
+-    }
++    ReleaseSample(ambientTrack);
+     delete ambientTrack;
+     for (int k = 0; k < ambientCount; k++) {
+-        DAT_0056b0b0->ReleaseSample(ambient[k].eventSample);
++        ReleaseEvent(ambient[k]);
+     }
+     delete[] ambient;
+     delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8

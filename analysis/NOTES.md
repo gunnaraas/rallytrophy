@@ -11957,3 +11957,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - MenuScreen2A8::ApplyDetailSettings 0x42a210: the plain `((caps & 0xff) >> 2) & 1` is the source now: 159 / 46 for 161 / 38, but registers and order are the original's and only `and ecx,0xff` is missing. Scan of 8 accessors x 16 helpers,
   direct and through a local (256 forms): the mask survives only behind an array element or a bit-field struct copy, and then in eax.
 - TraceNodeSweep 0x4bb3a0: 100, unchanged. Lead (64) in analysis/leads/TraceNodeSweep-count-accessor.cpp.txt: a one-use Count() accessor and a declaration order that the original's loads contradict; not merged.
+
+## Iteration 322, third part (Stage::Stage; dead log calls count) (2026-12-23)
+
+- Stage::Stage 0x40c9b0: 8664 / 4870 unchanged, raw 698 -> 688 (all +/- lines) by five DEBUG_LOG calls that the 1.00 build has at these places.
+- RULE (dead log calls): DEBUG_LOG is `if (1) {} else DebugLog(...)`: no code, but its arguments (name.c_str(), At(i) ...) are inline call sites and its expressions take nodes and symbol numbers. So missing log calls move the inline budget and
+  every tie by symbol number. The 1.00 build still has the calls: tools/v100.py and the format strings give their places and arguments. TO TRY FIRST in Car::Car (163 sites at `dir += number`, 222 to 247 needed), Stage::Stage, MeshSet::Load,
+  StageSign::Step, ShadowUpdater::Update, ProcessContacts, InitEnvironment.
+- LEADS in analysis/leads/stage_ctor_322/: natural_636 (real vector / string members, Vec3 starts, SpanAt, colour as one assignment) and forced_504 (the vector / string call set, the grid entry and colModel registers are the original's;
+  __forceinline by scan, steering). Both need stage.h.patch, which breaks Stage::Reset, Stage::Load, LoadSoundFiles and LoadConfig for now.
+- Computed: ~Stage needs 1528 to 1566 nodes with the real members (1560 with two inline release helpers: exact); Stage::Stage's inline total before the last c_str must be in (34964, 35000].
+- Wish: one class for ShadowObject::q128 and StageScene::m3c.
+- Result of iteration 322: 2062 -> 2063 / 22. Baselines: ehcheck 6 (534 / 528), reloccheck 37 / 0, relocset 3 of 22 differ, phantoms 429.
