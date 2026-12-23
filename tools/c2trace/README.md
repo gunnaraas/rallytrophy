@@ -71,3 +71,9 @@ the function before left behind; `poke.txt` (`NAME_PART ADDR VALUE`) sets a glob
 - `schedsim.py c2t.out [NAME]` replays every region with the cycle model and compares it with the `@K` lines; with NAME it prints cycle, node and priority.
   Trace with `10733b7b,1073af90,1073b669`.
 - Measured on 10 files: 33520 of 33606 priorities equal, 3833 of 3834 regions replayed exactly.
+
+## x87 hooks (iteration 305)
+
+- `@X` lines, hooks `1076eced,10763d93,107645d8,107646cb,10765d51,107664e9` (list `10729511` too, it gives the function): `swap` (commutative operands exchanged at selection),
+  `select` (operand kinds and the chosen form), `web` (variable offered a stack position, taken or refused), `dies` (the instruction its pop goes with), `fxch`.
+- Measured on 4 files: load order 724 of 737 (in the rest the first operand is a float constant), pop / reversed forms 179 of 179, pops 387 of 390 next to the predicted instruction (before or after it).

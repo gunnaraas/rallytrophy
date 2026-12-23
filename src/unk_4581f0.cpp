@@ -234,6 +234,8 @@ inline void Scale(Vec3& v, float s)
 // mn.x and mn.y}, with the lea before the limit store; our window ends at the epilogue. ay scaling: a window that ends at `fld st(0)` of ay[1],
 // with trans's add after that fld, gives the first 7 of 11 instructions; ours ends at the same fld but already holds the add. Not found: which
 // source gives those windows (statement orders, box setters, loops, h / centre spellings and the four declarations' places do not).
+// 2026-12-22 (iteration 305, x87 copies, ~200 variants): 67 unchanged, none under the 14 differing lines. Tried to move the windows by x87 copies: the axis scale as a float or double local, a double cast, `v = v * d`
+// and `v = d * v`; h and radius as single statements, Length(), a statement sum; the centre and box statements; each with the limit store before and after the erase.
 void Car::CollectNearbyGeometry()
 {
     CarBody* body = this->body;

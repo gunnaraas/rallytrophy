@@ -137,10 +137,28 @@ static void graph(unsigned g){
     if(m!=first&&m!=end&&(B(t,9)&1)){ unsigned o; fprintf(out," | "); for(o=W(t,0x1c);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out,"; ");} fprintf(out,"<- "); for(o=W(t,0x18);o&&!bad(o);o=W(o,0)){opnd(o,4);fprintf(out,"; ");} } fprintf(out,"\n"); if(m==end)break; }
   fflush(out);
 }
+/* iteration 305: x87 (@X). 1076eced: a commutative operation whose first operand is in memory and whose second is a symbol or value gets its operands swapped
+   (edi = the operand moved back, esi = instruction); 10763d93: selection of a two-operand x87 instruction: kinds of its operands (1 value or register, 2 named symbol,
+   6 memory, 7..9 constant) and which are expression values already on the stack; 107646cb: a variable was offered a stack position (ebp = web, eax = accepted);
+   10765d51: where the accepted web (edx) dies: its pop is put after that instruction (depth = expression values left on the stack after it, 0 unless a spill or edge);
+   107664e9: fxch st(edx) put before instruction ecx. */
+static int xval(unsigned o){ unsigned y; return B(o,8)==1&&!bad(y=W(o,0x14))&&B(y,4)==3&&W(y,0x14); }
+static int xln(unsigned t){ return bad(fn)?H(t,0x10):(int)(W(fn,0x24)+H(t,0x10)); }
+static int x87(unsigned a,CONTEXT* c){
+  unsigned o,e,w,l,t;
+  if(a==0x1076eced){ fprintf(out,"@X swap line %d %x op%x: ",xln(c->Esi),c->Esi,W(c->Esi,4)); opnd(c->Edi,4); fprintf(out," goes behind "); if(W(c->Esi,0x18))opnd(W(c->Esi,0x18),4); fprintf(out,"\n"); }
+  else if(a==0x10763d93){ o=W(c->Ecx,0x18); e=bad(o)?0:W(o,0); if(bad(e))return 1; fprintf(out,"@X select line %d %x op%x kinds %d%s %d%s -> %s: ",xln(c->Ecx),c->Ecx,W(c->Ecx,4),B(o,8),xval(o)?"v":"",B(e,8),xval(e)?"v":"",
+      xval(o)&&xval(e)?"pop form":xval(o)?"second from memory or variable":xval(e)?"reversed form":"load first"); opnd(o,4); fprintf(out,", "); opnd(e,4); fprintf(out,"\n"); }
+  else if(a==0x107646cb){ w=c->Ebp; fprintf(out,"@X web {%d/%d} prio %d weight %d %s\n",W(W(w,0),0x1c),B(W(w,0),4),(int)W(w,0xc),(int)W(w,0x3c),c->Eax?"on the stack":"REFUSED (split)"); }
+  else if(a==0x10765d51){ w=c->Edx; for(l=W(w,0x38);l&&!bad(l);l=W(l,0)){ t=W(l,4); fprintf(out,"@X dies {%d/%d} ",W(W(w,0),0x1c),B(W(w,0),4)); if(bad(t))fprintf(out,"?\n"); else if(B(t,8)==0x19)fprintf(out,"at the start of a block\n"); else fprintf(out,"after line %d %x op%x depth %d\n",xln(t),t,W(t,4),B(t,0x13)); } }
+  else if(a==0x107664e9){ if(!c->Edx)return 1; fprintf(out,"@X fxch st(%d) before line %d %x op%x from %x\n",(int)c->Edx,xln(c->Ecx),c->Ecx,W(c->Ecx,4),W(c->Esp,0)); }
+  else return 0;
+  fflush(out); return 1;
+}
 static void put(unsigned a,unsigned char b){DWORD o; VirtualProtect((void*)a,1,PAGE_EXECUTE_READWRITE,&o); *(unsigned char*)a=b;}
 static LONG WINAPI veh(EXCEPTION_POINTERS* e){
   int i; DWORD c=e->ExceptionRecord->ExceptionCode; unsigned a=(unsigned)e->ExceptionRecord->ExceptionAddress;
-  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b)fn=e->ContextRecord->Ecx; if(inl(a,e->ContextRecord)); else if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
+  if(c==EXCEPTION_BREAKPOINT){ for(i=0;i<n;i++) if(addrs[i]==a){ if(a==0x10733b7b||a==0x10729511||a==0x107645d8)fn=e->ContextRecord->Ecx; if(inl(a,e->ContextRecord)||x87(a,e->ContextRecord)); else if(a==0x10724985){ /* iteration 302: one reload put on a block edge; ecx = symbol, edx = web (its number is the set index the loop walks in ascending order) */
         fprintf(out,"@L reload {%d/%d^%d} web %d\n",W(e->ContextRecord->Ecx,0x1c),B(e->ContextRecord->Ecx,4),bad(W(e->ContextRecord->Ecx,8))?-1:(int)W(W(e->ContextRecord->Ecx,8),0x1c),W(e->ContextRecord->Edx,0x1c)); }
       else if(a==0x1073c97c){ /* iteration 302: block-local scratch register request; ecx = operand, edx = instruction; free registers and the eax/ecx/edx rotor before the pick */
         unsigned o=e->ContextRecord->Ecx,w=W(o,0x18),r=W(0x1079d710,0),i=e->ContextRecord->Edx; int j; static const char ord[]={1,2,3,7,8,4,6};

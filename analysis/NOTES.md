@@ -11196,3 +11196,73 @@ So the iteration 304 lever is about calls to ordinary functions (PoolFree), not 
   (variable roles inferred). The original computes the loop's start value before the hoisted expression: a loop preheader order, not a priority; pass not read.
 - ReplayFiles::Load 0x403ca0 (27): the last scratch pick before the car loop's Read `lea` takes edx, so the rotor is at eax; one more pick earlier (mod 3).
 - MeshSet::Load 0x401cf0 (12): 12 variants, 8 identical, 4 worse. StageGrid::Build 0x40fcc0 (12): nothing new tried.
+
+## Iteration 305 (x87 selection and stack pass; UpdateLookAheadTarget exact) (2026-12-22)
+
+T = traced and checked by a checker on the `@X` lines (hooks `@X`), or a compile whose result was predicted from the rule. R = only read. I = inferred from output, not read or tested.
+Check.py was loosened once: it first looked for a pop only after the death instruction (28 of 203 in unk_49b8e0), and now also accepts one directly before it.
+Files checked: unk_49b8e0, unk_4581f0, unk_414870, unk_45ad10 (unk_403c90 gave no trace: disk quota).
+
+### The passes, in order
+| Address | What |
+|---|---|
+| 10711afa (in 107130cb) | shared expressions; at its end a stored local is forwarded into its use |
+| 10729511 -> 10729b6e -> 10762fc3 | selection: every expression value gets st(0) / st(1), loads and pops are decided |
+| 1072fb58 -> 107645d8 | x87 variables: 10764745 depths and last uses, 107649da weights and death points, 10764f67 / 1076504d list, 1076590f test, 10765d51 pops, 10765225 physical positions |
+| 1072fef2 (10763c4e) | fstp t / fld t pairs joined |
+| 107336f4 -> 107392c7 | per block, only if function flag +0x34 & 8: the fxch are recomputed (107638e0, 10766381, 107664fc) |
+| 1073536c (10764040) | peephole: fxch and reversed forms, `fstp st(1)` |
+| 107374aa | scheduler |
+
+### 1. Which operand is loaded first
+- T Two decisions: the operand sort (NOTES 300) gives the list order; then selection (10762fc3) moves the first operand behind the second when the
+  operation is commutative, the first is MEMORY (kind 5 / 6: member, pointer, array) and the second is a named symbol or a value (kind 1..4;
+  0x1076301a..29 and 0x1076eccf..ecf1). The sort key plays no part in that. 27 + 9 + 58 swaps logged.
+- T With no operand on the stack, the first of the final order is loaded and the other becomes the memory operand (10763d93 -> 10764555):
+  724 of 737; in the other 13 the first operand is a float constant and the load names a kind-7 symbol instead (I: the constant's shared copy).
+- So `member * local` always loads the local. The member is loaded first only if the local is memory too, or if the member is a VALUE:
+  converted (`(double)member`) or returned by an inline function.
+- T UpdateLookAheadTarget: list before selection `[pathWidth] ~18007, lateral.x ~13780` (pathWidth is first by key!), swapped at selection. The earlier note
+  "pathWidth sorts second" was wrong. `(double)pathWidth * lateral.x` removes the swap: the original's bytes. Kept instead: an accessor, PathWidth(this) (fakematch), same bytes.
+
+### 2. Pop and reversed forms (10763d93, 1076450b)
+- T 179 of 179. Both operands values on the stack: pop form (faddp, fmulp; fsubp / fsubrp, fdivp / fdivrp by which value is on top).
+- T Only the second a value: the operands swap, fadd / fmul stay, fsub -> fsubr (47 -> 48), fdiv -> fdivr (49 -> 4a).
+- T Only the first a value: plain form with the second as memory or st(i).
+- R So selection never emits fxch for a two-operand instruction.
+
+### 3. When a value stays on the stack
+- R An expression value always does; at 8 levels 1076ea17 spills the deepest one.
+- T A local whose store is directly used once is forwarded into the use (10711afa, op 162 copy; R: only its last use, and nothing between that changes
+  it, 10742ad4). Then it is no variable any more: `u2 = a * b; u2 *= c;` equals `u2 = a * b * c`.
+- R Otherwise it is a web. Weight and priority as for integer webs (107649da). Weight < 1: memory.
+- R (order), T (verdicts logged) Webs are offered a position by priority, ties by web +0x40, larger first. 1076590f accepts one only if its life nests with those
+  accepted before (last in, first out). Refused: split, the pieces are offered again with weight 1..2. 1076590f also refuses when depth 8 is exceeded.
+- R A web live across a call is split (10764745 -> 107781fc), unless the callee has flag 0x10000. Not checked by trace.
+
+### 4. Where a dead variable is popped
+- T 387 of 390. Death point = the first instruction, from the last use on, that leaves NO expression value on the stack (byte +0x13 = 0), spills and reloads not
+  counted (107649da). The pop (`fstp st(0)` after an fxch if needed) goes right there; the pop is
+  often directly BEFORE that instruction when it is an fstp (172 of 200 in unk_49b8e0; I: so that the store ends up on top). The 3 misses (lines 1514, 1545, 1576 of the
+  unk_49b8e0 trace, webs 2160, 2033, 1922) have an fstp as death instruction and no pop next to it: not explained.
+- So a pop never falls inside a statement: it waits for the end of the full expression. An earlier pop in the original means the source ended an
+  expression there AND the result was not forwarded.
+- R `fld web` as the last use directly before the pop: load and pop vanish, the value is consumed in place (10765225; "ours consumes z").
+- R If the last use ends in a store to the same variable there is no pop, the variable lives on (1077844c).
+
+### 5. fxch
+- T 107664e9 emits fxch (22 + 2 + 19 + 0 calls logged). R When: if the operand must be st(0) and is not, and at a block end to restore the order
+  (107664fc). Other emitters exist: 1075a6ff, 10770202, 10779302, 107795f5, 1077b3b1 (not hooked). R: 10764040 later turns `op; fxch / fstp st(0)` pairs into the reversed or pop form.
+
+### 6. Block edges and joins
+- R A block starts with the stack of its first predecessor (block +0x58, up to 8 webs). All predecessors must agree; webs that are live in on one edge only make 1076590f refuse.
+- R A web live out of a block but dead in a successor is popped at the start of that successor; if the successor has other predecessors, an edge block is made (10726481).
+- R 1077869b: the pops of one variable on several paths must happen at the same depth, else refused.
+
+### Applied
+- UpdateLookAheadTarget 0x49d970: 18 -> 0. The original pops the length before the f2 multiply, so the product ends in a variable (rule 4). With a float length the
+  product is forwarded (rule 3); with `double len` it is not (R why: the conversion 15f; T that the pop moves).
+- UpdatePredictedTarget 0x49e3d0: rule 1 explains the else arm (`pathWidth * side.x`), and `(double)pathWidth` gives the original's order there, but other code moves:
+  1330 -> 1496 bytes (I: late ties by temp number). Nothing kept.
+- CollectNearbyGeometry 0x4581f0: 202 variants compiled, none below the kept source's 14 differing lines. The number of x87 copies in the windows was not traced.
+- ehcheck baseline 5 definite: UpdateLookAheadTarget's state 2 funclet (the unused Vec3 at ebp-0x80 against ebp-0x68; empty destructor).
