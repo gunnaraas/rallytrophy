@@ -11374,3 +11374,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Car::ProcessContacts 0x459910 (344): trunk / hood loads against `rep movs`: the position.z load has 130048, `rep movs` 120832; it must rank below that and below the x / y loads
   (117760), about 3 height units less, or get an edge from the copy. Loop 2: `i` and the cursor swap edi / ebx (webs not mapped); a null test is `cmp ebx,ecx`
   against `test ebx,ebx`. 9 variants, no gain.
+
+## Iteration 307 (ParallelShadow::Prepare; rain constructors) (2026-12-22)
+
+- ParallelShadow::Prepare 0x470940: the three light tests and the three plane distances go through one helper, DotFromZ (five different spellings before): insdiff 124 ->
+  120 lines. What is left there is one question: with both operands in memory the operand sort by base symbol number decides, and the original loads the local c
+  before the global plane in all three sums and dir.x before fwd->x in the first test. DAT_00509500 .. 0x50952c and g_shadowPlanes[3] are one object under two
+  names (header lead).
+- WindowRain::WindowRain 0x4766d0 (934 / 924): first real difference is the order of stores and cursor steps in the vertex loop. CarRain::CarRain 0x46d830
+  (1073 / 1048): the 25 bytes are in the vertex loop (u2 / v2 cursors spilled); 11 ResetPart forms: none. No inline replay done for either.

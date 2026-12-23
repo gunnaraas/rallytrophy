@@ -472,6 +472,14 @@ struct Quad4 { float a, b, c, d; };
 static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
 #endif
 
+// 2026-12-22 (iteration 307): dot product summed from the z term down; ParallelShadow::Prepare's three light tests and three plane distances.
+static inline float DotFromZ(const Vec3& a, const Vec3& b)
+{
+    float d = a.z * b.z;
+    d += a.y * b.y;
+    d += a.x * b.x;
+    return d;
+}
 // NONMATCHING: RALLYTROPHY 0x470940
 // 2026-11-18: plain-copy float-local subset search (all 64 subsets of the 6 scalars each for plane0 sum, s1 chain, first dot; plane0 also 6 term orders x 10 subsets): no subset beats baseline 388 (best 387 for s1 cx copy, hunk shape unchanged); fld/fmul roles do not flip for these sites. Source unchanged.
 // The sphere-centre and corner transforms are the X87Xform asm helper and the light basis uses inline-asm cross (437 -> 394 differing instructions).
@@ -529,6 +537,9 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // argument interleave, tail fstp placement). The RasteriseObject levers of this iteration (accumulator chains in the original's load
 // order, name-keyed slot ties) do not apply: the frame already matches and the tied sums are already the original's trees. The
 // operand-order ties are not name-keyed: c renamed p / pos / centre / origin / anchor / q gives identical bytes (199, raw 98).
+// 2026-12-22 (iteration 307): the six dot products through one helper (they had five different spellings); 288 helper forms compiled, 124 -> 120 insdiff lines.
+// Traced: with both operands in memory the load order is the operand sort alone, by base symbol number; the first test needs dir's key above
+// fwd's, the other two up's and right's above dir's. No declaration order of c / dir / fwd / up / right does that. Previous lines: commit 4c674075.
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
     flags |= 1;
@@ -542,9 +553,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         Vec3& dir = LightRow(2);
         Vec3* fwd = &lead->world.Row(2);
         // Keep the source products in the target's observed z/y/x accumulator order.
-        float dt = fwd->z * dir.z;
-        dt = fwd->y * dir.y + dt;
-        dt = dir.x * fwd->x + dt;
+        float dt = DotFromZ(*fwd, dir);
         if (dt <= 0.0f) {
             DAT_00509500.x = fwd->x;
             DAT_00509500.y = fwd->y;
@@ -566,12 +575,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 #if 0
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
-        DAT_0050950c = (c.x * DAT_00509500.x + c.z * DAT_00509500.z) + c.y * DAT_00509500.y;
+        DAT_0050950c = DotFromZ(DAT_00509500, c);
 
         Vec3* up = &lead->world.Row(1);
-        float ut = up->z * dir.z;
-        ut = up->y * dir.y + ut;
-        ut = up->x * dir.x + ut;
+        float ut = DotFromZ(*up, dir);
         if (ut <= 0.0f) {
             DAT_00509510.x = up->x;
             DAT_00509510.y = up->y;
@@ -587,15 +594,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.z = lead->position.z;
             c += *(ScenePoint*)up * (lead->boundsA.a.y - 0.01f);
         }
-        float s1 = c.z * DAT_00509510.z;
-        s1 += c.y * DAT_00509510.y;
-        s1 += c.x * DAT_00509510.x;
-        DAT_0050951c = s1;
+        DAT_0050951c = DotFromZ(DAT_00509510, c);
 
         Vec3* right = &lead->world.Row(0);
-        float dz = dir.z; float rt = dz * right->z;
-        rt = right->y * dir.y + rt;
-        rt = right->x * dir.x + rt;
+        float rt = DotFromZ(*right, dir);
         if (rt <= 0.0f) {
             DAT_00509520.x = right->x;
             DAT_00509520.y = right->y;
@@ -611,7 +613,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c.z = lead->position.z;
             c += *(ScenePoint*)right * (lead->boundsA.a.x - 0.01f);
         }
-        DAT_0050952c = DAT_00509520.z * c.z + DAT_00509520.y * c.y + c.x * DAT_00509520.x;
+        DAT_0050952c = DotFromZ(DAT_00509520, c);
         Vec3 lo = lead->boundsA.a;
         Vec3 hi = lead->boundsA.b;
 
