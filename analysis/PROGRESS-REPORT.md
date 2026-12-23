@@ -15,16 +15,16 @@ _Updated 2026-12-23 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2057 / 2085 (98.66%) | 658,563 / 742,384 (88.71%) |
-| &nbsp;&nbsp;of which C++ | 2019 / 2085 (96.83%) | 616,098 / 742,384 (82.99%) |
+| Byte-exact | 2058 / 2085 (98.71%) | 662,136 / 742,384 (89.19%) |
+| &nbsp;&nbsp;of which C++ | 2020 / 2085 (96.88%) | 619,671 / 742,384 (83.47%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 37 | 42,453 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 1 | 12 |
-| Written, not yet exact | 28 | 83,821 |
+| Written, not yet exact | 27 | 80,248 |
 | Written in total | 2085 / 2085 (100.00%) | 742,384 / 742,384 (100.00%) |
 
 ```
-C++     █████████████████████████░░░░░ 82.99% of code bytes
-exact   ███████████████████████████░░░ 88.71% of code bytes
+C++     █████████████████████████░░░░░ 83.47% of code bytes
+exact   ███████████████████████████░░░ 89.19% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -79,7 +79,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Car render and effects | `0x469630`–`0x46a8a0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Drivetrain | `0x46a8a0`–`0x46bb90` | 23 / 23 / 23 | 100.0% | 100.0% | `████████████` |
 | Car snapshots | `0x46bb90`–`0x46c2c0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
-| Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 10 / 11 / 11 | 30.5% | 100.0% | `████████████` |
+| Wheel and tyre forces | `0x46c2c0`–`0x46d720` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Spring follower | `0x46d720`–`0x46d830` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Car rain | `0x46d830`–`0x46e850` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Car light glows | `0x46e850`–`0x46eec0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

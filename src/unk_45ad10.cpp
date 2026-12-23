@@ -1741,7 +1741,7 @@ void Car::ApplySuspensionForces()
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
-            const float* point = w->Up(); // stored before dead's EH state (2026-12-15, iteration 237: row 1 of SceneNode::local, was w->up)
+            const float* point = &w->local.Row(1).x; // stored before dead's EH state (2026-12-15, iteration 237: row 1 of SceneNode::local, was w->up)
             Vec3 dead;
             {
                 const float* matrix = body->rotation;

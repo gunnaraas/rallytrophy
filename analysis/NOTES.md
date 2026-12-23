@@ -11854,3 +11854,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Sky loop: the original keeps the counter in ecx beside its slot. Throw sites: the original reads the name pointer again.
 - Wishes: ModelCacheState::Preload(vector<SceneNode*>), CityLight's loader as TextureCacheState, list98 / listac / listc0 as CarList<Sprite*>, InitEnvironment(std::string), Checkpoint and PlaceRec as one type.
 - Baselines now: 2057 / 28, ehcheck 6, reloccheck 37 / 0, relocset 4 differ, phantoms 439.
+
+## Iteration 319, fourth part (Wheel::UpdateForces exact) (2026-12-23)
+
+- Wheel::UpdateForces 0x46c790 (3573 bytes): 41 -> EXACT. (a) The two x87 values held past the lon test are accessor results: LengthSq() through Vec3::X() / Y() / Z(), the spelling of the exact Car::UpdateCheckpoints; read
+  directly, the products are shared with the square root's sum. (b) lon's length is summed into a local before the reciprocal: own symbols are numbered at first mention, declarations included, so `inv` had a lower number than lon's
+  fields. (c) One Dot() in x, y, z order for all five dots (was DotZYX). (d) F through Combine(), which copies the components first (tagged fakematch, used once; plain sums leave 28 lines). (e) InvRadius() getter.
+- The getter's declaration no longer flips FUN_004a2440: Wheel::Axle() / Up() / Forward(), which doubled local.Row(0 / 1 / 2), are gone from include/unk_46c2c0.h. A header wish that flips a reactor can be paid for with a
+  redundant declaration.
+- ShadowUpdater::Update 0x4b9d30 still 16: about 270 mixes of store forms and sum orders give 18 raw lines at best; iteration 316's raw 8 could not be reproduced from the description. The 2 + 20 symbols are still missing.
+- Result of iteration 319: 2057 -> 2058 / 27. ProcessContacts 92, StageSign::Step 18 (exact size), Stage::Stage on real types.
+- Baselines now: 2058 / 27, ehcheck 6 (529 / 523), reloccheck 37 / 0, relocset 4 of 27 differ, phantoms 439.

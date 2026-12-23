@@ -141,6 +141,9 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // bx = q.m[8] * n2 + bx; bx = q.m[4] * n1 + bx;`, as in ParallelShadow::RasteriseObject 0x4721b0) meet it: with 2 + 20 dummies the function is
 // exact (diagnosis only). No dummy-free form found. Lead, not merged: a __forceinline SetInverse(out, m) (SetInverseOf + three DotZYX) for invBody / invCam
 // only, component stores for the zero and up rows, accumulated b and reordered invProd sums: raw insdiff 8 (without the last two: 12).
+// 2026-12-23 (iteration 319): body unchanged (16 bytes, raw insdiff 22). Tried: one Dot helper for the invProd / invAxes translations (either order: 46
+// to 74 raw lines); a SetInverse(out, m) helper for invBody / invCam in 8 signatures (143 with inline, 212 to 224 with __forceinline; the raw 8 of
+// iteration 316 was not reproduced); about 270 mixes each of component / whole-row stores, accumulated b and sum orders: best 18 raw lines, not exact.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
