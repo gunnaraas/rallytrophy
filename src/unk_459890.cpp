@@ -99,6 +99,16 @@ struct HitRec {                        // 0x28 bytes
     float f20;                         // 0x20: factor * 0.2
     float f24;                         // 0x24: factor * 0.7 + 0.1
 };
+// Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/unk_4aaca0.cpp).
+// 2026-12-22 (iteration 309): replaces the eight written-out clamps of ProcessContacts. Previous lines: commit ce65cf7e.
+inline void Clamp01(float& x)
+{
+    if (*(int*)&x < 0) {
+        x = 0.0f;
+    } else if (*(int*)&x > 0x3f800000) {
+        x = 1.0f;
+    }
+}
 struct HitWheel {                      // 0x330 bytes, from Car+0x28
     BYTE unk0[0x14];
     HitVec pos;                        // 0x14
@@ -108,6 +118,9 @@ struct HitWheel {                      // 0x330 bytes, from Car+0x28
     BYTE unk2a8[0x330 - 0x2a8];
     float Brake() const { return brakeDamage; }
     float Steer() const { return steerDamage; }
+    // 2026-12-22 (iteration 309): setters beside the getters, used at the end of ProcessContacts' wheel loop.
+    void SetBrake(float f) { brakeDamage = f; }
+    void SetSteer(float f) { steerDamage = f; }
 };
 struct HitSpring {                     // 0x34 bytes, from Car+0xce8
     HitVec pos;                      // 0x00
@@ -376,6 +389,12 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // i.e. the zero web's remaining register and the ebx-only neighbours the other way round; (2) `cmp ebx,ecx` against `test ebx,ebx`: the zero is
 // still pooled in ecx after the clamps; (3) v's spill slot (-0x30, original -0x14). No gain: clamp helpers on the zones, null-test spellings,
 // `continue` in loops 2 / 5 and the wheel loop, the block as one inline helper (same bytes), memcpy for the matrix, row dot helpers.
+// 2026-12-22 (iteration 309, ~270 variants): 178 -> 156 differing (3722 B). Kept, natural: Clamp01(float&) at all eight clamps, and
+// HitWheel::SetBrake / SetSteer for the two final stores: b's load and both stores are now fld / fstp as in the original (either one alone: 965 / 178).
+// The factor order in the rear zone's `(3.0f - (t + t)) * t * t * r->f1c` depends on the number of local symbols: merging any two of i1..i9 or
+// sharing `part` gives 150 (not kept, no evidence for one of them). Open as before: loop 2's cursor in edi (800) instead of ebx (900), the pooled
+// zero at `if (v->trunk)`, v's slot (-0x2c, original -0x14); new to the list: the spring cursor of the wheel loop takes ebx, original edx. No effect on
+// them: declaration places, shared indexes / records, getter / setter forms. SetDamage(Clamp01(a), Clamp01(b)) rebases the wheel cursor (1605 or more).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -404,11 +423,7 @@ void Car::ProcessContacts()
         HitRec* r = &v->rec[i1];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
-            if (*(int*)&s < 0) {
-                s = 0.0f;
-            } else if (*(int*)&s > 0x3f800000) {
-                s = 1.0f;
-            }
+            Clamp01(s);
             if (s > v->maxStrength) {
                 v->maxStrength = s;
             }
@@ -448,11 +463,7 @@ void Car::ProcessContacts()
             }
         }
         float k = (r->strength - lo) * inv;
-        if (*(int*)&k < 0) {
-            k = 0.0f;
-        } else if (*(int*)&k > 0x3f800000) {
-            k = 1.0f;
-        }
+        Clamp01(k);
         v->rec[i1].f1c = k;
         v->rec[i1].f20 = k * 0.2f;
         v->rec[i1].f24 = k * 0.7f + 0.1f;
@@ -471,16 +482,8 @@ void Car::ProcessContacts()
             v->zone758 += fx * 0.01f;
         }
     }
-    if (*(int*)&v->zone74c < 0) {
-        v->zone74c = 0.0f;
-    } else if (*(int*)&v->zone74c > 0x3f800000) {
-        v->zone74c = 1.0f;
-    }
-    if (*(int*)&v->zone758 < 0) {
-        v->zone758 = 0.0f;
-    } else if (*(int*)&v->zone758 > 0x3f800000) {
-        v->zone758 = 1.0f;
-    }
+    Clamp01(v->zone74c);
+    Clamp01(v->zone758);
 
     // dents in the trunk and hood parts, in their own frame
 #if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
@@ -603,18 +606,10 @@ void Car::ProcessContacts()
                     }
                 }
             }
-            if (*(int*)&b < 0) {
-                b = 0.0f;
-            } else if (*(int*)&b > 0x3f800000) {
-                b = 1.0f;
-            }
-            if (*(int*)&a < 0) {
-                a = 0.0f;
-            } else if (*(int*)&a > 0x3f800000) {
-                a = 1.0f;
-            }
-            v->wheel[w].brakeDamage = a;
-            v->wheel[w].steerDamage = b;
+            Clamp01(b);
+            Clamp01(a);
+            v->wheel[w].SetBrake(a);
+            v->wheel[w].SetSteer(b);
         }
     }
 
@@ -645,11 +640,7 @@ void Car::ProcessContacts()
             }
         }
         v->zone750 = acc;
-        if (*(int*)&v->zone750 < 0) {
-            v->zone750 = 0.0f;
-        } else if (*(int*)&v->zone750 > 0x3f800000) {
-            v->zone750 = 1.0f;
-        }
+        Clamp01(v->zone750);
     }
     // rear zone
     if (v->zone754 < 1.0f) {
@@ -676,11 +667,7 @@ void Car::ProcessContacts()
             }
         }
         v->zone754 = acc;
-        if (*(int*)&v->zone754 < 0) {
-            v->zone754 = 0.0f;
-        } else if (*(int*)&v->zone754 > 0x3f800000) {
-            v->zone754 = 1.0f;
-        }
+        Clamp01(v->zone754);
     }
     ApplyWheel(0);
     ApplyWheel(1);

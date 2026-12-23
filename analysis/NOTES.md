@@ -11489,3 +11489,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   through ExtendAxis(const float&, float&, float&), drag through Vec3 operators. Left: `it` must rank above i (56 against 68), the first box pointer spilled (4 frame bytes), the g.y store,
   EH states 1 and 2 swapped (hint).
 - Header lead: TrackQuery (include/unk_472c90.h) is a view of TriCollector; make it that class (or give it the setters), then the file-local SetSphere / SetBox go.
+
+## Iteration 309 (Car::PlaceAt and Car::CollectNearbyGeometry exact; ProcessContacts 156) (2026-12-22)
+
+- Car::PlaceAt 0x45cc30 (124 -> 0, no fakematch). Every window traced; five separate causes, not one shifted window: (1) `dir.x *= (k = -len)` leaves an x87 copy entry (op 162) that takes
+  an integer slot: one helper W7_ScaleNegated(Vec3&, const float&) for the three casts; (2) stores through the member instead of through an operand pointer (alias edges on *b); (3) wp declared
+  first in the settle loop (its EH marker was a barrier); (4) the translation row is a Vec3, cleared as one; (5) TriCollector::mn / mx are Vec3 and SetBox copies them whole.
+- Car::CollectNearbyGeometry 0x4581f0 (24 -> 0, one fakematch: redundant parentheses in `lo.y = (lo.y - 1.5f)`). Traced: the first 81-entry window must end at the fld of ay[1], which takes
+  two more entries without code: h's EH marker (mn, mx, h declared together) and one x87 copy. Corners assigned directly there (through SetBox: 911 bytes).
+- Car::ProcessContacts 0x459910 (178 -> 156): Clamp01(float&) for the eight clamps and HitWheel::SetBrake / SetSteer. Open: loop 2's cursor (edi 800, ebx 900) needs ebx cheaper: trace which
+  neighbours make up the costs; the zero's web must end before `if (v->trunk)`; v's slot (-0x2c, original -0x14: v must rank before b); the wheel loop's spring cursor takes ebx, original edx.
+  The rear zone's factor order follows the number of local symbols (one local fewer: 150).
+- Lever: count scheduling-window entries; EH markers of declarations and x87 copies are the two kinds that take a place without code.
