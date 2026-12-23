@@ -11627,3 +11627,4 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ResolveContacts, left: ln.x operand order; see the comment above the function (period of 8 symbols; the spacing between the inlined dots differs from the original's).
 - Respond LEAD, 19 bytes / 12 raw / 0 x87 events: an `Elasticity(stage, ct)` helper used once, sqrtf(t2) for tl, `(float)sqrt(vel.SquaredLength())` in the Scale, work with += / *=. Held back: one-site helper, and the mix of
   sqrt spellings has no evidence.
+- ResolveContacts, ln.x: 330 more forms (five DotXYZ bodies x six ways to name the row x 11 of the variants above): none; `kfor` alone gives 6 raw lines.
