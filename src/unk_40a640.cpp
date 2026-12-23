@@ -275,6 +275,14 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // accessor on ColHolder used here and in CollideWithCar (which stays exact) changes nothing. To be added, tagged fakematch, only if the function then goes exact.
 // Left with that form (8 instructions): `fstp [g.y]` and `mov edx,[force.x]` are swapped, and dir's y / z squares are loaded in the other order in
 // SquaredLength and Length (the ay / az operand order flips with the number of symbols; no spelling found with both right). Previous lines: commit 5acfd786.
+// 2026-12-22 (iteration 311, ~350 variants of the lead form, nothing kept): the two causes, traced on the lead form (2098 / 18).
+// (1) y / z squares: the product's sort key is 3 * 32 * number (mod 65536), the larger first. dir.y / dir.z are symbols 697 / 699, so z is loaded first; y is first
+// only if the wrap lies between them: y <= 682 and z >= 683, i.e. 15 or 16 local symbols fewer with the block still starting at 672 (about 14 expression temps
+// fewer before `dir`, else the block starts at 704 / 736). ExtendAxis without `bits` and `t` (`mn += e`) removes 18 locals and changes no instruction in the lead form.
+// (2) `fstp [g.y]` before `mov edx,[force.x]`: the 81-entry window ends right before the fstp and the load has the higher priority (83968 against 52225). One entry
+// fewer puts the fstp in the window before, but then `fadd` moves ahead of `mov eax,[force.z]`. The original's order needs an edge from the store to the load:
+// g's EH marker after the g.y store (the value computed in the constructor call) with g.y still read back, and one more entry before it.
+// `Vec3 g(0.0f, c->mass * -14.715f, 0.0f)` puts the marker there, but g.y is then kept on the x87 stack (`fst`, no reload).
 void StageSign::Step(int dt)
 {
     time += dt;

@@ -11564,3 +11564,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Stage::UpdateAnimal 0x417540 (629 -> 496; 2329 of 2332; x87check 62/62, 0 differ): the record is taken before the time step (largest gain), the prop reference before the flag test, operand pointers where first
   used. NOT kept: `animalDir.y = 0` after animalPhase = 0 (493): it reads as flattening, while in the binary y ends as r->b.y - r->a.y. Leads: a reference `Vec3& up2 = *ov` for the normalise (raw 44 -> 33,
   single-use alias); `*o2 = animalSide` before the Scale of ov: 2332 / 277, stores then not in the original's places. Open: the constant 1 has two references (weight 1, edi); the original uses immediates.
+
+## Iteration 311, second part (ProcessContacts and StageSign::Step conditions) (2026-12-22)
+
+- Car::ProcessContacts 0x459910 (150, same bytes): HitBody retired: the body is a ModelObject, its f0a4 / f0b4 / centre are boundsA.a.y / b.z / c. LEAD (3722 / 92, not merged): one `mesh` variable for the body, trunk
+  and hood meshes puts every stack slot right; only the edi / ebx choice of loop 2 is left. Traced: the constants already have the original's uses (weights 6 and 3); the address of the bounds centre (spilled at
+  [ebp-0x98]) is an edi-only neighbour of weight 0: one more counted use of it makes edi 1000 against ebx 900 and the cursor takes ebx. No natural source for that use found (about 65 forms).
+- StageSign::Step 0x40a850 (1425; lead form 2098 / 18). (1) The sort key of a square is 3 * 32 * number mod 65536: dir.y must be <= 682 and dir.z >= 683, now 697 / 699: 15 or 16 local symbols fewer with the block still
+  starting at 672, i.e. about 14 expression temps fewer before dir. (2) fstp [g.y] before mov edx,[force.x]: needs an edge from the store to the load, probably g's EH marker after the g.y store with g.y reloaded.

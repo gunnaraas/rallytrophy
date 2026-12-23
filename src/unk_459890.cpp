@@ -40,6 +40,8 @@ struct DentOwner {
     MeshList meshes;                   // 0x124
 };
 // The Car body (Car+0x24).
+// 2026-12-22 (iteration 311): retired: the body is a ModelObject (CarBody derives from it): f0a4 / f0b4 / centre were boundsA.a.y / b.z / c. Old text:
+#if 0
 struct HitBody {
     BYTE unk0[0x14];
     float pos[3];                      // 0x14
@@ -56,6 +58,7 @@ struct HitBody {
     MeshList meshes;                   // 0x124
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
+#endif
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
 // 2026-12-19 (iteration 273): retired: the parts are the Car's ModelObjects (Car::hoodCrash / trunkCrash): position, local and meshes are
 // SceneNode / ModelObject members (same bytes). Old text:
@@ -101,6 +104,10 @@ struct HitRec {                        // 0x28 bytes
 };
 // Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/unk_4aaca0.cpp).
 // 2026-12-22 (iteration 309): replaces the eight written-out clamps of ProcessContacts. Previous lines: commit ce65cf7e.
+// The mesh of a part (the body, the trunk and hood crash models).
+// 2026-12-22 (iteration 311): was HitBody::Mesh / HitPart::Mesh; all three reads go through it.
+inline MeshNode* PartMesh(ModelObject* part, int i) { return part->meshes.At(i); }
+
 inline void Clamp01(float& x)
 {
     if (*(int*)&x < 0) {
@@ -139,7 +146,7 @@ struct HitObject {
 };
 struct ContactView {
     BYTE unk0[0x24];
-    HitBody* body;                     // 0x24
+    ModelObject* body;                     // 0x24
     HitWheel wheel[4];                 // 0x28
     HitSpring spring[4];               // 0xce8
     BYTE unkdb8[0x1080 - 0xdb8];
@@ -399,6 +406,10 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Traced: the hit loop's cursor costs edi 800 (the body web, weight 8) and ebx 900 (the pooled 0, weight 6, and the pooled 1.0f, weight 3),
 // so it takes edi; the original has ebx. It needs a body web of weight 10 or more, or the two constants together 7 or less. In every probe
 // that met this the trunk test (`test ebx,ebx`) and the wheel loop's spring cursor (edx) came right too, but none kept 3722 bytes.
+// 2026-12-22 (iteration 311, ~70 variants): LEAD, 92 differing, not merged (a variable shared for its slot, rejected at the iteration-149 merge while inexact): one `mesh` variable for the body, trunk and hood meshes
+// (`mesh = part->meshes.At(0);` instead of `MeshNode* pm`) now puts every stack slot right, v's and the lamp flags' too; only the ebx / edi cause above is left.
+// Traced: the address of body->centre (spilled at [ebp-0x98]) is a second edi-only neighbour of the cursor, of weight 0 and so not counted. One more
+// counted use of it gives edi 1000 against ebx 900 and the cursor takes ebx (probe: d.x computed from body->centre.x in the front zone's loop; changes code).
 void Car::ProcessContacts()
 {
     ContactView* v = (ContactView*)this;
@@ -413,11 +424,11 @@ void Car::ProcessContacts()
     }
     float lo = v->hitMin;
     float inv = 1.0f / (v->hitMax - lo);
-    HitBody* body = v->body;
+    ModelObject* body = v->body;
     Vec3 centre;
-    const float* trans = body->pos;
-    const float* mat = body->matrix;
-    const float* in = &body->centre.x;
+    const float* trans = &body->position.x;
+    const float* mat = body->local.m;
+    const float* in = &body->boundsA.c.x;
     float* out = (float*)&centre;
     BODY_TRANSFORM();
 
@@ -473,7 +484,7 @@ void Car::ProcessContacts()
     }
 
     // dents in the body mesh
-    MeshNode* mesh = v->body->Mesh(0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
+    MeshNode* mesh = PartMesh(v->body, 0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
     for (i2 = 0; i2 < v->count; i2++) {
         HitRec* r = &v->rec[i2];
         float fx = r->f1c;
@@ -503,7 +514,7 @@ void Car::ProcessContacts()
     if (v->trunk) {
         ModelObject* part = v->trunk;
         SceneTransform inv2;
-        MeshNode* pm = part->meshes.At(0);
+        MeshNode* pm = PartMesh(part, 0);
         inv2 = part->local;
         inv2.m[12] = part->position.x;
         inv2.m[13] = part->position.y;
@@ -534,7 +545,7 @@ void Car::ProcessContacts()
     if (v->hood) {
         ModelObject* part = v->hood;
         SceneTransform inv2;
-        MeshNode* pm = part->meshes.At(0);
+        MeshNode* pm = PartMesh(part, 0);
         inv2 = part->local;
         inv2.m[12] = part->position.x;
         inv2.m[13] = part->position.y;
@@ -619,9 +630,9 @@ void Car::ProcessContacts()
     // front zone
     if (v->zone750 < 1.0f) {
         HitVec p;
-        p.x = body->centre.x;
+        p.x = body->boundsA.c.x;
         p.y = 0.0f;
-        p.z = body->f0b4 - 0.25f;
+        p.z = body->boundsA.b.z - 0.25f;
         float acc = v->zone750;
         for (i7 = 0; i7 < v->count; i7++) {
             HitRec* r = &v->rec[i7];
@@ -652,7 +663,7 @@ void Car::ProcessContacts()
             HitRec* r = &v->rec[i8];
             const HitVec& p = r->pos;
             float dx = p.x;
-            float dy = p.y - body->f0a4;
+            float dy = p.y - body->boundsA.a.y;
             float d2 = dx * dx + dy * dy;
             float rad = r->f24;
             float r2 = rad * rad;
