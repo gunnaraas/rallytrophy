@@ -11547,3 +11547,20 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Correction to the fourth part, StageSign::Step (same day): the merged form left the second corner copy of SetBox as an out-of-line call (two stores missing; relocset showed it as a fifth differing
   function). The corners are assigned directly now, as in the exact Car::CollectNearbyGeometry: 2080 / 1425, `c` is the body pointer throughout again (no body / c split), and the lead with the box pointer
   locals still gives 2098 / 18. Lesson: a short function can be the inline budget: look for calls the original does not have, and run relocset before committing, not with the commit.
+
+## Iteration 311, first part (small functions, rain products, Stage::Stage) (2026-12-22)
+
+- Stage::Stage 0x40c9b0 (4880 -> 4874; 8642 of 8656): signed sky counter, literals for three DAT_ constants. Leads: `ModelObject*& block = blockObjs.first[i]` for the four uses in the mf1.v38 loop gives the
+  original's element pointer but moves the PushBack registers above (8653 / 4914); sky loop: the original keeps the counter in ecx (`mov eax,[i]; inc eax; mov [i],eax; mov ecx,eax`).
+- StageGrid::FillCells 0x40f390 (1693 unchanged; 2349 of 2340): frame 0x7c against 0x78; list-1 loop: the original has the cell in ebx and i in edi, ours the cell in edi and i in memory. Loops 3 to 5 are nearly equal
+  with registers masked. Web numbers not mapped to variables yet: next step.
+- RainEffect::Update 0x473470 (36 unchanged): about 210 more forms (scale methods, assign-in-product, local copies, operator[], helpers by value / reference): none. `size` is numbered 598 wherever it is declared;
+  A / B need a factor numbered above 1171 for y / z.
+- Wheel::UpdateForces 0x46c790: the 8 differing x87check events are naming of a stack local (peakLon at [ebp-0x64]) and one moved store, no wrong association or term.
+- AIDriver::CanOvertake 0x49f1f0 (333; 520 of 522). LEAD, not merged (single-use local): `float ay = va.y; a.y = ay;` instead of `a.y = va.y;`: 522 / 159. The constructed temp then still sits at 0x40 / 0x44, original 0x10 / 0x14.
+- AIDriver::ScanObstacles 0x49ffa0 (191; 1142 of 1149): 6 of the 7 bytes are the dead unk0.y copy, 1 a store through ebx. The two `valid = 0` exits stay apart in the original only because their registers differ.
+  Open: what sends the result address of r3's second operator+ through the eax / ecx / edx rotor.
+- MenuScreen2A8::ApplyDetailSettings 0x42a210 (38; 161 of 165): only the `mov ecx,[eax]; and ecx,0xff`; five more forms, none. Neither the threading rule nor the inline budget explains these three.
+- Stage::UpdateAnimal 0x417540 (629 -> 496; 2329 of 2332; x87check 62/62, 0 differ): the record is taken before the time step (largest gain), the prop reference before the flag test, operand pointers where first
+  used. NOT kept: `animalDir.y = 0` after animalPhase = 0 (493): it reads as flattening, while in the binary y ends as r->b.y - r->a.y. Leads: a reference `Vec3& up2 = *ov` for the normalise (raw 44 -> 33,
+  single-use alias); `*o2 = animalSide` before the Scale of ov: 2332 / 277, stores then not in the original's places. Open: the constant 1 has two references (weight 1, edi); the original uses immediates.

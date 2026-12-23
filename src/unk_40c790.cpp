@@ -582,6 +582,10 @@ void Anchor40c990();
 // Merge review 2026-12-14 (iteration 153): merged without the collision-object `void* m` (a void* with a cast at every use is a pun; StColModel* m gives 8647 bytes / 4909 differing, closer in size than the agent's 8633 / 4901), and the parts-loop 0x124 tests read through node like the rest of the typed reads (byte-identical). Kept `float* f = (float*)p` (the raw view taken from the untyped handle; from node it is 51 insdiff lines worse).
 // 2026-12-14 (iteration 187, Stage TU, ~4 compiles, still 8647 bytes / 4909 differing, insdiff --norm 420 lines): no change from: StPathLate `len + m` and StPathFull `m + len` in the append Grow argument (the colModel/ai-path `lea [edi+ecx]` and `mov byte [eax+ecx],0` operand order is register-driven, not source order: identical code); NameOf reading a `const char*` field instead of IV (throw sites still CSE [p+0x118] across StageLog); StQuery `: mode(0x11)` initialiser (the 0x13e8 store still lands after the state-44 store). This function's TU context is unchanged by the 175/183 merges (it was always in this file).
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites: no change.
+// 2026-12-22 (iteration 311): 8644 -> 8642 bytes (orig 8656), 4880 -> 4874 differing. Kept: the sky loop counter is signed (the original's jge); the sign box's
+// 0.2f / 0.8f and the grid's 0.5f are literals (DAT_004e13c4 / 1390 / 138c: the original's fld member, fmul constant order). Previous lines: commit 80d23ce6.
+// Lead (not kept, larger elsewhere): `ModelObject*& block = blockObjs.first[i];` for the four uses in the mf1.v38 loop gives the original's element pointer
+// (lea edi, mov ecx,[edi] after each call) but moves the loop's push_back registers: 8653 bytes, 4914 differing.
 Stage::Stage(int a, int b, int c, int d)
 {
     char num[6];
@@ -673,7 +677,7 @@ Stage::Stage(int a, int b, int c, int d)
     StModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &listc0, 0);
 
     // sky / sun from the sky model
-    for (unsigned int obj = 0; obj < mf2.v48.size(); ) {
+    for (int obj = 0; obj < (int)mf2.v48.size(); ) {
         void* p = mf2.v48[obj];
         if (_stricmp(NameOf(p), "sky") == 0) {
             obj++;
@@ -808,7 +812,7 @@ Stage::Stage(int a, int b, int c, int d)
                 memcpy(&s->mat, &((SceneNode*)p)->local, 0x40);
                 StF3 ext; ext.v[0] = 250.0f; ext.v[1] = 200.0f; ext.v[2] = 250.0f;
                 StMix c((int*)&((SceneNode*)p)->boundsA.c);
-                c.b = ((SceneNode*)p)->boundsA.a.y * DAT_004e13c4 + ((SceneNode*)p)->boundsA.b.y * DAT_004e1390;
+                c.b = ((SceneNode*)p)->boundsA.a.y * 0.2f + ((SceneNode*)p)->boundsA.b.y * 0.8f;
                 s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)ext.v, (const RawVec3*)&((SceneNode*)p)->boundsA.c);
                 s->body->SetCollision2((ModelObject*)p);
                 s->body->position = ((SceneNode*)p)->position;
@@ -841,8 +845,8 @@ Stage::Stage(int a, int b, int c, int d)
     *(ScenePoint*)&vec164 = *(ScenePoint*)&mf1.bounds[0];
     *(ScenePoint*)&vec170 = *(ScenePoint*)&mf1.bounds[3];
     *(ScenePoint*)&vec188 = *(ScenePoint*)&mf1.bounds[6];
-    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + DAT_004e138c);
-    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + DAT_004e138c);
+    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + 0.5f);
+    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + 0.5f);
     vec170.x = (float)gridCols * vec188.x + vec164.x;
     vec170.z = (float)gridRows * vec188.z + vec164.z;
     *(ScenePoint*)&vec17c = *(ScenePoint*)&vec170 - *(ScenePoint*)&vec164;
@@ -852,8 +856,8 @@ Stage::Stage(int a, int b, int c, int d)
     }
     {
         ScenePoint c(*(ScenePoint*)&vec164);
-        c.x = vec188.x * DAT_004e138c + c.x;
-        float z = vec188.z * DAT_004e138c + c.z;
+        c.x = vec188.x * 0.5f + c.x;
+        float z = vec188.z * 0.5f + c.z;
         for (int r = 0; r < gridRows; r++) {
             float x = c.x;
             for (int cc = 0; cc < gridCols; cc++) {

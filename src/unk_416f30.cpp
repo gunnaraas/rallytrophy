@@ -401,6 +401,10 @@ static __forceinline void Scale(Vec3& v, float k)
 }
 
 // NONMATCHING: RALLYTROPHY 0x417540
+// 2026-12-22 (iteration 311): 629 -> 496 differing (2329 of 2332 bytes), x87check 0 events differ. Open: (a) the constant 1 has two
+// references (animalActive = 1, replayMode == 1), weight 1, so it takes edi (`@C` web from v1, allowed 8 only); the original uses the
+// immediate at both, i.e. one reference / weight 0 there; (b) local30 and r->a.x load order (scheduler priority: 6 successors against 3);
+// (c) the y / z loads of the two animalSide copies and fst against fstp / fld in the ov normalise.
 // Tried 2026-10-30 night: int tests for rec[8], <=0 / !(<) guards, d > inner, dz*dz+dx*dx order (423->410), off, int idx, car decl position; original keeps idx in ebx and i in edi with no record-pointer strength reduction, ours spills idx and hoists edi, so the whole register map and frame (0x90 vs 0xa0) differ.
 // Tried 2026-11-01 re-pass: spill of r2, int/unsigned i, px/pz load order and int-copy, local decl orders (car/idx/local30), indexed record pointer, Bal(1) sweep 1-10 at start (no effect, nothing inlined differently); all stay 409-413 insns differ (410 base) since the original has no hoisted record pointer and a different lo/hi/trace store order.
 // 2026-11-13 pass: record loop via a vector-style V24::size() (first==0?0:last-first) fixes the register map (idx ebx, i edi, no hoisted base); r[2] read via int copy, DIR copied member-wise, local30 declared in the block, r0 pointer for the rec[8] test: 396 -> 369 insns differ, 2267 -> 2292 bytes. Left: floor/ph (original keeps a float ph temp, ours a double temp), dv/POS copies, x87 order in Length.
@@ -516,8 +520,10 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             float dd = scene.animalActivateDistance - scene.animalScareDistance;
             float inner = dd * dd;
             for (; i < recs13a8.size(); i++) {
-                if (recs13a8[i].flag != 0) {
-                    StageProp& p = recs13a8[i];
+                // 2026-12-22 (iteration 311): the record reference is taken before the flag test (the original reads the flag, then forms &p).
+                // Previous lines: commit 80d23ce6.
+                StageProp& p = recs13a8[i];
+                if (p.flag != 0) {
                     AVec q;
                     q.x = p.a.x; q.y = p.a.y; q.z = p.a.z;
                     float dx = q.x - pp.x;
@@ -541,6 +547,8 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
 #if 0 // 2026-12-15 (iteration 244): float stores (same bytes; the int puns are gone). Old lines:
             *(int*)&SV->dir.y = 0;
 #endif
+            // The binary does NOT flatten the direction: y is overwritten by the two lines below and ends as r->b.y - r->a.y. (iteration 311: the same store placed
+            // after animalPhase = 0 gives the original's store order, because /Oa lets the `-=` overtake it, but then reads as y = 0: not kept.)
             animalDir.y = 0.0f;
 #if 0 // 2026-12-22 (iteration 293): BEHAVIOUR FIX: since iteration 272 typed r as StageProp*, `&r[3]` steps three 0x24-byte records
       // (reads +0x6c); the original reads the segment end at r+0xc (`mov edx,[edi+0xc]`), i.e. r->b. Old lines:
@@ -594,8 +602,9 @@ tail:
             }
         }
         f5 = (float)dt * DAT_004e1400;
-        animalTime = animalTime + dt;
+        // 2026-12-22 (iteration 311): the record is taken before the time step (the original's ebx / edi use). Previous lines: commit 80d23ce6.
         r = &recs13a8[cur];
+        animalTime = animalTime + dt;
 #if 0 // 2026-12-15 (iteration 244): float words (1548 -> 1547 differing: one POS += operand order now the original's). Old lines:
         SV->w13a0.f += (f5 * SV->phaseScale * rate) / SV->speedA;
         SV->w13a0.f -= (float)floor(SV->w13a0.f);
@@ -692,9 +701,10 @@ tail:
 
         if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
             Vec3* ov = (Vec3*)&obj->local.m[8];
-            Vec3* o2 = (Vec3*)&obj->local.m[0];
             *ov = frontNormal;
             *ov -= backNormal;
+            // 2026-12-22 (iteration 311): each operand pointer is taken where it is first used, in both branches. Previous lines: commit 80d23ce6.
+            Vec3* o2 = (Vec3*)&obj->local.m[0];
 #if 0 // 2026-12-17 (iteration 255): the same AVec::Length() normalise as DIR's (the original's fld z / y / x reloads); identical bytes. Old lines:
             float q = ov->x * ov->x;
             q = ov->y * ov->y + q;
@@ -712,8 +722,8 @@ tail:
             return;
         }
         Vec3* ov = (Vec3*)&obj->local.m[8];
-        Vec3* o2 = (Vec3*)&obj->local.m[0];
         *ov = animalDir;
+        Vec3* o2 = (Vec3*)&obj->local.m[0];
         *o2 = animalSide;
         X87Cross(&obj->local.m[4], &ov->x, &o2->x);
         obj->position = vec1378;

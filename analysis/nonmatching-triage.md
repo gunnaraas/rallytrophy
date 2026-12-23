@@ -16,11 +16,11 @@ Instruction-multiset view: 7 functions are pure register/scheduling permutations
 | 0x401cf0 | src/unk_401c10.cpp | MeshSet::Load | order+registers | 1213 | 1213 | 12 | 0 | `mov    edx,DWORD PTR [edx]` | `mov    ecx,DWORD PTR [edx]` |  |
 | 0x403ca0 | src/unk_403c90.cpp | ?Load@ReplayFiles@@QAE_NH@Z | other | 1117 | 1117 | 27 | 4 | `push   0x1d4` | `mov    esi,eax` |  |
 | 0x40a850 | src/unk_40a640.cpp | StageSign::Step | size | 2080 | 2098 | 1425 | 2 | `sub    esp,0xc4` | `sub    esp,0xc0` |  |
-| 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8644 | 8656 | 4880 | 34 | `mov    DWORD PTR [ebx+0x13e8],0x11` | `push   0x0` |  |
+| 0x40c9b0 | src/unk_40c790.cpp | Stage::Stage | size | 8642 | 8656 | 4874 | 11 | `mov    DWORD PTR [ebx+0x13e8],0x11` | `push   0x0` |  |
 | 0x40f390 | src/unk_40c790.cpp | StageGrid::FillCells | size | 2349 | 2340 | 1693 | 18 | `sub    esp,0x78` | `sub    esp,0x7c` |  |
 | 0x40fcc0 | src/unk_40c790.cpp | StageGrid::Build | other | 1716 | 1716 | 12 | 4 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x34],esi` |  |
 | 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | order+registers | 2914 | 2914 | 63 | 0 | `mov    DWORD PTR [ebp+0x974],ebx` | `fstp   DWORD PTR [ebp+0x968]` |  |
-| 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | size | 2329 | 2332 | 629 | 12 | `mov    eax,DWORD PTR [esi+0x13ac]` | `mov    ecx,DWORD PTR [esi+0x13ac]` |  |
+| 0x417540 | src/unk_416f30.cpp | Stage::UpdateAnimal | size | 2329 | 2332 | 496 | 8 | `mov    eax,DWORD PTR [ebp-0x2c]` | `mov    edx,DWORD PTR [edi]` |  |
 | 0x41ca70 | src/unk_41b9e0.cpp | CarBody::Collide | size | 3428 | 3423 | 2267 | 50 | `sub    esp,0x178` | `sub    esp,0x184` | eh 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,16,18,16,5 vs 4,5,8,9,8,10,8,11,8,12,8,13,8,14,8,5,17,18,17,5 |
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | size | 6013 | 6021 | 5248 | 28 | `mov    DWORD PTR [ebp-0x54],ecx` | `mov    DWORD PTR [ebp-0xc8],ecx` |  |
 | 0x41ef60 | src/unk_41b9e0.cpp | CarBody::Respond | size | 3318 | 3319 | 1864 | 21 | `je     0x41fc46` | `je     0x41fc45` |  |
