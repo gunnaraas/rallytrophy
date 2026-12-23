@@ -11344,3 +11344,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   of its difference hangs on one register or slot choice that the zero's form shifts.
 - The original has `fistp` only in FillCells, UpdateAnimal, RainEffect::Update and ProcessContacts of the listed functions.
 - PrintWide and StageGrid::Build: no new facts.
+
+## Iteration 306 (alias edges: sound Update 60 -> 6; Sprite::SetColor's form) (2026-12-22)
+
+- T_56b0b0::Update 0x499f80: rows passed as `const float*` to one NegatedDot helper and both translation writes through a row pointer give the alias edges that
+  keep `fld m[1][2]` in the original's place (either alone: 1027 / 64). Left: `fmul [ebx+8]` one place above the store of m[3][2] (one swapped pair; scheduler
+  priority not computed). No gain: a shared SetTranslation helper (36 forms, best 20 insdiff lines against 2), 48 dot spellings, 6 orders of x / y / z.
+- Sprite::SetColor: about 55 header forms. All that write through a pointer or reference to the colour give the same code; the alias key is the offset inside
+  the pointee. A member per colour, temporaries or const float& are worse. include/sprite.h stays. InitEnvironment (63) has edges or nodes that our source lacks.
+- Lever: where the original keeps a load below earlier stores, access through a pointer parameter (row, column) instead of the member path.

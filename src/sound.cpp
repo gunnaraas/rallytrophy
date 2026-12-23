@@ -44,22 +44,25 @@ struct Point3 {
 // the setup dialog's codegen in winmain.cpp.)
 void __fastcall Transpose3x3(Matrix& matrix);
 
+// Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
+static inline float NegatedDot(const float* row, const float* translation)
+{
+    return -(row[2] * translation[2] + row[1] * translation[1] + row[0] * translation[0]);
+}
+
 // Inverts a rotation + translation matrix in place (inlined in Update). Each dot product is summed from the
 // z term down (the original's x87 order; one-expression sums are reordered by VC6 whatever their spelling).
+// 2026-12-22 (iteration 306): the dot products go through NegatedDot and both translation writes (here and Update's
+// m_position copy) through a row pointer: 60 -> 6 differing. Previous lines: commit b939dcff.
 static inline void InvertRigid(Matrix& matrix)
 {
-    float y = matrix.m[1][2] * matrix.m[3][2];
-    y += matrix.m[1][1] * matrix.m[3][1];
-    y = -(y + matrix.m[1][0] * matrix.m[3][0]);
-    float z = matrix.m[2][2] * matrix.m[3][2];
-    z += matrix.m[2][1] * matrix.m[3][1];
-    z = -(z + matrix.m[2][0] * matrix.m[3][0]);
-    float x = matrix.m[0][2] * matrix.m[3][2];
-    x += matrix.m[0][1] * matrix.m[3][1];
-    x = -(x + matrix.m[0][0] * matrix.m[3][0]);
-    matrix.m[3][0] = x;
-    matrix.m[3][1] = y;
-    matrix.m[3][2] = z;
+    float y = NegatedDot(matrix.m[1], matrix.m[3]);
+    float z = NegatedDot(matrix.m[2], matrix.m[3]);
+    float x = NegatedDot(matrix.m[0], matrix.m[3]);
+    float* translation = matrix.m[3];
+    translation[0] = x;
+    translation[1] = y;
+    translation[2] = z;
     Transpose3x3(matrix);
 }
 
@@ -835,6 +838,11 @@ void T_56b0b0::RemoveSource(SoundSource* source)
 // 2026-12-13 (iteration 141, rung 3b, ~115 compiles): stays 1298/60/8 lines. The lead's t2y temp only fixes placement: the original's fld m[1][2] sits exactly where a load that depends on the m[3][2] position store lands (after the z and y stores, before the x store), while ours hoists any m[1][2] load (plain, temp of any type/order, y = m12; y *= m32) to just after the rep movs; a temp operand is always loaded first. Barriers give row-first + late but over-constrain: an inline-result store fence `Translation(m_view)[1] = ...` or a volatile store on y/z (z,y,x source order: 9-12 bytes; the m_position.x load is then held below the fence; saved as scratch/v_fence9.cpp) and an inline-result read `Row(matrix, 1)[2]`/`At()` (fld after all three stores, 22-24 bytes; with t2y 14). Pointer spellings (`float* translation = m_view.m[3]`, `const float* row1`, `float (*m)[4]`) make VC6 drop real dependencies (fld above the stores or the rep movs: miscompile). No change: position store orders (always emitted z,y,x), SetTranslation/position inside InvertRigid (values forwarded, 1285-1289), Matrix& / Matrix* / ViewOf() / (m_view = m_listener) provenance, InvertRigid as a member of a derived struct, float* flat indexing, struct copy of the translation (lea form, 1293), temp reuse (lever t: 2 / 4 bytes), double/float temp pairs (16 combos, 35). Lead: something makes only the m[1][2] load depend on the z (or y) store but not the x store or the m_position loads.
 // 2026-12-14 (iteration 157, rung 3b, ~38 compiles): stays 1298/60/8 lines. Rebuilt the 2-byte steered variant (one-use temps t2y/t2x/t1x/t0x in InvertRigid; scratch/v102.cpp in the workspace) and tried to move its last swap (first y term loads m[3][2] before m[1][2]): operand order t2y*m12, const/double/pointer/reference temps (double 52, pointer/ref 44), a row pointer r1[2], second temp for m12 (35, hoist returns), y *= t2y, no-op arithmetic: all 2 bytes or worse. Volatile store barriers on the position stores (any one of x/y/z last or in the middle, 8 combos, with or without px/py/pz locals): 17-37 bytes, they regroup the m_position loads and shift ecx/eax/edx; m12 passed as a parameter loaded from m_listener (35). Not kept.
 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at both sites 60 -> 65 differing; site 890 alone no change, 918 alone 65; not kept.
+// 2026-12-22 (iteration 306, ~110 variants): 60 -> 6 differing, 1298 B. The hoisted m[1][2] load was an alias question: rows read
+// through const float* (NegatedDot) and the position copy written through a row pointer give the original's place (either one
+// alone: 1027 / 64). Left: one `fmul [ebx+8]` scheduled above the m[3][2] store. 4 differing (x's third product with swapped
+// operands) with the translation stored as matrix.m[3][i] beside the row pointer for m_position: two spellings of one operation,
+// not kept. 4 also with a one-site SetRow(float*, const Vector3&) for the position copy. Discarded reads in InvertRigid: no change.
 void T_56b0b0::Update()
 {
     if (m_disabled) {
@@ -845,9 +853,10 @@ void T_56b0b0::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    m_view.m[3][0] = m_position.x;
-    m_view.m[3][1] = m_position.y;
-    m_view.m[3][2] = m_position.z;
+    float* viewTranslation = m_view.m[3];
+    viewTranslation[0] = m_position.x;
+    viewTranslation[1] = m_position.y;
+    viewTranslation[2] = m_position.z;
     InvertRigid(m_view);
     while (m_audible.m_head) {
         m_audible.RemoveNode(m_audible.m_head);
