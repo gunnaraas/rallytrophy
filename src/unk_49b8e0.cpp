@@ -917,15 +917,17 @@ static inline float PathWidth(const AIDriver* d) { return d->pathWidth; }
 // FUNCTION: RALLYTROPHY 0x49d970
 // 2026-12-22 (iteration 305): 18 -> 0, exact: a double length in the u2 arm and an accessor in the else arm (notes at the lines).
 // ehcheck, open: the state 2 funclet destroys the never referenced `unused` at ebp-0x80, ours at ebp-0x68 (empty destructor, no effect).
+// 2026-12-23 (iteration 328): closed. An unused local's slot follows from the names and sizes of the named locals (tools/localslots.py): sideways -> toTarget,
+// unused -> side give ebp-0x80. The names fit the original's slot; other names do too. Names only, previous lines: commit b38ab51c.
 // Previous lines: commit 43e1adac.
 // History: analysis/history/unk_49b8e0.md
 float AIDriver::UpdateLookAheadTarget()
 {
     // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):
     // `Vec3Slot sideways;` / `Vec3Slot lateral;` / `Vec3Slot unused;`.
-    Vec3 sideways;
+    Vec3 toTarget;
     Vec3 lateral;
-    Vec3 unused;
+    Vec3 side;
     unk14c.y = 0;
     unk140.y = 0;
     Vec2 pts[5];
@@ -1179,21 +1181,21 @@ float AIDriver::UpdateLookAheadTarget()
     unk48.z = m * lateral.z + unk140.z;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
     // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
-    CopyXZ(sideways, unk48);
-    SubXZ(sideways, car->body->position);
-    float sx = sideways.x; sideways.x = sideways.z; sideways.z = -sx;
-    sideways.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
+    CopyXZ(toTarget, unk48);
+    SubXZ(toTarget, car->body->position);
+    float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
+    toTarget.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
 #endif
     // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
     // (commit 6c4453f).
-    float inv2 = 1.0f / LenXZ(sideways);
-    sideways.x = inv2 * sideways.x;
-    sideways.y = inv2 * sideways.y;
-    sideways.z = inv2 * sideways.z;
+    float inv2 = 1.0f / LenXZ(toTarget);
+    toTarget.x = inv2 * toTarget.x;
+    toTarget.y = inv2 * toTarget.y;
+    toTarget.z = inv2 * toTarget.z;
     // 2026-12-22 (iteration 304): one expression. Previous lines: commit f290d75b
-    steerOffset = sideways.y * forward.y + sideways.z * forward.z + sideways.x * forward.x;
+    steerOffset = toTarget.y * forward.y + toTarget.z * forward.z + toTarget.x * forward.x;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.

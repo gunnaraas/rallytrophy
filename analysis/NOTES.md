@@ -12136,3 +12136,5 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ScanObstacles 0x49ffa0 (183): the registers after `diff` are scratch picks that rotate only for temps of one block; ours shares &oc->body->vel and &ocb->vel across blocks, so they become coloured webs. Neither may be shared, and the body web has
   to rank above `this`. LEADS: analysis/leads/scanobstacles_328_mix0.patch (167) and mix1.patch (1147 B / 173, first form with the dead y copy and two separate exits); refused, one read goes through oc->body and its neighbour through ocb.
 - Baselines: 2069 / 16, ehcheck 6 (540 / 534), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.
+- Follow-up, same iteration: AIDriver::UpdateLookAheadTarget 0x49d970 unwind data identical (sideways -> toTarget, unused -> side, computed with tools/localslots.py before compiling). ehcheck 6 -> 5 (540 / 535). Left: Config::Validate and
+  CreateTextRenderers (number of states), ColModel's constructor and ConvertImageFormat (another string class' destructor, 0x430720), Respond (24 bytes).
