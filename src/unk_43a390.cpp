@@ -504,6 +504,10 @@ struct LL_Vec {
 #pragma comment(linker, "/alternatename:??0LL_Rect@@QAE@ULL_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 #pragma comment(linker, "/alternatename:?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
 typedef char LL_VectorLayoutCheck[sizeof(LL_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
+// 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
+// (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
+static float LL_TitleX = 54.0f;
+static float LL_TitleY = 142.0f;
 static float LL_Y = 262.0f;
 static float LL_Margin = 20.0f;
 static float LL_X = 54.0f;
@@ -574,6 +578,13 @@ void LobbyScreen::Layout()
 // (unk2c ? 0x118 : 0);` before the two Print calls the switch is the original's (5007 / 2946, raw 1367); not kept,
 // one-use locals (the exact spelling `int id = ?:` in unk_4856e0 has two uses). Real std::string in place of the C4_*
 // stand-ins needs a caller size of 1895-1917 (ours 2603) for the original's call set (inlsim): 5144, not viable.
+// 2026-12-23 (iteration 318): 4973 / 2932 -> 4985 / 2422 (original 5003), raw insdiff 1360 -> 782 changed lines. (1) The lobby
+// state text is chosen per arm (`const char* state`): loop setup and the lobby loop now have the original's size (they were
+// +6 / +17). (2) The title and the third button use the screen's named constants (LL_TitleX / LL_TitleY / LL_BackY).
+// Blocks, built - original bytes: session rows +1 -2 +3 +3 +3 +4 +11 (register choice), status -7, button loop -34 (the host /
+// client Print tails still merge; the `int id` lead above gives 5019 / 2434 on this file, not exact, not kept), all else 0.
+// Previous lines of the replaced code: commit 66df2da8.
+// x87check --sym: 13 events differ, all from the tool's esp tracking; the float operations are the original's.
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
 // 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
 // - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/unk_4303e0.cpp:
@@ -607,7 +618,7 @@ void LobbyScreen::Draw(int noPresent)
         text->scaleX = DAT_0056aea8 * 2.0f;
         text->scaleY = DAT_0056aeac * 2.0f;
         text->color.value = DAT_00508bfc;
-        text->Print(DAT_0056b0ac, 54.0f * DAT_0056aea8, 142.0f * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
+        text->Print(DAT_0056b0ac, LL_TitleX * DAT_0056aea8, LL_TitleY * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScale(DAT_0056aea8, DAT_0056aeac);
         BuildRects();
         Color white(0xffffffff);
@@ -679,12 +690,17 @@ void LobbyScreen::Draw(int noPresent)
                 DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
                 big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
-                int msg = 0x12f;
+                // 2026-12-23 (iteration 318): the state text chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690
+                // (`const char* s; if (...) s = GetText(..); else s = GetText(..);`): the original's push id / shared GetText
+                // before the 1.0 arguments. Previous lines: commit 66df2da8.
+                const char* state;
                 if (e->state == 2) {
                     big->Print(DAT_0056b0ac, colB, ly, GetText(e->unk28 + 0x138), 0, 1.0f, 1.0f);
-                    msg = 0x130;
+                    state = GetText(0x130);
+                } else {
+                    state = GetText(0x12f);
                 }
-                big->Print(DAT_0056b0ac, colC, ly, GetText(msg), 0, 1.0f, 1.0f);
+                big->Print(DAT_0056b0ac, colC, ly, state, 0, 1.0f, 1.0f);
                 ly += lineH;
             }
             big->SetScale(DAT_0056aea8, DAT_0056aeac);
@@ -783,7 +799,7 @@ void LobbyScreen::Draw(int noPresent)
                 }
                 break;
             case 2:
-                by = 610.0f * DAT_0056aeac;
+                by = LL_BackY * DAT_0056aeac;
                 text->Print(DAT_0056b0ac, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }

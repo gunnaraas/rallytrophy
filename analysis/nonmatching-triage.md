@@ -24,7 +24,7 @@ Instruction-multiset view: 10 functions are pure register/scheduling permutation
 | 0x41d7d0 | src/unk_41b9e0.cpp | CarBody::CollideWith | order+registers | 6021 | 6021 | 81 | 0 | `mov    edx,DWORD PTR [ebx+0x28]` | `mov    ecx,DWORD PTR [ebx+0x28]` |  |
 | 0x42a210 | src/unk_4295c0.cpp | MenuScreen2A8::ApplyDetailSettings | size | 161 | 165 | 38 | 4 | `mov    ecx,DWORD PTR [eax]` | `xor    ecx,ecx` |  |
 | 0x433bc0 | src/unk_4303e0.cpp | Game::RunArcade | other | 1848 | 1848 | 1091 | 19 | `xor    ebx,ebx` | `xor    ebp,ebp` |  |
-| 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 4973 | 5003 | 2932 | 52 | `sub    esp,0xb8` | `sub    esp,0xb4` |  |
+| 0x43b1d0 | src/unk_43a390.cpp | LobbyScreen::Draw | size | 4985 | 5003 | 2422 | 26 | `mov    DWORD PTR [esp+0x48],eax` | `mov    DWORD PTR [esp+0x3c],eax` |  |
 | 0x4470a0 | src/unk_445e80.cpp | ServiceMenu::Init | other | 2806 | 2806 | 25 | 0 | `lea    eax,[edx+0x1]` | `lea    eax,[esi+esi*4+0x5f]` |  |
 | 0x459910 | src/unk_459890.cpp | Car::ProcessContacts | other | 3722 | 3722 | 150 | 2 | `mov    DWORD PTR [ebp-0x14],esi` | `mov    DWORD PTR [ebp-0x2c],esi` |  |
 | 0x45c700 | src/unk_45ad10.cpp | Car::UpdateWheelContact | order+registers | 1144 | 1144 | 77 | 0 | `mov    DWORD PTR [ebp-0x38],edx` | `lea    ebx,[edi+0xd10]` |  |

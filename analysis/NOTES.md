@@ -11795,3 +11795,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - WrappedGlyphFont::PrintWide 0x4a97f0 (9): slots by reference count. baseY 4, bearing / advance / pen 3, left 2, so baseY takes the dead `text` argument slot. pen or left needs at least 4 counted references. 20 forms: none.
 - MeshSet::Load 0x401cf0 (12): latch reloads go in ascending web number: ours idx 10, i 13, s 78; the original needs i < idx < s. The numbers are reused from webs freed earlier, many in the throw block, so the MsgStr / MsgError
   stand-ins matter. Real std::string / std::logic_error give the original's calls only with 799 to 873 caller nodes; the natural form has 948, the lowest reached about 885.
+
+## Iteration 318, first part (LobbyScreen::Draw 2422) (2026-12-23)
+
+- LobbyScreen::Draw 0x43b1d0: 4973 / 2932 -> 4985 / 2422 (original 5003), raw insdiff 1360 -> 782. The player state text is chosen per arm (`const char* state`, as in the exact RaceMode::DrawPlayerStatus 0x488690); the title and the
+  third button use the screen's constants at 0x4e1740 / 44 / 50. The lobby loop, its setup, title, header, snapshot and end now have the original's size.
+- Its x87check events (14 before, 13 now) were read by hand: none is a real difference (the tool loses the esp offset). So the open list of iteration 317, third part, is UpdatePathTarget and Wheel::UpdateForces.
+- Left (built - original bytes): button loop -34 (the host and client Print tails merge in ours, from 21 common bytes on; `unk2c ? 0x12f : 0x7d` and similar give the same code), status -7, session rows +1 -2 +3 +3 +3 +4 +11 (registers).
+- reloccheck baseline is now 39 findings, 0 definite (46 before: the constants of Draw are resolved).
