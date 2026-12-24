@@ -45,7 +45,7 @@ void AiPath::Load(const char* path)
         AiSegment* segment = new AiSegment(0);
         segment->index = i;
         segment->unkc = 2;
-        file->Read(&segment->unk8, 4);
+        file->Read(&segment->brakingAllowed, 4);
         file->Read(&segment->curve, 4);
         file->Read(&segment->control[0], 12);
         file->Read(&segment->control[1], 12);

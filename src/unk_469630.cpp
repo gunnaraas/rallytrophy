@@ -129,8 +129,8 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
         }
         ((ParallelShadow*)parallelShadow)->SetLightMatrix(context->lights.m_data[0]->world.m);
         ModelObject* target = body;
-        if (obj1ff0) {
-            target = obj1ff0;
+        if (shadowBody) {
+            target = shadowBody;
             ModelObject* src = body;
             target->position.x = src->position.x;
             target->position.y = src->position.y;

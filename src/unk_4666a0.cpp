@@ -590,7 +590,7 @@ void Car::UpdateSounds(int dt)
         SURFACE_BLOCK(0, GetRollSound, body->vel.Length(), 1)
         SURFACE_BLOCK(1, GetGroundSound, ((SoundVelocity&)body->vel).LengthYZX(), 1)
         SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
-        SURFACE_BLOCK(3, SoundForRoll, sum6c, sum6c > 0)
+        SURFACE_BLOCK(3, GetAccelerationSound, sum6c, sum6c > 0)
         SURFACE_BLOCK(4, GetBrakeSound, (float)fabs(sum6c), sum6c < 0)
     }
 }
@@ -655,16 +655,16 @@ void Car::UpdateSurfaceSound()
 {
     int i;
     const Vec3* pos = &body->position;
-    SurfaceZone* z = stageRef.stage->FindZone(&body->position.x);
-    if (z && z != lastZone) {
+    PaceNote* z = stageRef.stage->FindPaceNote(&body->position.x);
+    if (z && z != lastPaceNote) {
         Vec3 d(*pos);
         d -= z->position;
         d.y = 0;
         if (LengthSquared(d) < 100.0f) {
             d.y = 0;
             if ((float)fabs(d.x * z->direction.x + d.y * z->direction.y + d.z * z->direction.z) < 0.5f) {
-                zoneRing[zoneRingHead] = z;
-                zoneRingHead = (zoneRingHead + 1) & 15;
+                paceNoteRing[paceNoteRingHead] = z;
+                paceNoteRingHead = (paceNoteRingHead + 1) & 15;
                 for (i = 0; i < 4; i++) {
                     z->done[i] = 0;
                     int id = z->sound[i];
@@ -676,12 +676,12 @@ void Car::UpdateSurfaceSound()
                         g_soundSystem->QueueSpeech(id, 1, done);
                     }
                 }
-                lastZone = z;
+                lastPaceNote = z;
             }
         }
     }
     for (int n = 0; n < 16; n++) {
-        SurfaceZone* queued = zoneRing[n];
+        PaceNote* queued = paceNoteRing[n];
         if (queued) {
             for (i = 0; i < 4; i++) {
                 if (queued->done[i]) {

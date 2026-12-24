@@ -100,13 +100,13 @@ void Car::UpdatePointVelocities()
     F_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
     F_STORE(ctrl3);
-    p = vec20d0;
+    p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
     F_STORE(ctrl5);
-    p = vec203c;
+    p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
@@ -258,7 +258,7 @@ void Car::UpdateSpringPoints(float dt)
         G_AddRev(ctrl3, ctrl2);
     }
     {
-        G_Copy(p, vec20d0);
+        G_Copy(p, driverHeadPosition);
         p += (const Vec3&)driverLoc;
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
@@ -271,7 +271,7 @@ void Car::UpdateSpringPoints(float dt)
         G_Mul(ctrl5, factor);
     }
     {
-        G_Copy(p, vec203c);
+        G_Copy(p, coDriverHeadPosition);
         p += (const Vec3&)coDriverLoc;
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
@@ -521,7 +521,7 @@ inline void H_NormalizeZYX(float* v)
 // History: analysis/history/unk_452b20.md
 void Car::UpdateVisuals(float k)
 {
-    if (rainy && set1ff8) {
+    if (rainy && wiperAnim) {
         float t = wiperPhase + wiperPhase;
         if (!(t < 1.0f)) {
             t = 2.0f - t;
@@ -538,7 +538,7 @@ void Car::UpdateVisuals(float k)
         if (!(t2 < 1.0f)) {
             t2 = 2.0f - t2;
         }
-        set1ff8->Interp(t2);
+        wiperAnim->Interp(t2);
         float a2 = range1;
         a2 *= t2;
         a2 += wiper1Angle[0];
@@ -593,17 +593,17 @@ void Car::UpdateVisuals(float k)
         m.m[10] = c;
         hoodCrash->local.Multiply(&hoodMatrix, &m);
     }
-    static float shakeGain = unkfe8.x;
+    static float shakeGain = steeringShake.x;
     static Vec3 up(0.0f, 1.0f, 0.0f);
     static Vec3 fwd(0.0f, 0.0f, 1.0f);
     SceneTransform basis;
     float speed = body->vel.Length();
     float steer = steerAnalog;
     float f1 = 0.0f;
-    float a = (float)fabs(unk1e00);
-    if (a > unkfe8.y) {
-        if (a < unkfe8.z) {
-            f1 = (a - unkfe8.y) / (unkfe8.z - unkfe8.y);
+    float a = (float)fabs(aligningTorque);
+    if (a > steeringShake.y) {
+        if (a < steeringShake.z) {
+            f1 = (a - steeringShake.y) / (steeringShake.z - steeringShake.y);
         } else {
             f1 = 1.0f;
         }
@@ -676,16 +676,16 @@ void Car::UpdateVisuals(float k)
         o->local.FromAxisAngle(fwd, angle);
         o->local.Multiply(&basis);
     }
-    if (obj2020) {
-        obj2020->Detach();
+    if (leftArm) {
+        leftArm->Detach();
     }
-    if (obj2024) {
-        obj2024->Detach();
+    if (rightArm) {
+        rightArm->Detach();
     }
     steerHalf = (steer + 1.0f) * 0.5f;
     if (leftArmAnim) {
         ModelObject* p = leftArmAnim->owner;
-        obj2020 = p;
+        leftArm = p;
         if (p) {
             p->position.x = leftArmAnim->position.x;
             p->position.y = leftArmAnim->position.y;
@@ -709,7 +709,7 @@ void Car::UpdateVisuals(float k)
         shifting = 1;
         if (transmissionAnim) {
             ModelObject* p = transmissionAnim->owner;
-            obj2024 = p;
+            rightArm = p;
             if (p) {
                 p->position.x = transmissionAnim->position.x;
                 p->position.y = transmissionAnim->position.y;
@@ -719,7 +719,7 @@ void Car::UpdateVisuals(float k)
         }
     } else if (rightArmAnim) {
         ModelObject* p = rightArmAnim->owner;
-        obj2024 = p;
+        rightArm = p;
         if (p) {
             p->position.x = rightArmAnim->position.x;
             p->position.y = rightArmAnim->position.y;
@@ -773,22 +773,22 @@ scaled:
     vec20b8.x = loc.x * gain2 + keep2 * vec20b8.x;
     vec20b8.y = loc.y * gain2 + keep2 * vec20b8.y;
     vec20b8.z = loc.z * gain2 + keep2 * vec20b8.z;
-    if (obj201c) {
-        ModelObject* p = obj201c;
+    if (driverHead) {
+        ModelObject* p = driverHead;
         float t = loc.x * 0.024f;
-        p->position.x = vec20d0.x - t;
-        p->position.y = vec20d0.y - loc.y * 0.02f;
-        p->position.z = vec20d0.z - loc.z * 0.02f;
+        p->position.x = driverHeadPosition.x - t;
+        p->position.y = driverHeadPosition.y - loc.y * 0.02f;
+        p->position.z = driverHeadPosition.z - loc.z * 0.02f;
         H_AddPos(&p->position, &driverLoc);
-        if (obj2018) {
-            ModelObject* q = obj2018;
-            q->position.x = vec20c4.x - t;
-            q->position.y = vec20c4.y - loc.y * 0.024f;
-            q->position.z = vec20c4.z - loc.z * 0.016f;
+        if (driverBody) {
+            ModelObject* q = driverBody;
+            q->position.x = driverBodyPosition.x - t;
+            q->position.y = driverBodyPosition.y - loc.y * 0.024f;
+            q->position.z = driverBodyPosition.z - loc.z * 0.016f;
             H_AddPos(&q->position, &driverLoc);
         }
-        if (obj2020) {
-            ModelObject* q = obj2020;
+        if (leftArm) {
+            ModelObject* q = leftArm;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -807,12 +807,12 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&obj2020->local.m[4], &dir2.x, &obj2020->local.m[0]);
-            obj2020->position.z = obj2020->position.z - loc.z * 0.008f;
-            H_AddPos(&obj2020->position, &driverLoc);
+            X87Cross(&leftArm->local.m[4], &dir2.x, &leftArm->local.m[0]);
+            leftArm->position.z = leftArm->position.z - loc.z * 0.008f;
+            H_AddPos(&leftArm->position, &driverLoc);
         }
-        if (obj2024) {
-            ModelObject* q = obj2024;
+        if (rightArm) {
+            ModelObject* q = rightArm;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -831,9 +831,9 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&obj2024->local.m[4], &dir2.x, &obj2024->local.m[0]);
-            obj2024->position.z = obj2024->position.z - loc.z * 0.008f;
-            H_AddPos(&obj2024->position, &driverLoc);
+            X87Cross(&rightArm->local.m[4], &dir2.x, &rightArm->local.m[0]);
+            rightArm->position.z = rightArm->position.z - loc.z * 0.008f;
+            H_AddPos(&rightArm->position, &driverLoc);
         }
         H_Vec w;
         float wa = loc.x * -0.3f;
@@ -968,9 +968,9 @@ void Car::UpdateDriverTilt()
     { float q = v.y * b->local.m[1]; q = v.z * b->local.m[2] + q; d.x = v.x * b->local.m[0] + q; }
     { float q = v.y * b->local.m[5]; q = v.z * b->local.m[6] + q; d.y = v.x * b->local.m[4] + q; }
     { float q = v.y * b->local.m[9]; q = v.z * b->local.m[10] + q; d.z = v.x * b->local.m[8] + q; }
-    ModelObject* a = obj2028;
+    ModelObject* a = coDriverBody;
     if (a) {
-        Vec3 t = vec2030;
+        Vec3 t = coDriverBodyPosition;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.024f;
         t.z = t.z - d.z * 0.016f;
@@ -979,9 +979,9 @@ void Car::UpdateDriverTilt()
         a->position.y += coDriverLoc.y;
         a->position.z += coDriverLoc.z;
     }
-    ModelObject* q = obj202c;
+    ModelObject* q = coDriverHead;
     if (q) {
-        Vec3 t = vec203c;
+        Vec3 t = coDriverHeadPosition;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.02f;
         t.z = t.z - d.z * 0.02f;
@@ -1156,13 +1156,13 @@ void Car::LoadDriver(const char* dir)
     int i;
     LDStd path;
     {
-        float* v = &vec20c4.x;
+        float* v = &driverBodyPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec20d0.x;
+        v = &driverHeadPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec2030.x;
+        v = &coDriverBodyPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec203c.x;
+        v = &coDriverHeadPosition.x;
         v[0] = v[1] = v[2] = 0;
     }
     path.AssignA(dir);
@@ -1185,16 +1185,16 @@ void Car::LoadDriver(const char* dir)
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
         if (!_stricmp(name, "driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj2018 = o;
-            vec20c4.x = o->position.x;
-            vec20c4.y = o->position.y;
-            vec20c4.z = o->position.z;
+            driverBody = o;
+            driverBodyPosition.x = o->position.x;
+            driverBodyPosition.y = o->position.y;
+            driverBodyPosition.z = o->position.z;
         } else if (!_stricmp(name, "driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj201c = o;
-            vec20d0.x = o->position.x;
-            vec20d0.y = o->position.y;
-            vec20d0.z = o->position.z;
+            driverHead = o;
+            driverHeadPosition.x = o->position.x;
+            driverHeadPosition.y = o->position.y;
+            driverHeadPosition.z = o->position.z;
         }
     }
     for (i = 0; i < (int)driver.objects.size(); i++) {
@@ -1219,17 +1219,17 @@ void Car::LoadDriver(const char* dir)
         const char* name = part->name.c_str();
         if (!_stricmp(name, "co_driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj2028 = o;
-            vec2030.x = o->position.x;
-            vec2030.y = o->position.y;
-            vec2030.z = o->position.z;
+            coDriverBody = o;
+            coDriverBodyPosition.x = o->position.x;
+            coDriverBodyPosition.y = o->position.y;
+            coDriverBodyPosition.z = o->position.z;
             o->AttachTo(body);
         } else if (!_stricmp(name, "co_driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj202c = o;
-            vec203c.x = o->position.x;
-            vec203c.y = o->position.y;
-            vec203c.z = o->position.z;
+            coDriverHead = o;
+            coDriverHeadPosition.x = o->position.x;
+            coDriverHeadPosition.y = o->position.y;
+            coDriverHeadPosition.z = o->position.z;
             o->AttachTo(body);
         }
     }
@@ -1323,7 +1323,7 @@ void Car::LoadWipers(const std::string& dir)
     // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
     MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
-    set1ff8 = wipers;
+    wiperAnim = wipers;
     wipers->Load(&file);
     for (int i = 0; i < (int)file.objects.size(); i++) {
         delete file.objects[i];
@@ -1350,7 +1350,7 @@ void Car::LoadWipers(const std::string& dir)
 // A named append destination preserves the target pointer/count register allocation.
 void Car::LoadRainDrops(const std::string& dir)
 {
-    if (set1ff8 == 0) {
+    if (wiperAnim == 0) {
         return;
     }
     std::string path(dir);

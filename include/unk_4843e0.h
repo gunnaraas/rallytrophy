@@ -92,7 +92,7 @@ struct SessionSettings {
 #pragma pack(push, 1)
 struct SettingsMessage {
     BYTE type;
-    BYTE unk1;
+    BYTE sub;
     SessionSettings settings;
 };
 #pragma pack(pop)

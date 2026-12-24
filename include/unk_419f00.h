@@ -31,7 +31,8 @@ struct ColVec {
 };
 struct ColTri {                                                      // 0x40
     float c[3], radius;          // 0x00 centre, bounding radius
-    short id;                    // 0x10
+    // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
+    short surfaceId;             // 0x10
     unsigned short sel;          // 0x12: per-axis min/max vertex selector (ComputeSel)
     int pad14;
     ColVec n;                    // 0x18 normal

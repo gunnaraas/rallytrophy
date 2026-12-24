@@ -81,7 +81,7 @@ void Sprite::InitDefaults()
     unkc8 = 0;
     unkcc = 0;
     unkd0 = 0;
-    unkc0 = 0;
+    drawLast = 0;
 }
 
 
@@ -116,11 +116,11 @@ void Sprite::Assign(const Sprite* other)
     zBias = other->zBias;
     name = other->name;
     unkb4 = other->unkb4;
-    unkb8 = other->unkb8;
-    unkbc = other->unkbc;
+    surfaceId = other->surfaceId;
+    effectKind = other->effectKind;
     unkc4 = 0;
     unkc8 = 0;
     unkcc = 0;
     unkd0 = 0;
-    unkc0 = 0;
+    drawLast = 0;
 }

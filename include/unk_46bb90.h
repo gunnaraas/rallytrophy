@@ -50,7 +50,8 @@ struct CarSnapshot {
     BYTE lightsB[3];                   // 0x6d
     BYTE lights2A[2];                  // 0x70
     BYTE lights2B[2];                  // 0x72
-    int size[3];                       // 0x74: byte sizes of the three deformation buffers
+    // 2026-12-24 (iteration 342): was size; the numbers count floats, not bytes.
+    int floatCount[3];                 // 0x74: byte sizes of the three deformation buffers
 #if 0 // 2026-12-15 (iteration 237): the buffers are MeshModel::Save's float arrays (the deformation weights; size[] counts floats)
     BYTE* buffer[3];                   // 0x80
 #endif

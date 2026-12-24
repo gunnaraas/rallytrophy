@@ -36,7 +36,7 @@ struct StGridEntry;
 // struct now). Previous lines: commit 73a3db46.
 class StageBase; class StageDerived; class SceneNode;   // include/unk_414750.h
 struct ColHolder;                      // include/unk_419f00.h
-struct Checkpoint; struct SurfaceZone;
+struct Checkpoint; struct PaceNote;
 struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
 class StageLoader : public StageHead {
 public:
@@ -45,8 +45,8 @@ public:
     std::vector<StageDerived*> nodes;      // 0x60: the track-block entries
     std::vector<StageBase*> refs;          // 0x70: loose objects
     std::vector<ColHolder*> colModels;     // 0x80: collision models
-    std::vector<Checkpoint*> records48;    // 0x90
-    std::vector<SurfaceZone*> records2c;        // 0xa0
+    std::vector<Checkpoint*> checkpoints;  // 0x90
+    std::vector<PaceNote*> paceNotes;        // 0xa0
     StageLoader();                         // 0x40c520
     ~StageLoader();                        // 0x40c5e0
 };

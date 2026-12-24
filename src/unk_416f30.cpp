@@ -26,8 +26,9 @@
 // 2026-12-15 (iteration 221): was S10Stage::Save; the object is the Stage (saveHead / saveBlock are Stage members now).
 void Stage::Save(File* f)
 {
-    int version = 0x204;
-    f->Write(&version, 4);
+    // 2026-12-24 (iteration 342): was version; the size of the block that follows. ReplayRace::Load 0x48f600 reads it as such.
+    int size = 0x204;
+    f->Write(&size, 4);
     f->Write(&animalLogCount, 4);
     f->Write(animalLog, 0x200);
 }
@@ -332,7 +333,7 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void Stage::Load()
 {
-    owned13a4 = 0;
+    animalMesh = 0;
     if (!g_race.networkGame && !g_race.arcadeMode && g_options.wildlifeEnabled) {
         std::string path = name;
         path += "data/stage";
@@ -378,9 +379,9 @@ void Stage::Load()
             // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
             // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
             // 2026-12-16 (iteration 246): ModelFile takes CarList<Sprite*>* (include/car_list.h); the stand-in cast was `(List<Sprite*>*)&list98`.
-            ModelFile m(model.c_str(), tex.c_str(), &texCache, &list98, 0);
+            ModelFile m(model.c_str(), tex.c_str(), &texCache, &stageMaterials, 0);
             MeshSet* a = new MeshSet;
-            owned13a4 = a;
+            animalMesh = a;
             a->Load(&m);
             for (int k = 0; k < (int)m.objects.size(); k++) {
                 delete m.objects[k];
@@ -412,7 +413,7 @@ void Stage::Reset()
     animalRecord = -1;
     animalTime = 0;
     animalActive = 0;
-    Clear(vec1378);
+    Clear(animalPosition);
     animalDistance = 0;
     // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
     // 2026-12-23 (iteration 323): through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original. Previous line: commit 1a3dffb7.
@@ -496,7 +497,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
             animalTime = local30;
-            vec1378 = r->a;
+            animalPosition = r->a;
 #if 0 // 2026-12-15 (iteration 244): float stores (same bytes; the int puns are gone). Old lines:
             *(int*)&SV->dir.y = 0;
 #endif
@@ -542,7 +543,7 @@ tail:
         CarBody* b2 = car->body;
         Vec3 dv(b2->position);
         rate = scene.animalSpeed[0];
-        dv -= vec1378;
+        dv -= animalPosition;
         f4 = dv.x * dv.x;
         f4 = dv.z * dv.z + f4;
         f4 = dv.y * dv.y + f4;
@@ -580,15 +581,15 @@ tail:
             return;
         }
         f5 = f5 / r->length;
-        vec1378 = r->b;
-        vec1378 -= r->a;
-        vec1378 *= f5;
-        vec1378 += r->a;
+        animalPosition = r->b;
+        animalPosition -= r->a;
+        animalPosition *= f5;
+        animalPosition += r->a;
 
         Vec3 lo;
         Vec3 hi;
-        lo = vec1378;
-        hi = vec1378;
+        lo = animalPosition;
+        hi = animalPosition;
         lo.x -= 3.0f;
         lo.y -= kBoundsHeight + kBoundsHeight;
         lo.z -= 3.0f;
@@ -604,9 +605,9 @@ tail:
         sph.r = rad;
 #endif
         SceneSphere sph;
-        sph.center.x = vec1378.x;
-        sph.center.y = vec1378.y;
-        sph.center.z = vec1378.z;
+        sph.center.x = animalPosition.x;
+        sph.center.y = animalPosition.y;
+        sph.center.z = animalPosition.z;
         sph.radius = kBoundsHeight + kBoundsHeight;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
@@ -631,11 +632,11 @@ tail:
         // 2026-12-19 (iteration 277): the TriCollector (previous line `CollectInSphere((TriCollector*)trace, &sph);`: commit f85f30c).
         CollectInSphere(trace, &sph);
 
-        ModelObject* obj = owned13a4->owner;   // the animal's model part
+        ModelObject* obj = animalMesh->owner;   // the animal's model part
         Vec3 a;
         Vec3 b;
-        a = vec1378;
-        b = vec1378;
+        a = animalPosition;
+        b = animalPosition;
         a.y += kGroundProbe;
         b.y += kGroundProbe;
         a += animalDir * obj->boundsA.b.z;
@@ -653,7 +654,7 @@ tail:
 #if 0 // 2026-12-15 (iteration 244): float word. Old line:
         (SV->animal)->Interp(SV->w13a0.f);
 #endif
-        owned13a4->Interp(animalPhase);
+        animalMesh->Interp(animalPhase);
 
         if (h1 < 1.0f && h2 < 1.0f) {
             // 2026-12-22 (iteration 312): the matrix rows are SceneTransform::Row(n) at every use (as iteration 311's "rows are read by reference"). Previous lines: commit 8b843699.
@@ -669,7 +670,7 @@ tail:
             obj->local.Row(2) *= 1.0f / Length3(obj->local.Row(2));
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
-            obj->position = vec1378;
+            obj->position = animalPosition;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
 #endif
@@ -679,7 +680,7 @@ tail:
         obj->local.Row(2) = animalDir;
         obj->local.Row(0) = animalSide;
         X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
-        obj->position = vec1378;
+        obj->position = animalPosition;
     }
 }
 
@@ -696,7 +697,7 @@ int Stage::NearSphere(const float* p, float r)
     if (animalRecord != -1) {
         ScenePoint d;
         d = *(const ScenePoint*)p;
-        d -= vec1378;
+        d -= animalPosition;
         float sq = d.SquaredLength();
         if (sq <= r * r)
             hit = 1;

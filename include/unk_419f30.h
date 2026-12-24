@@ -2,7 +2,7 @@
 #ifndef UNK_419F30_H
 #define UNK_419F30_H
 class Vec3;
-struct ColSrcObj { char pad[0xb8]; int kind; };
+struct ColSrcObj { char pad[0xb8]; int surfaceId; };
 struct ColSrcTri { ColSrcObj* obj; int a, b, c; };   // 0x10
 struct ColSrcMesh {
     char pad[0x40];

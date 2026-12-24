@@ -22,7 +22,7 @@ int g_colModelIntCount;  // 0x50850c
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {
     float center[3], radius;     // 0x00 (bounding sphere)
-    short id;                    // 0x10
+    short surfaceId;             // 0x10
     short pad12;
     int pad14;
     float n[3];                  // 0x18
@@ -129,7 +129,7 @@ ColModel::ColModel(void* meshp, int)
     ColSrcTri* tp = VM->tris;
     { int i;
     for (i = 0; i < srcT; i++, tp++) {
-        if (tp->obj->kind < 0x11) {
+        if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
             // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
@@ -202,7 +202,7 @@ ColModel::ColModel(void* meshp, int)
             t[k].v[0] = remap[st[i].a] - 1;
             t[k].v[1] = remap[st[i].b] - 1;
             t[k].v[2] = remap[st[i].c] - 1;
-            t[k].id = (short)st[i].obj->kind;
+            t[k].surfaceId = (short)st[i].obj->surfaceId;
             k++;
         }
     }
@@ -259,7 +259,7 @@ ColModel::ColModel(void* meshp, int)
         ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
         if (tris[i].radius == 0.0f) {
-            tris[i].id = 0x13;
+            tris[i].surfaceId = 0x13;
             pad24 = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
             tr->n[0] = 0;
@@ -521,7 +521,7 @@ ColModel::ColModel(void* mesh, int a, int b)
     }
     for (int i = 0; i < nTris; i++) {
         ColTri* t = &tris[i];
-        t->id = 0;
+        t->surfaceId = 0;
         ((SceneSphere*)t)->SetTriple(&VP(tris[i].v[0]), &VP(tris[i].v[1]), &VP(tris[i].v[2]));
         ScenePoint& p1 = VP(t->v[1]);
         ScenePoint& p0 = VP(t->v[0]);

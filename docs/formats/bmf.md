@@ -22,17 +22,17 @@ A chunk is `u32 size`, a tag with NUL, and the payload. The size counts itself a
 
 | Type | Name | Meaning |
 |---|---|---|
-| i32 | unk10 | 1 or 2 in the files |
-| i32 | unk14 | 0 or 2 |
+| i32 | unk10 | 1 or 2 in the files; the renderer (`SetMaterial` of bbdx8.dll) does not read it |
+| i32 | unk14 | 0 or 2; not read by the renderer |
 | i32 | srcBlend, destBlend | Direct3D blend numbers: (2, 1) solid or (5, 6) transparent |
-| i32 | unk0c | copied, use not known |
+| i32 | unk0c | copied, not read by the renderer |
 | vec3 x 4 | ambient, diffuse, emissive, specular | 0..1 |
 | float | power | multiplied by 100 |
-| i32 | unkb8 | **surface number** -1..19 (R0..R4, T0..T9, S0..S4), see [config-keys.md](config-keys.md); -1 = none |
-| i32 | unkbc | **effect kind**: 0 none, 1 reflecting car paint, 2 and 3 waterfall, 4 and 5 river, 6 lake |
+| i32 | surfaceId | **surface number** -1..19 (R0..R4, T0..T9, S0..S4), see [config-keys.md](config-keys.md); -1 = none |
+| i32 | effectKind | **effect kind**: 0 none, 1 reflecting car paint, 2 and 3 waterfall, 4 and 5 river, 6 lake |
 | float | alpha | always 1 |
 | i32 | flags | render flags |
-| i32 | unkb4 | copied, use not known |
+| i32 | unkb4 | copied, not read by the renderer |
 | string x 4 | name, texture, texture2, texture3 | the third only with load flag 1; 2 and 3 are empty in all files |
 
 Two materials with the same name in one list are one object. Material names beginning with `#E` belong to parts that can break or shine:

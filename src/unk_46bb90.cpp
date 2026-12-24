@@ -55,9 +55,9 @@ void CarSnapshot::Clear()
         lights2A[i] = 0;
         lights2B[i] = 0;
     }
-    size[0] = 0;
-    size[1] = 0;
-    size[2] = 0;
+    floatCount[0] = 0;
+    floatCount[1] = 0;
+    floatCount[2] = 0;
     operator delete(buffer[0]);
     operator delete(buffer[1]);
     operator delete(buffer[2]);
@@ -111,16 +111,16 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     // `SnapMesh* mesh = body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
     MeshNode* mesh = body->meshes.At(0);
     if (mesh)
-        mesh->Save(&s->buffer[0], &s->size[0]);
+        mesh->Save(&s->buffer[0], &s->floatCount[0]);
     if (trunkCrash) {
         mesh = trunkCrash->meshes.At(0);
         if (mesh)
-            mesh->Save(&s->buffer[1], &s->size[1]);
+            mesh->Save(&s->buffer[1], &s->floatCount[1]);
     }
     if (hoodCrash) {
         mesh = hoodCrash->meshes.At(0);
         if (mesh)
-            mesh->Save(&s->buffer[2], &s->size[2]);
+            mesh->Save(&s->buffer[2], &s->floatCount[2]);
     }
     return s;
 }
@@ -262,16 +262,16 @@ void Car::RestoreSnapshot(int slot)
     // 2026-12-15 (iteration 237): MeshModel::Load 0x4b9a60 on the MeshNode (was `SnapMesh* mesh` and `mesh->Restore(...)`)
     MeshNode* mesh = body->meshes.At(0);
     if (mesh)
-        mesh->Load(s->buffer[0], s->size[0]);
+        mesh->Load(s->buffer[0], s->floatCount[0]);
     if (trunkCrash) {
         mesh = trunkCrash->meshes.At(0);
         if (mesh)
-            mesh->Load(s->buffer[1], s->size[1]);
+            mesh->Load(s->buffer[1], s->floatCount[1]);
     }
     if (hoodCrash) {
         mesh = hoodCrash->meshes.At(0);
         if (mesh)
-            mesh->Load(s->buffer[2], s->size[2]);
+            mesh->Load(s->buffer[2], s->floatCount[2]);
     }
     ApplyWheel(0);
     ApplyWheel(1);

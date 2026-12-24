@@ -15,8 +15,8 @@ Our reader: `saves.py`. Both files are a memory copy of one struct. A wrong size
 | 0x68 | i32 x 4 | width, height, bpp, refresh | 640, 480, 16, 0 | pixels, bits, Hz (0 = any) |
 | 0x78 | i32 | antialias | 0 | |
 | 0x7c | u8 | tripleBuffered | 1 | |
-| 0x7d | u8 | unk7d | 1 | a check box of the setup dialog (0x3fa) |
-| 0x7e | u8 | unk7e | 0 | the second argument of the save function |
+| 0x7d | u8 | removedCheckBox | 1 | control 0x3fa, which is not in the setup dialog: 0 after OK; nothing reads it |
+| 0x7e | u8 | unk7e | 0 | the second argument of the save function, always 1; nothing reads it |
 | 0x7f | u8 | | 0 | padding |
 | 0x80 | i32 | language | by Windows | index in language.ini |
 | 0x84 | i32 | textureQuality | 0 | 0 = 16 bit, 1 = 32 bit, 2 = compressed |

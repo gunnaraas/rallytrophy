@@ -20,6 +20,8 @@ Grammar and checksum: [config-files.md](config-files.md). In all tables:
 
 ## Quirks of the original
 
+- `WheelAligningTorqueLimits` has no effect: `Car::aligningTorque` (+0x1e00) is compared with it in `UpdateVisuals`, but nothing in the program
+  writes that member.
 - `<S>Damage` (20 keys), `EngineSoundIdle`, `ExhaustSoundIdle`, `DriverName` and `DriverNationality` must exist and are never read.
 - `WheelDisplacement` is copied into a function-local static the first time a car is drawn (src/unk_452b20.cpp, `shakeGain`): the value of the
   first car then holds for all cars until the program ends.
@@ -42,8 +44,8 @@ Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). F
 | `CenterOfDownForce` | 3 floats | downForceCenter | m, point where the downforce acts |
 | `Damping` | 2 floats | linearDamping, angularDamping | damping factors of the body |
 | `DamageSpeedRange` | 2 floats | damageSpeedMin, damageSpeedMax | m/s of the hit: no damage below the first, full damage at the second |
-| `WheelDisplacement` | float | unkfe8.x | how far the steering wheel shakes, in steering units (-1..1) |
-| `WheelAligningTorqueLimits` | 2 floats | unkfe8.y, .z | aligning torque where the shaking begins, and where it is full |
+| `WheelDisplacement` | float | steeringShake.x | how far the steering wheel shakes, in steering units (-1..1) |
+| `WheelAligningTorqueLimits` | 2 floats | steeringShake.y, .z | aligning torque where the shaking begins, and where it is full; no effect (see quirks) |
 | `FrontTraction`, `RearTraction` | int | frontTraction, rearTraction | 0 or 1: the axle is driven |
 | `BrakeBalance` | 3 floats | brakeBalance | front share of the brake torque for setup 0, 2, 4; setups 1 and 3 take the mean (0x466590) |
 | `BrakeTorque`, `HandBrakeTorque` | float | brakeTorque, handBrakeTorque | N m |
@@ -206,7 +208,7 @@ his times.
 ## data/tracks/track<1-5>/data/stage<N>.txt
 
 Reader: Stage::LoadConfig 0x411600. Keys: `g_stageIniKeys` (285). Fields of Stage and Stage::scene. Colours are 0..255 in the file and times
-0.003921569 (1/255) in memory, unless noted. <S> is one of 20 surfaces: R0..R4, T0..T9, S0..S4 = ids 0..19, the `unkb8` number of BMF materials.
+0.003921569 (1/255) in memory, unless noted. <S> is one of 20 surfaces: R0..R4, T0..T9, S0..S4 = ids 0..19, the `surfaceId` of BMF materials.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -275,7 +277,7 @@ Reader: Stage::LoadSounds 0x415370. Keys: `SurfaceKeys` (30). Five sounds per su
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `Roll`, `Ground`, `Slide`, `Brake`, `Acc` | string | samples1608, 18c8, 1b88, 1e48, 2108 | file name in data/soundfx/, may be empty |
+| `Roll`, `Ground`, `Slide`, `Brake`, `Acc` | string | roll, ground, slide, brake, accelerationSounds | file name in data/soundfx/, may be empty |
 | `(Roll/Ground/Slide/Brake/Acc)PitchRange`, `(Roll/Ground/Slide/Brake/Acc)VolumeRange` | 2 floats | - | km/h: the speed range that is mapped to MinMax |
 | `(Roll/Ground/Slide/Brake/Acc)PitchMinMax` | 2 floats | - | playback rate factors |
 | `(Roll/Ground/Slide/Brake/Acc)VolumeMinMax` | 2 floats | - | volume 0..127 |
@@ -307,7 +309,7 @@ Reader: Stage::InitEnvironment 0x4137c0. Keys: `FlareKeys` (51). The sun: a glow
 
 ## data/global/effects/waterfall.ini
 
-Reader: Stage::LoadEffect 0x410720. Keys: `g_waterfallKeys` (4). Materials with `unkbc` 2 (first layer) and 3 (second layer).
+Reader: Stage::LoadEffect 0x410720. Keys: `g_waterfallKeys` (4). Materials with `effectKind` 2 (first layer) and 3 (second layer).
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -316,7 +318,7 @@ Reader: Stage::LoadEffect 0x410720. Keys: `g_waterfallKeys` (4). Materials with 
 
 ## data/global/effects/river1.ini, river2.ini
 
-Reader: Stage::LoadEffect 0x410720. Keys: `g_riverKeys` (2). Materials with `unkbc` 4 (river 1) and 5 (river 2).
+Reader: Stage::LoadEffect 0x410720. Keys: `g_riverKeys` (2). Materials with `effectKind` 4 (river 1) and 5 (river 2).
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -325,7 +327,7 @@ Reader: Stage::LoadEffect 0x410720. Keys: `g_riverKeys` (2). Materials with `unk
 
 ## data/global/effects/lake.ini
 
-Reader: Stage::LoadEffect 0x410720. Keys: `g_lakeKeys` (4). Materials with `unkbc` 6; 32 pictures water_loop.
+Reader: Stage::LoadEffect 0x410720. Keys: `g_lakeKeys` (4). Materials with `effectKind` 6; 32 pictures water_loop.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|

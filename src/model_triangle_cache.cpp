@@ -24,7 +24,7 @@ inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
     Sprite* material = chunk->material;
     if (material->destBlend != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
-        if (material->unkc0)
+        if (material->drawLast)
             c.push_back(chunk);
         else
             b.push_back(chunk);

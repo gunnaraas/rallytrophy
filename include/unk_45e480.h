@@ -205,7 +205,7 @@ struct CarDetailLevel {
     BYTE useBodyLod;                   // 0x04
     BYTE useTyreLod;                   // 0x05
     BYTE hasInterior;                  // 0x06
-    BYTE unk7;                         // 0x07
+    BYTE shadowBodyLod;                // 0x07
     int shadowSize;                    // 0x08
 };
 
@@ -610,7 +610,8 @@ public:
     List<Sprite*> materials;           // 0xfac: state 0x03 (dtor 0x49ad30)
     List<Sprite*> materials2;          // 0xfc0: state 0x04
     List<Sprite*> materials3;          // 0xfd4: state 0x05 (copies made by the constructor's last loop)
-    Vec3 unkfe8;                       // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
+    // 2026-12-24 (iteration 342): was unkfe8: car.ini WheelDisplacement (x) and WheelAligningTorqueLimits (y, z).
+    Vec3 steeringShake;                // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
     RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, unk_45e480.cpp)
     RawVec3 bumperLoc;                 // 0x1000
     RawVec3 hoodLoc;                   // 0x100c
@@ -751,7 +752,8 @@ public:
     CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
-    float unk1e00;                     // 0x1e00: its size sets how much the steering wheel shakes (UpdateVisuals, between unkfe8.y and .z)
+    // 2026-12-24 (iteration 342): was unk1e00; nothing in the program writes it, so only the speed shakes the wheel.
+    float aligningTorque;              // 0x1e00: its size sets how much the steering wheel shakes (UpdateVisuals, between unkfe8.y and .z)
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
@@ -797,12 +799,12 @@ public:
     ModelObject* trunkCrash;           // 0x1f6c
     RawMatrix hoodMatrix;              // 0x1f70: state 0x20
     RawMatrix trunkMatrix;             // 0x1fb0: state 0x21
-    ModelObject* obj1ff0;              // 0x1ff0
+    ModelObject* shadowBody;           // 0x1ff0
     ModelObject* wipers;               // 0x1ff4
 #if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set1ff8;                 // 0x1ff8
 #endif
-    MeshSet*  set1ff8;                 // 0x1ff8
+    MeshSet*  wiperAnim;               // 0x1ff8
     int rainy;                         // 0x1ffc
     float wiperPhase;                  // 0x2000: 0..1, the position in the wiper cycle
     // 2026-12-24 (iteration 341): the rain on the windows and on the body (were ModelObject* obj2004 / obj2008; Car::LoadRainDrops creates them).
@@ -811,14 +813,14 @@ public:
     ModelObject* interior;             // 0x200c: interiorLo or interiorHi (SetCockpitView)
     ModelObject* interiorLo;           // 0x2010
     ModelObject* interiorHi;           // 0x2014
-    ModelObject* obj2018;              // 0x2018
-    ModelObject* obj201c;              // 0x201c
-    ModelObject* obj2020;              // 0x2020
-    ModelObject* obj2024;              // 0x2024
-    ModelObject* obj2028;              // 0x2028
-    ModelObject* obj202c;              // 0x202c
-    Vec3 vec2030;                      // 0x2030: state 0x22
-    Vec3 vec203c;                      // 0x203c: state 0x23
+    ModelObject* driverBody;           // 0x2018
+    ModelObject* driverHead;           // 0x201c
+    ModelObject* leftArm;              // 0x2020
+    ModelObject* rightArm;             // 0x2024
+    ModelObject* coDriverBody;         // 0x2028
+    ModelObject* coDriverHead;         // 0x202c
+    Vec3 coDriverBodyPosition;         // 0x2030: state 0x22
+    Vec3 coDriverHeadPosition;         // 0x203c: state 0x23
     ModelObject* steering;             // 0x2048: steeringLo or steeringHi (SetCockpitView)
     ModelObject* steeringLo;           // 0x204c
     ModelObject* steeringHi;           // 0x2050
@@ -850,8 +852,8 @@ public:
     float noise;                       // 0x20a8: smoothed steering shake
     Vec3 vec20ac;                      // 0x20ac: states 0x26..0x2a
     Vec3 vec20b8;                      // 0x20b8
-    Vec3 vec20c4;                      // 0x20c4
-    Vec3 vec20d0;                      // 0x20d0
+    Vec3 driverBodyPosition;           // 0x20c4
+    Vec3 driverHeadPosition;           // 0x20d0
     Vec3 exhaustPos;                   // 0x20dc: ext_pipe01 location
     int exhaustFlag;                   // 0x20e8: set when the model has ext_pipe01
     class ParallelShadow* parallelShadow; // 0x20ec: 0x330-byte ParallelShadow (ctor 0x4703c0)
@@ -981,10 +983,10 @@ public:
     int prevClock;                     // 0x1f154
     BYTE tracks;                       // 0x1f158: cleared by the constructor
     BYTE unk1f159[0x1f15c - 0x1f159];
-    struct SurfaceZone* lastZone;      // 0x1f15c: the zone whose sounds were queued last (UpdateSurfaceSound)
+    struct PaceNote* lastPaceNote;  // 0x1f15c: the zone whose sounds were queued last (UpdateSurfaceSound)
     TrailQueue queue;                  // 0x1f160: state 0x49 (dtor 0x4649f0)
-    struct SurfaceZone* zoneRing[16];  // 0x1f208: the last 16 zones (UpdateSurfaceSound); cleared by PlaceAt
-    int zoneRingHead;                  // 0x1f248
+    struct PaceNote* paceNoteRing[16]; // 0x1f208: the last 16 zones (UpdateSurfaceSound); cleared by PlaceAt
+    int paceNoteRingHead;              // 0x1f248
     CarSlot12 speechQueue[8];          // 0x1f24c: first int cleared by Reset
     int speechQueueHead;               // 0x1f2ac: cleared by Reset
 #if 0 // 2026-12-15 (iteration 210): superseded by the nine named words below (CarSoundView of include/unk_4666a0.h, CarDamageView, the respawn and light views)

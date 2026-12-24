@@ -1927,11 +1927,11 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     armLevel = 0.5f;
     shifting = 0;
     shiftProgress = 0;
-    lastZone = 0;
+    lastPaceNote = 0;
     queue.Clear();
-    zoneRingHead = 0;
+    paceNoteRingHead = 0;
     for (i = 0; i < 16; i++)
-        zoneRing[i] = 0;
+        paceNoteRing[i] = 0;
     W7_Zero(ctrl0);
     airborne = 0;
     // 2026-12-19 (iteration 274): stageRef.hits (previous line `stageRef.unk14f4 = 0;`: commit 893319e).

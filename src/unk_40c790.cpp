@@ -472,7 +472,7 @@ Stage::Stage(int a, int b, int c, int d)
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
-    owned13a4 = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
+    animalMesh = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
     SetDeferred(texCache, 1);                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageNumber = b;
@@ -503,7 +503,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
     trackRecording = 0; checkpointCount = 0; checkpoints = 0; splitsPerLap = 0;
-    sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
+    sky = 0; weatherEffect = 0; particlesAdditive = 0; particlesBlended = 0;
     obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
@@ -541,13 +541,13 @@ Stage::Stage(int a, int b, int c, int d)
     std::string texDir(root);
     texDir += "textures/";
 
-    ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &list98, 0);
+    ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &stageMaterials, 0);
 
     std::string skyModel(root);
     skyModel += "models/stage";
     skyModel += _itoa(stageNumber, g_stageNumberText, 10);
     skyModel += "sky.bmf";
-    ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &listc0, 0);
+    ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &skyMaterials, 0);
 
     // sky / sun from the sky model
     for (int obj = 0; obj < (int)mf2.objects.size(); obj++) {
@@ -565,7 +565,7 @@ Stage::Stage(int a, int b, int c, int d)
                 delete p;
         }
     }
-    for (SpriteList::Node* node = listc0.m_head; node; ) {       // materials list of the sky model
+    for (SpriteList::Node* node = skyMaterials.m_head; node; ) {       // materials list of the sky model
         Sprite* m = node->data;
         node = node->next;
         m->materialSources = 0xf;
@@ -907,20 +907,20 @@ Stage::~Stage()
     for (i = 0; i < signs.size(); i++) {
         delete signs[i];
     }
-    delete owned13a4;
+    delete animalMesh;
     delete obj18;
     delete sky;
-    delete obj6b0;
+    delete weatherEffect;
     // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
-    list98.DeleteAll();
+    stageMaterials.DeleteAll();
     listac.DeleteAll();
-    listc0.DeleteAll();
+    skyMaterials.DeleteAll();
     // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
-    if (sprite9e0) {
-        delete sprite9e0;
+    if (particlesBlended) {
+        delete particlesBlended;
     }
-    if (sprite9dc) {
-        delete sprite9dc;
+    if (particlesAdditive) {
+        delete particlesAdditive;
     }
     delete[] checkpoints;
     delete aiPath;
@@ -931,7 +931,7 @@ Stage::~Stage()
         ReleaseEvent(ambient[k]);
     }
     delete[] ambient;
-    delete[] npfRecs;   // 2026-12-15 (iteration 234): was signs24c8
+    delete[] paceNotes;   // 2026-12-15 (iteration 234): was signs24c8
     delete[] sounds24d4;
 }
 
@@ -1039,9 +1039,9 @@ void Stage::FillCells()
                             c->lists.PushC((int)obj);
                     }
             }
-            for (i = 0; i < cell->records48.size(); i++) {
+            for (i = 0; i < cell->checkpoints.size(); i++) {
                 float rd = diag;
-                Checkpoint* obj = cell->records48[i];
+                Checkpoint* obj = cell->checkpoints[i];
                 rd += 100.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
@@ -1063,9 +1063,9 @@ void Stage::FillCells()
                             c->lists.PushD((int)obj);
                     }
             }
-            for (i = 0; i < cell->records2c.size(); i++) {
+            for (i = 0; i < cell->paceNotes.size(); i++) {
                 float rd = diag;
-                SurfaceZone* obj = cell->records2c[i];
+                PaceNote* obj = cell->paceNotes[i];
                 rd += 25.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
@@ -1235,11 +1235,11 @@ void Stage::Build()
     }
     for (i = 0; i < checkpointCount; i++) {
         Checkpoint* rec = &checkpoints[i];
-        Cell(&rec->position.x)->records48.push_back(rec);
+        Cell(&rec->position.x)->checkpoints.push_back(rec);
     }
-    for (i = 0; i < npfCount; i++) {
-        SurfaceZone* rec = &npfRecs[i];
-        Cell(&rec->position.x)->records2c.push_back(rec);
+    for (i = 0; i < paceNoteCount; i++) {
+        PaceNote* rec = &paceNotes[i];
+        Cell(&rec->position.x)->paceNotes.push_back(rec);
     }
 }
 #if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
@@ -1462,7 +1462,7 @@ void Stage::LoadEffect(MeshChunk* mesh)
 #if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
 #endif
-    int kind = mesh->material->unkbc;
+    int kind = mesh->material->effectKind;
     if (_stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
     else if (_stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
     else if (_stricmp("water", mesh->material->name.c_str()) == 0) kind = 6;
@@ -1691,7 +1691,7 @@ void Stage::CollectVisible(Camera* view, DrawContext* context)
     CollectHandles(Cell(&view->position.x), context);
     // 2026-12-18 (iteration 271): unk1374 is animalActive (previous line `if (unk1374 != 0)`: commit da8e196).
     if (animalActive != 0)
-        context->roots.Add(owned13a4->owner);
+        context->roots.Add(animalMesh->owner);
     if (trackRecording != 0)
         AddPoint();
 }
@@ -1778,8 +1778,8 @@ void Stage::RenderSky(RenderDevice* device, Camera* view)
 // FUNCTION: RALLYTROPHY 0x411460
 void Stage::UpdateWeather(RenderDevice* device, Camera* view, DrawContext* context, float dt)
 {
-    if (obj6b0 != 0)
-        obj6b0->Update(device, view, (int)context, (int)this, dt);
+    if (weatherEffect != 0)
+        weatherEffect->Update(device, view, (int)context, (int)this, dt);
 }
 
 // FUNCTION: RALLYTROPHY 0x411490
@@ -2508,10 +2508,10 @@ void Stage::InitEnvironment(const std::string& dir)
     }
     if (scene.GetWeatherEffect() != WEATHER_NONE) switch (scene.GetWeatherEffect()) {
     case WEATHER_RAIN:
-        obj6b0 = new RainEffect(&texCache, 0x400, 0x200);
+        weatherEffect = new RainEffect(&texCache, 0x400, 0x200);
         break;
     case WEATHER_SNOW:
-        obj6b0 = new SnowFall(&texCache, 0x1000);
+        weatherEffect = new SnowFall(&texCache, 0x1000);
         break;
     }
     std::string skid;
@@ -2552,28 +2552,28 @@ void Stage::InitEnvironment(const std::string& dir)
     env = name;
     env += "textures/particles.tga";
     SceneColor rc = scene.GetParticleColor();
-    sprite9dc = new Sprite;
-    sprite9dc->texture = texCache.Load(env.c_str(), 0x40);
-    sprite9dc->materialSources = 0xd;
-    sprite9dc->flags = 2;
-    sprite9dc->srcBlend = 5;
-    sprite9dc->destBlend = 2;
-    Sprite::SetColor(sprite9dc->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9dc->ambient, 0, 0, 0, 0);
-    sprite9dc->alphaOp = 4;
+    particlesAdditive = new Sprite;
+    particlesAdditive->texture = texCache.Load(env.c_str(), 0x40);
+    particlesAdditive->materialSources = 0xd;
+    particlesAdditive->flags = 2;
+    particlesAdditive->srcBlend = 5;
+    particlesAdditive->destBlend = 2;
+    Sprite::SetColor(particlesAdditive->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particlesAdditive->ambient, 0, 0, 0, 0);
+    particlesAdditive->alphaOp = 4;
     // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
     // lines: commit d1a538c5.
-    sprite9e0 = new Sprite;
-    sprite9e0->texture = sprite9dc->texture;
-    sprite9e0->materialSources = 0xd;
-    sprite9e0->flags = 2;
-    sprite9e0->srcBlend = 5;
-    sprite9e0->destBlend = 6;
-    Sprite::SetColor(sprite9e0->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9e0->ambient, 0, 0, 0, 0);
-    sprite9e0->alphaOp = 4;
+    particlesBlended = new Sprite;
+    particlesBlended->texture = particlesAdditive->texture;
+    particlesBlended->materialSources = 0xd;
+    particlesBlended->flags = 2;
+    particlesBlended->srcBlend = 5;
+    particlesBlended->destBlend = 6;
+    Sprite::SetColor(particlesBlended->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particlesBlended->ambient, 0, 0, 0, 0);
+    particlesBlended->alphaOp = 4;
     Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
-    sprite6b4.unkb8 = -1;
+    sprite6b4.surfaceId = -1;
     sprite6b4.srcBlend = 2;
     sprite6b4.destBlend = 2;
     sprite6b4.materialSources = 0xb;
@@ -2581,7 +2581,7 @@ void Stage::InitEnvironment(const std::string& dir)
     sprite6b4.flags = 2;
     sprite6b4.fogColorMode = 1;
     Sprite::SetColor(sprite788.emissive, 0, 0, 0, 0);
-    sprite788.unkb8 = -1;
+    sprite788.surfaceId = -1;
     sprite788.srcBlend = 2;
     sprite788.destBlend = 2;
     sprite788.materialSources = 0xb;
@@ -2931,7 +2931,7 @@ ScenePoint ScenePoint::operator-(const ScenePoint& other) const
 Sprite* Stage::WeatherMaterial()
 {
     Sprite* material = 0;
-    WeatherEffect* weather = obj6b0;
+    WeatherEffect* weather = weatherEffect;
     if (weather) {
         material = weather->material;
     }

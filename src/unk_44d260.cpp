@@ -129,14 +129,14 @@ void SaveGame::SaveSlot(int slot)
             if (p->local) {
                 CarSnapshot* stats = p->car->GetSnapshot(2);
                 file->Write(stats, 0x8c);
-                if (stats->size[0]) {
-                    file->Write(stats->buffer[0], stats->size[0] * 4);
+                if (stats->floatCount[0]) {
+                    file->Write(stats->buffer[0], stats->floatCount[0] * 4);
                 }
-                if (stats->size[1]) {
-                    file->Write(stats->buffer[1], stats->size[1] * 4);
+                if (stats->floatCount[1]) {
+                    file->Write(stats->buffer[1], stats->floatCount[1] * 4);
                 }
-                if (stats->size[2]) {
-                    file->Write(stats->buffer[2], stats->size[2] * 4);
+                if (stats->floatCount[2]) {
+                    file->Write(stats->buffer[2], stats->floatCount[2] * 4);
                 }
             }
         }
@@ -257,17 +257,17 @@ fail:
             CarSnapshot* s = car->GetSnapshot(2);
             s->Clear();
             file->Read(s, 0x8c);
-            if (s->size[0]) {
-                s->buffer[0] = (float*)operator new(s->size[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[0], s->size[0] * 4);
+            if (s->floatCount[0]) {
+                s->buffer[0] = (float*)operator new(s->floatCount[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[0], s->floatCount[0] * 4);
             }
-            if (s->size[1]) {
-                s->buffer[1] = (float*)operator new(s->size[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[1], s->size[1] * 4);
+            if (s->floatCount[1]) {
+                s->buffer[1] = (float*)operator new(s->floatCount[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[1], s->floatCount[1] * 4);
             }
-            if (s->size[2]) {
-                s->buffer[2] = (float*)operator new(s->size[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[2], s->size[2] * 4);
+            if (s->floatCount[2]) {
+                s->buffer[2] = (float*)operator new(s->floatCount[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[2], s->floatCount[2] * 4);
             }
             car->RestoreSnapshot(2);
         }
@@ -366,12 +366,12 @@ int SaveGame::LoadRelay()
     race->SetStage(rally, stage);
     Player* player = new Player(1, 0);
     player->SetName(body.name);
-    int kind = body.kind;
+    int nationality = body.nationality;
     strcpy(g_options.playerNames[0], body.name);
-    player->nationality = kind;
-    g_options.playerNationalities[0] = kind;
-    int u8 = body.unk8c;
-    player->automaticGears = u8;
+    player->nationality = nationality;
+    g_options.playerNationalities[0] = nationality;
+    int automaticGears = body.automaticGears;
+    player->automaticGears = automaticGears;
     player->carModel = body.carModel & 0xff;
     player->CreateCar();
     race->AddPlayer(player);
@@ -390,20 +390,20 @@ int SaveGame::LoadRelay()
         CarSnapshot* saved = (CarSnapshot*)in;
         *s = *saved;
         in = (BYTE*)(saved + 1);
-        if (s->size[0]) {
-            s->buffer[0] = new float[s->size[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
-            memcpy(s->buffer[0], in, s->size[0] * 4);
-            in += s->size[0] * 4;
+        if (s->floatCount[0]) {
+            s->buffer[0] = new float[s->floatCount[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
+            memcpy(s->buffer[0], in, s->floatCount[0] * 4);
+            in += s->floatCount[0] * 4;
         }
-        if (s->size[1]) {
-            s->buffer[1] = new float[s->size[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
-            memcpy(s->buffer[1], in, s->size[1] * 4);
-            in += s->size[1] * 4;
+        if (s->floatCount[1]) {
+            s->buffer[1] = new float[s->floatCount[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
+            memcpy(s->buffer[1], in, s->floatCount[1] * 4);
+            in += s->floatCount[1] * 4;
         }
-        if (s->size[2]) {
-            s->buffer[2] = new float[s->size[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
-            memcpy(s->buffer[2], in, s->size[2] * 4);
-            in += s->size[2] * 4;
+        if (s->floatCount[2]) {
+            s->buffer[2] = new float[s->floatCount[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
+            memcpy(s->buffer[2], in, s->floatCount[2] * 4);
+            in += s->floatCount[2] * 4;
         }
         car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
@@ -461,7 +461,7 @@ void SaveGame::SaveRelay(int level, bool advance)
         body.done++;
     }
     File* file = new File("savegame/relay.sav", 0x82);
-    int size = (snap->size[0] + snap->size[1] + snap->size[2]) * 4 + 0x631;
+    int size = (snap->floatCount[0] + snap->floatCount[1] + snap->floatCount[2]) * 4 + 0x631;
     size = (size + race->m_players.size() * sizeof(FB3_Stats) + 3) & ~3;
     file->Write(&magic0, 4);
     file->Write(&magic1, 4);
@@ -470,18 +470,18 @@ void SaveGame::SaveRelay(int level, bool advance)
     BYTE* out = buffer + RELAY_BODY_SIZE;
     memcpy(out, snap, sizeof(CarSnapshot));
     out += sizeof(CarSnapshot);
-    if (snap->size[0]) {
-        int bytes = snap->size[0] * 4;
+    if (snap->floatCount[0]) {
+        int bytes = snap->floatCount[0] * 4;
         memcpy(out, snap->buffer[0], bytes);
         out += bytes;
     }
-    if (snap->size[1]) {
-        int bytes = snap->size[1] * 4;
+    if (snap->floatCount[1]) {
+        int bytes = snap->floatCount[1] * 4;
         memcpy(out, snap->buffer[1], bytes);
         out += bytes;
     }
-    if (snap->size[2]) {
-        int bytes = snap->size[2] * 4;
+    if (snap->floatCount[2]) {
+        int bytes = snap->floatCount[2] * 4;
         memcpy(out, snap->buffer[2], bytes);
         out += bytes;
     }

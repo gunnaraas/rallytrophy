@@ -941,22 +941,22 @@ int NetRace::OnMessage(const BYTE* data, int size)
         length = sizeof(MsgClock);
         break;
     case 5:
-        length = sizeof(MsgName);
+        length = sizeof(MsgKeyChallenge);
         if (m_localPlayer) {
             Lock();
-            m_localPlayer->challenge = *(int*)&((const MsgName*)data)->name[0];
-            m_localPlayer->challengeHigh = *(int*)&((const MsgName*)data)->name[4];
+            m_localPlayer->challenge = *(int*)&((const MsgKeyChallenge*)data)->challenge[0];
+            m_localPlayer->challengeHigh = *(int*)&((const MsgKeyChallenge*)data)->challenge[4];
             challengeReceived = 1;
             Unlock();
         }
         break;
     case 6: {
-        length = sizeof(MsgChatLine);
+        length = sizeof(MsgKeyResponse);
         Lock();
         for (unsigned int i = 0; i < m_players.size(); i++) {
-            if (m_players[i]->id == ((const MsgChatLine*)data)->id) {
+            if (m_players[i]->id == ((const MsgKeyResponse*)data)->id) {
                 Player* player = m_players[i];
-                strcpy(player->chatText, ((const MsgChatLine*)data)->text);
+                strcpy(player->keyResponse, ((const MsgKeyResponse*)data)->response);
                 player->authFlags = 3;
                 break;
             }
@@ -985,14 +985,14 @@ void NetRace::SendState(int state)
 }
 
 // FUNCTION: RALLYTROPHY 0x483040
-void NetRace::SendByte(BYTE value)
+void NetRace::SendLoadProgress(BYTE value)
 {
-    MsgByte message;
+    MsgLoadProgress message;
     BufferDesc buffer;
     DWORD handle;
     message.type = 1;
     message.sub = 4;
-    message.value = value;
+    message.progress = value;
     buffer.size = sizeof(message);
     buffer.data = &message;
     g_netSession->m_peer->SendTo(0, &buffer, 1, 150, 0, &handle, 0x32);
@@ -1020,7 +1020,7 @@ void NetRace::SendPlayerInfo()
 
 // FUNCTION: RALLYTROPHY 0x483130
 // Sends the local car's setup to everyone.
-void NetRace::SendSetup(BYTE value)
+void NetRace::SendSetup(BYTE repairBody)
 {
     MsgSetup message;
     BufferDesc buffer;
@@ -1033,7 +1033,7 @@ void NetRace::SendSetup(BYTE value)
     message.setup[2] = car->setup[2];
     message.setup[3] = car->setup[3];
     message.setup[4] = car->setup[4];
-    message.value = value;
+    message.repairBody = repairBody;
     buffer.size = sizeof(message);
     buffer.data = &message;
     g_netSession->m_peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x28);
@@ -1091,14 +1091,14 @@ void NetRace::ServiceNetwork()
     }
     // fakematch: do/while(0) wrapper starts the original's cached zero register (xor ebp,ebp) at the chat guard
     do { if (challengeReceived && m_hostPlayer && m_localPlayer) {
-        MsgChatLine message;
+        MsgKeyResponse message;
         BufferDesc buffer;
         DWORD handle;
         message.sub = 6;
         message.type = 0;
         Lock();
         Player* local = m_localPlayer;
-        gcd_compute_response(GetProductKey(), (const char*)local->GetChallenge(), message.text);
+        gcd_compute_response(GetProductKey(), (const char*)local->GetChallenge(), message.response);
         buffer.size = sizeof(message);
         buffer.data = &message;
         IDirectPlay8Peer* peer = g_netSession->GetPeer(); // fakematch: one-use local, m_peer load after the buffer setup as in the original
@@ -1113,16 +1113,16 @@ void NetRace::ServiceNetwork()
             Player* player = m_players[h];
             int flags = player->GetAuthFlags();
             if (!(flags & 1)) {
-                MsgName message;
+                MsgKeyChallenge message;
                 BufferDesc buffer;
                 DWORD handle;
                 message.sub = 5;
                 message.type = 0;
-                memcpy(message.name, RandomName(8), 8);
+                memcpy(message.challenge, RandomName(8), 8);
                 message.end = 0;
                 buffer.size = sizeof(message);
                 buffer.data = &message;
-                memcpy(player->GetChallenge(), message.name, 8);
+                memcpy(player->GetChallenge(), message.challenge, 8);
                 player->SetAuthFlags(1);
                 g_netSession->GetPeer()->SendTo(player->GetId(), &buffer, 1, 0, 0, &handle, 8);
             } else if (flags == 3) {
@@ -1165,7 +1165,7 @@ void NetRace::ServiceNetwork()
                     }
                 }
                 unsigned long address_ = inet_addr(text.ansi);
-                gcd_authenticate_user(player->GetId(), address_, (const char*)player->GetChallenge(), player->GetChatText(), ServiceCallback, player);
+                gcd_authenticate_user(player->GetId(), address_, (const char*)player->GetChallenge(), player->GetKeyResponse(), ServiceCallback, player);
             } else if (flags & 8) {
                 IDirectPlay8Peer* peer = g_netSession->GetPeer();
                 player->SetAuthFlags(0);
@@ -1295,7 +1295,7 @@ void NetRace::SendUpdate()
     DWORD handle;
     int stage = local->splitsPassed;
     if (stage != lastSentStage) {
-        MsgStage message(stage - 1, local->splitTimes[stage], local->maxSpeed);
+        MsgSplit message(stage - 1, local->splitTimes[stage], local->maxSpeed);
         lastSentStage = stage;
         buffer.size = sizeof(message);
         buffer.data = &message;
@@ -1322,12 +1322,12 @@ void NetRace::SendUpdate()
         buffer.data = &message;
         buffer.size = 0x5e;
         if (now - lastExtendedSend > 1000) {
-            message.extended = 1;
-            message.unk5f = 1;
+            message.fixType = 1;
+            message.fixSub = 1;
             lastExtendedSend = now;
             buffer.size = sizeof(message);
-            car->GetState2(&message.state2);
-            message.state2.time = now;
+            car->GetState2(&message.fix);
+            message.fix.time = now;
             if (m_host) {
                 message.clockOffset = 0;
             } else {

@@ -686,7 +686,7 @@ void NetSession::HostSendSettings()
         BufferDesc buffer;
         DWORD handle;
         message.type = 2;
-        message.unk1 = 0;
+        message.sub = 0;
         message.settings.rally = m_rally;
         message.settings.ghostMode = g_options.ghostMode;
         message.settings.damage = g_options.damageEffects;
@@ -733,7 +733,7 @@ void NetSession::ResendSettings()
         BufferDesc buffer;
         DWORD handle;
         message.type = 2;
-        message.unk1 = 0;
+        message.sub = 0;
         message.settings.rally = m_rally;
         message.settings.ghostMode = g_options.ghostMode;
         message.settings.damage = g_options.damageEffects;

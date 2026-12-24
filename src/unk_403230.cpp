@@ -175,7 +175,7 @@ void LoadScreen::Draw(float t)
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
                 g_race.netRace->m_localPlayer->loadProgress = v;
-                g_race.netRace->SendByte((BYTE)v);
+                g_race.netRace->SendLoadProgress((BYTE)v);
             }
             lastSendTime = now;
         }

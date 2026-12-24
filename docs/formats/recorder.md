@@ -55,8 +55,8 @@ Purpose: setup and damage of a car between stages. 0x8c bytes, then three buffer
 | 0x64 | u8[4] | lamps | |
 | 0x68 | u8, u8 | trunkLoose, hoodLoose | |
 | 0x6a | u8[3], u8[3], u8[2], u8[2] | lightsA, lightsB, lights2A, lights2B | broken lights |
-| 0x74 | i32[3] | size | number of **floats** in each buffer (the comment in our header says bytes; every use multiplies by 4) |
+| 0x74 | i32[3] | floatCount | number of floats in each buffer |
 | 0x80 | u32[3] | buffer | pointers of the running program; ignore them, write 0 |
-| 0x8c | float[size[0] + size[1] + size[2]] | | the dents of the body, hood and trunk meshes |
+| 0x8c | float[floatCount[0] + [1] + [2]] | | the dents of the body, hood and trunk meshes |
 
 The buffer sizes depend on the car's model file. The program does not compare them with the model; a port must.

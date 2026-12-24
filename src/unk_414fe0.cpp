@@ -516,11 +516,11 @@ void Stage::LoadSounds()
             cfg.Define(SurfaceKeys, 0x1e);
             cfg.Load(base.c_str(), true, false, 0);
             base = "data/soundfx/";
-            SURF_SET(((SurfSlot&)samples1608[k]), "Roll")
-            SURF_SET(((SurfSlot&)samples18c8[k]), "Ground")
-            SURF_SET(((SurfSlot&)samples1b88[k]), "Slide")
-            SURF_SET(((SurfSlot&)samples1e48[k]), "Brake")
-            SURF_SET(((SurfSlot&)samples2108[k]), "Acc")
+            SURF_SET(((SurfSlot&)rollSounds[k]), "Roll")
+            SURF_SET(((SurfSlot&)groundSounds[k]), "Ground")
+            SURF_SET(((SurfSlot&)slideSounds[k]), "Slide")
+            SURF_SET(((SurfSlot&)brakeSounds[k]), "Brake")
+            SURF_SET(((SurfSlot&)accelerationSounds[k]), "Acc")
             cfg.Close();
         }
     }
@@ -608,14 +608,14 @@ typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
 typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
 #endif
 typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
-typedef char Stage_brake_check[offsetof(Stage, samples1e48) == 0x1e48 ? 1 : -1];
+typedef char Stage_brake_check[offsetof(Stage, brakeSounds) == 0x1e48 ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4161c0
 // 2026-12-15 (iteration 237): Stage member (was StageSounds::GetRollSound returning `(BYTE*)&roll[i]`)
 SampleHolder* Stage::GetRollSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1608[i];
+    if (i >= 0 && i < 0x10) r = &rollSounds[i];
     return r;
 }
 
@@ -624,7 +624,7 @@ SampleHolder* Stage::GetRollSound(int i)
 SampleHolder* Stage::GetGroundSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples18c8[i];
+    if (i >= 0 && i < 0x10) r = &groundSounds[i];
     return r;
 }
 
@@ -633,7 +633,7 @@ SampleHolder* Stage::GetGroundSound(int i)
 SampleHolder* Stage::GetSlideSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1b88[i];
+    if (i >= 0 && i < 0x10) r = &slideSounds[i];
     return r;
 }
 
@@ -642,7 +642,7 @@ SampleHolder* Stage::GetSlideSound(int i)
 SampleHolder* Stage::GetBrakeSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1e48[i];
+    if (i >= 0 && i < 0x10) r = &brakeSounds[i];
     return r;
 }
 
@@ -695,11 +695,11 @@ static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
 // 2026-12-15 (iteration 221): was S10Stage::SoundForRoll (S10Sound* / sounds[i]); the object is the Stage.
-SampleHolder* Stage::SoundForRoll(int i)
+SampleHolder* Stage::GetAccelerationSound(int i)
 {
     SampleHolder* r = 0;
     if (i >= 0 && i < 0x10) {
-        r = &samples2108[i];
+        r = &accelerationSounds[i];
     }
     return r;
 }
@@ -723,8 +723,8 @@ void Stage::LoadSoundFiles()
     int idx, count2;
     char num[4];
     int magic, ver;
-    npfRecs = 0;
-    npfCount = 0;
+    paceNotes = 0;
+    paceNoteCount = 0;
     DEBUG_LOG("Load pacenotes");
     std::string path = name;
     do {
@@ -741,11 +741,11 @@ void Stage::LoadSoundFiles()
                 DEBUG_LOG("Loading pacenotes");
                 int count;
                 f.Read(&count, 4);
-                npfCount = count;
-                SurfaceZone* recs = new SurfaceZone[count];
-                npfRecs = recs;
+                paceNoteCount = count;
+                PaceNote* recs = new PaceNote[count];
+                paceNotes = recs;
                 for (int i = 0; i < count; i++) {
-                    SurfaceZone* r = recs + i;
+                    PaceNote* r = recs + i;
                     for (int j = 0; j < 4; j++) {
                         int tmp;
                         f.Read(&tmp, 4);
@@ -804,20 +804,20 @@ void Stage::LoadSoundFiles()
 // History: analysis/history/unk_416240.md
 // 2026-12-15 (iteration 221): was S10Stage::FindZone (S10CellSub zones, soundPointCount); the object is the Stage, the cell an StCell whose
 // vector<int> lists.e (cell + 0x4c) holds the zone pointers, and the 0x24cc word is Stage::signCount.
-SurfaceZone* Stage::FindZone(float* p)
+PaceNote* Stage::FindPaceNote(float* p)
 {
-    SurfaceZone* found = 0;
+    PaceNote* found = 0;
     TimedLists* lists = &Cell(p)->lists;
-    if (npfCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
+    if (paceNoteCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
         float best = 1000000.0f;
         for (int i = 0; i < (int)lists->e.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};
-            const float* c = &((SurfaceZone*)lists->e[i])->position.x;
+            const float* c = &((PaceNote*)lists->e[i])->position.x;
             float dx = q[0] - c[0];
             float dz = q[2] - c[2];
             float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = (SurfaceZone*)lists->e[i];
+                found = (PaceNote*)lists->e[i];
                 best = d2;
             }
         }

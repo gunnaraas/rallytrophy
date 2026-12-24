@@ -57,7 +57,7 @@ Results of 2026-12-24 with the disc version, the unpacked patch 1.01 and one `de
 1. The archive wins over the loose file when reading, but `Exists` looks at the loose file first ([bzf.md](bzf.md)).
 2. No configuration key has a default. A missing key is an error, also for keys that nothing reads.
 3. The language files, fonts and three menu files of the disc do not fit program 1.01. The patch is needed.
-4. The number of a surface (`unkb8` of a material, 0..19) links models, `stage<N>.txt`, tyre dynamics, sounds and effects.
+4. The number of a surface (`surfaceId` of a material, 0..19) links models, `stage<N>.txt`, tyre dynamics, sounds and effects.
 5. Many numbers are expanded at load: setups with 3 values become 5 steps, the tyre table is multiplied with the car's factors.
 6. Save files are memory copies with sizes, indexes and lengths that the original never checks. Check all of them, and those of the network.
 7. Replays and ghosts are played through the physics. They stay in step only if the physics are the same.

@@ -125,7 +125,7 @@ void Anchor40b1c0();
 void Anchor40b450();
 
 // FUNCTION: RALLYTROPHY 0x40b480
-SurfaceZone::~SurfaceZone()
+PaceNote::~PaceNote()
 {
     int i = 0;
     do {

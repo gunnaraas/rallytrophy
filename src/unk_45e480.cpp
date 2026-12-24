@@ -421,7 +421,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     SetFollower(follower1, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
     stageRef.stage = 0;
     wipers = 0;
-    set1ff8 = 0;
+    wiperAnim = 0;
     rainy = 0;
     windowRain = 0;
     bodyRain = 0;
@@ -431,17 +431,17 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     windowsMaterial = 0;
     windowTexture = 0;
     obj1f2c = 0;
-    obj1ff0 = 0;
-    obj2018 = 0;
-    obj201c = 0;
-    obj2020 = 0;
-    obj2024 = 0;
-    obj2028 = 0;
-    obj202c = 0;
+    shadowBody = 0;
+    driverBody = 0;
+    driverHead = 0;
+    leftArm = 0;
+    rightArm = 0;
+    coDriverBody = 0;
+    coDriverHead = 0;
     steering = 0;
     interior = 0;
-    SetZero(vec20c4);
-    SetZero(vec20d0);
+    SetZero(driverBodyPosition);
+    SetZero(driverHeadPosition);
     SetZero(vec20ac);
     indicatorRpm = 0;
     indicatorSpeed = 0;
@@ -674,8 +674,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             }
         }
     }
-    if (row->useBodyLod != row->unk7 && bodyLod) {
-        obj1ff0 = new ModelObject(bodyLod);
+    if (row->useBodyLod != row->shadowBodyLod && bodyLod) {
+        shadowBody = new ModelObject(bodyLod);
     }
     // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
     // and `((SceneNode*)bo)->name`)
@@ -774,11 +774,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     SetBumper(spring[3], rearBumperLength, rearBumperConst);
     SetBumper(spring[2], rearBumperLength, rearBumperConst);
     char driverDir[22] = "data/drivers/driver1/";
-    SetZero(vec20c4);
-    SetZero(vec20d0);
+    SetZero(driverBodyPosition);
+    SetZero(driverHeadPosition);
     driverDir[19] = (char)(driverType + '0');
-    SetZero(vec2030);
-    SetZero(vec203c);
+    SetZero(coDriverBodyPosition);
+    SetZero(coDriverHeadPosition);
     if (row->hasInterior || (flags & 1)) {
         LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method); 2026-12-15 (iteration 210): was ((Car*)this)->LoadDriver(driverDir) (one Car class now)
         if (row->hasInterior) {
@@ -950,7 +950,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     List<Sprite*>::Node* it = materials.Head();
     for (; it; it = it->NextCall()) {
         Sprite* m = it->Data();
-        if (m->unkb8 != -1) {
+        if (m->surfaceId != -1) {
             m->materialSources = 15;
         }
         if (m->name.size()) {
@@ -1054,11 +1054,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             }
             m->texture2 = windowTexture;
             Flags(m) |= 2;
-            m->unkc0 = 1;
+            m->drawLast = 1;
             SetEffect(m, 0);
             windowsMaterial = (MaterialSprite*)m;
         }
-        if (m->unkbc == 1 && fullEffects) {
+        if (m->effectKind == 1 && fullEffects) {
             int lampTex;
             switch (reflectionDetail) {
             case 0:
@@ -1168,17 +1168,17 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         modelCache->Release((ModelObject*)wheel[i].firstChild); // 2026-12-23 (iteration 322): was &wheel[i].tire; the original loads the pointer at Wheel+0x108 // 2026-12-15 (iteration 239): Release takes the ModelObject (was *(void**))
         modelCache->Release(shadowTyre[i]);
     }
-    if (obj2018) {
-        modelCache->Release(obj2018);
+    if (driverBody) {
+        modelCache->Release(driverBody);
     }
-    if (obj2028) {
-        modelCache->Release(obj2028);
+    if (coDriverBody) {
+        modelCache->Release(coDriverBody);
     }
-    if (obj201c) {
-        modelCache->Release(obj201c);
+    if (driverHead) {
+        modelCache->Release(driverHead);
     }
-    if (obj202c) {
-        modelCache->Release(obj202c);
+    if (coDriverHead) {
+        modelCache->Release(coDriverHead);
     }
     if (interiorLo) {
         modelCache->Release(interiorLo);
@@ -1198,8 +1198,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     if (indicatorSpeed) {
         modelCache->Release(indicatorSpeed);
     }
-    if (obj1ff0) {
-        modelCache->Release(obj1ff0);
+    if (shadowBody) {
+        modelCache->Release(shadowBody);
     }
     SetLightIntensity(1.0f);
     LoadTyreDynamics(1);
@@ -1268,11 +1268,11 @@ Car::~Car()
     delete rightArmLo;
     delete rightArmHi;
     delete obj1f2c;
-    delete obj1ff0;
-    delete obj2018;
-    delete obj201c;
-    delete obj2028;
-    delete obj202c;
+    delete shadowBody;
+    delete driverBody;
+    delete driverHead;
+    delete coDriverBody;
+    delete coDriverHead;
     delete interiorLo;
     delete interiorHi;
     delete steeringLo;
@@ -1282,7 +1282,7 @@ Car::~Car()
     delete hoodCrash;
     delete trunkCrash;
     delete wipers;
-    delete set1ff8;
+    delete wiperAnim;
     delete windowRain;
     delete bodyRain;
     delete body;
@@ -1552,8 +1552,8 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY3(hoodLoc, config.GetVector3("HoodLoc"));
     COPY3(driverLoc, config.GetVector3("DriverLoc"));
     COPY3(coDriverLoc, config.GetVector3("CoDriverLoc"));
-    unkfe8.x = config.GetFloat("WheelDisplacement");
-    COPY2(&unkfe8.y, config.GetVector2("WheelAligningTorqueLimits"));
+    steeringShake.x = config.GetFloat("WheelDisplacement");
+    COPY2(&steeringShake.y, config.GetVector2("WheelAligningTorqueLimits"));
     reflectivity = config.GetFloat("Reflection");
     opacityBias = config.GetFloat("OpacityBias");
     ffFrictionNominalLoad = config.GetFloat("FFFrictionNominalLoad");
@@ -1845,7 +1845,7 @@ void Car::LoadTextures(const std::string& dir)
     flareTex[0]->materialSources = 0xb;
     flareTex[0]->flags = 2;
     Sprite::SetColor(flareTex[0]->emissive, 0, 0, 0, 0);
-    flareTex[0]->unkb8 = -1;
+    flareTex[0]->surfaceId = -1;
     Sprite::SetColor(flareTex[0]->ambient, 0, 0, 0, 0);
     flareTex[0]->fogColorMode = 1;
     materials2.AddTail(flareTex[0]);
@@ -1858,7 +1858,7 @@ void Car::LoadTextures(const std::string& dir)
     flareTex[1]->materialSources = 0xb;
     flareTex[1]->flags = 2;
     Sprite::SetColor(flareTex[1]->emissive, 0, 0, 0, 0);
-    flareTex[1]->unkb8 = -1;
+    flareTex[1]->surfaceId = -1;
     Sprite::SetColor(flareTex[1]->ambient, 0, 0, 0, 0);
     flareTex[1]->fogColorMode = 1;
     materials2.AddTail(flareTex[1]);
@@ -1873,7 +1873,7 @@ void Car::LoadTextures(const std::string& dir)
     flareTex[2]->materialSources = 0xb;
     Sprite::SetColor(flareTex[2]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     flareTex[2]->flags = 2;
-    flareTex[2]->unkb8 = -1;
+    flareTex[2]->surfaceId = -1;
     Sprite::SetColor(flareTex[2]->ambient, 0, 0, 0, 0);
     flareTex[2]->fogColorMode = 1;
     materials2.AddTail(flareTex[2]);
@@ -1887,7 +1887,7 @@ void Car::LoadTextures(const std::string& dir)
     flareTex[3]->materialSources = 0xb;
     Sprite::SetColor(flareTex[3]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     flareTex[3]->flags = 2;
-    flareTex[3]->unkb8 = -1;
+    flareTex[3]->surfaceId = -1;
     Sprite::SetColor(flareTex[3]->ambient, 0, 0, 0, 0);
     flareTex[3]->fogColorMode = 1;
     materials2.AddTail(flareTex[3]);
@@ -2055,8 +2055,8 @@ void Car::AttachStage(Stage* stage, int)
     if (driveLight) {
         driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
     }
-    Sprite* smoke = stage->sprite9e0;
-    Sprite* dirt = stage->sprite9dc;
+    Sprite* smoke = stage->particlesBlended;
+    Sprite* dirt = stage->particlesAdditive;
     SetEffectTexture(&dust, smoke);
     SetEffectTexture(&spray, smoke);
     SetEffectTexture(&smokeB, smoke);
@@ -2067,7 +2067,7 @@ void Car::AttachStage(Stage* stage, int)
         memcpy(windowsMaterial->factorColor, stageRef.stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
     }
     if (windowRain) {
-        windowRain->sprite.texture = stage->sprite9e0->texture;
+        windowRain->sprite.texture = stage->particlesBlended->texture;
     }
     if (bodyRain) {
         bodyRain->texture = stage->WeatherMaterial();

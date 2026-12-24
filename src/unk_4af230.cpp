@@ -279,8 +279,8 @@ Sprite* ModelFile::ReadMaterial(File* file)
         result->alphaArg1 = 3;
     }
     // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
-    result->unkb8 = f;
-    result->unkbc = g;
+    result->surfaceId = f;
+    result->effectKind = g;
     if (result->power < 0.99f) result->power = 0;  // unk80 is the power * 100 float (header declared int)
     result->flags = i;
     result->unkb4 = j;

@@ -606,7 +606,9 @@ struct Settings {
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
     char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
-    char unk7d;        // 0x7d
+    // 2026-12-24 (iteration 342): was unk7d; the control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
+    char removedCheckBox; // 0x7d
+    // 2026-12-24 (iteration 342): both callers of SaveSettingsFile pass 1; nothing in this program reads it.
     char unk7e;        // 0x7e: set by FUN_004a45c0
     int language;      // 0x80: index into the language list
     int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
@@ -722,6 +724,7 @@ extern UnlockState g_unlocks;  // 0x501498
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
+// 2026-12-24 (iteration 342): the old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
 struct Progress {
     DWORD magic;              // 0x000
     GameOptions options;      // 0x004

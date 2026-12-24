@@ -1425,7 +1425,7 @@ Vec3 CrossProduct(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
 #if 0 // 2026-12-19 (iteration 276): the record's tri is the Tri (its id 0x10). Old line (previous commit bed2c18):
 #define SID(c) (*(short*)((c)->tri + 0x10))
 #endif
-#define SID(c) ((c)->tri->id)
+#define SID(c) ((c)->tri->surfaceId)
 
 inline int FB(float f) { return *(int*)&f; }
 
@@ -1463,7 +1463,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 // 2026-12-23 (iteration 314): one reader for the stage's per-surface tables (friction twice, elasticity). Previous lines: commit e92556f4.
-static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->id]; }
+static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->surfaceId]; }
 // 2026-12-23 (iteration 315): component-wise scale, used by ResolveContacts (see the fakematch line there).
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).

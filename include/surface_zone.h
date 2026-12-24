@@ -5,13 +5,14 @@
 #define SURFACE_ZONE_H
 #include "vec3.h"
 
-struct SurfaceZone {
+// 2026-12-24 (iteration 342): was SurfaceZone; the record has nothing to do with surfaces.
+struct PaceNote {
     signed char sound[4];              // 0x00: speech ids, -1 = none
     int done[4];                       // 0x04: the id has been queued (0 = still to flush)
     Vec3 position;                     // 0x14
     Vec3 direction;                    // 0x20
-    SurfaceZone() {}
-    ~SurfaceZone();                    // 0x40b480
+    PaceNote() {}
+    ~PaceNote();                    // 0x40b480
 };
-typedef char SurfaceZone_size_check[sizeof(SurfaceZone) == 0x2c ? 1 : -1];
+typedef char PaceNote_size_check[sizeof(PaceNote) == 0x2c ? 1 : -1];
 #endif

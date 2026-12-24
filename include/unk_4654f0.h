@@ -33,9 +33,9 @@ struct CarStateData {
 // The wear packet (0x14 bytes).
 struct CarWearData {
     int time;                          // 0x00
-    BYTE a[4];                         // 0x04: Car+0x2c8 + n*0x330
-    BYTE b[4];                         // 0x08: Car+0x1c73c + n*4
-    BYTE c[4];                         // 0x0c: Car+0x2cc + n*0x330
+    BYTE brakeDamage[4];               // 0x04: Car+0x2c8 + n*0x330
+    BYTE wheelDamage[4];               // 0x08: Car+0x1c73c + n*4
+    BYTE steerDamage[4];               // 0x0c: Car+0x2cc + n*0x330
     BYTE damage[4];                    // 0x10: Car+0x1c750, 0x1c74c, 0x1c754, 0x1c758
 };
 #pragma pack(pop)

@@ -67,6 +67,7 @@ public:
 #endif
     Texture* texture2;                 // 0x04
     Texture* texture3;                 // 0x08
+    // 2026-12-24 (iteration 342): 0x0c, 0x10 and 0x14 come from the .bmf file (0x10 is 1 or 2, 0x14 is 0 or 2); SetMaterial of bbdx8.dll does not read them.
     int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14
@@ -111,9 +112,10 @@ public:
     int zBias;                         // 0xa0
     std::string name;                  // 0xa4
     int unkb4;                         // 0xb4
-    int unkb8;                         // 0xb8
-    int unkbc;                         // 0xbc
-    int unkc0;                         // 0xc0
+    // 2026-12-24 (iteration 342): were unkb8, unkbc and unkc0: the number of the surface (0..19, -1 none), the kind of effect, drawn after the other transparent parts.
+    int surfaceId;                     // 0xb8
+    int effectKind;                    // 0xbc
+    int drawLast;                      // 0xc0
     int unkc4;                         // 0xc4
     int unkc8;                         // 0xc8
     int unkcc;                         // 0xcc

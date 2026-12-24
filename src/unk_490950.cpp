@@ -247,7 +247,7 @@ void Player::Init()
     lagLevel = 0;
     ping = 0;
     remoteMask = 0;
-    appearanceReceived = 0;
+    setupReceived = 0;
     ghosted = 0;
     ghostTime = -60000;
     car = 0;
@@ -457,7 +457,7 @@ int Player::HandleMessage(const void* data, int size)
     case 0:
         splitTimes[0]++;
         QueueSample(p);
-        return offsetof(MsgCarState, extended);
+        return offsetof(MsgCarState, fixType);
     case 1: {
         const MsgCarFix* msg = (const MsgCarFix*)p;
         Lock();
@@ -469,11 +469,11 @@ int Player::HandleMessage(const void* data, int size)
         return sizeof(MsgCarFix);
     }
     case 2: {
-        const MsgStage* msg = (const MsgStage*)p;
+        const MsgSplit* msg = (const MsgSplit*)p;
         Lock();
         float distance = msg->maxSpeed;
-        splitTimes[1 + msg->stage] = msg->time;
-        splitsPassed = msg->stage + 1;
+        splitTimes[1 + msg->split] = msg->time;
+        splitsPassed = msg->split + 1;
         maxSpeed = distance;
         Stage* stage = g_race.netRace->m_stage;
         int perSection = stage->splitsPerLap;
@@ -493,12 +493,12 @@ int Player::HandleMessage(const void* data, int size)
             resultCount = index;
         }
         Unlock();
-        return sizeof(MsgStage);
+        return sizeof(MsgSplit);
     }
     case 3:
         Lock();
-        memcpy(appearance, data, sizeof(appearance));
-        appearanceReceived = 1;
+        memcpy(setupMessage, data, sizeof(setupMessage));
+        setupReceived = 1;
         Unlock();
         return 8;
     case 4:
@@ -549,17 +549,17 @@ void Player::ApplyReceivedSamples(int time)
     int n = samples.pendingCount;
     memcpy(samples.received, samples.pending, sizeof(samples.received));
     samples.count = n;
-    BYTE appearancePending = appearanceReceived;
+    BYTE setupPending = setupReceived;
     samples.lastFix = samples.newestFix;
-    if (appearancePending && car) {
+    if (setupPending && car) {
         Car* c = car;
-        appearanceReceived = 0;
-        c->LoadTyreDynamics(appearance[2]);
-        c->SetGearingPreset(appearance[3]);
-        c->SetSuspensionPreset(appearance[4]);
-        c->SetBalancePreset(appearance[5]);
-        c->SetSteeringPreset(appearance[6]);
-        if (appearance[7]) {
+        setupReceived = 0;
+        c->LoadTyreDynamics(setupMessage[2]);
+        c->SetGearingPreset(setupMessage[3]);
+        c->SetSuspensionPreset(setupMessage[4]);
+        c->SetBalancePreset(setupMessage[5]);
+        c->SetSteeringPreset(setupMessage[6]);
+        if (setupMessage[7]) {
             c->RepairBody();
         }
         c->SaveSnapshot(2);
@@ -690,7 +690,7 @@ void Player::InterpolateInput(int t)
         }
     } else if (samples.timeTo != before || samples.timeFrom != latest) {
         BuildSampleSlopes(&samples, prev, cur, 0);
-        short word = cur->unkc;
+        short word = cur->steerRate;
         samples.timeFrom = latest;
         samples.timeTo = before;
         samples.interpolating = 0;

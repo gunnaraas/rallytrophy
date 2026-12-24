@@ -67,12 +67,12 @@ void Car::BuildVisibleParts(DrawContext* context)
     if (transparent) {
         if (player->roundState == 2 && driveLight)
             driveLight->flags |= 1;
-        if (obj2018) obj2018->flags |= 1;
-        if (obj2028) obj2028->flags |= 1;
-        if (obj201c) obj201c->flags |= 1;
-        if (obj202c) obj202c->flags |= 1;
-        if (obj2020) obj2020->flags |= 1;
-        if (obj2024) obj2024->flags |= 1;
+        if (driverBody) driverBody->flags |= 1;
+        if (coDriverBody) coDriverBody->flags |= 1;
+        if (driverHead) driverHead->flags |= 1;
+        if (coDriverHead) coDriverHead->flags |= 1;
+        if (leftArm) leftArm->flags |= 1;
+        if (rightArm) rightArm->flags |= 1;
         if (interior) interior->flags |= 1;
         if (steering) steering->flags |= 1;
         if (indicatorSpeed) indicatorSpeed->flags |= 1;
@@ -121,40 +121,40 @@ void Car::BuildVisibleParts(DrawContext* context)
             if (steering) steering->flags &= 0xfe;
             if (indicatorSpeed) indicatorSpeed->flags &= 0xfe;
             if (indicatorRpm) indicatorRpm->flags &= 0xfe;
-            if (obj2020) obj2020->flags &= 0xfe;
-            if (obj2024) obj2024->flags &= 0xfe;
+            if (leftArm) leftArm->flags &= 0xfe;
+            if (rightArm) rightArm->flags &= 0xfe;
             if (interior) interior->flags &= 0xfe;
             if (hoodCrash) hoodCrash->flags &= 0xfe;
-            if (obj2018) obj2018->flags |= 1;
-            if (obj2028) obj2028->flags |= 1;
-            if (obj201c) obj201c->flags |= 1;
-            if (obj202c) obj202c->flags |= 1;
+            if (driverBody) driverBody->flags |= 1;
+            if (coDriverBody) coDriverBody->flags |= 1;
+            if (driverHead) driverHead->flags |= 1;
+            if (coDriverHead) coDriverHead->flags |= 1;
             if (trunkCrash) trunkCrash->flags |= 1;
         } else {
             BYTE shownIntact = g_carDetailLevels[detailLevel].hasInterior;
-            if (obj2018) {
-                if (shownIntact) obj2018->flags &= 0xfe;
-                else obj2018->flags |= 1;
+            if (driverBody) {
+                if (shownIntact) driverBody->flags &= 0xfe;
+                else driverBody->flags |= 1;
             }
-            if (obj2028) {
-                if (shownIntact) obj2028->flags &= 0xfe;
-                else obj2028->flags |= 1;
+            if (coDriverBody) {
+                if (shownIntact) coDriverBody->flags &= 0xfe;
+                else coDriverBody->flags |= 1;
             }
-            if (obj201c) {
-                if (shownIntact) obj201c->flags &= 0xfe;
-                else obj201c->flags |= 1;
+            if (driverHead) {
+                if (shownIntact) driverHead->flags &= 0xfe;
+                else driverHead->flags |= 1;
             }
-            if (obj202c) {
-                if (shownIntact) obj202c->flags &= 0xfe;
-                else obj202c->flags |= 1;
+            if (coDriverHead) {
+                if (shownIntact) coDriverHead->flags &= 0xfe;
+                else coDriverHead->flags |= 1;
             }
-            if (obj2020) {
-                if (shownIntact) obj2020->flags &= 0xfe;
-                else obj2020->flags |= 1;
+            if (leftArm) {
+                if (shownIntact) leftArm->flags &= 0xfe;
+                else leftArm->flags |= 1;
             }
-            if (obj2024) {
-                if (shownIntact) obj2024->flags &= 0xfe;
-                else obj2024->flags |= 1;
+            if (rightArm) {
+                if (shownIntact) rightArm->flags &= 0xfe;
+                else rightArm->flags |= 1;
             }
             if (interior) {
                 if (shownIntact) interior->flags &= 0xfe;
@@ -172,11 +172,11 @@ void Car::BuildVisibleParts(DrawContext* context)
     }
     if (rainy) {
         if (bodyRain) bodyRain->flags &= 0xfe;
-        if (set1ff8) set1ff8->owner->flags &= 0xfe;
+        if (wiperAnim) wiperAnim->owner->flags &= 0xfe;
         if (wipers) wipers->flags |= 1;
     } else {
         if (bodyRain) bodyRain->flags |= 1;
-        if (set1ff8) set1ff8->owner->flags |= 1;
+        if (wiperAnim) wiperAnim->owner->flags |= 1;
         if (wipers) wipers->flags &= 0xfe;
     }
     if (cockpit && rainy) {
@@ -197,10 +197,10 @@ void Car::SetCockpitView(int cockpit)
 {
     if (this->cockpit == cockpit)
         return;
-    if (obj2018)
-        obj2018->AttachTo(body);
-    if (obj201c)
-        obj201c->AttachTo(body);
+    if (driverBody)
+        driverBody->AttachTo(body);
+    if (driverHead)
+        driverHead->AttachTo(body);
     if (steering)
         steering->Detach();
     if (interior)

@@ -705,7 +705,7 @@ void AIDriver::UpdatePedals()
     if (predictedOvershoot < limit) {
         predictedOvershoot = limit;
     }
-    if (seg->unk8 && car->body->vel.Length() > 5.0f) {
+    if (seg->brakingAllowed && car->body->vel.Length() > 5.0f) {
         throttle = 1.2f / ((predictedOvershoot - limit) * tuning[4] + 1.0f) * throttleWander;
         int ia = (int)predictedOvershoot;
         if ((float)ia < tuning[2]) {

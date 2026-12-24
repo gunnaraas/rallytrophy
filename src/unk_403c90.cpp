@@ -88,18 +88,19 @@ public:
 #endif
 
 // One car's record in the replay file (0x1d4 bytes).
+// 2026-12-24 (iteration 342): the members have the names of the Player members they go to (were a20 .. a1cc, blk, blk2, id).
 struct CarRecord {
 #if 0 // 2026-12-16 (iteration 247): the player's name (Player::SetName 0x490fb0)
     BYTE setup[0x20];                                 // read by ReplayCar::ReadSetup
 #endif
     char name[0x20];                                  // 0x00: Player::SetName
-    int a20, a24, a28;
-    float a2c;
-    int blk[90];
-    int blk2[10];
-    int a1c0, a1c4, id, a1cc;
+    int nationality, automaticGears, carModel;
+    float maxSpeed;
+    int splitTimes[90];
+    int results[10];
+    int resultCount, stagePlace, bestLapTime, startSlot;
     // fakematch: 2026-12-23 (iteration 322): one-use accessor; the distance is copied as a float (fld / fstp) in the original, a plain member read gives mov / mov.
-    float A2c() const { return a2c; }
+    float GetMaxSpeed() const { return maxSpeed; }
 };
 // 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
 // Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot). Old text:
@@ -257,32 +258,32 @@ bool ReplayFiles::Load(int index)
                 int j;
                 f->Read(&rec, 0x1d4);
                 car->SetName(rec.r.name);
-                car->nationality = rec.r.a20;
-                car->maxSpeed = rec.r.A2c();
+                car->nationality = rec.r.nationality;
+                car->maxSpeed = rec.r.GetMaxSpeed();
                 for (j = 0; j < 90; j++)
-                    car->splitTimes[j + 1] = rec.r.blk[j];
-                car->automaticGears = rec.r.a24;
-                car->carModel = rec.r.a28;
+                    car->splitTimes[j + 1] = rec.r.splitTimes[j];
+                car->automaticGears = rec.r.automaticGears;
+                car->carModel = rec.r.carModel;
                 for (j = 0; j < 10; j++)
-                    car->results[j] = rec.r.blk2[j];
-                car->resultCount = rec.r.a1c0;
-                car->stagePlace = rec.r.a1c4;
-                car->bestLapTime = rec.r.id;
-                car->startSlot = rec.r.a1cc;
+                    car->results[j] = rec.r.results[j];
+                car->resultCount = rec.r.resultCount;
+                car->stagePlace = rec.r.stagePlace;
+                car->bestLapTime = rec.r.bestLapTime;
+                car->startSlot = rec.r.startSlot;
                 car->CreateCar();
                 race->AddPlayer(car);
                 Car* body = car->GetCar();
                 CarSnapshot* g = body->GetSnapshot(2);
                 g->Clear();
                 f->Read(g, 0x8c);
-                if (g->size[0]) {
-                    ReadArray(f, g->buffer[0], g->size[0]);
+                if (g->floatCount[0]) {
+                    ReadArray(f, g->buffer[0], g->floatCount[0]);
                 }
-                if (g->size[1]) {
-                    ReadArray(f, g->buffer[1], g->size[1]);
+                if (g->floatCount[1]) {
+                    ReadArray(f, g->buffer[1], g->floatCount[1]);
                 }
-                if (g->size[2]) {
-                    ReadArray(f, g->buffer[2], g->size[2]);
+                if (g->floatCount[2]) {
+                    ReadArray(f, g->buffer[2], g->floatCount[2]);
                 }
                 body->RestoreSnapshot(2);
                 int has;
@@ -420,12 +421,12 @@ void ReplayFiles::WriteState(Player* p, File* f)
     Car* car = p->car;
     CarSnapshot* sub = &car->snapshot[0];
     f->Write(sub, 0x8c);
-    if (sub->size[0] != 0)
-        f->Write(sub->buffer[0], sub->size[0] << 2);
-    if (sub->size[1] != 0)
-        f->Write(sub->buffer[1], sub->size[1] * 4);
-    if (sub->size[2] != 0)
-        f->Write(sub->buffer[2], sub->size[2] * 4);
+    if (sub->floatCount[0] != 0)
+        f->Write(sub->buffer[0], sub->floatCount[0] << 2);
+    if (sub->floatCount[1] != 0)
+        f->Write(sub->buffer[1], sub->floatCount[1] * 4);
+    if (sub->floatCount[2] != 0)
+        f->Write(sub->buffer[2], sub->floatCount[2] * 4);
     int v = car->recorder.count;
     f->Write(&v, 4);
     car->recorder.WriteTo(f);

@@ -379,7 +379,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETCURSEL, g_selectedAdapter, 0);
         SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETCURSEL, g_selectedSoundDevice, 0);
         SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_SETCHECK, g_settings.tripleBuffered != 0, 0);
-        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
+        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.removedCheckBox != 0, 0);
 
         item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
         SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 0);
@@ -471,7 +471,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
             g_settings.tripleBuffered = SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_settings.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.removedCheckBox = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.adapter = *g_adapterEntries[g_selectedAdapter].adapter->GetGuid();
             memset(g_settings.device, 0, sizeof(g_settings.device));
             strcpy(g_settings.device, g_soundSystem->m_devices[g_selectedSoundDevice].name);
@@ -1080,7 +1080,7 @@ void LoadSettingsFile(const char* name)
         g_settings.antialias = 0;
         g_settings.refresh = 0;
         g_settings.speakers = 0;
-        g_settings.unk7d = 1;
+        g_settings.removedCheckBox = 1;
         g_settings.unk7e = 0;
         g_settings.sampleRate = 1;
         g_settings.voices = 1;

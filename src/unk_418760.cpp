@@ -35,7 +35,7 @@ void TriCollector::Walk(BoundsNode* n)
                 int c = n->count;
                 do {
                     int k = *ip;
-                    if (g_walkTriangles[k].id < limit) {
+                    if (g_walkTriangles[k].surfaceId < limit) {
                         Tri* t = &g_walkTriangles[k];
                         int s = t->sel;
                         if (IN_BOX(t, s))
@@ -65,7 +65,7 @@ void TriCollector::Gather(TriMesh* m)
     Tri* t = m->tris;
     int c = m->count;
     for (; c != 0; c--) {
-        if (t->id < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
+        if (t->surfaceId < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
             // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
             // 2026-12-23 (iteration 324): the real push_back; the box test is TriCollector::Overlaps per axis (was IN_BOX_XZY). Its inline cost leaves
             // the fill insert (469 nodes) out of the budget, so 0x4bc680 is called as in the original. Previous lines: commit 56a4a7e1.
@@ -529,7 +529,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
                 c[2] = t->n.z;
             }
             if (surf != 0) {
-                *surf = t->id;
+                *surf = t->surfaceId;
             }
         }
         s += *pos - cp;
@@ -606,7 +606,7 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
                 c[2] = t->n.z;
             }
             if (surf != 0) {
-                *surf = t->id;
+                *surf = t->surfaceId;
             }
         }
         ss += *pos - cp;

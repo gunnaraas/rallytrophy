@@ -22,7 +22,7 @@
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageLoader;   // real classes (2026-12-15, iteration 193)
-struct SurfaceZone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
+struct PaceNote; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
 #include "unk_418570.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
 #include "unk_414330.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
@@ -264,8 +264,8 @@ public:
     void CollectHandles(StageLoader* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StageLoader* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
-    SampleHolder* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
-    SurfaceZone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
+    SampleHolder* GetAccelerationSound(int i); // 0x416240: surface sound slot i (0..15) or null
+    PaceNote* FindPaceNote(float* p);       // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
     // 2026-12-15 (iteration 228): not declared in the partial Stage of unk_481390.h (no other TU calls them): three more declarations there flip LoadConfig 0x411600 (6 bytes).
     // 2026-12-15 (iteration 228): the PropStage view is retired: these were its methods; `this` is the Stage (Load / Reset / NearSphere, src/unk_416f30.cpp).
@@ -330,9 +330,9 @@ public:
     std::vector<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
 #endif
     std::vector<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
-    SpriteList list98;                 // 0x098
+    SpriteList stageMaterials;         // 0x098
     SpriteList listac;                  // 0x0ac
-    SpriteList listc0;                  // 0x0c0
+    SpriteList skyMaterials;            // 0x0c0
     StTexCache texCache;                    // 0x0d4
     StModelCache modelCache;                // 0x0f4
     float viewRadius;                       // 0x130: how far a cell lists its neighbours' objects (FillCells)
@@ -365,7 +365,7 @@ public:
     ConfigVector4 splashColor[4];                 // 0x65c: SplashColor1-4
     float splashRate[4];                    // 0x69c: SplashRate1-4
     Sky* sky;                               // 0x6ac
-    WeatherEffect* obj6b0;                       // 0x6b0
+    WeatherEffect* weatherEffect;                // 0x6b0
     Sprite sprite6b4;                       // 0x6b4
     Sprite sprite788;                       // 0x788
     int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
@@ -378,8 +378,8 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite sprites908[1];                   // 0x908
-    Sprite* sprite9dc;                      // 0x9dc
-    Sprite* sprite9e0;                      // 0x9e0
+    Sprite* particlesAdditive;              // 0x9dc
+    Sprite* particlesBlended;               // 0x9e0
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
     // 2026-12-15 (iteration 234): the track recorder (TrackOwner view retired, include/unk_414750.h): CollectVisible 0x411170 calls AddPoint 0x4149d0 while
     // 0x9e8 is set; AddPoint reads the body of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0. Old lines:
@@ -415,7 +415,7 @@ public:
 #if 0
     StVec3 vec1378;                         // 0x1378
 #endif
-    ScenePoint vec1378;                     // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
+    ScenePoint animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
 #if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540). Old lines:
     StVec3 vec1384;                         // 0x1384
     StVec3 vec1390;                         // 0x1390
@@ -434,7 +434,7 @@ public:
 #if 0
     SOwnedSet* owned13a4;                   // 0x13a4
 #endif
-    MeshSet* owned13a4;                     // 0x13a4: the roaming animal (PropStage::Load); was an SOwnedSet, whose destructor 0x401c30 is MeshSet's
+    MeshSet* animalMesh;                    // 0x13a4: the roaming animal (PropStage::Load); was an SOwnedSet, whose destructor 0x401c30 is MeshSet's
 #if 0
     StRecVec<StRecord24> recs13a8;          // 0x13a8
 #endif
@@ -461,18 +461,18 @@ public:
     AmbientSound* ambient;                  // 0x15fc: array of ambientCount events
     int ambientCount;                       // 0x1600
     int unk1604;                            // 0x1604
-    SampleHolder samples1608[16];               // 0x1608
-    SampleHolder samples18c8[16];               // 0x18c8
-    SampleHolder samples1b88[16];               // 0x1b88
-    SampleHolder samples1e48[16];               // 0x1e48
-    SampleHolder samples2108[16];               // 0x2108
+    SampleHolder rollSounds[16];                // 0x1608
+    SampleHolder groundSounds[16];              // 0x18c8
+    SampleHolder slideSounds[16];               // 0x1b88
+    SampleHolder brakeSounds[16];               // 0x1e48
+    SampleHolder accelerationSounds[16];        // 0x2108
     std::string surfaceSounds[16];          // 0x23c8: R0-R4, T0-T9 Sound (the last one is not read from the ini)
 #if 0 // 2026-12-15 (iteration 234): the .npf speech records (Stage::LoadSoundFiles 0x416260; StageSoundLoader view retired)
     StSign2c* signs24c8;                    // 0x24c8
     int signCount;                            // 0x24cc
 #endif
-    SurfaceZone* npfRecs;                        // 0x24c8: speech records of stage<N>.npf
-    int npfCount;                           // 0x24cc
+    PaceNote* paceNotes;                      // 0x24c8: speech records of stage<N>.npf
+    int paceNoteCount;                      // 0x24cc
     int pointCount;                            // 0x24d0
 #if 0 // 2026-12-15 (iteration 234): the positional sounds of stage<N>.spf are SoundSource (Stage::LoadSoundFiles)
     StSoundSrc* sounds24d4;                 // 0x24d4

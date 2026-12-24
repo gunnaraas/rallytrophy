@@ -248,9 +248,9 @@ void Car::GetState2(CarState2* packet)
 {
     CarWearData* state = (CarWearData*)packet;
     for (int i = 0; i < 4; i++) {
-        state->a[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
-        state->b[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
-        state->c[i] = ClampScale(wheel[i].SteerDamage(), 255.0f, 0, 255);
+        state->brakeDamage[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
+        state->wheelDamage[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
+        state->steerDamage[i] = ClampScale(wheel[i].SteerDamage(), 255.0f, 0, 255);
     }
     state->damage[0] = ClampScale(damageEngine, 255.0f, 0, 255);
     state->damage[1] = ClampScale(damageBody, 255.0f, 0, 255);
@@ -277,9 +277,9 @@ void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
     for (int i = 0; i < 4; i++) {
-        wheel[i].SetBrakeDamage(ByteToUnit(state->a[i]));
-        wheelDamage[i] = ByteToUnit(state->b[i]);
-        wheel[i].SetSteerDamage(ByteToUnit(state->c[i]));
+        wheel[i].SetBrakeDamage(ByteToUnit(state->brakeDamage[i]));
+        wheelDamage[i] = ByteToUnit(state->wheelDamage[i]);
+        wheel[i].SetSteerDamage(ByteToUnit(state->steerDamage[i]));
     }
     damageEngine = ByteToUnit(state->damage[0]);
     damageBody = ByteToUnit(state->damage[1]);
