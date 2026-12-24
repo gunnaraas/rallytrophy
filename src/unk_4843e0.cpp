@@ -758,11 +758,9 @@ void NetSession::ResendSettings()
 
 // FUNCTION: RALLYTROPHY 0x4856b0
 // SYMBOL: _$E23
-typedef void Generated_4856b0();
 
 // FUNCTION: RALLYTROPHY 0x4856d0
 // SYMBOL: _$E22
-typedef void Generated_4856d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void NetSession::EmptyStub() {}

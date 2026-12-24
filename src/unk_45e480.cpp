@@ -2292,17 +2292,14 @@ MeshNode* ModelObject::FirstMesh()
 
 // FUNCTION: RALLYTROPHY 0x4649c0
 // SYMBOL: _$E23
-typedef void Generated_4649c0();
 
 // FUNCTION: RALLYTROPHY 0x4649e0
 // SYMBOL: _$E22
-typedef void Generated_4649e0();
 
 // FUNCTION: RALLYTROPHY 0x4649f0
 // SYMBOL: ??1TrailQueue@@QAE@XZ
 // Compiler-generated destructor of the 0xa8-byte queue at Car+0x1f160 (two element arrays with empty
 // destructors); the exception funclet for state 0x49 jumps here, the normal path inlines it.
-typedef void Generated_4649f0();
 
 // FUNCTION: RALLYTROPHY 0x464a50
 void Car::ResetMessage()
@@ -2326,12 +2323,10 @@ LightRec::LightRec()
 // FUNCTION: RALLYTROPHY 0x464a90
 // SYMBOL: ??0SoundLayer@@QAE@XZ
 // Compiler-generated: the SoundLayer constructor the EH vector constructor iterator calls (SoundSource ctor at +4).
-typedef void Generated_464a90();
 
 // FUNCTION: RALLYTROPHY 0x464aa0
 // SYMBOL: ??1SoundLayer@@QAE@XZ
 // Compiler-generated: the SoundLayer destructor the EH vector destructor iterator calls (jumps to ~SoundSource at +4).
-typedef void Generated_464aa0();
 
 // 2026-12-15 (iteration 211): Car's empty method called as car->FUN_0048e660() (src/unk_48f130, 481390, 4807d0, 48f670, 491fb0 and the
 // constructor). It is defined here so the class has no declaration without a Car:: definition; the linker folds this empty body into

@@ -297,8 +297,6 @@ static float ByteToUnit(int b)
 
 // FUNCTION: RALLYTROPHY 0x465e60
 // SYMBOL: _$E23
-typedef void Generated_465e60();
 
 // FUNCTION: RALLYTROPHY 0x465e80
 // SYMBOL: _$E22
-typedef void Generated_465e80();

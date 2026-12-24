@@ -7,8 +7,6 @@
 
 // FUNCTION: RALLYTROPHY 0x4a1700
 // SYMBOL: _$E23
-typedef void Generated_4a1700();
 
 // FUNCTION: RALLYTROPHY 0x4a1720
 // SYMBOL: _$E22
-typedef void Generated_4a1720();

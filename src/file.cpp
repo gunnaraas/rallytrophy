@@ -62,11 +62,9 @@ static std::vector<FileArchiveCache*> g_archiveCaches;
 
 // FUNCTION: RALLYTROPHY 0x4a4c20
 // SYMBOL: _$E35
-typedef void Generated_4a4c20();
 
 // FUNCTION: RALLYTROPHY 0x4a4c30
 // SYMBOL: _$E34
-typedef void Generated_4a4c30();
 
 // FUNCTION: RALLYTROPHY 0x4a4c60
 // SYMBOL: _$E37

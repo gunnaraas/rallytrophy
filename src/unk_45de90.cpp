@@ -201,8 +201,6 @@ void Car::UpdateLights()
 
 // FUNCTION: RALLYTROPHY 0x45e450
 // SYMBOL: _$E23
-typedef void Generated_45e450();
 
 // FUNCTION: RALLYTROPHY 0x45e470
 // SYMBOL: _$E22
-typedef void Generated_45e470();

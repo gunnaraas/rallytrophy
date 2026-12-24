@@ -75,7 +75,6 @@ MenuScreen8DC::MenuScreen8DC()
 
 // FUNCTION: RALLYTROPHY 0x4244b0
 // SYMBOL: ??_GMenuScreen8DC@@UAEPAXI@Z
-typedef void Generated_4244b0();
 
 // FUNCTION: RALLYTROPHY 0x4244d0
 MenuScreen8DC::~MenuScreen8DC()

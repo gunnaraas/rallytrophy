@@ -37,7 +37,6 @@ TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 
 // FUNCTION: RALLYTROPHY 0x476590
 // SYMBOL: ??_GTexScroller@@UAEPAXI@Z
-typedef void Generated_476590();
 
 // FUNCTION: RALLYTROPHY 0x4765b0
 TexScroller::~TexScroller()
@@ -70,8 +69,6 @@ void TexScroller::Update()
 
 // FUNCTION: RALLYTROPHY 0x476670
 // SYMBOL: _$E23
-typedef void Generated_476670();
 
 // FUNCTION: RALLYTROPHY 0x476690
 // SYMBOL: _$E22
-typedef void Generated_476690();

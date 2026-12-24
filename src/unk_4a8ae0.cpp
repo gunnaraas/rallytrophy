@@ -183,4 +183,3 @@ void LoadingScreen::Draw(RenderDevice* screen, int unused)
 // FUNCTION: RALLYTROPHY 0x4a94c0
 // SYMBOL: ??1SpriteQuad@@QAE@XZ
 // Compiler-generated SpriteQuad destructor (vector destructors of both vertex arrays), called by Draw's EH unwind.
-typedef void Generated_4a94c0();

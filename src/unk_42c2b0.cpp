@@ -227,7 +227,6 @@ GameScreen1E9C::GameScreen1E9C()
 
 // FUNCTION: RALLYTROPHY 0x42c360
 // SYMBOL: ??_GGameScreen1E9C@@UAEPAXI@Z
-typedef void Generated_42c360();
 
 // FUNCTION: RALLYTROPHY 0x42c380
 GameScreen1E9C::~GameScreen1E9C()
@@ -761,11 +760,9 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
 
 // FUNCTION: RALLYTROPHY 0x42e900
 // SYMBOL: _$E34
-typedef void Generated_42e900();
 
 // FUNCTION: RALLYTROPHY 0x42e920
 // SYMBOL: _$E33
-typedef void Generated_42e920();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): GameScreen1E9C::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

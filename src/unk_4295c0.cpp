@@ -131,7 +131,6 @@ MenuScreen2A8::MenuScreen2A8()
 
 // FUNCTION: RALLYTROPHY 0x429740
 // SYMBOL: ??_GMenuScreen2A8@@UAEPAXI@Z
-typedef void Generated_429740();
 
 // FUNCTION: RALLYTROPHY 0x429760
 MenuScreen2A8::~MenuScreen2A8()
@@ -544,11 +543,9 @@ void MenuScreen2A8::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x42c280
 // SYMBOL: _$E34
-typedef void Generated_42c280();
 
 // FUNCTION: RALLYTROPHY 0x42c2a0
 // SYMBOL: _$E33
-typedef void Generated_42c2a0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

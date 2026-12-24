@@ -57,8 +57,6 @@ int UIRect::Contains(HudPoint point)
 
 // FUNCTION: RALLYTROPHY 0x439140
 // SYMBOL: _$E24
-typedef void Generated_439140();
 
 // FUNCTION: RALLYTROPHY 0x439160
 // SYMBOL: _$E23
-typedef void Generated_439160();

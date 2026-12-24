@@ -186,12 +186,9 @@ void ReplayRace::Load(File* file)
 
 // FUNCTION: RALLYTROPHY 0x48f640
 // SYMBOL: _$E24
-typedef void Generated_48f640();
 
 // FUNCTION: RALLYTROPHY 0x48f660
 // SYMBOL: _$E23
-typedef void Generated_48f660();
 
 // FUNCTION: RALLYTROPHY 0x48f160
 // SYMBOL: ??_GReplayRace@@UAEPAXI@Z
-typedef void Generated_48f160();

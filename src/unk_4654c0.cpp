@@ -8,8 +8,6 @@
 
 // FUNCTION: RALLYTROPHY 0x4654c0
 // SYMBOL: _$E23
-typedef void Generated_4654c0();
 
 // FUNCTION: RALLYTROPHY 0x4654e0
 // SYMBOL: _$E22
-typedef void Generated_4654e0();

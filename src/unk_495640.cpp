@@ -21,51 +21,39 @@ AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
 
 // FUNCTION: RALLYTROPHY 0x4952e0
 // SYMBOL: _$E29
-void Anchor4952e0();
 
 // FUNCTION: RALLYTROPHY 0x4952f0
 // SYMBOL: _$E26
-void Anchor4952f0();
 
 // FUNCTION: RALLYTROPHY 0x495310
 // SYMBOL: _$E28
-void Anchor495310();
 
 // FUNCTION: RALLYTROPHY 0x495320
 // SYMBOL: _$E27
-void Anchor495320();
 
 // FUNCTION: RALLYTROPHY 0x495350
 // SYMBOL: _$E34
-void Anchor495350();
 
 // FUNCTION: RALLYTROPHY 0x495360
 // SYMBOL: _$E31
-void Anchor495360();
 
 // FUNCTION: RALLYTROPHY 0x495380
 // SYMBOL: _$E33
-void Anchor495380();
 
 // FUNCTION: RALLYTROPHY 0x495390
 // SYMBOL: _$E32
-void Anchor495390();
 
 // FUNCTION: RALLYTROPHY 0x4953b0
 // SYMBOL: _$E39
-void Anchor4953b0();
 
 // FUNCTION: RALLYTROPHY 0x4953c0
 // SYMBOL: _$E36
-void Anchor4953c0();
 
 // FUNCTION: RALLYTROPHY 0x4953e0
 // SYMBOL: _$E38
-void Anchor4953e0();
 
 // FUNCTION: RALLYTROPHY 0x4953f0
 // SYMBOL: _$E37
-void Anchor4953f0();
 
 InputAction g_inputActions[37] = {   // 0x4ffb68
     { 1, 0x01008a01 },
@@ -1316,37 +1304,30 @@ void ControllerInput::DrawConfigImage()
 // FUNCTION: RALLYTROPHY 0x497fe0
 // SYMBOL: ?insert@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEXPAUInputDevice@@IABU3@@Z
 // std::vector<InputDevice>::insert(it, n, x)
-typedef void Generated_497fe0();
 
 // FUNCTION: RALLYTROPHY 0x498300
 // SYMBOL: ?copy@std@@YAPAHPAH00@Z
 // std::copy<int*> (from vector<int>::resize in ReleaseDevices)
-typedef void Generated_498300();
 
 // FUNCTION: RALLYTROPHY 0x496fa0
 // SYMBOL: ??6ostream@@QAEAAV0@P6AAAV0@AAV0@@Z@Z
 // ostream::operator<<(manipulator) from iostream.h (EnumerateDevices' endl)
-typedef void Generated_496fa0();
 
 // FUNCTION: RALLYTROPHY 0x4970e0
 // SYMBOL: ?flush@@YAAAVostream@@AAV1@@Z
 // flush(ostream&) from iostream.h
-typedef void Generated_4970e0();
 
 // FUNCTION: RALLYTROPHY 0x497f80
 // SYMBOL: ??1?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAE@XZ
 // std::vector<InputDevice>::~vector (called from the unwind funclets of ControllerInput's ctor / dtor)
-typedef void Generated_497f80();
 
 // FUNCTION: RALLYTROPHY 0x497fb0
 // SYMBOL: ?size@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QBEIXZ
 // std::vector<InputDevice>::size (from Init's resize(0))
-typedef void Generated_497fb0();
 
 // FUNCTION: RALLYTROPHY 0x4982c0
 // SYMBOL: ?erase@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEPAUInputDevice@@PAU3@0@Z
 // std::vector<InputDevice>::erase(first, last) (from Init's resize(0))
-typedef void Generated_4982c0();
 
 // The names and values of the DirectX 8 SDK (see the end of unk_4843e0.cpp).
 const GUID GUID_Friction = {0x13541c2a, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2840

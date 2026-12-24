@@ -17,8 +17,6 @@ AiSegment::~AiSegment()
 
 // FUNCTION: RALLYTROPHY 0x4a1670
 // SYMBOL: _$E23
-typedef void Generated_4a1670();
 
 // FUNCTION: RALLYTROPHY 0x4a1690
 // SYMBOL: _$E22
-typedef void Generated_4a1690();

@@ -96,7 +96,6 @@ ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size
 
 // FUNCTION: RALLYTROPHY 0x4a68f0
 // SYMBOL: ??_GModelObject@@UAEPAXI@Z
-typedef void Generated_4a68f0();
 
 // FUNCTION: RALLYTROPHY 0x4a6cb0
 ModelObject::~ModelObject()

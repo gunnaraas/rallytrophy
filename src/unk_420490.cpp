@@ -90,17 +90,14 @@ ScenePoint CarBody::PointVel(const ScenePoint& point)
 // 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
 // 2026-12-24 (iteration 343): it is Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up; the stand-in Pair, which made a second
 // copy of it (tools/link.py --list folds), is gone. Previous lines: commit 34835ac4.
-typedef void Generated_424300();
 
 // 2026-12-24 (iteration 343): the next two are the helpers of std::vector<UIRect*>::insert, which this file expands; were the hand-written Fun_00424320 / Fun_00424350.
 // Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x424320
 // SYMBOL: ?_Ucopy@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEPAPAVUIRect@@PBQAV3@0PAPAV3@@Z
-typedef void Generated_424320();
 
 // FUNCTION: RALLYTROPHY 0x424350
 // SYMBOL: ?_Ufill@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEXPAPAVUIRect@@IABQAV3@@Z
-typedef void Generated_424350();
 
 // 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
 // registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
@@ -109,19 +106,15 @@ static Color g_opaqueBlack(0xff000000);  // 0x50892c
 
 // FUNCTION: RALLYTROPHY 0x4205a0
 // SYMBOL: _$E32
-void Anchor4205a0();
 
 // FUNCTION: RALLYTROPHY 0x4205b0
 // SYMBOL: _$E29
-void Anchor4205b0();
 
 // FUNCTION: RALLYTROPHY 0x4205c0
 // SYMBOL: _$E31
-void Anchor4205c0();
 
 // FUNCTION: RALLYTROPHY 0x4205d0
 // SYMBOL: _$E30
-void Anchor4205d0();
 
 // FUNCTION: RALLYTROPHY 0x4205e0
 StageScreen::StageScreen()
@@ -135,7 +128,6 @@ StageScreen::StageScreen()
 
 // FUNCTION: RALLYTROPHY 0x420710
 // SYMBOL: ??_GStageScreen@@UAEPAXI@Z
-typedef void Generated_420710();
 
 // FUNCTION: RALLYTROPHY 0x420730
 StageScreen::~StageScreen()

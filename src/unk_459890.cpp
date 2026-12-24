@@ -827,8 +827,6 @@ float Car::GetSteeringDamage()
 
 // FUNCTION: RALLYTROPHY 0x45ace0
 // SYMBOL: _$E23
-typedef void Generated_45ace0();
 
 // FUNCTION: RALLYTROPHY 0x45ad00
 // SYMBOL: _$E22
-typedef void Generated_45ad00();

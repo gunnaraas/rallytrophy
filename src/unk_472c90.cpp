@@ -160,15 +160,12 @@ void ReleaseWeatherEffect(WeatherEffect* p) { p->WeatherEffect::~WeatherEffect()
 
 // FUNCTION: RALLYTROPHY 0x4732a0
 // SYMBOL: ??1WeatherEffect@@UAE@XZ
-typedef void Generated_4732a0();
 
 // FUNCTION: RALLYTROPHY 0x4732b0
 // SYMBOL: ??_GWeatherEffect@@UAEPAXI@Z
-typedef void Generated_4732b0();
 
 // FUNCTION: RALLYTROPHY 0x4732d0
 // SYMBOL: ??_GRainEffect@@UAEPAXI@Z
-typedef void Generated_4732d0();
 
 // original: FUN_004732f0
 // FUNCTION: RALLYTROPHY 0x4732f0
@@ -433,8 +430,6 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
 
 // FUNCTION: RALLYTROPHY 0x474170
 // SYMBOL: _$E26
-typedef void Generated_474170();
 
 // FUNCTION: RALLYTROPHY 0x474190
 // SYMBOL: _$E25
-typedef void Generated_474190();

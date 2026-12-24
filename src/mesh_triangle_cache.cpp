@@ -56,4 +56,3 @@ MeshTriangleCache::~MeshTriangleCache()
 // SYMBOL: ?insert@?$vector@PAUTriangleRecord@@V?$allocator@PAUTriangleRecord@@@std@@@std@@QAEXPAPAUTriangleRecord@@IABQAU3@@Z
 // std::vector<void*>::insert(it, n, x)
 // 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
-typedef void Generated_4bc680();

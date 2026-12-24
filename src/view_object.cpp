@@ -28,7 +28,6 @@ Camera::~Camera()
 // FUNCTION: RALLYTROPHY 0x4b78c0
 // SYMBOL: ??_GCamera@@UAEPAXI@Z
 // 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
-typedef void Generated_4b78c0();
 
 struct ViewVector {
     void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }

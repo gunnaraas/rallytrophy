@@ -241,7 +241,6 @@ T_56b0b0::T_56b0b0()
 // FUNCTION: RALLYTROPHY 0x4985b0
 // SYMBOL: ??1?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
 // std::deque<SpeechItem>::~deque (constructor unwind)
-typedef void Generated_4985b0();
 
 // FUNCTION: RALLYTROPHY 0x498650
 // original: T_56b0b0::~T_56b0b0
@@ -1173,52 +1172,43 @@ void T_56b0b0::PlayNextSpeech(int lock)
 // FUNCTION: RALLYTROPHY 0x49ad00
 // SYMBOL: ?size@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QBEIXZ
 // std::vector<Voice>::size
-typedef void Generated_49ad00();
 
 // FUNCTION: RALLYTROPHY 0x49ad30
 // SYMBOL: ??1?$List@PAUSoundSource@@@@QAE@XZ
 // original: FUN_0049ad30
 // List<SoundSource*>::~List (inline RemoveAll, then frees the recycled nodes)
-typedef void Generated_49ad30();
 
 // FUNCTION: RALLYTROPHY 0x49ada0
 // SYMBOL: ??_GNode@?$List@PAUSample@@@@QAEPAXI@Z
 // ObjectList<Sample*>::Node scalar deleting destructor
-typedef void Generated_49ada0();
 
 
 // FUNCTION: RALLYTROPHY 0x49adc0
 // SYMBOL: ?insert@?$vector@UDeviceInfo@@V?$allocator@UDeviceInfo@@@std@@@std@@QAEXPAUDeviceInfo@@IABU3@@Z
 // std::vector<DeviceInfo>::insert(it, n, x)
-typedef void Generated_49adc0();
 
 // FUNCTION: RALLYTROPHY 0x49b000
 // SYMBOL: ?pop_front@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAEXXZ
 // std::deque<SpeechItem>::pop_front
-typedef void Generated_49b000();
 
 
 // FUNCTION: RALLYTROPHY 0x49b090
 // SYMBOL: ?insert@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QAEXPAUVoice@@IABU3@@Z
 // std::vector<Voice>::insert(it, n, x)
-typedef void Generated_49b090();
 
 // Compiler-generated functions emitted by this function (STL / implicit members).
 
 // FUNCTION: RALLYTROPHY 0x49b380
 // SYMBOL: ?_Buyback@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@IAEXXZ
 // std::deque<SpeechItem>::_Buyback
-typedef void Generated_49b380();
 
 // FUNCTION: RALLYTROPHY 0x49b4d0
 // SYMBOL: ?_Ucopy@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@IAEPAUVoice@@PBU3@0PAU3@@Z
 // std::vector<Voice>::_Ucopy
-typedef void Generated_49b4d0();
 
 // FUNCTION: RALLYTROPHY 0x49b510
 // SYMBOL: ?_Ufill@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@IAEXPAUVoice@@IABU3@@Z
 // std::vector<Voice>::_Ufill
-typedef void Generated_49b510();
 
 // Compiler-generated functions VC6 emits for this module (STL template
 // instances and implicit members). They match as compiled; each marker names
@@ -1249,7 +1239,6 @@ DequeIterator::DequeIterator()
 // FUNCTION: RALLYTROPHY 0x49b550
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@PAUSpeechItem@@PAPAU3@@Z
 // std::deque<SpeechItem>::const_iterator(ptr, map)
-typedef void Generated_49b550();
 
 
 // FUNCTION: RALLYTROPHY 0x49b570
@@ -1271,7 +1260,6 @@ void __fastcall Transpose3x3(Matrix& matrix)
 // FUNCTION: RALLYTROPHY 0x49b5a0
 // SYMBOL: ?_Construct@std@@YAXPAUVoice@@ABU2@@Z
 // std::_Construct<Voice>
-typedef void Generated_49b5a0();
 
 
 
@@ -1280,4 +1268,3 @@ typedef void Generated_49b5a0();
 // FUNCTION: RALLYTROPHY 0x49b5f0
 // SYMBOL: ??1Sample@@QAE@XZ
 // Sample::~Sample (implicit, destroys the name)
-typedef void Generated_49b5f0();

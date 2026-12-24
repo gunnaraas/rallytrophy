@@ -199,7 +199,6 @@ CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glo
 
 // FUNCTION: RALLYTROPHY 0x46f2e0
 // SYMBOL: ??_GCityLight@@UAEPAXI@Z
-typedef void Generated_46f2e0();
 
 // FUNCTION: RALLYTROPHY 0x46f300
 CityLight::~CityLight()
@@ -480,8 +479,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x46fa50
 // SYMBOL: _$E23
-typedef void Generated_46fa50();
 
 // FUNCTION: RALLYTROPHY 0x46fa70
 // SYMBOL: _$E22
-typedef void Generated_46fa70();

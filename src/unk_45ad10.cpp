@@ -33,13 +33,11 @@ static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 // FUNCTION: RALLYTROPHY 0x45ad10
 // SYMBOL: _$E19
 // Init-table entry of DAT_00508f5c (jmp to the body).
-typedef void Generated_45ad10();
 
 // FUNCTION: RALLYTROPHY 0x45ad20
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // SYMBOL: _$E18
 // Dynamic initialiser body: DAT_00508f5c = 1.0f / 9.81f.
-typedef void Generated_45ad20();
 
 // A plain vector (the original's temporaries have no destructor).
 // 2026-12-24 (iteration 343): W3_Vec is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
@@ -2203,9 +2201,7 @@ void Car::SetBrake(float a)
 
 // FUNCTION: RALLYTROPHY 0x45da90
 // SYMBOL: _$E26
-typedef void Generated_45da90();
 
 // FUNCTION: RALLYTROPHY 0x45dab0
 // SYMBOL: _$E25
-typedef void Generated_45dab0();
 

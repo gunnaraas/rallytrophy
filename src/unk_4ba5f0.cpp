@@ -15,7 +15,6 @@ Light::~Light()
 
 // FUNCTION: RALLYTROPHY 0x4ba600
 // SYMBOL: ??_GLight@@UAEPAXI@Z
-typedef void Generated_4ba600();
 
 // original: 0x4ba620 etc. follow
 

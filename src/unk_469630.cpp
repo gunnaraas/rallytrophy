@@ -568,8 +568,6 @@ void Car::FlushMessageQueue()
 
 // FUNCTION: RALLYTROPHY 0x46a870
 // SYMBOL: _$E23
-typedef void Generated_46a870();
 
 // FUNCTION: RALLYTROPHY 0x46a890
 // SYMBOL: _$E22
-typedef void Generated_46a890();

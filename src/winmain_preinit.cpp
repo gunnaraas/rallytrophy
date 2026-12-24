@@ -22,54 +22,42 @@ ParticlePool g_particlePool;  // 0x56ae90
 
 // FUNCTION: RALLYTROPHY 0x4a1760
 // SYMBOL: _$E21
-void Anchor4a1760();
 
 // FUNCTION: RALLYTROPHY 0x4a1770
 // SYMBOL: _$E18
-void Anchor4a1770();
 
 // FUNCTION: RALLYTROPHY 0x4a1780
 // SYMBOL: _$E20
-void Anchor4a1780();
 
 // FUNCTION: RALLYTROPHY 0x4a1790
 // SYMBOL: _$E19
-void Anchor4a1790();
 
 // FUNCTION: RALLYTROPHY 0x4a17a0
 // SYMBOL: _$E26
-void Anchor4a17a0();
 // Plain assembly observation: this helper consists of a single RET
 // (Evidence `ev_49873fac4d43975b3306764fba9078e2d2cc7113517defca195fd7daf764fbb8`).
 // FUNCTION: RALLYTROPHY 0x4a17b0
 // SYMBOL: _$E23
 // original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_unusedPoint (0x4a17a0 calls it, then 0x4a17c0). Previous lines: commit 5498de5a.
-void Anchor4a17b0();
 
 
 // FUNCTION: RALLYTROPHY 0x4a17c0
 // SYMBOL: _$E25
-void Anchor4a17c0();
 
 // FUNCTION: RALLYTROPHY 0x4a17d0
 // SYMBOL: _$E24
-void Anchor4a17d0();
 
 // FUNCTION: RALLYTROPHY 0x4a17e0
 // SYMBOL: _$E31
-void Anchor4a17e0();
 
 // FUNCTION: RALLYTROPHY 0x4a17f0
 // SYMBOL: _$E28
-void Anchor4a17f0();
 
 // FUNCTION: RALLYTROPHY 0x4a1800
 // SYMBOL: _$E30
-void Anchor4a1800();
 
 // FUNCTION: RALLYTROPHY 0x4a1810
 // SYMBOL: _$E29
-void Anchor4a1810();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 DebugOverlay::~DebugOverlay() {}

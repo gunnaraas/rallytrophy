@@ -95,17 +95,14 @@ PlayerNameMenu::PlayerNameMenu()
 
 // FUNCTION: RALLYTROPHY 0x43db20
 // SYMBOL: ??_GPlayerNameMenu@@UAEPAXI@Z
-typedef void Generated_43db20();
 
 // FUNCTION: RALLYTROPHY 0x43db40
 // SYMBOL: ??0SpriteCell@@QAE@XZ
 // Implicit constructor of SpriteCell: the vector constructor of its two HudPoints.
-typedef void Generated_43db40();
 
 // FUNCTION: RALLYTROPHY 0x43db60
 // SYMBOL: ??1SpriteCell@@QAE@XZ
 // Implicit destructor of SpriteCell.
-typedef void Generated_43db60();
 
 // FUNCTION: RALLYTROPHY 0x43db80
 PlayerNameMenu::~PlayerNameMenu()
@@ -631,11 +628,9 @@ int PlayerNameMenu::CheckCheatName(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x43f9b0
 // SYMBOL: _$E34
-typedef void Generated_43f9b0();
 
 // FUNCTION: RALLYTROPHY 0x43f9d0
 // SYMBOL: _$E33
-typedef void Generated_43f9d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): PlayerNameMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

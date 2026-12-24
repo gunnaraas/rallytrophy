@@ -353,8 +353,6 @@ void Car::SetBodyAlpha(float fade)
 
 // FUNCTION: RALLYTROPHY 0x469600
 // SYMBOL: _$E23
-typedef void Generated_469600();
 
 // FUNCTION: RALLYTROPHY 0x469620
 // SYMBOL: _$E22
-typedef void Generated_469620();

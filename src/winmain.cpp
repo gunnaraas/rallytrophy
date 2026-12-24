@@ -62,27 +62,21 @@ Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
 
 // FUNCTION: RALLYTROPHY 0x4a19f0
 // SYMBOL: _$E18
-void Anchor4a19f0();
 
 // FUNCTION: RALLYTROPHY 0x4a1a00
 // SYMBOL: _$E20
-void Anchor4a1a00();
 
 // FUNCTION: RALLYTROPHY 0x4a1a30
 // SYMBOL: _$E24
-void Anchor4a1a30();
 
 // FUNCTION: RALLYTROPHY 0x4a1a40
 // SYMBOL: _$E26
-void Anchor4a1a40();
 
 // FUNCTION: RALLYTROPHY 0x4a1a70
 // SYMBOL: _$E29
-void Anchor4a1a70();
 
 // FUNCTION: RALLYTROPHY 0x4a1ab0
 // SYMBOL: _$E31
-void Anchor4a1ab0();
 
 
 // FUNCTION: RALLYTROPHY 0x4a1ad0

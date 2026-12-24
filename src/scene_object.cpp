@@ -80,7 +80,6 @@ SceneNode& SceneNode::CopyFrom(const SceneNode& source)
 
 // FUNCTION: RALLYTROPHY 0x4b29a0
 // SYMBOL: ??_GSceneNode@@UAEPAXI@Z
-typedef void Generated_4b29a0();
 
 // FUNCTION: RALLYTROPHY 0x4b2b20
 // original: FUN_004b2b20

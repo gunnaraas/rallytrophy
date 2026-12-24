@@ -349,19 +349,15 @@ static float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
 // SYMBOL: _$E32
-typedef void Generated_441370();
 
 // FUNCTION: RALLYTROPHY 0x441380
 // SYMBOL: _$E29
-typedef void Generated_441380();
 
 // FUNCTION: RALLYTROPHY 0x441390
 // SYMBOL: _$E31
-typedef void Generated_441390();
 
 // FUNCTION: RALLYTROPHY 0x4413a0
 // SYMBOL: _$E30
-typedef void Generated_4413a0();
 
 // FUNCTION: RALLYTROPHY 0x4413b0
 TrackSelectMenu::TrackSelectMenu()
@@ -381,21 +377,17 @@ TrackSelectMenu::TrackSelectMenu()
 // SYMBOL: ?Draw@TrackSelectMenu@@UAEXH@Z
 // 2026-12-24 (iteration 343): defined in the class, as in the other eleven menus: the linker folds inline functions only with each other, and the original keeps this
 // copy apart from RaceMode's out-of-line 0x4890b0; it also stands where VC6 emits inline virtuals, between the constructor and the deleting destructor.
-typedef void Generated_4414c0();
 
 // FUNCTION: RALLYTROPHY 0x4414d0
 // SYMBOL: ??_GTrackSelectMenu@@UAEPAXI@Z
-typedef void Generated_4414d0();
 
 // FUNCTION: RALLYTROPHY 0x4414f0
 // SYMBOL: ??0RallyInfo@@QAE@XZ
 // Implicit constructor of RallyInfo (two strings, seven std::string[12] arrays).
-typedef void Generated_4414f0();
 
 // FUNCTION: RALLYTROPHY 0x441620
 // SYMBOL: ??1RallyInfo@@QAE@XZ
 // Implicit destructor of RallyInfo.
-typedef void Generated_441620();
 
 // ---- module end (TS-A): the STL header statics' guard initialiser and atexit registration ----
 
@@ -1346,8 +1338,6 @@ void TrackSelectMenu::DrawTrackBook()
 
 // FUNCTION: RALLYTROPHY 0x445e50
 // SYMBOL: _$E60
-typedef void Generated_445e50();
 
 // FUNCTION: RALLYTROPHY 0x445e70
 // SYMBOL: _$E59
-typedef void Generated_445e70();

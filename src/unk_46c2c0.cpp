@@ -146,7 +146,6 @@ Wheel::Wheel()
 
 // FUNCTION: RALLYTROPHY 0x46c400
 // SYMBOL: ??_GWheel@@UAEPAXI@Z
-typedef void Generated_46c400();
 
 // FUNCTION: RALLYTROPHY 0x46c420
 Wheel::~Wheel()
@@ -583,8 +582,6 @@ void Wheel::IntegrateSpin(float dt)
 
 // FUNCTION: RALLYTROPHY 0x46d6f0
 // SYMBOL: _$E23
-typedef void Generated_46d6f0();
 
 // FUNCTION: RALLYTROPHY 0x46d710
 // SYMBOL: _$E22
-typedef void Generated_46d710();

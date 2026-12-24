@@ -899,11 +899,9 @@ scaled:
 
 // FUNCTION: RALLYTROPHY 0x454cf0
 // SYMBOL: _$E20
-typedef void Generated_454cf0();
 
 // FUNCTION: RALLYTROPHY 0x454d00
 // SYMBOL: _$E19
-typedef void Generated_454d00();
 
 // ---- F: interior tilt (0x454d10) ----
 
@@ -1015,7 +1013,6 @@ void Car::UpdateDriverTilt()
 
 // FUNCTION: RALLYTROPHY 0x455060
 // SYMBOL: _$E22
-typedef void Generated_455060();
 
 // 2026-12-23 (iteration 320): `#pragma function(strcmp)` retired with the strcmp calls of LoadDriver (they are _stricmp).
 
@@ -1399,8 +1396,6 @@ void Car::LoadRainDrops(const std::string& dir)
 
 // FUNCTION: RALLYTROPHY 0x4563b0
 // SYMBOL: _$E28
-typedef void Generated_4563b0();
 
 // FUNCTION: RALLYTROPHY 0x4563d0
 // SYMBOL: _$E27
-typedef void Generated_4563d0();

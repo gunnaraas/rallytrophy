@@ -138,7 +138,6 @@ CarRain::CarRain(int count)
 
 // FUNCTION: RALLYTROPHY 0x46dc50
 // SYMBOL: ??_GCarRain@@UAEPAXI@Z
-typedef void Generated_46dc50();
 
 // FUNCTION: RALLYTROPHY 0x46dc70
 CarRain::~CarRain()
@@ -416,8 +415,6 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x46e820
 // SYMBOL: _$E28
-typedef void Generated_46e820();
 
 // FUNCTION: RALLYTROPHY 0x46e840
 // SYMBOL: _$E27
-typedef void Generated_46e840();

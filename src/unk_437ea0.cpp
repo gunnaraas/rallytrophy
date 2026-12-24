@@ -75,163 +75,123 @@ static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: 
 
 // FUNCTION: RALLYTROPHY 0x437ea0
 // SYMBOL: _$E32
-typedef void Generated_437ea0();
 
 // FUNCTION: RALLYTROPHY 0x437eb0
 // SYMBOL: _$E28
-typedef void Generated_437eb0();
 
 // FUNCTION: RALLYTROPHY 0x437ec0
 // SYMBOL: _$E31
-typedef void Generated_437ec0();
 
 // FUNCTION: RALLYTROPHY 0x437ed0
 // SYMBOL: _$E29
-typedef void Generated_437ed0();
 
 // FUNCTION: RALLYTROPHY 0x437ef0
 // SYMBOL: _$E37
-typedef void Generated_437ef0();
 
 // FUNCTION: RALLYTROPHY 0x437f00
 // SYMBOL: _$E34
-typedef void Generated_437f00();
 
 // FUNCTION: RALLYTROPHY 0x437f10
 // SYMBOL: _$E36
-typedef void Generated_437f10();
 
 // FUNCTION: RALLYTROPHY 0x437f20
 // SYMBOL: _$E35
-typedef void Generated_437f20();
 
 // FUNCTION: RALLYTROPHY 0x437f40
 // SYMBOL: _$E42
-typedef void Generated_437f40();
 
 // FUNCTION: RALLYTROPHY 0x437f50
 // SYMBOL: _$E39
-typedef void Generated_437f50();
 
 // FUNCTION: RALLYTROPHY 0x437f60
 // SYMBOL: _$E41
-typedef void Generated_437f60();
 
 // FUNCTION: RALLYTROPHY 0x437f70
 // SYMBOL: _$E40
-typedef void Generated_437f70();
 
 // FUNCTION: RALLYTROPHY 0x437f90
 // SYMBOL: _$E47
-typedef void Generated_437f90();
 
 // FUNCTION: RALLYTROPHY 0x437fa0
 // SYMBOL: _$E44
-typedef void Generated_437fa0();
 
 // FUNCTION: RALLYTROPHY 0x437fb0
 // SYMBOL: _$E46
-typedef void Generated_437fb0();
 
 // FUNCTION: RALLYTROPHY 0x437fc0
 // SYMBOL: _$E45
-typedef void Generated_437fc0();
 
 // FUNCTION: RALLYTROPHY 0x437fe0
 // SYMBOL: _$E52
-typedef void Generated_437fe0();
 
 // FUNCTION: RALLYTROPHY 0x437ff0
 // SYMBOL: _$E49
-typedef void Generated_437ff0();
 
 // FUNCTION: RALLYTROPHY 0x438000
 // SYMBOL: _$E51
-typedef void Generated_438000();
 
 // FUNCTION: RALLYTROPHY 0x438010
 // SYMBOL: _$E50
-typedef void Generated_438010();
 
 // FUNCTION: RALLYTROPHY 0x438030
 // SYMBOL: _$E57
-typedef void Generated_438030();
 
 // FUNCTION: RALLYTROPHY 0x438040
 // SYMBOL: _$E54
-typedef void Generated_438040();
 
 // FUNCTION: RALLYTROPHY 0x438050
 // SYMBOL: _$E56
-typedef void Generated_438050();
 
 // FUNCTION: RALLYTROPHY 0x438060
 // SYMBOL: _$E55
-typedef void Generated_438060();
 
 // FUNCTION: RALLYTROPHY 0x438080
 // SYMBOL: _$E62
-typedef void Generated_438080();
 
 // FUNCTION: RALLYTROPHY 0x438090
 // SYMBOL: _$E59
-typedef void Generated_438090();
 
 // FUNCTION: RALLYTROPHY 0x4380a0
 // SYMBOL: _$E61
-typedef void Generated_4380a0();
 
 // FUNCTION: RALLYTROPHY 0x4380b0
 // SYMBOL: _$E60
-typedef void Generated_4380b0();
 
 // FUNCTION: RALLYTROPHY 0x4380d0
 // SYMBOL: _$E67
-typedef void Generated_4380d0();
 
 // FUNCTION: RALLYTROPHY 0x4380e0
 // SYMBOL: _$E64
-typedef void Generated_4380e0();
 
 // FUNCTION: RALLYTROPHY 0x4380f0
 // SYMBOL: _$E66
-typedef void Generated_4380f0();
 
 // FUNCTION: RALLYTROPHY 0x438100
 // SYMBOL: _$E65
-typedef void Generated_438100();
 
 // FUNCTION: RALLYTROPHY 0x438120
 // SYMBOL: _$E73
-typedef void Generated_438120();
 
 // FUNCTION: RALLYTROPHY 0x438130
 // SYMBOL: _$E69
-typedef void Generated_438130();
 
 // FUNCTION: RALLYTROPHY 0x438140
 // SYMBOL: _$E72
-typedef void Generated_438140();
 
 // FUNCTION: RALLYTROPHY 0x438150
 // SYMBOL: _$E70
-typedef void Generated_438150();
 
 // FUNCTION: RALLYTROPHY 0x438170
 // SYMBOL: _$E78
-typedef void Generated_438170();
 
 // FUNCTION: RALLYTROPHY 0x438180
 // SYMBOL: _$E75
-typedef void Generated_438180();
 
 // FUNCTION: RALLYTROPHY 0x438190
 // SYMBOL: _$E77
-typedef void Generated_438190();
 
 // FUNCTION: RALLYTROPHY 0x4381a0
 // SYMBOL: _$E76
-typedef void Generated_4381a0();
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
@@ -246,7 +206,6 @@ MenuScreen::MenuScreen()
 
 // FUNCTION: RALLYTROPHY 0x4381f0
 // SYMBOL: ??_GMenuScreen@@UAEPAXI@Z
-typedef void Generated_4381f0();
 
 // FUNCTION: RALLYTROPHY 0x438210
 MenuScreen::~MenuScreen()
@@ -545,8 +504,6 @@ int MenuScreen::HitTest(Vec2 position, int first, int last)
 
 // FUNCTION: RALLYTROPHY 0x439050
 // SYMBOL: _$E85
-typedef void Generated_439050();
 
 // FUNCTION: RALLYTROPHY 0x439070
 // SYMBOL: _$E84
-typedef void Generated_439070();

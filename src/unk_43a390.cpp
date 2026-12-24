@@ -31,11 +31,9 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 
 // FUNCTION: RALLYTROPHY 0x43a390
 // SYMBOL: _$E20
-typedef void Generated_43a390();
 
 // FUNCTION: RALLYTROPHY 0x43a3a0
 // SYMBOL: _$E19
-typedef void Generated_43a3a0();
 
 // ---- Group C1 ----
 
@@ -181,7 +179,6 @@ LobbyScreen::LobbyScreen()
 // SYMBOL: ??_GScreen1378@@UAEPAXI@Z
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen; the symbol is now
 // SYMBOL: ??_GLobbyScreen@@UAEPAXI@Z
-typedef void Generated_43a420();
 
 // FUNCTION: RALLYTROPHY 0x43a440
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::~Screen1378()`: commit bf7c959).
@@ -804,8 +801,6 @@ void LobbyScreen::Draw(int noPresent)
 
 // FUNCTION: RALLYTROPHY 0x43c560
 // SYMBOL: _$E27
-typedef void Generated_43c560();
 
 // FUNCTION: RALLYTROPHY 0x43c580
 // SYMBOL: _$E26
-typedef void Generated_43c580();

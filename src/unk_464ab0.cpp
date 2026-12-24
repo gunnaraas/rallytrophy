@@ -331,93 +331,71 @@ void Car::DrawMirror(float dt)
 
 // FUNCTION: RALLYTROPHY 0x464ab0
 // SYMBOL: _$E21
-typedef void Generated_464ab0();
 
 // FUNCTION: RALLYTROPHY 0x464ac0
 // SYMBOL: _$E18
-typedef void Generated_464ac0();
 
 // FUNCTION: RALLYTROPHY 0x464ae0
 // SYMBOL: _$E20
-typedef void Generated_464ae0();
 
 // FUNCTION: RALLYTROPHY 0x464af0
 // SYMBOL: _$E19
-typedef void Generated_464af0();
 
 // FUNCTION: RALLYTROPHY 0x464b00
 // SYMBOL: _$E26
-typedef void Generated_464b00();
 
 // FUNCTION: RALLYTROPHY 0x464b10
 // SYMBOL: _$E23
-typedef void Generated_464b10();
 
 // FUNCTION: RALLYTROPHY 0x464b30
 // SYMBOL: _$E25
-typedef void Generated_464b30();
 
 // FUNCTION: RALLYTROPHY 0x464b40
 // SYMBOL: _$E24
-typedef void Generated_464b40();
 
 // FUNCTION: RALLYTROPHY 0x464b50
 // SYMBOL: _$E31
-typedef void Generated_464b50();
 
 // FUNCTION: RALLYTROPHY 0x464b60
 // SYMBOL: _$E28
-typedef void Generated_464b60();
 
 // FUNCTION: RALLYTROPHY 0x464b70
 // SYMBOL: _$E30
-typedef void Generated_464b70();
 
 // FUNCTION: RALLYTROPHY 0x464b80
 // SYMBOL: _$E29
-typedef void Generated_464b80();
 
 // FUNCTION: RALLYTROPHY 0x464b90
 // SYMBOL: _$E36
-typedef void Generated_464b90();
 
 // FUNCTION: RALLYTROPHY 0x464ba0
 // SYMBOL: _$E33
-typedef void Generated_464ba0();
 
 // FUNCTION: RALLYTROPHY 0x464bb0
 // SYMBOL: _$E35
-typedef void Generated_464bb0();
 
 // FUNCTION: RALLYTROPHY 0x464bc0
 // SYMBOL: _$E34
-typedef void Generated_464bc0();
 
 // FUNCTION: RALLYTROPHY 0x464bd0
 // SYMBOL: _$E41
-typedef void Generated_464bd0();
 
 // FUNCTION: RALLYTROPHY 0x464be0
 // SYMBOL: _$E38
-typedef void Generated_464be0();
 
 // FUNCTION: RALLYTROPHY 0x464bf0
 // SYMBOL: _$E40
-typedef void Generated_464bf0();
 
 // FUNCTION: RALLYTROPHY 0x464c00
 // SYMBOL: _$E39
-typedef void Generated_464c00();
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x4653c0
 // SYMBOL: _$E48
-typedef void Generated_4653c0();
 
 // FUNCTION: RALLYTROPHY 0x4653e0
 // SYMBOL: _$E47
-typedef void Generated_4653e0();
 
 // The implicit SkidFrustum constructor and destructor (two vector iterators over the 6-plane arrays); the
 // second SkidFrustum static of the 0x4b7xxx file uses the same bodies.
@@ -425,15 +403,9 @@ typedef void Generated_4653e0();
 // DrawContext file's ViewFrustum. The old SYMBOL lines (6fad110) are kept in the `#if 0` blocks.
 
 // FUNCTION: RALLYTROPHY 0x4653f0
-#if 0
-// SYMBOL: ??0SkidFrustum@@QAE@XZ
-#endif
+// Formerly ??0SkidFrustum@@QAE@XZ (the class is ViewFrustum).
 // SYMBOL: ??0ViewFrustum@@QAE@XZ
-typedef void Generated_4653f0();
 
 // FUNCTION: RALLYTROPHY 0x465460
-#if 0
-// SYMBOL: ??1SkidFrustum@@QAE@XZ
-#endif
+// Formerly ??1SkidFrustum@@QAE@XZ (the class is ViewFrustum).
 // SYMBOL: ??1ViewFrustum@@QAE@XZ
-typedef void Generated_465460();

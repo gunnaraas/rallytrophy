@@ -693,11 +693,9 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 
 // FUNCTION: RALLYTROPHY 0x4a14b0
 // SYMBOL: _$E23
-typedef void Generated_4a14b0();
 
 // FUNCTION: RALLYTROPHY 0x4a14d0
 // SYMBOL: _$E22
-typedef void Generated_4a14d0();
 
 // Behind its use: visible before it, VC6 takes the value and orders the division differently.
 extern const float g_floatOne = 1.0f;  // 0x4e1348

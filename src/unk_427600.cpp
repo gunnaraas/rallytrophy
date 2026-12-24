@@ -55,11 +55,9 @@ static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the
 
 // FUNCTION: RALLYTROPHY 0x427600
 // SYMBOL: _$E30
-typedef void Generated_427600();
 
 // FUNCTION: RALLYTROPHY 0x427610
 // SYMBOL: _$E29
-typedef void Generated_427610();
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
 // 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
@@ -171,7 +169,6 @@ GameScreen11A4::GameScreen11A4()
 
 // FUNCTION: RALLYTROPHY 0x427a50
 // SYMBOL: ??_GGameScreen11A4@@UAEPAXI@Z
-typedef void Generated_427a50();
 
 // FUNCTION: RALLYTROPHY 0x427a70
 GameScreen11A4::~GameScreen11A4()
@@ -559,11 +556,9 @@ typedef void Generated_4293c0();
 
 // FUNCTION: RALLYTROPHY 0x429590
 // SYMBOL: _$E37
-typedef void Generated_429590();
 
 // FUNCTION: RALLYTROPHY 0x4295b0
 // SYMBOL: _$E36
-typedef void Generated_4295b0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): GameScreen11A4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

@@ -1679,11 +1679,9 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 
 // FUNCTION: RALLYTROPHY 0x4952b0
 // SYMBOL: _$E24
-typedef void Generated_4952b0();
 
 // FUNCTION: RALLYTROPHY 0x4952d0
 // SYMBOL: _$E23
-typedef void Generated_4952d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void DebugOverlay::EmptyStub() {}

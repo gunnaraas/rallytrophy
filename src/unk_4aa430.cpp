@@ -508,16 +508,12 @@ Vec2 FontPen::end(0.0f, 0.0f);
 
 // FUNCTION: RALLYTROPHY 0x4aabc0
 // SYMBOL: _$E23
-void Anchor4aabc0();
 
 // FUNCTION: RALLYTROPHY 0x4aabd0
 // SYMBOL: _$E19
-void Anchor4aabd0();
 
 // FUNCTION: RALLYTROPHY 0x4aabf0
 // SYMBOL: _$E22
-void Anchor4aabf0();
 
 // FUNCTION: RALLYTROPHY 0x4aac00
 // SYMBOL: _$E20
-void Anchor4aac00();

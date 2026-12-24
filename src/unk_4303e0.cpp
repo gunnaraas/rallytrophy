@@ -83,11 +83,9 @@ Game::Game()
 // FUNCTION: RALLYTROPHY 0x430700
 // SYMBOL: ??0MenuLabel@@QAE@XZ
 // MenuLabel's inline constructor out of line for the vector iterators (folded with the other std::string-only ones).
-typedef void Generated_430700();
 
 // FUNCTION: RALLYTROPHY 0x430720
 // SYMBOL: ??1MenuLabel@@QAE@XZ
-typedef void Generated_430720();
 
 // FUNCTION: RALLYTROPHY 0x430760
 Game::~Game()
@@ -2325,7 +2323,6 @@ void Game::LoadMainMenuLayout()
 // SYMBOL: ??0Vec2@@QAE@XZ
 // 2026-12-24 (iteration 343): Vec2's own inline constructor (was a free function EmptyConstructor). The out-of-line empty constructors (ReplayFiles, SaveGame) are the other
 // copy, 0x403c90: the linker does not fold the two kinds.
-typedef void Generated_490ad0();
 
 // FUNCTION: RALLYTROPHY 0x435430
 // Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
@@ -3132,11 +3129,9 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 
 // FUNCTION: RALLYTROPHY 0x437e70
 // SYMBOL: _$E33
-typedef void Generated_437e70();
 
 // FUNCTION: RALLYTROPHY 0x437e90
 // SYMBOL: _$E32
-typedef void Generated_437e90();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}

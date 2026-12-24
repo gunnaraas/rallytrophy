@@ -88,11 +88,9 @@ AIDriver::AIDriver(Player* owner)
 
 // FUNCTION: RALLYTROPHY 0x49b960
 // SYMBOL: ??0Obstacle@@QAE@XZ
-typedef void Generated_49b960();
 
 // FUNCTION: RALLYTROPHY 0x49b9b0
 // SYMBOL: ??1Obstacle@@QAE@XZ
-typedef void Generated_49b9b0();
 
 // FUNCTION: RALLYTROPHY 0x49ba00
 AIDriver::~AIDriver()
@@ -1760,8 +1758,6 @@ void AIDriver::UpdateWander()
 
 // FUNCTION: RALLYTROPHY 0x49f8e0
 // SYMBOL: _$E23
-typedef void Generated_49f8e0();
 
 // FUNCTION: RALLYTROPHY 0x49f900
 // SYMBOL: _$E22
-typedef void Generated_49f900();

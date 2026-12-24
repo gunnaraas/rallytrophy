@@ -134,8 +134,6 @@ Vec2 MouseState::cursor(0, 0);
 // original: FUN_004b6d40
 // SYMBOL: _$E19
 // Compiler-generated initialiser of MouseInput::cursor.
-void Anchor4b6d40();
 
 // FUNCTION: RALLYTROPHY 0x4b6d60
 // SYMBOL: _$E22
-void Anchor4b6d60();

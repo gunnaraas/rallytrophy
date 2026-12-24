@@ -19,7 +19,6 @@ typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
 // FUNCTION: RALLYTROPHY 0x4a66a0
 // SYMBOL: ??1MeshNode@@QAE@XZ
 // Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
-typedef void Generated_4a66a0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 MeshList::MeshList() : head(0) {}

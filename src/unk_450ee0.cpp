@@ -104,7 +104,6 @@ SoundMenu::SoundMenu()
 
 // FUNCTION: RALLYTROPHY 0x450f70
 // SYMBOL: ??_GSoundMenu@@UAEPAXI@Z
-typedef void Generated_450f70();
 
 // FUNCTION: RALLYTROPHY 0x450f90
 SoundMenu::~SoundMenu()
@@ -378,11 +377,9 @@ void SoundMenu::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x452350
 // SYMBOL: _$E34
-typedef void Generated_452350();
 
 // FUNCTION: RALLYTROPHY 0x452370
 // SYMBOL: _$E33
-typedef void Generated_452370();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

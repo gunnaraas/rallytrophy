@@ -46,7 +46,6 @@ CarEmitterB::CarEmitterB()
 // FUNCTION: RALLYTROPHY 0x479220
 // SYMBOL: ??_GCarEmitterB@@UAEPAXI@Z
 // CarEmitterB scalar deleting destructor
-typedef void Generated_479220();
 
 // FUNCTION: RALLYTROPHY 0x479240
 CarEmitterB::~CarEmitterB()
@@ -840,10 +839,8 @@ float CarEmitterB::SpawnCore5(float a, float b)
 
 // FUNCTION: RALLYTROPHY 0x47b490
 // SYMBOL: _$E34
-typedef void Generated_47b490();
 
 // FUNCTION: RALLYTROPHY 0x47b4b0
 // SYMBOL: _$E33
-typedef void Generated_47b4b0();
 
 extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15

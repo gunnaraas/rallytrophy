@@ -11,13 +11,10 @@ static std::vector<ScenePoint*> s_spherePoints;
 // file-static vector above.
 // FUNCTION: RALLYTROPHY 0x4b44e0
 // SYMBOL: _$E18
-typedef void Generated_4b44e0();
 // FUNCTION: RALLYTROPHY 0x4b4500
 // SYMBOL: _$E20
-typedef void Generated_4b4500();
 // FUNCTION: RALLYTROPHY 0x4b4510
 // SYMBOL: _$E19
-typedef void Generated_4b4510();
 
 // FUNCTION: RALLYTROPHY 0x4b4530
 // original: FUN_004b4530

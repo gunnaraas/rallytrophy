@@ -298,11 +298,9 @@ void RecordTable::Save(const char* file)
 
 // FUNCTION: RALLYTROPHY 0x490920
 // SYMBOL: _$E23
-typedef void Generated_490920();
 
 // FUNCTION: RALLYTROPHY 0x490940
 // SYMBOL: _$E22
-typedef void Generated_490940();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RecordTable::~RecordTable() {}

@@ -283,8 +283,6 @@ void Car::RestoreSnapshot(int slot)
 
 // FUNCTION: RALLYTROPHY 0x46c290
 // SYMBOL: _$E23
-typedef void Generated_46c290();
 
 // FUNCTION: RALLYTROPHY 0x46c2b0
 // SYMBOL: _$E22
-typedef void Generated_46c2b0();

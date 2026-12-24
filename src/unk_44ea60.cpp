@@ -72,7 +72,6 @@ SlotMenu::SlotMenu()
 
 // FUNCTION: RALLYTROPHY 0x44ead0
 // SYMBOL: ??_GSlotMenu@@UAEPAXI@Z
-typedef void Generated_44ead0();
 
 // FUNCTION: RALLYTROPHY 0x44eaf0
 SlotMenu::~SlotMenu()
@@ -595,11 +594,9 @@ void SlotMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x450eb0
 // SYMBOL: _$E34
-typedef void Generated_450eb0();
 
 // FUNCTION: RALLYTROPHY 0x450ed0
 // SYMBOL: _$E33
-typedef void Generated_450ed0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void SlotMenu::Release()

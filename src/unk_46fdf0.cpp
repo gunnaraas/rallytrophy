@@ -34,11 +34,9 @@ void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator
 
 // FUNCTION: RALLYTROPHY 0x46fe80
 // SYMBOL: ??1StageAnimator@@UAE@XZ
-typedef void Generated_46fe80();
 
 // FUNCTION: RALLYTROPHY 0x46fe90
 // SYMBOL: ??_GStageAnimator@@UAEPAXI@Z
-typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
 // wrapper, the initialiser, the atexit registration and the destructor thunk).
@@ -74,179 +72,135 @@ ShadowPlane g_shadowPlanes[3];        // 0x509500
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21
-typedef void Generated_46feb0();
 
 // FUNCTION: RALLYTROPHY 0x46fec0
 // SYMBOL: _$E18
-typedef void Generated_46fec0();
 
 // FUNCTION: RALLYTROPHY 0x46fed0
 // SYMBOL: _$E20
-typedef void Generated_46fed0();
 
 // FUNCTION: RALLYTROPHY 0x46fee0
 // SYMBOL: _$E19
-typedef void Generated_46fee0();
 
 // FUNCTION: RALLYTROPHY 0x46fef0
 // SYMBOL: _$E26
-typedef void Generated_46fef0();
 
 // FUNCTION: RALLYTROPHY 0x46ff00
 // SYMBOL: _$E23
-typedef void Generated_46ff00();
 
 // FUNCTION: RALLYTROPHY 0x46ff20
 // SYMBOL: _$E25
-typedef void Generated_46ff20();
 
 // FUNCTION: RALLYTROPHY 0x46ff30
 // SYMBOL: _$E24
-typedef void Generated_46ff30();
 
 // FUNCTION: RALLYTROPHY 0x46ff50
 // SYMBOL: _$E31
-typedef void Generated_46ff50();
 
 // FUNCTION: RALLYTROPHY 0x46ff60
 // SYMBOL: _$E28
-typedef void Generated_46ff60();
 
 // FUNCTION: RALLYTROPHY 0x46ff70
 // SYMBOL: _$E30
-typedef void Generated_46ff70();
 
 // FUNCTION: RALLYTROPHY 0x46ff80
 // SYMBOL: _$E29
-typedef void Generated_46ff80();
 
 // FUNCTION: RALLYTROPHY 0x46ff90
 // SYMBOL: _$E36
-typedef void Generated_46ff90();
 
 // FUNCTION: RALLYTROPHY 0x46ffa0
 // SYMBOL: _$E33
-typedef void Generated_46ffa0();
 
 // FUNCTION: RALLYTROPHY 0x46ffb0
 // SYMBOL: _$E35
-typedef void Generated_46ffb0();
 
 // FUNCTION: RALLYTROPHY 0x46ffc0
 // SYMBOL: _$E34
-typedef void Generated_46ffc0();
 
 // FUNCTION: RALLYTROPHY 0x46ffd0
 // SYMBOL: _$E41
-typedef void Generated_46ffd0();
 
 // FUNCTION: RALLYTROPHY 0x46ffe0
 // SYMBOL: _$E38
-typedef void Generated_46ffe0();
 
 // FUNCTION: RALLYTROPHY 0x46fff0
 // SYMBOL: _$E40
-typedef void Generated_46fff0();
 
 // FUNCTION: RALLYTROPHY 0x470000
 // SYMBOL: _$E39
-typedef void Generated_470000();
 
 // FUNCTION: RALLYTROPHY 0x470010
 // SYMBOL: _$E46
-typedef void Generated_470010();
 
 // FUNCTION: RALLYTROPHY 0x470020
 // SYMBOL: _$E43
-typedef void Generated_470020();
 
 // FUNCTION: RALLYTROPHY 0x470030
 // SYMBOL: _$E45
-typedef void Generated_470030();
 
 // FUNCTION: RALLYTROPHY 0x470040
 // SYMBOL: _$E44
-typedef void Generated_470040();
 
 // FUNCTION: RALLYTROPHY 0x470050
 // SYMBOL: _$E51
-typedef void Generated_470050();
 
 // FUNCTION: RALLYTROPHY 0x470060
 // SYMBOL: _$E48
-typedef void Generated_470060();
 
 // FUNCTION: RALLYTROPHY 0x470070
 // SYMBOL: _$E50
-typedef void Generated_470070();
 
 // FUNCTION: RALLYTROPHY 0x470080
 // SYMBOL: _$E49
-typedef void Generated_470080();
 
 // FUNCTION: RALLYTROPHY 0x470090
 // SYMBOL: _$E56
-typedef void Generated_470090();
 
 // FUNCTION: RALLYTROPHY 0x4700a0
 // SYMBOL: _$E53
-typedef void Generated_4700a0();
 
 // FUNCTION: RALLYTROPHY 0x4700b0
 // SYMBOL: _$E55
-typedef void Generated_4700b0();
 
 // FUNCTION: RALLYTROPHY 0x4700c0
 // SYMBOL: _$E54
-typedef void Generated_4700c0();
 
 // FUNCTION: RALLYTROPHY 0x4700d0
 // SYMBOL: _$E61
-typedef void Generated_4700d0();
 
 // FUNCTION: RALLYTROPHY 0x4700e0
 // SYMBOL: _$E58
-typedef void Generated_4700e0();
 
 // FUNCTION: RALLYTROPHY 0x4700f0
 // SYMBOL: _$E60
-typedef void Generated_4700f0();
 
 // FUNCTION: RALLYTROPHY 0x470100
 // SYMBOL: _$E59
-typedef void Generated_470100();
 
 // FUNCTION: RALLYTROPHY 0x470110
 // SYMBOL: _$E66
-typedef void Generated_470110();
 
 // FUNCTION: RALLYTROPHY 0x470120
 // SYMBOL: _$E63
-typedef void Generated_470120();
 
 // FUNCTION: RALLYTROPHY 0x470130
 // SYMBOL: _$E65
-typedef void Generated_470130();
 
 // FUNCTION: RALLYTROPHY 0x470140
 // SYMBOL: _$E64
-typedef void Generated_470140();
 
 // FUNCTION: RALLYTROPHY 0x470150
 // SYMBOL: _$E71
-typedef void Generated_470150();
 
 // FUNCTION: RALLYTROPHY 0x470160
 // SYMBOL: _$E68
-typedef void Generated_470160();
 
 // FUNCTION: RALLYTROPHY 0x470180
 // SYMBOL: _$E70
-typedef void Generated_470180();
 
 // FUNCTION: RALLYTROPHY 0x470190
 // SYMBOL: _$E69
-typedef void Generated_470190();
 
 
 
@@ -331,7 +285,6 @@ ParallelShadow::ParallelShadow()
 // original: FUN_00470540
 // FUNCTION: RALLYTROPHY 0x470540
 // SYMBOL: ??_GParallelShadow@@UAEPAXI@Z
-typedef void Generated_470540();
 
 // original: FUN_00470560
 // FUNCTION: RALLYTROPHY 0x470560
@@ -1405,8 +1358,6 @@ void ParallelShadow::SetCaster(ModelObject* caster, int index)
 
 // FUNCTION: RALLYTROPHY 0x472c60
 // SYMBOL: _$E78
-typedef void Generated_472c60();
 
 // FUNCTION: RALLYTROPHY 0x472c80
 // SYMBOL: _$E77
-typedef void Generated_472c80();

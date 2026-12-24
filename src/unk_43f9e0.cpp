@@ -87,7 +87,6 @@ RaceOptionsMenu::RaceOptionsMenu()
 
 // FUNCTION: RALLYTROPHY 0x43faa0
 // SYMBOL: ??_GRaceOptionsMenu@@UAEPAXI@Z
-typedef void Generated_43faa0();
 
 // FUNCTION: RALLYTROPHY 0x43fac0
 RaceOptionsMenu::~RaceOptionsMenu()
@@ -369,11 +368,9 @@ void RaceOptionsMenu::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x441340
 // SYMBOL: _$E34
-typedef void Generated_441340();
 
 // FUNCTION: RALLYTROPHY 0x441360
 // SYMBOL: _$E33
-typedef void Generated_441360();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

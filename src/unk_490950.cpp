@@ -834,15 +834,12 @@ int Player::GetStageTime()
 // FUNCTION: RALLYTROPHY 0x490a60
 // SYMBOL: ??1SampleBuffer@@QAE@XZ
 // Implicit destructor of SampleBuffer (destroys both sample rings); every caller inlines it.
-typedef void Generated_490a60();
 
 // Module end: the guard-bit initialiser of the STL header statics and its
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x491f80
 // SYMBOL: _$E23
-typedef void Generated_491f80();
 
 // FUNCTION: RALLYTROPHY 0x491fa0
 // SYMBOL: _$E22
-typedef void Generated_491fa0();

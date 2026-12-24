@@ -454,5 +454,4 @@ char ReplayFiles::Load(int index, ReplayRecord* record)
 // original: FUN_00404ba0
 // FUNCTION: RALLYTROPHY 0x404ba0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
-typedef void Inst_404ba0();
 

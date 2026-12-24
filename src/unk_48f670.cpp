@@ -305,33 +305,26 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 
 // FUNCTION: RALLYTROPHY 0x48f670
 // SYMBOL: _$E22
-typedef void Generated_48f670();
 
 // FUNCTION: RALLYTROPHY 0x48f680
 // SYMBOL: _$E19
-typedef void Generated_48f680();
 
 // FUNCTION: RALLYTROPHY 0x48f6a0
 // SYMBOL: _$E21
-typedef void Generated_48f6a0();
 
 // FUNCTION: RALLYTROPHY 0x48f6b0
 // SYMBOL: _$E20
-typedef void Generated_48f6b0();
 
 // Module end: the guard-bit initialiser of the STL header statics and its
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48fdf0
 // SYMBOL: _$E29
-typedef void Generated_48fdf0();
 
 // FUNCTION: RALLYTROPHY 0x48fe10
 // SYMBOL: _$E28
-typedef void Generated_48fe10();
 
 // FUNCTION: RALLYTROPHY 0x48f6f0
 // SYMBOL: ??_GGhostRace@@UAEPAXI@Z
-typedef void Generated_48f6f0();
 
 int g_ghostCompareSplitColumn;  // 0x5654e8

@@ -65,7 +65,6 @@ GameScreen24FC::GameScreen24FC()
 
 // FUNCTION: RALLYTROPHY 0x42e9a0
 // SYMBOL: ??_GGameScreen24FC@@UAEPAXI@Z
-typedef void Generated_42e9a0();
 
 // FUNCTION: RALLYTROPHY 0x42e9c0
 GameScreen24FC::~GameScreen24FC()
@@ -424,11 +423,9 @@ void GameScreen24FC::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x4303b0
 // SYMBOL: _$E34
-typedef void Generated_4303b0();
 
 // FUNCTION: RALLYTROPHY 0x4303d0
 // SYMBOL: _$E33
-typedef void Generated_4303d0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void GameScreen24FC::Release()

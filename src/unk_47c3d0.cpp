@@ -14,26 +14,20 @@ float g_inverseFadeRemainder = 1.0f / (1.0f - kFadeFraction);  // 0x563f58
 
 // FUNCTION: RALLYTROPHY 0x47c3d0
 // SYMBOL: _$E19
-typedef void Generated_47c3d0();
 
 // FUNCTION: RALLYTROPHY 0x47c3e0
 // SYMBOL: _$E18
-typedef void Generated_47c3e0();
 
 // FUNCTION: RALLYTROPHY 0x47c400
 // SYMBOL: _$E22
-typedef void Generated_47c400();
 
 // FUNCTION: RALLYTROPHY 0x47c410
 // SYMBOL: _$E21
-typedef void Generated_47c410();
 
 // Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x47c430
 // SYMBOL: _$E29
-typedef void Generated_47c430();
 
 // FUNCTION: RALLYTROPHY 0x47c450
 // SYMBOL: _$E28
-typedef void Generated_47c450();

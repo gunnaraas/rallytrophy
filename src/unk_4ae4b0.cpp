@@ -162,11 +162,9 @@ void ModelCacheState::Reload(RenderDevice* renderer)
 
 // FUNCTION: RALLYTROPHY 0x4aecb0
 // SYMBOL: ?RemoveAll@?$List@PAUMeshChunk@@@@QAEXXZ
-typedef void Generated_4aecb0();
 
 // FUNCTION: RALLYTROPHY 0x4aed60
 // SYMBOL: ?InsertAfter@?$List@PAUMeshChunk@@@@QAEXPAUNode@1@PAUMeshChunk@@@Z
-typedef void Generated_4aed60();
 
 
 // 2026-12-24 (units): from here on the former src/unk_4ae4b0.cpp, the same object of the original (no ctype guard between them).

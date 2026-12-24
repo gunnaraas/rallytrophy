@@ -710,7 +710,6 @@ int Stage::NearSphere(const float* p, float r)
 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/unk_416f30.md
-typedef void Generated_417ee0();
 
 
 
@@ -718,10 +717,8 @@ typedef void Generated_417ee0();
 // SYMBOL: ?_Construct@std@@YAXPAUAnimalPath@@ABU2@@Z
 // Placement copy through the implicit copy constructor (real template instance, or hand copy under `if (dst)`).
 // History: analysis/history/unk_416f30.md
-typedef void Generated_418220();
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4AnimalPath@@QAEAAU0@ABU0@@Z
 // StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
 // History: analysis/history/unk_416f30.md
-typedef void Generated_418270();

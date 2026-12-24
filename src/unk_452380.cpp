@@ -99,8 +99,6 @@ int Game::UnlockCarsForRankEach(int position, Player* p)
 
 // FUNCTION: RALLYTROPHY 0x452500
 // SYMBOL: _$E23
-typedef void Generated_452500();
 
 // FUNCTION: RALLYTROPHY 0x452520
 // SYMBOL: _$E22
-typedef void Generated_452520();

@@ -775,6 +775,5 @@ void ModelFile::Attach(SceneNode* obj, int parent)
 
 // FUNCTION: RALLYTROPHY 0x4b26f0
 // SYMBOL: ?insert@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@IABV12@II@Z
-typedef void Generated_4b26f0();
 // Forces the instance into this object; nothing calls this function.
 // 2026-12-24 (iteration 343): was a pointer to the member, whose initialiser the original does not have. Previous lines: commit 34835ac4.

@@ -368,15 +368,12 @@ void SingleRace::SendGrid(int newRace)
 // FUNCTION: RALLYTROPHY 0x480800
 // SYMBOL: ??_GSingleRace@@UAEPAXI@Z
 // SingleRace scalar deleting destructor
-typedef void Generated_480800();
 
 // Module end: the guard-bit initialiser of the STL header statics and its
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x481360
 // SYMBOL: _$E24
-typedef void Generated_481360();
 
 // FUNCTION: RALLYTROPHY 0x481380
 // SYMBOL: _$E23
-typedef void Generated_481380();

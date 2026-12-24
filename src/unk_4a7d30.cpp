@@ -100,8 +100,6 @@ FastMathTables g_fastMathTables; // 0x56bbbc: builds the three tables before mai
 
 // FUNCTION: RALLYTROPHY 0x4a7ee0
 // SYMBOL: _$E19
-typedef void Generated_4a7ee0();
 
 // FUNCTION: RALLYTROPHY 0x4a7ef0
 // SYMBOL: _$E18
-typedef void Generated_4a7ef0();

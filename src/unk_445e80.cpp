@@ -333,7 +333,6 @@ ServiceMenu::ServiceMenu()
 
 // FUNCTION: RALLYTROPHY 0x4464d0
 // SYMBOL: ??_GServiceMenu@@UAEPAXI@Z
-typedef void Generated_4464d0();
 
 // FUNCTION: RALLYTROPHY 0x4464f0
 ServiceMenu::~ServiceMenu()
@@ -1687,8 +1686,6 @@ void ServiceMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x44b900
 // SYMBOL: _$E34
-typedef void Generated_44b900();
 
 // FUNCTION: RALLYTROPHY 0x44b920
 // SYMBOL: _$E33
-typedef void Generated_44b920();

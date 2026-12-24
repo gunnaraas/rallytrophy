@@ -93,7 +93,6 @@ ReplayMenu::ReplayMenu()
 
 // FUNCTION: RALLYTROPHY 0x44b9a0
 // SYMBOL: ??_GReplayMenu@@UAEPAXI@Z
-typedef void Generated_44b9a0();
 
 // FUNCTION: RALLYTROPHY 0x44b9c0
 ReplayMenu::~ReplayMenu()
@@ -454,11 +453,9 @@ void ReplayMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x44d230
 // SYMBOL: _$E34
-typedef void Generated_44d230();
 
 // FUNCTION: RALLYTROPHY 0x44d250
 // SYMBOL: _$E33
-typedef void Generated_44d250();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void ReplayMenu::Release()

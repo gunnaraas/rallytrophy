@@ -684,8 +684,6 @@ void Drivetrain::SetGearing(int s)
 
 // FUNCTION: RALLYTROPHY 0x46bb60
 // SYMBOL: _$E23
-typedef void Generated_46bb60();
 
 // FUNCTION: RALLYTROPHY 0x46bb80
 // SYMBOL: _$E22
-typedef void Generated_46bb80();

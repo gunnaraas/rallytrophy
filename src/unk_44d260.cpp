@@ -578,11 +578,9 @@ void SaveGame::FillHeader()
 
 // FUNCTION: RALLYTROPHY 0x44ea30
 // SYMBOL: _$E23
-typedef void Generated_44ea30();
 
 // FUNCTION: RALLYTROPHY 0x44ea50
 // SYMBOL: _$E22
-typedef void Generated_44ea50();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void SaveGame::EmptyStub() {}

@@ -451,8 +451,6 @@ void Car::SetSteeringPreset(int value)
 
 // FUNCTION: RALLYTROPHY 0x466670
 // SYMBOL: _$E23
-typedef void Generated_466670();
 
 // FUNCTION: RALLYTROPHY 0x466690
 // SYMBOL: _$E22
-typedef void Generated_466690();

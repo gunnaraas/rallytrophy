@@ -288,12 +288,10 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E19
 // 2026-12-15 (iteration 209): was `// SYMBOL: _$E15`; static-init numbering shifted when unk_45e480.h was included (the init stub is _$E19: it calls the HashMap ctor 0x402ca0; _$E20 is the dtor stub).
-void Anchor41ba30();
 
 // FUNCTION: RALLYTROPHY 0x41ba40
 // SYMBOL: _$E21
 // 2026-12-15 (iteration 209): was `// SYMBOL: _$E17`; same shift.
-void Anchor41ba40();
 
 
 
@@ -376,7 +374,6 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
 // FUNCTION: RALLYTROPHY 0x41bd50
 // SYMBOL: ??_GCarBody@@UAEPAXI@Z
 // CarBody scalar deleting destructor
-typedef void Generated_41bd50();
 
 
 // FUNCTION: RALLYTROPHY 0x41bd70

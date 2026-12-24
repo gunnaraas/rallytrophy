@@ -4,11 +4,9 @@
 
 // FUNCTION: RALLYTROPHY 0x4aecf0
 // SYMBOL: ?AddTail@?$List@PAVRenderDevice@@@@QAEXPAVRenderDevice@@@Z
-typedef void Generated_4aecf0();
 
 // FUNCTION: RALLYTROPHY 0x414490
 // SYMBOL: ?Remove@?$List@PAVRenderDevice@@@@QAEXPAUNode@1@@Z
-typedef void Generated_414490();
 
 // FUNCTION: RALLYTROPHY 0x4bbdf0
 RenderPluginLoader::RenderPluginLoader()

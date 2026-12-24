@@ -836,11 +836,9 @@ PaceNote* Stage::FindPaceNote(float* p)
 // loop but re-reads the float each iteration, as the original does.
 // 2026-12-24 (iteration 343): the element is TrackPoint (include/unk_414750.h); S10Elem, S10Mat, S10Rec, S10Copy and the pointer that forced the
 // instance (an initialiser the original does not have) are gone. Previous lines: commit 34835ac4.
-typedef void Inst_416a40();
 
 // FUNCTION: RALLYTROPHY 0x416d40
 // SYMBOL: ?_Construct@std@@YAXPAUTrackPoint@@ABU2@@Z
 // Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
-typedef void Inst_416d40();
 
 // Forces the instance into this object (Stage::AddPoint in src/unk_414870.cpp is what calls it); nothing calls this function.

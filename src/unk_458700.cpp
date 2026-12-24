@@ -577,8 +577,6 @@ void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 
 // FUNCTION: RALLYTROPHY 0x459200
 // SYMBOL: _$E23
-typedef void Generated_459200();
 
 // FUNCTION: RALLYTROPHY 0x459220
 // SYMBOL: _$E22
-typedef void Generated_459220();

@@ -93,11 +93,9 @@ AiSegment* AiPath::At(int i)
 
 // FUNCTION: RALLYTROPHY 0x49feb0
 // SYMBOL: _$E23
-typedef void Generated_49feb0();
 
 // FUNCTION: RALLYTROPHY 0x49fed0
 // SYMBOL: _$E22
-typedef void Generated_49fed0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 AiNode::~AiNode() {}

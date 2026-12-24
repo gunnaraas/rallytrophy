@@ -68,35 +68,27 @@ void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdec
 
 // FUNCTION: RALLYTROPHY 0x4563e0
 // SYMBOL: _$E23
-typedef void Generated_4563e0();
 
 // FUNCTION: RALLYTROPHY 0x4563f0
 // SYMBOL: _$E19
-typedef void Generated_4563f0();
 
 // FUNCTION: RALLYTROPHY 0x456410
 // SYMBOL: _$E22
-typedef void Generated_456410();
 
 // FUNCTION: RALLYTROPHY 0x456420
 // SYMBOL: _$E20
-typedef void Generated_456420();
 
 // FUNCTION: RALLYTROPHY 0x456450
 // SYMBOL: _$E28
-typedef void Generated_456450();
 
 // FUNCTION: RALLYTROPHY 0x456460
 // SYMBOL: _$E25
-typedef void Generated_456460();
 
 // FUNCTION: RALLYTROPHY 0x456470
 // SYMBOL: _$E27
-typedef void Generated_456470();
 
 // FUNCTION: RALLYTROPHY 0x456480
 // SYMBOL: _$E26
-typedef void Generated_456480();
 
 // The std::vector<int> of the ViewManager as the constructor expands vector::reserve inline (the STL source of
 // VC6): _Construct (0x403140) stays a call, _Destroy of the ints expands to nothing.
@@ -164,7 +156,6 @@ ViewManager::ViewManager()
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
 // Scalar deleting destructor (vtable slot 0).
-typedef void Generated_456600();
 
 // original: FUN_00456620
 // FUNCTION: RALLYTROPHY 0x456620
@@ -1217,8 +1208,6 @@ void ViewManager::SetInCarCamera(void* viewport)
 
 // FUNCTION: RALLYTROPHY 0x4581c0
 // SYMBOL: _$E35
-typedef void Generated_4581c0();
 
 // FUNCTION: RALLYTROPHY 0x4581e0
 // SYMBOL: _$E34
-typedef void Generated_4581e0();

@@ -697,8 +697,6 @@ void Car::UpdateSurfaceSound()
 
 // FUNCTION: RALLYTROPHY 0x4686f0
 // SYMBOL: _$E23
-typedef void Generated_4686f0();
 
 // FUNCTION: RALLYTROPHY 0x468710
 // SYMBOL: _$E22
-typedef void Generated_468710();

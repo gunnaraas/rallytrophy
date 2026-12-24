@@ -67,7 +67,6 @@ MenuScreenA48::MenuScreenA48()
 
 // FUNCTION: RALLYTROPHY 0x439230
 // SYMBOL: ??_GMenuScreenA48@@UAEPAXI@Z
-typedef void Generated_439230();
 
 // FUNCTION: RALLYTROPHY 0x439250
 MenuScreenA48::~MenuScreenA48()
@@ -345,11 +344,9 @@ void MenuScreenA48::BuildRects()
 
 // FUNCTION: RALLYTROPHY 0x43a360
 // SYMBOL: _$E34
-typedef void Generated_43a360();
 
 // FUNCTION: RALLYTROPHY 0x43a380
 // SYMBOL: _$E33
-typedef void Generated_43a380();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): MenuScreenA48::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

@@ -86,7 +86,6 @@ WindowRain::WindowRain(int count)
 
 // FUNCTION: RALLYTROPHY 0x476a70
 // SYMBOL: ??_GWindowRain@@UAEPAXI@Z
-typedef void Generated_476a70();
 
 // FUNCTION: RALLYTROPHY 0x476a90
 WindowRain::~WindowRain()
@@ -112,7 +111,6 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 
 // FUNCTION: RALLYTROPHY 0x477080
 // SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
-typedef void Generated_477080();
 
 // Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
 static __forceinline void SetVec(Vec3* v, float x, float y, float z)
@@ -280,8 +278,6 @@ void WindowRain::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x477340
 // SYMBOL: _$E25
-typedef void Generated_477340();
 
 // FUNCTION: RALLYTROPHY 0x477360
 // SYMBOL: _$E24
-typedef void Generated_477360();

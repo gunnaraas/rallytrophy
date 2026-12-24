@@ -65,11 +65,9 @@ static int DAT_00581e24, g_traceMode;  // 0x581e28
 
 // FUNCTION: RALLYTROPHY 0x4bb230
 // SYMBOL: _$E14
-void Anchor4bb230();
 
 // FUNCTION: RALLYTROPHY 0x4bb240
 // SYMBOL: _$E16
-void Anchor4bb240();
 
 // ---- former unk_4bb260.cpp ----
 // Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.

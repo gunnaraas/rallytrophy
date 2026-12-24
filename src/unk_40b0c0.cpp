@@ -67,19 +67,15 @@ static HudVec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
 // FUNCTION: RALLYTROPHY 0x40b120
 // SYMBOL: _$E18
-void Anchor40b120();
 
 // FUNCTION: RALLYTROPHY 0x40b140
 // SYMBOL: _$E20
-void Anchor40b140();
 
 // FUNCTION: RALLYTROPHY 0x40b170
 // SYMBOL: _$E23
-void Anchor40b170();
 
 // FUNCTION: RALLYTROPHY 0x40b190
 // SYMBOL: _$E25
-void Anchor40b190();
 
 static HudVec2 g_paceNoteCells[32] = {  // 0x5082d0
     HudVec2(0.0f, 0.0f),
@@ -118,11 +114,9 @@ static HudVec2 g_paceNoteCells[32] = {  // 0x5082d0
 
 // FUNCTION: RALLYTROPHY 0x40b1c0
 // SYMBOL: _$E28
-void Anchor40b1c0();
 
 // FUNCTION: RALLYTROPHY 0x40b450
 // SYMBOL: _$E30
-void Anchor40b450();
 
 // FUNCTION: RALLYTROPHY 0x40b480
 PaceNote::~PaceNote()

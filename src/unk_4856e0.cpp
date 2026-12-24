@@ -93,19 +93,15 @@ Color MenuColors::normal(0xff000000);
 
 // FUNCTION: RALLYTROPHY 0x4859c0
 // SYMBOL: _$E76
-typedef void Generated_4859c0();
 
 // FUNCTION: RALLYTROPHY 0x4859d0
 // SYMBOL: _$E79
-typedef void Generated_4859d0();
 
 // FUNCTION: RALLYTROPHY 0x485a10
 // SYMBOL: _$E82
-typedef void Generated_485a10();
 
 // FUNCTION: RALLYTROPHY 0x485a20
 // SYMBOL: _$E84
-typedef void Generated_485a20();
 
 // FUNCTION: RALLYTROPHY 0x485a50
 int CompareByStageTime(const void* a, const void* b)
@@ -3544,152 +3540,115 @@ char g_hudText[32];  // 0x56541c
 
 // FUNCTION: RALLYTROPHY 0x4856e0
 // SYMBOL: _$E32
-typedef void Generated_4856e0();
 
 // FUNCTION: RALLYTROPHY 0x4856f0
 // SYMBOL: _$E29
-typedef void Generated_4856f0();
 
 // FUNCTION: RALLYTROPHY 0x485710
 // SYMBOL: _$E31
-typedef void Generated_485710();
 
 // FUNCTION: RALLYTROPHY 0x485720
 // SYMBOL: _$E30
-typedef void Generated_485720();
 
 // FUNCTION: RALLYTROPHY 0x485730
 // SYMBOL: _$E37
-typedef void Generated_485730();
 
 // FUNCTION: RALLYTROPHY 0x485740
 // SYMBOL: _$E34
-typedef void Generated_485740();
 
 // FUNCTION: RALLYTROPHY 0x485760
 // SYMBOL: _$E36
-typedef void Generated_485760();
 
 // FUNCTION: RALLYTROPHY 0x485770
 // SYMBOL: _$E35
-typedef void Generated_485770();
 
 // FUNCTION: RALLYTROPHY 0x485780
 // SYMBOL: _$E42
-typedef void Generated_485780();
 
 // FUNCTION: RALLYTROPHY 0x485790
 // SYMBOL: _$E39
-typedef void Generated_485790();
 
 // FUNCTION: RALLYTROPHY 0x4857b0
 // SYMBOL: _$E41
-typedef void Generated_4857b0();
 
 // FUNCTION: RALLYTROPHY 0x4857c0
 // SYMBOL: _$E40
-typedef void Generated_4857c0();
 
 // FUNCTION: RALLYTROPHY 0x4857d0
 // SYMBOL: _$E47
-typedef void Generated_4857d0();
 
 // FUNCTION: RALLYTROPHY 0x4857e0
 // SYMBOL: _$E44
-typedef void Generated_4857e0();
 
 // FUNCTION: RALLYTROPHY 0x485800
 // SYMBOL: _$E46
-typedef void Generated_485800();
 
 // FUNCTION: RALLYTROPHY 0x485810
 // SYMBOL: _$E45
-typedef void Generated_485810();
 
 // FUNCTION: RALLYTROPHY 0x485820
 // SYMBOL: _$E52
-typedef void Generated_485820();
 
 // FUNCTION: RALLYTROPHY 0x485830
 // SYMBOL: _$E49
-typedef void Generated_485830();
 
 // FUNCTION: RALLYTROPHY 0x485850
 // SYMBOL: _$E51
-typedef void Generated_485850();
 
 // FUNCTION: RALLYTROPHY 0x485860
 // SYMBOL: _$E50
-typedef void Generated_485860();
 
 // FUNCTION: RALLYTROPHY 0x485870
 // SYMBOL: _$E57
-typedef void Generated_485870();
 
 // FUNCTION: RALLYTROPHY 0x485880
 // SYMBOL: _$E54
-typedef void Generated_485880();
 
 // FUNCTION: RALLYTROPHY 0x4858a0
 // SYMBOL: _$E56
-typedef void Generated_4858a0();
 
 // FUNCTION: RALLYTROPHY 0x4858b0
 // SYMBOL: _$E55
-typedef void Generated_4858b0();
 
 // FUNCTION: RALLYTROPHY 0x4858c0
 // SYMBOL: _$E62
-typedef void Generated_4858c0();
 
 // FUNCTION: RALLYTROPHY 0x4858d0
 // SYMBOL: _$E59
-typedef void Generated_4858d0();
 
 // FUNCTION: RALLYTROPHY 0x4858f0
 // SYMBOL: _$E61
-typedef void Generated_4858f0();
 
 // FUNCTION: RALLYTROPHY 0x485900
 // SYMBOL: _$E60
-typedef void Generated_485900();
 
 // FUNCTION: RALLYTROPHY 0x485910
 // SYMBOL: _$E67
-typedef void Generated_485910();
 
 // FUNCTION: RALLYTROPHY 0x485920
 // SYMBOL: _$E64
-typedef void Generated_485920();
 
 // FUNCTION: RALLYTROPHY 0x485940
 // SYMBOL: _$E66
-typedef void Generated_485940();
 
 // FUNCTION: RALLYTROPHY 0x485950
 // SYMBOL: _$E65
-typedef void Generated_485950();
 
 // FUNCTION: RALLYTROPHY 0x485960
 // SYMBOL: _$E72
-typedef void Generated_485960();
 
 // FUNCTION: RALLYTROPHY 0x485970
 // SYMBOL: _$E69
-typedef void Generated_485970();
 
 // FUNCTION: RALLYTROPHY 0x485990
 // SYMBOL: _$E71
-typedef void Generated_485990();
 
 // FUNCTION: RALLYTROPHY 0x4859a0
 // SYMBOL: _$E70
-typedef void Generated_4859a0();
 
 // FUNCTION: RALLYTROPHY 0x485d80
 // SYMBOL: ??_GRaceMode@@UAEPAXI@Z
 // RaceMode scalar deleting destructor
-typedef void Generated_485d80();
 
 
 #pragma warning(disable: 4800)
@@ -3699,32 +3658,26 @@ typedef void Generated_485d80();
 // FUNCTION: RALLYTROPHY 0x48a060
 // SYMBOL: _$E90
 // Static destructor of FUN_004899a0
-typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E92
 // Static destructor of DrawStageResults
-typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
 // SYMBOL: _$E94
 // Static destructor of DrawTotalResults (first static)
-typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
 // SYMBOL: _$E95
 // Static destructor of DrawTotalResults (second static)
-typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
 // SYMBOL: _$E96
 // Static destructor of DrawTotalResults (third static)
-typedef void Generated_48b050();
 
 // FUNCTION: RALLYTROPHY 0x48b610
 // SYMBOL: _$E98
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
-typedef void Generated_48b610();
 
 
 // Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
@@ -3732,11 +3685,9 @@ typedef void Generated_48b610();
 
 // FUNCTION: RALLYTROPHY 0x48f100
 // SYMBOL: _$E104
-typedef void Generated_48f100();
 
 // FUNCTION: RALLYTROPHY 0x48f120
 // SYMBOL: _$E103
-typedef void Generated_48f120();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void RaceMode::Unlock() {}
@@ -3753,4 +3704,3 @@ void RaceMode::SendState(int) {}
 // FUNCTION: RALLYTROPHY 0x4243b0
 // SYMBOL: ?SetColor@WrappedGlyphFont@@QAEXVColorArg@@@Z
 // WrappedGlyphFont::SetColor(ColorArg), an inline member of include/glyph_font.h (2026-12-24, iteration 340: was defined here and in unk_4243b0.cpp).
-typedef void Inst_4243b0();

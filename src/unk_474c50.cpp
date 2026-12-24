@@ -156,7 +156,6 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
 
 // FUNCTION: RALLYTROPHY 0x474f90
 // SYMBOL: ??_GSnowFall@@UAEPAXI@Z
-typedef void Generated_474f90();
 
 // original: FUN_00474fb0
 // FUNCTION: RALLYTROPHY 0x474fb0
@@ -338,8 +337,6 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
 
 // FUNCTION: RALLYTROPHY 0x475880
 // SYMBOL: _$E24
-typedef void Generated_475880();
 
 // FUNCTION: RALLYTROPHY 0x4758a0
 // SYMBOL: _$E23
-typedef void Generated_4758a0();

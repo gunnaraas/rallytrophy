@@ -38,7 +38,6 @@ const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
 // Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x484380
 // SYMBOL: ?erase@?$vector@PAVPlayer@@V?$allocator@PAVPlayer@@@std@@@std@@QAEPAPAVPlayer@@PAPAV3@0@Z
-typedef void Generated_484380();
 
 // FUNCTION: RALLYTROPHY 0x481390
 // (2026-12-24, iteration 343: it is the plain resize(0) now.) EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
@@ -1576,18 +1575,15 @@ void NetRace::DrawEntry(float x, float y, int kind)
 // FUNCTION: RALLYTROPHY 0x481580
 // SYMBOL: ??_GNetRace@@UAEPAXI@Z
 // NetRace scalar deleting destructor
-typedef void Generated_481580();
 
 // Module end: the guard-bit initialiser of the STL header statics and its
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x4843b0
 // SYMBOL: _$E24
-typedef void Generated_4843b0();
 
 // FUNCTION: RALLYTROPHY 0x4843d0
 // SYMBOL: _$E23
-typedef void Generated_4843d0();
 
 extern const int g_kickoutLimits[6] = {500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2428
 char g_randomName[36];  // 0x564718

@@ -72,6 +72,10 @@ def marked():
             first = next((j for j, l in enumerate(seg) if l.strip() and not l.lstrip().startswith("//")), None)
             if first is not None and re.match(r"[^{}#]*\)\s*;", seg[first]):
                 seg = seg[:first + 1]
+            # one without a declaration (SYMBOL names it) ends with its comment block
+            block = next((j for j, l in enumerate(seg) if not l.lstrip().startswith("//")), len(seg))
+            if any("// SYMBOL:" in l for l in seg[:block]) and (block == len(seg) or not seg[block].strip()):
+                seg = seg[:block]
             j = i - 1
             while j >= 0 and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
                 j -= 1

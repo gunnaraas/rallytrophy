@@ -33,19 +33,15 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 
 // FUNCTION: RALLYTROPHY 0x477370
 // SYMBOL: _$E25
-typedef void Generated_477370();
 
 // FUNCTION: RALLYTROPHY 0x477380
 // SYMBOL: _$E24
-typedef void Generated_477380();
 
 // FUNCTION: RALLYTROPHY 0x4773a0
 // SYMBOL: _$E28
-typedef void Generated_4773a0();
 
 // FUNCTION: RALLYTROPHY 0x4773b0
 // SYMBOL: _$E27
-typedef void Generated_4773b0();
 
 // FUNCTION: RALLYTROPHY 0x4773d0
 WheelSpray::WheelSpray()
@@ -56,7 +52,6 @@ WheelSpray::WheelSpray()
 
 // FUNCTION: RALLYTROPHY 0x477430
 // SYMBOL: ??_GWheelSpray@@UAEPAXI@Z
-typedef void Generated_477430();
 
 // FUNCTION: RALLYTROPHY 0x477450
 WheelSpray::~WheelSpray()
@@ -366,8 +361,6 @@ void WheelSpray::SpawnCore(float scale, float age)
 
 // FUNCTION: RALLYTROPHY 0x477ff0
 // SYMBOL: _$E36
-typedef void Generated_477ff0();
 
 // FUNCTION: RALLYTROPHY 0x478010
 // SYMBOL: _$E35
-typedef void Generated_478010();

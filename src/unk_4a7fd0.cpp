@@ -208,4 +208,3 @@ void Texture::Unlock()
 // emitted for the Texture vtable of this TU (iteration 173).
 // FUNCTION: RALLYTROPHY 0x4a8560
 // SYMBOL: ??_GTexture@@UAEPAXI@Z
-typedef void Generated_4a8560();

@@ -28,7 +28,6 @@ CarEmitterC::CarEmitterC()
 
 // FUNCTION: RALLYTROPHY 0x47b530
 // SYMBOL: ??_GCarEmitterC@@UAEPAXI@Z
-typedef void Generated_47b530();
 
 // FUNCTION: RALLYTROPHY 0x47b550
 CarEmitterC::~CarEmitterC()
@@ -390,8 +389,6 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
 
 // FUNCTION: RALLYTROPHY 0x47c3a0
 // SYMBOL: _$E29
-typedef void Generated_47c3a0();
 
 // FUNCTION: RALLYTROPHY 0x47c3c0
 // SYMBOL: _$E28
-typedef void Generated_47c3c0();
