@@ -1,0 +1,82 @@
+--- src/unk_49fee0.cpp
++++ lead mix_0
+@@ -105,13 +105,13 @@
+ // locals: with the locals, VC6 shares the address &ownBody->vel between r3's operator+ argument and the dot product
+ // (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`, 2 bytes) and rotates the call-argument registers after the `diff` call; the
+ // original has neither (518 -> 197 differing).
+-static inline float ForwardSpeed(const Vec3& fwd, Car* car)
++static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
+ {
+     float s = 0;
+-    if (car->body->vel.x * car->body->vel.x + car->body->vel.y * car->body->vel.y + car->body->vel.z * car->body->vel.z > 0.0f) {
+-        s = fwd.y * car->body->vel.y;
+-        s = fwd.z * car->body->vel.z + s;
+-        s = fwd.x * car->body->vel.x + s;
++    if (body->vel.x * body->vel.x + body->vel.y * body->vel.y + body->vel.z * body->vel.z > 0.0f) {
++        s = fwd.y * body->vel.y;
++        s = fwd.z * body->vel.z + s;
++        s = fwd.x * body->vel.x + s;
+     }
+     return s;
+ }
+@@ -258,7 +258,7 @@
+         r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
+         r3.y = 0;
+         CarBody* ocb = oc->body;
+-        v4 = (ocb->position + ocb->vel) - ownBody->position;
++        v4 = (oc->body->position + ocb->vel) - ownBody->position;
+         v4.y = 0;
+         // 2026-12-23 (iteration 320): one expression (the original stores r3's / v4's zero y before the last faddp; 191 -> 183,
+         // x87check 0 differing). Previous lines: commit ec81b350.
+@@ -276,7 +276,7 @@
+             ownSpeed = ownFwd.x * ownBody->vel.x + ownSpeed;
+         }
+ #endif
+-        float ownSpeed = ForwardSpeed(ownFwd, ownCar);
++        float ownSpeed = ForwardSpeed(ownFwd, ownCar->body);
+         unk568 = ownSpeed;
+ #if 0 // 2026-12-19 (iteration 277): ForwardSpeed() call. Old text (commit f85f30c):
+         float otherSpeed = 0;
+@@ -286,7 +286,7 @@
+             otherSpeed = otherFwd.x * ocb->vel.x + otherSpeed;
+         }
+ #endif
+-        float otherSpeed = ForwardSpeed(otherFwd, oc);
++        float otherSpeed = ForwardSpeed(otherFwd, oc->body);
+ #if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
+         float distance;
+         if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
+@@ -294,22 +294,23 @@
+         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
+             if (ownSpeed > otherSpeed || unk164 == 1) {
+                 Obstacle* ob = &obstacles[i];
++                CarBody* body = oc->body;
+                 unkbc = 1;
+                 ob->valid = 1;
+-                ob->unk0.x = ocb->position.x;
+-                ob->unk0.y = ocb->position.y;
+-                ob->unk0.z = ocb->position.z;
++                ob->unk0.x = body->position.x;
++                ob->unk0.y = body->position.y;
++                ob->unk0.z = body->position.z;
+                 ob->unk0.y = 0;
+                 ob->leftDone = 0;
+                 ob->rightDone = 0;
+                 ob->side = 0;
+-                BuildObstacleCorners(ob, ocb);
+-                ob->unk4c.x = ocb->local.m[8];
+-                ob->unk4c.z = ocb->local.m[10];
+-                ob->unk4c.y = ocb->local.m[9];
+-                ob->unk40.x = ocb->vel.x;
+-                ob->unk40.y = ocb->vel.y;
+-                ob->unk40.z = ocb->vel.z;
++                BuildObstacleCorners(ob, body);
++                ob->unk4c.x = body->local.m[8];
++                ob->unk4c.z = body->local.m[10];
++                ob->unk4c.y = body->local.m[9];
++                ob->unk40.x = body->vel.x;
++                ob->unk40.y = body->vel.y;
++                ob->unk40.z = body->vel.z;
+                 obstacleCount++;
+             } else {
+                 obstacles[i].valid = 0;

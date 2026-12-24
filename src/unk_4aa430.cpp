@@ -114,66 +114,15 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
     PrintWide(device, x, y, DAT_00579fd8, 0, 1.0f, 1.0f);
 }
 
-// NONMATCHING: RALLYTROPHY 0x4a97f0
-// Readable port: draws the wide string glyph by glyph through the device (one vf68 call per glyph), keeping the
-// unscaled pen position on the x87 stack. Control flow, calls and every float expression follow the original;
-// register allocation and the exact x87 spill layout differ.
-// 2026-12-06 (rung 10, ~75 compiles): 769 -> 776 bytes (orig 782), 547 -> ~400 differing bytes, 3 insns left. Evidence: the original
-// stores x (pen) and y (baseY) to their homes BEFORE the vf35 call, penX/penY live in the Measure result's slots
-// (size.x/size.y updated in place), `pen` is an x87 register variable (needs the named `left = pen + bearing` held
-// across vf68, then `pen = left + advance`), advance is (float)b + spacing + w (fild/fiadd), and the quad stores go
-// pos0.x, pos1.x, pos0.y, pos1.y. Measure now returns Vec2 (hidden return slot gives the extra EH state).
-// Remaining: the original keeps `fmul 0.5` inside both y arms (join starts at `test ebp`), ours cross-jumps the fmul;
-// tried per-arm /2, 0.5f, casts, double/float temps, ternary, loop-guard forms (none keeps both fmuls).
-// 2026-12-08 (rung 3, ~30 compiles): the missing 6 bytes are that fmul 0.5 (original: A arm fmul; jmp to `test ebp`, B arm
-// fmul; test; fsubp). No gain from: swapped if/else arms, separate x/y ifs (780 bytes, regs change), ternary on the whole
-// or the subtrahend, shared `half` local (393), CenterOrigin forceinline helper / ternary subtrahend (782 bytes but 465
-// differing, ebx/ebp swap), 0.5* operand order, count<=0 guard, while/countdown loops, cached lw/lh locals.
-// 2026-12-09 (rung 2, ~65 compiles): 776 -> 782 bytes (= original), insdiff --norm 3 -> 0 lines, 9 differing bytes left.
-// Levers: the extra parentheses in `size.y = y - ((size.y - size.y / sy) * 0.5)` stop VC6 cross-jumping the fmul 0.5 of the
-// two arms (the arm's own fmul stays before the jmp, as in the original); `(glyph->w * scaleX) * sx` gives the original
-// fmul order. Left: only frame slots, the original keeps pen in the dead `text` parameter slot (0x5c) and baseY in the local
-// at 0xc, ours has them swapped (and `left` in its own slot). No change from: declaration order and placement of
-// pen/baseY (top, before wcslen, before vf35, after quad, after Measure), y->baseY / x->pen in the size init, extra baseY
-// references, left at function/loop scope, `pen += bearing` in place (768 bytes, 345 differing), ternary y (second flags
-// test, ebx/ebp map shifts), comma-ternary, per-arm /2.0 /2 0.5f (1.0/2) (double) casts, float/double temps.
-// 2026-12-09 (rung 1, ~95 compiles, /FAs slot names): ours has baseY=text slot, pen fresh, left=flags; VC6 defers the
-// x87-register pen's home (pen gets the text slot only when baseY is gone, pen is volatile, or pen is not enregistered).
-// No slot change from: pen refs in size init/newline, extra left/bearing refs, register/volatile, block scopes, if/else
-// vs continue vs switch, inline float& AddTo, pen = left copy, one reused temp for bearing/advance/line/space advance.
-// 2026-12-09 (rung 1 slot pass, ~75 compiles): target slots are bearing/advance=y, left=text, baseY=new, pen=text (shared with
-// left). Memory locals pack by weighted count (needs bearing > left > baseY; ours baseY > bearing > left), then the x87 pen.
-// Probes that reach the target slots but change code: baseY stored before wcslen (29 bytes) or before the wrapping test;
-// extra real refs ranking bearing > left > baseY (+8 bearing, +4 left; +1/+4 gives left > bearing and left takes y).
-// No change: self-assignments, t/u reused temps (x87-only roles add no rank), `w == 0` continue, `count != 0` /
-// wrapping-else bodies, one-line pen/baseY decl, line temp removed, address-taken baseY.
-// 2026-12-09 (rung 5, ~230 compiles): permute.py (2 seeds, 26 rounds), reorder.py (10 rounds), declorder.py (no asm groups) and 6 own variants
-// (pointer/do-while loops, pen as x reference, left folded into pen, bearing+pen operand order, pen/baseY decl order): best stays 9 differing bytes at 782.
-// 2026-12-09 (rung 6, 93 compiles): not a symbol-table reactor: 0..30 unused typedefs at the file top, after the last include, and 0..30
-// dummy static functions right before PrintWide all leave 9 differing bytes at 782 (other 52 functions stay exact).
-// 2026-12-13 (iteration 129, rung 3b, ~45 compiles): still 782 bytes, 9 differing (slots only). No change from: pen/baseY in a file-local
-// struct (all three forms; both moved = 86 bytes), baseY declared after vf35, pen assigned late, y/baseY merged in place (774, 510), p/text pointer
-// loops (784-799), swapped left/advance operand order, double left/bearing, pen=left;pen+=advance (95), left+=bearing (15), dummy bearing=bearing.
-// 2026-12-13 (iteration 130, slot study, ~30 compiles / ~350 probe functions, see NOTES "stack slots" study): counts are post-CSE, pre-tail-merge, flat
-// (loop/if weight 1, `+=` = 2): baseY 4, bearing 3, advance 3, left 2, x87 pen = 3 home refs packed last. Target slots need left +2 and bearing +1
-// (measured exact slots); only cross-jumped duplicates add refs code-neutrally and none fits here. No change: left/bearing reused for x87-only line/space
-// advance (byte-identical, no rank), volatile baseY/left/bearing, baseY as float[1]/struct, baseY declared before wcslen, phantom (void)/copy/CSE refs.
-// 2026-12-13 (iteration 142, rung 3b, ~10 compiles): still 782 bytes, 9 differing (slots only). No change: continue instead of `if (w != 0)`, split
-// clamp `if (index<0) ..; else if (index>=mapCount) ..`, size.x = size.x + .., (float)glyph->a, advance + left. w>0 / w<0 duplicated body: 968 bytes (767 differing).
-// 2026-12-14 (iteration 166, rung 3b, ~4 compiles): still 782 bytes, 9 differing (slots only), insdiff --norm 0 lines. New context (merged TU, typed Sprite, static buffers) changes nothing: pointer loop `for (p = text; count > 0; p++, count--)` 776 bytes/82 differing; vf35 before pen/baseY decls 40 differing; quad.scale/color store order swapped 9 (unchanged).
-// 2026-12-18 (iteration 268, ~9 compiles, levers of iterations 264-267): still 782 / 9 (slots only). Lever (d) probe: pen and left as
-// one variable (`pen += bearing; ... pen += advance;`) puts every slot where the original has them (pen in the text slot, baseY at
-// 0xc, bearing / advance in y) but pen leaves the x87 stack (768 / 345, as 2026-12-09), and `left += advance; pen = left;` is the
-// same 768 / 345: the original ranks pen's home above baseY while keeping pen an x87 variable in the loop. Probes (lever (a), count
-// ties): an extra read of pen after the loop is an x87 read (788 B, slots unchanged); baseY without its final store (3 refs, probe
-// only) keeps baseY in the text slot. Lever (b): bearing / advance written at each use (CSE) identical. Final stores swapped:
-// identical; newline `size.y` before `baseY`: 17.
-// 2026-12-22 (iteration 302, c2 slot rule, NOTES): locals are placed by size, then by reference count (highest first; on a tie the one that
-// reached the count first). Ours: baseY 4, bearing / advance / pen 3, left 2, so baseY takes the free `text` parameter slot. The original
-// needs pen or left placed before baseY, e.g. pen with 4 counted references. No natural source found.
-// 2026-12-23 (iteration 324, 9 differing, unchanged): traced pen and left as one variable (`pen += bearing; ... pen += advance;`, 9
-// spellings, all identical, 768 bytes): pen then lives across the vf68 call and is not offered to the x87 stack at all, so the
-// original has two variables here (pen not live across the call, left sharing pen's home slot).
+// FUNCTION: RALLYTROPHY 0x4a97f0
+// Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled.
+// 2026-12-23 (iteration 333): EXACT (9 -> 0). pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure
+// 0x4aa5a0. Traced: with a `bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call; pen's old value then
+// lives across the call, each of its loop definitions gets a store to the home slot (op 164) and the web falls below weight 1, so it leaves the x87 stack
+// (768 bytes). Without the local the first sum is stored before the call: pen stays on the x87 stack and its home, now with the references of `left` too,
+// is placed before baseY in the free `text` slot. This replaces the older conditions (two variables; `left` before baseY).
+// Previous lines (`bearing`, `left`, `advance`, `line`): commit 4063a3db.
+// History: analysis/history/unk_4aa430.md
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
 {
@@ -201,24 +150,21 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     for (int i = 0; i < count; i++) {
         unsigned short c = text[i];
         if (c == 32) {
-            float advance = spaceW * scaleX;
-            pen += advance;
-            size.x += advance * sx;
+            pen += spaceW * scaleX;
+            size.x += spaceW * scaleX * sx;
         } else if (c == 10) {
             pen = x;
             size.x = x;
-            float line = lineHeight * scaleY;
-            baseY += line;
-            size.y += line * sy;
+            baseY += lineHeight * scaleY;
+            size.y += lineHeight * scaleY * sy;
         } else {
             int index = c - firstChar;
             if (index < 0 || index >= mapCount)
                 index = 5;
             FontGlyph* glyph = &glyphs[map[index]];
             if (glyph->w != 0) {
-                float bearing = glyph->a * scaleX;
-                float left = pen + bearing;
-                size.x += bearing * sx;
+                pen += glyph->a * scaleX;
+                size.x += glyph->a * scaleX * sx;
                 quad.position[0].x = size.x;
                 quad.position[1].x = (glyph->w * scaleX) * sx + size.x;
                 quad.position[0].y = size.y;
@@ -228,9 +174,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
                 device->vf68(&quad);
-                float advance = ((float)glyph->b + spacing + glyph->w) * scaleX;
-                pen = left + advance;
-                size.x += advance * sx;
+                pen += ((float)glyph->b + spacing + glyph->w) * scaleX;
+                size.x += ((float)glyph->b + spacing + glyph->w) * scaleX * sx;
             }
         }
     }

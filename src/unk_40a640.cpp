@@ -295,6 +295,32 @@ inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 // helper of the exact Car::CollectNearbyGeometry 0x4581f0, Scale() for the edges and the half extent, s = mx; s -= mn, other g forms,
 // removing st / bx / m / rq / rad / distSq steps / holder locals in combinations (157 compiled, y / z never flips). With dead dummy
 // locals before `dir` (diagnosis only) the y square is first at +628 in 560..760; 0..96 none, 96..560 not tried.
+// 2026-12-23 (iteration 329, ~65 variants, nothing kept, still 18), symbol numbers traced. Conditions: (A) dir.y numbered 681 or 682, i.e. at most
+// 448 expression temporaries (21 fewer) when the 161st named symbol is made (in g's constructor), with the 170 / 171 named symbols before dir.y
+// unchanged; (B) at most 512 temporaries at the end, else ay / az change shape; (C) for the operands of the drag's `force.x +=`: number of the
+// operator* result mod 8 above that of the force pointer. A form that meets A and B (three member additions for `s += mn`, begin()[i] in
+// PlayerAt, a whole copy of angVel, SquaredLength() in the final test, no holderB) puts dir's squares in the original's order but flips C: 20.
+// (D) open: the original loads y before z in dir.Length(); the cause was not found. Also open: g.y's store against force.x's load.
+// 2026-12-23 (iteration 331, about 780 forms, more than the 500 planned): body unchanged (18 bytes). Corrects the condition: dir.y has to be symbol
+// 681 exactly, not 681 or 682. The product key wraps at 683 for SquaredLength's squares but at 682 for the squares under Length()'s sqrt (op 15d), so
+// only 681 puts y first in both (computed, then confirmed: traced numbers 681 / 683, drag relation 579 mod 8 > 674 mod 8).
+// LEAD, not merged: analysis/leads/step_331_one_swap.patch, 12 bytes, one swapped pair left (`fstp [g.y]` before the load of force.x). Its
+// parts were chosen by score (a reference for b's reads only, no holderB but holderA kept, begin()[i], s added per member, `a` reused for body).
+// Left: both instructions are ready in cycle 0 of the window; the original has the store first. No spelling of g.y or force += g gives that.
+// 2026-12-23 (iteration 332, 147 forms, body unchanged, 18): what the last pair of the 331 lead needs, replayed with schedsim.py on its trace.
+// (a) With the fstp of g.y first in the window (sqrtf), the original's order comes out if the fstp has alias edges to BOTH the load of force.x and
+// the load of force.z (one of them is not enough), or a priority above 83968 (it has 52225). (b) With the fstp last in the window before
+// ((float)sqrt), the load of force.z must come before the fadd of force.y: two more out-edges, or an edge from that load to the fadd.
+// Ruled out by trace: g with its address passed on gives the edges of (a), but then `force.z += g.z` is no longer folded to the integer copy.
+// Ruled out by compiling: g's EH marker after the g.y store with g.y read back (diagnostic class): the fld then precedes the load of force.x, or
+// the fadd the load of force.z. So the marker is not the missing edge. Also no gain: g[1], g forms, += through helpers in other component orders.
+// 2026-12-23 (iteration 334, about 185 single forms and one grid of 256, nothing kept, still 18). Confirmed by removing them one at a time: `g` is a real local
+// built from zero with g.y set afterwards (without it the frame slot is lost), `dir` is a copy of the velocity, `force += g` is the operator, and the
+// references bx and m, holderA, car and rad exist (each removal costs 87 lines or more). analysis/leads/step_334_plain_forms.patch replaces several of the
+// chosen spellings (distSq in one expression, SquaredLength() in the final tests, `Vec3 b = angVel`): 2098 / 14, x87check 0 differ, but it reuses `a` for the
+// second loop's body. Left in it: the y / z pair of Length() and the `fstp g.y` / load of force.x swap. Computed for the swap with a replay of the
+// scheduler: if the window starts at the load of force.x, the only single edge that gives the original order is load force.x -> fld g.y with delay 1; no
+// change of the window start by 0 to 6 entries gives it. What produces that edge in the source is not known.
 void StageSign::Step(int dt)
 {
     time += dt;

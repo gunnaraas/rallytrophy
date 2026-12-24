@@ -12,26 +12,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-// FUNCTION: RALLYTROPHY 0x472c90
-void SceneTransform::SetInverseOf(const SceneTransform& src)
-{
-    m[0] = src.m[0];
-    m[1] = src.m[4];
-    m[2] = src.m[8];
-    m[3] = src.m[3];
-    m[4] = src.m[1];
-    m[5] = src.m[5];
-    m[6] = src.m[9];
-    m[7] = src.m[7];
-    m[8] = src.m[2];
-    m[9] = src.m[6];
-    m[10] = src.m[10];
-    m[11] = src.m[11];
-    m[12] = src.m[12];
-    m[13] = src.m[13];
-    m[14] = src.m[14];
-    m[15] = src.m[15];
-}
+// 2026-12-23 (iteration 331): SceneTransform::SetInverseOf 0x472c90 is an inline function of src/unk_46fdf0.cpp (previous lines: commit
+// 76852f8d).
 
 // Writing the normal through a Vec3 pointer gives the original single induction pointer per vertex field.
 static inline void ClearVec(Vec3* p)
@@ -329,6 +311,21 @@ static inline void Scale(Vec3& v, float k)
 // 2026-12-23 (iteration 324, ~14 forms, 36 unchanged): A / B as the construction's axis vectors (one pair for both uses, loop or
 // function scope) or declared at loop / function scope move the frame (562-787 diff lines). Member copies from s->axisA / axisB (x, y, z)
 // give A.y, A.z, B.y, B.z the original operand order, but B.x, the wind products and the splash pointer's base offset then differ.
+// 2026-12-23 (iteration 332, traced, code unchanged): symbols are numbered in three passes: fields named in this body (1 to 607), fields at offset 0 reached through an
+// inlined reference (834 to 1041), then the fields at offset 4 and 8 of such references (1103 and up, in text order). The wind products are the original's once wind
+// is named only through Vec3 methods and helpers, and wind.x gets a lower number than Scale's k. LEAD, not merged (one-use reference, casts), 36 -> 32 differing bytes,
+// raw insdiff 24 -> 16 lines, only A / B y and z left: `const ScenePoint& last = *(ScenePoint*)camera->previousPosition; wind = *(ScenePoint*)&world.m[12];
+// wind -= last;`, `SetZero(wind)`, `qa = wind; qb = wind;`, `SetZero(qc); SetZero(qd);` with an inline SetZero(Vec3&). Without `last`, wind.x is 2 numbers too high.
+// Left: A.y, A.z, B.y, B.z need numbers below the factor and B.x one above it; through any reference helper x comes before y and z. Named here, all three come before it.
+// 2026-12-23 (iteration 334, traced; about 210 compiles, 112 of them the count below; code unchanged): the operand key is the number modulo 2048 (n << 5 in 16 bits). DIAGNOSIS on the
+// lead: with 889, 897 or 929 assigned dummy ints at the head the function is EXACT (every other count from 880 to 935 is not): A.y .. B.z (1160 to 1166) then pass
+// 2048 and sort below `size`, while A.x, B.x (989, 991) and wind.y / z stay above. So the four products are the only thing wrong in the lead, and either some
+// 890 more numbers come before A.y, or y and z are numbered before `size` (542) with B.x after it. Not a residue of the TU: 900 more symbols in the function before, or 900
+// more file-scope names, change no number. 1.00 (0x46da00) has the same operand orders in wind, A and B although its splash part is shorter.
+// Tried for A / B (all keep x 98x to 109x, y and z above it): scale by reference, by pointer, by index, nested, both vectors in one helper, returning the vector, each field
+// by reference, local references and pointers, components in the body; copies by constructor, operator=, Set, per field; size written out, through Lerp, declared early or
+// late; the whole quad as an inline helper (vectors by value or inside): larger or the frame differs. With `Vec3 previousPosition` and SceneTransform `world`
+// the lead needs no casts, but is 20 raw lines (against 16) and the reference `last` must stay (without it 60).
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (DAT_00501428 == 0) {

@@ -111,3 +111,8 @@ Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour 
 
 `plan.py OUT/c2t.out NAME` prints the running inline total, the budget and the share at each call site (needs a trace with the inline hooks of
 `inlsim.py`). Use it for functions near the 35000 limit: write each call decision of the original as a window for the total and compare.
+
+## Added 2026-12-23 (iteration 330): `webnum.py`
+
+Replays the allocator of register web numbers (freed numbers are reused last in first out) from a trace with `@L new / free` and `@V split`
+lines, and answers which web would get which number if one were added or removed. Full colouring ties go to the highest number.

@@ -232,13 +232,13 @@ struct AStr : XStringRep {
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
 #endif
-struct CStr : XStringRep {
+struct ImgString : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
 #if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
     CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
 #endif
-    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
+    ImgString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
         ptr = 0; len = 0; res = 0;
         unsigned int n = strlen(s);
         if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
@@ -250,7 +250,7 @@ struct CStr : XStringRep {
 #if 0
     ~CStr() {}
 #endif
-    ~CStr() { TidyIn(true); }
+    ~ImgString() { TidyIn(true); }
 #if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
     unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
     void TidyIn(bool built)                                              // xstring's _Tidy, expanded
@@ -265,8 +265,8 @@ struct CStr : XStringRep {
     }
 #endif
 };
-#pragma comment(linker, "/alternatename:?Grow@CStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@CStr@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+#pragma comment(linker, "/alternatename:?Grow@ImgString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
+#pragma comment(linker, "/alternatename:?Eos@ImgString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 // Bytes per row of a packed image, rounded up to whole bytes.
 static inline int RowBytes(int bpp, int width) { return (bpp * width + 7) >> 3; }
 // Pixel format code with its byte and bit depth.
@@ -279,7 +279,7 @@ static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p
 static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
 // Storage for a 256-entry RGB palette.
 static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x300); }
-#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&CStr(outOfMemory))
+#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&ImgString(outOfMemory))
 #define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(outOfMemory))
 
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
@@ -289,6 +289,8 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // and clears and walks img->data (through `row`); format 0 reads each pixel into `v` with `*sp++`. AStr / CStr stay: the real std::string throws
 // still need more caller nodes (iteration 303). Previous lines: commit f290d75b.
 // 2026-12-22 (iteration 304): ehcheck, open: the state 12 funclet calls ~CStr (same effect), the original std::string's destructor 0x430720.
+// 2026-12-23 (iteration 332): ehcheck finding gone: the stand-in CStr is renamed ImgString (the name CStr resolved its destructor to the real
+// char* wrapper's, 0x4bc8b0). Previous lines: commit b86f1ed4.
 // History: analysis/history/unk_4aaca0.md
 void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
 {

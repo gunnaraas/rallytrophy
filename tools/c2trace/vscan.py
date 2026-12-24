@@ -1,4 +1,5 @@
 # vscan.py: compile many source variants of one file in parallel and score one function against the original.
+# In the diff lines `-` is the ORIGINAL and `+` is the variant.
 # usage (from a script): sys.path.insert(0, "tools/c2trace"); from vscan import scan
 #   scan("tag", "src/x.cpp", 0x419f30, {"name": variant_source, ...}, base_source, show=4); objects stay in build/vscan/tag_name/
 import os,sys,subprocess,difflib,time,concurrent.futures as cf

@@ -1628,6 +1628,10 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 }
 
 
+// A sprite colour with alpha stored first. All other colours go through Sprite::SetColor (r, g, b, a).
+// fakematch: 2026-12-23 (iteration 330): one use (the skid colour). The order alpha, r, g, b is the original's there (see InitEnvironment's note).
+static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
+
 // NONMATCHING: RALLYTROPHY 0x4137c0
 // 2026-11-17: sprite int stores via SetI (pins them in source order against the fstp copies; only works for
 // pointer-reloaded bases, `this`-based SetI is a no-op and adding many SetI sites changes unrelated codegen): 9 hunks left.
@@ -1736,6 +1740,38 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 // 2026-12-23 (iteration 325, 15 variants, nothing kept: 63): the colours as three floats plus a separate alpha (alpha after or before, float* or Vec3&) or alpha first inside
 // the setter, for all colours, only unk60 or only unk70: 32 to 50 differing lines against 30 (closest: rgb then alpha for unk60, 32, which puts particles b's 0x6c in place but
 // moves the skid's 0x974 and the glow sprites' 0x720).
+// 2026-12-23 (iteration 329, 55 variants): 63 -> 27: the second particle sprite through sprite9e0 instead of a local. Open, both traced:
+// (1) Skid colour. Replaying the scheduler without the three x87 copy entries (op 162) of the colour arguments gives exactly the original's
+// order (974 968 978 984 96c 97c esi 970 980). The entries come from forwarding a parameter with one definition and one use. scene.skidMarkColor
+// loads y and z without them, but x becomes an int copy unless another store stands between its load and its store. A setter that writes alpha
+// first, for unk60 of the skid only, gives the original's bytes here (12 differing lines left, all from (2)); used for both particle sprites too it
+// moves sprite9dc's 0x6c. Not kept: one use, and the function is not exact.
+// (2) Registers of 0xb / 1. This corrects iteration 316: a full tie goes to the highest web NUMBER, not to the first use. The numbers are reused
+// from freed webs, last in first out. Condition: number(-1) > number(1) > number(0xb); ours are 96, 60, 95 (-1, 1, 0xb). They depend on the webs
+// of the code before, not on the order of the glow fields. 20 neutral spellings upstream shift all three but never swap the last two.
+// 2026-12-23 (iteration 330, 48 variants): 27 -> 18 (18 raw lines, 22 before). skid and env are real std::string (`skid = dir + "SkidMark1.tga"`,
+// `env += num`; FlareStringInl / MissingText2 before, which iteration 264 could not replace), the skid colour is read from scene.skidMarkColor, weather and
+// the flare path are read from StageScene, and every unk60 goes through SetTint. Previous lines: commit 5ddc1e21. With Sprite::SetColor for the
+// skid the real strings give 82 raw lines. LEAD: SetTint for the skid's unk60 only: 12 raw lines, all from the 0xb / 1 registers; the other four
+// unk60 have alpha last in the original (0x6c, 0x720, 0x7f4: the other 6 lines).
+// Registers of 0xb / 1, replayed from the trace (all 304 new / free events right): the trio takes its numbers in the order -1, 0xb, 1 from one batch
+// of webs freed together, highest first, so 1 gets the lowest. The original's 1 > 0xb needs that batch to END at 0xb, so that 1 takes the top of the batch
+// freed before. No single added or removed web does that; the smallest changes found need three. Field orders and locals cannot do it.
+// 2026-12-23 (iteration 330, merge review): 27 -> 6. Merged: SetTint for the skid's unk60 only (the LEAD above), not for all five. The original stores alpha
+// first there and last at the other four, so this is the order its instructions show. Four plain assignments in that order give 150 raw lines.
+// 2026-12-23 (iteration 331, 443 forms, nothing kept: 6): the trio's web numbers are 103, 102, 99 (-1, 0xb, 1; traced). Sixteen neutral forms before the glow
+// block (named or inlined results, member or local sky, a digits pointer, a reference to the skid colour, locals for the effects and textures) give the
+// same bytes one by one; 14 traced: each moves all three numbers together or not at all. 384 random mixes of the 14: 12 raw lines (as now), 72 or 130.
+// The other 43 forms tried singly (field and declaration order, references, loader as a local) are 14 to 607.
+// 2026-12-23 (iteration 333, 22 compiles, code unchanged: 6): traced: the tail block's pieces of the constants -1 / 0xb / 1 tie (priority 18) and get their web numbers in
+// the order of first use in the block (103 / 102 / 97); the original needs 1 used before 0xb. sprite6b4.unk3c = 1 before unk98 = 0xb gives the original's registers but moves
+// the load of 1 and the 0x6f0 store up (6 raw lines, now 12). Sprite's int fields as unsigned / long: same bytes. Glow helper, Sprite& and loop: 80 raw lines or more.
+// 2026-12-23 (iteration 335, 24 forms, code unchanged: 6), traced (scheduler graph and web numbers). (1) Order: every int store of the two glow sprites has one successor (the
+// branch) and priority 3072, so they are issued in source order: 0x18, 0x1c, 0x98, 0x9c, 0x3c is the original's source order, and 1 is first used after 0xb. The earlier lead
+// (1 used first) is closed. (2) Registers: the numbers of -1 / 0xb / 1 (103 / 102 / 97) come from the webs freed by the second region split (rings, 10, -1, _Nullstr, 1, &texCache).
+// Replayed (a model, not compiled): 1 to 15 extra webs made with the locals and freed before that split or after the block, or 1 to 6 neighbouring webs or any one symbol removed, never
+// give 1 a number between the other two. Two of those six not split there would, and so would some sets of 2 or more webs freed there. No source for either found.
+// Setters for the ints (blend pair, 0x98 / 0x9c, depth = 1, all five) shift the inline budget: 108 to 630 lines (now 12); chained 0x3c / 0x98: 24.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1747,7 +1783,7 @@ void Stage::InitEnvironment(const std::string& dir)
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         std::string path;
-        path = "data/global/flares/" + Live(scene).flarePath;
+        path = "data/global/flares/" + scene.obj7c;
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
@@ -1784,7 +1820,7 @@ void Stage::InitEnvironment(const std::string& dir)
             this->sky->AddLayer(layer.c_str(), (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (Live(scene).weather != 0) switch (Live(scene).weather) {
+    if (scene.weatherEffect != 0) switch (scene.weatherEffect) {
     case 1:
         obj6b0 = new RainEffect((TextureLoader*)&texCache, 0x400, 0x200);
         break;
@@ -1793,8 +1829,8 @@ void Stage::InitEnvironment(const std::string& dir)
         break;
     }
 #define loader ((TextureLoader*)&texCache)
-    FlareStringInl skid;
-    skid.AssignTmp(MissingText2(dir, "SkidMark1.tga"), 0, std::string::npos);
+    std::string skid;
+    skid = dir + "SkidMark1.tga";
     Texture* sk = loader->Load(skid.c_str(), 0x40);
     // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
     // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
@@ -1805,14 +1841,14 @@ void Stage::InitEnvironment(const std::string& dir)
     sprites908[0].unk9c = 2;
     sprites908[0].unk18 = 5;
     sprites908[0].unk1c = 6;
-    Sprite::SetColor(sprites908[0].unk60, SceneVec3(this, 0x1b8), SceneVec3(this, 0x1bc), SceneVec3(this, 0x1c0), 0);
+    SetTint(sprites908[0].unk60, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
     Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
     Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
     Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
     sprites908[0].unka0 = 0xf;
 
-    FlareStringInl env;
-    env.AssignTmp(MissingText2(dir, "CarBodyEnv"), 0, std::string::npos);
+    std::string env;
+    env = dir + "CarBodyEnv";
 #if 0 // 2026-12-17 (iteration 252): num in its own block, 20 bytes (shared the msg/loc slot group, so the CarBodyEnv temporary
       // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
@@ -1825,11 +1861,11 @@ void Stage::InitEnvironment(const std::string& dir)
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
     FUN_004c1902(stageCount, num, 10);
-    env.Add(num);
-    env.Add(".tga");
+    env += num;
+    env += ".tga";
     carEnvTex = loader->Load(env.c_str(), 0x40);
-    env.AssignTmp(*(TmpString*)&name, 0, std::string::npos);
-    env.Add("textures/particles.tga");
+    env = name;
+    env += "textures/particles.tga";
     FlareRect rc = Live(scene).flareRect;
     sprite9dc = new Sprite;
     sprite9dc->texture = loader->Load(env.c_str(), 0x40);
@@ -1840,16 +1876,17 @@ void Stage::InitEnvironment(const std::string& dir)
     Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
     Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
     sprite9dc->unk24 = 4;
-    Sprite* b = new Sprite;
-    b->texture = sprite9dc->texture;
-    b->unk98 = 0xd;
-    b->unk9c = 2;
-    b->unk18 = 5;
-    b->unk1c = 6;
-    Sprite::SetColor(b->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    sprite9e0 = b;
-    Sprite::SetColor(b->unk70, 0, 0, 0, 0);
-    b->unk24 = 4;
+    // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
+    // lines: commit d1a538c5.
+    sprite9e0 = new Sprite;
+    sprite9e0->texture = sprite9dc->texture;
+    sprite9e0->unk98 = 0xd;
+    sprite9e0->unk9c = 2;
+    sprite9e0->unk18 = 5;
+    sprite9e0->unk1c = 6;
+    Sprite::SetColor(sprite9e0->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9e0->unk70, 0, 0, 0, 0);
+    sprite9e0->unk24 = 4;
     Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
     sprite6b4.unkb8 = -1;
     sprite6b4.unk18 = 2;

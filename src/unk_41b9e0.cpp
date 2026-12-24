@@ -172,24 +172,24 @@ static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.
         dv -= vb; \
         float dot = DotGroupYZ(dv, A->n); \
         if (*(unsigned int*)&dot & 0x80000000) { \
-            c1->tri = A; \
-            c1->pt = hit; \
-            c1->n = A->n; \
-            c1->v = dv; \
-            Scale(c1->v, f1); \
-            c1++; \
+            hit1->tri = A; \
+            hit1->pt = hit; \
+            hit1->n = A->n; \
+            hit1->v = dv; \
+            Scale(hit1->v, f1); \
+            hit1++; \
             contactCount = contactCount + 1; \
         } \
         if (flag != 0) { \
             dv = -dv; \
             float dot2 = DOT_B(dv, B->n); \
             if (*(unsigned int*)&dot2 & 0x80000000) { \
-                c2->tri = B; \
-                c2->pt = hit; \
-                c2->n = B->n; \
-                c2->v = dv; \
-                Scale(c2->v, f2); \
-                c2++; \
+                hit2->tri = B; \
+                hit2->pt = hit; \
+                hit2->n = B->n; \
+                hit2->v = dv; \
+                Scale(hit2->v, f2); \
+                hit2++; \
                 other->contactCount = other->contactCount + 1; \
             } \
         } \
@@ -838,6 +838,10 @@ static __forceinline void ScaleEdge(Vec3& edge, const float& lo, const float& hi
 
 // original: FUN_0041ca70
 // FUNCTION: RALLYTROPHY 0x41ca70
+// 2026-12-23 (iteration 328): still exact; the unwind entry of the unused object now has the original's slot (ebp-0x80). Traced: a named local that
+// nothing references keeps the offset it gets while the locals are read: minus the sizes of all named locals listed up to and including it, in the order
+// of the front end's 16-bucket name hash. So the names of the locals decide it. Renamed to CollideWith's words: sph -> cc, pl -> planes, pt -> p, q2 -> v
+// (computed before compiling). Names only; previous lines: commit 3c7de961.
 // Collides the body's box with the collected track triangles: culls them by the moved box and its planes, then records the contacts.
 // 2026-12-23 (iteration 327): 54 -> EXACT. Traced: in the original an entry without code takes the integer slot of cycle 28: the x87 copy of the edge's
 // width (ScaleEdge above). The width is the first factor only if its symbol number is above those of ey.y / ey.z / ez.y / ez.z, so these are mentioned
@@ -918,39 +922,39 @@ int CarBody::Collide(TriCollector* q, int unused)
     if (head == 0) {
         return 0;
     }
-            CPlane sph;
-            CPlane pl[6];
-            ScenePoint pt;
+            CPlane cc;
+            CPlane planes[6];
+            ScenePoint p;
             // fakematch: 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
             // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
-            Vec3 q2;
+            Vec3 v;
             // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
             // LEAD, not merged: the original's unwind map has one more empty-destructor object here (state 8, ebp-0x80); what it is, is not known.
             // 2026-12-23 (iteration 315): an unused Vec3 here gives the original's state 8 and its parents, but its slot is ebp-0x14c, not
             // ebp-0x80: by the slot rule the original has only 0x64 bytes of locals before it, so it was not a plain local after pl and pt.
             // LEAD, not merged: with `Vec3 dead;` here 403 differing bytes and 390 raw lines, without it 451 and 805 (same size, 3423). Left out: the slot does not fit and the function is not exact.
-            Xform(&sph.n.x, &box.c.x, &local.Row(0).x, &position.x);
-            sph.d = box.d;
-            pt = box.a.z * local.Row(2) + position;
-            pl[0].n = local.Row(2);
-            pl[0].d = DotXYZ(pt, pl[0].n);
-            pt = box.b.z * local.Row(2) + position;
-            pl[1].n = -local.Row(2);
-            pl[1].d = DotXYZ(pt, pl[1].n);
-            pt = box.a.x * local.Row(0) + position;
-            pl[2].n = local.Row(0);
-            pl[2].d = DotXYZ(pt, pl[2].n);
-            pt = box.b.x * local.Row(0) + position;
+            Xform(&cc.n.x, &box.c.x, &local.Row(0).x, &position.x);
+            cc.d = box.d;
+            p = box.a.z * local.Row(2) + position;
+            planes[0].n = local.Row(2);
+            planes[0].d = DotXYZ(p, planes[0].n);
+            p = box.b.z * local.Row(2) + position;
+            planes[1].n = -local.Row(2);
+            planes[1].d = DotXYZ(p, planes[1].n);
+            p = box.a.x * local.Row(0) + position;
+            planes[2].n = local.Row(0);
+            planes[2].d = DotXYZ(p, planes[2].n);
+            p = box.b.x * local.Row(0) + position;
             // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
             // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
-            pl[3].n = -local.Row(0);
-            pl[3].d = DotXYZ(pt, pl[3].n);
-            pt = box.a.y * local.Row(1) + position;
-            pl[4].n = local.Row(1);
-            pl[4].d = DotXYZ(pt, pl[4].n);
-            pt = box.b.y * local.Row(1) + position;
-            pl[5].n = -local.Row(1);
-            pl[5].d = DotXYZ(pt, pl[5].n);
+            planes[3].n = -local.Row(0);
+            planes[3].d = DotXYZ(p, planes[3].n);
+            p = box.a.y * local.Row(1) + position;
+            planes[4].n = local.Row(1);
+            planes[4].d = DotXYZ(p, planes[4].n);
+            p = box.b.y * local.Row(1) + position;
+            planes[5].n = -local.Row(1);
+            planes[5].d = DotXYZ(p, planes[5].n);
 
             // keep the triangles not entirely outside one of the planes
             Tri* scan = head;
@@ -959,7 +963,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             while (scan != 0) {
                 Tri* cur = scan;
                 // 2026-12-23 (iteration 326): through TriMask. Previous lines: commit 287a887f.
-                unsigned int c = TriMask(scan->v[0], scan->v[1], scan->v[2], pl);
+                unsigned int c = TriMask(scan->v[0], scan->v[1], scan->v[2], planes);
                 scan = scan->next;
                 if (c == 0) {
                     cur->next = 0;
@@ -1236,6 +1240,8 @@ int ColBody::Collide(TriCollector* q, int unused)
 }
 #endif
 // FUNCTION: RALLYTROPHY 0x41d7d0
+// 2026-12-23 (iteration 328): still exact; the unused object's unwind slot is the original's (ebp-0x68), by the name rule above Collide 0x41ca70.
+// q -> v, shA / shB -> ta / tb (Collide's names), c1 / c2 -> hit1 / hit2 (here and in the macro RECORD). Names only; previous lines: commit 3c7de961.
 // 2026-12-23 (iteration 326): 81 -> 0, exact. Computed: the reloads of v[0] / v[2] take edx / ecx / ecx when the pad webs outrank them, which
 // needs two more webs in the block before the first mask and one fewer in the third: TriMask taking the three vertices gives both. A (head)
 // declared before shA / shB settled the last 4 lines (found by trying). A named mask variable here costs 24 lines.
@@ -1252,7 +1258,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     SphC cc;
     CPlane planes[6];
     ScenePoint p;
-    Vec3 q;
+    Vec3 v;
     XformT(&cc.x, &col->box.c.x, local.m, &position.x);
         cc.r = col->box.d;
     {
@@ -1344,13 +1350,13 @@ int CarBody::CollideWith(CarBody* other, int flag)
     DAT_00508510.Init();
     // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
     Tri* A = head;
-    CShape shA, shB;
+    CShape ta, tb;
     // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
     // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
     // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
     // order c2, c1, v1, A: commit 6c4453f).
-    BodyElem* c1 = elems + contactCount;
-    BodyElem* c2 = other->elems + other->contactCount;
+    BodyElem* hit1 = elems + contactCount;
+    BodyElem* hit2 = other->elems + other->contactCount;
     int hits = 0;
     int gen = 1;
     Vec3 v1 = vel;
@@ -1370,7 +1376,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         float* a1 = &A->v[1]->x;
         float* a2 = &A->v[2]->x;
         float* An = &A->n.x;
-        shA.Init(a0, a1, a2, An, A->d);
+        ta.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
             int near2 = ((Sph*)A)->Contains(B->c, B->r);
@@ -1379,34 +1385,34 @@ int CarBody::CollideWith(CarBody* other, int flag)
                 float* b1 = &B->v[1]->x;
                 float* b2 = &B->v[2]->x;
                 float* Bn = &B->n.x;
-                if (shA.Test(b0, b1, b2, Bn, B->d)) {
+                if (ta.Test(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
                     Vec3 tmp;
-                    if ((int)*B->e[0] != gen && shA.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                    if ((int)*B->e[0] != gen && ta.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         *B->e[0] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[1] != gen && shA.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[1] != gen && ta.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[1] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[2] != gen && shA.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[2] != gen && ta.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[2] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    shB.Init(b0, b1, b2, Bn, B->d);
+                    tb.Init(b0, b1, b2, Bn, B->d);
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
-                        shB.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotGroupXZ)
                     }
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
-                        shB.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotGroupXZ)
                     }
                     if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
-                        shB.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotGroupXZ)
                     }
@@ -1496,6 +1502,8 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 
 // original: FUN_0041ef60
 // FUNCTION: RALLYTROPHY 0x41ef60
+// 2026-12-23 (iteration 328, code unchanged): unused3's unwind slot is -328, the original's -304. By the name rule above Collide the named locals listed
+// before it are 24 bytes too many (12 if one 4-byte local precedes it in its block, 8 if it comes first there); renaming cannot remove them.
 // 2026-12-23 (iteration 314): EXACT (104 -> 0 differing of 3319, x87check events 2 -> 0). What was left was symbol numbers (tools/c2trace/key.py):
 // one `eps` local for the twelve 0.001f, SurfaceValue() at the three table reads (it loads elasticity before `imp`), m selected and scaled as floats
 // component by component (no m2), fv copy-constructed, and the work sum split after x. unused3 (nothing reads or writes it) stays: the
@@ -1505,6 +1513,13 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // (-0x138, -0x148, -0x154, -0x160), 234 variants with one other local renamed as well: never -0x130.
 // Response of the body to its contact records (elems): sums the approach velocities per axis, turns each contact into an impulse and
 // a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
+// 2026-12-23 (iteration 332): still open. With unused3 alone in its own block (braces around m and what follows) the slot is -312 and the code exact;
+// the last 8 bytes need two scalar locals fewer, and every removal tried changes the code (21 forms; `static const float eps` included).
+// 2026-12-23 (iteration 334, code unchanged): the 24 bytes are explained, one numbering condition is left. grip, tg and f are ours: written as an inlined
+// GripForce(force, speed, grip) called with the three products they held, the code differs only in three operand orders (12 lines), and the named locals
+// before unused3 are 12 bytes fewer. With loop 3's `d` under a name of a later bucket (`dir`) localslots.py then gives unused3 -304, the original's
+// slot (computed, not built). Left: about 6 more symbols (mod 8). With Scale(m, d) for the three `m *= d` lines, 6 assigned dummies are exact; with one
+// helper for the sign-selected scale of `a`, 7 are. Lead, not merged: analysis/leads/respond_334_gripforce.patch.
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {

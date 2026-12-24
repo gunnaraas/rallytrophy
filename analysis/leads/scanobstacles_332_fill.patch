@@ -1,0 +1,54 @@
+--- src/unk_49fee0.cpp
++++ lead fill_obstacle
+@@ -116,6 +116,26 @@
+     return s;
+ }
+ 
++static inline void FillObstacle(AIDriver* self, int i, CarBody* body)
++{
++    Obstacle* ob = &self->obstacles[i];
++    ob->valid = 1;
++    ob->unk0.x = body->position.x;
++    ob->unk0.y = body->position.y;
++    ob->unk0.z = body->position.z;
++    self->obstacles[i].unk0.y = 0;
++    ob->leftDone = 0;
++    ob->rightDone = 0;
++    ob->side = 0;
++    self->BuildObstacleCorners(ob, body);
++    ob->unk4c.x = body->local.m[8];
++    ob->unk4c.z = body->local.m[10];
++    ob->unk4c.y = body->local.m[9];
++    ob->unk40.x = body->vel.x;
++    ob->unk40.y = body->vel.y;
++    ob->unk40.z = body->vel.z;
++}
++
+ // NONMATCHING: RALLYTROPHY 0x49ffa0
+ // 2026-12-23 (iteration 332, 58 variants, code unchanged: 1142 / 183). The success arm as an inline helper (Obstacle pointer or index, CarBody) does
+ // not move the argument registers after `diff`. With the zero through the array (`self->obstacles[i].unk0.y = 0`, the rest through `ob`) it has the dead
+@@ -298,23 +318,8 @@
+ #endif
+         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
+             if (ownSpeed > otherSpeed || unk164 == 1) {
+-                Obstacle* ob = &obstacles[i];
+                 unkbc = 1;
+-                ob->valid = 1;
+-                ob->unk0.x = ocb->position.x;
+-                ob->unk0.y = ocb->position.y;
+-                ob->unk0.z = ocb->position.z;
+-                ob->unk0.y = 0;
+-                ob->leftDone = 0;
+-                ob->rightDone = 0;
+-                ob->side = 0;
+-                BuildObstacleCorners(ob, ocb);
+-                ob->unk4c.x = ocb->local.m[8];
+-                ob->unk4c.z = ocb->local.m[10];
+-                ob->unk4c.y = ocb->local.m[9];
+-                ob->unk40.x = ocb->vel.x;
+-                ob->unk40.y = ocb->vel.y;
+-                ob->unk40.z = ocb->vel.z;
++                FillObstacle(this, i, oc->body);
+                 obstacleCount++;
+             } else {
+                 obstacles[i].valid = 0;

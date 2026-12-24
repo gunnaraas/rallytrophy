@@ -71,7 +71,7 @@ def original_size(obj, symbol, address, pe=None, original_relocs=None):
 
 
 def compare(obj, symbol, pe, original_relocs, address, size, limit):
-    """Return (built_disasm, original_disasm, differing_bytes) with linker fields zeroed."""
+    """Return (original_disasm, built_disasm, differing_bytes, built_length, original_length) with linker fields zeroed."""
     built, masked, targets = coff_function(obj, symbol)
     built = built.rstrip(b"\x90\xcc")
     image = pe.b[pe.rva_to_off(address - IMAGE_BASE):]

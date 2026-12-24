@@ -356,12 +356,11 @@ void Config::Define(const ConfigKey* keys, int count)
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
 // The filename is the implicit const char* -> string temporary; two extra vector::size() calls before the message
 // use up inline budget so VC6 keeps _Tidy out of line.
+// 2026-12-23 (iteration 332): unwind data identical (maxState 12) and the two discarded size() calls are gone: the dead `new` below gives the
+// original's state 11 and spends the same inline budget. Previous lines: commit b86f1ed4.
 // History: analysis/history/config.md
 int Config::Validate()
 {
-    // fakematch: discarded size() calls spend inline budget the original spent on something unknown (see above).
-    m_entries.size();
-    m_entries.size();
     for (unsigned int i = 0; i < m_entries.size(); i++) {
         if (!m_entries[i]->m_assigned) {
             std::string message;
@@ -369,6 +368,11 @@ int Config::Validate()
             message += m_entries[i]->m_name;
             message += "'\n";
             throw file_error(m_filename, message);
+            // fakematch: 2026-12-23 (iteration 332): dead block found by trying; what the original had here is unknown.
+            // That the original had dead code with a `new` or a string temporary here is proved by its unwind table (NOTES, iteration 231).
+            if (0) {
+                new std::string(message);
+            }
         }
     }
     return 1;

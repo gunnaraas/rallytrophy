@@ -12123,3 +12123,209 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   Plane tests: the bases of nx / ny / nz are shared expressions 1453 / 1392 / 1449; 1 or 2 more are needed between nz's and nx's base. Correction to iteration 326: the count of symbols alone cannot do it in this form.
 - Common sign of both functions: SHARED EXPRESSIONS are missing. Next question: which value does the original compute twice there (a repeated member path, an index, a global read again)?
 - Result of iteration 327: 2068 -> 2069 / 16.
+
+## Iteration 328, first part (names decide the slots of unused locals; unwind data of Collide / CollideWith exact) (2026-12-23)
+
+- RULE (traced, c2 0x107011e1, 0x10703f31, frame layout 0x10733d67): every named local gets a provisional offset when it is read; the layout moves only locals that something references. An unused object therefore stays at minus the sizes of all
+  named locals up to and including itself, outer blocks first, within a block by a 16-bucket hash of the NAME (x = (x << 2) + (x >> 4) + c; bucket (x ^ (x >> 16)) & 15; same bucket: last declared first). 359 of 359 test names right.
+  tools/localslots.py computes it. It is EVIDENCE about the original's names and local sizes wherever an unused object shows in the unwind data.
+- Collide (state 8, ebp-0x80) and CollideWith (state 3, ebp-0x68): unwind data now identical, by computed renames only (cc, planes, p, v; v, ta / tb, hit1 / hit2). Many names fit a bucket, so the names are consistent with the original, not proved.
+- Respond 0x41ef60 state 17 (built -328, original -304): the named locals before `unused3` are 24 bytes too many (12 or 8 with another name): a local too many or too large, not a name.
+- AIDriver::UpdateLookAheadTarget 0x49d970 state 2 (built ebp-0x68, original ebp-0x80) is the same kind.
+- TraceNodeSweep 0x4bb3a0 (100): at the loop head the chunk pointer (156) is coloured before the count's widening temp (108); the original needs the count first. 1.00 (0x4b6c20) reads count, then material from one chunk pointer.
+- ScanObstacles 0x49ffa0 (183): the registers after `diff` are scratch picks that rotate only for temps of one block; ours shares &oc->body->vel and &ocb->vel across blocks, so they become coloured webs. Neither may be shared, and the body web has
+  to rank above `this`. LEADS: analysis/leads/scanobstacles_328_mix0.patch (167) and mix1.patch (1147 B / 173, first form with the dead y copy and two separate exits); refused, one read goes through oc->body and its neighbour through ocb.
+- Baselines: 2069 / 16, ehcheck 6 (540 / 534), reloccheck 32 / 0, relocset 1 of 16, phantoms 401.
+- Follow-up, same iteration: AIDriver::UpdateLookAheadTarget 0x49d970 unwind data identical (sideways -> toTarget, unused -> side, computed with tools/localslots.py before compiling). ehcheck 6 -> 5 (540 / 535). Left: Config::Validate and
+  CreateTextRenderers (number of states), ColModel's constructor and ConvertImageFormat (another string class' destructor, 0x430720), Respond (24 bytes).
+
+## Iteration 328, third part (ProcessContacts and UpdateWheelContact exact) (2026-12-23)
+
+- Car::ProcessContacts 0x459910 (3722 bytes): 92 -> EXACT. Computed: the `part` webs (90) have to be coloured before loop 2's cursor (97); `local` as a reference of its own adds a web (100). The four falloffs, tuned one by one before, are ONE
+  spelling now, and `position` as a reference gives the shift of 2 temporaries they need (found among 8 spellings).
+- Car::UpdateWheelContact 0x45c700 (1144 bytes): 77 -> EXACT, and typed: Wheel / CarSpring members for the walking pointers r and wp. (1) Base registers: the loop pass keeps the field address with the most uses; an address reached through a
+  reference or a sub-object is made one round later and visited first. (2) Scheduler: accesses through references with equal offsets get alias edges. (3) A small struct copy through a reference gives the store before it TWO alias edges, element
+  stores give one. Tagged fakematch: the references `local` / `position`, `top` / `rate` / `height` / `active`, `range` / `params`.
+- Unwind data of UpdateWheelContact: the unused Vec3 named `v` gets the original's ebp-0x58 (computed first). The same name fits in Collide, CollideWith and here: probably one habit of the authors (a Vec3 v declared and never used).
+- Result of iteration 328: 2069 -> 2071 / 14, 96.73% of the bytes. Baselines: ehcheck 5 (542 / 537), reloccheck 32 / 0, relocset 1 of 14, phantoms 401.
+- LEVER for the rest: a line that was tuned differently at several places is suspect; write it once, then look for the global shift.
+
+## Iteration 329 (Sky::Update exact; InitEnvironment 27; ProjectMeshes down to one hunk as a lead) (2026-12-23)
+
+- Sky::Update 0x475eb0 (1441 bytes): 49 -> EXACT. Length3 (the helper of the exact Stage::UpdateAnimal) with its result in a local (read from the diff); found by trying: `v` holds the y half extent as well, and (float)cos beside sinf. Both tagged
+  fakematch, neither works alone.
+- Stage::InitEnvironment 0x4137c0: 63 -> 27: the second particle sprite through sprite9e0, like its twin sprite9dc. Left: (1) skid colour: a setter that writes alpha first for the skid's unk60 gives the original's bytes (12 lines left, all from
+  (2)); (2) registers of 0xb / 1. CORRECTION to iteration 316: a full tie goes to the highest web NUMBER, not the first use; numbers are reused from freed webs, last in first out. Needed: number(-1) > number(1) > number(0xb); ours 96, 60, 95.
+- ParallelShadow::ProjectMeshes 0x471ab0: source 597, LEADS: projectmeshes_329_one_hunk.patch 12 bytes in ONE hunk (1788 B): EmitVertex with one exit, the plane loop as OutsideShadow(a, b, c), the three tests as one PlaneDistance(plane, p), every sum
+  in z, y, x order, no extra references. Not merged: OutsideShadow has one call site and the function is not exact. Left: the first plane test's operand order: the base number of v0's fields mod 4 has to be above the plane's y. No spelling of
+  the helper changes it (120 forms), nor do 512 combinations of the neutral forms before v0: do not scan again, trace the numbers (projectmeshes_329_12bytes / _outside_shadow are older forms).
+- ParallelShadow::Prepare 0x470940 (167): LEAD prepare_329_setinverse.patch (161): one SetInverse(out, m) for both matrix steps, with SetInverseOf inline: all operand orders of both sets of sums right. Needs SetInverseOf inline in
+  include/scene_object.h, Vec3 rows in the matrix, and RasteriseObject has to refuse the expansion. Left: light tests, plane 0, scheduler window of the sums.
+- StageSign::Step (18): `dir.y` has to be number 681 or 682: 21 expression temporaries fewer at the 161st named symbol, at most 512 at the end, and a mod 8 relation for the drag's force.x. One form meets the first two and flips the third.
+- Car::LoadTextures (35): in natural store order the schedule is right and only the registers of 2 / 0xf / 1.0f are wrong: the 1.0f web has to be live across both 0xf stores, so that 0xf gets no register.
+- Result of iteration 329: 2071 -> 2072 / 13, 96.92% of the bytes. Baselines: ehcheck 5 (543 / 538), reloccheck 32 / 0, relocset 1 of 13, phantoms 401.
+- LESSON confirmed: writing the uneven lines ONE way removed 3 of the 4 last hunks of ProjectMeshes; the references that had been tuned in became unnecessary.
+
+## Iteration 330, first part (InitEnvironment 6, real strings; conditions of three near misses) (2026-12-23)
+
+- Stage::InitEnvironment 0x4137c0: 27 -> 6. skid and env are real std::string (FlareStringInl and MissingText2 have no live user left: header wish), the colours, weather and flare path are read from the typed StageScene, and the skid's colour is
+  written alpha first (SetTint, one use, tagged; the original's instructions show that order only there; four plain assignments: 150 raw lines). Refused: SetTint for all five colours (18), it contradicts the original at three of them.
+  Left: registers of 0xb / 1. Replayed web number allocator (all 304 new / free events right): the trio takes its numbers in the order -1, 0xb, 1 from one batch of webs freed together, highest first; the original needs the batch to END at 0xb, so
+  that 1 takes the top of the batch freed before. No single added or removed web does it, the smallest changes found need three.
+- ShadowUpdater::Update 0x4b9d30 (16): reproduced that 2 + 20 dummies, the reordered invProd sums and an accumulated b give an EXACT build. key.py: unparenthesised sums are sorted by the sum of the two field numbers. One uniform text for the
+  three invProd sums cannot give the original (6 term orders, 2 factor orders, every start number): either something before already numbers prod's fields, or the three texts differ in the original.
+- RainEffect::Update (36) and PrintWide (9): conditions unchanged, no variant compiled (about 260 and 290 forms are on record).
+- The 1.00 counterpart of InitEnvironment exists (tail 0x4124a7 to 0x412a5c) although v100.py lists none; same stores, same registers.
+
+## Iteration 330, second part (ProjectMeshes exact; Prepare lead at 17) (2026-12-23)
+
+- ParallelShadow::ProjectMeshes 0x471ab0 (1788 bytes): 597 -> EXACT, x87check 0 of 22. EmitVertex with one exit, PlaneDistance() for plane tests 2 and 3, references for the face, the sphere and the planes at the head of the loop body, `d` in three
+  steps. Computed: test 1 is (x + y) + z, `planes` stands before v0, and the count of shared expressions before v0 changes by one (predicted, then confirmed by one compile: 24 -> 14 lines). Found by a grid: which neutral forms supply
+  that count (336 + 451 forms, one exact; tagged fakematch). The lead patches of iterations 326 to 330 are deleted (in git at commit 0acd26a1).
+- CORRECTION to iteration 329: the "one hunk" lead had the first plane test as (z + y) + x, a real rounding difference, not an operand tie. The merge review had read the diff the wrong way round: in tools/c2trace/vscan.py's diff lines `-` is the
+  ORIGINAL and `+` is OURS. The 632 variants of that review aimed at the wrong target.
+- METHOD that worked: trace -> condition (a count is off by one, mod 4) -> ONE bounded grid over readable neutral forms (references, declaration places, steps of a sum), scored by diff lines. A grid without the condition found nothing.
+- ParallelShadow::Prepare 0x470940 (167): LEAD analysis/leads/prepare_330_17bytes.patch, 17 bytes, x87check 0 of 54: SetInverse(out, m) for both steps and for RasteriseObject; both sets of sums and the scheduler window are the original's. Blocker: the
+  first four row copies have to be direct Vec3 copies of m[i*4] (raw casts); Row(i) regroups five sums (a rounding difference; check with insdiff --resolve, the masked scan hides it). Inferred: the original's matrix has real Vec3 row members:
+  a header round for SceneTransform. SetInverseOf inline in include/scene_object.h does not work (LoadConfig flips, ShadowUpdater::Update and TraceNodeSweep grow); inline in src/unk_46fdf0.cpp it does. Left: light test 1 x, light test 3 z, plane 0 z / y.
+- Result of iteration 330: 2072 -> 2073 / 12, 97.16% of the bytes. Baselines: ehcheck 5 (544 / 539), reloccheck 32 / 0, relocset 0 of 12, phantoms 401.
+
+## Iteration 331, first part (four near misses: no bytes; Step's condition corrected) (2026-12-23)
+
+- StageSign::Step 0x40a850 (18): CORRECTION: dir.y has to be symbol 681 exactly (the key of a product wraps at 683 for SquaredLength's squares, at 682 for those under Length()'s sqrt). LEAD analysis/leads/step_331_one_swap.patch (12 bytes, x87check
+  0 of 48): fields 681 / 683 and the drag relation right; one swapped pair left: `fstp [g.y]` against the load of force.x, both ready in cycle 0, the original stores first. Its parts were picked by score (a reference only for b, holderA kept but
+  holderB dropped, ...): not merged. About 780 forms.
+- ShadowUpdater::Update 0x4b9d30 (16): with the reordered invProd sums and an accumulated b exactly 2 + 20 dummies are exact; 1 + 20, 2 + 19, 2 + 21 and 2 + 10 are not. A grid of 384 natural forms gave nothing; no source for the 22 symbols found.
+- Stage::InitEnvironment 0x4137c0 (6): 16 neutral upstream forms move the web numbers of -1 / 0xb / 1 (103 / 102 / 99) together or not at all; 384 mixes: 12 raw lines at best, as now.
+- WrappedGlyphFont::PrintWide 0x4a97f0 (9): 96 forms of `left = x` with `pen = left`: 68 raw lines or more (18 now).
+
+## Iteration 331, second part (Prepare 167 -> 15 with typed matrix rows) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940: 167 -> 15 (3336 bytes, x87check 0 of 54), no raw casts. SceneTransform has a union of m[16] and the rows right / up / forward / position (MatrixRow, x y z) with w0..w3. SetInverseOf 0x472c90 is inline in
+  src/unk_46fdf0.cpp (still exact), SetInverse() serves Prepare twice and RasteriseObject once, SetAffineColumn() twice. The lead patches of 329 and 330 are deleted (in git at commit 7cca5d8f).
+- Traced: a row named as a member gets its symbol number among Prepare's own symbols (m[12]: 539), through Row(i) later (1210); the number is part of the key that groups the sums. An accessor cannot replace the member.
+- CORRECTION to iteration 330: the rows were probably not Vec3 members. VC6 accepts them in the union, but matrix copies then go member by member (21 functions differ, SceneNode::CopyFrom and UpdateInertia among them).
+- Header spelling is a residue choice (tagged): `MatrixRow row[4]` flips LoadConfig, rows with the fourth float flip Car::Car and SnowFall.
+- Left, two operand swaps without a rounding difference. Light test 1 x: exactly 6 more symbols between `dir` (9) and `fwd` (10), c.z's number staying at 968 or above. Light test 3 z: exactly one more shared expression between up->z (1334) and
+  right->z (1419), none before. Refused: DotZYX for planes 1 and 2 (regroups the sums); vectors declared between dir and fwd (move the unwind states). Grids: 280 + 80 + 72 forms, none meets both.
+- Result of iteration 331: 2073 / 12, no new exact function. Baselines: ehcheck 5 (544 / 539), reloccheck 4 / 0 (was 32 / 0: masked operand swaps in Prepare), relocset 0 of 12, phantoms 401.
+
+## Iteration 332, first part (CanOvertake, ScanObstacles: no gain) (2026-12-23)
+
+- Forms chosen by hand from the conditions of iterations 327 and 328, no new trace. The 1.00 counterparts (0x498640, 0x4993b0) have the same code: no new lead from there.
+- AIDriver::CanOvertake 0x49f1f0 (338): 25 variants (helpers taking the car, the velocity or a / b; a / b as whole copies; speed1 written open): the same or worse.
+- ScanObstacles 0x49ffa0 (183): 58 variants. LEAD analysis/leads/scanobstacles_332_fill.patch (1147 bytes, 178 differing, but 66 diff lines against 58): an inline FillObstacle(this, i, body) that writes unk0.y through this->obstacles[i]
+  gives the dead y copy and the two separate exits without the v4 / ForwardSpeed changes of 328. Not merged: two spellings of one access, cursor base +4 (original +8). No helper form moved the registers after the `diff` call.
+
+## Iteration 332, second part (ApplyDetailSettings exact; TraceNodeSweep lead at 27) (2026-12-23)
+
+- MenuScreen2A8::ApplyDetailSettings 0x42a210: 46 -> EXACT (159 -> 165 bytes) with `if (*GetCaps() & 4) x = 1; else x = 0;`. Traced: `>> 2 & 1` and `?:` are one shift tree before the unused-bits pass 0x1072865c, which drops a mask whose upper
+  24 bits nobody reads; with if / else that pass sees a branch, which becomes the shift one pass later, and the byte's widening is the `and ecx,0xff`.
+- LEVER: where the original has `and r,0xff; shr r,n; and r,1` (or a setcc with an extra mask), try if / else assigning constants.
+- TraceNodeSweep 0x4bb3a0 (100): traced: count and loop counter are one web, split, its short part (108) coloured after the chunk (156). A separate loop counter makes the count a short web (224 to 280): ecx as in the original. LEAD
+  analysis/leads/TraceNodeSweep-count-first.cpp.txt: 27 bytes, all 30 x87 events equal (7 differ now). Not merged: order of four statements chosen from a grid of 24, the counter used once. Left: records' begin gets edx (original ebx) and the
+  chunk ebx (original edx): the chunk has to hold edx when begin is coloured (inferred, not tested).
+
+## Iteration 332, third part (unwind data: 5 -> 2 definite findings) (2026-12-23)
+
+- ColModel's constructor 0x419f30 and ConvertImageFormat 0x4ab010: the local std::string stand-in was called CStr like the real char* wrapper, so its destructor resolved to 0x4bc8b0; renamed ColString / ImgString: 0x430720 as in the original
+  (computed; the VidString precedent of iteration 231). LESSON: a stand-in must not share the name of a real class, `/alternatename` and the resolvers go by name.
+- Config::Validate 0x4079c0: a dead `if (0) { new std::string(message); }` after the throw gives the missing state 11 and replaces the two discarded size() calls (one invented statement for two; all functions of the file exact). Iteration 231
+  proved that the original had dead code there; its text is unknown. Tagged fakematch.
+- Game::CreateTextRenderers 0x430cf0 (maxState 11 / 5): still not landed. It would need six invented statements that replace nothing.
+- CarBody::Respond 0x41ef60 state 17 (-328, original -304): unused3 in a block of its own gives -312 with exact code (16 of 24 bytes); the last 8 need two scalar locals fewer before it; 21 forms, none exact. Not merged.
+
+## Iteration 332, fourth part (Prepare exact; LoadTextures unchanged) (2026-12-23)
+
+- ParallelShadow::Prepare 0x470940 (3336 bytes): 15 -> EXACT, x87check 0 of 54. Computed: six symbols between dir (9) and fwd (16), four of them with an address expression (dir.z = 1242); test 3 reads LightRow(2) directly, so its address
+  expression sorts first; plane 0 needs number(c.z) + 2 x number(DAT_00509508) >= 2048. References to the light's right row, the caster's right row, the box and its corners and the named 0.01f supply the six without code. Found by a
+  grid of 256 forms (93 exact, the one with the fewest changes kept): the caster loop reads casters[i] without a local. Tagged: a computed set, not evidence of the authors' declarations. The 1.00 counterpart (0x46ab90) gives no source for them.
+- Symbol numbers are handed out in blocks of 32 in the order the pools run out, so a few more symbols can move a later number DOWN.
+- Car::LoadTextures 0x463940 (35): 15 forms, no trace. A shared colour object, temporary colours and SetColor do not lengthen the 1.0f web (the constant is propagated first); `if (!(flags & 2)) { ... }` around the rest: 125 lines against 4.
+
+## Iteration 332, fifth part (FUN_004a2270 and RainEffect::Update: no bytes, conditions) (2026-12-23)
+
+- FUN_004a2270 (1): read: only the second jump-cleanup pass does tail merges. Computed, two ways to the original's layout: (1) the miss block follows an unconditional jump and does not fall into the exit: it then merges into the early return at any
+  length and the loop bottom gets the copy (in our forms it follows the loop's `jl`, or is last before the exit); (2) the !found arm still holds an instruction that emits no code. Tried for (2): constructor-only locals, dead locals with
+  destructors, `__assume`, an outer `while (found)`: none. Grid of 232 forms: none better than 1 byte.
+- RainEffect::Update 0x473470 (36): traced: symbols are numbered in three passes: fields named in the body; offset-0 fields reached through inlined references; offset-4 and offset-8 fields of those references, in text order. LEAD
+  analysis/leads/raineffect_332_32bytes.patch (32 bytes, 24 -> 16 raw lines, x87 unchanged): wind only through Vec3 methods and helpers puts its y and z after the quotient. Not merged: a one-use reference and two casts. Left: A.y, A.z, B.y, B.z
+  below `size` with A.x and B.x above it; a reference helper puts x first, naming the fields puts all three first. A Vec3 previousPosition in include/view_object.h gains nothing.
+
+## Iteration 332, sixth part (StageSign::Step, ShadowUpdater::Update: conditions) and result (2026-12-23)
+
+- StageSign::Step 0x40a850 (18, lead 12): the swapped pair `fstp [g.y]` / load of force.x, replayed in schedsim.py. Two ways: (a) fstp FIRST in its window (sqrtf): it needs alias edges to BOTH the force.x and the force.z load, or a priority
+  above 83968 (it has 52225); (b) fstp LAST in the window before ((float)sqrt): the force.z load has to precede force.y's fadd (two more out-edges, or an edge to the fadd). Ruled out: g aliased (gives (a), but force.z += g.z is no longer an integer
+  copy); g's EH marker after the y store (corrects iteration 311); g[1], other constructions of g, a reference to force, += helpers in other orders (147 forms).
+- ShadowUpdater::Update 0x4b9d30 (16): CORRECTION to iteration 330: the key of a product of two local fields is larger number + 2 x smaller number, mod 2048; the larger key goes first. Own symbols are numbered first, then inlined code (offset-0
+  fields at the dereference, y and z in a later pass), so one uniform text CAN give rows with different operand orders. analysis/leads/shadowupdate_332_uniform.patch: the same helpers for all inverses, normalisations and cross products, 1750
+  bytes, 83 differing, dir's length summed in another order (x87check fails): research only, not for merging. With 7 to 9 more symbols its invProd sums are all right. No source for them, 1.00 (0x4b5400) has nothing more. About 545 forms.
+- RESULT of iteration 332: 2073 -> 2075 / 10 (ApplyDetailSettings, ParallelShadow::Prepare), 97.63% of the bytes, ehcheck 5 -> 2 definite. Baselines: ehcheck 2 (545 / 543), reloccheck 4 / 0, relocset 0 of 10, phantoms 401 definite / 53 suspect.
+
+## Iteration 333, first part (CanOvertake and ScanObstacles exact) (2026-12-23)
+
+- AIDriver::CanOvertake 0x49f1f0: 338 -> EXACT. (1) Traced: speed2 is used once, so pass 0x10711afa forwards its statement into the division and simplifies it again; its field reads become loads (op 15d) with op 15b temporaries that do not merge
+  with q2's. speed1 is used three times and is not forwarded; a local inside Length() that is forwarded gives it the same treatment. (2) Read: the x87 allocator 0x1076590f keeps only webs that nest; for z to move through an integer
+  register the fields are copied x, y, z. (3) a.z is numbered before a.y: copy in an inlined constructor, q1 names a.z first. (4) b by the same constructor.
+- AIDriver::ScanObstacles 0x49ffa0: 183 -> EXACT. From iteration 328's condition (which reads share &body->vel) and a grid of 288 paths: r3 through oc->body, v4's velocity through ocb, ForwardSpeed(CarBody*), a `body` local in the success
+  arm (v4 and the local tagged); by trying: the success arm through obstacles[i] with whole-vector assignments: that gives the dead y copy, the +8 cursor and the separate exits. About 430 forms, over the limit.
+- LEVER: when squares or field reads merge with later ones but the original keeps them apart, look whether the earlier statement is forwarded (used once, or holding a local that is).
+- LEVER: a dead copy of one component = a whole-vector assignment followed by a store of that component.
+
+## Iteration 333, second part (PrintWide exact; LoadTextures conditions) (2026-12-23)
+
+- WrappedGlyphFont::PrintWide 0x4a97f0: 9 -> EXACT, no steering. One variable `pen` (no `left`), every scaled step written out at its use, as in the exact sibling Measure 0x4aa5a0. Traced: a `bearing` local lets `pen += bearing` and the later
+  `pen += advance` fuse into one tree behind the vf68 call; pen then lives across the call and leaves the x87 stack. The old condition (`left` before `baseY`) was wrong: it described a variable of ours, not of the original.
+- LESSON: about 390 forms varied OUR locals. Before computing a condition for a named local, build the form WITHOUT it, in the spelling of the nearest exact sibling.
+- Car::LoadTextures 0x463940 (35): two conditions. Order (solved): the 1.0f load has to rank below the load of 2 and both blend stores and above the store at 0x98: alias edges from accessor stores at a non-zero offset (BlendOf / StateOf on
+  all five stores with a blend group that starts before 0x18). This corrects the note that natural order alone has the right schedule. Registers (open): 1.0f has to be used before the 0xf store at 0xa0 by something that leaves no code; with a
+  diagnostic extra 1.0f store the block is the original's instruction for instruction.
+
+## Iteration 333, third part (TraceNodeSweep exact; InitEnvironment condition) and result (2026-12-23)
+
+- TraceNodeSweep 0x4bb3a0: 100 -> EXACT, x87check 7 -> 0 of 30. Computed: material's web takes edx, which empties the index web's allowed set (it splits early and gets edi); twoSided has to be computed before the record is read, then the
+  records' begin is left ebx only; count with a separate loop counter. Left was one operand tie: the inlined parameter for the segment's start needs a number 0 mod 8, the record's 1. Found by a grid of 384 forms (two exact): `start` and
+  `center` references, t2 with the offset taken off at once, NotPositive() (tagged). The segment's members have their names now (was s[k]).
+- When a web must avoid a register, look for a value that can die before that web's last read: computing a derived value early removes the pressure.
+- An inlined parameter is dropped if its argument is a plain local or reference; it keeps a number of its own if the argument is an address expression.
+- Stage::InitEnvironment 0x4137c0 (6): traced: the last block's pieces of -1, 0xb and 1 tie at priority 18 and are numbered in the order of their FIRST USE in the block (103 / 102 / 97); the highest is coloured first. So 1 has to be used
+  before 0xb there, with the load of 1 and the store at 0x6f0 where they are. `sprite6b4.unk3c = 1` before `unk98 = 0xb` gives the registers but moves the store up (6 raw lines against 12): not merged, the original's order contradicts it.
+  8 variants of Sprite's integer types: same bytes.
+- RESULT of iteration 333: 2075 -> 2079 / 6 (CanOvertake, ScanObstacles, PrintWide, TraceNodeSweep).
+
+## Iteration 334, first part (FUN_004a2270 exact; RainEffect condition) (2026-12-23)
+
+- FUN_004a2270 0x4a2270: 1 -> EXACT, no steering. Three scans one after the other, each with its own flag, as in the exact sibling FUN_004a2440: devices, adapters (stores DAT_0056b984, sets its flag, breaks), modes (reads DAT_0056b984 back).
+  About 500 older forms all had the mode scan INSIDE the adapter loop, so no loop or return form could be right. Found by trying the sibling's structure, no trace. With `j` instead of the global read back it stays at 1 byte.
+- LESSON (with PrintWide): one wrong byte can come from a wrong overall structure. Rebuild the function in the structure of its nearest exact sibling before any work on the last bytes.
+- RainEffect::Update 0x473470 (36, lead 32): traced: the operand key is the symbol number mod 2048; in the lead `size` = 542, A.x / B.x = 989 / 991, A.y to B.z = 1160 to 1166. Diagnosis: the lead plus 889, 897 or 929 dummy ints at the head is
+  EXACT (no other count from 880 to 935), so the four products are its only fault. Condition: about 890 more numbers before A.y (y and z wrap below size), or y and z numbered before `size` and B.x after it (likelier: 1.00, 0x46da00, has
+  the same orders with a shorter splash part). Symbols of the previous function or file-scope names change nothing. A Vec3 previousPosition in include/view_object.h: 20 raw lines against the lead's 16.
+
+## Iteration 334, second part (LoadTextures exact; StageSign::Step lead at 14) (2026-12-23)
+
+- Car::LoadTextures 0x463940: 35 -> EXACT on the real Sprite class: Sprite::SetColor for every colour group, each sprite written through its member (v->flares[0]->unk18 = 2), as in the exact Stage constructor. The FlareSprite / FlareBlend /
+  FlareMaterial / FlareState views and their accessors are retired. The conditions of iterations 329 to 333 (a use of 1.0f without code) described OUR views. Computed: the inline budget: the first ten ~string calls keep _Tidy as a call, the
+  last five expand it; the body has to be large enough. Found by trying: the place of SetColor(unk60) in the light block, and the last 14 nodes: separate stores of `damaged` and `windows` (tagged).
+- StageSign::Step 0x40a850 (18): removing g, dir, bx, m, holderA, car or rad one at a time is clearly worse. LEAD analysis/leads/step_334_plain_forms.patch: 14 bytes, 6 raw lines (10 now), x87 0 differ; reuses `a` for `c`, partly chosen by
+  score: not merged. Left in it: the y / z pair of Length() and the `fstp g.y` / load force.x swap. Replay: with the window starting at the load of force.x the only single edge that works is load force.x -> `fld g.y`, delay 1.
+
+## Iteration 334, third part (ShadowUpdater::Update, Respond's slot: leads) and result (2026-12-23)
+
+- CarBody::Respond 0x41ef60 (code exact, unwind state 17 at -328, original -304): grip, tg and f are OUR locals. LEAD analysis/leads/respond_334_gripforce.patch: an inlined GripForce(force, speed, grip) with an early return replaces them; the slot
+  is right once loop 3's `d` is called `dir` (computed); 16 code bytes differ, three factor swaps, no sum changes. Exact with 6 dummies (Scale(m, d) for the three `m *= d` lines) or 7 (a helper for the sign-selected scale): open is a
+  construct with about 6 symbols (mod 8) before loop 2. Not merged: the code must stay exact. About 930 forms (limit passed).
+- ShadowUpdater::Update 0x4b9d30 (16): LEAD analysis/leads/shadowupdate_334_inverse_helper.patch (47 bytes, x87 0 of 26): one SetInverse() for all four inverses; the normalisations and the vertex loop's `b` are right as they stand. With 8 dummies
+  only invAxes is left. Condition there: D = number(y) - number(z) in the eye row, g = the same in a rotation row; `right` needs D + 2g < 0, `up` and `forward` D + 2g > 0: z is numbered before y in the two rows that are assigned before they
+  are normalised, not in `right`. The original writes the negated sums straight into the target matrix: no temporary matrix that is copied.
+- RESULT of iteration 334: 2079 -> 2081 / 4 (FUN_004a2270, Car::LoadTextures).
+
+## Iteration 335, first part (InitEnvironment: the last block is right, the cause is earlier) (2026-12-23)
+
+- Stage::InitEnvironment 0x4137c0 (6): computed from the scheduler graph: every int store of the two glow sprites has priority 3072 and ties go by input position, so the original's SOURCE order is 0x18, 0x1c, 0x98, 0x9c, 0x3c, as ours: 1 is first
+  used after 0xb. The lead "1 used first" (iteration 333) is closed. The exact siblings (Sky::SetBase / AddLayer, ParallelShadow::Create, the flares of Car::LoadTextures) use direct int stores as well.
+- Traced and modelled (webnum.py): -1 / 0xb / 1 take 103 / 102 / 97 from the webs freed in the SECOND region split: `rings`, 10, -1, _Nullstr, 1 and the shared &texCache. The original needs number(-1) > number(1) > number(0xb). In the model that
+  needs two of those six webs not freed there, or two or more extra webs freed there; 1 to 15 extra webs elsewhere or any single symbol do nothing. So the place to look is the ring loop (`rings`, the digits, the &texCache shared by SetBase and
+  AddLayer), not the sprites. 24 forms, none better (digits written out at each key: same 12 raw lines, numbers 101 / 100 / 95).
+- Merge review (grid of 303 forms, all combinations of dropping our locals `glow`, `map`, `sk`, `t` / `o`, `glowSize`, the member / local `sky`, copy-constructed `layer`, whole vectors): the first ones are neutral alone and give 72 raw lines
+  in pairs, the others are worse alone. None under 12. The locals of the ring loop are not the cause.

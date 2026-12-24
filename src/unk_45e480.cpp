@@ -1959,44 +1959,8 @@ public:
     void Assign(const char* text) { AssignN(text, strlen(text)); }
 };
 
-// The blend words of a sprite (Sprite+0x18).
-struct FlareBlend {
-    int src;                           // 0x18
-    int dst;                           // 0x1c
-    int unk20;                         // 0x20
-    int unk24;                         // 0x24
-};
-
-// The colours of a sprite with the word in front of them (Sprite+0x3c).
-struct FlareMaterial {
-    int unk3c;                         // 0x3c
-    float color40[4];                  // 0x40
-    BYTE unk50[0x60 - 0x50];
-    float color60[4];                  // 0x60
-    float color70[4];                  // 0x70
-};
-
-// Three state words of a sprite (Sprite+0x98).
-struct FlareState {
-    int unk98;                         // 0x98
-    int unk9c;                         // 0x9c
-    int unka0;                         // 0xa0
-};
-
-struct FlareSprite {
-    Texture* texture;                  // 0x00
-    BYTE unk04[0x18 - 0x04];
-    FlareBlend blend;                  // 0x18
-    BYTE unk28[0x3c - 0x28];
-    FlareMaterial material;            // 0x3c
-    BYTE unk80[0x98 - 0x80];
-    FlareState state;                  // 0x98
-    std::string name;                  // 0xa4
-    int unkb4;
-    int unkb8;                         // 0xb8
-    BYTE unkbc[0xd4 - 0xbc];
-};
-typedef char FlareSpriteSizeCheck[sizeof(FlareSprite) == 0xd4 ? 1 : -1];
+// 2026-12-23 (iteration 334): the FlareSprite / FlareBlend / FlareMaterial / FlareState views of Sprite are retired, LoadTextures uses the real
+// Sprite (sprite.h). Previous lines: commit 64e2ee8e
 
 // The object DAT_0056b0ac + 0x20 (a texture sink with a vtable); slot 5 takes the environment map.
 class CarEnvironment {
@@ -2019,43 +1983,27 @@ struct CarTextureView {
     BYTE unk0[0xfa4];
     CarTextureCache* cache;            // 0xfa4
     BYTE unkfa8[0xfc0 - 0xfa8];
-    ObjectList<FlareSprite*> sprites;  // 0xfc0
+    ObjectList<Sprite*> sprites;  // 0xfc0
     BYTE unkfd4[0x108c - 0xfd4];
     float unk108c;                     // 0x108c: scaled into the interior windows texture
     BYTE unk1090[0x1ec8 - 0x1090];
-    FlareSprite* metersKmh;            // 0x1ec8
-    FlareSprite* metersMph;            // 0x1ecc
+    Sprite* meters[2];                 // 0x1ec8: km/h, mph
     BYTE unk1ed0[0x1bce4 - 0x1ed0];
     Texture* cubeMap;                  // 0x1bce4
     int shadowMode;                    // 0x1bce8: 2 = environment map
     int unk1bcec;                      // 0x1bcec
-    BYTE unk1bcf0[0x1bcf8 - 0x1bcf0];
-    Texture* windowsA;                 // 0x1bcf8
-    BYTE unk1bcfc[0x1bd08 - 0x1bcfc];
-    Texture* windowsB;                 // 0x1bd08
-    BYTE unk1bd0c[0x1bd18 - 0x1bd0c];
-    Texture* windowsC;                 // 0x1bd18
-    BYTE unk1bd1c[0x1bd28 - 0x1bd1c];
-    Texture* windowsD;                 // 0x1bd28
-    BYTE unk1bd2c[0x1bd34 - 0x1bd2c];
-    Texture* interiorWindows;          // 0x1bd34
-    BYTE unk1bd38[0x1bd58 - 0x1bd38];
-    Texture* lightsA;                  // 0x1bd58
-    BYTE unk1bd5c[0x1bdac - 0x1bd5c];
-    Texture* lightsB;                  // 0x1bdac
-    BYTE unk1bdb0[0x1be38 - 0x1bdb0];
-    Texture* lightsC;                  // 0x1be38
-    BYTE unk1be3c[0x1be54 - 0x1be3c];
-    Texture* lightsD;                  // 0x1be54
-    BYTE unk1be58[0x1be90 - 0x1be58];
-    FlareSprite* lightSprite;          // 0x1be90
-    Texture* lightsLit;                // 0x1be94
-    Texture* lightsBraking;            // 0x1be98
+    CarLamp lamp[4];                   // 0x1bcf0
+    MaterialSprite* marker;            // 0x1bd30
+    Texture* window[3];                // 0x1bd34
+    LightRec lightFrontLeft[3];        // 0x1bd40
+    LightRec lightFrontRight[3];       // 0x1bd94
+    LightRec lightRear[2];             // 0x1bde8
+    LightRec lightBrake[2];            // 0x1be20
+    LightRec lightReverse[2];          // 0x1be58
+    Sprite* lightSprite;          // 0x1be90
+    Texture* lightTex[2];              // 0x1be94: lit, braking
     BYTE unk1be9c[0x1bebc - 0x1be9c];
-    FlareSprite* flareFront;           // 0x1bebc
-    FlareSprite* flareRear;            // 0x1bec0
-    FlareSprite* flareBrake;           // 0x1bec4
-    FlareSprite* flareReverse;         // 0x1bec8
+    Sprite* flares[4];                 // 0x1bebc: front, rear, brake, reverse
     BYTE unk1becc[0x1bf00 - 0x1becc];
     BYTE flags;                        // 0x1bf00: bit0 = overlay set, bit1 = no light/window textures
 };
@@ -2064,232 +2012,150 @@ struct CarTextureView {
 // VC6 does that for a store through an inline function's returned pointer plus a non-zero offset (as in Sky::AddLayer)
 // and lets plain member stores move. The stores below that go through these are the ones the original holds in place
 // (which fields, found by experiment; the real Sprite interface is unknown).
-static inline FlareBlend* BlendOf(FlareSprite* s)
-{
-    return &s->blend;
-}
-static inline FlareMaterial* MaterialOf(FlareSprite* s)
-{
-    return &s->material;
-}
-static inline FlareState* StateOf(FlareSprite* s)
-{
-    return &s->state;
-}
+// 2026-12-23 (iteration 334): BlendOf / MaterialOf / StateOf are retired: with the real Sprite and Sprite::SetColor the scheduler gives the
+// original order for every store of LoadTextures. Previous lines: commit 64e2ee8e
 
-// NONMATCHING: RALLYTROPHY 0x463940
-// 2026-12-23 (iteration 326, 256 variants, nothing kept, still 35): reference setters for the field groups (src/dst, unk98, unk9c, unka0, color60,
-// color40, unk20/24) at every place, on the current and the natural order of the light block: none under 4 changed lines. Scheduler replay of the block:
-// color60[0] has priority 10240 (as unk98 / unka0) and leaves before unka0 by input number; the 1.0f load has 18432 and no predecessor.
-// 2026-12-13 (iteration 128, rung 3b, ~75 compiles, no change kept, still 35): lever (m) and barrier probes. The `mov [ebp-4],1` in this block is the light-sprite new-expression's state restore (ehmap: b is state 1 from the top, all temps parent 1), so it cannot be moved after the barrier: a helper returning the new'd sprite (`s = LightHead(new Sprite, lit)`), a comma expression, and `{}` around the new, the head stores, the tail or the whole block (5 placements, with and without the volatile) all leave it where the volatile puts it (101) or as now (35). A volatile store pins both the 1.0f load and that state store (volatile at 98: load after 98, state store before 1c; at 24: state store after 9c). Probes for a non-volatile barrier at 1c, none moves the load below 1c: goto label, file-local ctor struct (LightInit, lever m) for texture/18/1c, BlendOf on src/both/local FlareBlend*, identity Self(s)-> on texture/1c/98, accessor stores on the later 20/24/3c/70/40 (current order 32-44, natural 1068-1076), SetStateK on 98 / `float* c` colour pointer (32: load one slot lower, same 4 norm lines). Natural order 18,1c,98,a0,9c,60 always 2-colours: with plain 9c the scheduler hoists 9c next to 1c (2 and 1.0f share ecx, test imm); `float/const float/double one` locals are const-propagated (1070). Colour-first via a pointer/reference/alias keeps source store order (48-51); stores never sink below later stores. Left: the original needs 1.0f live across 98/a0 at register allocation while its 60 stores come after 9c, and its 1.0f load not hoisted above 1c.
-// 2026-12-13 (iteration 127, rung 3b, ~40 compiles, no change kept, still 35): levers (i)-(k). Volatile store on the light blend.src/dst, unk98 or unka0 (steering) moves the 1.0f load to after the 1c store as in the original (4 insns diff, 2926 bytes) but hoists the `std::string b` EH-state store (mov byte [ebp-N]) up between the sprite stores and leaves color60[0] after 98: 101 differing bytes, worse; with color60[0] after 9c (natural order) every volatile site (src, 98, a0, 9c, color60[1], unk3c, color60[0]) gives the usual 2-colour result (11 insns). Declaring `b` just before the flags test: 66 insns. Other orders (60[0] between a0/9c, 60[1] first) 4-11, no gain.
-// 2026-12-08 r6 rung 9 (~70 compiles, no change, still 35): v100.py shows the 1.00 twin (0x45d910) has the light-sprite block byte-identical to 1.01 apart from offsets, so the original source shape is stable and the gap is our source context, not a 1.01 edit. Tried: texture store moved to 7 later positions (69-1091), lightSprite store early x3 (57-71), unk3c early x3 (57-58, 3 insns differ but more bytes), color70 zeros early, color60 as int words (0x3f800000 via int*; 35 same, natural order 1070), multi-site SetBlend(FlareBlend*/FlareSprite*) helpers and BlendOf on src/dst combos (35 same), 24 random store permutations of the natural order (best 54; natural order always sinks to 2923/2924).
-// 2026-12-08 z4 (~58 compiles): 51 -> 32 differing bytes. Light sprite stores 98, color60[0] (through MaterialOf), a0, 9c, color60[1..3] keep 2 in edx, 0xf immediate and the size (natural order 98,a0,9c,60..6c always loses the edx=2 / test dl and sinks to 2923/2924); one early color60 store (6c: 46, 60 after 98: 35/32) is what keeps ecx live over the 0xf stores. Left: ecx=1.0f is loaded before `mov edx,2` instead of after the 1c store, and color60[0] lands after 98 instead of after 9c. No change: local `one`/`two` temps, state/material pointer locals, __forceinline LightState helper (+int two), chained unka0=unk98, TexOf accessor for the texture store, unsigned/short fields, early store after a0/9c, duplicate trailing stores. (Merge review 2026-12-08: the one-element MaterialOf accessor is steering in a non-exact function, so the plain reorder was kept: 51 -> 35.)
-// 2026-12-08 a3 (7 compiles, no change kept, still 35): color60 stores after 9c as a block (natural order) 2924 bytes/1070; [1] first then [0] after 9c 36; [0] last after [1..3] 2924; MaterialOf on [0] after 9c 2924; chained [3]=[2]=[1]=1.0f 35 (same); MaterialOf on [0] after 98 or on [1] 32 (accessor steering, not kept).
-// 2026-12-08 f2 (~93 compiles, no change kept, still 35): int-indexed lever of NOTES 77 checked; the light sprite is a single `new Sprite`, not an array element. Store order never moves in this block (every form emits stores in source order except a plain 9c that hoists next to 1c when it frees ecx), so the original source order is the natural 18,1c,98,a0,9c,60..6c; but natural order always 2-colours (2/0xf/1.0 in ecx/edx/ecx, test imm): the original's 0xf-immediate/2-in-edx needs 1.0 live across 98..a0 at register allocation (0xf/0xe probe: without an 0xf web 2 and 1.0 share ecx). Tried in natural order, all 1061-1074: int-indexed SetColorK(s,k,c)/SetStateK/SetBlendK/SetTexK helpers in 20+ combinations, StateOf on each of 98/a0/9c (9 combos), color60 and color40 as loops (unrolled, ecx->edx copy), whole-block InitLight(s, lit) helpers, a float-parameter helper over 98..6c, float/const locals, struct ColorF temps (go through the stack), unsigned/long a0, chained blend/state assigns, an early dead color60 store (DSE before RA), HasFlag(flags, 2) test. Colour-first orders keep 2=edx/0xf imm but emit colours first (48-51). Int-indexed SetBlendK on 18 (or SetTexK/SetStateK anywhere) moves the 1.0f load below the texture store: 35 -> 32 with the current 98,60[0],a0 order (single-use helper = steering, not kept). Left as before: 60[0] after 98 and the 1.0f load position.
-// 2026-12-05 rung 10: 192 -> 51 differing bytes (2926/2926), ~400 compiles. (1) The sprite list is the real inline ObjectList<T>::AddTail (sound.h): same bytes as the ADD_SPRITE macro without its __asm dec, and it spends the inline budget that 28 of the 30 Bal(1) pads faked. (2) Plain std::string (`a = dir + "x"`) gives the same code as the NameString/SoundPath/AssignStd twins: twins dropped; c_str() now relocates to _Nullstr's _C, which is what 0x4e1344 is (Func414480 returns it), so reloccheck reports an alias note against the "" twin in CarObject (not a definite finding). (3) Store order: the original keeps stores in source order and only hoists the free-list load/cmp to after the last eax store; VC6 does that when a later store goes through an inline accessor's returned pointer + non-zero offset (Sky::AddLayer lever). Accessor stores found per site: flares Front/Rear unk9c; Brake/Reverse color40[0..3]; meters blend.dst, unk20, color40[0]; light blend.dst, unk9c. All volatiles and the MeterInit/LightState/Ones60 helpers dropped; six of seven sprites are exact. Left (one hunk, 8 insns, light sprite): the original loads 1.0f into ecx right after the blend stores and emits 98/a0/9c before color60; ours loads it before the texture store and emits color60 first (source order color60, 98, a0, 9c is needed for the register choice 2->edx, 1.0f->ecx, 0xf immediate and the final `test dl`). Tried there: order 98,a0,9c,color60 with accessor stores on blend.dst/98/a0/9c/color60[0] in 14 combinations (wrong registers: 2->ecx, 0xf->edx); a duplicate early color60 store (dead-store removed before register allocation unless the later one differs, then one extra store stays: 3 insns off, +3 bytes). Failed generally: inline setters for every field (plain or __forceinline; do not pin, over-spend the budget), SpriteColor-style operator float* (pins [1..3] only, over-spends), `v->flareFront->` member spelling, a smart-pointer operator->, an identity accessor P(s)->, real `s->name = "flare brake"` (assign(const char*) stays a call).
-// 2026-12-04 rung 7: last raw offset (windows+0x60) typed via TextureAlphaView::alphaBoost, still 2926/192 (unchanged). The remaining raw item is the ADD_SPRITE inline asm dec: --/-=/volatile forms give 2935/2975 bytes, 1696-2033 differing, so it stays. All other accesses were already typed through CarTextureView/FlareSprite.
-// 2026-11-18 iter8: meters unk24 moved after the color40 stores (MeterInit, color40, unk24, 98, 9c): 194 -> 192 bytes. Volatiles (3x unk98=0xb, Brake color40[0]) NOT removable: each removal costs +8..+35 bytes because 60..98 (edi/imm) and 18/1c stores sink past the free-list cmp while the eax 1.0f stores stay; helper groups (Zero60, 98+Ones40, whole brake group, Fill4 via float*), 0.0f literals, alias pointer, inline Bal-1 tweaks all stayed at 229 without the volatile. Reverse unk98 volatile also causes hunk B (ecx=2 before the [ebx] store); without it that order is right but 18/1c sink.
-// 2026-11-18: light sprite: color60 x4 stored BEFORE unk98/unka0 (was after): 63 -> 60 insns, still 2923 bytes. Failed: unk9c right after unka0 (69, 0xf/2 swap regs); original order is 18,1c,98,a0,9c,60..6c but source in that order gives wrong reg assignment.
-// 2026-11-18 round 3: meters MeterInit placed between unk24 and the 98/9c stores (flat order 24, MeterInit, color40, 98, 9c): raw 36 -> 32, norm 50 unchanged, size 2926. Failed (~28 compiles): extra helpers (MBU/MO60/MO40/MR splits) shift size and wreck the function (norm ~250-300; helper count matters); 9 other meter orders (norm 50-66); Front flare reorders of color60 zeros/blend/unk98/unk9c (norm 50-58). Meter 18/1c/20 all sink after the cmp together with 24/98/9c; original keeps 18,1c,20 and the 1.0f stores before it.
-// 2026-11-18 round 2: light sprite as __forceinline helpers Ones60(color60 x4) THEN LightState(18,1c,98,a0,9c literals) + meters MeterInit(blend 5/6, color60, unk20): 60 -> 48 insns (reverse order LightState-first: 67; 98/a0 and 9c in separate helpers: 67). Meters 18/1c/20 still sink below the cmp even inside helpers; Ones40 helper on any flare breaks the block (266); SetBlend helper on flares no change.
-// 2026-11-17 (~30 compiles, unchanged): meters sites store 0x18/0x1c/0x20 in source order in the original (ours sinks them before the jne); whole-block and partial __forceinline helpers do not pin them here; light sprite 0xf CSE and 0x9c position unchanged by 9 orders.
-// 2026-11-15 pass: light sprite unk9c store moved after the color stores (before unk20): 66 -> 63 insns, 1115 -> 1101 bytes, 2923 bytes. Tried: meters store reorders (m1-m6, 64-70), volatile on blendSrc/Dst, unk9c at end / after lightSprite (no better).
-// 2026-11-13 pass: spriteCount non-volatile, tail store before ++count, SpriteName temp via pointer, AssignStd(b, dir + "x") (std::string temp, inline dtor): 1532->1115 bytes, 119->66 insns, 2936->2924. Left: meters stores 18/1c/20 scheduled late (2 sites), light sprite 2-in-edx/test dl, Brake/Reverse eax/edi load order; 300 store permutations per site found nothing better; QuadF helper and stale-volatile removal were worse.
-// 2026-10-31: 30 trailing discarded Bal(1) calls (N 27..37; fewer do nothing, 38+ over-spend) keep the early-return _Tidy calls out of line, chained cache stores reversed: 190->150 insns. Tried: JoinPath temp as the Assign argument (worse, 2977 bytes). Still differs: ADD_SPRITE count inc scheduling (mov/inc/mov vs inc mem), the original passes the operator+ result eax straight to Assign instead of lea of a named tmp, sprite store order.
-// Tried 2026-11-01 re-pass: ADD_SPRITE with count inc before the tail store and the free-list next in a block temp, flareBrake stored before the name Assign, volatile color40[0] at the Brake site: 311->263 diff lines. Count inc deferral past the next call's arg pushes, node reg (ecx vs edx) and color40/color60 store order at Brake/Reverse sites still differ (about 120 insns; permute not run, too far).
-// Built 2983 bytes against 2926, 1773 differing bytes. Volatile stores at three flare sites plus the explicit
-// free-count DEC reduce the mismatch; target still differs in register/scheduling choices and sprite-list updates.
-// Loads the flare sprites, the light, window and overlay textures of the car from its data directory.
-// 2026-12-08 steering cleanup (merge): the discarded Bal() inline-budget ballast calls removed (dummy statements in a non-exact function, LOOP.md rule; same ruling as 2026-12-06): 2926/35 -> 3129/1459 (built/differing). The ballast stood in for inline expansions the original spends here and we lack (NOTES 'VC6 inline budget': spent from the end backwards); finding those real inline sites (hand-expanded STL, inline accessors/ctors) is the lead, and the ballast count is the measure of how many are missing.
-// 2026-12-08 m2 (~100 compiles): 3129/1459 -> 2926/35 without ballast. The two missing inline expansions sit after the Mph assign (Bal probes: two sites after it give 2926/35, before it 3108): the meters blocks now set blend.src and state.unk98 through BlendOf/StateOf like their other blend/state stores (both blocks, symmetric; neutral picks among 11 stores: src, unk98; color60/color40/unk24/unk9c cost 16-34 bytes). Light-sprite accessor sweeps (64 compiles, orders x BlendOf/StateOf/MaterialOf subsets) never change the size; StateOf on unka0 (with unk9c) gives 32, same hunk otherwise (single-use accessor, not kept).
-// 2026-12-13 (iteration 141, rung 3b, ~135 compiles, no change kept, still 35): light-block sweeps: 1.0f store (color60[0]) at 7 positions and unk3c at 5 positions (best 35, same), plus 120 random neighbour-swap orders with random BlendOf/StateOf/MaterialOf accessor subsets on src/98/a0/color60[0,1]/3c/20/color70[0]/color40[0]/24 (best 32 bytes, 2-5 insns, always steered single-use accessors; none exact). Left as in iteration 128: 1.0f load above the 1c store and color60[0] after 98.
-// 2026-12-17 (iteration 251, 2 compiles, no change kept, still 35): light sprite unka0 before color60[0] (2923/1012), blend.src before the texture store (2926/74); the 1.0f-before-texture-store hunk is unchanged. Not a store-order issue within this block.
-// 2026-12-22 (iteration 297, ~21 compiles, nothing kept): scheduling-window lever (NOTES iteration 296) checked on the light block. Plain natural order 18,1c,98,a0,9c,60: 2924/1074 (9c hoisted next to 1c, 2 and 1.0f share ecx, 0xf in edx); natural order keeping BlendOf dst / StateOf 9c: 2924/1070. On the current order: BlendOf src, StateOf 98, plain dst, `lit` assigned in a chain, a braking temp: 35 unchanged. Probes (removed): 1-8 global stores before the light block or 1-4 inside it leave the 1.0f load at the block top (the probes sink out of the block), and a load/store probe at three positions in the natural order keeps 2 in ecx: the hoist is neither an instruction-count window nor a register-rotation phase.
-// 2026-12-23 (iteration 322, 9 variants, nothing kept, still 35): one SetColor helper for all colour groups (float*, reference to array, chained), on
-// the current and on the natural store order of the light block: 62 to 173 changed lines against 4 (the extra inline sites shift the budget).
+// FUNCTION: RALLYTROPHY 0x463940
+// Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
+// 2026-12-23 (iteration 334): exact, with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member (as
+// sprite9dc / sprite9e0 in the exact Stage constructor). This replaces the conditions of 329 - 333: no use of 1.0f without code is needed. SetColor(unk60)
+// stands before the state words of the light sprite and the scheduler moves its stores down. Overwritten 1.0f stores were checked (8 forms): they are
+// removed before the registers are chosen. The rest was the inline budget (computed from the trace): the first ten ~string calls must stay calls to
+// _Tidy and the last five must be expanded. Writing through the members and the lamp / light records, with one store statement per lamp and light,
+// makes the body large enough; it is 3 nodes above the lower limit and 340 below the upper one. Previous lines: commit 64e2ee8e
+// fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
+// last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
+// History: analysis/history/unk_45e480.md
 void Car::LoadTextures(const std::string& dir)
 {
     CarTextureView* v = (CarTextureView*)this;
     std::string a;
     std::string b;
-    FlareSprite* s;
 
     a = dir + "FlareFront.tga";
-    s = (FlareSprite*)new Sprite;
-    v->flareFront = s;
-    s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blend.src = 2;
-    s->blend.dst = 2;
-    s->state.unk98 = 0xb;
-    StateOf(s)->unk9c = 2;
-    s->material.color60[0] = 0;
-    s->material.color60[1] = 0;
-    s->material.color60[2] = 0;
-    s->material.color60[3] = 0;
-    s->unkb8 = -1;
-    s->material.color70[0] = 0;
-    s->material.color70[1] = 0;
-    s->material.color70[2] = 0;
-    s->material.color70[3] = 0;
-    s->material.unk3c = 1;
-    v->sprites.AddTail(s);
+    v->flares[0] = new Sprite;
+    v->flares[0]->texture = v->cache->Load(a.c_str(), 0x40);
+    v->flares[0]->unk18 = 2;
+    v->flares[0]->unk1c = 2;
+    v->flares[0]->unk98 = 0xb;
+    v->flares[0]->unk9c = 2;
+    Sprite::SetColor(v->flares[0]->unk60, 0, 0, 0, 0);
+    v->flares[0]->unkb8 = -1;
+    Sprite::SetColor(v->flares[0]->unk70, 0, 0, 0, 0);
+    v->flares[0]->unk3c = 1;
+    v->sprites.AddTail(v->flares[0]);
 
     a = dir + "FlareRear.tga";
-    s = (FlareSprite*)new Sprite;
-    v->flareRear = s;
-    s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blend.src = 2;
-    s->blend.dst = 2;
-    s->state.unk98 = 0xb;
-    StateOf(s)->unk9c = 2;
-    s->material.color60[0] = 0;
-    s->material.color60[1] = 0;
-    s->material.color60[2] = 0;
-    s->material.color60[3] = 0;
-    s->unkb8 = -1;
-    s->material.color70[0] = 0;
-    s->material.color70[1] = 0;
-    s->material.color70[2] = 0;
-    s->material.color70[3] = 0;
-    s->material.unk3c = 1;
-    v->sprites.AddTail(s);
+    v->flares[1] = new Sprite;
+    v->flares[1]->texture = v->cache->Load(a.c_str(), 0x40);
+    v->flares[1]->unk18 = 2;
+    v->flares[1]->unk1c = 2;
+    v->flares[1]->unk98 = 0xb;
+    v->flares[1]->unk9c = 2;
+    Sprite::SetColor(v->flares[1]->unk60, 0, 0, 0, 0);
+    v->flares[1]->unkb8 = -1;
+    Sprite::SetColor(v->flares[1]->unk70, 0, 0, 0, 0);
+    v->flares[1]->unk3c = 1;
+    v->sprites.AddTail(v->flares[1]);
 
     a = dir + "FlareBrake.tga";
-    s = (FlareSprite*)new Sprite;
-    v->flareBrake = s;
-    { SpriteName* nm = (SpriteName*)&s->name; nm->Assign("flare brake"); }
-    s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blend.src = 2;
-    s->blend.dst = 2;
-    s->material.color60[0] = 0;
-    s->material.color60[1] = 0;
-    s->material.color60[2] = 0;
-    s->material.color60[3] = 0;
-    s->state.unk98 = 0xb;
-    MaterialOf(s)->color40[0] = 1.0f;
-    MaterialOf(s)->color40[1] = 1.0f;
-    MaterialOf(s)->color40[2] = 1.0f;
-    MaterialOf(s)->color40[3] = 1.0f;
-    s->state.unk9c = 2;
-    s->unkb8 = -1;
-    s->material.color70[0] = 0;
-    s->material.color70[1] = 0;
-    s->material.color70[2] = 0;
-    s->material.color70[3] = 0;
-    s->material.unk3c = 1;
-    v->sprites.AddTail(s);
+    v->flares[2] = new Sprite;
+    { SpriteName* nm = (SpriteName*)&v->flares[2]->name; nm->Assign("flare brake"); }
+    v->flares[2]->texture = v->cache->Load(a.c_str(), 0x40);
+    v->flares[2]->unk18 = 2;
+    v->flares[2]->unk1c = 2;
+    Sprite::SetColor(v->flares[2]->unk60, 0, 0, 0, 0);
+    v->flares[2]->unk98 = 0xb;
+    Sprite::SetColor(v->flares[2]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->flares[2]->unk9c = 2;
+    v->flares[2]->unkb8 = -1;
+    Sprite::SetColor(v->flares[2]->unk70, 0, 0, 0, 0);
+    v->flares[2]->unk3c = 1;
+    v->sprites.AddTail(v->flares[2]);
 
     a = dir + "FlareReverse.tga";
-    s = (FlareSprite*)new Sprite;
-    v->flareReverse = s;
-    s->texture = v->cache->Load(a.c_str(), 0x40);
-    s->blend.src = 2;
-    s->blend.dst = 2;
-    s->material.color60[0] = 0;
-    s->material.color60[1] = 0;
-    s->material.color60[2] = 0;
-    s->material.color60[3] = 0;
-    s->state.unk98 = 0xb;
-    MaterialOf(s)->color40[0] = 1.0f;
-    MaterialOf(s)->color40[1] = 1.0f;
-    MaterialOf(s)->color40[2] = 1.0f;
-    MaterialOf(s)->color40[3] = 1.0f;
-    s->state.unk9c = 2;
-    s->unkb8 = -1;
-    s->material.color70[0] = 0;
-    s->material.color70[1] = 0;
-    s->material.color70[2] = 0;
-    s->material.color70[3] = 0;
-    s->material.unk3c = 1;
-    v->sprites.AddTail(s);
+    v->flares[3] = new Sprite;
+    v->flares[3]->texture = v->cache->Load(a.c_str(), 0x40);
+    v->flares[3]->unk18 = 2;
+    v->flares[3]->unk1c = 2;
+    Sprite::SetColor(v->flares[3]->unk60, 0, 0, 0, 0);
+    v->flares[3]->unk98 = 0xb;
+    Sprite::SetColor(v->flares[3]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->flares[3]->unk9c = 2;
+    v->flares[3]->unkb8 = -1;
+    Sprite::SetColor(v->flares[3]->unk70, 0, 0, 0, 0);
+    v->flares[3]->unk3c = 1;
+    v->sprites.AddTail(v->flares[3]);
 
     a = dir + "LightsLit.tga";
     Texture* lit = v->cache->Load(a.c_str(), 0x40);
-    v->lightsLit = lit;
+    v->lightTex[0] = lit;
     a = dir + "LightsBraking.tga";
-    v->lightsBraking = v->cache->Load(a.c_str(), 0x40);
-    s = (FlareSprite*)new Sprite;
-    s->texture = lit;
-    s->blend.src = 2;
-    BlendOf(s)->dst = 2;
-    s->state.unk98 = 0xf;
-    s->material.color60[0] = 1.0f;
-    s->state.unka0 = 0xf;
-    StateOf(s)->unk9c = 2;
-    s->material.color60[1] = 1.0f;
-    s->material.color60[2] = 1.0f;
-    s->material.color60[3] = 1.0f;
-    s->material.unk3c = -1;
-    s->material.color70[0] = 0;
-    s->material.color70[1] = 0;
-    s->material.color70[2] = 0;
-    s->material.color70[3] = 0;
-    s->blend.unk20 = 4;
-    v->lightSprite = s;
-    s->material.color40[0] = 1.0f;
-    s->material.color40[1] = 1.0f;
-    s->material.color40[2] = 1.0f;
-    s->material.color40[3] = 1.0f;
-    s->blend.unk24 = 1;
+    v->lightTex[1] = v->cache->Load(a.c_str(), 0x40);
+    v->lightSprite = new Sprite;
+    v->lightSprite->texture = lit;
+    v->lightSprite->unk18 = 2;
+    v->lightSprite->unk1c = 2;
+    Sprite::SetColor(v->lightSprite->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->lightSprite->unk98 = 0xf;
+    v->lightSprite->unka0 = 0xf;
+    v->lightSprite->unk9c = 2;
+    v->lightSprite->unk3c = -1;
+    Sprite::SetColor(v->lightSprite->unk70, 0, 0, 0, 0);
+    v->lightSprite->unk20 = 4;
+    Sprite::SetColor(v->lightSprite->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->lightSprite->unk24 = 1;
 
     if (v->flags & 2) {
         return;
     }
 
     a = dir + "lights_damaged.tga";
-    v->lightsD = v->lightsC = v->lightsB = v->lightsA = v->cache->Load(a.c_str(), 0x40);
+    Texture* damaged = v->cache->Load(a.c_str(), 0x40);
+    v->lightFrontLeft[0].on = damaged;
+    v->lightFrontRight[0].on = damaged;
+    v->lightBrake[0].on = damaged;
+    v->lightBrake[1].on = damaged;
 
     a = dir + "windows_damaged.tga";
     Texture* windows = v->cache->Load(a.c_str(), 0x40);
-    v->windowsD = v->windowsC = v->windowsB = v->windowsA = windows;
+    v->lamp[0].on = windows;
+    v->lamp[1].on = windows;
+    v->lamp[2].on = windows;
+    v->lamp[3].on = windows;
     if (windows && v->unk1bcec == 0) {
         windows->alphaBoost = FloatToInt(v->unk108c * 256.0f);
     }
 
     b = dir + "interior_windows_damaged.tga";
-    v->interiorWindows = v->cache->Load(b.c_str(), 0x40);
+    v->window[0] = v->cache->Load(b.c_str(), 0x40);
 
     if (v->flags & 1) {
         b = dir + "OverlayMetersKmh.tga";
-        s = (FlareSprite*)new Sprite;
-        v->metersKmh = s;
-        s->texture = v->cache->Load(b.c_str(), 0x441);
-        BlendOf(s)->src = 5;
-        BlendOf(s)->dst = 6;
-        s->material.color60[0] = 1.0f;
-        s->material.color60[1] = 1.0f;
-        s->material.color60[2] = 1.0f;
-        s->material.color60[3] = 1.0f;
-        BlendOf(s)->unk20 = 2;
-        MaterialOf(s)->color40[0] = 1.0f;
-        s->material.color40[1] = 1.0f;
-        s->material.color40[2] = 1.0f;
-        s->material.color40[3] = 1.0f;
-        s->blend.unk24 = 2;
-        StateOf(s)->unk98 = 0xf;
-        s->state.unk9c = 2;
-        v->sprites.AddTail(s);
+        v->meters[0] = new Sprite;
+        v->meters[0]->texture = v->cache->Load(b.c_str(), 0x441);
+        v->meters[0]->unk18 = 5;
+        v->meters[0]->unk1c = 6;
+        Sprite::SetColor(v->meters[0]->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[0]->unk20 = 2;
+        Sprite::SetColor(v->meters[0]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[0]->unk24 = 2;
+        v->meters[0]->unk98 = 0xf;
+        v->meters[0]->unk9c = 2;
+        v->sprites.AddTail(v->meters[0]);
 
         b = dir + "OverlayMetersMph.tga";
-        s = (FlareSprite*)new Sprite;
-        v->metersMph = s;
-        s->texture = v->cache->Load(b.c_str(), 0x441);
-        BlendOf(s)->src = 5;
-        BlendOf(s)->dst = 6;
-        s->material.color60[0] = 1.0f;
-        s->material.color60[1] = 1.0f;
-        s->material.color60[2] = 1.0f;
-        s->material.color60[3] = 1.0f;
-        BlendOf(s)->unk20 = 2;
-        MaterialOf(s)->color40[0] = 1.0f;
-        s->material.color40[1] = 1.0f;
-        s->material.color40[2] = 1.0f;
-        s->material.color40[3] = 1.0f;
-        s->blend.unk24 = 2;
-        StateOf(s)->unk98 = 0xf;
-        s->state.unk9c = 2;
-        v->sprites.AddTail(s);
+        v->meters[1] = new Sprite;
+        v->meters[1]->texture = v->cache->Load(b.c_str(), 0x441);
+        v->meters[1]->unk18 = 5;
+        v->meters[1]->unk1c = 6;
+        Sprite::SetColor(v->meters[1]->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[1]->unk20 = 2;
+        Sprite::SetColor(v->meters[1]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[1]->unk24 = 2;
+        v->meters[1]->unk98 = 0xf;
+        v->meters[1]->unk9c = 2;
+        v->sprites.AddTail(v->meters[1]);
     }
 
     if (v->shadowMode == 2) {
