@@ -14,6 +14,7 @@ matching maps, compiler notes, and the active work queue are under
   text files found with the game.
 - [String inventory](analysis/strings.md): strings grouped by subsystem.
 - [Data formats](analysis/data-formats.md): observed game file structures.
+- [File formats](formats/README.md): every format the game reads or writes, from the source, proved by readers on all real files.
 
 ## Subsystem analysis
 

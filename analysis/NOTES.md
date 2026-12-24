@@ -12643,3 +12643,8 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - The player nationalities (0x5013ec) are GameOptions::playerNationalities: they were a second storage beside g_options in the linked program (found by mkdata's `split`).
 - Unused data of the original, not defined: 0x500e9c..0x5012d0 (looks like tables of a pace-note editor), 0x500d0c, 0x500d24, 0x4ff06c, 0x5014f0 (four picture names, then 1.2, 1.0, 0.9), 0x564768 (2048 bytes).
 - Stage::InitEnvironment: still 6 bytes. The bytes are register colouring; with Config::GetVector3 returning Vec3 the three getters HasLensFlare, GetWeatherEffect and GetParticleColor are not needed (lead initenvironment_342_config_vec3.patch: three other functions flip).
+
+## Iteration 342, tenth part (file formats) (2026-12-24)
+
+- docs/formats and tools/formats: every format the game reads or writes, from the source, with readers that parse all 3017 data files of the disc and patch 1.01 (461 MB of archives, 1.4 GB unpacked) without an unexplained byte. Not proved on real files: replays, ghosts, saves, high scores, options.cfg.
+- It lists original bugs and the wrong types or names found in our source: Checkpoint::unk3c is a float, CarSnapshot::size counts floats, MsgChatLine / MsgName are the product key challenge, SurfaceZone is a pace note, SaveBody::kind / unk8c, Sprite::unkb8 / unkbc, AiSegment::unk8, swapped comments of aeroDragLoc / downForceCenter (to do).

@@ -1,5 +1,7 @@
 # Rally Trophy (2001, Bugbear Entertainment) — Data Formats Analysis
 
+2026-12-24: superseded by [docs/formats](../formats/README.md), which also answers the open questions of section 6 (except 7).
+
 Analysis date: 2026-10-22. Analyst: subagent shell-only analysis (xxd/python3/file/strings + web research).
 All findings below were verified by decrypting and parsing **all 52 .bzf archives / 2933 entries** with
 `../Rally-Trophy-Rust/tools/bzf_parse.py`; zero parse/decompression failures. Facts are tagged **[observed]** (verified on
