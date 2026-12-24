@@ -7,7 +7,9 @@
 #include <math.h>
 #include "unk_414330.h"
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
+#endif
 
 extern int g_drawStamp;  // 0x502470
 

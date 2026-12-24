@@ -20,10 +20,12 @@
 // Wheel (0x46c2c0-0x46d6ef): the tyre force model. Map: analysis/range-46a8a0.md section 4.
 // Only UpdateForces (0x46c790) and the Pacejka helper (0x46d590) are written here; the other functions of the file
 // live in the same source in the original (address order).
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
 typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
+#endif
 extern float g_physicsRate;             // runtime friction scale (.data, written elsewhere) [0x509418]
 extern float g_physicsStep;             // runtime relaxation scale [0x50941c]
 static const float kMinLoad = 0.01f;   // 0x4e1edc

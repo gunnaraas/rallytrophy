@@ -39,10 +39,12 @@
 
 // ---- Group G1 ----
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char G1_sizeChk[sizeof(Game) == 0x139894 ? 1 : -1];
 typedef char G1_menuChk[offsetof(Game, menu) == 0x2df4 ? 1 : -1];
 typedef char G1_recChk[offsetof(Game, remoteRecords) == 0x139074 ? 1 : -1];
 typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()

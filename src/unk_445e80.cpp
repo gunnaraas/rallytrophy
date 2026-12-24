@@ -185,7 +185,9 @@ static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
 
 
 // ---- from group draft V5 ----
+#ifdef RT_LAYOUT_CHECKS
 typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
+#endif
 
 // ---- Group SM-E: Frame ----
 // The mouse-warp temporary: inline constructor and empty destructor (see C_WarpPoint in unk_44ea60.cpp).

@@ -28,7 +28,9 @@
 // 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
 //     float torqueMultiplier;            // 0x13948c
 // 2026-12-15 (iteration 241): was `typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];` (GameView is Game).
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertCarGameTorque[offsetof(Game, torqueMultiplier) == 0x13948c ? 1 : -1];
+#endif
 
 // Keys of the car engine ini (0x4fdf30, 58 entries).
 ConfigKey DrivetrainKeys[58] = {

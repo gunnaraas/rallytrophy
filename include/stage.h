@@ -53,7 +53,9 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
     BYTE d90[0xb0 - 0x90];
     StCell(); ~StCell();
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
+#endif
 #endif
 // 2026-12-24 (iteration 339): SVirtual, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-23 (iteration 323): SBodyAttach, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.

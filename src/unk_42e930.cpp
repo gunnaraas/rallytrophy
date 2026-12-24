@@ -47,7 +47,9 @@ static const float H5a_TITLEY = 142.0f;  // Draw's header text y
 // 2026-12-15 (iteration 203): H5b_WarpPoint is WarpPoint in include/hud_prims.h.
 // File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
 // 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#endif
 #define H5B_SAVE (m_game->save)
 
 

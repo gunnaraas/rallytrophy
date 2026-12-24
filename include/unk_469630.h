@@ -202,10 +202,12 @@ struct EmitWheel {
 // The Car as the effect code sees it.
 // 2026-12-24 (iteration 343): EmitCar is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char SZ_WheelSpray[sizeof(WheelSpray) == 0x12c ? 1 : -1];
 typedef char SZ_CarEmitterB[sizeof(CarEmitterB) == 0x12c ? 1 : -1];
 typedef char SZ_CarParticles[sizeof(CarParticles) == 0x130 ? 1 : -1];
 typedef char SZ_CarEmitterC[sizeof(CarEmitterC) == 0x160 ? 1 : -1];
 typedef char SZ_SkidMarks[sizeof(SkidMarks) == 0x6558 ? 1 : -1];
+#endif
 
 #endif

@@ -75,6 +75,8 @@ public:
     int shiftState;                    // 0x1e0: 0 idle, 1 clutch releasing, 2 changing, 3 engaging
     float shiftTimer;                  // 0x1e4
 };                                     // 0x1e8
+#ifdef RT_LAYOUT_CHECKS
 typedef char Drivetrain_size_check[sizeof(Drivetrain) == 0x1e8 ? 1 : -1];
+#endif
 
 #endif

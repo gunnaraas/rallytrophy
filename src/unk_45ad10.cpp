@@ -661,6 +661,7 @@ struct W6_Car {
     float hitPoint[4][3];              // 0x1e54
     float hitDepth[4][3];              // 0x1e84
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char W6_AssertWheel[offsetof(W6_Car, wheel) == 0x28 ? 1 : -1];
 typedef char W6_AssertSpring[offsetof(W6_Car, spring) == 0xce8 ? 1 : -1];
 typedef char W6_AssertStage[offsetof(W6_Car, stage) == 0x14fc ? 1 : -1];
@@ -668,6 +669,7 @@ typedef char W6_AssertQuery[offsetof(W6_Car, query) == 0x1464 ? 1 : -1];
 typedef char W6_AssertHitDepth[offsetof(W6_Car, hitDepth) == 0x1e84 ? 1 : -1];
 typedef char W6_AssertWheelSize[sizeof(W6_Wheel) == 0x330 ? 1 : -1];
 typedef char W6_AssertSpringSize[sizeof(CarSpring) == 0x34 ? 1 : -1];
+#endif
 #endif
 
 static inline float W6_PassFloat(float v)

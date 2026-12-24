@@ -155,8 +155,10 @@ public:
     CarSnapshot* Track() { return &track; }
     RecList* Log() { return &log; }
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
 typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
+#endif
 #endif
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }

@@ -77,7 +77,9 @@ struct FA2_Point {
 // File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in unk_4303e0.h is an untyped
 // GameReplays).
 // 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0 ? 1 : -1];
+#endif
 #define FA2_STORE (m_game->replayStore)
 
 

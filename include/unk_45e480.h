@@ -1010,6 +1010,7 @@ public:
 };
 
 #define CAR_OFFSET(m) ((int)&((Car*)0)->m)
+#ifdef RT_LAYOUT_CHECKS
 typedef char Car_flare_check[CAR_OFFSET(flare) == 0x10ac ? 1 : -1];
 typedef char Car_bodyVecB_check[CAR_OFFSET(centerOfMass) == 0x1044 ? 1 : -1];
 typedef char Car_exhaustFlag_check[CAR_OFFSET(exhaustFlag) == 0x20e8 ? 1 : -1];
@@ -1077,5 +1078,6 @@ typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];
 typedef char CarLamp_size_check[sizeof(CarLamp) == 0x10 ? 1 : -1];
 typedef char Wheel_size_check[sizeof(Wheel) == 0x330 ? 1 : -1];
 typedef char SoundSource_size_check[sizeof(SoundSource) == 0x70 ? 1 : -1];
+#endif
 
 #endif

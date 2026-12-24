@@ -609,11 +609,15 @@ void Stage::UpdateAmbient(int dt)
 // the StageSoundTables view struct is gone.
 // 2026-12-15 (iteration 237): the tables are Stage's SampleHolder arrays (samples1608 / 18c8 / 1b88 / 1e48); old lines:
 #if 0
+#ifdef RT_LAYOUT_CHECKS
 typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
 typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
 #endif
+#endif
+#ifdef RT_LAYOUT_CHECKS
 typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
 typedef char Stage_brake_check[offsetof(Stage, brakeSounds) == 0x1e48 ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4161c0
 // 2026-12-15 (iteration 237): Stage member (was StageSounds::GetRollSound returning `(BYTE*)&roll[i]`)

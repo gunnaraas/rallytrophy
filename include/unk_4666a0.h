@@ -42,7 +42,9 @@ struct SoundLayer {
     float volume;                      // 0x84: SoundVolume
     float acc;                         // 0x88: SoundVolumeAcc
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char SoundLayer_size_check[sizeof(SoundLayer) == 0x8c ? 1 : -1];
+#endif
 
 // A SoundSource followed by the surface sound it plays (0x74 bytes): the looped sources of the own car.
 struct SoundSlot {

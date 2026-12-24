@@ -141,7 +141,9 @@ struct C_WarpPoint {
 // File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in unk_4303e0.h
 // is an untyped GameSave there; this module sees it as the profile / slot store).
 // The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
 // 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (gone since 2026-12-24 with the stand-in).

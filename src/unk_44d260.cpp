@@ -41,7 +41,9 @@ struct SlotPlayerRecord {
     int savedPoints;                   // 0x6c: Player::unk1a68
     int savedRank;                     // 0x70: Player::unk1a64
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
+#endif
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]

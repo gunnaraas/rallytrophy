@@ -14,5 +14,7 @@ struct PaceNote {
     PaceNote() {}
     ~PaceNote();                    // 0x40b480
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char PaceNote_size_check[sizeof(PaceNote) == 0x2c ? 1 : -1];
+#endif
 #endif

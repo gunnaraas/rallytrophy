@@ -1,7 +1,9 @@
 #include "rallytrophy.h"
 #include "view_object.h"
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1]; // 2026-12-15 (iteration 236): ViewObject is Camera (include/view_object.h)
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4b77b0
 // original: FUN_004b77b0

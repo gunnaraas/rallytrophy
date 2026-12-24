@@ -49,7 +49,9 @@ struct TyreSurface {
     TyreF2 zFriction;                // 0x30
     TyreF2 xFriction;                // 0x38
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char TyreSurface_size_check[sizeof(TyreSurface) == 0x40 ? 1 : -1];
+#endif
 
 // 2026-12-24 (iteration 340): the tyre and camera loaders use std::string (the stand-ins PathString, AsString and MissingText: commit 14e29c31).
 

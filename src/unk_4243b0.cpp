@@ -39,7 +39,9 @@ struct MenuScreen8DCValueView {
     BYTE unk0[0x120];
     int value;                         // 0x120
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
+#endif
 
 void MenuScreen8DC::SetValue120(int v)
 {

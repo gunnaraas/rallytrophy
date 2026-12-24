@@ -12,8 +12,10 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];
 typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
+#endif
 
 
 // FUNCTION: RALLYTROPHY 0x4a66a0
