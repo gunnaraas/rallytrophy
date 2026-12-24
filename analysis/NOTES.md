@@ -12329,3 +12329,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   AddLayer), not the sprites. 24 forms, none better (digits written out at each key: same 12 raw lines, numbers 101 / 100 / 95).
 - Merge review (grid of 303 forms, all combinations of dropping our locals `glow`, `map`, `sk`, `t` / `o`, `glowSize`, the member / local `sky`, copy-constructed `layer`, whole vectors): the first ones are neutral alone and give 72 raw lines
   in pairs, the others are worse alone. None under 12. The locals of the ring loop are not the cause.
+
+## Iteration 335, second part (RainEffect::Update exact) (2026-12-24)
+
+- RainEffect::Update 0x473470: 36 -> EXACT, no steering. RULE (traced, c2 0x1070cff9 / 0x107081d7): the hidden `this` of an inlined member function carries the object's address typed as its FIRST FIELD
+  (4 bytes for Vec3), a `Vec3&` argument carries it typed as the whole object (12 bytes). `address + 4` becomes a field symbol in the first round only below that size. So a free helper `Scale(Vec3&, k)`
+  numbers y and z early, a member `v *= k` numbers them after the shared-expression pass. The operand order of products and sums on y / z therefore tells whether the original used a member or a free helper.
+  A wrong order on y / z only (x right) is the sign of a free helper of OURS standing in for a member, or the reverse.
+- New in include/vec3.h: `Vec3& operator*=(float)`. +4 symbols: FUN_004a2440 flipped (exact only at +0..+2 or +22 and more here). Paid by removing the unused struct CullSphere (include/unk_46e880.h; its class
+  is SceneBounds since iteration 215). Not usable as payment: the unused forward declaration `struct RotMatrix;` and GetRefreshCount (LoadConfig flips), both refresh getters (SnowFall flips).
+- ViewObject::previousPosition is a Vec3 (was float[3]); all users exact, the cast in RainEffect::Update is gone.
+- The three rebuild agents were cut off by a restart; the exact form was recovered from the saved transcript.
+- Checks: 2082 / 3, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 3, ehcheck 2, phantoms 401.

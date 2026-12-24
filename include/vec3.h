@@ -55,6 +55,13 @@ public:
         z -= o.z;
         return *this;
     }
+    Vec3& operator*=(float k)
+    {
+        x *= k;
+        y *= k;
+        z *= k;
+        return *this;
+    }
     float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis (iteration 219)
     float x, y, z;
 };

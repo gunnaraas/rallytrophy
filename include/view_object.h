@@ -95,7 +95,8 @@ public:
                                     //        copied from the stage camera zone (ViewManager::UpdateZone)
                                     //        (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose)
     int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
-    float previousPosition[3];      // 0x138: last frame's position
+    Vec3 previousPosition;          // 0x138: last frame's position
+                                    //        (2026-12-24, iteration 335: was float[3]; previous lines: commit a23fb416)
     ViewMatrix previous;            // 0x144: last frame's matrix (identity by the ctor)
     ViewMatrix basis;               // 0x184
     float frameTime;                // 0x1c4: the frame time of the camera step (the renderers' sprite stretch scale)

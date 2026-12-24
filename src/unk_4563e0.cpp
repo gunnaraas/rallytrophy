@@ -661,9 +661,9 @@ void ViewManager::UpdatePose(float dt)
     float* pos = &position.x;
     // 2026-12-17 (iteration 255): stored x, y, z (was x, z, y: `previousPosition[0] = pos[0]; previousPosition[2] = pos[2];
     // previousPosition[1] = pos[1];`). The scheduler then loads pos.y early and stores z first, as the original.
-    previousPosition[0] = pos[0];
-    previousPosition[1] = pos[1];
-    previousPosition[2] = pos[2];
+    previousPosition.x = pos[0];
+    previousPosition.y = pos[1];
+    previousPosition.z = pos[2];
     memcpy(previous.m, matrix, sizeof(local.m));
     if (reset) {
         hasPrevious = 0;

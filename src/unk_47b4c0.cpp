@@ -171,7 +171,7 @@ struct LensMat : SceneTransform {
 static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(camera->previousPosition);
+    lens.SetPos(&camera->previousPosition.x);
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
     const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
