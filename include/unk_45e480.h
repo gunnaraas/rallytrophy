@@ -509,6 +509,7 @@ public:
     void RenderShadow(class Camera* view, class DrawContext* context);   // slots 21/24
     struct CarSnapshot* SaveSnapshot(int a);
     void RestoreSnapshot(int a);
+    CarSnapshot* GetSnapshot(int i) { return &snapshot[i]; }
     void ReloadTextures(int a);
     void StartSounds();
     void StopSounds();

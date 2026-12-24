@@ -2656,50 +2656,7 @@ extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedLeft, g
 // The mouse-warp temporary: inline constructor and empty destructor.
 // 2026-12-15 (iteration 203): G14_WarpPoint is WarpPoint in include/hud_prims.h.
 
-// std::string layout twin: the constructor stays out of line (_Tidy 0x402700, allocator byte read), the destructor
-// is expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class G14_Str {
-public:
-    G14_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        str() = s;
-    }
-    ~G14_Str()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    std::string& str() { return *(std::string*)this; }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    // operator+=(const char*): _Grow and _Eos as calls
-    void Append(const char* s)
-    {
-        unsigned int count = strlen(s);
-        if (std::string::npos - len <= count) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < count && Grow(n = count + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, count);
-            Eos(n);
-        }
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 340): G14_Str (a std::string stand-in) is retired: std::string, WrappedGlyphFont::SetColorObj and Color::operator= give the same code. Previous lines: commit 1a8123d8.
 
 // original: FUN_004368a0
 // FUNCTION: RALLYTROPHY 0x4368a0
@@ -2777,34 +2734,34 @@ int Game::ConfirmExit(MenuScreen* screen)
         g_renderDevice->vf38(0);
         DrawConfirmBackground();
         y = g_screenScaleY * 350.0f;
-        color.value = g_menuItemColor;
+        color = g_menuItemColor;
         WrappedGlyphFont* t = smallText;
-        t->color.value = color.value;
+        t->SetColorObj(color);
         x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
         t->Print(g_renderDevice, x, y, GetText(0x21), 0, 1.0f, 1.0f);
-        G14_Str line(GetText(0x22));
-        line.Append("/");
-        line.Append(GetText(0x23));
+        std::string line(GetText(0x22));
+        line += "/";
+        line += GetText(0x23);
         y = g_screenScaleY * 387.0f;
-        const char* p = line.str().c_str();
+        const char* p = line.c_str();
         x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (sel == 0) {
-            color.value = g_menuSelectedColor;
+            color = g_menuSelectedColor;
         }
-        t->color.value = color.value;
+        t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-        color.value = g_menuItemColor;
-        t->color.value = color.value;
+        color = g_menuItemColor;
+        t->SetColorObj(color);
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         if (sel == 1) {
-            color.value = g_menuSelectedColor;
+            color = g_menuSelectedColor;
         }
-        t->color.value = color.value;
+        t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-        color.value = g_menuItemColor;
-        t->color.value = color.value;
+        color = g_menuItemColor;
+        t->SetColorObj(color);
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
@@ -2857,56 +2814,7 @@ struct G16_WarpPoint {
     float x, y;
 };
 
-// std::string as the original expands it here: out-of-line _Tidy (0x402700), _Grow (0x402980), _Eos (0x402960); the
-// destructor is _Tidy(true) inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class G16_String {
-public:
-    G16_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~G16_String() { Free(); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);
-    bool Grow(unsigned int n, bool trim);
-    void Eos(unsigned int n);
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (0 < n) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 340): G16_String (a std::string stand-in) is retired: std::string, WrappedGlyphFont::SetColorObj and Color::operator= give the same code. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x437220
 // original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
@@ -2953,29 +2861,29 @@ int Game::ConfirmDialog(int a)
     float y = g_screenScaleY * 350.0f;
     color.value = g_menuItemColor;
     float x = g_screenScaleX * 512.0f;
-    t->color.value = color.value;
+    t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
     t->Print(g_renderDevice, x, y, GetText(0x21), 0, 1.0f, 1.0f);
-    G16_String text(GetText(0x22));
-    text.Append("/");
-    text.Append(GetText(0x23));
+    std::string text(GetText(0x22));
+    text += "/";
+    text += GetText(0x23);
     y = g_screenScaleY * 387.0f;
     x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
         color.value = g_menuSelectedColor;
     }
-    t->color.value = color.value;
+    t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = g_menuItemColor;
-    t->color.value = color.value;
+    t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = g_menuSelectedColor;
     }
-    t->color.value = color.value;
+    t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(g_menuItemColor));
     if (pressed) return dialogChoice;
@@ -3028,29 +2936,29 @@ int Game::FrameConfirmDialog(int unused)
     float y = g_screenScaleY * 350.0f;
     color.value = g_menuItemColor;
     float x = g_screenScaleX * 512.0f;
-    t->color.value = color.value;
+    t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
     t->Print(g_renderDevice, x, y, GetText(0x19d), 0, 1.0f, 1.0f);
-    G16_String text(GetText(0x22));
-    text.Append("/");
-    text.Append(GetText(0x23));
+    std::string text(GetText(0x22));
+    text += "/";
+    text += GetText(0x23);
     y = g_screenScaleY * 387.0f;
     x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
         color.value = g_menuSelectedColor;
     }
-    t->color.value = color.value;
+    t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
     color.value = g_menuItemColor;
-    t->color.value = color.value;
+    t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
         color.value = g_menuSelectedColor;
     }
-    t->color.value = color.value;
+    t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(g_menuItemColor));
     if (pressed) return dialogChoice;

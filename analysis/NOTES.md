@@ -12514,3 +12514,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - 0x500e9c..0x5012d0 (pace notes: wav, text, number; starts with "data/global/editor/notes.tga") has no reader in the program: left over from the editor. Not defined.
 - include/config_type.h (ConfigType, from Config::Define and Load) and include/game_options.h (Difficulty, GameMode, from the menu texts): numbers replaced in 25 and 15 files, headers of their own because of the symbol-count ties.
   unk_411170.cpp includes config_type.h only before its tables at the end of the file (LoadConfig's tie: exact with this order, SceneDt retired and game_options.h at the top).
+
+## Iteration 340, first part (why the string stand-ins existed; 13 functions with real std::string) (2026-12-24)
+
+- CAUSE: our source lacked small inline accessors. Every inline call is a site in VC6's inline budget; without them the budget reaches further into the std::string operations than in the original, and the hand-made stand-ins hid that. Plain std::string
+  plus accessors (Player::GetPlace / SetPlace ..., Color::operator=, SlotRecord getters) gives the original's calls. That the accessors existed is inferred from the budget; their names are ours.
+- Converted, exact: ReplayFiles::SaveChamp, SaveGame::SaveSlot / LoadSlot / GetSlotInfo (30 Bal() calls gone), the DrawField of three menus, TrackSelectMenu's constructor and Setup, Game::ConfirmExit and ConfirmDialog (two), MenuScreenA48::Setup, LoadRallyData
+  except its last three string operations (tagged). MenuPoint (unk_441370.h) is inferred from the constructor's budget.
+- phantoms 214 -> 168, undefined 886 -> 836 (302 with the generated data).
+- Left, tried: LoadRallyData 2 bytes (order of two terminator stores); TrackSelectMenu::Run needs 9 to 21 more sites after its last string use; PlayerNameMenu::Run about 20; GameScreen1E9C::Setup 535 bytes.
+- Left, not tried: stand-ins in unk_44ea60, 445e80, 427600, 42c2b0, 452b20, 45e480, 414fe0, 420490, 4856e0, 491fb0, 4741a0, 4af230, 4af960, 465e90, 4666a0, 4b7a40, 409690, config.cpp, loading_replay.h; then the vectors.
+- Game+0x3680 (the "per-stage records") is rally[n - 1].firstArcade: the views of include/stage_record.h can be retired.
+- include/net_messages.h: the race messages moved out of unk_481390.h (only two files use them). This also settled the symbol-count ties of SnowFall::SnowFall and Car::Car; LoadConfig is exact with config_type.h at the top again.
+- include/unk_4ade80.h, unk_4ae4b0.h and unk_4b7a40.h each hold a partial copy of the render device's vtable under another name (Slot...): they should become RenderDevice (rallytrophy.h).

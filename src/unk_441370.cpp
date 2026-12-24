@@ -52,108 +52,8 @@ inline int TSB_FloatToInt(float f)
 extern char g_emptyString[];            // global empty text buffer [0x5070b0]
 
 // ---- Group TS-C: Setup ----
-// The temporary of `section + "text"` whose destructor the original calls out of line (_Tidy(true), 0x402700).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TC_Tmp {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    ~TC_Tmp() { Tidy(true); }
-    void Tidy(bool built);                             // 0x402700
-};
-TC_Tmp TC_Plus(const std::string* a, const char* b);   // 0x409130 (cdecl, hidden result pointer)
-// A VC6 std::string seen through its layout (allocator, pointer, length, reserve). Setup's string operations are
-// expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
-// out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set the terminator inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TC_Str {
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    void AppendNC(unsigned int n, char c);             // 0x408d10
-    void AssignStr(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
-    void AssignT(const TC_Tmp& x) { AssignStr(*(const std::string*)&x, 0, std::string::npos); }
-    static void Xlen();                                // 0x4bd00b
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AppendA(const char* s) { AppendCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-};
-#define TC_S(x) (*(TC_Str*)&(x))
-
-// A std::string constructed from a literal with the out-of-line _Tidy (0x402700) and assign(const char*, n)
-// (0x404ba0); its destructor is expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TC_Local {
-    TC_Local(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        AssignCall(s, strlen(s));
-    }
-    ~TC_Local()
-    {
-        if (ptr == 0)
-            ;
-        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
-            alloc.deallocate(ptr - 1, res + 2);
-        else
-            --Refcnt(ptr);
-        ptr = 0, len = 0, res = 0;
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);                             // 0x402700
-    void AssignCall(const char* s, unsigned int n);    // 0x404ba0
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
-#define TC_STR(x) ((std::string*)&(x))
-
-#define TC_ASSIGN_PLUS(dst, a, b) \
-    { \
-        TC_S(dst).AssignT(TC_Plus((const std::string*)&(a), (b))); \
-    }
-
-
+// 2026-12-24 (iteration 340): TC_Tmp, TC_Str and TC_Local (std::string stand-ins) are retired: Setup uses std::string and
+// Sprite::SetColor and is exact. Previous lines: commit 1a8123d8.
 
 // ---- from group draft W4 ----
 ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
@@ -247,31 +147,17 @@ struct TD_Record {
     float topSpeed;                    // 0x5c
 };
 
-// A VC6 std::string seen through its layout. LoadRallyData's string operations are expanded to different depths (the
-// inline budget runs out part way through the function), so each site is pinned: out-of-line assign/append
-// (0x404ba0/0x403ba0) or the expansions that end in _Eos (0x402960).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// fakematch: 2026-12-24 (iteration 340): std::string stand-in for the last three string operations of LoadRallyData only; the rest of it is
+// std::string (previous lines, and TD_Loc: commit 1a8123d8). With std::string there too the function differs in 2 bytes: the operand order
+// of two terminator stores ([ptr+n] for the original's [n+ptr]). Cause not found.
 struct TD_Str {
     int alloc;
     char* ptr;
     unsigned int len;
     unsigned int res;
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
     bool Grow(unsigned int n, bool trim);              // 0x402980
     void Eos(unsigned int n);                         // 0x402960
     static void Xlen();                                // 0x4bd00b
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AppendA(const char* s) { AppendCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
     void AssignC(const char* s)
     {
         // fakematch: the destination pointer is initialised before the length is taken. VC6 makes the later-defined
@@ -299,33 +185,6 @@ struct TD_Str {
             }
         }
     }
-};
-// The "Stage<n>" section name: constructor with the out-of-line _Tidy (0x402700) and assign (0x404ba0), destructor
-// (_Tidy(true)) expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TD_Loc {
-    TD_Loc(const char* s) : alloc(std::allocator<char>())
-    {
-        Tidy(false);
-        ((TD_Str*)this)->AssignA(s);
-    }
-    __forceinline ~TD_Loc()
-    {
-        if (ptr == 0)
-            ;
-        else if (Ref(ptr) == 0 || Ref(ptr) == 255)
-            ::operator delete(ptr - 1);
-        else
-            --Ref(ptr);
-        ptr = 0, len = 0, res = 0;
-    }
-    unsigned char& Ref(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
 };
 #define TD_S(x) (*(TD_Str*)&(x))
 
@@ -631,6 +490,8 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
+// fakematch: 2026-12-24 (iteration 340): `g_networkGame == 0` for `!g_networkGame` three times: it adds the few inliner nodes the
+// function needs (window 2514..2544) for the original's calls in the string operations.
 // FUNCTION: RALLYTROPHY 0x4418d0
 // Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
 // type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
@@ -643,34 +504,33 @@ void TrackSelectMenu::Setup(MenuGame* game)
     }
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
-    TC_S(title).AssignA(GetText(0x101));
+    title = GetText(0x101);
     selection = -1;
-    textScaleX = sx * 32.0f;
-    textScaleY = sy * 16.0f;
-    TC_S(continueText).AssignA(GetText(0x17));
-    TC_S(backText).AssignA(GetText(0x18));
-    TC_S(countryText).AssignA(GetText(0x19));
-    TC_S(specialStageText).AssignA(GetText(0x1a));
-    TC_S(labels[0]).AssignA(GetText(0xf9));
-    TC_S(labels[1]).AssignA(GetText(0xfa));
-    TC_S(labels[2]).AssignA(GetText(0xfb));
-    TC_S(labels[3]).AssignA(GetText(0xfe));
-    TC_S(labels[4]).AssignA(GetText(0xff));
-    TC_S(labels[5]).AssignA(g_emptyString);
+    textScale.Set(sx * 32.0f, sy * 16.0f);
+    continueText = GetText(0x17);
+    backText = GetText(0x18);
+    countryText = GetText(0x19);
+    specialStageText = GetText(0x1a);
+    labels[0] = GetText(0xf9);
+    labels[1] = GetText(0xfa);
+    labels[2] = GetText(0xfb);
+    labels[3] = GetText(0xfe);
+    labels[4] = GetText(0xff);
+    labels[5] = g_emptyString;
     for (int r = 0; r < rallyCount; r++) {
         Config config;
         config.Define(g_trackInfoKeys, 0x42);
         char number[32];
         char amountText[32];
         _itoa(r + 1, number, 10);
-        TC_Local path("data/tracks/track");
-        TC_S(path).AppendA(number);
-        std::string full(*TC_STR(path));
-        TC_S(full).AppendA("/data/info.ini");
+        std::string path("data/tracks/track");
+        path += number;
+        std::string full(path);
+        full += "/data/info.ini";
         config.Load(full.c_str(), true, false, 0);
         RallyInfo* info = &rally[r];
-        TC_S(info->name).AssignA(GetText(0xb5 + r));
-        TC_S(info->description).AssignB(GetText(0xba + r));
+        info->name = GetText(0xb5 + r);
+        info->description = GetText(0xba + r);
         info->numStages = config.GetInt("NumberOfStages");
         info->numNovice = config.GetInt("NumberOfNoviceStages");
         info->numIntermediate = config.GetInt("NumberOfIntermediateStages");
@@ -678,73 +538,64 @@ void TrackSelectMenu::Setup(MenuGame* game)
         info->numArcade = config.GetInt("NumberOfArcadeStages");
         info->firstArcade = config.GetInt("FirstArcadeStage") - 1;
         for (int k = 0; k < info->numStages; k++) {
-            TC_S(info->stageName[k]).AssignB(GetText(r * 10 + k + 0xbf));
-            TC_Local section("Stage");
+            info->stageName[k] = GetText(r * 10 + k + 0xbf);
+            std::string section("Stage");
             _itoa(k + 1, number, 10);
-            TC_S(section).AppendA(number);
+            section += number;
             std::string key;
-            TC_S(info->lengthText[k]).AssignB(g_emptyString);
-            TC_ASSIGN_PLUS(key, section, "Length")
+            info->lengthText[k] = g_emptyString;
+            key = section + "Length";
             info->length[k] = config.GetFloat(key.c_str());
             if (r == 0 && k == 5) {
                 info->length[5] = 4.8f;
             }
-            TC_ASSIGN_PLUS(key, section, "Time")
+            key = section + "Time";
             int t = config.GetInt(key.c_str());
             _itoa(t / 100, number, 10);
-            TC_S(info->timeText[k]).AssignB(number);
-            TC_S(info->timeText[k]).AppendNC(1, '.');
+            info->timeText[k] = number;
+            info->timeText[k] += '.';
             int d = t / 10 % 10;
             int cs = t & 1;
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + d));
-            TC_S(info->timeText[k]).AppendNC(1, (char)('0' + cs));
-            TC_ASSIGN_PLUS(key, section, "Surface1Type")
+            info->timeText[k] += (char)('0' + d);
+            info->timeText[k] += (char)('0' + cs);
+            key = section + "Surface1Type";
             int type = config.GetInt(key.c_str());
-            TC_ASSIGN_PLUS(key, section, "Surface1Amount")
+            key = section + "Surface1Amount";
             int amount = config.GetInt(key.c_str());
-            TC_S(info->surfaceText[k]).AssignB(g_emptyString);
+            info->surfaceText[k] = g_emptyString;
             if (amount > 0) {
                 _itoa(amount, amountText, 10);
-                TC_S(info->surfaceText[k]).AssignB(amountText);
-                TC_S(info->surfaceText[k]).AppendA("% ");
-                TC_S(info->surfaceText[k]).AppendA(GetText(type + 0xf1));
-                TC_S(info->surfaceText[k]).AppendA("\n");
+                info->surfaceText[k] = amountText;
+                info->surfaceText[k] += "% ";
+                info->surfaceText[k] += GetText(type + 0xf1);
+                info->surfaceText[k] += "\n";
             }
-            TC_ASSIGN_PLUS(key, section, "Surface2Type")
+            key = section + "Surface2Type";
             type = config.GetInt(key.c_str());
-            TC_ASSIGN_PLUS(key, section, "Surface2Amount")
+            key = section + "Surface2Amount";
             amount = config.GetInt(key.c_str());
             if (amount > 0) {
                 _itoa(amount, amountText, 10);
-                TC_S(info->surfaceText[k]).AppendD(amountText);
-                TC_S(info->surfaceText[k]).AppendD("% ");
-                TC_S(info->surfaceText[k]).AppendD(GetText(type + 0xf1));
+                info->surfaceText[k] += amountText;
+                info->surfaceText[k] += "% ";
+                info->surfaceText[k] += GetText(type + 0xf1);
             }
-            TC_S(info->recordSpeed[k]).AssignC(g_emptyString);
+            info->recordSpeed[k] = g_emptyString;
             info->stageInfo[k] = 0;
-            if (!g_networkGame) {
+            if (g_networkGame == 0) {
                 info->stageInfo[k] = new Sprite;
-                TC_ASSIGN_PLUS(full, path, "/textures/StageInfo")
+                full = path + "/textures/StageInfo";
                 _itoa(k + 1, number, 10);
-                TC_S(full).AppendD(number);
-                TC_S(full).AppendD(".tga");
+                full += number;
+                full += ".tga";
                 Sprite* sp = info->stageInfo[k];
                 sp->texture = new Texture(full.c_str(), 0x841, 0);
                 sp->texture->Upload(g_renderDevice);
                 sp->unk28 = 3;
                 sp->unk30 = 3;
-                sp->unk40[0] = 1.0f;
-                sp->unk40[1] = 1.0f;
-                sp->unk40[2] = 1.0f;
-                sp->unk40[3] = 1.0f;
-                sp->unk60[0] = 1.0f;
-                sp->unk60[1] = 1.0f;
-                sp->unk60[2] = 1.0f;
-                sp->unk60[3] = 1.0f;
-                sp->unk70[0] = 0;
-                sp->unk70[1] = 0;
-                sp->unk70[2] = 0;
-                sp->unk70[3] = 0;
+                Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
                 sp->unk9c = 0xe;
                 sp->unk18 = 5;
                 sp->unk1c = 6;
@@ -752,62 +603,41 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 sp->unk24 = 4;
                 sp->unk34 = 1;
                 sp->unk98 = 0xf;
-                sp->unk50[0] = 0;
-                sp->unk50[1] = 0;
-                sp->unk50[2] = 0;
-                sp->unk50[3] = 0;
+                Sprite::SetColor(sp->unk50, 0.0f, 0.0f, 0.0f, 0.0f);
             }
         }
         info->photo = 0;
-        if (!g_networkGame) {
+        if (g_networkGame == 0) {
             info->photo = new Sprite;
-            TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoWire.tga", 0, std::string::npos);
+            full = path + "/textures/InfoPhotoWire.tga";
             Sprite* sp = info->photo;
             sp->texture = new Texture(full.c_str(), 0x841, 0);
             sp->texture->Upload(g_renderDevice);
-            TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
+            full = path + "/textures/InfoPhotoFull.tga";
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);`: commit d3332be).
             sp->texture2 = new Texture(full.c_str(), 0x841, 0);
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
             sp->texture2->Upload(g_renderDevice);
-            sp->unk40[0] = 1.0f;
-            sp->unk40[1] = 1.0f;
-            sp->unk40[2] = 1.0f;
-            sp->unk40[3] = 1.0f;
-            sp->unk60[0] = 1.0f;
-            sp->unk60[1] = 1.0f;
-            sp->unk60[2] = 1.0f;
-            sp->unk60[3] = 1.0f;
-            sp->unk70[0] = 0;
-            sp->unk70[1] = 0;
-            sp->unk70[2] = 0;
-            sp->unk70[3] = 0;
+            Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
             sp->unk38 = 0x10;
             sp->unk9c = 0x3e;
             sp->unk18 = 5;
             sp->unk1c = 6;
             sp->unk98 = 0xf;
-            sp->unk50[0] = 0;
-            sp->unk50[1] = 0;
-            sp->unk50[2] = 0;
-            sp->unk50[3] = 0;
+            Sprite::SetColor(sp->unk50, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
-    if (!g_networkGame) {
+    if (g_networkGame == 0) {
         trackBook = new Sprite;
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
         sp->texture->Upload(g_renderDevice);
-        sp->unk60[0] = 1.0f;
-        sp->unk60[1] = 1.0f;
-        sp->unk60[2] = 1.0f;
-        sp->unk60[3] = 1.0f;
+        Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
         sp->unk9c = 0xe;
         sp->unk98 = 0xf;
-        sp->unk40[0] = 1.0f;
-        sp->unk40[1] = 1.0f;
-        sp->unk40[2] = 1.0f;
-        sp->unk40[3] = 1.0f;
+        Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
         sp->unk18 = 5;
         sp->unk1c = 6;
         sp->unk24 = 2;
@@ -829,18 +659,18 @@ void TrackSelectMenu::LoadRallyData()
         config.Define(g_trackInfoKeys, 0x42);
         char text[32]; // itoa digits, then the formatted time / speed
         _itoa(r + 1, text, 10);
-        TC_Local path("data/tracks/track");
-        TC_S(path).AppendA(text);
-        std::string full(*TC_STR(path));
-        TC_S(full).AppendA("/data/info.ini");
+        std::string path("data/tracks/track");
+        path += text;
+        std::string full(path);
+        full += "/data/info.ini";
         config.Load(full.c_str(), true, false, 0);
         RallyInfo* info = &rally[r];
         for (int k = 0; k < info->numStages; k++) {
-            TD_Loc section("Stage");
+            std::string section("Stage");
             _itoa(k + 1, text, 10);
-            TD_S(section).AppendA(text);
+            section += text;
             std::string key;
-            TC_ASSIGN_PLUS(key, section, "Length")
+            key = section + "Length";
             float km = config.GetFloat(key.c_str());
             if (r == 0 && k == 5) {
                 km = 4.8f;
@@ -858,19 +688,18 @@ void TrackSelectMenu::LoadRallyData()
             char digits[4] = "0.0";
             digits[0] = "0123456789"[whole];
             digits[2] = "0123456789"[tenth];
-            TD_Str& lengthText = TD_S(info->lengthText[k]);
-            lengthText.AssignB(digits);
+            std::string& lengthText = info->lengthText[k];
+            lengthText = digits;
             if (g_playerProfile[0]) {
-                lengthText.AppendA(" ");
-                lengthText.AppendA(GetText(0xf));
+                lengthText += " ";
+                lengthText += GetText(0xf);
             } else {
-                lengthText.AppendA(GetText(0xe));
+                lengthText += GetText(0xe);
             }
-            TD_Record* record = (TD_Record*)TD_Records(m_game)->GetRecordSkip3(r, k, 0, 0);
+            TD_Record* record = (TD_Record*)m_game->records.GetRecordSkip3(r, k, 0, 0);
             int time = g_arcadeMode ? record->arcadeTime : record->time;
             FormatTime(time, text);
-            TD_Str& recordTime = TD_S(info->recordTime[k]);
-            recordTime.AssignB(text);
+            info->recordTime[k] = text;
             float speed = info->length[k];
             speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
@@ -883,15 +712,15 @@ void TrackSelectMenu::LoadRallyData()
                 unitText = 0xc;
             }
             TD_FloatToText(text, speed);
-            recordTime.AppendD(" (");
-            recordTime.AppendD(text);
-            recordTime.AppendD(" ");
-            recordTime.AppendD(GetText(unitText));
-            recordTime.AppendD(")");
+            info->recordTime[k] += " (";
+            info->recordTime[k] += text;
+            info->recordTime[k] += " ";
+            info->recordTime[k] += GetText(unitText);
+            info->recordTime[k] += ")";
             if (topSpeed > 1.0f) {
                 TD_FloatToText(text, topSpeed);
-                TD_S(info->recordSpeed[k]).AssignB(text);
-                TD_S(info->recordSpeed[k]).AppendD(" ");
+                info->recordSpeed[k] = text;
+                info->recordSpeed[k] += " ";
                 TD_S(info->recordSpeed[k]).AppendD(GetText(unitText));
             } else {
                 TD_S(info->recordSpeed[k]).AssignC(g_emptyString);
@@ -1074,6 +903,8 @@ public:
 // FUNCTION: RALLYTROPHY 0x443790
 // Run: the 4 rows go through the jump table at 0x444c30; the rally goes to DrawRally by value.
 // The name-print block reads scaleX/scaleY through a float* pair (fakematch).
+// 2026-12-24 (iteration 340): with std::string and DrawRally(rally[curRally]) the budget needs 9 to 21 more inline sites after the last use of
+// `buf` (computed with inlsim.py); not found yet.
 // Inline budget: TSE_Str (hand-expanded assign/append) and TSE_RallyInfo (out-of-line string-array copies);
 // DrawSelector's `selected` is int.
 // History: analysis/history/unk_441370.md

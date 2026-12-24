@@ -963,6 +963,32 @@ public:
     void Lock();                       // 0x491470
     void Unlock();                     // 0x491480
     int HandleMessage(const void* data, int size); // handles one message, returns its size
+    // 2026-12-24 (iteration 340): the saved fields are read and written through accessors: SaveGame::SaveSlot / LoadSlot need their inline call sites
+    // (about 20 and 50) for the original's choice of calls in the std::string operations.
+    Car* GetCar() const { return car; }
+    int GetUnk20() const { return unk20; }
+    void SetUnk20(int value) { unk20 = value; }
+    int GetUnk24() const { return unk24; }
+    void SetUnk24(int value) { unk24 = value; }
+    int GetCarModel() const { return carModel; }
+    void SetCarModel(int value) { carModel = value; }
+    int GetResultCount() const { return resultCount; }
+    void SetResultCount(int value) { resultCount = value; }
+    int GetUnk1a54() const { return unk1a54; }
+    void SetUnk1a54(int value) { unk1a54 = value; }
+    int GetPlace() const { return place; }
+    void SetPlace(int value) { place = value; }
+    int GetRank() const { return rank; }
+    void SetRank(int value) { rank = value; }
+    int GetStartSlot() const { return startSlot; }
+    void SetStartSlot(int value) { startSlot = value; }
+    int GetUnk1a68() const { return unk1a68; }
+    void SetUnk1a68(int value) { unk1a68 = value; }
+    int GetUnk1a64() const { return unk1a64; }
+    void SetUnk1a64(int value) { unk1a64 = value; }
+    const char* GetName() const { return name; }
+    int GetResult(int i) const { return results[i]; }
+    void SetResult(int i, int time) { results[i] = time; }
 
     char name[0x20];                   // 0x00
     int unk20;                         // 0x20
@@ -1226,6 +1252,7 @@ public:
     PlayerVector m_players;            // 0x04
     PlayerVector m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
+    void SetStage(int rally, int stage) { unk28 = rally; unk2c = stage; }
     int unk28;                         // 0x28
     int unk2c;                         // 0x2c
     Stage* m_stage;                    // 0x30
@@ -1385,45 +1412,8 @@ extern int g_gameMode;  // 0x501464
 extern int DAT_004ff130[];
 extern char g_hudText[];  // 0x56541c
 
-// Race messages (type byte 0 = race, 1 = player; then a sub-type).
+// 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
 #pragma pack(push, 1)
-struct MsgState {                      // 0/0, 10 bytes
-    BYTE type;
-    BYTE sub;
-    DWORD id;
-    int state;
-};
-struct MsgPlayerInfo {                 // 0/1, 0x27 bytes
-    BYTE type;
-    BYTE sub;
-    BYTE unk2c;
-    BYTE unk24;
-    DWORD id;
-    BYTE unk20;
-    char name[30];
-};
-struct MsgStartTimes {                 // 0/2, 0x27 bytes
-    BYTE type;
-    BYTE sub;
-    BYTE count;
-    DWORD ids[6];
-    WORD delays[6];                    // ms to wait before starting
-};
-struct MsgStage {                      // 1/2, 11 bytes
-    MsgStage(BYTE stage_, int time_, float value)
-    {
-        type = 1;
-        sub = 2;
-        stage = stage_;
-        time = time_;
-        unk7 = value;
-    }
-    BYTE type;
-    BYTE sub;
-    BYTE stage;
-    int time;
-    float unk7;
-};
 struct CarState {                      // Car::GetState, 0x57 bytes
     int time;
     BYTE unk4[0x53];
@@ -1431,51 +1421,6 @@ struct CarState {                      // Car::GetState, 0x57 bytes
 struct CarState2 {                     // Car::GetState2, 0x14 bytes
     int time;
     BYTE unk4[0x10];
-};
-struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extension)
-    BYTE type;
-    BYTE sub;
-    CarState state;
-    BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
-    int unk44;                         // 0x5a
-    BYTE extended;                     // 0x5e
-    BYTE unk5f;
-    CarState2 state2;                  // 0x60
-    short clockOffset;                 // 0x74
-};
-struct MsgGridSlot {                   // 0/3, 7 bytes
-    BYTE type;
-    BYTE sub;
-    DWORD id;
-    BYTE slot;                         // start position (1-based), 0 = any
-};
-struct MsgSetup {                      // 1/3, 8 bytes
-    BYTE type;
-    BYTE sub;
-    BYTE setup[5];
-    BYTE value;
-};
-struct MsgChatLine {                   // 0/6, 0x4f bytes
-    BYTE type;
-    BYTE sub;
-    DWORD id;
-    char text[0x49];
-};
-struct MsgName {                       // 0/5, 11 bytes
-    BYTE type;
-    BYTE sub;
-    char name[8];
-    BYTE end;
-};
-struct MsgClock {                      // 0/4, 4 bytes
-    BYTE type;
-    BYTE sub;
-    short offset;
-};
-struct MsgByte {                       // 1/4, 3 bytes
-    BYTE type;
-    BYTE sub;
-    BYTE value;
 };
 #pragma pack(pop)
 

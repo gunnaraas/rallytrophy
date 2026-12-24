@@ -80,73 +80,7 @@ typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0
 
 
 // ---- Group FA-3: DrawField ----
-// A VC6 std::string seen through its layout (allocator, pointer, length, reserve). DrawField's string operations are
-// expanded to different depths (the inline budget runs out part way through the function), so each site is pinned:
-// out-of-line assign/append (0x404ba0/0x403ba0) and the expansions that end in _Eos (0x402960) or set the terminator
-// inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct FA3_Str {
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    static void Xlen();                                // 0x4bd00b
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AppendA(const char* s) { AppendCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    void AppendC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-};
-#define FA3_L (*(FA3_Str*)&left)
-#define FA3_R (*(FA3_Str*)&right)
+// 2026-12-24 (iteration 340): FA3_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x44b930
 ReplayMenu::ReplayMenu()
@@ -372,7 +306,7 @@ void ReplayMenu::BuildRects()
 
 // FUNCTION: RALLYTROPHY 0x44c580
 // original: FUN_0044c580
-// The two rec->rally reads must stay CSE partners; append the flagE label in each arm (not `s = flag ? .. : ..`) so
+// The two rec->GetRally() reads must stay CSE partners; append the flagE label in each arm (not `s = flag ? .. : ..`) so
 // rally takes edx. 908 is a static const FA3_RIGHT (const loaded first).
 // History: analysis/history/unk_44b930.md
 void ReplayMenu::DrawField(int k)
@@ -389,65 +323,65 @@ void ReplayMenu::DrawField(int k)
     }
     float x = g_screenScaleX * 485.0f;
     float y = g_screenScaleY * 598.0f;
-    FA3_L.AssignA(GetText(0x9a));
-    FA3_L.AppendA(": ");
-    text->color.value = color.value;
+    left = GetText(0x9a);
+    left += ": ";
+    text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(rec->driver, 0);
     text->Print(g_renderDevice, x, y, rec->driver, 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    FA3_L.AssignA(GetText(0x61));
-    FA3_L.AppendA(": ");
+    left = GetText(0x61);
+    left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    FA3_L.AssignA(GetText(0x138 + rec->carClass));
+    left = GetText(0x138 + rec->carClass);
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    FA3_L.AssignA(GetText(0xf9));
-    FA3_L.AppendA(": ");
+    left = GetText(0xf9);
+    left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    FA3_L.AssignB(GetText(0xb4 + rec->rally));
-    FA3_L.AppendA(" ");
+    left = GetText(0xb4 + rec->GetRally());
+    left += " ";
     BYTE flag = rec->unk6e;
     if (flag) {
-        FA3_L.AppendA(GetText(0x2a));
+        left += GetText(0x2a);
     } else {
-        FA3_L.AppendA(GetText(0x1b));
+        left += GetText(0x1b);
     }
-    FA3_L.AppendA(" ");
-    int v = rec->value;
+    left += " ";
+    int v = rec->GetStage();
     if (flag) {
-        v -= *(int*)((BYTE*)m_game + rec->rally * 1512 + 0x3680);
+        v -= m_game->trackSelect.GetFirstArcadeStage(rec->GetRally());
     }
     itoa(v, buf, 10);
-    FA3_L.AppendA(buf);
+    left += buf;
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    FA3_L.AssignB(GetText(0x1a0));
-    FA3_L.AppendD(": ");
+    left = GetText(0x1a0);
+    left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (rec->unk6d) {
-        FA3_L.AssignC(GetText(0x1a2));
+        left = GetText(0x1a2);
     } else {
-        FA3_L.AssignC(GetText(0x1a1));
+        left = GetText(0x1a1);
     }
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    FA3_L.AssignC(GetText(0x171));
-    FA3_L.AppendD(": ");
-    text->color.value = color.value;
+    left = GetText(0x171);
+    left += ": ";
+    text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
-    FA3_R.AssignC(dateBuf);
+    right = dateBuf;
     GetTimeFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
-    FA3_R.AppendC(" / ");
-    FA3_R.AppendC(dateBuf);
+    right += " / ";
+    right += dateBuf;
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }

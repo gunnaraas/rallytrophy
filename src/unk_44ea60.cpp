@@ -559,73 +559,7 @@ void SlotMenu::BuildRects()
     }
 }
 
-// A VC6 std::string seen through its layout (allocator at +0, pointer, length, reserve). DrawField's string
-// operations are expanded to different depths (the inline budget runs out part way through the function), so
-// each site is pinned: out-of-line assign/append (0x404ba0/0x403ba0), expansions that call _Eos (0x402960) or set
-// the terminator inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SMD_Str {
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    static void Xlen();                                      // 0x4bd00b
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AppendA(const char* s) { AppendCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    void AppendC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-};
-#define SMD_L (*(SMD_Str*)&left)
-#define SMD_R (*(SMD_Str*)&right)
+// 2026-12-24 (iteration 340): SMD_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // original: FUN_0044fd30
 // FUNCTION: RALLYTROPHY 0x44fd30
@@ -641,83 +575,83 @@ void SlotMenu::DrawField(int k)
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        SMD_L.AssignA(GetText(0x9a));
-        SMD_L.AppendA(": ");
-        text->color.value = color.value;
+        left = GetText(0x9a);
+        left += ": ";
+        text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         x = DF_RIGHT * g_screenScaleX - text->GetWidth(records[k].text, 0);
         text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
     } else {
-        SMD_L.AssignA(GetText(0x96));
-        SMD_L.AppendA(": ");
-        text->color.value = color.value;
+        left = GetText(0x96);
+        left += ": ";
+        text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
-        SMD_L.AssignA(buf);
+        left = buf;
         x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    SMD_L.AssignA(GetText(0x9f));
-    SMD_L.AppendA(": ");
-    text->color.value = color.value;
+    left = GetText(0x9f);
+    left += ": ";
+    text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    SMD_L.AssignB(GetText(0xb4 + records[k].index));
-    SMD_L.AppendA(" ");
-    SMD_L.AppendA(GetText(0x1b));
-    SMD_L.AppendA(" ");
-    int v = records[k].value;
+    left = GetText(0xb4 + records[k].GetRally());
+    left += " ";
+    left += GetText(0x1b);
+    left += " ";
+    int v = records[k].GetStage();
     if (g_arcadeMode) {
-        v -= *(int*)((BYTE*)m_game + records[k].index * 1512 + 0x3680);
+        v -= m_game->trackSelect.GetFirstArcadeStage(records[k].GetRally());
     }
     itoa(v, buf, 10);
-    SMD_L.AppendA(buf);
+    left += buf;
     x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = g_screenScaleY * 18.0f + y;
         x = g_screenScaleX * 485.0f;
-        SMD_L.AssignB(GetText(0xa0));
-        SMD_L.AppendA(": ");
-        text->color.value = color.value;
+        left = GetText(0xa0);
+        left += ": ";
+        text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].count1 > 0) {
-            itoa(records[k].count1, buf, 10);
-            SMD_L.AssignB(buf);
+        if (records[k].GetCount1() > 0) {
+            itoa(records[k].GetCount1(), buf, 10);
+            left = buf;
         } else {
-            SMD_L.AssignB("-");
+            left = "-";
         }
         x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 18.0f + y;
         x = g_screenScaleX * 485.0f;
-        SMD_L.AssignC(GetText(0xa1));
-        SMD_L.AppendD(": ");
-        text->color.value = color.value;
+        left = GetText(0xa1);
+        left += ": ";
+        text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].count2 > 0) {
-            itoa(records[k].count2, buf, 10);
-            SMD_L.AssignC(buf);
+        if (records[k].GetCount2() > 0) {
+            itoa(records[k].GetCount2(), buf, 10);
+            left = buf;
         } else {
-            SMD_L.AssignC("-");
+            left = "-";
         }
         x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
     x = g_screenScaleX * 485.0f;
-    SMD_L.AssignC(GetText(0x171));
-    SMD_L.AppendC(": ");
-    text->color.value = color.value;
+    left = GetText(0x171);
+    left += ": ";
+    text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
-    SMD_R.AssignC(dateBuf);
+    right = dateBuf;
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
-    SMD_R.AppendC(" / ");
-    SMD_R.AppendC(dateBuf);
+    right += " / ";
+    right += dateBuf;
     x = DF_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }

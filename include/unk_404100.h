@@ -48,6 +48,9 @@ struct ReplayRecord {
     BYTE unk6d;                                             // 0x6d: DAT_00501454 != 0 (selects text 0x1a2 over 0x1a1)
     BYTE unk6e;                                             // 0x6e: DAT_00501458 != 0 (selects text 0x2a over 0x1b, subtracts the rally table entry)
     BYTE empty;                                             // 0x6f: slot unused (1 when the header could not be read)
+    // 2026-12-24 (iteration 340): accessors; ReplayMenu::DrawField needs their inline call sites for the original's std::string calls.
+    int GetRally() const { return rally; }
+    int GetStage() const { return value; }
 };
 
 // The replay store at Game+0x2dd0 (0x70-byte heap object, `new ReplayFiles` in the Game constructor). Its constructor

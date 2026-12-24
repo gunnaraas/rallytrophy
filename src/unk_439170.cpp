@@ -86,29 +86,7 @@ MenuScreenA48::~MenuScreenA48()
 }
 
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct NS_String {
-    int alloc;
-    char* ptr;
-    unsigned int len, res;
-    void AssignCall(const char* s, unsigned int n); // 0x404ba0
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n); // 0x402960
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?AssignCall@NS_String@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
-#pragma comment(linker, "/alternatename:?Grow@NS_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@NS_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#define NS_TEXT(text) (*(NS_String*)&(text))
+// 2026-12-24 (iteration 340): NS_String (a std::string stand-in) is retired: std::string with MenuLabel::SetX/SetY gives the same code. Previous lines: commit 1a8123d8.
 // NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
 // NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
 // NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
@@ -122,30 +100,30 @@ void MenuScreenA48::Setup(MenuGame* game)
     if (m_state) return;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
-    NS_TEXT(items[0].text).AssignA(GetText(0x119));
-    NS_TEXT(items[1].text).AssignA(GetText(0x11a));
-    NS_TEXT(items[2].text).AssignA(GetText(0x11c));
-    NS_TEXT(items[3].text).AssignA(GetText(0x11b));
-    NS_TEXT(items[4].text).AssignB(GetText(0x18));
-    NS_TEXT(onOff[0].text).AssignB(GetText(2));
-    NS_TEXT(onOff[1].text).AssignB(GetText(1));
-    NS_TEXT(four[0].text).AssignB(GetText(9));
-    NS_TEXT(four[1].text).AssignB(GetText(10));
-    NS_TEXT(four[2].text).AssignB(GetText(11));
-    NS_TEXT(four[3].text).AssignB(GetText(0x26));
-    NS_TEXT(seven[0].text).AssignB(GetText(0x28));
-    NS_TEXT(seven[1].text).AssignB("0.5s");
-    NS_TEXT(seven[2].text).AssignB("1.0s");
-    NS_TEXT(seven[3].text).AssignB("1.5s");
-    NS_TEXT(seven[4].text).AssignB("2.0s");
-    NS_TEXT(seven[5].text).AssignB("2.5s");
-    NS_TEXT(seven[6].text).AssignB("3.0s");
+    items[0].text = GetText(0x119);
+    items[1].text = GetText(0x11a);
+    items[2].text = GetText(0x11c);
+    items[3].text = GetText(0x11b);
+    items[4].text = GetText(0x18);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    four[0].text = GetText(9);
+    four[1].text = GetText(10);
+    four[2].text = GetText(11);
+    four[3].text = GetText(0x26);
+    seven[0].text = GetText(0x28);
+    seven[1].text = "0.5s";
+    seven[2].text = "1.0s";
+    seven[3].text = "1.5s";
+    seven[4].text = "2.0s";
+    seven[5].text = "2.5s";
+    seven[6].text = "3.0s";
     float y = NR_Y * sy;
     float x = NR_X * sx;
     float step = NR_Step * sy;
     for (int i = 0; i < 5; ++i) {
         items[i].unk20 = -1;
-        items[i].x = x;
+        items[i].SetX(x);
         items[i].y = y;
         y += step;
     }

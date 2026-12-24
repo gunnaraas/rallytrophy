@@ -167,14 +167,8 @@ typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }
 // 2026-12-16 (iteration 247): the replay's accessors of the car (the retired views' Body() / Track() / Log(), inline sites the original spends here)
-// fakematch: 2026-12-23 (iteration 322): one-use accessor, an inline site that Load needs to be exact.
-// 2026-12-16 (iteration 247 merge): these three inline helpers stand in for the retired views' accessors (ReplayCar/CarBody); ReplayFiles::Load (NONMATCHING) needs their inline call sites (direct member access: 1117/27 -> 1155/708). Re-examine when Load is worked on; if it goes exact, tag them `// fakematch:`.
-static inline Car* PlayerCar(Player* p) { return p->car; }
-// 2026-12-23 (iteration 322): with std::string one accessor is enough (any one of the three); ReplaySnapshot and Recorder are retired.
-
-// fakematch: 2026-12-23 (iteration 322): one-use setter of the race mode's two replay header values; it gives the original's extra scratch pick before the car
-// loop, so the Read `lea` takes ecx and `mov esi,eax` sinks to the call.  Previous lines: commit 0ef44b3d.
-static inline void SetReplayValues(RaceMode* race, int rally, int value) { race->unk28 = rally; race->unk2c = value; }
+// 2026-12-24 (iteration 340): the two helpers tagged fakematch here (PlayerCar, SetReplayValues) were the real accessors: Player::GetCar and
+// RaceMode::SetStage, which SaveGame::LoadSlot needs too. Previous lines: commit 1a8123d8.
 
 // 2026-12-23 (iteration 322): EXACT. The scratch rotor was at eax at the first Read `lea` (original: ecx). SetReplayValues() for the two stores through
 // DAT_00501450 and the `int t2c` temp, plus CarRecord::A2c(). Then ReplayPath retired: `std::string name` with `+=` is exact, and of the three car
@@ -210,7 +204,7 @@ bool ReplayFiles::Load(int index)
             g_lapCount = unk34;
             g_arcadeMode = t6e;
             g_damageEnabled = unk6c;
-            SetReplayValues(g_netRace, rally, value);
+            g_netRace->SetStage(rally, value);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
             NetRace* race = DAT_00501450;
@@ -279,8 +273,8 @@ bool ReplayFiles::Load(int index)
                 car->startSlot = rec.r.a1cc;
                 car->CreateCar();
                 race->AddPlayer(car);
-                Car* body = PlayerCar(car);
-                CarSnapshot* g = &body->snapshot[2];
+                Car* body = car->GetCar();
+                CarSnapshot* g = body->GetSnapshot(2);
                 g->Clear();
                 f->Read(g, 0x8c);
                 if (g->size[0]) {
@@ -327,6 +321,8 @@ struct H6Race {
     S10Stage* stage;                   // 0x30
 #endif
     Stage* stage;                      // 0x30
+    int GetRally() const { return unk28; }
+    int GetStage() const { return unk2c; }
 };
 // The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
 struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
@@ -366,96 +362,8 @@ public:
 };
 extern H6Race* g_netRace_;  // 0x501450
 extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMode, g_lapCount;  // 0x50132c, 0x501454, 0x501458, 0x50145c, 0x501464, 0x501468
-extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
 
-// std::string seen through its layout; each site is pinned to the expansion depth the compiler used there.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct H6Str {
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void Tidy(bool built);                              // 0x402700
-    void AssignCall(const char* s, unsigned int n);     // 0x404ba0
-    bool Grow(unsigned int n, bool trim);               // 0x402980
-    void Eos(unsigned int n);                           // 0x402960
-    static void Xlen();                                 // 0x4bd00b
-    H6Str(const char* s, char mode, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        if (mode == 'B')
-            AssignB(s);
-        else
-            AssignC(s);
-    }
-    H6Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        ptr = 0;
-        len = 0;
-        res = 0;
-        AssignCall(s, strlen(s));
-    }
-    ~H6Str() { Free(); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free()
-    {
-        if (ptr != 0) {
-            if (Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-                --Refcnt(ptr);
-            } else {
-                alloc.deallocate(ptr - 1, res + 2);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    __forceinline void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    void AppendC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-};
+// 2026-12-24 (iteration 340): H6Str (a std::string stand-in) is retired: SaveChamp uses std::string. Previous lines: commit 1a8123d8.
 
 // 2026-12-23 (iteration 322): real std::string, exact. Previous lines: commit 0ef44b3d.
 // FUNCTION: RALLYTROPHY 0x404100
@@ -470,13 +378,14 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
         return false;
     char num[2];
     std::string s("savegame/replay");
-    FUN_004c1902(index, num, 10);
+    itoa(index, num, 10);
     s += num;
     s += ".dat";
     return Write(s.c_str(), label);
 }
 
 // 2026-12-23 (iteration 322): H6Str stays here only: plain std::string (also with `+=`, `=` init, direct return) gives 201 diff lines.
+// 2026-12-24 (iteration 340): real std::string, exact, once the rally and stage are read through accessors (two more inline call sites in the budget).
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
@@ -484,16 +393,15 @@ bool ReplayFiles::SaveChamp(void)
     H6Player* pl = g_netRace_->player;
     if (pl == 0)
         return false;
-    H6Str s("savegame/champ", 'B');
+    std::string s("savegame/champ");
     char num[8];
-    FUN_004c1902(race->unk28, num, 10);
-    s.AppendD(num);
-    s.AppendD("_");
-    FUN_004c1902(race->unk2c, num, 10);
-    s.AppendC(num);
-    s.AppendC(".dat");
-    bool r = Write(s.c_str(), "autosave");
-    return r;
+    itoa(race->GetRally(), num, 10);
+    s += num;
+    s += "_";
+    itoa(race->GetStage(), num, 10);
+    s += num;
+    s += ".dat";
+    return Write(s.c_str(), "autosave");
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
@@ -606,7 +514,7 @@ char ReplayFiles::Load(int index, ReplayRecord* record)
     record->empty = 1;
     std::string s("savegame/replay");
     char num[2];
-    FUN_004c1902(index, num, 10);
+    itoa(index, num, 10);
     s += num;
     s += ".dat";
     if (File::Exists(s.c_str())) {

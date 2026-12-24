@@ -19,102 +19,14 @@
 #include "unk_46bb90.h"
 
 // ---- Group FB-1 ----
-// The path string as the original builds it: constructor calls the out-of-line _Tidy (0x402700), the destructor is
-// std::string::_Tidy(true) expanded inline (the first site in a function may call it instead), and assign/append
-// sites are pinned: out of line (0x404ba0/0x403ba0) or expanded around _Grow (0x402980) and _Eos (0x402960).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class FB1_Path {
-public:
-    FB1_Path(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    ~FB1_Path() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);                             // 0x402700
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 340): FB1_Path and FB2_LoadPath (std::string stand-ins) and the Bal() ballast are retired: SaveSlot, LoadSlot and
+// GetSlotInfo use std::string, and the players' fields are read and written through accessors. Previous lines: commit 1a8123d8.
 
 // ---- Group FB-2: LoadSlot ----
 extern int g_playerCount;               // player count of the loaded slot [0x501334]
 extern int DAT_00501460;
 extern char g_playerNames[][30];        // player names of the loaded slot [0x501338]
 extern int g_playerIcons[];             // player ids of the loaded slot [0x5013ec]
-
-// The VC6 std::string layout with the original's inline-expansion choices: _Tidy, assign(const char*, n) (0x404ba0)
-// and append (0x403ba0) are separate functions.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-24 (iteration 336): FB2_Path (unused) is retired. Previous lines: commit f36ec135.
-
-static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast (see LoadSlot)
-
-// Twin of FB2_Path used only by SaveGame::LoadSlot.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class FB2_LoadPath {
-public:
-    FB2_LoadPath(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~FB2_LoadPath() { Tidy(true); }
-    unsigned char& Rc() { return ((unsigned char*)ptr)[-1]; }
-    void Tidy(bool built)              // 0x402700 (std::string::_Tidy), inline-defined so exits can call it or expand it
-    {
-        if (!built || ptr == 0) {
-        } else if (Rc() == 0 || Rc() == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Rc();
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Assign(const char* s, unsigned int n); // 0x404ba0
-    void Append(const char* s, unsigned int n); // 0x403ba0
-    void Add(const char* s) { Append(s, strlen(s)); }
-    void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
 
 // One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
 struct SlotPlayerRecord {
@@ -190,17 +102,17 @@ void SaveGame::SaveSlot(int slot)
 {
     FillHeader();
     File* file;
-    FB1_Path path;
+    std::string path;
     SlotPlayerRecord rec;
     if (g_arcadeMode) {
-        path.AssignCall("savegame/arcade", strlen("savegame/arcade"));
+        path = "savegame/arcade";
     } else {
-        path.AssignCall("savegame/rally", strlen("savegame/rally"));
+        path = "savegame/rally";
     }
     char buf[2]; // one digit and the terminator: slots are 0..9
     itoa(slot, buf, 10);
-    path.AppendCall(buf, strlen(buf));
-    path.AppendCall(".SAV", strlen(".SAV"));
+    path += buf;
+    path += ".SAV";
     file = new File(path.c_str(), 0x82);
     int magic = 0x8195;
     file->Write(&magic, 4);
@@ -212,43 +124,43 @@ void SaveGame::SaveSlot(int slot)
         RaceMode* race = g_netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
-            strcpy(rec.name, p->name);
-            rec.id = p->unk20;
-            rec.unk28 = p->unk24;
-            rec.flags = p->carModel;
+            strcpy(rec.name, p->GetName());
+            rec.id = p->GetUnk20();
+            rec.unk28 = p->GetUnk24();
+            rec.flags = p->GetCarModel();
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->results[j];
+                rec.results[j] = p->GetResult(j);
             }
-            rec.resultCount = p->resultCount;
-            rec.unk5c = p->unk1a54;
-            rec.place = p->place;
-            rec.rank = p->rank;
-            rec.startSlot = p->startSlot;
-            rec.unk6c = p->unk1a68;
-            rec.unk70 = p->unk1a64;
+            rec.resultCount = p->GetResultCount();
+            rec.unk5c = p->GetUnk1a54();
+            rec.place = p->GetPlace();
+            rec.rank = p->GetRank();
+            rec.startSlot = p->GetStartSlot();
+            rec.unk6c = p->GetUnk1a68();
+            rec.unk70 = p->GetUnk1a64();
             file->Write(&rec, 0x74);
         }
     } else {
         RaceMode* race = g_netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
-            strcpy(rec.name, p->name);
-            rec.id = p->unk20;
-            rec.unk28 = p->unk24;
-            rec.flags = p->carModel;
+            strcpy(rec.name, p->GetName());
+            rec.id = p->GetUnk20();
+            rec.unk28 = p->GetUnk24();
+            rec.flags = p->GetCarModel();
             for (int j = 0; j < 10; j++) {
-                rec.results[j] = p->results[j];
+                rec.results[j] = p->GetResult(j);
             }
-            rec.resultCount = p->resultCount;
-            rec.unk5c = p->unk1a54;
-            rec.place = p->place;
-            rec.rank = p->rank;
-            rec.startSlot = p->startSlot;
-            rec.unk6c = p->unk1a68;
-            rec.unk70 = p->unk1a64;
+            rec.resultCount = p->GetResultCount();
+            rec.unk5c = p->GetUnk1a54();
+            rec.place = p->GetPlace();
+            rec.rank = p->GetRank();
+            rec.startSlot = p->GetStartSlot();
+            rec.unk6c = p->GetUnk1a68();
+            rec.unk70 = p->GetUnk1a64();
             file->Write(&rec, 0x74);
             if (p->local) {
-                CarSnapshot* stats = &p->car->snapshot[2];
+                CarSnapshot* stats = p->car->GetSnapshot(2);
                 file->Write(stats, 0x8c);
                 if (stats->size[0]) {
                     file->Write(stats->buffer[0], stats->size[0] * 4);
@@ -269,25 +181,23 @@ void SaveGame::SaveSlot(int slot)
 // original: FUN_0044d6a0
 // FUNCTION: RALLYTROPHY 0x44d6a0
 // The path destructor is _Tidy(true): the failure exit (the `fail:` label sits inside the third header check, i.e. textually
-// before the success exit) calls it out of line and the success exit expands it. VC6 spends its inline budget per call site, last site
-// first: the 30 empty Bal() calls before the final cleanup use up the budget that the early failure exit and the
-// constructor's _Tidy(false) would otherwise expand with. FB2_LoadPath is a twin of FB2_Path that only this function uses: a
-// _Tidy that the TU already compiled elsewhere is known not to throw and loses the `mov state, -1` before the call
-// (study/FINDINGS.md).
+// before the success exit) calls it out of line and the success exit expands it. That choice is the inline budget: it needs about 58 inline
+// sites, which are the setters of Player, RaceMode::SetStage, Player::GetCar and Car::GetSnapshot.
+// 2026-12-24 (iteration 340): the 30 Bal() ballast calls and the string twin are gone. Previous lines: commit 1a8123d8.
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
     SlotPlayerRecord rec;
-    FB2_LoadPath path;
+    std::string path;
     if (g_arcadeMode) {
-        path.Set("savegame/arcade");
+        path = "savegame/arcade";
     } else {
-        path.Set("savegame/rally");
+        path = "savegame/rally";
     }
     char number[2]; // as in SaveSlot (0x44d260)
     itoa(slot, number, 10);
-    path.Add(number);
-    path.Add(".SAV");
+    path += number;
+    path += ".SAV";
     File* file;
     if (!File::Exists(path.c_str())) goto fail;
     file = new File(path.c_str(), 0x81);
@@ -305,88 +215,79 @@ fail:
     DAT_00501460 = 0;
     if (g_arcadeMode) {
         RaceMode* race = g_netRace;
-        int vl = value;
-        int ix = index;
-        race->unk28 = ix;
-        race->unk2c = vl;
+        race->SetStage(index, value);
         rec.size = 0x74;
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
-            p->unk20 = rec.id;
+            p->SetUnk20(rec.id);
             strcpy(g_playerNames[i], rec.name);
             g_playerIcons[i] = rec.id;
-            p->unk24 = rec.unk28;
-            p->carModel = rec.flags;
+            p->SetUnk24(rec.unk28);
+            p->SetCarModel(rec.flags);
             for (int k = 0; k < 10; k++) {
-                int t = rec.results[k];
-                p->results[k] = t;
+                p->SetResult(k, rec.results[k]);
             }
-            p->resultCount = rec.resultCount;
-            p->unk1a54 = rec.unk5c;
-            p->place = rec.place;
-            p->rank = rec.rank;
-            p->startSlot = rec.startSlot;
-            p->unk1a68 = rec.unk6c;
-            p->unk1a64 = rec.unk70;
+            p->SetResultCount(rec.resultCount);
+            p->SetUnk1a54(rec.unk5c);
+            p->SetPlace(rec.place);
+            p->SetRank(rec.rank);
+            p->SetStartSlot(rec.startSlot);
+            p->SetUnk1a68(rec.unk6c);
+            p->SetUnk1a64(rec.unk70);
             race->AddPlayer(p);
         }
         for (int j = remaining; j > 0; j--) {
             file->Read(&rec, 0x74);
             Player* p = new Player((int)"data/AI/ai1.ini");
             p->SetName(rec.name);
-            p->unk20 = rec.id;
-            p->unk24 = rec.unk28;
-            p->carModel = rec.flags;
+            p->SetUnk20(rec.id);
+            p->SetUnk24(rec.unk28);
+            p->SetCarModel(rec.flags);
             for (int k = 0; k < 10; k++) {
-                int t = rec.results[k];
-                p->results[k] = t;
+                p->SetResult(k, rec.results[k]);
             }
-            p->resultCount = rec.resultCount;
-            p->unk1a54 = rec.unk5c;
-            p->place = rec.place;
-            p->rank = rec.rank;
-            p->startSlot = rec.startSlot;
-            p->unk1a68 = rec.unk6c;
-            p->unk1a64 = rec.unk70;
+            p->SetResultCount(rec.resultCount);
+            p->SetUnk1a54(rec.unk5c);
+            p->SetPlace(rec.place);
+            p->SetRank(rec.rank);
+            p->SetStartSlot(rec.startSlot);
+            p->SetUnk1a68(rec.unk6c);
+            p->SetUnk1a64(rec.unk70);
             p->CreateCar();
             race->AddPlayer(p);
         }
     } else {
         RaceMode* race = g_netRace;
-        int vl = value;
-        int ix = index;
-        race->unk28 = ix;
-        race->unk2c = vl;
+        race->SetStage(index, value);
         rec.size = 0x74;
         for (int i = 0; i < n; i++) {
             file->Read(&rec, 0x74);
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
-            p->unk20 = rec.id;
+            p->SetUnk20(rec.id);
             strcpy(g_playerNames[i], rec.name);
             g_playerIcons[i] = rec.id;
-            p->unk24 = rec.unk28;
-            p->carModel = rec.flags;
+            p->SetUnk24(rec.unk28);
+            p->SetCarModel(rec.flags);
             if (n == 1 && !(rec.flags & 1)) {
                 DAT_00501460 = 1;
             }
             for (int k = 0; k < 10; k++) {
-                int t = rec.results[k];
-                p->results[k] = t;
+                p->SetResult(k, rec.results[k]);
             }
-            p->resultCount = rec.resultCount;
-            p->unk1a54 = rec.unk5c;
-            p->place = rec.place;
-            p->rank = rec.rank;
-            p->startSlot = rec.startSlot;
-            p->unk1a68 = rec.unk6c;
-            p->unk1a64 = rec.unk70;
+            p->SetResultCount(rec.resultCount);
+            p->SetUnk1a54(rec.unk5c);
+            p->SetPlace(rec.place);
+            p->SetRank(rec.rank);
+            p->SetStartSlot(rec.startSlot);
+            p->SetUnk1a68(rec.unk6c);
+            p->SetUnk1a64(rec.unk70);
             p->CreateCar();
             race->AddPlayer(p);
-            Car* car = p->car;
-            CarSnapshot* s = &car->snapshot[2];
+            Car* car = p->GetCar();
+            CarSnapshot* s = car->GetSnapshot(2);
             s->Clear();
             file->Read(s, 0x8c);
             if (s->size[0]) {
@@ -407,26 +308,25 @@ fail:
             file->Read(&rec, 0x74);
             Player* p = new Player(PLAYER_AI, j + 1);
             p->SetName(rec.name);
-            p->unk20 = rec.id;
-            p->unk24 = rec.unk28;
-            p->carModel = rec.flags;
+            p->SetUnk20(rec.id);
+            p->SetUnk24(rec.unk28);
+            p->SetCarModel(rec.flags);
             for (int k = 0; k < 10; k++) {
-                int t = rec.results[k];
-                p->results[k] = t;
+                p->SetResult(k, rec.results[k]);
             }
-            p->resultCount = rec.resultCount;
-            p->unk1a54 = rec.unk5c;
-            p->place = rec.place;
-            p->rank = rec.rank;
-            p->startSlot = rec.startSlot;
-            p->unk1a68 = rec.unk6c;
-            p->unk1a64 = rec.unk70;
+            p->SetResultCount(rec.resultCount);
+            p->SetUnk1a54(rec.unk5c);
+            p->SetPlace(rec.place);
+            p->SetRank(rec.rank);
+            p->SetStartSlot(rec.startSlot);
+            p->SetUnk1a68(rec.unk6c);
+            p->SetUnk1a64(rec.unk70);
             race->AddPlayer(p);
         }
     }
-    Bal(0); Bal(1); Bal(2); Bal(3); Bal(4); Bal(5); Bal(6); Bal(7); Bal(8); Bal(9);
-    Bal(10); Bal(11); Bal(12); Bal(13); Bal(14); Bal(15); Bal(16); Bal(17); Bal(18); Bal(19);
-    Bal(20); Bal(21); Bal(22); Bal(23); Bal(24); Bal(25); Bal(26); Bal(27); Bal(28); Bal(29);
+             
+             
+             
     FUN_0048e660();
     file->Close();
     delete file;
@@ -496,8 +396,7 @@ int SaveGame::LoadRelay()
         return false;
     }
     RaceMode* race = g_netRace;
-    race->unk28 = rally;
-    race->unk2c = stage;
+    race->SetStage(rally, stage);
     Player* player = new Player(1, 0);
     player->SetName(save->body.name);
     int kind = save->body.kind;
@@ -519,7 +418,7 @@ int SaveGame::LoadRelay()
     } else {
         FB3_Stats tmp;
         Car* car = player->car;
-        CarSnapshot* s = &car->snapshot[2];
+        CarSnapshot* s = car->GetSnapshot(2);
         s->Clear();
         CarSnapshot* saved = (CarSnapshot*)in;
         *s = *saved;
@@ -655,16 +554,16 @@ void SaveGame::SaveStats()
 // FUNCTION: RALLYTROPHY 0x44e6a0
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
-    FB1_Path path;
+    std::string path;
     if (g_arcadeMode) {
-        path.AssignB("savegame/arcade");
+        path = "savegame/arcade";
     } else {
-        path.AssignB("savegame/rally");
+        path = "savegame/rally";
     }
     char buf[2];
     itoa(index, buf, 10);
-    path.AppendD(buf);
-    path.AppendD(".SAV");
+    path += buf;
+    path += ".SAV";
     if (!File::Exists(path.c_str())) {
         record->kind = 0;
         return;

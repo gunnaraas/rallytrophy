@@ -16,6 +16,11 @@ struct SlotRecord {
     int count2;                        // 0x44
     char text[0x20];                   // 0x48: pre-built value text (the first player's name in a slot file header)
     int remaining;                     // 0x68: players that are not in the first group (slot file header)
+    // 2026-12-24 (iteration 340): accessors; the DrawField functions need their inline call sites for the original's std::string calls.
+    int GetRally() const { return index; }
+    int GetStage() const { return value; }
+    int GetCount1() const { return count1; }
+    int GetCount2() const { return count2; }
 };
 
 // The profile manager at Game+0x2dcc (module 0x44e3e0).

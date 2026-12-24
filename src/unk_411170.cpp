@@ -20,6 +20,7 @@
 #include "unk_411170.h"
 #include "unk_4758b0.h"             // Sky
 #include "unk_474c50.h"             // WeatherEffect
+#include "config_type.h"
 #include "game_options.h"
 #if 0 // 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h, through stage.h); nothing else of the header is used here. Old line:
 #include "unk_40a850.h"             // U40A850Prop (Stage::StepElements)
@@ -733,7 +734,6 @@ void StageConfigLoader::LoadConfig(const char* path)
 }
 
 // The key tables of LoadConfig (0x4f3198, 0x4f3a80). Down here: with their strings ahead of it, LoadConfig loses its symbol-count tie (NOTES 199).
-#include "config_type.h"
 ConfigKey g_stageIniKeys[285] = {   // 0x4f3198
     { "AnimalSpeed", CONFIG_VECTOR2 },
     { "AnimalAnimationSpeed", CONFIG_FLOAT },

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "unk_45e480.h"
 #include "unk_481390.h"
+#include "net_messages.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "model_triangle_cache.h"
