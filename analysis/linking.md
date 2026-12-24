@@ -1,7 +1,8 @@
 # Linking the whole program
 
-**2026-12-24, iteration 343:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 33 stand-ins (29 alias, 4 folded).
-.rdata 65849 of 65854 bytes, .data 84471 of 86191; with the function order forced, 4 distance differences (+16 and -32 bytes). Numbers further down are older where they differ.
+**2026-12-24, iteration 344:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 33 stand-ins (29 alias, 4 folded).
+.rdata 65705 of 65854 bytes, .data 86167 of 86191, .data with .bss 596456 (original 596584 without page rounding); with the function order forced, 4 distance
+differences (+16 and -32 bytes). Start and `setup` of this link: same screenshots and same files opened as the original. Numbers further down are older where they differ.
 
 State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
 `match.py`); `--list PART|all` prints what is behind each number. **The linked file must not be shared (it holds the game's data).** It was
@@ -196,3 +197,44 @@ functions, 0x4a1500..0x4a1750, can have put them), 0x500d0c, 0x500d24, 0x4ff06c,
 
 **Lead for 3 and 6.** With the six small members of UIRect written in the class (the two getters make the difference), everything stays exact except three functions. GameScreen11A4::LoadLayout 0x4286d0 then comes within 18 bytes with twelve plain `push_back` and without its vector stand-in (if 4 of the 10 `SetEnabled(0)` stay
 calls of the accessor and 6 are plain stores). SlotMenu::Frame 0x44ed90 gets too little inline budget (3104 of 3386 bytes), and SetupDlgProc 0x4a2440 is a symbol-count tie.
+
+## Update 2026-12-24 (iteration 345): the data sections
+
+Each data item of ours was put beside its address in the original, object by object. Up to the end of winmain.cpp's strings every distance in .data is now explained.
+
+| section | original | before | now |
+|---|---|---|---|
+| .data, initialised | 86191 | 84471 | 85671 |
+| .data with .bss (true size 596584) | 598016, rounded | 592264 | 595976 |
+| .rdata | 65854 | 65849 | 65801 |
+| address fields | 26312 | 26202 | 26300 |
+
+**Rules found**
+
+- A `static` variable that is not `const` stays in the object when it has an initialiser, used or not (VC6, tested). So tables in a header exist once per unit that includes it. (The note of iteration 344 that VC6 drops an unused static one holds
+  for `static const` and for variables without an initialiser.)
+- A variable initialised with 0 lies in .bss, also with `= 0` or `= {0}`. The missing zeros of .data were padding and tables, not variables set to 0.
+- An array of structures starts at a multiple of 8, an array of `int` or `float` at a multiple of 4. This shows types: `g_arcadeTyreDynamics` and `g_aiWander` are arrays of structures.
+- In an object the variables come in the order of their definitions (an `extern` declaration in front does not count), then the string literals. A text in front of the variables is an array.
+- C puts external variables without an initialiser behind all other data (common symbols).
+
+**Causes, largest first**
+
+1. The tables of the pace-note editor are static in headers: include/editor_note_icons.h and include/editor_stage_icons.h. unk_414fe0.cpp has both (0x4f52c8, 1060 bytes), and so has one of the units without functions (0x500ea0). The second one is also in
+   unk_491fb0.cpp in front of `g_nextScreenshot` (0x4ff918, 408 bytes): **still to do there**; tried, RunAttract keeps its 751 bytes. Two zero words (0x4ff910) stand in front of it, not explained.
+2. .bss: `g_printText` 4096 bytes (was 2048), `g_creditText` 512 (was 256), a fourth 256-byte table beside the three of the shadow colours, and the variables of gcdkeys.c, which are static. The new sizes are read from the free space behind each variable.
+3. Unread items added: 24 ints at 0x4fa794, a "0123456789" at 0x4f6068, " N" at 0x4f7610, 1 at 0x4fe6a0, 148 at 0x4f8f18.
+4. Arrays that were literals: the high-score path, "No Sound", one of the two "None", the digits of unk_441370.cpp.
+5. 65 layout values were writable statics; they are `static const float` in .rdata. 19 named constants whose address other units share are literals now (`#define`).
+6. gcdkeyc.c is two objects: the answer to the challenge, and gcdkeys.c, whose data starts with the 64-byte name of the key server.
+
+**Still open**
+
+- .data, 520 bytes: 408 and the 8 zero bytes in unk_491fb0.cpp; about 100 in unk_445e80.cpp, whose tables are `const` (.rdata) in ours. The original's order there: 0x4f9ca8 `g_rallyTabTextIds`, 0x4f9cc0 `G_names`, 0x4f9cd8 `G_icon`, 0x4f9cf0 `SMH_PartText`,
+  0x4f9d0c `SMH_PartSprite`, 0x4f9d28 `G_values`, 0x4f9d3c `G_left`, 0x4f9d50 `G_right`, 0x4f9d68 `g_rallyInfoKeys`, 0x4f9f78 "0123456789" (an array), 0x4f9f84 `SMI_TITLEX`, `SMI_TITLEY`, 0x4f9f8c 970.0f (unread), `SMI_RALLYY`, 0x4f9f94 `SMD_TABX` and the rest, 0x4f9fb0 `SMA_Keys`.
+  In the other direction, 64 bytes too many in unk_427600.cpp: its explicit instantiation of `std::vector<UIRect*>` brings `vector::at` and two type descriptors.
+- .bss, 88 bytes: 260 unread bytes at 0x564614 (gcdkeys.c, md5c.c or nonport.c) and 72 at 0x508c18.
+- .bss order: VC6 does not write variables without an initialiser in the order of their definitions; the rule is not known.
+- Stage::LoadConfig: with the key tables where the original has them (all but the flare keys behind the function), it is exact with 7, 12, 56 or 57 more symbols in front (so 7 or 8 fewer should do the same: the rule counts mod 64, not compiled). With the tables in front of it no number of symbols makes it exact.
+- The 5 ordered places and the 44 + 13 functions out of order are unchanged.
+- .rdata: 53 bytes too few now (it was 5 while the layout values and tables lay in the wrong sections and hid each other); not traced yet.
