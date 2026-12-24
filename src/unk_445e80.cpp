@@ -22,6 +22,7 @@
 #include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 
 // File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in unk_4303e0.h).
@@ -30,18 +31,18 @@
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
-    { "TuneTime_Tyres", 1 },
-    { "TuneTime_Gearbox", 1 },
-    { "TuneTime_Suspension", 1 },
-    { "TuneTime_BrakeBalance", 1 },
-    { "TuneTime_Steering", 1 },
-    { "RepairTime_Body", 1 },
-    { "RepairTime_Gearbox", 1 },
-    { "RepairTime_Engine", 1 },
-    { "RepairTime_Driveshaft", 1 },
-    { "RepairTime_Brakes", 1 },
-    { "RepairTime_Suspension", 1 },
-    { "RepairTime_Steering", 1 },
+    { "TuneTime_Tyres", CONFIG_INT },
+    { "TuneTime_Gearbox", CONFIG_INT },
+    { "TuneTime_Suspension", CONFIG_INT },
+    { "TuneTime_BrakeBalance", CONFIG_INT },
+    { "TuneTime_Steering", CONFIG_INT },
+    { "RepairTime_Body", CONFIG_INT },
+    { "RepairTime_Gearbox", CONFIG_INT },
+    { "RepairTime_Engine", CONFIG_INT },
+    { "RepairTime_Driveshaft", CONFIG_INT },
+    { "RepairTime_Brakes", CONFIG_INT },
+    { "RepairTime_Suspension", CONFIG_INT },
+    { "RepairTime_Steering", CONFIG_INT },
 };
 
 // The inline Sprite set-up of the constructor (the same field writes as the ping-indicator sprite). The two colour
@@ -77,6 +78,75 @@ ConfigKey SMA_Keys[12] = {
 // ---- from group draft V2 ----
 
 // ---- from group draft V3 ----
+ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
+    { "NumberOfStages", CONFIG_INT },
+    { "NumberOfNoviceStages", CONFIG_INT },
+    { "NumberOfIntermediateStages", CONFIG_INT },
+    { "NumberOfExpertStages", CONFIG_INT },
+    { "NumberOfArcadeStages", CONFIG_INT },
+    { "FirstArcadeStage", CONFIG_INT },
+    { "Stage1Length", CONFIG_FLOAT },
+    { "Stage1Time", CONFIG_INT },
+    { "Stage1Surface1Type", CONFIG_INT },
+    { "Stage1Surface1Amount", CONFIG_INT },
+    { "Stage1Surface2Type", CONFIG_INT },
+    { "Stage1Surface2Amount", CONFIG_INT },
+    { "Stage2Length", CONFIG_FLOAT },
+    { "Stage2Time", CONFIG_INT },
+    { "Stage2Surface1Type", CONFIG_INT },
+    { "Stage2Surface1Amount", CONFIG_INT },
+    { "Stage2Surface2Type", CONFIG_INT },
+    { "Stage2Surface2Amount", CONFIG_INT },
+    { "Stage3Length", CONFIG_FLOAT },
+    { "Stage3Time", CONFIG_INT },
+    { "Stage3Surface1Type", CONFIG_INT },
+    { "Stage3Surface1Amount", CONFIG_INT },
+    { "Stage3Surface2Type", CONFIG_INT },
+    { "Stage3Surface2Amount", CONFIG_INT },
+    { "Stage4Length", CONFIG_FLOAT },
+    { "Stage4Time", CONFIG_INT },
+    { "Stage4Surface1Type", CONFIG_INT },
+    { "Stage4Surface1Amount", CONFIG_INT },
+    { "Stage4Surface2Type", CONFIG_INT },
+    { "Stage4Surface2Amount", CONFIG_INT },
+    { "Stage5Length", CONFIG_FLOAT },
+    { "Stage5Time", CONFIG_INT },
+    { "Stage5Surface1Type", CONFIG_INT },
+    { "Stage5Surface1Amount", CONFIG_INT },
+    { "Stage5Surface2Type", CONFIG_INT },
+    { "Stage5Surface2Amount", CONFIG_INT },
+    { "Stage6Length", CONFIG_FLOAT },
+    { "Stage6Time", CONFIG_INT },
+    { "Stage6Surface1Type", CONFIG_INT },
+    { "Stage6Surface1Amount", CONFIG_INT },
+    { "Stage6Surface2Type", CONFIG_INT },
+    { "Stage6Surface2Amount", CONFIG_INT },
+    { "Stage7Length", CONFIG_FLOAT },
+    { "Stage7Time", CONFIG_INT },
+    { "Stage7Surface1Type", CONFIG_INT },
+    { "Stage7Surface1Amount", CONFIG_INT },
+    { "Stage7Surface2Type", CONFIG_INT },
+    { "Stage7Surface2Amount", CONFIG_INT },
+    { "Stage8Length", CONFIG_FLOAT },
+    { "Stage8Time", CONFIG_INT },
+    { "Stage8Surface1Type", CONFIG_INT },
+    { "Stage8Surface1Amount", CONFIG_INT },
+    { "Stage8Surface2Type", CONFIG_INT },
+    { "Stage8Surface2Amount", CONFIG_INT },
+    { "Stage9Length", CONFIG_FLOAT },
+    { "Stage9Time", CONFIG_INT },
+    { "Stage9Surface1Type", CONFIG_INT },
+    { "Stage9Surface1Amount", CONFIG_INT },
+    { "Stage9Surface2Type", CONFIG_INT },
+    { "Stage9Surface2Amount", CONFIG_INT },
+    { "Stage10Length", CONFIG_FLOAT },
+    { "Stage10Time", CONFIG_INT },
+    { "Stage10Surface1Type", CONFIG_INT },
+    { "Stage10Surface1Amount", CONFIG_INT },
+    { "Stage10Surface2Type", CONFIG_INT },
+    { "Stage10Surface2Amount", CONFIG_INT },
+};
+
 extern char g_emptyString[];            // global text buffer appended first to every stage's surface string [0x5070b0]
 
 // A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
@@ -111,6 +181,7 @@ struct C_Str {
 
 // ---- from group draft V4 ----
 #include "hud_pair.h"
+#include "game_options.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
     SMD_Point() {}
@@ -1547,7 +1618,7 @@ void ServiceMenu::BuildRects()
         b.y = (i + 1) * SMD_PITCH + shift + top;
         rect = (UIRect*)new A_Rect(a, b);
         if (((i == 1 || i == 2) && g_arcadeMode && !g_networkGame) || ((g_gameMode || g_networkGame) && i == 3) ||
-            (g_networkGame && i == 2 && !g_damageEnabled) || (i == 2 && (g_gameMode == 3 || g_gameMode == 2))) {
+            (g_networkGame && i == 2 && !g_damageEnabled) || (i == 2 && (g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE))) {
             rect->enabled = 0;
             shift -= SMD_PITCH;
         }
@@ -1622,7 +1693,7 @@ void ServiceMenu::Draw(int skipPresent)
                 if (g_networkGame && i == 2 && !g_damageEnabled) {
                     continue;
                 }
-                if ((g_gameMode == 3 || g_gameMode == 2) && i == 2) {
+                if ((g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE) && i == 2) {
                     continue;
                 }
             }

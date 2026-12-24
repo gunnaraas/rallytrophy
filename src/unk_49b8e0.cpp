@@ -9,6 +9,8 @@
 #include <math.h>
 #include "unk_414330.h"
 #include "scene_object.h"
+#include "config_type.h"
+#include "game_options.h"
 
 // 2026-12-23 (iteration 316): the player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
 // GetAiPath(); it stands here because any new declaration in include/unk_481390.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
@@ -34,7 +36,16 @@ extern float g_resetTimeJam;  // 0x50151c
 extern float g_resetTimeOutOfTrack;  // 0x501520
 extern float g_resetTimeIllegal1;  // 0x501524
 extern float g_resetTimeIllegal2;  // 0x501528
-extern ConfigKey g_aiKeys[];       // 8 keys of data/extras/ai_<n>.ini [0x500d38]
+ConfigKey g_aiKeys[8] = {   // 0x500d38
+    { "DriverName", CONFIG_STRING },
+    { "DriverNationality", CONFIG_INT },
+    { "BrakingStart", CONFIG_FLOAT },
+    { "BrakingEnd", CONFIG_FLOAT },
+    { "BrakingHardness", CONFIG_FLOAT },
+    { "OversteeringStrength", CONFIG_FLOAT },
+    { "SlowDownStart", CONFIG_FLOAT },
+    { "SlowDownHardness", CONFIG_FLOAT },
+};
 extern float g_aiOversteeringStrength, g_aiBrakingHardness, g_aiSlowDownHardness, g_aiSlowDownStart, g_aiBrakingStart, g_aiBrakingEnd;  // 0x500cf8, 0x500d04, 0x500d10, 0x500d14, 0x500d18, 0x500d1c
 extern float g_aiSkillMultipliers[][3];        // skill multipliers per difficulty [0x500d78]
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
@@ -741,7 +752,7 @@ void AIDriver::UpdatePedals()
             }
         }
     }
-    if (g_difficulty == 0) {
+    if (g_difficulty == DIFFICULTY_NOVICE) {
         float cap = 1.0f - DAT_00500d20;
         if (cap < throttle) {
             throttle = cap;

@@ -5,10 +5,12 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_468c40.h"
+#include "game_options.h"
 #include <string.h>
 
 // Table of 12-byte entries at 0x4fb0f4; the byte at +0xa says whether the damage-free model shows the part.
-extern BYTE DAT_004fb0fe[];
+// 2026-12-24 (iteration 340): that byte is CarClassRow::hasInterior of g_carClasses (0x4fb0f8, unk_45e480.cpp).
+extern CarClassRow g_carClasses[];
 
 // These are the reconstructed scene-node operations at 0x4b2b30/0x4b2b90.
 extern "C" void __cdecl RT_SceneNode_AttachTo(void);
@@ -90,7 +92,7 @@ void Car::BuildVisibleParts(DrawContext* context)
             int visible = 1;
             if (!v->v1c738) {
                 visible = 1;
-            } else if (!g_networkGame && !g_arcadeMode && g_gameMode != 3 && g_difficulty == 2) {
+            } else if (!g_networkGame && !g_arcadeMode && g_gameMode != MODE_TIME_TRIAL && g_difficulty == DIFFICULTY_EXPERT) {
                 visible = 0;
             }
             if (!g_netRace->GetStageValue())
@@ -123,7 +125,7 @@ void Car::BuildVisibleParts(DrawContext* context)
             if (v->part202c) v->part202c->flags |= 1;
             if (v->part1f6c) v->part1f6c->flags |= 1;
         } else {
-            BYTE shownIntact = DAT_004fb0fe[v->model * 12];
+            BYTE shownIntact = g_carClasses[v->model].hasInterior;
             if (v->eff2018) {
                 if (shownIntact) v->eff2018->flags &= 0xfe;
                 else v->eff2018->flags |= 1;

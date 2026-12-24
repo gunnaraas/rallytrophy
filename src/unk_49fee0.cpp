@@ -5,6 +5,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "scene_object.h"
+#include "game_options.h"
 #include <math.h>
 
 extern int g_difficulty;               // difficulty class [0x50132c]
@@ -454,9 +455,9 @@ void AIDriver::AvoidObstacles()
         }
     }
     float limit = g_aiAvoidDistance;
-    if (g_difficulty == 0) {
+    if (g_difficulty == DIFFICULTY_NOVICE) {
         limit = g_aiAvoidDistance + 0.15f;
-    } else if (g_difficulty == 1) {
+    } else if (g_difficulty == DIFFICULTY_INTERMEDIATE) {
         limit = g_aiAvoidDistance + 0.03f;
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).

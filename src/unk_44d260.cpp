@@ -144,6 +144,7 @@ DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};    
 // The file cipher (empty class; 0x4010f0 / 0x401180).
 // 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
 #include "file_cipher.h"
+#include "game_options.h"
 
 // The career body at SlotStore+0x6c as the relay code sees it.
 struct FB3_Body {
@@ -485,7 +486,7 @@ int SaveGame::LoadRelay()
         delete[] buffer;
         return false;
     }
-    g_gameMode = 1;
+    g_gameMode = MODE_SINGLE_RALLY;
     g_difficulty = save->body.level;
     int rally = save->body.rally;
     int stage = save->body.stage;
@@ -560,7 +561,7 @@ int SaveGame::LoadRelay()
     g_difficulty = save->body.level;
     DAT_00501460 = 0;
     g_lapCount = 1;
-    g_gameMode = 1;
+    g_gameMode = MODE_SINGLE_RALLY;
     g_playerCount = 1;
     g_relayRace = 1;
     return true;

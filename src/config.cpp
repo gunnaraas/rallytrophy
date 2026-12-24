@@ -7,6 +7,7 @@
 // with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there). Previous line: commit f290d75b.
 #include <string>
 #include "rallytrophy.h"
+#include "config_type.h"
 
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
@@ -309,12 +310,12 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
             throw file_error(filename, "missing '='\n");
         }
         switch (entry->m_type) {
-        case 0: ParseString(static_cast<ConfigStringEntry*>(entry)); break;
-        case 1: ParseInt(static_cast<ConfigIntEntry*>(entry)); break;
-        case 2: ParseFloat(static_cast<ConfigFloatEntry*>(entry)); break;
-        case 3: ParseVector2(static_cast<ConfigVector2Entry*>(entry)); break;
-        case 4: ParseVector3(static_cast<ConfigVector3Entry*>(entry)); break;
-        case 5: ParseVector4(static_cast<ConfigVector4Entry*>(entry)); break;
+        case CONFIG_STRING: ParseString(static_cast<ConfigStringEntry*>(entry)); break;
+        case CONFIG_INT: ParseInt(static_cast<ConfigIntEntry*>(entry)); break;
+        case CONFIG_FLOAT: ParseFloat(static_cast<ConfigFloatEntry*>(entry)); break;
+        case CONFIG_VECTOR2: ParseVector2(static_cast<ConfigVector2Entry*>(entry)); break;
+        case CONFIG_VECTOR3: ParseVector3(static_cast<ConfigVector3Entry*>(entry)); break;
+        case CONFIG_VECTOR4: ParseVector4(static_cast<ConfigVector4Entry*>(entry)); break;
         }
         entry->m_assigned = 1;
     }
@@ -336,12 +337,12 @@ void Config::Define(const ConfigKey* keys, int count)
     for (int i = 0; i < count; i++) {
         ConfigEntry* entry;
         switch (keys[i].type) {
-        case 0: entry = new ConfigStringEntry; break;
-        case 1: entry = new ConfigIntEntry; break;
-        case 2: entry = new ConfigFloatEntry; break;
-        case 3: entry = new ConfigVector2Entry; break;
-        case 4: entry = new ConfigVector3Entry; break;
-        case 5: entry = new ConfigVector4Entry; break;
+        case CONFIG_STRING: entry = new ConfigStringEntry; break;
+        case CONFIG_INT: entry = new ConfigIntEntry; break;
+        case CONFIG_FLOAT: entry = new ConfigFloatEntry; break;
+        case CONFIG_VECTOR2: entry = new ConfigVector2Entry; break;
+        case CONFIG_VECTOR3: entry = new ConfigVector3Entry; break;
+        case CONFIG_VECTOR4: entry = new ConfigVector4Entry; break;
         default: throw std::runtime_error("illegal storage type");
         }
         entry->m_name = keys[i].name;
@@ -398,7 +399,7 @@ int Config::GetInt(const char* key)
 {
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 1) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_INT) {
             return static_cast<ConfigIntEntry*>(m_entries[i])->m_value;
         }
     }
@@ -413,7 +414,7 @@ float Config::GetFloat(const char* key)
 {
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 2) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_FLOAT) {
             return static_cast<ConfigFloatEntry*>(m_entries[i])->m_value;
         }
     }
@@ -428,7 +429,7 @@ const char* Config::GetString(const char* key)
 {
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 0) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_STRING) {
             return static_cast<ConfigStringEntry*>(m_entries[i])->m_value.c_str();
         }
     }
@@ -446,7 +447,7 @@ const ConfigVector2& Config::GetVector2(const char* key)
     static ConfigVector2 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 3) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR2) {
             return static_cast<ConfigVector2Entry*>(m_entries[i])->m_value;
         }
     }
@@ -464,7 +465,7 @@ const ConfigVector3& Config::GetVector3(const char* key)
     static ConfigVector3 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 4) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR3) {
             return static_cast<ConfigVector3Entry*>(m_entries[i])->m_value;
         }
     }
@@ -482,7 +483,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
     static ConfigVector4 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
-        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == 5) {
+        if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR4) {
             return static_cast<ConfigVector4Entry*>(m_entries[i])->m_value;
         }
     }

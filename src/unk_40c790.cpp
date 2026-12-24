@@ -124,6 +124,7 @@ struct StEntryVec : std::vector<StGridEntry*> {
 #endif
 // 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
 #include "unk_411600.h"
+#include "config_type.h"
 
 
 // 2026-12-23 (iteration 319): StNetRaces retired: StageRecordGameView (include/stage_record.h), as RaceSession::Run. Previous lines: commit 73a3db46.
@@ -247,9 +248,22 @@ struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objec
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
-extern ConfigKey g_waterfallKeys[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4) [0x4f3b50]
-extern ConfigKey g_riverKeys[];   // Fx1UVScale, Fx1UVSpeed (2) [0x4f3b70]
-extern ConfigKey g_lakeKeys[];   // FxAnimSpeed, FxUVScale, Fx1UVSpeed, Fx2UVSpeed (4) [0x4f3b80]
+ConfigKey g_waterfallKeys[4] = {   // 0x4f3b50
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVScale", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
+ConfigKey g_riverKeys[2] = {   // 0x4f3b70
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+};
+ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
+    { "FxAnimSpeed", CONFIG_FLOAT },
+    { "FxUVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
 extern char DAT_004e1344[];
 extern "C" int __cdecl _stricmp(const char* a, const char* b);   // case-insensitive compare
 
@@ -275,57 +289,57 @@ static LoadSpan g_loadSpanBlocks(0.05f, 0.05f);  // 0x508488
 
 // Keys of the flare ini (0x4f3000, 51 entries).
 ConfigKey FlareKeys[51] = {
-    { "GlowMap", 0 },
-    { "GlowSize", 2 },
-    { "NumberOfRings", 1 },
-    { "Ring00Map", 0 },
-    { "Ring00SizeSharpness", 3 },
-    { "Ring00ScaleLocRot", 4 },
-    { "Ring01Map", 0 },
-    { "Ring01SizeSharpness", 3 },
-    { "Ring01ScaleLocRot", 4 },
-    { "Ring02Map", 0 },
-    { "Ring02SizeSharpness", 3 },
-    { "Ring02ScaleLocRot", 4 },
-    { "Ring03Map", 0 },
-    { "Ring03SizeSharpness", 3 },
-    { "Ring03ScaleLocRot", 4 },
-    { "Ring04Map", 0 },
-    { "Ring04SizeSharpness", 3 },
-    { "Ring04ScaleLocRot", 4 },
-    { "Ring05Map", 0 },
-    { "Ring05SizeSharpness", 3 },
-    { "Ring05ScaleLocRot", 4 },
-    { "Ring06Map", 0 },
-    { "Ring06SizeSharpness", 3 },
-    { "Ring06ScaleLocRot", 4 },
-    { "Ring07Map", 0 },
-    { "Ring07SizeSharpness", 3 },
-    { "Ring07ScaleLocRot", 4 },
-    { "Ring08Map", 0 },
-    { "Ring08SizeSharpness", 3 },
-    { "Ring08ScaleLocRot", 4 },
-    { "Ring09Map", 0 },
-    { "Ring09SizeSharpness", 3 },
-    { "Ring09ScaleLocRot", 4 },
-    { "Ring10Map", 0 },
-    { "Ring10SizeSharpness", 3 },
-    { "Ring10ScaleLocRot", 4 },
-    { "Ring11Map", 0 },
-    { "Ring11SizeSharpness", 3 },
-    { "Ring11ScaleLocRot", 4 },
-    { "Ring12Map", 0 },
-    { "Ring12SizeSharpness", 3 },
-    { "Ring12ScaleLocRot", 4 },
-    { "Ring13Map", 0 },
-    { "Ring13SizeSharpness", 3 },
-    { "Ring13ScaleLocRot", 4 },
-    { "Ring14Map", 0 },
-    { "Ring14SizeSharpness", 3 },
-    { "Ring14ScaleLocRot", 4 },
-    { "Ring15Map", 0 },
-    { "Ring15SizeSharpness", 3 },
-    { "Ring15ScaleLocRot", 4 },
+    { "GlowMap", CONFIG_STRING },
+    { "GlowSize", CONFIG_FLOAT },
+    { "NumberOfRings", CONFIG_INT },
+    { "Ring00Map", CONFIG_STRING },
+    { "Ring00SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring00ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring01Map", CONFIG_STRING },
+    { "Ring01SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring01ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring02Map", CONFIG_STRING },
+    { "Ring02SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring02ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring03Map", CONFIG_STRING },
+    { "Ring03SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring03ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring04Map", CONFIG_STRING },
+    { "Ring04SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring04ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring05Map", CONFIG_STRING },
+    { "Ring05SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring05ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring06Map", CONFIG_STRING },
+    { "Ring06SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring06ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring07Map", CONFIG_STRING },
+    { "Ring07SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring07ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring08Map", CONFIG_STRING },
+    { "Ring08SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring08ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring09Map", CONFIG_STRING },
+    { "Ring09SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring09ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring10Map", CONFIG_STRING },
+    { "Ring10SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring10ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring11Map", CONFIG_STRING },
+    { "Ring11SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring11ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring12Map", CONFIG_STRING },
+    { "Ring12SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring12ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring13Map", CONFIG_STRING },
+    { "Ring13SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring13ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring14Map", CONFIG_STRING },
+    { "Ring14SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring14ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring15Map", CONFIG_STRING },
+    { "Ring15SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
 extern void __cdecl FUN_004bd00b(); // std::_Xlen

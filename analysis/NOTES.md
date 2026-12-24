@@ -12506,3 +12506,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   in an enum (each enumerator is a symbol; #define is not).
 - New tool: tools/unused.py [src/FILE] lists classes, methods and externs in include/ that no code uses. Left: Elem16A, Elem16B, VidPoly, SceneDt, FlareString, FlareStringInl, Raw3, EnvVec, EnvBlock.
 - How to measure a tie: compile copies with k = 1..63 extra `extern int` after the last #include and note which k are exact; then look for a real change of that size.
+
+## Iteration 339, fifth part (the tables in source; names for config types, difficulty and game mode) (2026-12-24)
+
+- 24 ConfigKey tables (about 1000 entries) and 12 other tables and scalar groups are defined in source, checked against the exe (bytes and strings). MusicSet has 14 sets, not 4 (4..8 rally, 9..13 ambience). The checksum arrays of the car, engine and tyre
+  ini files start one entry later than thought (0x4fb134, 0x4fb18c, 0x4fb1e4; [22] each, index b - 1). Undefined data 388 -> 342.
+- 0x500e9c..0x5012d0 (pace notes: wav, text, number; starts with "data/global/editor/notes.tga") has no reader in the program: left over from the editor. Not defined.
+- include/config_type.h (ConfigType, from Config::Define and Load) and include/game_options.h (Difficulty, GameMode, from the menu texts): numbers replaced in 25 and 15 files, headers of their own because of the symbol-count ties.
+  unk_411170.cpp includes config_type.h only before its tables at the end of the file (LoadConfig's tie: exact with this order, SceneDt retired and game_options.h at the top).

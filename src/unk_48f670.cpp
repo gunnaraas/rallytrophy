@@ -16,6 +16,7 @@
 #include "unk_44b930.h"
 #include "unk_441370.h"
 #include "unk_4303e0.h"
+#include "game_options.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -110,7 +111,7 @@ void GhostRace::Slot4(int mode)
     showStandings = 0;
     standingsSplit = 0;
     DeleteGhost();
-    if (!mode && g_gameMode == 3 && g_ghostCarEnabled) {
+    if (!mode && g_gameMode == MODE_TIME_TRIAL && g_ghostCarEnabled) {
         LoadReplay();
     }
     intro = 0;
@@ -202,7 +203,7 @@ void GhostRace::UpdateStandings()
     Player* local = m_localPlayer;
     int split = local->splitsPassed;
     standingsSplit = split;
-    if (g_gameMode == 3) {
+    if (g_gameMode == MODE_TIME_TRIAL) {
         RecordTable* table = &g_game->records;
         RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
         splitTime = record->splits[split];

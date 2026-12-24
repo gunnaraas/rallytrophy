@@ -32,6 +32,7 @@
 #include "unk_4303e0.h"
 #include "stage_record.h"
 #include "model_triangle_cache.h"
+#include "game_options.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -1806,7 +1807,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&pos);
     }
-    if (g_gameMode == 1 || g_gameMode == 0) {
+    if (g_gameMode == MODE_SINGLE_RALLY || g_gameMode == MODE_CHAMPIONSHIP) {
         int stage = unk28;
         int time = unk2c;
         int best = g_game->trackSelect.GetStageCount(stage);
@@ -1821,8 +1822,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     smallFont->SetScale(g_screenScaleX, g_screenScaleY);
     int showFirst = 1;
     int showSecond = 1;
-    if (g_gameMode == 3 || (g_gameMode == 2 && g_playerCount == 1) || unk54 != 0
-        || (g_gameMode == 1 && atBest && noRestart)) {
+    if (g_gameMode == MODE_TIME_TRIAL || (g_gameMode == MODE_SINGLE_STAGE && g_playerCount == 1) || unk54 != 0
+        || (g_gameMode == MODE_SINGLE_RALLY && atBest && noRestart)) {
         showFirst = 0;
     }
     if (g_networkGame || g_relayRace) {
@@ -1934,7 +1935,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         text.Eos(length);
                     }
                 } else {
-                    if (g_gameMode == 0) {
+                    if (g_gameMode == MODE_CHAMPIONSHIP) {
                         int stage = unk28;
                         int time = unk2c;
                         int best = g_game->trackSelect.GetStageCount(stage);
@@ -1951,7 +1952,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         } else {
                             text.assign(GetText(0x156));
                         }
-                    } else if (g_gameMode == 1) {
+                    } else if (g_gameMode == MODE_SINGLE_RALLY) {
                         int stage = unk28;
                         int time = unk2c;
                         int best = g_game->trackSelect.GetStageCount(stage);
@@ -1971,10 +1972,10 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 }
                 break;
             case 1:
-                if (g_gameMode == 3 || g_gameMode == 2) {
+                if (g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE) {
                     text.assign(GetText(0x153));
                 }
-                if (g_gameMode == 1 || g_gameMode == 0) {
+                if (g_gameMode == MODE_SINGLE_RALLY || g_gameMode == MODE_CHAMPIONSHIP) {
                     text.assign(GetText(0x154));
                 }
                 if (!showSecond) {
@@ -2469,7 +2470,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 // History: analysis/history/unk_4856e0.md
 void RaceMode::SubmitRally()
 {
-    if (g_arcadeMode || g_gameMode > 1) {
+    if (g_arcadeMode || g_gameMode > MODE_SINGLE_RALLY) {
         return;
     }
     int rally = unk28;
@@ -3534,7 +3535,7 @@ menu:
  big->Print(g_renderDevice, x, y, GetText(0x2c), 0, 1.0f, 1.0f); }
                     break;
                 case 2:
-                    if (g_gameMode != 1 && g_gameMode != 0) {
+                    if (g_gameMode != MODE_SINGLE_RALLY && g_gameMode != MODE_CHAMPIONSHIP) {
                         { const float x = g_renderDevice->GetWidth() * 0.5f - big->GetWidth(GetText(0x153), 0) * 0.5f;
  big->Print(g_renderDevice, x, y, GetText(0x153), 0, 1.0f, 1.0f); }
                     } else {
@@ -3804,7 +3805,7 @@ int RaceMode::ReplayBar(int reset)
     if (car) {
         Player* player = car->player;
         text->color.value = color.value;
-        if (g_gameMode != 3) {
+        if (g_gameMode != MODE_TIME_TRIAL) {
             text->scaleX = g_screenScaleX * 1.5625f;
             text->scaleY = g_screenScaleY * 1.5625f;
             int rank = player->unk1a58;

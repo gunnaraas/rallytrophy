@@ -16,6 +16,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x452380
 // 2026-12-15 (iteration 241): was `int GameView::UnlockCarsForRank(int position, Player* p)` (GameView is Game).
@@ -39,7 +40,7 @@ int Game::UnlockCarsForRank(int position, Player* p)
         }
         break;
     }
-    if (!g_arcadeExpertUnlocked && g_difficulty == 1) {
+    if (!g_arcadeExpertUnlocked && g_difficulty == DIFFICULTY_INTERMEDIATE) {
         r |= 2;
         g_arcadeExpertUnlocked = 1;
     }
@@ -87,7 +88,7 @@ int Game::UnlockCarsForRankEach(int position, Player* p)
         }
         break;
     }
-    if (!g_expertUnlocked && g_difficulty == 1 && p->place <= 6) {
+    if (!g_expertUnlocked && g_difficulty == DIFFICULTY_INTERMEDIATE && p->place <= 6) {
         r |= 2;
         g_expertUnlocked = 1;
     }

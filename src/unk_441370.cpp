@@ -19,6 +19,7 @@
 #include "unk_44b930.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -155,6 +156,75 @@ struct TC_Local {
 
 
 // ---- from group draft W4 ----
+ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
+    { "NumberOfStages", CONFIG_INT },
+    { "NumberOfNoviceStages", CONFIG_INT },
+    { "NumberOfIntermediateStages", CONFIG_INT },
+    { "NumberOfExpertStages", CONFIG_INT },
+    { "NumberOfArcadeStages", CONFIG_INT },
+    { "FirstArcadeStage", CONFIG_INT },
+    { "Stage1Length", CONFIG_FLOAT },
+    { "Stage1Time", CONFIG_INT },
+    { "Stage1Surface1Type", CONFIG_INT },
+    { "Stage1Surface1Amount", CONFIG_INT },
+    { "Stage1Surface2Type", CONFIG_INT },
+    { "Stage1Surface2Amount", CONFIG_INT },
+    { "Stage2Length", CONFIG_FLOAT },
+    { "Stage2Time", CONFIG_INT },
+    { "Stage2Surface1Type", CONFIG_INT },
+    { "Stage2Surface1Amount", CONFIG_INT },
+    { "Stage2Surface2Type", CONFIG_INT },
+    { "Stage2Surface2Amount", CONFIG_INT },
+    { "Stage3Length", CONFIG_FLOAT },
+    { "Stage3Time", CONFIG_INT },
+    { "Stage3Surface1Type", CONFIG_INT },
+    { "Stage3Surface1Amount", CONFIG_INT },
+    { "Stage3Surface2Type", CONFIG_INT },
+    { "Stage3Surface2Amount", CONFIG_INT },
+    { "Stage4Length", CONFIG_FLOAT },
+    { "Stage4Time", CONFIG_INT },
+    { "Stage4Surface1Type", CONFIG_INT },
+    { "Stage4Surface1Amount", CONFIG_INT },
+    { "Stage4Surface2Type", CONFIG_INT },
+    { "Stage4Surface2Amount", CONFIG_INT },
+    { "Stage5Length", CONFIG_FLOAT },
+    { "Stage5Time", CONFIG_INT },
+    { "Stage5Surface1Type", CONFIG_INT },
+    { "Stage5Surface1Amount", CONFIG_INT },
+    { "Stage5Surface2Type", CONFIG_INT },
+    { "Stage5Surface2Amount", CONFIG_INT },
+    { "Stage6Length", CONFIG_FLOAT },
+    { "Stage6Time", CONFIG_INT },
+    { "Stage6Surface1Type", CONFIG_INT },
+    { "Stage6Surface1Amount", CONFIG_INT },
+    { "Stage6Surface2Type", CONFIG_INT },
+    { "Stage6Surface2Amount", CONFIG_INT },
+    { "Stage7Length", CONFIG_FLOAT },
+    { "Stage7Time", CONFIG_INT },
+    { "Stage7Surface1Type", CONFIG_INT },
+    { "Stage7Surface1Amount", CONFIG_INT },
+    { "Stage7Surface2Type", CONFIG_INT },
+    { "Stage7Surface2Amount", CONFIG_INT },
+    { "Stage8Length", CONFIG_FLOAT },
+    { "Stage8Time", CONFIG_INT },
+    { "Stage8Surface1Type", CONFIG_INT },
+    { "Stage8Surface1Amount", CONFIG_INT },
+    { "Stage8Surface2Type", CONFIG_INT },
+    { "Stage8Surface2Amount", CONFIG_INT },
+    { "Stage9Length", CONFIG_FLOAT },
+    { "Stage9Time", CONFIG_INT },
+    { "Stage9Surface1Type", CONFIG_INT },
+    { "Stage9Surface1Amount", CONFIG_INT },
+    { "Stage9Surface2Type", CONFIG_INT },
+    { "Stage9Surface2Amount", CONFIG_INT },
+    { "Stage10Length", CONFIG_FLOAT },
+    { "Stage10Time", CONFIG_INT },
+    { "Stage10Surface1Type", CONFIG_INT },
+    { "Stage10Surface1Amount", CONFIG_INT },
+    { "Stage10Surface2Type", CONFIG_INT },
+    { "Stage10Surface2Amount", CONFIG_INT },
+};
+
 extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 extern char g_emptyString[];            // empty text buffer [0x5070b0]
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
@@ -478,7 +548,25 @@ public:
 #if 0
 #endif
 #include "hit_rects.h"
-extern ConfigKey g_rallyMenuKeys[];       // rallymenu.ini key table (16 keys) [0x4f94d8]
+#include "game_options.h"
+ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
+    { "CountryText_UpperLeft", CONFIG_VECTOR2 },
+    { "CountryText_LowerRight", CONFIG_VECTOR2 },
+    { "SpecialStageText_UpperLeft", CONFIG_VECTOR2 },
+    { "SpecialStageText_LowerRight", CONFIG_VECTOR2 },
+    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
+    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "CountryArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "CountryArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "CountryArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "CountryArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SpecialStageArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SpecialStageArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SpecialStageArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SpecialStageArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 // Layout values of the 1024x768 design space (0x4e1878, 0x4e187c, 0x4e188c). VC6 moves a literal to the right operand of
 // a commutative multiply; the original multiplies literal * scale, so they are plain (non-const) globals here.
@@ -855,7 +943,7 @@ int TrackSelectMenu::GetRallyCount()
     }
     int unlocked;
     if (g_arcadeMode) {
-        if (g_gameMode == 0) {
+        if (g_gameMode == MODE_CHAMPIONSHIP) {
             switch (g_difficulty) {
             case 0:
                 return 3;
@@ -866,7 +954,7 @@ int TrackSelectMenu::GetRallyCount()
             }
         }
         unlocked = g_unlockState[1];
-        if (g_gameMode == 2) {
+        if (g_gameMode == MODE_SINGLE_STAGE) {
             return unlocked;
         }
         switch (g_difficulty) {
@@ -883,14 +971,14 @@ int TrackSelectMenu::GetRallyCount()
         }
         return unlocked;
     }
-    if (g_gameMode == 0) {
-        return (g_difficulty != 0) + 4;
+    if (g_gameMode == MODE_CHAMPIONSHIP) {
+        return (g_difficulty != DIFFICULTY_NOVICE) + 4;
     }
     unlocked = g_unlockState[0];
-    if (g_gameMode == 3) {
+    if (g_gameMode == MODE_TIME_TRIAL) {
         return unlocked;
     }
-    if (g_difficulty == 0 && unlocked > 4) {
+    if (g_difficulty == DIFFICULTY_NOVICE && unlocked > 4) {
         return 4;
     }
     return unlocked;
@@ -916,11 +1004,11 @@ int TrackSelectMenu::GetStageCount(int rally1)
         break;
     }
     int unlocked = g_unlockState[rally1 + 1];
-    if (g_gameMode == 2) {
+    if (g_gameMode == MODE_SINGLE_STAGE) {
         if (unlocked < count) {
             return unlocked;
         }
-    } else if (g_gameMode == 3) {
+    } else if (g_gameMode == MODE_TIME_TRIAL) {
         return unlocked;
     }
     return count;
@@ -933,7 +1021,7 @@ int TrackSelectMenu::GetArcadeStageCount(int rally1)
     if (g_networkGame) {
         return rally[rally1 - 1].numArcade;
     }
-    if (g_gameMode >= 2) {
+    if (g_gameMode >= MODE_SINGLE_STAGE) {
         return g_unlockState[rally1 + 6];
     }
     return rally[rally1 - 1].numArcade;
@@ -1025,7 +1113,7 @@ int TrackSelectMenu::Run()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= 2) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = 1;
@@ -1076,7 +1164,7 @@ int TrackSelectMenu::Run()
                 m_selected = 3;
                 vert = 0;
             }
-            if (m_selected == 1 && g_gameMode < 2) {
+            if (m_selected == 1 && g_gameMode < MODE_SINGLE_STAGE) {
                 m_selected = vert + 1;
             }
             TSE_WARP(m_items, m_selected, sx, sy);
@@ -1085,7 +1173,7 @@ int TrackSelectMenu::Run()
         if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
-                if (g_gameMode >= 2) {
+                if (g_gameMode >= MODE_SINGLE_STAGE) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = -1;
                 }
@@ -1096,7 +1184,7 @@ int TrackSelectMenu::Run()
             m_selected = 0;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= 2) {
+        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= MODE_SINGLE_STAGE) {
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
@@ -1194,7 +1282,7 @@ int TrackSelectMenu::Run()
             double yd = TSE_LISTY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
-                if (g_gameMode < 2 && i == 1) {
+                if (g_gameMode < MODE_SINGLE_STAGE && i == 1) {
                     y = TSE_STEP * sy + y;
                     continue;
                 }
@@ -1251,7 +1339,7 @@ int TrackSelectMenu::Run()
             text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->scaleX = oldX;
             text->scaleY = oldY;
-            if (m_selected != 0 && g_gameMode >= 2) {
+            if (m_selected != 0 && g_gameMode >= MODE_SINGLE_STAGE) {
                 DrawDetails();
             } else {
                 DrawDescription();

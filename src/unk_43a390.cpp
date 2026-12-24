@@ -67,7 +67,15 @@ int g_rallyOptionTextIds[4] = {53, 54, 55, 56};             // text ids by m_ral
 int g_ghostModeTextIds[2] = {2, 1};             // by m_ghostMode [0x4f8d24]
 int g_damageTextIds[2] = {2, 1};             // by m_damage [0x4f8d2c]
 int g_carsTextIds[4] = {9, 10, 11, 38};             // by m_cars [0x4f8d34]
-extern const char* g_kickoutTexts[];     // by m_option4 (filled by the ctor, 0x43a3c0) [0x4f8d44]
+const char* g_kickoutTexts[7] = {   // 0x4f8d44
+    0,
+    "0.5s",
+    "1.0s",
+    "1.5s",
+    "2.0s",
+    "2.5s",
+    "3.0s",
+};
 // ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
 // 2026-12-23 (iteration 321): the std::string stand-ins below are gone: LobbyScreen::Draw uses std::string itself, and VC6 then makes the
 // original's inline / call choice at every row. Old text:

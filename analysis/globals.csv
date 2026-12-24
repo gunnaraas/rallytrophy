@@ -94,9 +94,9 @@ address,name,type,evidence
 0x4fa2e4,g_relayCipherKey,DWORD[],cipher key of relay.sav
 0x4fa330,g_soundMenuKeys,while (0) ConfigKey[],ConfigKey table of the sound menu
 0x4fb0f8,g_carClasses,CarClassRow[],"car class table, 12 bytes per row"
-0x4fb130,g_carIniChecksums,unsigned int[],expected checksums of the car ini files
-0x4fb188,g_engineIniChecksums,unsigned int[],expected checksums of the engine ini files
-0x4fb1e0,g_tiresIniChecksums,unsigned int[],expected checksums of the tyre ini files
+0x4fb134,g_carIniChecksums,unsigned int[],expected checksums of the car ini files
+0x4fb18c,g_engineIniChecksums,unsigned int[],expected checksums of the engine ini files
+0x4fb1e4,g_tiresIniChecksums,unsigned int[],expected checksums of the tyre ini files
 0x4fe7a0,g_commandNames,const char*[8],"network command names, first ""connect"""
 0x4fe7c0,g_rallyTable,RallyEntry[54],per-rally table of the network lobby
 0x4ff054,g_championshipPoints,int[],"10, 6, 4, 3, 2, 1 by place"

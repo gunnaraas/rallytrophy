@@ -6,6 +6,7 @@
 #include "rallytrophy.h"
 #include "unk_46a8a0.h"
 #include "unk_4666a0.h"
+#include "config_type.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stddef.h>
@@ -16,31 +17,31 @@ typedef char CarSoundView_drive_check[offsetof(CarSoundView, drivetrain) == 0xdb
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
-    { "EngineThrottleRpm", 2 },
-    { "EngineSoundIdle", 0 },
-    { "EngineSound1", 0 },
-    { "EngineSound2", 0 },
-    { "EngineSound3", 0 },
-    { "EngineSound1Range", 4 },
-    { "EngineSound2Range", 4 },
-    { "EngineSound3Range", 4 },
-    { "EngineSoundFadeRange", 2 },
-    { "EngineSoundVolume", 2 },
-    { "EngineSoundVolumeAcc", 2 },
-    { "EngineLoc", 4 },
-    { "EngineAttenuation", 3 },
-    { "ExhaustSoundIdle", 0 },
-    { "ExhaustSound1", 0 },
-    { "ExhaustSound2", 0 },
-    { "ExhaustSound3", 0 },
-    { "ExhaustSound1Range", 4 },
-    { "ExhaustSound2Range", 4 },
-    { "ExhaustSound3Range", 4 },
-    { "ExhaustSoundFadeRange", 2 },
-    { "ExhaustSoundVolume", 2 },
-    { "ExhaustSoundVolumeAcc", 2 },
-    { "ExhaustLoc", 4 },
-    { "ExhaustAttenuation", 3 },
+    { "EngineThrottleRpm", CONFIG_FLOAT },
+    { "EngineSoundIdle", CONFIG_STRING },
+    { "EngineSound1", CONFIG_STRING },
+    { "EngineSound2", CONFIG_STRING },
+    { "EngineSound3", CONFIG_STRING },
+    { "EngineSound1Range", CONFIG_VECTOR3 },
+    { "EngineSound2Range", CONFIG_VECTOR3 },
+    { "EngineSound3Range", CONFIG_VECTOR3 },
+    { "EngineSoundFadeRange", CONFIG_FLOAT },
+    { "EngineSoundVolume", CONFIG_FLOAT },
+    { "EngineSoundVolumeAcc", CONFIG_FLOAT },
+    { "EngineLoc", CONFIG_VECTOR3 },
+    { "EngineAttenuation", CONFIG_VECTOR2 },
+    { "ExhaustSoundIdle", CONFIG_STRING },
+    { "ExhaustSound1", CONFIG_STRING },
+    { "ExhaustSound2", CONFIG_STRING },
+    { "ExhaustSound3", CONFIG_STRING },
+    { "ExhaustSound1Range", CONFIG_VECTOR3 },
+    { "ExhaustSound2Range", CONFIG_VECTOR3 },
+    { "ExhaustSound3Range", CONFIG_VECTOR3 },
+    { "ExhaustSoundFadeRange", CONFIG_FLOAT },
+    { "ExhaustSoundVolume", CONFIG_FLOAT },
+    { "ExhaustSoundVolumeAcc", CONFIG_FLOAT },
+    { "ExhaustLoc", CONFIG_VECTOR3 },
+    { "ExhaustAttenuation", CONFIG_VECTOR2 },
 };
 
 #define COPYR(dst, src) \

@@ -22,6 +22,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "x87_cross.h"
+#include "game_options.h"
 
 struct StagePointCopy {
     float x, y, z;
@@ -1354,7 +1355,7 @@ void Car::EndFrame()
             }
             if (g_damageEnabled) {
                 float limit = 0.8f;
-                if (g_networkGame == 0 && g_gameMode != 3) {
+                if (g_networkGame == 0 && g_gameMode != MODE_TIME_TRIAL) {
                     switch (g_difficulty) {
                     case 0:
                         limit = 0.9f;

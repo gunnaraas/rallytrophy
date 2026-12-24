@@ -82,7 +82,7 @@ struct MusicSet {
     int current;                       // 0x04: next track
     const char* tracks[2];             // 0x08
 };
-extern MusicSet g_musicSets[4];       // 0x4f7ae8: sets 0..3 (the set index is Game::musicSet)
+extern MusicSet g_musicSets[14];      // 0x4f7ae8: the set index is Game::musicSet; 4..8 rally, 9..13 ambience
 
 class Game {
 public:

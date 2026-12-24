@@ -27,6 +27,8 @@
 #include "sound.h"
 #include "unk_4303e0.h"
 #include "unk_4acd60.h"
+#include "config_type.h"
+#include "game_options.h"
 #include <math.h>
 #include <memory>
 #include <stdlib.h>
@@ -384,7 +386,201 @@ void Game::BuildFrontEnd()
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
 
-extern ConfigKey g_soundsKeys[];       // 3dsounds.ini keys (128 entries) [0x4f76e8]
+ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
+    { "RallyText_UpperLeft", CONFIG_VECTOR2 },
+    { "RallyText_LowerRight", CONFIG_VECTOR2 },
+    { "ArcadeText_UpperLeft", CONFIG_VECTOR2 },
+    { "ArcadeText_LowerRight", CONFIG_VECTOR2 },
+    { "NetworkText_UpperLeft", CONFIG_VECTOR2 },
+    { "NetworkText_LowerRight", CONFIG_VECTOR2 },
+    { "OptionsText_UpperLeft", CONFIG_VECTOR2 },
+    { "OptionsText_LowerRight", CONFIG_VECTOR2 },
+    { "HighScoreText_UpperLeft", CONFIG_VECTOR2 },
+    { "HighScoreText_LowerRight", CONFIG_VECTOR2 },
+    { "ReplayText_UpperLeft", CONFIG_VECTOR2 },
+    { "ReplayText_LowerRight", CONFIG_VECTOR2 },
+    { "QuitText_UpperLeft", CONFIG_VECTOR2 },
+    { "QuitText_LowerRight", CONFIG_VECTOR2 },
+};
+ConfigKey g_soundsKeys[128] = {   // 0x4f76e8
+    { "Sfx00File", CONFIG_STRING },
+    { "Sfx00Height", CONFIG_FLOAT },
+    { "Sfx00Volume", CONFIG_INT },
+    { "Sfx00Attenuation", CONFIG_VECTOR2 },
+    { "Sfx01File", CONFIG_STRING },
+    { "Sfx01Height", CONFIG_FLOAT },
+    { "Sfx01Volume", CONFIG_INT },
+    { "Sfx01Attenuation", CONFIG_VECTOR2 },
+    { "Sfx02File", CONFIG_STRING },
+    { "Sfx02Height", CONFIG_FLOAT },
+    { "Sfx02Volume", CONFIG_INT },
+    { "Sfx02Attenuation", CONFIG_VECTOR2 },
+    { "Sfx03File", CONFIG_STRING },
+    { "Sfx03Height", CONFIG_FLOAT },
+    { "Sfx03Volume", CONFIG_INT },
+    { "Sfx03Attenuation", CONFIG_VECTOR2 },
+    { "Sfx04File", CONFIG_STRING },
+    { "Sfx04Height", CONFIG_FLOAT },
+    { "Sfx04Volume", CONFIG_INT },
+    { "Sfx04Attenuation", CONFIG_VECTOR2 },
+    { "Sfx05File", CONFIG_STRING },
+    { "Sfx05Height", CONFIG_FLOAT },
+    { "Sfx05Volume", CONFIG_INT },
+    { "Sfx05Attenuation", CONFIG_VECTOR2 },
+    { "Sfx06File", CONFIG_STRING },
+    { "Sfx06Height", CONFIG_FLOAT },
+    { "Sfx06Volume", CONFIG_INT },
+    { "Sfx06Attenuation", CONFIG_VECTOR2 },
+    { "Sfx07File", CONFIG_STRING },
+    { "Sfx07Height", CONFIG_FLOAT },
+    { "Sfx07Volume", CONFIG_INT },
+    { "Sfx07Attenuation", CONFIG_VECTOR2 },
+    { "Sfx08File", CONFIG_STRING },
+    { "Sfx08Height", CONFIG_FLOAT },
+    { "Sfx08Volume", CONFIG_INT },
+    { "Sfx08Attenuation", CONFIG_VECTOR2 },
+    { "Sfx09File", CONFIG_STRING },
+    { "Sfx09Height", CONFIG_FLOAT },
+    { "Sfx09Volume", CONFIG_INT },
+    { "Sfx09Attenuation", CONFIG_VECTOR2 },
+    { "Sfx10File", CONFIG_STRING },
+    { "Sfx10Height", CONFIG_FLOAT },
+    { "Sfx10Volume", CONFIG_INT },
+    { "Sfx10Attenuation", CONFIG_VECTOR2 },
+    { "Sfx11File", CONFIG_STRING },
+    { "Sfx11Height", CONFIG_FLOAT },
+    { "Sfx11Volume", CONFIG_INT },
+    { "Sfx11Attenuation", CONFIG_VECTOR2 },
+    { "Sfx12File", CONFIG_STRING },
+    { "Sfx12Height", CONFIG_FLOAT },
+    { "Sfx12Volume", CONFIG_INT },
+    { "Sfx12Attenuation", CONFIG_VECTOR2 },
+    { "Sfx13File", CONFIG_STRING },
+    { "Sfx13Height", CONFIG_FLOAT },
+    { "Sfx13Volume", CONFIG_INT },
+    { "Sfx13Attenuation", CONFIG_VECTOR2 },
+    { "Sfx14File", CONFIG_STRING },
+    { "Sfx14Height", CONFIG_FLOAT },
+    { "Sfx14Volume", CONFIG_INT },
+    { "Sfx14Attenuation", CONFIG_VECTOR2 },
+    { "Sfx15File", CONFIG_STRING },
+    { "Sfx15Height", CONFIG_FLOAT },
+    { "Sfx15Volume", CONFIG_INT },
+    { "Sfx15Attenuation", CONFIG_VECTOR2 },
+    { "Sfx16File", CONFIG_STRING },
+    { "Sfx16Height", CONFIG_FLOAT },
+    { "Sfx16Volume", CONFIG_INT },
+    { "Sfx16Attenuation", CONFIG_VECTOR2 },
+    { "Sfx17File", CONFIG_STRING },
+    { "Sfx17Height", CONFIG_FLOAT },
+    { "Sfx17Volume", CONFIG_INT },
+    { "Sfx17Attenuation", CONFIG_VECTOR2 },
+    { "Sfx18File", CONFIG_STRING },
+    { "Sfx18Height", CONFIG_FLOAT },
+    { "Sfx18Volume", CONFIG_INT },
+    { "Sfx18Attenuation", CONFIG_VECTOR2 },
+    { "Sfx19File", CONFIG_STRING },
+    { "Sfx19Height", CONFIG_FLOAT },
+    { "Sfx19Volume", CONFIG_INT },
+    { "Sfx19Attenuation", CONFIG_VECTOR2 },
+    { "Sfx20File", CONFIG_STRING },
+    { "Sfx20Height", CONFIG_FLOAT },
+    { "Sfx20Volume", CONFIG_INT },
+    { "Sfx20Attenuation", CONFIG_VECTOR2 },
+    { "Sfx21File", CONFIG_STRING },
+    { "Sfx21Height", CONFIG_FLOAT },
+    { "Sfx21Volume", CONFIG_INT },
+    { "Sfx21Attenuation", CONFIG_VECTOR2 },
+    { "Sfx22File", CONFIG_STRING },
+    { "Sfx22Height", CONFIG_FLOAT },
+    { "Sfx22Volume", CONFIG_INT },
+    { "Sfx22Attenuation", CONFIG_VECTOR2 },
+    { "Sfx23File", CONFIG_STRING },
+    { "Sfx23Height", CONFIG_FLOAT },
+    { "Sfx23Volume", CONFIG_INT },
+    { "Sfx23Attenuation", CONFIG_VECTOR2 },
+    { "Sfx24File", CONFIG_STRING },
+    { "Sfx24Height", CONFIG_FLOAT },
+    { "Sfx24Volume", CONFIG_INT },
+    { "Sfx24Attenuation", CONFIG_VECTOR2 },
+    { "Sfx25File", CONFIG_STRING },
+    { "Sfx25Height", CONFIG_FLOAT },
+    { "Sfx25Volume", CONFIG_INT },
+    { "Sfx25Attenuation", CONFIG_VECTOR2 },
+    { "Sfx26File", CONFIG_STRING },
+    { "Sfx26Height", CONFIG_FLOAT },
+    { "Sfx26Volume", CONFIG_INT },
+    { "Sfx26Attenuation", CONFIG_VECTOR2 },
+    { "Sfx27File", CONFIG_STRING },
+    { "Sfx27Height", CONFIG_FLOAT },
+    { "Sfx27Volume", CONFIG_INT },
+    { "Sfx27Attenuation", CONFIG_VECTOR2 },
+    { "Sfx28File", CONFIG_STRING },
+    { "Sfx28Height", CONFIG_FLOAT },
+    { "Sfx28Volume", CONFIG_INT },
+    { "Sfx28Attenuation", CONFIG_VECTOR2 },
+    { "Sfx29File", CONFIG_STRING },
+    { "Sfx29Height", CONFIG_FLOAT },
+    { "Sfx29Volume", CONFIG_INT },
+    { "Sfx29Attenuation", CONFIG_VECTOR2 },
+    { "Sfx30File", CONFIG_STRING },
+    { "Sfx30Height", CONFIG_FLOAT },
+    { "Sfx30Volume", CONFIG_INT },
+    { "Sfx30Attenuation", CONFIG_VECTOR2 },
+    { "Sfx31File", CONFIG_STRING },
+    { "Sfx31Height", CONFIG_FLOAT },
+    { "Sfx31Volume", CONFIG_INT },
+    { "Sfx31Attenuation", CONFIG_VECTOR2 },
+};
+MusicSet g_musicSets[14] = {   // 0x4f7ae8
+    { 1, 0, { "data/music/menu.mp3", "" } },
+    { 1, 0, { "data/music/replay.mp3", "" } },
+    { 1, 0, { "data/music/credits.mp3", "" } },
+    { 1, 0, { "data/music/loader.mp3", "" } },
+    { 2, 0, { "data/music/tr1_1.mp3", "data/music/tr1_2.mp3" } },
+    { 2, 0, { "data/music/tr2_1.mp3", "data/music/tr2_2.mp3" } },
+    { 2, 0, { "data/music/tr3_1.mp3", "data/music/tr3_2.mp3" } },
+    { 2, 0, { "data/music/tr4_1.mp3", "data/music/tr4_2.mp3" } },
+    { 2, 0, { "data/music/tr5_1.mp3", "data/music/tr5_2.mp3" } },
+    { 1, 0, { "data/music/tr1_a.mp3", "" } },
+    { 1, 0, { "data/music/tr2_a.mp3", "" } },
+    { 1, 0, { "data/music/tr3_a.mp3", "" } },
+    { 1, 0, { "data/music/tr4_a.mp3", "" } },
+    { 1, 0, { "data/music/tr5_a.mp3", "" } },
+};
+int g_opponentCarClasses[3][5] = {   // 0x4f7bc8
+    { 1, 3, 7, 5, 1 },
+    { 3, 9, 15, 17, 13 },
+    { 21, 19, 17, 11, 13 },
+};
+int g_arcadeTyreDynamics[5][2] = {   // 0x4f7c08
+    { 1, 1 },
+    { 1, 3 },
+    { 0, 0 },
+    { 4, 4 },
+    { 1, 1 },
+};
+struct G8_Opponent {
+    const char* name;
+    int icon;
+};
+G8_Opponent g_opponents[3][5] = {   // 0x4f7c30
+    { { "P. Svensson", 28 },
+      { "C. Keeling", 14 },
+      { "M. Schubert", 3 },
+      { "J. H\344rm\344", 11 },
+      { "N. Kritidis", 15 } },
+    { { "P. McGuire", 14 },
+      { "H. Beck", 29 },
+      { "T. Weidemann", 13 },
+      { "S. Gonzales", 27 },
+      { "M. Kautoro", 18 } },
+    { { "R. Miettinen", 11 },
+      { "S. Ribienski", 13 },
+      { "A. Mayer", 12 },
+      { "H. Koppinen", 11 },
+      { "U. Aureli", 16 } },
+};
 // The key names are patched in place with the record number (two digits at offsets 3 and 4).
 static char G4_fileKey[] = "Sfx00File";
 static char G4_heightKey[] = "Sfx00Height";
@@ -1125,7 +1321,7 @@ int Game::StartRace()
         }
         case 2:
             if (playerName.Open(this, 0) == -1) {
-                state = g_gameMode != 3;
+                state = g_gameMode != MODE_TIME_TRIAL;
             } else {
                 state = 3;
             }
@@ -1158,7 +1354,7 @@ int Game::StartRace()
             } else {
                 rally = SelectedRally(trackSelect) + 1;
                 state = 5;
-                if (g_gameMode >= 2) {
+                if (g_gameMode >= MODE_SINGLE_STAGE) {
                     stage = SelectedStage(trackSelect) + 1;
                 }
             }
@@ -1170,7 +1366,7 @@ int Game::StartRace()
     }
     g_lapCount = 1;
     int rallies = 1;
-    if (g_gameMode == 0) {
+    if (g_gameMode == MODE_CHAMPIONSHIP) {
         rallies = trackSelect.GetRallyCount();
         if (resumed) {
             rallies += 1 - rally;
@@ -1195,7 +1391,7 @@ int Game::StartRace()
             player->active = 0;
             race.AddPlayer(player);
         }
-        if (g_gameMode != 3) {
+        if (g_gameMode != MODE_TIME_TRIAL) {
             for (i = 0; i < 20 - g_playerCount; i++) {
                 race.AddPlayer(new Player(PLAYER_AI, i + 1));
             }
@@ -1210,7 +1406,7 @@ int Game::StartRace()
         int savedFirst;
         int i;
         if (!resumed) {
-            if (g_gameMode >= 2) {
+            if (g_gameMode >= MODE_SINGLE_STAGE) {
                 first = stage;
                 stages = 1;
             } else {
@@ -1254,7 +1450,7 @@ int Game::StartRace()
                 }
             }
         }
-        if (g_gameMode == 0 && first == 1) {
+        if (g_gameMode == MODE_CHAMPIONSHIP && first == 1) {
             ShowCountryVideo(rally);
         }
         while (stages > 0) {
@@ -1285,14 +1481,14 @@ int Game::StartRace()
                 BYTE a = 0;
                 BYTE b = 0;
                 if (stages == 1) {
-                    if (g_gameMode == 0) {
+                    if (g_gameMode == MODE_CHAMPIONSHIP) {
                         DEBUG_LOG("SetChampionshipUpdate");
                         race.unk248 = 1;
                         if (rallies == 1) {
                             b = 1;
                         }
                     }
-                    if (g_gameMode <= 1) {
+                    if (g_gameMode <= MODE_SINGLE_RALLY) {
                         a = 1;
                     }
                 } else {
@@ -1341,7 +1537,7 @@ int Game::StartRace()
             SwitchMusic(0, 0);
         }
     }
-    if (g_gameMode == 0) {
+    if (g_gameMode == MODE_CHAMPIONSHIP) {
         int best = 1000;
         for (int i = 0; i < (int)race.m_localPlayers.size(); i++) {
             int rank = race.m_localPlayers[i]->rank;
@@ -1426,13 +1622,6 @@ int Game::StartRace()
 extern int g_carsCreated;  // 0x508f60
 extern int g_unlockedArcadeRallies;               // rallies unlocked [0x50149c]
 extern int g_unlockedArcadeStages[];             // unlocked arcade stages per rally [0x5014b0]
-extern int g_opponentCarClasses[][5];          // car class of each opponent (5 per rally) [0x4f7bc8]
-extern int g_arcadeTyreDynamics[][2];          // tyre dynamics id of each arcade stage (two per rally), for SetUnk844 [0x4f7c08]
-struct G8_Opponent {
-    const char* name;
-    int icon;
-};
-extern G8_Opponent g_opponents[][5];  // 0x4f7c30
 
 // FUNCTION: RALLYTROPHY 0x433bc0
 // 2026-12-23 (iteration 321): EXACT (1091 -> 0). Previous lines: commit 2339871e. What did it, each step from the register trace:
@@ -1522,7 +1711,7 @@ int Game::RunArcade()
 #endif
                 rally = SelectedRally(trackSelect) + 1;
                 state = 5;
-                if (g_gameMode == 2) {
+                if (g_gameMode == MODE_SINGLE_STAGE) {
                     stage = SelectedStage(trackSelect) + 1;
                 }
             }
@@ -1537,7 +1726,7 @@ int Game::RunArcade()
     }
     g_playerCount = 1;
     count = 1;
-    if (g_gameMode == 0) {
+    if (g_gameMode == MODE_CHAMPIONSHIP) {
         count = trackSelect.GetRallyCount();
         if (resumed) {
             count += 1 - rally;
@@ -1569,7 +1758,7 @@ int Game::RunArcade()
     trackSelect.LoadRallyData();
     for (; count > 0; count--, rally++) {
         int s, n, s0, n0;
-        if (g_gameMode == 2) {
+        if (g_gameMode == MODE_SINGLE_STAGE) {
             s = stage;
             n = 1;
         } else {
@@ -1606,7 +1795,7 @@ int Game::RunArcade()
         }
         n0 = n;
         s0 = s;
-        if (g_gameMode == 0 && s == trackSelect.rally[rally - 1].firstArcade + 1) {
+        if (g_gameMode == MODE_CHAMPIONSHIP && s == trackSelect.rally[rally - 1].firstArcade + 1) {
             ShowCountryVideo(rally);
         }
         while (n > 0) {
@@ -1630,13 +1819,13 @@ int Game::RunArcade()
                 BYTE lastA = 0;
                 BYTE lastB = 0;
                 if (n == 1) {
-                    if (g_gameMode == 0) {
+                    if (g_gameMode == MODE_CHAMPIONSHIP) {
                         mode.unk248 = 1;
                         if (count == 1) {
                             lastB = 1;
                         }
                     }
-                    if (g_gameMode <= 1) {
+                    if (g_gameMode <= MODE_SINGLE_RALLY) {
                         lastA = 1;
                     }
                 } else {
@@ -1675,7 +1864,7 @@ int Game::RunArcade()
             SwitchMusic(0, 0);
         }
     }
-    if (g_gameMode == 0 && mode.m_localPlayer->rank == 1) {
+    if (g_gameMode == MODE_CHAMPIONSHIP && mode.m_localPlayer->rank == 1) {
         StopMusic();
         PlayVictoryVideo();
         SwitchMusic(0, 0);
@@ -1769,16 +1958,16 @@ extern int g_carsCreated;  // 0x508f60
 extern int g_demoIndex;  // 0x508be0
 // game.ini keys (0x4f7688)
 const ConfigKey G9_GameIniKeys[12] = {
-    { "NumberOfCars", 1 },        { "NumberOfTracks", 1 },       { "TorqueMultiplier", 2 },
-    { "DefaultMusicVolume", 1 },  { "ResetTimeAir", 2 },         { "ResetTimeJam", 2 },
-    { "ResetTimeOutOfTrack", 2 }, { "ResetTimeIllegal1", 2 },    { "ResetTimeIllegal2", 2 },
-    { "CPUGapsNovice", 2 },       { "CPUGapsIntermediate", 2 },  { "CPUGapsExpert", 2 },
+    { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
+    { "DefaultMusicVolume", CONFIG_INT },  { "ResetTimeAir", CONFIG_FLOAT },         { "ResetTimeJam", CONFIG_FLOAT },
+    { "ResetTimeOutOfTrack", CONFIG_FLOAT }, { "ResetTimeIllegal1", CONFIG_FLOAT },    { "ResetTimeIllegal2", CONFIG_FLOAT },
+    { "CPUGapsNovice", CONFIG_FLOAT },       { "CPUGapsIntermediate", CONFIG_FLOAT },  { "CPUGapsExpert", CONFIG_FLOAT },
 };
 // demo.ini keys (0x4f7ce0)
 static const ConfigKey G9_DemoKeys[9] = {
-    { "Demo1Car", 1 }, { "Demo1Track", 1 }, { "Demo1Stage", 1 },
-    { "Demo2Car", 1 }, { "Demo2Track", 1 }, { "Demo2Stage", 1 },
-    { "Demo3Car", 1 }, { "Demo3Track", 1 }, { "Demo3Stage", 1 },
+    { "Demo1Car", CONFIG_INT }, { "Demo1Track", CONFIG_INT }, { "Demo1Stage", CONFIG_INT },
+    { "Demo2Car", CONFIG_INT }, { "Demo2Track", CONFIG_INT }, { "Demo2Stage", CONFIG_INT },
+    { "Demo3Car", CONFIG_INT }, { "Demo3Track", CONFIG_INT }, { "Demo3Stage", CONFIG_INT },
 };
 
 // original: FUN_00434300 (thiscall; the alternative entry used when T_56b0b8::FUN_004853d0() is set)
@@ -1798,7 +1987,7 @@ void Game::RunNetworkGame()
     g_networkGame = 1;
     g_arcadeMode = 0;
     g_damageEnabled = 1;
-    g_gameMode = 2;
+    g_gameMode = MODE_SINGLE_STAGE;
     g_playerCount = 1;
     Config config;
     config.Define(G9_GameIniKeys, 12);
@@ -1878,7 +2067,7 @@ void Game::RunNetworkGame()
             int firstStage = n->m_rallyInfo[1];
             g_lapCount = n->m_rallyInfo[2] ? 3 : 1;
             int tracks = 1;
-            if (g_gameMode == 0) {
+            if (g_gameMode == MODE_CHAMPIONSHIP) {
                 tracks = trackSelect.rallyCount;
             }
             Player* local = net.m_localPlayer;
@@ -1891,7 +2080,7 @@ void Game::RunNetworkGame()
                     int stageCount;
                     int stageNo;
                     int offset = 0;
-                    if (g_gameMode == 2) {
+                    if (g_gameMode == MODE_SINGLE_STAGE) {
                         stageNo = firstStage;
                         stageCount = 1;
                     } else {
@@ -1933,7 +2122,7 @@ void Game::RunNetworkGame()
                             if (g_quitRequested) {
                                 goto done;
                             }
-                            if (stageCount == 1 && g_gameMode == 0) {
+                            if (stageCount == 1 && g_gameMode == MODE_CHAMPIONSHIP) {
                                 net.unk248 = 1;
                             } else {
                                 net.unk248 = 0;
@@ -2092,7 +2281,6 @@ int Game::RunHighscores()
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): G10_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
-extern ConfigKey g_mainMenuKeys[];   // mainmenu.ini key table (14 keys) [0x4f7618]
 
 /* FUNCTION: RALLYTROPHY 0x434e00 */
 // Exact 1572-byte match / 81 relocations. G10_RectVector pins six insert calls and the final inline prefix copy.

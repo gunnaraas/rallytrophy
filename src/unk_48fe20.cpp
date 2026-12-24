@@ -7,11 +7,16 @@
 #include <windows.h>
 
 extern char g_emptyString[];            // default player name [0x5070b0]
-extern int g_recordVersion20010823;               // file versions: 0x20010823 [0x4ff344]
-extern int g_recordVersion20011129;               // 0x20011129 [0x4ff348]
-extern int g_recordVersion20020111;               // 0x20020111 [0x4ff34c]
-extern int g_recordVersion;               // 0x20020122 (current) [0x4ff350]
-extern int g_carClassRemap[];             // car class remap for the older file versions [0x4ff354]
+int g_recordVersion20010823 = 0x20010823;   // 0x4ff344
+int g_recordVersion20011129 = 0x20011129;   // 0x4ff348
+int g_recordVersion20020111 = 0x20020111;   // 0x4ff34c
+int g_recordVersion = 0x20020122;   // 0x4ff350
+int g_carClassRemap[32] = {   // 0x4ff354: car class remap for the older file versions
+    0, 1, 2, 3, 4, 5, 7, 13,
+    9, 14, 17, 19, 20, 21, 61, 22,
+    28, 26, 30, 37, 39, 41, 42, 45,
+    49, 51, 52, 53, 54, 55, 58, 62,
+};
 DWORD g_recordCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key [0x4ff3d4]
 
 // The file cipher (XXTEA over dwords); an empty class in the original (this is unused).

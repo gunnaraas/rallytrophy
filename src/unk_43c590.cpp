@@ -24,6 +24,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
@@ -54,7 +55,20 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): M4_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 
-extern ConfigKey g_optionsMenuKeys[];  // 0x4f8da0
+ConfigKey g_optionsMenuKeys[12] = {   // 0x4f8da0
+    { "RaceText_UpperLeft", CONFIG_VECTOR2 },
+    { "RaceText_LowerRight", CONFIG_VECTOR2 },
+    { "GraphicsText_UpperLeft", CONFIG_VECTOR2 },
+    { "GraphicsText_LowerRight", CONFIG_VECTOR2 },
+    { "SoundAndMusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundAndMusicText_LowerRight", CONFIG_VECTOR2 },
+    { "ControlsText_UpperLeft", CONFIG_VECTOR2 },
+    { "ControlsText_LowerRight", CONFIG_VECTOR2 },
+    { "MultiplayerText_UpperLeft", CONFIG_VECTOR2 },
+    { "MultiplayerText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+};
 
 #include "hit_rects.h"
 

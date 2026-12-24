@@ -24,6 +24,8 @@
 #include "unk_40c280.h"
 
 #include "color.h"
+#include "config_type.h"
+#include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
 void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
@@ -242,7 +244,7 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
     if (g_arcadeMode != 0 && g_networkGame == 0) sel = g_unlockedArcadeCars;
     if (g_networkGame != 0) {
         sel &= g_availableCarMasks[g_availableCars];
-    } else if (g_gameMode != 3) {
+    } else if (g_gameMode != MODE_TIME_TRIAL) {
         sel &= g_carMaskByDifficulty[g_difficulty];
     } else if (!g_expertUnlocked) {
         sel &= g_intermediateCarMask;
@@ -276,7 +278,19 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
-extern ConfigKey g_carInfoKeys[];  // 0x4f6078
+ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
+    { "Name", CONFIG_STRING },
+    { "FullName", CONFIG_STRING },
+    { "Year", CONFIG_INT },
+    { "EngineCyl", CONFIG_INT },
+    { "EngineCC", CONFIG_INT },
+    { "Power", CONFIG_INT },
+    { "Transmission", CONFIG_INT },
+    { "Length", CONFIG_INT },
+    { "Width", CONFIG_INT },
+    { "Height", CONFIG_INT },
+    { "Weight", CONFIG_INT },
+};
 
 // 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
 #if 0
@@ -1031,7 +1045,24 @@ int StageScreen::Layout()
 #include <vector>
 #include <windows.h>
 #include <mmsystem.h>
-extern ConfigKey g_carMenuKeys[];   // carmenu.ini key table (16 keys) [0x4f60d0]
+ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
+    { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
+    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 static const float kPhotoX = 552.0f;   // 0x004e1488
 static const float kPhotoY = 146.0f;   // 0x004e148c
 static const float kBookX = 541.0f;   // 0x004e1490

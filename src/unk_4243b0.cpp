@@ -22,6 +22,7 @@
 #include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 extern float g_mouseX;  // 0x57ba00
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
@@ -191,7 +192,36 @@ public:
     C_Pt GetBottomRight();  // 0x4243f0
 };
 #define CI(i) ((C_Item*)m_items[i])
-extern ConfigKey g_controlMenuKeys[];   // controlmenu.ini key table (28 keys) [0x4f64c8]
+ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
+    { "ConfigureControllersText_UpperLeft", CONFIG_VECTOR2 },
+    { "ConfigureControllersText_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateText_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateText_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelText_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelText_LowerRight", CONFIG_VECTOR2 },
+    { "SaturationLevelText_UpperLeft", CONFIG_VECTOR2 },
+    { "SaturationLevelText_LowerRight", CONFIG_VECTOR2 },
+    { "DeadzoneLevelText_UpperLeft", CONFIG_VECTOR2 },
+    { "DeadzoneLevelText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackStateArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ForceFeedbackLevelArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SaturationLevelArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SaturationLevelArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SaturationLevelArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SaturationLevelArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "DeadzoneLevelArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "DeadzoneLevelArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "DeadzoneLevelArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "DeadzoneLevelArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 class MouseInput;
 
 static const float kSelectorX = 520.0f;   // 0x004e1500

@@ -17,6 +17,7 @@
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
 #include "float_to_int.h"
+#include "config_type.h"
 
 
 // VC6 basic_string::_Refcnt, _Grow (n, no trim) and _Freeze, with max_size/_Copy/_Eos/_Tidy left out of line.
@@ -63,23 +64,23 @@ __forceinline const char* PlaceStr::Chars6()
 extern int g_effectsVolume;   // sound volume percent [0x50143c]
 
 static ConfigKey AmbientKeys[0x1b] = {   // 0x4f56f0
-    { "AmbientSound", 0 }, { "AmbientVolume", 1 }, { "NumberOfEvents", 1 },
-    { "Event1File", 0 }, { "Event1Volume", 3 }, { "Event1Delay", 3 },
-    { "Event2File", 0 }, { "Event2Volume", 3 }, { "Event2Delay", 3 },
-    { "Event3File", 0 }, { "Event3Volume", 3 }, { "Event3Delay", 3 },
-    { "Event4File", 0 }, { "Event4Volume", 3 }, { "Event4Delay", 3 },
-    { "Event5File", 0 }, { "Event5Volume", 3 }, { "Event5Delay", 3 },
-    { "Event6File", 0 }, { "Event6Volume", 3 }, { "Event6Delay", 3 },
-    { "Event7File", 0 }, { "Event7Volume", 3 }, { "Event7Delay", 3 },
-    { "Event8File", 0 }, { "Event8Volume", 3 }, { "Event8Delay", 3 },
+    { "AmbientSound", CONFIG_STRING }, { "AmbientVolume", CONFIG_INT }, { "NumberOfEvents", CONFIG_INT },
+    { "Event1File", CONFIG_STRING }, { "Event1Volume", CONFIG_VECTOR2 }, { "Event1Delay", CONFIG_VECTOR2 },
+    { "Event2File", CONFIG_STRING }, { "Event2Volume", CONFIG_VECTOR2 }, { "Event2Delay", CONFIG_VECTOR2 },
+    { "Event3File", CONFIG_STRING }, { "Event3Volume", CONFIG_VECTOR2 }, { "Event3Delay", CONFIG_VECTOR2 },
+    { "Event4File", CONFIG_STRING }, { "Event4Volume", CONFIG_VECTOR2 }, { "Event4Delay", CONFIG_VECTOR2 },
+    { "Event5File", CONFIG_STRING }, { "Event5Volume", CONFIG_VECTOR2 }, { "Event5Delay", CONFIG_VECTOR2 },
+    { "Event6File", CONFIG_STRING }, { "Event6Volume", CONFIG_VECTOR2 }, { "Event6Delay", CONFIG_VECTOR2 },
+    { "Event7File", CONFIG_STRING }, { "Event7Volume", CONFIG_VECTOR2 }, { "Event7Delay", CONFIG_VECTOR2 },
+    { "Event8File", CONFIG_STRING }, { "Event8Volume", CONFIG_VECTOR2 }, { "Event8Delay", CONFIG_VECTOR2 },
 };
 
 static ConfigKey SurfaceKeys[0x1e] = {   // 0x4f57c8
-    { "Roll", 0 }, { "RollPitchRange", 3 }, { "RollPitchMinMax", 3 }, { "RollVolumeRange", 3 }, { "RollVolumeMinMax", 3 }, { "RollAttenuation", 3 },
-    { "Ground", 0 }, { "GroundPitchRange", 3 }, { "GroundPitchMinMax", 3 }, { "GroundVolumeRange", 3 }, { "GroundVolumeMinMax", 3 }, { "GroundAttenuation", 3 },
-    { "Slide", 0 }, { "SlidePitchRange", 3 }, { "SlidePitchMinMax", 3 }, { "SlideVolumeRange", 3 }, { "SlideVolumeMinMax", 3 }, { "SlideAttenuation", 3 },
-    { "Brake", 0 }, { "BrakePitchRange", 3 }, { "BrakePitchMinMax", 3 }, { "BrakeVolumeRange", 3 }, { "BrakeVolumeMinMax", 3 }, { "BrakeAttenuation", 3 },
-    { "Acc", 0 }, { "AccPitchRange", 3 }, { "AccPitchMinMax", 3 }, { "AccVolumeRange", 3 }, { "AccVolumeMinMax", 3 }, { "AccAttenuation", 3 },
+    { "Roll", CONFIG_STRING }, { "RollPitchRange", CONFIG_VECTOR2 }, { "RollPitchMinMax", CONFIG_VECTOR2 }, { "RollVolumeRange", CONFIG_VECTOR2 }, { "RollVolumeMinMax", CONFIG_VECTOR2 }, { "RollAttenuation", CONFIG_VECTOR2 },
+    { "Ground", CONFIG_STRING }, { "GroundPitchRange", CONFIG_VECTOR2 }, { "GroundPitchMinMax", CONFIG_VECTOR2 }, { "GroundVolumeRange", CONFIG_VECTOR2 }, { "GroundVolumeMinMax", CONFIG_VECTOR2 }, { "GroundAttenuation", CONFIG_VECTOR2 },
+    { "Slide", CONFIG_STRING }, { "SlidePitchRange", CONFIG_VECTOR2 }, { "SlidePitchMinMax", CONFIG_VECTOR2 }, { "SlideVolumeRange", CONFIG_VECTOR2 }, { "SlideVolumeMinMax", CONFIG_VECTOR2 }, { "SlideAttenuation", CONFIG_VECTOR2 },
+    { "Brake", CONFIG_STRING }, { "BrakePitchRange", CONFIG_VECTOR2 }, { "BrakePitchMinMax", CONFIG_VECTOR2 }, { "BrakeVolumeRange", CONFIG_VECTOR2 }, { "BrakeVolumeMinMax", CONFIG_VECTOR2 }, { "BrakeAttenuation", CONFIG_VECTOR2 },
+    { "Acc", CONFIG_STRING }, { "AccPitchRange", CONFIG_VECTOR2 }, { "AccPitchMinMax", CONFIG_VECTOR2 }, { "AccVolumeRange", CONFIG_VECTOR2 }, { "AccVolumeMinMax", CONFIG_VECTOR2 }, { "AccAttenuation", CONFIG_VECTOR2 },
 };
 
 // Patched in place with the event digit (0x4f58b8, 0x4f58c4, 0x4f58d4).

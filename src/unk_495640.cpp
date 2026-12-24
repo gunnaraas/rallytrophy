@@ -7,6 +7,7 @@
 #include "rallytrophy.h"
 #include "texture.h"
 #include "dinput8.h"
+#include "config_type.h"
 #include <math.h>
 #include <iostream.h>
 
@@ -67,7 +68,64 @@ void Anchor4953e0();
 // SYMBOL: _$E37
 void Anchor4953f0();
 
-extern ConfigKey g_inputKeys[]; // input.ini keys [0x500130]
+InputAction g_inputActions[37] = {   // 0x4ffb68
+    { 1, 0x01008a01 },
+    { 2, 0x01039202 },
+    { 3, 0x01041203 },
+    { 8, 0x01004c04 },
+    { 9, 0x01000c02 },
+    { 10, 0x01000c01 },
+    { 11, 0x01014a04 },
+    { 13, 0x010004fd },
+    { 12, 0x01001c03 },
+    { 15, 0x01004408 },
+    { 14, 0x010044fc },
+    { 16, 0x01004407 },
+    { 6, 0x810004cb },
+    { 7, 0x810004cd },
+    { 4, 0x810004c8 },
+    { 5, 0x810004d0 },
+    { 8, 0x81000439 },
+    { 9, 0x8100042c },
+    { 10, 0x8100041e },
+    { 12, 0x8100042e },
+    { 14, 0x81000401 },
+    { 15, 0x8100041d },
+    { 13, 0x81000413 },
+    { 16, 0x81000432 },
+    { 17, 0x81000431 },
+    { 18, 0x81000422 },
+    { 19, 0x81000402 },
+    { 20, 0x81000403 },
+    { 21, 0x81000404 },
+    { 22, 0x81000405 },
+    { 23, 0x81000406 },
+    { 24, 0x81000407 },
+    { 25, 0x81000408 },
+    { 26, 0x81000409 },
+    { 27, 0x8100040a },
+    { 28, 0x8100040b },
+    { 29, 0x8100040f },
+};
+ConfigKey g_inputKeys[14] = {   // 0x500130
+    { "BufferSize", CONFIG_INT },
+    { "ForceDigitalSteering", CONFIG_INT },
+    { "AxisMinValue", CONFIG_INT },
+    { "AxisMaxValue", CONFIG_INT },
+    { "OverrideRanges", CONFIG_INT },
+    { "AnalogXAxisRange", CONFIG_VECTOR2 },
+    { "AnalogYAxisRange", CONFIG_VECTOR2 },
+    { "AnalogZAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRXAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRYAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRZAxisRange", CONFIG_VECTOR2 },
+    { "SteeringExponent", CONFIG_FLOAT },
+    { "ThrottleExponent", CONFIG_FLOAT },
+    { "BrakeExponent", CONFIG_FLOAT },
+};
+int g_inputBufferSize = 8;   // 0x5001a0
+int g_axisMinValue = -1000;   // 0x5001a4
+int g_axisMaxValue = 1000;   // 0x5001a8
 extern int g_deviceCount;          // devices collected by CollectDevice [0x569e64]
 extern int g_candidateCount;          // unmapped candidates seen by MapDevice [0x569e60]
 extern IDirectInputDevice8A* g_candidateDevices[]; // their devices [0x569d90]

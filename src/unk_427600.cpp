@@ -21,6 +21,8 @@
 #include "unk_452380.h"
 #include "unk_427600.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
+#include "game_options.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -141,7 +143,32 @@ public:
         H2c_ITEM(i)->SetTopLeft(HudPoint(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
         H2c_ITEM(i)->SetBottomRight(HudPoint(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
     } while (0)
-extern ConfigKey g_gameSettingsMenuKeys[];       // gamesettingsmenu.ini key table (24 keys) [0x4f6b20]
+ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
+    { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
+    { "PlayersText_LowerRight", CONFIG_VECTOR2 },
+    { "DifficultyText_UpperLeft", CONFIG_VECTOR2 },
+    { "DifficultyText_LowerRight", CONFIG_VECTOR2 },
+    { "LapsText_UpperLeft", CONFIG_VECTOR2 },
+    { "LapsText_LowerRight", CONFIG_VECTOR2 },
+    { "LoadGameText_UpperLeft", CONFIG_VECTOR2 },
+    { "LoadGameText_LowerRight", CONFIG_VECTOR2 },
+    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
+    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "PlayersArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "PlayersArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "PlayersArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "PlayersArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "DifficultyArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "DifficultyArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "DifficultyArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "DifficultyArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "LapsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "LapsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "LapsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "LapsArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 extern int g_arcadeMode;  // 0x501458
 extern int g_gameMode;  // 0x501464
 
@@ -206,10 +233,10 @@ int GameScreen11A4::Run(MenuGame* game)
     if (m_selected == 2 && !g_arcadeMode) {
         m_selected = 1;
     }
-    if (m_selected == 1 && g_gameMode == 3) {
+    if (m_selected == 1 && g_gameMode == MODE_TIME_TRIAL) {
         m_selected = 0;
     }
-    if (m_selected == 3 && g_gameMode != 0) {
+    if (m_selected == 3 && g_gameMode != MODE_CHAMPIONSHIP) {
         m_selected = 0;
     }
     if (m_selected == 0 && g_arcadeMode) {
@@ -420,7 +447,7 @@ int GameScreen11A4::Frame()
                         continue;
                     }
                 } else if (i == 1) {
-                    if (g_gameMode == 3) {
+                    if (g_gameMode == MODE_TIME_TRIAL) {
                         continue;
                     }
                 } else if (i == 3) {
@@ -458,11 +485,11 @@ int GameScreen11A4::Frame()
                     y += H2b_step * sy;
             }
             int n = 4;
-            if (g_gameMode == 1) {
+            if (g_gameMode == MODE_SINGLE_RALLY) {
                 n = 3;
-            } else if (g_gameMode == 3) {
+            } else if (g_gameMode == MODE_TIME_TRIAL) {
                 n = 2;
-            } else if (g_gameMode == 2) {
+            } else if (g_gameMode == MODE_SINGLE_STAGE) {
                 n = 3;
             }
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
@@ -523,7 +550,7 @@ void GameScreen11A4::LoadLayout()
         m_items[6]->SetEnabled(0);
         m_items[7]->SetEnabled(0);
     }
-    if (g_gameMode == 3) {
+    if (g_gameMode == MODE_TIME_TRIAL) {
         for (i = 2; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 2; i++)

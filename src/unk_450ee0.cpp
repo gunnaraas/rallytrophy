@@ -59,7 +59,43 @@ public:
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
-extern ConfigKey g_soundMenuKeys[];   // soundmenu.ini key table (34 keys) [0x4fa330]
+#include "config_type.h"
+ConfigKey g_soundMenuKeys[34] = {   // 0x4fa330
+    { "EngineText_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineText_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsText_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsText_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechText_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechText_LowerRight", CONFIG_VECTOR2 },
+    { "MusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicText_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicText_LowerRight", CONFIG_VECTOR2 },
+    { "CommentsText_UpperLeft", CONFIG_VECTOR2 },
+    { "CommentsText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "EngineArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "EngineArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "MusicArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "MusicArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 // FUNCTION: RALLYTROPHY 0x450ee0
 SoundMenu::SoundMenu()

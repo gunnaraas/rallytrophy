@@ -23,7 +23,37 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
+
+ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
+    { "UnitsText_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsText_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarText_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarText_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeText_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeText_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesText_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "UnitsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "UnitsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
 

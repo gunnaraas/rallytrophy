@@ -25,12 +25,16 @@
 #include "unk_4303e0.h"
 #include "debug_log.h"
 #include "unk_4563e0.h"                 // CameraTable::presets
+#include "config_type.h"
+#include "game_options.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-extern ConfigKey g_videoKeys[];       // data/settings/video.ini keys [0x4ffab0]
+ConfigKey g_videoKeys[1] = {   // 0x4ffab0
+    { "VideoOutFps", CONFIG_INT },
+};
 void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
 
 // FUNCTION: RALLYTROPHY 0x491fb0
@@ -340,10 +344,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         } else {
             step += 3;
         }
-        if (g_gameMode >= 2) {
+        if (g_gameMode >= MODE_SINGLE_STAGE) {
             int again = 1;
             do {
-                if (g_gameMode != 3) {
+                if (g_gameMode != MODE_TIME_TRIAL) {
                     mode->Slot8();
                 }
                 for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
@@ -351,7 +355,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->m_localPlayers[i]->ResetStageTimes();
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
-                    if (idx + 1 == (int)mode->m_localPlayers.size() && g_gameMode == 2) {
+                    if (idx + 1 == (int)mode->m_localPlayers.size() && g_gameMode == MODE_SINGLE_STAGE) {
                         DAT_00565500 = 1;
                     } else {
                         DAT_00565500 = 0;
@@ -1266,7 +1270,7 @@ int RaceSession::RaceLoop(int demo)
                         }
                         m_unk18 = 0;
                         if (m_mode->RallySummary(first) == 1) {
-                            if (g_gameMode == 3) {
+                            if (g_gameMode == MODE_TIME_TRIAL) {
                                 quit = 1;
                                 result = 1;
                                 state = 0;

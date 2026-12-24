@@ -25,6 +25,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
@@ -49,7 +50,58 @@ struct H3a_Point {
 // 2026-12-24 (iteration 336): H3c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // Keep the range operation separate, as std::fill is in the original header.
 
-extern ConfigKey g_graphicsMenuKeys[];  // 0x4f6e18
+ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
+    { "ViewDistanceText_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceText_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingText_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingText_LowerRight", CONFIG_VECTOR2 },
+    { "FogText_UpperLeft", CONFIG_VECTOR2 },
+    { "FogText_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsText_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsText_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "FogArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "FogArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "FogArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "FogArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 // Inline-budget ballast (as B3_Nop in unk_43f9e0.cpp): VC6 spends its inline budget from the last call site
 // backwards, so these shift which push_back sites expand and how deeply.

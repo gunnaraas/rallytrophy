@@ -25,6 +25,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 extern int g_arcadeMode;  // 0x501458
 
@@ -53,7 +54,18 @@ static float H1b_backY = 610.0f;       // 0x4e153c
 
 // 2026-12-24 (iteration 336): H1c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 
-extern ConfigKey g_gameMenuKeys[];  // 0x4f69b0
+ConfigKey g_gameMenuKeys[10] = {   // 0x4f69b0
+    { "ChampionshipText_UpperLeft", CONFIG_VECTOR2 },
+    { "ChampionshipText_LowerRight", CONFIG_VECTOR2 },
+    { "SingleRaceText_UpperLeft", CONFIG_VECTOR2 },
+    { "SingleRaceText_LowerRight", CONFIG_VECTOR2 },
+    { "SingleStageText_UpperLeft", CONFIG_VECTOR2 },
+    { "SingleStageText_LowerRight", CONFIG_VECTOR2 },
+    { "TimeTrialText_UpperLeft", CONFIG_VECTOR2 },
+    { "TimeTrialText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+};
 
 // FUNCTION: RALLYTROPHY 0x4266c0
 GameScreen2DD4::GameScreen2DD4()
