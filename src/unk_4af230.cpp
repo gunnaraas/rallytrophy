@@ -390,7 +390,7 @@ void ModelFile::ReadMesh(File* file)
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&object->local.m[12];
 #endif
-    ScenePoint& translation = object->local.Row(3);
+    Vec3& translation = object->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     object->position.x = record->first.x;
     object->position.y = record->first.y;
@@ -401,7 +401,7 @@ void ModelFile::ReadMesh(File* file)
     object->boundsA.d = record->scalar;
     if (record->flags & 1) object->boundsA.flags |= 1;
     if (record->flags & 2) object->boundsA.flags |= 2;
-    ScenePoint scale;
+    Vec3 scale;
     scale.x = object->local.Row(0).Length();
     scale.y = object->local.Row(1).Length();
     scale.z = object->local.Row(2).Length();
@@ -449,16 +449,16 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     MeshModel* e = new MeshModel;
     int start = file->Tell();
     Vector3 center, min;
-    ScenePoint max;
+    Vec3 max;
     int flags = ReadModelInt(file);
     center = *(Vector3*)ReadModelVector(file);
     float radius = ReadModelFloat(file);
     min = *(Vector3*)ReadModelVector(file);
-    max = *(ScenePoint*)ReadModelVector(file);
+    max = *(Vec3*)ReadModelVector(file);
     SceneBounds* bounds = (SceneBounds*)e; // EntryBase: the entry starts with its bounds
-    bounds->c = *(ScenePoint*)&center;
+    bounds->c = *(Vec3*)&center;
     bounds->d = bounds->e = radius;
-    bounds->a = *(ScenePoint*)&min;
+    bounds->a = *(Vec3*)&min;
     bounds->b = max;
     if (flags & 1)
         bounds->flags |= 1;
@@ -481,7 +481,7 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 }
 
 // Clears a matrix row (the translation) through its address.
-static inline void ClearRow(ScenePoint& row)
+static inline void ClearRow(Vec3& row)
 {
     row.x = row.y = row.z = 0;
 }
@@ -532,7 +532,7 @@ void ModelFile::ReadLight(File* file)
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&o->local.m[12];
 #endif
-    ScenePoint& translation = o->local.Row(3);
+    Vec3& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     o->boundsA.c = rec->first;
     o->position.x = rec->first.x;
@@ -721,7 +721,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
 void ModelFile::ReadVertices(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
-    ScenePoint* a = new ScenePoint[n];
+    Vec3* a = new Vec3[n];
     out->extra = a;
     out->extraCount = n;
     file->Read(a, n * 12);

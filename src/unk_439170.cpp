@@ -223,7 +223,7 @@ int MenuScreenA48::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = MouseState::cursor;
+            Vec2 mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[6]->Contains(mouse)) {
@@ -261,16 +261,16 @@ int MenuScreenA48::Frame()
             text->Print(g_renderDevice, B2_titleX * g_screenScaleX, B2_titleY * g_screenScaleY, GetText(0x3f), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
-                HudPoint one;
+                Vec2 one;
                 if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = B2_listX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {

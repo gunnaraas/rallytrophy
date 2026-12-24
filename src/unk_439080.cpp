@@ -12,7 +12,7 @@
 // Returns a copy of the shared default point through a hidden pointer (cdecl). The target also keeps a dead
 // zero store to its first stack slot, which the compiler emits for the by-value return of a HudPoint.
 // Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
-HudPoint GetDefaultPoint()
+Vec2 GetDefaultPoint()
 {
     return FontPen::end;
 }
@@ -36,7 +36,7 @@ struct A_Rect {
 // 2026-12-24 (iteration 343): the class's own constructor, out of line as its place between the functions of this file says; the layout twin A_Rect beside an inline
 // constructor in unk_450ee0.h made two copies of it (tools/link.py --list folds). Previous lines: commit 34835ac4.
 // SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
-UIRect::UIRect(HudPoint topLeft, HudPoint bottomRight)
+UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
 {
     left = topLeft.x;
     top = topLeft.y;
@@ -46,7 +46,7 @@ UIRect::UIRect(HudPoint topLeft, HudPoint bottomRight)
 }
 
 // FUNCTION: RALLYTROPHY 0x4390d0
-int UIRect::Contains(HudPoint point)
+int UIRect::Contains(Vec2 point)
 {
     point.x *= 1024.0f / (float)g_renderDevice->m_width;
     point.y *= 768.0f / (float)g_renderDevice->m_height;

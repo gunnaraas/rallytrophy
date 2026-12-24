@@ -199,7 +199,7 @@ int PlayerNameMenu::Open(MenuGame* game, NetRace* net_)
 // History: analysis/history/unk_43d770.md
 int PlayerNameMenu::Run()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
@@ -447,7 +447,7 @@ int PlayerNameMenu::Run()
                         }
                     }
                 }
-                HudPoint cell;
+                Vec2 cell;
                 cell.x = A3_ARROWX * g_screenScaleX;
                 cell.y = ly - g_screenScaleY * 4.0f;
                 if (i < rowCount) {
@@ -492,7 +492,7 @@ void PlayerNameMenu::BuildRects()
     int i;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
         b.x = A3_X + 915.0f;
@@ -546,8 +546,8 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     void* material = ((Game*)m_game)->GetMenuItems(); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
     void* material = m_game->GetMenuItems();
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     uv[0].x = uv[3].x = 0.25f;
     uv[0].y = uv[1].y = 0.296875f;
     uv[1].x = uv[2].x = 0.2890625f;
@@ -584,8 +584,8 @@ void PlayerNameMenu::SetupLabels()
 // Construct Color after the arrays; assign it later to preserve EH and store scheduling.
 void PlayerNameMenu::DrawPlate(float x, float y)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color;
     pos[0].x = pos[3].x = g_screenScaleX * x;
     uv[0].x = uv[3].x = 0.0f;

@@ -538,7 +538,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             lo.y = low;
         lo.x -= 0.1f;
         hi.x += 0.1f;
-        ScenePoint half;
+        Vec3 half;
         half = lo + hi;
         half.x *= 0.5f;
         half.y *= 0.5f;

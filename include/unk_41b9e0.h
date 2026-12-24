@@ -246,22 +246,22 @@ public:
     Mat4 inertia;                       // 0x15c
 #endif
     SceneTransform inertia;             // 0x15c
-    ScenePoint linMom;                  // 0x19c
-    ScenePoint angMom;                  // 0x1a8
-    ScenePoint g1b4, g1c0;              // 0x1b4, 0x1c0
-    ScenePoint vel;                     // 0x1cc
-    ScenePoint angVel;                  // 0x1d8
-    ScenePoint force;                   // 0x1e4
-    ScenePoint torque;                  // 0x1f0
-    ScenePoint force2;                  // 0x1fc
-    ScenePoint torque2;                 // 0x208
+    Vec3 linMom;                  // 0x19c
+    Vec3 angMom;                  // 0x1a8
+    Vec3 g1b4, g1c0;              // 0x1b4, 0x1c0
+    Vec3 vel;                     // 0x1cc
+    Vec3 angVel;                  // 0x1d8
+    Vec3 force;                   // 0x1e4
+    Vec3 torque;                  // 0x1f0
+    Vec3 force2;                  // 0x1fc
+    Vec3 torque2;                 // 0x208
     float dt;                           // 0x214
 // 2026-12-15 (iteration 224): up is a Vec3 (PtRot retired). Old line:
 #if 0
     PtRot up;                           // 0x218
 #endif
     Vec3 up;                            // 0x218
-    ScenePoint centre;                  // 0x224
+    Vec3 centre;                  // 0x224
 #if 0 // 2026-12-15 (iteration 216): float depth (UpdateWheelContact's compress term, PlaceAt's base height)
     DWORD d230;
 #endif
@@ -285,15 +285,15 @@ public:
     ScenePoint g250, g25c;              // 0x250, 0x25c
 #endif
     float maxImpact;                    // 0x240
-    ScenePoint hitPos;                  // 0x244
-    ScenePoint hitImpulse;              // 0x250
-    ScenePoint hitNormal;               // 0x25c
+    Vec3 hitPos;                  // 0x244
+    Vec3 hitImpulse;              // 0x250
+    Vec3 hitNormal;               // 0x25c
 #if 0 // 2026-12-19 (iteration 276): named by Respond 0x41ef60: the strongest friction work of the step (a float) and its contact point /
       // normal (the ctor, Reset and Car::PhysicsStep clear bestWork). Old lines:
     DWORD d268;
     ScenePoint g26c, g278;              // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
 #endif
     float bestWork;                     // 0x268
-    ScenePoint workPos, workNormal;     // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
+    Vec3 workPos, workNormal;     // 0x26c, 0x278 (ctor EH states 20 / 21; new 0x284)
 };
 #endif

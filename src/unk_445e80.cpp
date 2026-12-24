@@ -677,7 +677,7 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
 int ServiceMenu::Frame()
 {
     int done = 0;
-    HudPoint mouse;
+    Vec2 mouse;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -1053,8 +1053,8 @@ void ServiceMenu::DrawInfo()
     float x = g_screenScaleX * 339.0f;
     WrappedGlyphFont* text = m_game->smallText;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color;
     if (mode > 0) {
         int i;
@@ -1171,8 +1171,8 @@ void ServiceMenu::DrawTune()
     WrappedGlyphFont* lil = m_game->smallText;
     float x = g_screenScaleX * 339.0f;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color(0xFFFFFFFF);
     char buf[32];
     int i;
@@ -1363,8 +1363,8 @@ void ServiceMenu::DrawRepair()
     WrappedGlyphFont* text = m_game->smallText;
     float x = g_screenScaleX * 339.0f;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color col;
     char buf[32];
     pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
@@ -1506,8 +1506,8 @@ void ServiceMenu::DrawRepair()
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawSavePage()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     Color white;
     uv[0].x = uv[3].x = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
@@ -1528,8 +1528,8 @@ void ServiceMenu::DrawSavePage()
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawContinuePage()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     Color white;
     uv[0].x = uv[3].x = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
@@ -1556,7 +1556,7 @@ void ServiceMenu::BuildRects()
     int n;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = SMD_TOP - 10.0f;
     n = 0;
     shift = 0;

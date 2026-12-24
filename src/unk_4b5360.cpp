@@ -309,7 +309,7 @@ ScenePoint PtRot::Rot(const SceneTransform* mat)
 #endif
 Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
-    ScenePoint r;
+    Vec3 r;
     __asm {
         mov ecx, this               // ecx = (x, y, z)
         lea edx, mat                // edx = &mat, not mat: the original's bug (see above)

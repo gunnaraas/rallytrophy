@@ -5,7 +5,7 @@
 #ifndef UNK_43F9E0_H
 #define UNK_43F9E0_H
 
-extern ConfigKey g_raceMenuKeys[];       // racemenu.ini keys (26 entries, LoadLayout) [0x4f8f58]
+// 2026-12-24 (iteration 343): g_raceMenuKeys is declared in its only user, src/unk_43f9e0.cpp.
 
 class RaceOptionsMenu : public MenuScreen {
 public:

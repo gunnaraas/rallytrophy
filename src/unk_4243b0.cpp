@@ -352,7 +352,7 @@ int MenuScreen8DC::Frame()
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3e), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
@@ -431,15 +431,15 @@ void MenuScreen8DC::LoadLayout()
 // 2026-12-24 (iteration 340): below Frame, which holds an unwind state around each call: VC6 drops the state when it has already
 // compiled the callee and knows it cannot throw.
 // FUNCTION: RALLYTROPHY 0x4243d0
-HudPoint UIRect::GetTopLeft()
+Vec2 UIRect::GetTopLeft()
 {
-    return *(HudPoint*)&left;
+    return *(Vec2*)&left;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243f0
-HudPoint UIRect::GetBottomRight()
+Vec2 UIRect::GetBottomRight()
 {
-    return *(HudPoint*)&right;
+    return *(Vec2*)&right;
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

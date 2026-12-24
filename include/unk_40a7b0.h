@@ -54,7 +54,7 @@ struct U40A7B0Owner {
 struct U40A7B0Owner {
 #endif
 struct StageSign {
-    ScenePoint pos;
+    Vec3 pos;
     SceneTransform mat;          // 0x0c
     // fakematch: 2026-12-15 (iteration 219): the two words at 0x4c as typed members (symbol count, NOTES 199); old line:
     // char pad1[0x50 - 0x4c];

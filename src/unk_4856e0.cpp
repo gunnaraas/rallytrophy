@@ -1613,7 +1613,7 @@ int RaceMode::InGameMenu(int reset)
     WrappedGlyphFont* big = g_game->GetBigText();
     WrappedGlyphFont* smallText = g_game->smallText;
     int result = 0;
-    HudPoint position;
+    Vec2 position;
     if (reset) {
         m_selectedItem = 0;
         position.x = g_screenScaleX * 512.0f;
@@ -1766,7 +1766,7 @@ done:
         }
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
-    HudPoint* mouse = g_mouseInput->GetPosition();
+    Vec2* mouse = g_mouseInput->GetPosition();
     DrawCursor(*mouse);
     return result;
 }
@@ -2397,7 +2397,7 @@ int RaceMode::ReplayBar(int reset)
         g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-    HudPoint* cursor = g_mouseInput->GetPosition();
+    Vec2* cursor = g_mouseInput->GetPosition();
     DrawCursor(*cursor);
     return result;
 }
@@ -2425,7 +2425,7 @@ int RaceMode::NameMenu(int reset)
     }
     bool clicked = false;
     int clickSel = 0;
-    HudPoint mouse = GetMouseCursor();
+    Vec2 mouse = GetMouseCursor();
     if (m_confirming == 0) {
         if (!m_editing) {
             int low, high;
@@ -2660,7 +2660,7 @@ int RaceMode::NameMenu(int reset)
     }
     // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* position` from the MouseView view and `DrawCursor(*(HudPoint*)position)`; commit 893319e)
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-    HudPoint* position = g_mouseInput->GetPosition();
+    Vec2* position = g_mouseInput->GetPosition();
     DrawCursor(*position);
     // fakematch (resolved 2026-12-24, iteration 340): the six discarded M_TEXT.size() calls stood in for real inline calls: two right-aligned
     // labels (PrintRightAligned), StartTextInput twice, ClearInput, SetColorObj. Previous lines: commit 2e8ec187.
@@ -3003,7 +3003,7 @@ done:
     }
     // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* mouse` from the MouseView view and `DrawCursor(*(HudPoint*)mouse)`; commit 893319e)
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-    HudPoint* mouse = g_mouseInput->GetPosition();
+    Vec2* mouse = g_mouseInput->GetPosition();
     DrawCursor(*mouse);
     return result;
 }
@@ -3096,7 +3096,7 @@ int RaceMode::OptionsMenu(bool init)
         step++;
     }
     if (g_leftButtonPressed) {
-        HudPoint mouse = MouseState::cursor;
+        Vec2 mouse = MouseState::cursor;
         if (m_ui[5]->Contains(mouse)) {
             step--;
         }
@@ -3129,11 +3129,11 @@ int RaceMode::OptionsMenu(bool init)
     for (i = 0; i < 5; i++) {
         int selected = i == m_selectedItem;
         Color color;
-        HudPoint scale;
+        Vec2 scale;
         if (selected) { color.value = TextColors::selected.value; scale.x = 1.0f; scale.y = 1.0f; }
         else { color.value = TextColors::item.value; scale.x = 1.0f; scale.y = 1.0f; }
         text->color.value = color.value;
-        HudPoint position;
+        Vec2 position;
         position.x = g_screenScaleX * 600.0f;
         position.y = (i * 43.0f + 233.0f) * g_screenScaleY;
         switch (i) {
@@ -3273,7 +3273,7 @@ void RaceMode::SaveReplay(Player* player)
 // Draws the 32x32 quad (uv inset 0.01) of the sprite at +0x250.
 // Order: SetQuad first, then the point-view position block, colour last (as 0x48eb20).
 // History: analysis/history/unk_4856e0.md
-void RaceMode::DrawCursor(HudPoint mouse)
+void RaceMode::DrawCursor(Vec2 mouse)
 {
     Vec2 uv[4]; Vec2 position[4]; Color color;
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `Vec2* p = (Vec2*)&mouse;`: commit 495f1c4).
@@ -3502,8 +3502,8 @@ void RaceMode::AdjustVolume(int* value, int delta)
 // Builds the HUD rectangles (four list rows and three buttons).
 void RaceMode::BuildHud()
 {
-    HudPoint topLeft;
-    HudPoint bottomRight;
+    Vec2 topLeft;
+    Vec2 bottomRight;
     UIRect* rect;
     for (int i = 0; i < 4; i++) {
         topLeft.x = 127.0f;

@@ -132,8 +132,8 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     scale = 1.0f;
     size = 1.5f;
     bias = 0;
-    ScenePoint up = *(ScenePoint*)&local.m[4];
-    ScenePoint right = *(ScenePoint*)&local.m[0];
+    Vec3 up = *(Vec3*)&local.m[4];
+    Vec3 right = *(Vec3*)&local.m[0];
     corner[0] = up * -0.75f;
     corner[3] = up * -0.75f;
     corner[1] = up * 0.75f;

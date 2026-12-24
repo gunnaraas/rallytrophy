@@ -212,13 +212,13 @@ struct W4_Body {
 
 // 2026-12-15 (iteration 215): ctor-free vector helpers over Car members (the inline-helper lever); the W4_Vec3 methods
 // Zero / SetBits / Set stay below for the functions not yet moved.
-static __forceinline void W4_Zero(ScenePoint& p)
+static __forceinline void W4_Zero(Vec3& p)
 {
     p.z = 0;
     p.y = 0;
     p.x = 0;
 }
-static __forceinline void W4_Set(Vec3& d, const ScenePoint& s)
+static __forceinline void W4_Set(Vec3& d, const Vec3& s)
 {
     d.x = s.x;
     d.y = s.y;
@@ -236,7 +236,7 @@ static __forceinline void W4_SubBits(Car* c)
     ((W4_Vec3&)c->ctrl2).SetBits((const W4_Vec3&)c->body->vel - (const W4_Vec3&)c->ctrl2);
 }
 #endif
-static __forceinline void W4_CopyBits(Vec3& d, const ScenePoint& s)
+static __forceinline void W4_CopyBits(Vec3& d, const Vec3& s)
 {
     d.x = s.x;
     d.y = s.y;
@@ -1186,7 +1186,7 @@ void Car::EndFrame()
     UpdateLights();
     UpdateVisuals(dtSec);
     Stage* stage = stageRef.stage;
-    ScenePoint* position = &body->position;
+    Vec3* position = &body->position;
     Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
     if (cp) {
         {
@@ -1365,7 +1365,7 @@ void Car::Update(int dt)
         }
     }
     if (player->local && replayMode != 2) {
-        ScenePoint* vel = &body->vel;
+        Vec3* vel = &body->vel;
         float speed2 = vel->x * vel->x + vel->y * vel->y + vel->z * vel->z;
         if (speedSq < speed2)
             speedSq = speed2;
@@ -1963,14 +1963,14 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     for (i = 0; i < 4; i++)
         wheel[i].Reset();
 
-    ScenePoint pos = start;
+    Vec3 pos = start;
     pos += world.Row(1);
     memcpy(&body->local.m[0], &world, 64);
     body->local.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
     body->position = pos;
     SceneSphere sphere;
-    ScenePoint top(pos);
-    ScenePoint bottom(pos);
+    Vec3 top(pos);
+    Vec3 bottom(pos);
     bottom -= world.Row(1) * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
     float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->boundsA.d;
@@ -2006,7 +2006,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             wp.x += body->position.x;
             wp.y += body->position.y;
             wp.z += body->position.z;
-            ScenePoint dir(body->Up());
+            Vec3 dir(body->Up());
             W7_ScaleNegated(dir, W7_kRay);
             float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
             if (r < 1.0f) {
@@ -2077,7 +2077,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         wp.x += body->position.x;
         wp.y += body->position.y;
         wp.z += body->position.z;
-        ScenePoint dir(body->Up());
+        Vec3 dir(body->Up());
         W7_ScaleNegated(dir, W7_kRay);
         float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
         if (r < best) {
@@ -2098,7 +2098,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         float a = spring[i].suspMax + tireRadius;
         float rh = tireRadius;
         float len = a + W7_kOne;
-        ScenePoint qp(w->vec124);
+        Vec3 qp(w->vec124);
         qp.y += rr;
         {
             const float* point = (const float*)&qp;
@@ -2109,7 +2109,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         wp.x += this->body->position.x;
         wp.y += this->body->position.y;
         wp.z += this->body->position.z;
-        ScenePoint dir(this->body->Up());
+        Vec3 dir(this->body->Up());
         W7_ScaleNegated(dir, len);
         float r = q->Cast(rr, &wp.x, &dir.x, 0, 0);
         float dist = r * len;
@@ -2152,7 +2152,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         skid[i].Expire();
         w->position.y = f;
         if (w->active) {
-            ScenePoint u(w->position);
+            Vec3 u(w->position);
             u.y -= tireRadius - rr;
             {
                 const float* trans = (const float*)&this->body->position;

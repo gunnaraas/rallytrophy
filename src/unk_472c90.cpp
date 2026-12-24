@@ -274,7 +274,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     world.position.x = camera->position.x;
     world.position.y = camera->position.y;
     world.position.z = camera->position.z;
-    ScenePoint wind;
+    Vec3 wind;
     if (camera->hasPrevious) {
         wind = world.translation();
         wind -= camera->previousPosition;
@@ -284,12 +284,12 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         SetZero(wind);
     }
     wind += velocity * 0.05f;
-    ScenePoint qa, qb, qc, qd;
+    Vec3 qa, qb, qc, qd;
     qa = wind;
     qb = wind;
     SetZero(qc);
     SetZero(qd);
-    ScenePoint right;
+    Vec3 right;
     Vec3* fwd = &camera->Forward();
     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
@@ -313,7 +313,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             p[0] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
             p[2] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
         }
-        ScenePoint rel;
+        Vec3 rel;
         rel.x = (float)((p[0] - offX) & 0xffff) * unit;
         rel.y = (float)((p[1] - offY) & 0xffff) * unit;
         rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
@@ -349,7 +349,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     SceneSphere sphere;
     sphere.center = camera->position;
     sphere.radius = 20.0f;
-    ScenePoint lo, hi;
+    Vec3 lo, hi;
     lo = camera->position;
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
@@ -379,7 +379,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             }
             s->delay &= 0xff;
             CollTri* tri = (*r)[rand() % r->size()];
-            ScenePoint e, axis;
+            Vec3 e, axis;
             e = tri->v1->pos;
             e -= tri->v0->pos;
             Normalize(e);
@@ -388,7 +388,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
-            ScenePoint pos;
+            Vec3 pos;
             pos = tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3;
             pos += tri->normal * 0.02f;
             s->pos = pos;
@@ -397,8 +397,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             s->normal = tri->normal;
         }
         if (Dot(s->pos, *fwd) >= eyeDot) {
-            ScenePoint A = s->axisA;
-            ScenePoint B = s->axisB;
+            Vec3 A = s->axisA;
+            Vec3 B = s->axisB;
             float t = (float)s->delay * 0.003921569f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A *= size;

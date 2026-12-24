@@ -153,10 +153,10 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
                 if ((current->flags & 0x10) && view) {
                     current->local = ((SceneViewBasis*)view)->basis;
                     current->world = ((SceneViewBasis*)view)->basis;
-                    *(ScenePoint*)&current->world.m[12] = current->position;
+                    *(Vec3*)&current->world.m[12] = current->position;
                 } else {
                     current->world = current->local;
-                    *(ScenePoint*)&current->world.m[12] = current->position;
+                    *(Vec3*)&current->world.m[12] = current->position;
                     if (current->parent) {
                         current->world.Multiply(&current->parent->world);
                     }
@@ -259,7 +259,7 @@ int SceneNode::CheckTriangles() { return 1; }
 // clashes with scene_object.h's DrawContext view (class redefinition via unk_4b7a40.h). The sweep code 0x4b3470.. (pair 0x4b44a0) is unk_4b3470.cpp.
 
 static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as unk_4b3470.cpp
-static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
+static __forceinline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // FUNCTION: RALLYTROPHY 0x4b3050
 // Why it matches (2026-12-09, iteration 118, rung 3b): VC6 ranks register candidates by their reference counts before it merges
 // identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted
@@ -283,13 +283,13 @@ unsigned int __fastcall LightMask(SceneNode* node)
             Light* s = (Light*)*it;
             if (!(s->id & node->id))
                 continue;
-            ScenePoint d;          // fakematch: declared above so `goto hit` skips no initialiser
+            Vec3 d;          // fakematch: declared above so `goto hit` skips no initialiser
             float distSq, reach;
             int k = s->kind - 1;   // fakematch: kind 1 -> hit, kind 2 -> case 1 below (gives dec/je/dec/jne)
             if (k == 0) goto hit;
             switch (k) {
             case 1: {
-                d = *(ScenePoint*)&s->world.m[12];
+                d = *(Vec3*)&s->world.m[12];
                 d -= node->boundsA.c;
                 distSq = d.x * d.x + d.y * d.y + d.z * d.z;
                 reach = s->range + node->boundsA.d;
@@ -322,8 +322,8 @@ unsigned int __fastcall LightMask(SceneNode* node)
             if (s->kind == 1) {
                 mask |= bit;
             } else {
-                ScenePoint d = *(ScenePoint*)&s->world.m[12];
-                d -= *(ScenePoint*)&node->world.m[12];
+                Vec3 d = *(Vec3*)&s->world.m[12];
+                d -= *(Vec3*)&node->world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
                 float reach = s->range + node->boundsA.e;
                 if (distSq < reach * reach) {

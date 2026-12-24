@@ -43,9 +43,9 @@ static inline int TrailFloatToInt(float value)
 // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??DVec3@@QBE?AV0@M@Z
-ScenePoint ScenePoint::operator*(float scale) const
+Vec3 Vec3::operator*(float scale) const
 {
-    return ScenePoint(scale * x, scale * y, scale * z);
+    return Vec3(scale * x, scale * y, scale * z);
 }
 
 // 2026-12-19 (iteration 274): 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared
@@ -208,7 +208,7 @@ void TrailQueue::Draw(int now)
     if (s < 1.0f) s = 1.0f;
     int height, width, dimension;
     float h;
-    HudPoint uv[4];
+    Vec2 uv[4];
     float step;
     height = g_renderDevice->m_width;
     dimension = height;
@@ -233,7 +233,7 @@ void TrailQueue::Draw(int now)
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
-            g_renderDevice->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            g_renderDevice->DrawTexturedQuad(uv, (Vec2*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }
         i = (i + 1) & 3;

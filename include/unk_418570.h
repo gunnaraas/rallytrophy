@@ -53,8 +53,8 @@ public:
     float min[3];
     float max[3];
 #endif
-    ScenePoint min;
-    ScenePoint max;
+    Vec3 min;
+    Vec3 max;
     void FitAll(const TriMesh* mesh);      // 0x418570 (boxes and splits the whole subtree)
     void FitBox(const TriMesh* mesh);      // 0x4185b0
     BoundsNode* left;                      // 0x18

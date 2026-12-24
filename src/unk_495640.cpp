@@ -230,7 +230,7 @@ void ControllerInput::LoadSettings()
         g_overrideRanges = config.GetInt("OverrideRanges") != 0;
         g_axisMinValue = config.GetInt("AxisMinValue");
         g_axisMaxValue = config.GetInt("AxisMaxValue");
-        ConfigVector2 range;
+        Vec2 range;
         range = config.GetVector2("AnalogXAxisRange");
         g_axisRanges[0].min = range.x;
         g_axisRanges[0].scale = range.y - range.x;

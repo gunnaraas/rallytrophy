@@ -454,7 +454,7 @@ struct H_Body {
 
 // Adds the offset to a position (inline function with pointer arguments in the original).
 // 2026-12-15 (iteration 240): takes the part's SceneNode::position (was `inline void H_AddPos(H_Vec* p, const Vec3* o)`).
-inline void H_AddPos(ScenePoint* p, const RawVec3* o)
+inline void H_AddPos(Vec3* p, const RawVec3* o)
 {
     float a = o->x; p->x = a + p->x;
     a = o->y; p->y = a + p->y;

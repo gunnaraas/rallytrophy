@@ -110,14 +110,14 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
 
 
 // FUNCTION: RALLYTROPHY 0x4295c0
-void UIRect::SetTopLeft(HudPoint p)
+void UIRect::SetTopLeft(Vec2 p)
 {
     left = p.x;
     top = p.y;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295d0
-void UIRect::SetBottomRight(HudPoint p)
+void UIRect::SetBottomRight(Vec2 p)
 {
     right = p.x;
     bottom = p.y;
@@ -351,7 +351,7 @@ int MenuScreen2A8::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = MouseState::cursor;
+            Vec2 mouse = MouseState::cursor;
             if (m_items[9]->Contains(mouse)) {
                 dir--;
             }
@@ -444,7 +444,7 @@ int MenuScreen2A8::Frame()
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
@@ -454,7 +454,7 @@ int MenuScreen2A8::Frame()
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = kListX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {

@@ -349,8 +349,8 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 }
 
 struct QuadPoints {
-    HudPoint positions[2];
-    HudPoint uvs[2];
+    Vec2 positions[2];
+    Vec2 uvs[2];
     DWORD tint;
     float alpha;
     QuadPoints() {}

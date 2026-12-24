@@ -253,7 +253,7 @@ int MenuManager::Frame()
             }
         }
         MenuGame* game = m_game;
-        HudPoint scale = *game->GetScale();
+        Vec2 scale = *game->GetScale();
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);

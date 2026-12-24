@@ -63,7 +63,7 @@ struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; 
 // Triangle layout inside ColModel::tris: vertex pointers at 0x28, edge-int pointers at 0x34.
 struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
 // Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper (0x4c11f4).
-#define VP(v) (*(ScenePoint*)&(v)->x)
+#define VP(v) (*(Vec3*)&(v)->x)
 #define T(k) (((CT*)tris)[k])
 
 // 2026-12-18 (iteration 264): edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based).
@@ -81,15 +81,15 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-static __forceinline float PlaneD(const ScenePoint& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
+static __forceinline float PlaneD(const Vec3& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
-ScenePoint ScenePoint::operator+(const ScenePoint& other) const
+Vec3 Vec3::operator+(const Vec3& other) const
 {
-    return ScenePoint(x + other.x, y + other.y, z + other.z);
+    return Vec3(x + other.x, y + other.y, z + other.z);
 }
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAXH@Z
@@ -305,7 +305,7 @@ ColModel::ColModel(void* meshp, int)
 #endif
         tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);
         // 2026-12-22 (iteration 302): the whole-vector copy of the sibling 0x41a890. Previous lines: commit 00cef655 (x, y, z one by one).
-        centers[i] = *(ScenePoint*)tris[i].c;
+        centers[i] = *(Vec3*)tris[i].c;
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
         int e1lo, e1hi;
@@ -523,9 +523,9 @@ ColModel::ColModel(void* mesh, int a, int b)
         ColTri* t = &tris[i];
         t->surfaceId = 0;
         ((SceneSphere*)t)->SetTriple(&VP(tris[i].v[0]), &VP(tris[i].v[1]), &VP(tris[i].v[2]));
-        ScenePoint& p1 = VP(t->v[1]);
-        ScenePoint& p0 = VP(t->v[0]);
-        ScenePoint& p2 = VP(t->v[2]);
+        Vec3& p1 = VP(t->v[1]);
+        Vec3& p0 = VP(t->v[0]);
+        Vec3& p2 = VP(t->v[2]);
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         ColVec& m = tris[i].n;
@@ -534,7 +534,7 @@ ColModel::ColModel(void* mesh, int a, int b)
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
 #endif
-        centers[i] = *(ScenePoint*)tris[i].c;
+        centers[i] = *(Vec3*)tris[i].c;
     }
     ClearInts();
 }

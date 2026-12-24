@@ -10,7 +10,7 @@
 #include "unk_4666a0.h"
 
 struct TyreF2 {
-    TyreF2& operator=(const ConfigVector2& o)
+    TyreF2& operator=(const Vec2& o)
     {
         v[0] = o.x;
         v[1] = o.y;
@@ -22,7 +22,7 @@ struct TyreF2 {
     };
 };
 struct TyreF3 {
-    TyreF3& operator=(const ConfigVector3& o)
+    TyreF3& operator=(const Vec3& o)
     {
         v[0] = o.x;
         v[1] = o.y;

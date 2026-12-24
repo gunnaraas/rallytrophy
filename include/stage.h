@@ -107,7 +107,7 @@ struct AVec {
         y -= v.y;
         z -= v.z;
     }
-    void operator-=(const ScenePoint& v)
+    void operator-=(const Vec3& v)
     {
         x -= v.x;
         y -= v.y;
@@ -333,8 +333,8 @@ public:
     SpriteList stageMaterials;         // 0x098
     SpriteList listac;                  // 0x0ac
     SpriteList skyMaterials;            // 0x0c0
-    StTexCache texCache;                    // 0x0d4
-    StModelCache modelCache;                // 0x0f4
+    TextureCacheState texCache;                    // 0x0d4
+    ModelCacheState modelCache;                // 0x0f4
     float viewRadius;                       // 0x130: how far a cell lists its neighbours' objects (FillCells)
     std::vector<StageDerived*> gridEntries;     // 0x134
     std::vector<StageBase*> objs144;        // 0x144
@@ -415,7 +415,7 @@ public:
 #if 0
     StVec3 vec1378;                         // 0x1378
 #endif
-    ScenePoint animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
+    Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
 #if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540). Old lines:
     StVec3 vec1384;                         // 0x1384
     StVec3 vec1390;                         // 0x1390

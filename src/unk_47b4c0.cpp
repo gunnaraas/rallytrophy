@@ -227,10 +227,10 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             // 2026-12-24 (iteration 337): the position is read as the Vec3 it is, the corners are whole-vector sums: exact only together (two fakematches resolved). Previous lines: commit f36ec135.
-            ScenePoint w1, w2, pt;
+            Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
             pt = p->position;
-            pt -= (*(const ScenePoint*)&p->velocity) * scale;
+            pt -= (*(const Vec3*)&p->velocity) * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
             float dy = (w1.y - w2.y) * k;
@@ -238,7 +238,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             w2.x = w1.x - dx;
             w2.y = w1.y - dy;
             w2.z = w1.z - dz;
-            ScenePoint ra, rb;
+            Vec3 ra, rb;
             float len2 = dy * dy + dx * dx;
             if (len2 < 0.0001f) {
                 ra = *right;
@@ -247,17 +247,17 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
                 float ny = inv * dy;
-                ra = (*(const ScenePoint*)right) * nx;
-                ra += (*(const ScenePoint*)up) * ny;
+                ra = (*(const Vec3*)right) * nx;
+                ra += (*(const Vec3*)up) * ny;
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
-            ScenePoint pc, q;
+            Vec3 pc, q;
             pc = p->position;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
-            ScenePoint t1 = rb * size;
-            ScenePoint t2 = ra * size;
-            ScenePoint e, f;
+            Vec3 t1 = rb * size;
+            Vec3 t2 = ra * size;
+            Vec3 e, f;
             e = t2;
             e += t1;
             f = t2;

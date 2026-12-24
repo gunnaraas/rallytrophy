@@ -351,7 +351,7 @@ void Stage::Load()
                     AnimalPath prop;                       // two 12-byte reads: segment start and end
                     f.Read(&prop, 0xc);
                     f.Read(&prop.b, 0xc);
-                    ScenePoint mid = prop.a;
+                    Vec3 mid = prop.a;
                     mid += prop.b;
                     mid *= 0.5f;
                     Checkpoint* cp = NearestCheckpoint(&mid, 0);
@@ -693,8 +693,8 @@ int Stage::NearSphere(const float* p, float r)
     int hit = 0;
     // 2026-12-18 (iteration 271): unk136c is animalRecord (previous condition `unk136c != -1`: commit da8e196).
     if (animalRecord != -1) {
-        ScenePoint d;
-        d = *(const ScenePoint*)p;
+        Vec3 d;
+        d = *(const Vec3*)p;
         d -= animalPosition;
         float sq = d.SquaredLength();
         if (sq <= r * r)

@@ -13,8 +13,8 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
 
-static inline float Dot(const ScenePoint& a, const ScenePoint& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float Length(const Vec3& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 // 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
 #if 0
@@ -41,14 +41,14 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // History: analysis/history/unk_4b3470.md
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
-    const ScenePoint& va = *a;
-    const ScenePoint& vb = *b;
-    const ScenePoint& vc = *c;
-    const ScenePoint& vp = *p;
-    ScenePoint ab;
+    const Vec3& va = *a;
+    const Vec3& vb = *b;
+    const Vec3& vc = *c;
+    const Vec3& vp = *p;
+    Vec3 ab;
     ab = vb;
     ab -= va;
-    ScenePoint u;
+    Vec3 u;
     // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
     // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
     (void)ab.x;
@@ -64,13 +64,13 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     u[0] = ab[0] * inv;
     u[1] = ab[1] * inv;
     u[2] = ab[2] * inv;
-    ScenePoint ap;
+    Vec3 ap;
     ap = vp;
     ap -= va;
-    ScenePoint f;
+    Vec3 f;
     f = ap;
     f -= u * Dot(u, ap);
-    ScenePoint ac;
+    Vec3 ac;
     ac = vc;
     ac -= va;
     ac -= u * Dot(ac, u);
@@ -79,8 +79,8 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     (void)ac.x;
     (void)u.x;
     float r = Length(f) / Length(ac);
-    ScenePoint onBC = r * vc + (1.0f - r) * vb;
-    ScenePoint onAC = r * vc + (1.0f - r) * va;
+    Vec3 onBC = r * vc + (1.0f - r) * vb;
+    Vec3 onAC = r * vc + (1.0f - r) * va;
     float den = Length(onAC - onBC);
     float ratio = Length(vp - onBC) / den;
     out->x = (1.0f - r) * ratio;
@@ -101,7 +101,7 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
 // needed any more (three tags removed). Previous lines: commit 6b33af1f.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
-    ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
+    Vec3 diff = *(Vec3*)origin - *(Vec3*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];
     float b = e1[0]*e2[0] + e2[2]*e1[2] + e2[1]*e1[1];
     float c = e2[0]*e2[0] + e2[1]*e2[1] + e2[2]*e2[2];
@@ -203,7 +203,7 @@ void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const V
     const Vec3& S = *start;
     const Vec3& D = *dir;
     Vec3& O = *out;
-    ScenePoint rel = P - S;
+    Vec3 rel = P - S;
     float t = rel.y * D.y;
     t += rel.x * D.x;
     t += rel.z * D.z;
@@ -304,9 +304,9 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // History: analysis/history/unk_4b3050.md
 bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, const Vec3* b, float* tBest, Vec3* hit)
 {
-    const ScenePoint& va = *a;
-    const ScenePoint& vd = *dir;
-    ScenePoint e, w;
+    const Vec3& va = *a;
+    const Vec3& vd = *dir;
+    Vec3 e, w;
     e = *b;
     e.x -= va.x;
     e.y -= va.y;
@@ -340,7 +340,7 @@ bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, c
             t = t2;
         if (t < 0.0f || !(t < *tBest))
             return false;
-        ScenePoint p = *org;
+        Vec3 p = *org;
         p += vd * t;
         p -= va;
         float s = (p.z * e.z + p.y * e.y + p.x * e.x) / ee;

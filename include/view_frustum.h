@@ -11,7 +11,7 @@
 struct FrustumPlane {
     FrustumPlane() {}
     ~FrustumPlane() {}
-    ScenePoint normal;                 // 0x00
+    Vec3 normal;                 // 0x00
     float d;                           // 0x0c
 };
 

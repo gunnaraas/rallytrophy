@@ -105,7 +105,7 @@ public:
     float size;                        // 0x130: half size of the glow and offset of the depth
     float scale;                       // 0x134
     float bias;                        // 0x138
-    ScenePoint corner[4];                    // 0x13c: offsets of the four glow quad corners
+    Vec3 corner[4];                    // 0x13c: offsets of the four glow quad corners
 };
 
 #endif

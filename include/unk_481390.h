@@ -1029,7 +1029,7 @@ public:
     float x, y;
 };
 #endif
-typedef Vec2 HudPoint;
+// 2026-12-24 (iteration 343): the alias HudPoint is gone, the code says Vec2.
 
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
@@ -1184,7 +1184,7 @@ public:
     void DrawBars();
     void DrawSplitDelta(int delta);    // 0x4884e0 (does not use this)
     void DrawBarsLeft();
-    void DrawCursor(HudPoint position);
+    void DrawCursor(Vec2 position);
     void DrawSliderLeft(float x, float y, float w, float h, Color color, int flag);
     void DrawSliderRight(float x, float y, float w, float h, Color color, int flag);
     void DrawSliderBar(float x, float y, float w, float h, int n);
@@ -1439,7 +1439,7 @@ extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 // Race session loop state (0x493650).
-extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
+// 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
 extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]

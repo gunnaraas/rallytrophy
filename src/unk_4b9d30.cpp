@@ -237,7 +237,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
     prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
 
-    ScenePoint w;
+    Vec3 w;
     float x = cam->world.m[8];
     float z = cam->world.m[10];
     if (x * x + z * z < 0.001f) {

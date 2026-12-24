@@ -17,7 +17,7 @@
 
 // 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
 DebugOverlay g_debugOverlay;  // 0x56aeb0
-ScenePoint g_unusedPoint;                // empty constructor and destructor
+Vec3 g_unusedPoint;                // empty constructor and destructor
 ParticlePool g_particlePool;  // 0x56ae90
 
 // FUNCTION: RALLYTROPHY 0x4a1760

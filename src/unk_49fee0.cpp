@@ -88,7 +88,7 @@ static inline void Normalize(Vec3& v)
 }
 
 // ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
-static inline const ScenePoint& SP(const Vec3& v) { return v; }
+static inline const Vec3& SP(const Vec3& v) { return v; }
 
 // The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
 // 2026-12-19 (iteration 277): reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb
@@ -118,9 +118,9 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 // History: analysis/history/unk_49fee0.md
 void AIDriver::ScanObstacles()
 {
-    ScenePoint rel;
-    ScenePoint r3;
-    ScenePoint v4;
+    Vec3 rel;
+    Vec3 r3;
+    Vec3 v4;
     obstacleCount = 0;
     Car* ownCar = player->car;
     CarBody* own = ownCar->body;
@@ -140,7 +140,7 @@ void AIDriver::ScanObstacles()
         CarBody* ownBody = ownCar->body;
         rel = oc->body->position - ownBody->position;
         rel.y = 0;
-        ScenePoint diff = oc->body->position - ownBody->position;
+        Vec3 diff = oc->body->position - ownBody->position;
         diff.y = 0;
         r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
         r3.y = 0;

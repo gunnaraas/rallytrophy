@@ -1493,27 +1493,27 @@ unsigned int g_tiresIniChecksums[22] = {   // 0x4fb1e4, car models 1..22
 // The Car fields LoadCarIni writes (0xfe8..0x1f14); the rest of Car is not touched.
 // 2026-12-24 (iteration 341): LoadCarIni writes the Car members; the view CarIniView is gone. Previous lines: commit a8c87605.
 
-inline void Copy2(Vec2& dst, const ConfigVector2& c)
+inline void Copy2(Vec2& dst, const Vec2& c)
 {
     dst.x = c.x;
     dst.y = c.y;
 }
 
-inline void Copy3(Vec3& dst, const ConfigVector3& c)
-{
-    dst.x = c.x;
-    dst.y = c.y;
-    dst.z = c.z;
-}
-
-inline void Copy3(RawVec3& dst, const ConfigVector3& c)
+inline void Copy3(Vec3& dst, const Vec3& c)
 {
     dst.x = c.x;
     dst.y = c.y;
     dst.z = c.z;
 }
 
-inline void Copy2(float* dst, const ConfigVector2& c)
+inline void Copy3(RawVec3& dst, const Vec3& c)
+{
+    dst.x = c.x;
+    dst.y = c.y;
+    dst.z = c.z;
+}
+
+inline void Copy2(float* dst, const Vec2& c)
 {
     dst[0] = c.x;
     dst[1] = c.y;
@@ -1606,7 +1606,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     bodyMass = mass;
     {
         // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis); was a volatile read
-        const ConfigVector3& r_ = config.GetVector3("MomentOfInertia");
+        const Vec3& r_ = config.GetVector3("MomentOfInertia");
         double kd = mass;
         float k = (float)kd;
         Copy3(momentOfInertia, r_);
@@ -1784,8 +1784,8 @@ ConfigKey TireKeys[45] = {
 // 2026-12-24 (iteration 340): the message is a std::string and the records are filled through TyreF2 / TyreF3::operator= (the stand-ins
 // PathString and TmpString, the byte cursor and the discarded TireInlineBalance calls: commit 14e29c31).
 // original: FUN_004634e0
-static inline void SetTyre3(TyreF3& d, const ConfigVector3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
-static inline void SetTyre2(TyreF2& d, const ConfigVector2& c) { d.v[0] = c.x; d.v[1] = c.y; }
+static inline void SetTyre3(TyreF3& d, const Vec3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
+static inline void SetTyre2(TyreF2& d, const Vec2& c) { d.v[0] = c.x; d.v[1] = c.y; }
 // FUNCTION: RALLYTROPHY 0x4634e0
 // 2026-12-24 (iteration 341): the surface records are TyreSurface, copied as vectors (was a float cursor with raw offsets). Previous lines: commit a8c87605.
 // Probe history and relocation audit: docs/analysis/tire-config-loader.md.

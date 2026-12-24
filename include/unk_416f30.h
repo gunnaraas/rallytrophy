@@ -6,11 +6,11 @@
 #include <string>
 #include "scene_object.h"
 
-struct PropPoint : ScenePoint {
+struct PropPoint : Vec3 {
     // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<StageProp> member) in the TU, VC6 calls
     // PropPoint::PropPoint() out of line for StageProp::b in Stage::Load (1287 bytes, 674 differing); the plain `PropPoint() {}` was inlined before.
     __forceinline PropPoint() {}
-    PropPoint(const PropPoint& o) : ScenePoint(o) {}
+    PropPoint(const PropPoint& o) : Vec3(o) {}
     __forceinline PropPoint& operator=(const PropPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
 struct AnimalPath {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest checkpoint

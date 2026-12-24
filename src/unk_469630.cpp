@@ -497,7 +497,7 @@ void Car::DrawGauges()
         return;
     }
     {
-        ScenePoint* vel = &body->vel;
+        Vec3* vel = &body->vel;
         float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
         if (*(int*)&speed < 0) {
             speed = 0.0f;

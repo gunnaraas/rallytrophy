@@ -146,7 +146,7 @@ void ModelObject::UpdateBounds()  // 0xc
             }
         }
         {
-            ScenePoint half = boundsB.b - boundsB.a;
+            Vec3 half = boundsB.b - boundsB.a;
             half *= 0.5f;
             boundsB.d = half.Length();
             boundsB.c = boundsB.b;
@@ -185,7 +185,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
     if (queue) {
         int lightState = LightMask(this);
         if (flags & 4) {
-            ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
+            Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
                 float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
@@ -200,7 +200,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
                 }
             }
         } else {
-            ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
+            Vec3 offset = world.translation() - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
                 float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
@@ -230,12 +230,12 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
     SceneNode* owner;
     if (baked) {
         device->ResetWorldMatrix(1);
-        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
+        Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
         device->SetWorldMatrix(world.m, 1);
-        ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
+        Vec3 offset = world.translation() - (const Vec3&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
@@ -290,7 +290,7 @@ void ModelObject::SetBaked(int baked)
         if (!(boundsA.flags & 3)) {
             UpdateBoundsFromMesh();
         } else {
-            ScenePoint center;
+            Vec3 center;
             X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
             boundsA.c = center;
             boundsA.a = boundsA.c;

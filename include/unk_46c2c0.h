@@ -156,7 +156,7 @@ public:
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
-    ScenePoint vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
+    Vec3 vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
 #if 0 // 2026-12-15 (iteration 237): ModelObject
     TireObject tire;                   // 0x134 (size 0x12c): model object

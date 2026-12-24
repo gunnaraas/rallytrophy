@@ -8,7 +8,7 @@
 #include "unk_46a8a0.h"                // Drivetrain (CarSoundView::drive); include after unk_481390.h and rallytrophy.h
 
 // A configuration vector as a point.
-inline void SetVector(Vec3& vector, const ConfigVector3& value)
+inline void SetVector(Vec3& vector, const Vec3& value)
 {
     vector.x = value.x;
     vector.y = value.y;

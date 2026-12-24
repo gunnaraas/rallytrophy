@@ -273,7 +273,7 @@ int LobbyScreen::Frame()
 {
     int wait = 0;
     int quit = 0;
-    HudPoint mouse;
+    Vec2 mouse;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     Layout();
@@ -470,8 +470,8 @@ int LobbyScreen::Frame()
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::BuildRects()`: commit bf7c959).
 void LobbyScreen::BuildRects()
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color white;
     float x = g_screenScaleX * 47.0f;
     float y = g_screenScaleY * 355.0f;
@@ -646,8 +646,8 @@ void LobbyScreen::Draw(int noPresent)
 #endif
                 SpriteCell* icon = &g_game->playerName.cells[e->nationality];
                 g_renderDevice->SetMaterial(icon->texture);
-                HudPoint uv[4];
-                HudPoint pos[4];
+                Vec2 uv[4];
+                Vec2 pos[4];
                 Color col(0xffffffff);
 #if 0 // 2026-12-19 (iteration 273): SpriteCell's uv corners (see above). Old lines:
                 uv[0].x = icon->left;

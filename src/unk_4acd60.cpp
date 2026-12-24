@@ -10,8 +10,8 @@
 extern unsigned short g_wrappedText[];  // 0x577bcc
 
 struct QuadPoints {
-    HudPoint positions[2];
-    HudPoint uvs[2];
+    Vec2 positions[2];
+    Vec2 uvs[2];
     DWORD tint;
     float alpha;
     QuadPoints() {}

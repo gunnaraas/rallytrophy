@@ -327,10 +327,10 @@ private:
 // Archive-backed file lookup; nonzero means a matching asset exists.
 int ArchiveHasEntry(const char* name);
 
-typedef RenderDevice DisplayAdapter; // the adapter list holds the device objects themselves
+// 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
 
 struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
-    DisplayAdapter* adapter; // 0x0
+    RenderDevice* adapter; // 0x0
     DisplayMode* mode;       // 0x4: selected mode
     int modeIndex;           // 0x8
     int refresh;             // 0xc: Settings::refresh
@@ -473,7 +473,7 @@ public:
     RenderPluginLoader();                                // 0x4bbdf0
     ~RenderPluginLoader();                               // 0x4bbe20
     int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
-    int SelectDevice(DisplayAdapter* adapter); // selects the adapter
+    int SelectDevice(RenderDevice* adapter); // selects the adapter
     List<RenderDevice*>* GetDevices();       // all devices
     void UnloadPlugins();                       // unloads the plugins
 
@@ -624,7 +624,7 @@ int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
 extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
-extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
+// 2026-12-24 (iteration 343): the six g_...ByLevel tables (0x5015bc...) are declared in their only user, src/winmain.cpp.
 // Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
 // VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
 struct RenderOptions {
@@ -746,7 +746,7 @@ int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
-extern int g_sampleRates[], g_voiceCounts[];  // 0x5015b0, 0x501590
+// 2026-12-24 (iteration 343): g_sampleRates and g_voiceCounts too.
 void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
@@ -773,8 +773,8 @@ public:
 #include "vec2.h"
 #include "vec3.h"
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
-typedef Vec2 ConfigVector2;
-typedef Vec3 ConfigVector3;
+// 2026-12-24 (iteration 343): the alias ConfigVector2 is gone, the code says Vec2.
+// 2026-12-24 (iteration 343): the alias ConfigVector3 is gone, the code says Vec3.
 // 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
@@ -787,8 +787,8 @@ public:
 typedef ConfigValue<std::string, 0> ConfigStringEntry;
 typedef ConfigValue<int, 1> ConfigIntEntry;
 typedef ConfigValue<float, 2> ConfigFloatEntry;
-typedef ConfigValue<ConfigVector2, 3> ConfigVector2Entry;
-typedef ConfigValue<ConfigVector3, 4> ConfigVector3Entry;
+typedef ConfigValue<Vec2, 3> ConfigVector2Entry;
+typedef ConfigValue<Vec3, 4> ConfigVector3Entry;
 typedef ConfigValue<ConfigVector4, 5> ConfigVector4Entry;
 
 class Config {
@@ -808,8 +808,8 @@ public:
     float GetFloat(const char* key);                        // 0x407f60
     int GetInt(const char* key);                             // 0x407d50
     const char* GetString(const char* key);                  // 0x408170
-    const ConfigVector2& GetVector2(const char* key);        // 0x408390
-    const ConfigVector3& GetVector3(const char* key);        // 0x4085e0
+    const Vec2& GetVector2(const char* key);        // 0x408390
+    const Vec3& GetVector3(const char* key);        // 0x4085e0
     const ConfigVector4& GetVector4(const char* key);        // 0x408820
     void Close();                                            // 0x405600
     ConfigEntry* Find(const char* key);                      // 0x407c90
@@ -819,7 +819,7 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-extern unsigned short g_crcTable[256];  // 0x4f2c10
+// 2026-12-24 (iteration 343): g_crcTable is declared in its only user, src/config.cpp.
 
 /* language.cpp: languages and the game's text table */
 extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0

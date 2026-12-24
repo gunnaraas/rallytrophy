@@ -7,13 +7,13 @@
 // A HUD rectangle (0x14 bytes): corners and an enabled flag. Same class as the one unk_4856e0.cpp declares locally.
 class UIRect {
 public:
-    UIRect(HudPoint topLeft, HudPoint bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
+    UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
     ~UIRect();                                     // 0x48e660 (empty, called out of line)
-    HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
-    HudPoint GetBottomRight();                     // 0x4243f0
-    int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
-    void SetTopLeft(HudPoint point);               // 0x4295c0
-    void SetBottomRight(HudPoint point);           // 0x4295d0
+    Vec2 GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
+    Vec2 GetBottomRight();                     // 0x4243f0
+    int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
+    void SetTopLeft(Vec2 point);               // 0x4295c0
+    void SetBottomRight(Vec2 point);           // 0x4295d0
     void SetEnabled(int on) { enabled = on; }
     float left, top, right, bottom;
     int enabled;
@@ -129,7 +129,7 @@ public:
     void DrawSlider(float x, float y, int value, int selected); // 0x438700
     void DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
                     int a, int b);     // 0x438d80 (ret 0x24)
-    void DrawCursor(HudPoint position); // 0x438f40
+    void DrawCursor(Vec2 position); // 0x438f40
     // Drawing and input helpers (src/unk_437ea0.cpp)
     void DrawCellA(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
     void DrawCellB(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell

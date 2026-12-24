@@ -151,7 +151,7 @@ typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
 // History: analysis/history/unk_44ea60.md
 int SlotMenu::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string saved;
     std::string unused;
@@ -371,7 +371,7 @@ void SlotMenu::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = A_TOP - 20.0f;
     b.x = 420.0f + A_LEFT;
     a.x = A_LEFT;
@@ -510,8 +510,8 @@ void SlotMenu::RefreshSlots()
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
     void* material = g_game->GetMenuItems();
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     uv[0].x = uv[3].x = 0.25f;
     uv[0].y = uv[1].y = 0.296875f;
     uv[1].x = uv[2].x = 0.2890625f;

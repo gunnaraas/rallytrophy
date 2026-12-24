@@ -55,9 +55,9 @@ void MeshModel::operator=(const MeshModel& o)
     extraCount = o.extraCount;
     polyCount = o.polyCount;
     if (extraCount != 0 || polyCount != 0) {
-        extra = new ScenePoint[extraCount];
+        extra = new Vec3[extraCount];
         polys = new unsigned int[polyCount * 4];
-        memcpy(extra, o.extra, extraCount * sizeof(ScenePoint));
+        memcpy(extra, o.extra, extraCount * sizeof(Vec3));
         memcpy(polys, o.polys, polyCount * 16);
     }
     for (i = 0; (unsigned)i < o.deform.size(); i++) {
@@ -106,8 +106,8 @@ struct PointCopy {
 // Axis-aligned bounds (bounds.a = min, bounds.b = max) of all chunk vertices.
 void MeshModel::ComputeBounds()
 {
-    ScenePoint minP(1000000.0f,1000000.0f,1000000.0f);
-    ScenePoint maxP(-1000000.0f,-1000000.0f,-1000000.0f);
+    Vec3 minP(1000000.0f,1000000.0f,1000000.0f);
+    Vec3 maxP(-1000000.0f,-1000000.0f,-1000000.0f);
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
@@ -137,8 +137,8 @@ void MeshModel::ComputeBounds()
 void MeshModel::ComputeBoundsAndSphere()
 {
     unsigned short controlWord = GetFpuControlWord();
-    ScenePoint minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
-    ScenePoint maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
+    Vec3 minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
+    Vec3 maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
     float maxDistSq = 0;
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
@@ -399,8 +399,8 @@ void MeshModel::SetDeformSource(MeshModel* other)
             d->vertex = (SceneVertex*)sa;
             d->posA = sa->position;
             d->posB = sb->position;
-            d->nrmA = *(ScenePoint*)((float*)sa + 3);
-            d->nrmB = *(ScenePoint*)((float*)sb + 3);
+            d->nrmA = *(Vec3*)((float*)sa + 3);
+            d->nrmB = *(Vec3*)((float*)sb + 3);
         }
     }
     BudgetId(1);

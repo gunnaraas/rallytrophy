@@ -109,7 +109,7 @@ Drivetrain::~Drivetrain()
 {
 }
 
-inline void SetRatio(Vec3* dst, const ConfigVector3& v)
+inline void SetRatio(Vec3* dst, const Vec3& v)
 {
     dst->x = v.x;
     dst->y = v.y;
@@ -173,7 +173,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     for (int i = 0; i < 20; i++) {
         torqueKey[6] = (char)(i / 10 + '0');
         torqueKey[7] = (char)(i % 10 + '0');
-        const ConfigVector2& v = config.GetVector2(torqueKey);
+        const Vec2& v = config.GetVector2(torqueKey);
         t.rpm = v.x;
         t.torque = v.y;
         curve[i].rpm = t.rpm;

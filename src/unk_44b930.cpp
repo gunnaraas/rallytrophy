@@ -138,7 +138,7 @@ int ReplayMenu::Run(MenuGame* game)
 // The unused local std::string is only there for the frame layout and its inline constructor.
 int ReplayMenu::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -283,7 +283,7 @@ void ReplayMenu::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = FA1_TOP - 20.0f;
     b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;

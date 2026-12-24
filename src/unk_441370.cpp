@@ -952,7 +952,7 @@ int TrackSelectMenu::Run()
             horiz++;
         }
         if (GetLeftPressed()) {
-            HudPoint mouse = GetMouseCursor();
+            Vec2 mouse = GetMouseCursor();
             if (m_items[4]->Contains(mouse)) {
                 horiz--;
             }
@@ -1026,7 +1026,7 @@ int TrackSelectMenu::Run()
                 float x = TSE_LISTX * sx;
                 bool selected = (m_selected == i);
                 Color col;
-                HudPoint one;
+                Vec2 one;
                 if (selected) { col = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->SetColorObj(col);
@@ -1262,8 +1262,8 @@ void TrackSelectMenu::BuildRects()
 // History: analysis/history/unk_441370.md
 void TrackSelectMenu::DrawRally(RallyInfo info)
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     float a = ((float)timeGetTime() - ((float)animStartTick + TF_FADEWAIT)) / TF_FADE;
     if (a > 1.0f)
         a = 1.0f;
@@ -1313,8 +1313,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 // `pos[2].x = pos[1].x = right;` (422 of 434 bytes, 140 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void TrackSelectMenu::DrawTrackBook()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     TSB_Color color;
     g_renderDevice->SetMaterial(trackBook);
     pos[0].x = TSB_BookX * g_screenScaleX;

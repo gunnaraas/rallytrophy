@@ -118,7 +118,7 @@ int GameScreen24FC::Run(MenuGame* game)
 // FUNCTION: RALLYTROPHY 0x42ec70
 int GameScreen24FC::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -265,7 +265,7 @@ void GameScreen24FC::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;

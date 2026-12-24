@@ -120,8 +120,8 @@ public:
 #define H2c_ITEM(i) items[i]
 #define H2c_RAISE(i) \
     do { \
-        H2c_ITEM(i)->SetTopLeft(HudPoint(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
-        H2c_ITEM(i)->SetBottomRight(HudPoint(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
+        H2c_ITEM(i)->SetTopLeft(Vec2(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
+        H2c_ITEM(i)->SetBottomRight(Vec2(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
     } while (0)
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
@@ -237,7 +237,7 @@ int GameScreen11A4::Run(MenuGame* game)
 int GameScreen11A4::Frame()
 {
     int done = 0;
-    HudPoint mouse;
+    Vec2 mouse;
     LoadLayout();
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
@@ -442,7 +442,7 @@ int GameScreen11A4::Frame()
                 }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = H2b_toggleX * g_screenScaleX;
                 pos.y = y;
                 switch (i) {

@@ -75,12 +75,12 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 // 2026-12-19 (iteration 275): CarBody::PointVel, the velocity of a world point: angVel x (point - centre) (BodyAxis retired;
 // previous lines `ScenePoint BodyAxis::PointVel(const ScenePoint& point)`, `rel -= pos;`, `float* o = &axis.x;`: commit 495f1c4).
 // Callers: the contact code of CarBody (RespBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
-ScenePoint CarBody::PointVel(const ScenePoint& point)
+Vec3 CarBody::PointVel(const Vec3& point)
 {
-    ScenePoint rel = point;
+    Vec3 rel = point;
     rel -= centre;
     float* o = &angVel.x;
-    ScenePoint r;
+    Vec3 r;
     CrossAsm(&r.x, &rel.x, o);
     return r;
 }

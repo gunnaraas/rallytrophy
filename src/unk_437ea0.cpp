@@ -219,8 +219,8 @@ MenuScreen::~MenuScreen()
 // Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
 void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int flag)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     float u = flag ? 0.25f : 0.0f;
     uv[0].x = uv[3].x = u;
     uv[0].y = uv[1].y = 0.5f;
@@ -245,8 +245,8 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 // Draws the right arrow cell: the same atlas row as DrawCellA, one cell further right.
 void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int flag)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     float u = flag ? 0.25f : 0.0f;
     uv[0].x = uv[3].x = u + 0.125;
     uv[0].y = uv[1].y = 0.5f;
@@ -270,8 +270,8 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
 // Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
 void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
@@ -338,8 +338,8 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
 {
     Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
     Color other;                       // slot 0x18: selected/unselected colour, stored but never read
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     color.value = -1;
     other.value = selected ? TextColors::selected.value : TextColors::item.value;
     float w = g_screenScaleX * 32.0f;
@@ -477,7 +477,7 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
 }
 
 // FUNCTION: RALLYTROPHY 0x438f40
-void MenuScreen::DrawCursor(HudPoint position)
+void MenuScreen::DrawCursor(Vec2 position)
 {
     m_game->DrawCursor(position);
 }
@@ -495,7 +495,7 @@ int MenuScreen::HitTest(Vec2 position, int first, int last)
 
     for (int i = first, stop = end + 1; i < stop; ++i) {
         if (m_items[i]->enabled) {
-            if (m_items[i]->Contains(*(HudPoint*)&position))
+            if (m_items[i]->Contains(*(Vec2*)&position))
                 return i;
         }
     }

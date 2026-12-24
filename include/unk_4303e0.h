@@ -82,7 +82,7 @@ struct MusicSet {
     int current;                       // 0x04: next track
     const char* tracks[2];             // 0x08
 };
-extern MusicSet g_musicSets[14];      // 0x4f7ae8: the set index is Game::musicSet; 4..8 rally, 9..13 ambience
+// 2026-12-24 (iteration 343): g_musicSets is declared in its only user, src/unk_4303e0.cpp.
 
 class Game {
 public:
@@ -98,7 +98,7 @@ public:
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
     void StopMusic();                  // 0x432b00: close the menu music stream (2026-12-15, iteration 240: was G5_endFrame)
-    void DrawCursor(HudPoint p);     // 0x435430: draw the mouse cursor
+    void DrawCursor(Vec2 p);     // 0x435430: draw the mouse cursor
     void DrawMainLine(float x, float y); // 0x4355a0
     void DrawQuitLine(float x, float y); // 0x435710
     void DrawSelectLine(float x, float y); // 0x435880
@@ -141,7 +141,7 @@ public:
     int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     // 2026-12-16 (iteration 248): the MenuGame view (include/unk_450ee0.h) is this class; its video methods and sound helper are Game's:
-    HudPoint* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
+    Vec2* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
     void UpdateVideo();                // 0x432a10: advance the background video
     void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
     void DrawVideo(int flag);          // 0x432a60: draw the background image (flag 1: other blend)
@@ -189,7 +189,7 @@ public:
     WrappedGlyphFont* text1390c0;      // 0x1390c0
     WrappedGlyphFont* smallText;       // 0x1390c4
     WrappedGlyphFont* text;            // 0x1390c8
-    HudPoint scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
+    Vec2 scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
     Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
     Sprite* sprite1390dc;              // 0x1390dc

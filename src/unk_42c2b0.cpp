@@ -291,7 +291,7 @@ void GameScreen1E9C::Run(MenuGame* game)
 // History: analysis/history/unk_42c2b0.md
 int GameScreen1E9C::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     H4b_String str;
     char buf[32];
@@ -365,7 +365,7 @@ int GameScreen1E9C::Frame()
             m_selected = hit;
         }
         if (g_leftButtonPressed) {
-            HudPoint click = MouseState::cursor;
+            Vec2 click = MouseState::cursor;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[6]->Contains(*g_mouseInput->GetPosition());
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -540,7 +540,7 @@ static float H4c_base = 166.0f;    // 0x4e1610
 void GameScreen1E9C::BuildRects()
 {
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
     b.x = H4c_w + H4c_x;

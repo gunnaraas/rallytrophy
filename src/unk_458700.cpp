@@ -530,7 +530,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
     if (reverseDigital) {
-        const ScenePoint& velocity = carPtr->body->vel;
+        const Vec3& velocity = carPtr->body->vel;
         if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
             carPtr->drivetrain.ShiftTo(-1);
             shiftTimerUp = 0;

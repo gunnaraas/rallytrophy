@@ -81,7 +81,7 @@ bool BoundsNode::Split(const TriMesh* mesh)
 {
     if (count < g_minSplitTriangles)
         return false;
-    ScenePoint ext;
+    Vec3 ext;
     ext = max;
     ext -= min;
     int axis = 0;

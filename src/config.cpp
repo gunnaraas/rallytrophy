@@ -9,6 +9,8 @@
 #include "rallytrophy.h"
 #include "config_type.h"
 
+extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
+
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
@@ -429,11 +431,11 @@ const char* Config::GetString(const char* key)
 }
 
 // FUNCTION: RALLYTROPHY 0x408390
-const ConfigVector2& Config::GetVector2(const char* key)
+const Vec2& Config::GetVector2(const char* key)
 {
     // Retain the original local static's destructor registration, even though
     // the missing-key path throws rather than returning this default.
-    static ConfigVector2 empty;
+    static Vec2 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
         if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR2) {
@@ -447,11 +449,11 @@ const ConfigVector2& Config::GetVector2(const char* key)
 }
 
 // FUNCTION: RALLYTROPHY 0x4085e0
-const ConfigVector3& Config::GetVector3(const char* key)
+const Vec3& Config::GetVector3(const char* key)
 {
     // Retain the original local static's destructor registration, even though
     // the missing-key path throws rather than returning this default.
-    static ConfigVector3 empty;
+    static Vec3 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
         if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR3) {

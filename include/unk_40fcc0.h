@@ -33,7 +33,7 @@ struct GridPtrVec {
 #endif
     void Ins(StageBase** pos, int n, StageBase** x); // 0x4bc680 (vector<StageBase*>::_Insert_n)
 };
-void __cdecl GridFree(void* p);                    // 0x4bd000
+// 2026-12-24 (iteration 343): GridFree (operator delete, 0x4bd000) and the alias GridCell had no user left. Previous lines: commit f0c34a90.
 
 // vector<GridRef*> with the out-of-line _Insert_n (0x4bc680) as a member.
 #if 0 // 2026-12-15 (iteration 240): StageBase (GridRef retired)
@@ -50,7 +50,6 @@ public:
 // 2026-12-23 (iteration 318): the whole cell (a StageLoader, include/unk_40c280.h) with the element type of each list; FillCells read
 // it through CellLists / StageLoader casts before. Previous lines: commit 66df2da8.
 // 2026-12-23 (iteration 319): one cell type (was a struct of its own with the same 0xb0 bytes). Previous lines: commit 73a3db46.
-typedef StageLoader GridCell;                      // include/unk_40c280.h
 
 // 2026-12-24 (iteration 343): StageGrid was the Stage (Build and FillCells are its members). Previous lines: commit 8124cf5a.
 #endif

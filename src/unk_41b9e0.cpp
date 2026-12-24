@@ -295,7 +295,7 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
 
 
 
-static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
+static __forceinline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
 
 // FUNCTION: RALLYTROPHY 0x41ba60
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
@@ -472,14 +472,14 @@ inline void Rot3(float* o, const float* v, const float* m)
 void CarBody::Integrate()
 {
     {
-        ScenePoint t(force);
+        Vec3 t(force);
         float k = dt;
         t.x *= k; t.y *= k; t.z *= k;
         linMom += t;
     }
     linMom += force2;
     {
-        ScenePoint t(torque);
+        Vec3 t(torque);
         float k = dt;
         t.x *= k; t.y *= k; t.z *= k;
         angMom += t;
@@ -507,7 +507,7 @@ void CarBody::Damp(float a, float b)
 // FUNCTION: RALLYTROPHY 0x41c390
 void CarBody::UpdateDerived()
 {
-    ScenePoint off;
+    Vec3 off;
     src14c.ToMatrix(local.m);
     Xform(&off.x, &up.x, local.m);
     centre = position;
@@ -525,8 +525,8 @@ void CarBody::UpdateDerived()
 // History: analysis/history/unk_41c390.md
 void CarBody::IntegrateRotation()
 {
-    ScenePoint w = angVel;
-    ScenePoint off;
+    Vec3 w = angVel;
+    Vec3 off;
     Xform(&off.x, &up.x, local.m);
     centre = position;
     centre += vel * dt;
@@ -911,7 +911,7 @@ int CarBody::Collide(TriCollector* q, int unused)
     }
             CPlane cc;
             CPlane planes[6];
-            ScenePoint p;
+            Vec3 p;
             // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
             // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
             Vec3 v;
@@ -1244,7 +1244,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     SphC cc;
     CPlane planes[6];
-    ScenePoint p;
+    Vec3 p;
     Vec3 v;
     XformT(&cc.x, &col->box.c.x, local.m, &position.x);
         cc.r = col->box.d;
@@ -2000,14 +2000,14 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     BodyElem* c = elems;
     unsigned i;
     for (i = 0; i < contactCount; i++, c++) {
-        ScenePoint vv(c->v);
+        Vec3 vv(c->v);
         float dot = Dot(vv, c->n);
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
             continue;
         }
         c->active = 1;
-        ScenePoint t(c->n);
+        Vec3 t(c->n);
         Scale(t, dot);
         c->v = vv;
         c->imp = t;
@@ -2044,7 +2044,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;
-        ScenePoint j(c->n);
+        Vec3 j(c->n);
         Scale(j, jj);
         {
         Vec3 r2;

@@ -743,7 +743,7 @@ void Game::CreateUiResources()
     sureBox->alphaOp = 2;
 
     Vec2 p1;
-    HudPoint p2;
+    Vec2 p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
@@ -771,7 +771,7 @@ void Game::CreateUiResources()
         record.file = config.GetString(G4_fileKey);
         record.height = config.GetFloat(G4_heightKey);
         record.volume = config.GetInt(G4_volumeKey);
-        const ConfigVector2& att = config.GetVector2(G4_attenuationKey);
+        const Vec2& att = config.GetVector2(G4_attenuationKey);
         record.attenuation[0] = att.x;
         record.attenuation[1] = att.y;
     }
@@ -876,7 +876,7 @@ void __fastcall ReleaseMenus(Game* self)
 
 // FUNCTION: RALLYTROPHY 0x4329e0
 // 2026-12-16 (iteration 248): was `HudPoint* MenuGame::GetScale()` through `Game* g = (Game*)this;` (MenuGame is Game).
-HudPoint* Game::GetScale()
+Vec2* Game::GetScale()
 {
     scale.x = 1.0f;
     scale.y = 1.0f;
@@ -2328,7 +2328,7 @@ void Game::LoadMainMenuLayout()
 
 // FUNCTION: RALLYTROPHY 0x435430
 // Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
-void Game::DrawCursor(HudPoint p)
+void Game::DrawCursor(Vec2 p)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -2874,7 +2874,7 @@ static float G17_titleY = 142.0f;      // 0x4f75e8
 void Game::DrawMainMenu(int noPresent)
 {
     // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
-    HudPoint scale = *GetScale();
+    Vec2 scale = *GetScale();
     WrappedGlyphFont* t = smallText;
     int i = 0;
     UpdateVideo();
@@ -2891,7 +2891,7 @@ void Game::DrawMainMenu(int noPresent)
         do {
             int current = (i == selection);
             Color col;
-            HudPoint one;
+            Vec2 one;
             one.x = 1.0f;
             one.y = 1.0f;
             col.value = current ? TextColors::selected.value : TextColors::item.value;

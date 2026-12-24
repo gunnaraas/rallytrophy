@@ -12,8 +12,8 @@ struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00
     float weight;                      // 0x04
     SceneVertex* vertex;               // 0x08
-    ScenePoint posA, posB;             // 0x0c, 0x18
-    ScenePoint nrmA, nrmB;             // 0x24, 0x30
+    Vec3 posA, posB;             // 0x0c, 0x18
+    Vec3 nrmA, nrmB;             // 0x24, 0x30
 };
 struct DeformList {
     DeformVertex* verts;               // 0x00
@@ -46,7 +46,7 @@ struct MeshModel {
     MeshChunkVec chunks;                   // 0x30 (first at 0x34)
     int extraCount;                    // 0x40
     int polyCount;                     // 0x44
-    ScenePoint* extra;                 // 0x48: extraCount points
+    Vec3* extra;                 // 0x48: extraCount points
     unsigned int* polys;               // 0x4c: polyCount records of 16 bytes (material, then three words)
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)

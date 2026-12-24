@@ -12,7 +12,7 @@
 // 2026-12-24 (iteration 340): MeshGroupView, MeshSourceView and the local TriangleRecord / MeshTriangleCache were MeshChunk, MeshModel and the
 // classes of include/model_triangle_cache.h. Previous lines: commit a8c87605.
 
-static inline const float* Floats(const ScenePoint& v) { return &v.x; }
+static inline const float* Floats(const Vec3& v) { return &v.x; }
 
 // FUNCTION: RALLYTROPHY 0x4bc390
 // Exact (2026-12-09): the push_back argument is a void* local (insert takes its address), the record pointer is
@@ -28,9 +28,9 @@ MeshTriangleCache::MeshTriangleCache(const MeshModel* source)
         int next = 0;
         for (int triangle = 0; triangle < group->triangleCount; triangle++) {
             TriangleRecord* record = &raw[triangle];
-            const ScenePoint& p0 = group->vertices[group->indices[next++]].position;
-            const ScenePoint& p1 = group->vertices[group->indices[next++]].position;
-            const ScenePoint& p2 = group->vertices[group->indices[next++]].position;
+            const Vec3& p0 = group->vertices[group->indices[next++]].position;
+            const Vec3& p1 = group->vertices[group->indices[next++]].position;
+            const Vec3& p2 = group->vertices[group->indices[next++]].position;
             // 2026-12-19 (iteration 274): SceneSphere::SetTriple (previous line `record->circle.Calculate(&p0.x, &p1.x, &p2.x);`: commit 893319e).
             record->circle.SetTriple(&p0, &p1, &p2);
             X87Cross(&record->normal.x, Floats(p1 - p0), Floats(p2 - p0));

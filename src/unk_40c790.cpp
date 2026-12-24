@@ -365,13 +365,11 @@ ConfigKey FlareKeys[51] = {
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 // 2026-12-24 (iteration 344): _itoa is declared by <stdlib.h>. Previous line: commit 5a50847e.
 
-#define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
 
 // 2026-12-24 (iteration 340): FlareRect, StSceneState and Live() retired: StageScene has the real members (include/unk_40c830.h). Previous lines: commit a683ae03.
 
 
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
-#define SceneVec3(self, off) (*(float*)((char*)(self) + (off)))
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
 #if 0 // 2026-12-18 (iteration 263): Stage::InitEnvironment sets each sprite colour through SetColor4 and writes the int fields plainly
 static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
@@ -718,7 +716,7 @@ Stage::Stage(int a, int b, int c, int d)
     int cells = gridRows * gridCols;
     cells19c = new StageLoader[cells];
     {
-        ScenePoint c(vec164);
+        Vec3 c(vec164);
         c.x = vec188.x * 0.5f + c.x;
         float z = vec188.z * 0.5f + c.z;
         for (int r = 0; r < gridRows; r++) {
@@ -1189,13 +1187,13 @@ void Stage::Build()
             if (o->type == 1)
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
-        ScenePoint p;
+        Vec3 p;
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
         StageLoader* cell = Cell(&p.x);
         int attached = 0;
         if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
             SceneNode* f = cell->nodes.front()->node;
-            ScenePoint d;
+            Vec3 d;
             XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
             d.x -= p.x;
             d.y -= p.y;
@@ -1358,17 +1356,17 @@ void Stage::ScanEffects()
 
 // FUNCTION: RALLYTROPHY 0x410700
 // SYMBOL: _$E106
-ScenePoint g_unusedPoint0;
-ScenePoint g_unusedPoint1;
-ScenePoint g_unusedPoint2;
-ScenePoint g_unusedPoint3;
-ScenePoint g_unusedPoint4;
-ScenePoint g_unusedPoint5;
-ScenePoint g_unusedPoint6;
-ScenePoint g_unusedPoint7;
-ScenePoint g_unusedPoint8;
-ScenePoint g_unusedPoint9;
-ScenePoint g_unusedPoint10;
+Vec3 g_unusedPoint0;
+Vec3 g_unusedPoint1;
+Vec3 g_unusedPoint2;
+Vec3 g_unusedPoint3;
+Vec3 g_unusedPoint4;
+Vec3 g_unusedPoint5;
+Vec3 g_unusedPoint6;
+Vec3 g_unusedPoint7;
+Vec3 g_unusedPoint8;
+Vec3 g_unusedPoint9;
+Vec3 g_unusedPoint10;
 
 // FUNCTION: RALLYTROPHY 0x410470
 // SYMBOL: _$E54
@@ -2900,9 +2898,9 @@ char g_cpuSplitKey[] = "CPUSplit0";         // 0x4f3bd8
 // ScenePoint::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
 // object with a dtor.
 // History: analysis/history/unk_414330.md
-ScenePoint ScenePoint::operator-(const ScenePoint& other) const
+Vec3 Vec3::operator-(const Vec3& other) const
 {
-    return ScenePoint(x - other.x, y - other.y, z - other.z);
+    return Vec3(x - other.x, y - other.y, z - other.z);
 }
 
 // FUNCTION: RALLYTROPHY 0x414360

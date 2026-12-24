@@ -118,8 +118,8 @@ static inline void Rest(XformMat& m)
     m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
 }
 #endif
-static inline void SetX0(ScenePoint& v) { v.x = 0; }
-static inline void SetZY(ScenePoint& v) { v.z = 0; v.y = 0; }
+static inline void SetX0(Vec3& v) { v.x = 0; }
+static inline void SetZY(Vec3& v) { v.z = 0; v.y = 0; }
 static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
 static inline void Rest(SceneTransform& m)
 {
