@@ -68,6 +68,10 @@ def marked():
             # a standalone `__declspec(naked)` line after the marker opens the next function
             seg = seg[:next((j for j, l in enumerate(seg) if l.strip() == "__declspec(naked)"), len(seg))]
             seg = seg[:next((j + 1 for j, l in enumerate(seg) if l.startswith("}")), len(seg))]
+            # an anchor for a compiler-generated function is a declaration: it ends at its `;`, not at the next `}`
+            first = next((j for j, l in enumerate(seg) if l.strip() and not l.lstrip().startswith("//")), None)
+            if first is not None and re.match(r"[^{}#]*\)\s*;", seg[first]):
+                seg = seg[:first + 1]
             j = i - 1
             while j >= 0 and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
                 j -= 1

@@ -2,7 +2,7 @@
 
 `TrailQueue::Draw` at `0x40b600` updates the four trail alpha bytes, totals their
 fade contribution, and draws live quads. The source is in
-[`src/unk_40b560.cpp`](../../src/unk_40b560.cpp), with the surrounding address
+[`src/unk_40b0c0.cpp`](../../src/unk_40b0c0.cpp), with the surrounding address
 map in [`analysis/range-409690.md`](../../analysis/range-409690.md).
 
 ## Target evidence and source corrections

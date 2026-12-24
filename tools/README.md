@@ -160,6 +160,26 @@ They expect locally supplied game files and toolchain components; see
   per-function detail).
 - [`vc6.sh`](vc6.sh): run a VC6 tool through the local Wine/Distrobox setup.
 
+## Checks
+
+- [`ci.py`](ci.py): `python3 -I tools/ci.py [CHECK...]` runs what GitHub Actions runs on every pull request and on `main`
+  (about 3 s, standard library only, no compiler and no game). It cannot prove a match; that stays with `match.py`.
+
+  | Check | Finds |
+  |---|---|
+  | `hygiene` | game files, build products and other binaries, product keys, tokens, personal paths, conflict markers (never prints the text it found) |
+  | `markers` | a marker with an unknown address, a second marker, one in `#if 0`, in a header or without a definition behind it; a function without a marker |
+  | `asm` | inline assembly of more than two instructions that no comment calls the original's own (`// asm-kept: <evidence>`) |
+  | `includes` | `#include "..."` of a missing file, unbalanced `#if` / `#endif` |
+  | `tables` | `analysis/*.csv`: wrong number of fields, bad or duplicate addresses, wrong order, a name in `globals.csv` that the source no longer has |
+  | `links` | relative links in Markdown files that lead nowhere |
+  | `progress` | `PROGRESS-REPORT.md` or `progress.svg` older than the markers: run `progress.py` |
+  | `tools` | syntax errors in the Python and shell tools, and the tests in [`tests/`](tests/) |
+
+  Old findings that are accepted for now stand in [`ci_baseline.txt`](ci_baseline.txt); take a line out when it is fixed, add none.
+  A new check needs a test in [`tests/test_ci.py`](tests/test_ci.py) that breaks a small repository and expects the finding.
+  [`tests/test_tools.py`](tests/test_tools.py) tests the format readers, the object comparison and other pure Python parts on made-up data.
+
 ## Inventory and reports
 
 - [`progress.py`](progress.py): regenerate the progress summary, progress SVG,

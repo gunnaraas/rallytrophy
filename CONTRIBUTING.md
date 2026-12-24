@@ -32,6 +32,15 @@ Please read the project [README](README.md),
 5. Keep commits limited to the files you changed and verified. The worktree is
    shared during active analysis; preserve other contributors' edits and claims.
 
+## Automatic checks
+
+`python3 -I tools/ci.py` runs the same checks as GitHub Actions, in a few seconds and without
+the compiler or the game: no game files or personal paths, one marker per function, tagged
+inline assembly, consistent tables, working links, a current progress report, and the tests
+of the tools. A green result does not mean that the code matches: CI has neither Visual C++ 6
+nor the executable, so say in the pull request that you ran the full matcher. The checks are
+described in [`tools/README.md`](tools/README.md).
+
 ## Reference material
 
 Do not add game executables, DLLs, disc images, extracted assets, or unreviewed
