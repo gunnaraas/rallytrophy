@@ -132,12 +132,9 @@ void Config::Close()
 // PE observation: extracts the quoted value from the current statement and throws on a missing opening or closing quote.
 // The original calls std::string::erase out of line here; inline expansion would use up the inline budget
 // that the second throw below needs. A layout-free twin whose member is bound to the real erase keeps it a call.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// fakematch (resolved 2026-12-24, iteration 340; was 2026-12-15, iteration 223): std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct ConfigStringErase {
-    std::string& Erase(unsigned int pos, unsigned int count);
-};
-#pragma comment(linker, "/alternatename:?Erase@ConfigStringErase@@QAEAAU1@II@Z=?erase@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@II@Z")
+// `entry->m_value.resize(0)` on the real std::string calls erase out of line by itself, so the ConfigStringErase twin is gone. Previous lines: commit 2e8ec187.
 
 // FUNCTION: RALLYTROPHY 0x405670
 // Parses one quoted string: the text between the first two '"' characters of the statement.
@@ -150,13 +147,11 @@ void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
     int pos = g_statementPos;
-    // fakematch: discarded size() calls spend inline budget the original spent on something unknown (see above).
-    m_entries.size();
-    m_entries.size();
+    // fakematch (resolved 2026-12-24, iteration 340): the two discarded m_entries.size() calls only paid for the erase twin below. Previous lines: commit 2e8ec187.
     if (pos >= g_statementLength) {
         throw file_error(m_filename, "missing string\n");
     }
-    ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
+    entry->m_value.resize(0);
     while (g_statement[pos]) {
         char c = g_statement[pos++];
         if (c == '"') {

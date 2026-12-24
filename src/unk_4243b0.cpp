@@ -227,7 +227,8 @@ static const float kSelectorWidth = 400.0f;   // 0x004e150c
 struct LoopE { ~LoopE() {} };
 struct LoopCol { int v; LoopCol(int c) { v = c; } ~LoopCol() {} };
 struct LoopScl { float x, y; LoopScl(float a, float b) { x = a; y = b; } ~LoopScl() {} };
-struct LoopSclV { float x, y; LoopSclV(float a, float b) { *(volatile float*)&x = a; *(volatile float*)&y = b; } ~LoopSclV() {} };
+// 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
+struct LoopSclV { float x, y; LoopSclV(float a, float b) { x = a; y = b; } ~LoopSclV() {} };
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x424960

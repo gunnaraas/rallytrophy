@@ -210,7 +210,8 @@ struct GameCacheView {
 // History: analysis/history/unk_491fb0.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    int pad[4]; // fakematch: 16-byte frame block for the unused CarInput argument; with the sizes below it gives the original slot order
+    // fakematch (resolved 2026-12-24, iteration 340): the frame has 16 bytes whose address goes to CarInput and nothing else uses; RunAttract has the same block. Previous lines: commit 2e8ec187.
+    int inputArgument[4];
     int result;
     m_demo = demo;
     g_gameOverVariant = 0;
@@ -220,7 +221,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
-    char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
+    char number[5]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; RunAttract is exact with the same size
     int rally = mode->m_rally;
     title += GetText(rally + 0xb4);
     title += " - ";
@@ -273,7 +274,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     BuildColourLuts(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
-    TextureCacheState* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
+    TextureCacheState* tasks[8]; // fakematch (resolved 2026-12-24, iteration 340): only 3 used, but both Run and RunAttract have 32 bytes for it
 #if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
 #endif
@@ -291,7 +292,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 #if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
 #endif
-    label->scale = label->offset = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+    // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
+    label->offset = 0.5f;
+    label->scale = 0.5f;
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
@@ -315,7 +318,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_mode = mode;
     DAT_005654fc = 0;
     DAT_00565500 = 0;
-    m_input = new CarInput(g_gameWindow, pad);
+    m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
     if (m_demo) {
         Player* player = mode->m_localPlayers[0];
@@ -326,7 +329,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         g_game->SwitchMusic(1, 1);
         {
         ReplayName name;
-        char digits[32]; // fakematch: 32 bytes puts digits at the original's slot (-60)
+        char digits[32]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; the original's frame has 32 bytes here
         _itoa(m_demo, digits, 10);
         name.Assign("data/replay/demomode");
         name.Append(digits);
@@ -486,8 +489,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 // History: analysis/history/unk_491fb0.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
-    int pad[8];   // fakematch: frame filler; &pad[4] is the original's unused CarInput argument slot
-    int block[4]; // fakematch: the load-task array lives in this function-scope slot in the original
+    // fakematch (resolved 2026-12-24, iteration 340): the filler and the function-scope block are gone: the same 16-byte argument and tasks[8] as in Run. Previous lines: commit 2e8ec187.
+    int inputArgument[4];
     g_demoMode = 1;
     m_demo = 0;
     g_gameOverVariant = 0;
@@ -496,7 +499,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     LoadScreen* label = new LoadScreen;
     TitleString text;
     TitleString title;
-    char number[8];
+    char number[5];
     int rally = mode->m_rally;
     title += GetText(rally + 0xb4);
     title += " - ";
@@ -546,7 +549,7 @@ int RaceSession::RunAttract(RaceMode* mode)
 #endif
     BuildColourLuts(&stage->scene.ambientColor);
     {
-    TextureCacheState** tasks = (TextureCacheState**)block;
+    TextureCacheState* tasks[8];
 #if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
 #endif
@@ -585,7 +588,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_mode = mode;
     DAT_005654fc = 0;
     DAT_00565500 = 0;
-    m_input = new CarInput(g_gameWindow, &pad[4]);
+    m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
     int step = mode->m_rally + 8;
     if (!g_arcadeMode) {

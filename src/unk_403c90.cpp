@@ -453,7 +453,9 @@ bool ReplayFiles::Write(const char* filename, const char* label)
             if (i >= n)
                 break;
             // shortcut: volatile read keeps the original's second load of the vector start
-            H6Player* p = (H6Player*)(*(int* volatile*)&g_netRace_->first)[i];
+            // 2026-12-24 (iteration 340): a reference to the vector start does it too. Previous line: commit 2e8ec187.
+            int* const& players = g_netRace_->first;
+            H6Player* p = (H6Player*)players[i];
             if (p != local)
                 WriteState(p, f);
         }

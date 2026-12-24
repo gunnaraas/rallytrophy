@@ -99,7 +99,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     lv.farPlane = 50.0f;
     lv.local = *frameSrc;
     lv.world = view->world;
-    EnvBody* body = *(EnvBody* volatile*)&car->body;
+    // 2026-12-24 (iteration 340): a reference to Car::body (the original reads it again), was a volatile read. Previous line: commit 2e8ec187.
+    EnvBody* const& body = car->body;
     Vec3 p;
     p.x = body->center.x;
     p.y = body->center.y;

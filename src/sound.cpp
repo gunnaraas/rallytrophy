@@ -483,7 +483,7 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
     if (!sample) {
         return 0;
     }
-    // fakematch: refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head
+    // fakematch (resolved 2026-12-24, iteration 340: an ordinary named count): refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head
     // and the expanded Remove below keep the head test in ebp.
     int refs = --sample->refs;
     Sample* result = sample;
@@ -503,26 +503,13 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
                 m_voices3D[j].sample = 0;
             }
         }
-        // fakematch: head cached in a local, Remove expanded in place (compare with the local head).
-        ObjectList<Sample*>::Node* head = m_samples.m_head;
-        ObjectList<Sample*>::Node* node = m_samples.Find(sample);
+        // fakematch (resolved 2026-12-24, iteration 340): ObjectList::Remove itself; the list by reference keeps its head in a register, as in
+        // the original. Previous lines: commit 2e8ec187.
+        ObjectList<Sample*>& samples = m_samples;
+        ObjectList<Sample*>::Node* node = samples.Find(sample);
         if (node) {
             delete node->data;
-            if (node == head) {
-                m_samples.m_head = node->next;
-            } else {
-                node->prev->next = node->next;
-            }
-            if (node == m_samples.m_tail) {
-                m_samples.m_tail = node->prev;
-            } else {
-                node->next->prev = node->prev;
-            }
-            node->next = m_samples.m_free;
-            node->prev = 0;
-            m_samples.m_free = node;
-            m_samples.m_freeCount++;
-            m_samples.m_count--;
+            samples.Remove(node);
         }
         result = 0;
     }

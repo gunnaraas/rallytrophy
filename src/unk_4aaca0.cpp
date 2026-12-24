@@ -765,7 +765,9 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;
     if (shift != 0) {
-        int w = *(volatile int*)&width >> xShift;
+        // 2026-12-24 (iteration 340): the width through a reference (was a volatile read). Previous line: commit 2e8ec187.
+        const int& columns = width;
+        int w = columns >> xShift;
         int h = height >> yShift;
         int pw = 1;
         while (pw < width) pw <<= 1;

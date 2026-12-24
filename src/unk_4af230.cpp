@@ -473,7 +473,8 @@ Sprite* ModelFile::ReadMaterial(File* file)
         result->alphaOp = 2;
         result->alphaArg1 = 3;
     }
-    result->unkb8 = *(volatile int*)&f;
+    // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
+    result->unkb8 = f;
     result->unkbc = g;
     if (*(float*)&result->power < 0.99f) result->power = 0;  // unk80 is the power * 100 float (header declares int)
     result->flags = i;

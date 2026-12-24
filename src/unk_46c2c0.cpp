@@ -192,8 +192,9 @@ void Wheel::UpdateSpinMatrix(float dt)
 // Pin the first three stores before the shared 1.0f constant load.
 void Wheel::Reset()
 {
-    *(volatile int*)&forceA.z = 0;
-    *(volatile int*)&forceA.y = 0;
+    // 2026-12-24 (iteration 340): only the x store needs the volatile cast. Previous lines: commit 2e8ec187.
+    forceA.z = 0;
+    forceA.y = 0;
     *(volatile int*)&forceA.x = 0;
     torqueB.z = 0;
     torqueB.y = 0;

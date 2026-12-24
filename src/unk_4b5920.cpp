@@ -182,12 +182,13 @@ int TriangleProjection::Contains(const float* p)
 {
     Vec3 cross;Cross((float*)&cross,n,e);
     Vec3 delta=*(const Vec3*)p;delta-=*(const Vec3*)v[1];
+    // 2026-12-24 (iteration 340): the volatile casts had no effect. Previous lines: commit 2e8ec187.
     float side=(delta.y*cross.y+delta.z*cross.z)+delta.x*cross.x;
-    if((*(volatile int*)&side)&0x80000000)return 0;
+    if(*(int*)&side&0x80000000)return 0;
     Vec3 edge=*(const Vec3*)v[2];edge-=*(const Vec3*)v[1];
     Cross((float*)&cross,n,(float*)&edge);
     side=(delta.y*cross.y+delta.z*cross.z)+delta.x*cross.x;
-    if((*(volatile int*)&side)&0x80000000)return 0;
+    if(*(int*)&side&0x80000000)return 0;
     delta.x=p[0];delta.y=p[1];delta.z=p[2];
     delta.x-=v[2][0];delta.y-=v[2][1];delta.z-=v[2][2];
     edge.x=v[0][0];edge.y=v[0][1];edge.z=v[0][2];edge-=*(const Vec3*)v[2];

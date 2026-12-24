@@ -273,7 +273,8 @@ void Car::EmitEffects(float a, float b, float c)
                 // 2026-12-15 (iteration 219, EH findings C): unwind map order pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel); same bytes.
                 Vec3 pos;
                 Vec3 vel2;
-                CarBody* bb = *(CarBody* volatile*)&v->body;
+                // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
+                CarBody* bb = v->body;
                 const float* trans = (const float*)&bb->position;
                 const float* in = (const float*)&v->exhaustPos;
                 const float* mat = bb->local.m;

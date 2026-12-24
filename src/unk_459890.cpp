@@ -648,7 +648,8 @@ void Car::RebuildLights()
     MeshNode* mesh = body->meshes.At(0);
     // fakematch: 2026-12-15 (iteration 217): the original re-reads Car::body for every AttachTo call; VC6 keeps the plain member in a register
     // across the calls, so they read it through a volatile reference (the old CarDamageView's `bodyV` union member did the same).
-    CarBody* volatile& attachBody = body;
+    // fakematch (resolved 2026-12-24, iteration 340): a plain reference to Car::body is enough, the volatile is gone. Previous line: commit 2e8ec187.
+    CarBody* const& attachBody = body;
     noFrontLight = 0;
     ModelObject** g = &glow[5];
     LightRec* l = lightFrontLeft;

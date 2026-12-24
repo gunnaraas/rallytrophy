@@ -12539,3 +12539,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   the colour and is SetClearColor now; the old vf24 is the real Clear. FB3_Career::stageTime holds Player::maxSpeed (a wrong name, not changed).
 - 1008 placeholder places are left, 727 of the 818 members occur only in their declaration.
 - Merging a workspace made before this commit: apply the member names to its base and to the workspace first (fields.py, kept in the session's scratch folder; it needs libclang).
+
+## Iteration 340, third part (steering round three) (2026-12-24)
+
+- Live fakematch tags 310 -> 292 by the agent's filter (all of src and include; 91 of them std::string stand-ins, 13 symbol-count tags of unk_411600.h); list with addresses: analysis/leads/steering_tags_340.txt (state of commit 2e8ec187 plus this round).
+- Replaced, exact: NameMenu (six discarded size() calls stood for the inline helpers PrintRightAligned, ClearInput, StartTextInput), Config::ParseString (resize(0)), RaceSession::Run and RunAttract (fillers are arrays: inputArgument[4], tasks[8], number[5]),
+  PhysicsStep (six unused locals gone), ReleaseSample (List::Remove), 0x443790, RebuildLights, PointsScreen; volatiles without a tag removed in ten files.
+- LEVERS: `T* const& x = member;` often replaces a volatile re-read; resize(0) calls erase out of line and may replace the C_ERASE / EraseCall stand-ins.
+- Stays, best plain form in bytes: UpdateWheelContact 13, 0x41ca70 6, SegmentInfo::Update 1, 0x4021b0 3, 0x4a3a00 3, AvoidObstacles 6, 0x433bc0 8, ModelObject::Draw 5, Respond's four-term sum 20, 0x49c130 14, CityLight 10, DrawRepair 17.
+- Ugly without a tag, open: SceneNode::SceneNode 0x4b2830 (raw offsets through volatile pointers), five particle spawners in unk_479170, volatiles in unk_4ba5f0, 4563e0, 452530, 45ad10, 43f9e0, 403230.

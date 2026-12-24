@@ -390,11 +390,10 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
             Vec3* pos = &car->body->position;
             d -= *pos;
             double range = g_drawDistance * 1.5;
-            float xx = d.x * d.x;
-            float S = d.z * d.z + d.y * d.y + xx;
+            // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
+            float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
-                float y = *(volatile float*)&d.y, z = *(volatile float*)&d.z;
-                float sq = (float)sqrt(y * y + z * z + xx);
+                float sq = d.Length();
                 float r;
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
@@ -438,11 +437,10 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
             Vec3* pos = &car->body->position;
             d -= *pos;
             double range = g_drawDistance * 1.5;
-            float xx = d.x * d.x;
-            float S = d.z * d.z + d.y * d.y + xx;
+            // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
+            float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
-                float y = *(volatile float*)&d.y, z = *(volatile float*)&d.z;
-                float sq = (float)sqrt(y * y + z * z + xx);
+                float sq = d.Length();
                 float r;
                 *(volatile float*)&r = ((float)(int)sq - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
@@ -2034,6 +2032,28 @@ public:
 };
 #define TEXT_DEVICE ((TextDevice*)g_renderDevice)
 #define M_TEXT (*(LapString*)&m_text)
+// Prints text that ends at `right`; both coordinates in the 1024 x 768 layout.
+static inline void PrintRightAligned(WrappedGlyphFont* font, float right, float top, const char* text)
+{
+    float x = g_screenScaleX * right - font->GetWidth(text, 0);
+    float y = g_screenScaleY * top;
+    font->Print(g_renderDevice, x, y, text, 0, 1.0f, 1.0f);
+}
+
+// Forgets the keys and mouse buttons pressed so far.
+static inline void ClearInput()
+{
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
+}
+
+static inline void StartTextInput()
+{
+    TEXT_DEVICE->textInput = 1;
+    TEXT_DEVICE->Flush();
+}
+
 // FUNCTION: RALLYTROPHY 0x48bd10
 // Name menu: two buttons and eight name slots, chosen by mouse or keys; a filled slot opens a confirmation dialog.
 // mouse is a HudPoint copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
@@ -2204,8 +2224,7 @@ int RaceMode::NameMenu(int reset)
                 } else {
                     m_editing = 1;
                     M_TEXT.assign(g_emptyString);
-                    TEXT_DEVICE->textInput = 1;
-                    TEXT_DEVICE->Flush();
+                    StartTextInput();
                 }
                 break;
             }
@@ -2226,7 +2245,7 @@ int RaceMode::NameMenu(int reset)
                             if (M_TEXT.size() == 0x16) {
                                 M_TEXT.resize(0x15);
                             }
-                            M_TEXT.append(1, ch);
+                            M_TEXT += ch;
                             break;
                         }
                     }
@@ -2239,17 +2258,11 @@ int RaceMode::NameMenu(int reset)
     for (int i = 0; i < 10; i++) {
         Color rowColor;
         rowColor.value = (i == m_selectedItem) ? MenuColors::selected.value : MenuColors::normal.value;
-        big->color.value = rowColor.value;
+        big->SetColorObj(rowColor);
         if (i == 0) {
-            const char* label = GetText(0x19c);
-            float x = g_screenScaleX * 500.0f - big->GetWidth(label, 0);
-            float y = g_screenScaleY * 150.0f;
-            big->Print(g_renderDevice, x, y, label, 0, 1.0f, 1.0f);
+            PrintRightAligned(big, 500.0f, 150.0f, GetText(0x19c));
         } else if (i == 1) {
-            const char* label = GetText(0x18);
-            float x = g_screenScaleX * 500.0f - big->GetWidth(label, 0);
-            float y = g_screenScaleY * 520.0f;
-            big->Print(g_renderDevice, x, y, label, 0, 1.0f, 1.0f);
+            PrintRightAligned(big, 500.0f, 520.0f, GetText(0x18));
         } else {
             float x = g_screenScaleX * 524.0f;
             float y = ((float)(i - 2) * 38.0f + 205.0f) * g_screenScaleY;
@@ -2282,26 +2295,17 @@ int RaceMode::NameMenu(int reset)
             m_confirming = 0;
             if (answer == 0) {
                 m_editing = 1;
-                TEXT_DEVICE->textInput = 1;
-                TEXT_DEVICE->Flush();
+                StartTextInput();
             }
-            g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            ClearInput();
         }
     }
     // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* position` from the MouseView view and `DrawCursor(*(HudPoint*)position)`; commit 893319e)
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     HudPoint* position = g_mouseInput->GetPosition();
     DrawCursor(*position);
-    // fakematch: discarded size() calls spend VC6's per-function inline budget (6 or 7 work) so the string helpers
-    // above stay calls; what the original spent it on is unknown (see NOTES, "VC6 inline budget").
-    (void)M_TEXT.size();
-    (void)M_TEXT.size();
-    (void)M_TEXT.size();
-    (void)M_TEXT.size();
-    (void)M_TEXT.size();
-    (void)M_TEXT.size();
+    // fakematch (resolved 2026-12-24, iteration 340): the six discarded M_TEXT.size() calls stood in for real inline calls: two right-aligned
+    // labels (PrintRightAligned), StartTextInput twice, ClearInput, SetColorObj. Previous lines: commit 2e8ec187.
     return result;
 }
 #undef M_TEXT
@@ -3622,9 +3626,9 @@ int RaceMode::PointsScreen(int award)
         }
         qsort(g_sortedPlayers, count, 4, CompareBy1a54);
         for (int k = 0; k < g_sortedPlayerCount; k++) {
-            // fakematch: 2026-12-23: the named player; `DAT_00565494[k]->rank = k + 1;` swaps edx / edi in the rank loop (5 bytes).
-            Player* p = g_sortedPlayers[k];
-            p->rank = k + 1;
+            // fakematch (resolved 2026-12-24, iteration 340: the player by reference; previous lines: commit 2e8ec187): 2026-12-23: the named player; `DAT_00565494[k]->rank = k + 1;` swaps edx / edi in the rank loop (5 bytes).
+            Player& p = *g_sortedPlayers[k];
+            p.rank = k + 1;
         }
     }
     int done = 0;

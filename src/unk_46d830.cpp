@@ -366,7 +366,8 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     SceneTransform* body = &liveBody;
     memcpy(body, &bodyWorld, sizeof(liveBody));
     Vec3& hoodTranslation = liveHood.Row(3);
-    CarBodyObject* hood = *(CarBodyObject* volatile*)&hoodObject;
+    // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
+    CarBodyObject* hood = hoodObject;
     if (hood != 0) {
         memcpy(&liveHood, &hood->world, sizeof(liveHood));
     } else {

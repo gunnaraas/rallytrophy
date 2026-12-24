@@ -926,8 +926,7 @@ int StageScreen::Layout()
             text2->SetColorObj(g_opaqueBlack);
             float ia = text->scaleX;
             float ib = text->scaleY;
-            text->scaleX = ia * 0.85f;
-            text->scaleY = ib * 0.85f;
+            text->SetScale(ia * 0.85f, ib * 0.85f);
             // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code). Old lines:
 #if 0
             if (avail) {
@@ -943,8 +942,7 @@ int StageScreen::Layout()
                             GetText(0x71), 0, 1.0f, 1.0f);
             }
             y = K450 * sy;
-            text->scaleX = ia;
-            text->scaleY = ib;
+            text->SetScale(ia, ib);
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {

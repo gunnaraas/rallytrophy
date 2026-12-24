@@ -1513,7 +1513,8 @@ static inline void W5_Set(Vec3& d, const float* s) { d.x = s[0]; d.y = s[1]; d.z
 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the (float)(double) round trip on x*x; parentheses keep x first at the speed2 site. Previous lines: commit 4b5812f9.
 static inline float W5_LengthSq(const Vec3& v) { return (v.x * v.x) + v.z * v.z + v.y * v.y; }
 // fakematch: one-use named squares keep the x, z, y order at the normalise site
-static inline float W5_LengthSqN(const Vec3& v) { float a = v.x * v.x; float c = v.z * v.z; return v.y * v.y + (a + c); }
+// 2026-12-24 (iteration 340): one named square is enough. Previous lines: commit 2e8ec187.
+static inline float W5_LengthSqN(const Vec3& v) { float xx = v.x * v.x; return v.y * v.y + (xx + v.z * v.z); }
 
 // Dot product, summed z, y, x.
 static inline float W5_Dot(const Vec3& a, const float* b) { return a.y * b[1] + a.z * b[2] + a.x * b[0]; }
@@ -1523,9 +1524,10 @@ static inline void W5_AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
     W6_AddTo(&b->force.x, f);
-    arm.x = p.x - b->centre.x;
-    arm.y = p.y - b->centre.y;
-    arm.z = p.z - b->centre.z;
+    const Vec3& centre = b->centre;
+    arm.x = p.x - centre.x;
+    arm.y = p.y - centre.y;
+    arm.z = p.z - centre.z;
     b->torque += CrossProduct(f, arm);
 }
 
@@ -1541,13 +1543,13 @@ static inline void W5_AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 void Car::PhysicsStep(float dt)
 {
     CarBody* b = this->body;
-    // fakematch: six unused locals: VC6's x87 operand order (both torque adds) follows the local-symbol count
-    int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0;
+    // fakematch (resolved 2026-12-24, iteration 340): the six unused locals (pad0..pad5) are gone. The torque add loads by the count of named values: the forms below
+    // (whole-vector drag, the centre by reference, i per loop, sq) give the right count together, none of them alone. Previous lines: commit 2e8ec187.
     float weight = b->mass * 9.81f;
     Vec3 gravity(0.0f, -weight, 0.0f);
     float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores
-    float step = this->dt; // fakematch: see rate
-    g_physicsStep = step;
+    // fakematch (resolved 2026-12-24, iteration 340): step, a copy of dt, is gone. Previous lines: commit 2e8ec187.
+    g_physicsStep = this->dt;
     g_physicsRate = rate;
     this->blk1498.saved[0] = ((int*)&b->src14c)[0];
     this->blk1498.saved[1] = ((int*)&b->src14c)[1];
@@ -1559,16 +1561,15 @@ void Car::PhysicsStep(float dt)
     b->dt = dt;
     Vec3& force = b->force;
     force += gravity;
-    int i;
     {
         int n = 0;
-        for (i = 0; i < 4; i++) {
+        for (int i = 0; i < 4; i++) {
             if (this->wheel[i].active == 0) {
                 n++;
             }
         }
         if (n == 4) {
-            W6_AddTo(&b->force.x, gravity * 0.5f);
+            b->force += gravity * 0.5f;
         }
     }
     Vec3 vel(b->vel);
@@ -1577,8 +1578,8 @@ void Car::PhysicsStep(float dt)
     {
         float q0 = this->wheel[0].radius, q1 = this->wheel[1].radius, q2 = this->wheel[2].radius, q3 = this->wheel[3].radius;
         float s = (q3 + q2 + q1 + q0) * 0.625f;
-        s = s * s;
-        double ex = exp(s * s * -3.0f);
+        float sq = s * s;
+        double ex = exp(sq * sq * -3.0f);
         e = (float)ex;
     }
     Vec3 wp;
@@ -1591,10 +1592,8 @@ void Car::PhysicsStep(float dt)
     }
     Vec3 drag;
     W5_Set(drag, &b->local.m[4]);
-    double k = -(e * this->dragScale * speed2); // fakematch: double k gives fld st(0); fmul x
-    drag.x *= (float)k;
-    drag.y *= k;
-    drag.z *= k;
+    // fakematch (resolved 2026-12-24, iteration 340): the scaling by a double k in three lines is Vec3::operator*=. Previous lines: commit 2e8ec187.
+    drag *= -(e * this->dragScale * speed2);
     W5_AddForceAt(b, drag, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
@@ -1626,6 +1625,7 @@ void Car::PhysicsStep(float dt)
     this->drivetrain.SetThrottle(this->throttle);
     this->drivetrain.ComputeEngineTorque();
     this->drivetrain.DistributeDifferential(this->tractionMask);
+    int i;
     for (i = 0; i < 4; i++) {
         this->wheel[i].UpdateForces();
     }

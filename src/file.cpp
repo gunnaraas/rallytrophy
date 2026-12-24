@@ -234,12 +234,14 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         break;
                     }
                 }
+                // fakematch (resolved 2026-12-24, iteration 340): a probe returns here, the open goes on below (no `else`). Previous lines: commit 2e8ec187.
                 if (probe) {
                     if (entry) {
                         result = 1;
                     }
-                    return result; // fakematch: redundant exit inside ebx's live region makes VC6 save ebx in the prologue
-                } else if (entry) {
+                    return result;
+                }
+                if (entry) {
                     m_size = entry->size;
                     m_archiveOffset = entry->offset;
                     m_compressed = entry->compressed > 0;

@@ -60,7 +60,7 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (u * u + v * v > w * w * 0.33333334f) {} else
+                            if (u * u + v * v <= w * w * 0.33333334f)
                                 mask |= bit;
                         }
                     }
@@ -92,7 +92,7 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)
                                 v = 0.0f;
-                            if (u * u + v * v > w * w * 0.33333334f) {} else
+                            if (u * u + v * v <= w * w * 0.33333334f)
                                 mask |= bit;
                         }
                     }

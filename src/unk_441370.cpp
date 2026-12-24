@@ -1158,13 +1158,13 @@ int TrackSelectMenu::Run()
                 y = TSE_STEP * sy + y;
             }
             text->color.value = g_infoTextColor.value;
-            // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
+            // fakematch (resolved 2026-12-24, iteration 340): scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
-            float* scale = &text->scaleX;
-            float oldX = scale[0];
-            float oldY = scale[1];
-            scale[0] = oldX * 0.85f;
-            scale[1] = 0.85f * oldY;
+            // 2026-12-24 (iteration 340): SetScale with one named constant gives the same code. Previous lines: commit 2e8ec187.
+            const float nameScale = 0.85f;
+            float oldX = text->scaleX;
+            float oldY = text->scaleY;
+            text->SetScale(oldX * nameScale, oldY * nameScale);
             text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->scaleX = oldX;
             text->scaleY = oldY;

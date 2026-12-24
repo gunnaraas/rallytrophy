@@ -101,12 +101,13 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
 {
     m_splitsShown = 0;
     m_time = -3000;
-    *(volatile int*)&lastStateSend = -5000;
-    *(volatile int*)&lastExtendedSend = -5000;
+    lastStateSend = -5000;
+    lastExtendedSend = -5000;
     lastClockSend = -4000;
     intro = 0;
     running = 0;
-    *(volatile int*)&held = *(volatile int*)&mode;
+    // 2026-12-24 (iteration 340): plain stores and reads in this file (lastStateSend, held, startPending, kind); the volatile casts had no effect. Previous lines: commit 2e8ec187.
+    held = mode;
     frozen = 1;
     startTimesSent = 0;
     startPending = 0;
@@ -170,13 +171,13 @@ void NetRace::Update(int dt)
     if (frameDeltaCount == 10 && !held) {
         SendState(5);
     }
-    if (*(volatile int*)&startPending) {
+    if (startPending) {
         int elapsed = timeGetTime() - startStamp;
         if (elapsed >= 4) {
             dt = elapsed - (elapsed & 3);
             running = 1;
             started = 1;
-            *(volatile int*)&startPending = 0;
+            startPending = 0;
         }
     }
     RetireFlaggedPlayers();
@@ -1540,7 +1541,7 @@ void NetRace::DrawEntry(float x, float y, int kind)
 {
     Vec2 uv[4];
     Vec2 position[4];
-    int selectedKind = *(volatile int*)&kind;
+    int selectedKind = kind;
     Color color;
     color.value = 0xffffffff;
     if (selectedKind == 0) {
