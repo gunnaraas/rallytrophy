@@ -64,7 +64,11 @@ They expect locally supplied game files and toolchain components; see
   original contains inlined x87 `__asm` helpers the build lacks.
 - [`numdiff.py`](numdiff.py): list instruction pairs of NONMATCHING functions that differ only in one number;
   finds wrong field offsets, struct sizes and constants in the source (many hits are only a different pointer anchor).
-- [`x87check.py`](x87check.py): list x87 arithmetic chunks that differ between
+- [`x87check.py`](x87check.py): `--exact [--part I/N]` checks every byte-exact function
+  for wrong or swapped float globals and literals, which `match.py` masks (x87 operands
+  resolved, plus the symbolic comparison); ends with a SUMMARY line of functions checked,
+  skipped (with the reason) and with findings; 8 parts, 4 at a time, take about 2 minutes.
+  Without it, for NONMATCHING work: list x87 arithmetic chunks that differ between
   the original and the build (real operands), to spot wrong sum order, dropped
   terms or wrong fields; `--all --quiet` summarises every NONMATCHING function.
   `--sym` evaluates the x87 stack symbolically and prints only float stores,

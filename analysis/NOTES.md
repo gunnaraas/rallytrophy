@@ -12556,3 +12556,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Cause (traced): only the third light test needed help, the light row must be numbered after the caster's row; parameter numbers come from a last-in first-out free list. Lead: with one plain Dot() (x, y, z) everywhere VC6 itself gives the original's
   orders in the light tests and in plane 0; planes 1 and 2 are left (12 lines; needs number(c.x) + 2 * number(plane 0 normal.x) = 2046 or 2047, is 2012): prepare_340_uniform_dot.patch, a diff between two scratch texts.
 - x87check.py stops with a KeyError on many functions (also these two): to be repaired.
+
+## Iteration 341, first part (x87check works again) (2026-12-24)
+
+- tools/x87check.py had skipped EVERY exact function with a KeyError (it took function sizes from the NONMATCHING table only). Repaired: sizes from triage.original_size, long integer expressions kept as digests (md5_transform hung), literals compared by value.
+  New: --exact [--part I/N], --check SRC:ADDR. All 2108 exact functions checked, 0 skipped, 0 findings: no swapped or wrong float global or literal in x87 code (517 functions have such code).
+- Proved by seven deliberate swaps, three of which match.py calls MATCH (two globals, a commuted operand, two literals). Limits: floats moved by integer instructions are not compared (reloccheck covers their relocations); the symbolic walk is unreliable in 256
+  functions, the operand comparison does not need it.

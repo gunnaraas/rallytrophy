@@ -1,7 +1,22 @@
 #!/usr/bin/env python3
-"""Compare the x87 arithmetic of NONMATCHING functions with the original.
+"""Compare the x87 arithmetic of our compiled functions with the original's.
 
-Aligns the original's and the built object's x87 instruction streams (memory operands masked
+--exact checks every byte-exact (FUNCTION) function for what match.py cannot see: match.py masks relocated
+operands, so a swapped pair of globals or float literals, or a wrong one, still says MATCH. Both sides' x87
+instructions are compared with each relocated operand resolved (floats in .rdata and literals by value, writable
+globals by name / address), plus the --sym --resolve event comparison. A finding is a wrong global, constant or
+operand order in our source. Not seen: float globals moved by integer instructions, and anything outside x87 code
+(reloccheck.py audits all relocation targets); a swap of commutative operands shows as an operand difference but,
+on purpose, not as a differing event (a+b == b+a). The last line is a SUMMARY (checked, with x87 code, skipped,
+with findings); skipped functions are listed with the reason; exit status 1 if anything differs or was skipped.
+2108 functions take about 4 CPU minutes: run 8 parts, 4 at a time (30-60 s each, ~2 min in all):
+    for i in 0 1 2 3 4 5 6 7; do echo $i; done | xargs -P4 -I{} sh -c 'python3 -I tools/x87check.py --exact --part {}/8 > build/x87-{}.log'; cat build/x87-?.log
+--check SRC:ADDR ... does the same for the named functions. Run match.py first (all of src/: the globals'
+addresses are learned from every object).
+
+The other modes are for NONMATCHING work (on an exact function they can report differences that are none:
+writable globals are all 'G' without --resolve, and the default mode disassembles trailing jump tables).
+The default aligns the original's and the built object's x87 instruction streams (memory operands masked
 for alignment) and reports the differing chunks that contain arithmetic (fadd/fsub/fmul/fdiv),
 with real operands, so wrong sum association, dropped terms or wrong fields stand out from
 pure spill/stack-slot noise. Run match.py on the source first so build/obj is current.
@@ -46,7 +61,11 @@ larger than 12 bytes filled by a call reads back the value stored before the cal
 inside a struct's 0x40-byte window is named from that struct -- read such pairs in insdiff. Default output
 (without --locals) is unchanged.
 
-usage: x87check.py [--all] [--quiet] [--sym [--list] [--resolve] [--locals]] [SRC:ADDR ...]
+usage: x87check.py --exact [--part I/N] [--quiet]
+       x87check.py --check [--quiet] SRC:ADDR ...
+       x87check.py [--all] [--quiet] [--sym [--list] [--resolve] [--locals]] [SRC:ADDR ...]
+  --exact  check every FUNCTION-marked function (see above); --part I/N: only the I-th of N slices (from 0)
+  --check  the same check for the named functions
   --all    every function listed in analysis/nonmatching-triage.md
   --quiet  one summary line per function (arithmetic chunks / differing events)
   --sym    compare expression trees of float stores and compares (see above)
@@ -56,6 +75,9 @@ usage: x87check.py [--all] [--quiet] [--sym [--list] [--resolve] [--locals]] [SR
            'regrouped' / 'swapped' lists (see above)
 """
 import difflib
+import functools
+import glob
+import hashlib
 import math
 import os
 import re
@@ -66,8 +88,11 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asm_helpers import ROOT, pe_reader  # noqa: E402
+from insdiff import fill, labelled  # noqa: E402
 from match import marked_functions  # noqa: E402
 from objcmp import coff_function, disasm as objcmp_disasm  # noqa: E402
+from reloccheck import NAMED, embedded_address, survey  # noqa: E402
+from triage import original_size, sizes_table  # noqa: E402
 
 X87 = re.compile(r"^f(add|sub|mul|div|ld|st|xch|chs|sqrt|com|ucom|abs)")
 ARITH = re.compile(r"^f(add|sub|mul|div)")
@@ -92,9 +117,32 @@ def x87(blob):
     return seq
 
 
+@functools.lru_cache(maxsize=None)
+def markers(source):
+    return {a: n for a, n, _ in marked_functions(os.path.join(ROOT, source))}
+
+
+def obj_path(source):
+    return os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(source))[0] + ".obj")
+
+
+def locate(source, address):
+    """(COFF name selector, object path, original size) of one marked function; ValueError says what is missing.
+    The size is the matcher's (triage.original_size): it covers catch handlers and jump tables."""
+    if not os.path.exists(os.path.join(ROOT, source)):
+        raise ValueError(f"no source file {source}")
+    if address not in markers(source):
+        raise ValueError(f"no FUNCTION/NONMATCHING marker with a definition for this address in {source}")
+    obj = obj_path(source)
+    if not os.path.exists(obj):
+        raise ValueError(f"no object {os.path.relpath(obj, ROOT)} (run match.py on the source)")
+    if address not in sizes_table():
+        raise ValueError("address not in analysis/functions.csv or functions_extra.csv")
+    return markers(source)[address], obj, original_size(obj, markers(source)[address], address)
+
+
 def check(exe, off, source, address, size):
-    symbol = next((n for a, n, _ in marked_functions(os.path.join(ROOT, source)) if a == address), None)
-    obj = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(source))[0] + ".obj")
+    symbol, obj, _ = locate(source, address)
     o = x87(exe[off(address):off(address) + size])
     b = x87(coff_function(obj, symbol)[0])
     sm = difflib.SequenceMatcher(a=[m for m, _ in o], b=[m for m, _ in b], autojunk=False)
@@ -324,7 +372,9 @@ class Sym:
                 if isinstance(v, tuple) and v[0] != "@":
                     self.ev.append((self.cur, "bits", v))  # integer compare of a float's bits
         elif args and args[0] in REGS:
-            self.reg[args[0]] = f"{op}({','.join(text(self.value(a)) for a in args)})"
+            v = f"{op}({','.join(text(self.value(a)) for a in args)})"
+            # integer hashing (MD5) doubles such a string at every instruction: keep a long one as its digest
+            self.reg[args[0]] = v if len(v) < 200 else "int_" + hashlib.md5(v.encode()).hexdigest()[:8]
         elif args and "[" in args[0]:
             self.mem.pop(self.key(args[0]), None)
 
@@ -442,7 +492,6 @@ def obj_rodata(path):
 def obj_const(targets, exe_c, rodata):
     """Constant resolver for the object: __real@ literals, read-only data defined in the object
     and DAT_xxxxxx externs (read from the exe) via relocations."""
-    from reloccheck import embedded_address  # also knows the names of analysis/globals.csv
     def const(addr, nxt, ops):
         t = next((targets[k] for k in range(addr, nxt) if k in targets), "")
         if t.startswith("__real@"):
@@ -640,14 +689,12 @@ def check_sym(exe, off, source, address, size, survey=None, stable=False):
     """Return (orig count, built count, [(orig [(addr, ev)], built [(off, ev)])], unreliability).
     With a reloccheck.survey() result, globals are compared by resolved address (--resolve). With `stable`
     (--locals) the events use function-wide local names and a fifth item is the regrouped() list."""
-    symbol = next((n for a, n, _ in marked_functions(os.path.join(ROOT, source)) if a == address), None)
-    obj = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(source))[0] + ".obj")
+    symbol, obj, _ = locate(source, address)
     exe_c = exe_const(exe, off, rdata(exe), survey is not None)
     image = exe[off(address):off(address) + size]
     blob, _, targets = coff_function(obj, symbol)
     obj_c = obj_const(targets, exe_c, obj_rodata(obj))
     if survey is not None:  # both sides with every relocated field holding its original target
-        from insdiff import fill
         image, _, blob, bfields = fill(obj, symbol, survey["pe"], address, size, survey)
         labels = {v: lab for v, lab in bfields.values() if not lab.startswith("@")}
 
@@ -672,31 +719,142 @@ def check_sym(exe, off, source, address, size, survey=None, stable=False):
     return len(o), len(b), diffs, bad_o + bad_b
 
 
+def code_end(dis, address, size):
+    """Offset where a function's instructions end: its first jump table (`jmp [reg*4+table]`), else `size`."""
+    tables = [int(m.group(1), 16) - address for _, t in dis
+              for m in [re.match(r"jmp\s+DWORD PTR \[\w+\*4\+0x([0-9a-f]+)\]", t)] if m]
+    return min([t for t in tables if 0 < t < size] + [size])
+
+
+def operands(exe, off, rd, source, address, survey, names):
+    """(number of x87 instructions, [(orig address, orig instruction, built offset, built instruction)]).
+
+    Both sides' x87 instructions with every relocated operand resolved to its original target (insdiff.fill):
+    a float or double in .rdata (or a literal) is shown as its value, a writable global by its address and name.
+    A pair that differs, or an unpaired instruction ('-'), is a wrong global, constant, field or operand order.
+    This is what match.py cannot see in an exact function, where only relocated operands can differ."""
+    symbol, obj, size = locate(source, address)
+    image, ofields, code, bfields = fill(obj, symbol, survey["pe"], address, size, survey)
+    for k, t in coff_function(obj, symbol)[2].items():
+        if t.startswith("__real@") and k in bfields:  # a literal is its value: fill() may have placed it on any
+            bfields[k] = (bfields[k][0], "const " + real(t))  # original address holding the same bytes
+    orig = labelled(image, address, ofields)
+    built = [(a - address, t) for a, t in labelled(code, address, bfields)]
+    end = code_end(objcmp_disasm(image, address), address, size)
+    orig = [(a, t) for a, t in orig if a < address + end]
+    end = code_end(objcmp_disasm(code, address), address, len(code))  # the build's own table (it may be longer)
+    built = [(a, t) for a, t in built if a < end]
+
+    def show(t):
+        width = "QWORD" if "QWORD PTR" in t else "DWORD"
+
+        def one(m):
+            va = int(m.group(1), 16)
+            if rd[0] <= va < rd[1] and re.search(r"[DQ]WORD PTR", t):
+                q = width == "QWORD"
+                return "const " + label(struct.unpack_from("<d" if q else "<f", exe, off(va))[0], q)
+            return names.get(va, "@" + m.group(1))
+        return re.sub(r"@([0-9a-f]+)", one, re.sub(r"\s+", " ", t))
+
+    o = [(a, show(t)) for a, t in orig if t.startswith("f") and not t.startswith("fs ")]
+    b = [(a, show(t)) for a, t in built if t.startswith("f") and not t.startswith("fs ")]
+    sm = difflib.SequenceMatcher(a=[t for _, t in o], b=[t for _, t in b], autojunk=False)
+    out = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag != "equal":
+            for k in range(max(i2 - i1, j2 - j1)):
+                oa, ot = o[i1 + k] if i1 + k < i2 else ("-", "-")
+                ba, bt = b[j1 + k] if j1 + k < j2 else ("-", "-")
+                out.append((oa, ot, ba, bt))
+    return len(o), out
+
+
+def exact_functions():
+    """[(source, address)] of every FUNCTION-marked (byte-exact) function under src/."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True)):
+        out += [(os.path.relpath(path, ROOT), a) for a, _, nm in marked_functions(path) if not nm]
+    return out
+
+
+def reason(e):
+    """One line saying why a function could not be checked."""
+    text_ = str(e.code if isinstance(e, SystemExit) else e).split("; defined:")[0].replace(ROOT + os.sep, "")
+    return f"{type(e).__name__}: {text_}"
+
+
+def check_all(exe, off, todo, survey, quiet):
+    """--check / --exact: operands() and the symbolic event comparison for every function, then a summary.
+    Returns 1 if anything differs or was skipped."""
+    rd = rdata(exe)
+    names = {}
+    for name, va in NAMED.items():
+        names.setdefault(va, name)
+    checked = with_x87 = findings = events_ = unreliable = 0
+    skipped = []
+    for source, address in todo:
+        try:
+            n, ops = operands(exe, off, rd, source, address, survey, names)
+            no, _, diffs, bad = check_sym(exe, off, source, address, locate(source, address)[2], survey)
+        except (Exception, SystemExit) as e:
+            skipped.append((source, address, reason(e)))
+            continue
+        checked += 1
+        with_x87 += bool(n)
+        events_ += no
+        unreliable += bool(bad)
+        if ops or diffs:
+            findings += 1
+            print(f"0x{address:x} {source} ({markers(source)[address]}): {len(ops)} x87 operand differences, "
+                  f"{sum(max(len(x), len(y)) for x, y in diffs)} differing events")
+            if not quiet:
+                for oa, ot, ba, bt in ops:
+                    print(f"  orig {oa if oa == '-' else hex(oa)}: {ot}  |  built "
+                          f"{ba if ba == '-' else hex(ba)}: {bt}")
+                for oc, bc in diffs:
+                    print("\n".join([f"  orig  {a:#x}: {e}" for a, e in oc]
+                                    + [f"  built {a:#x}: {e}" for a, e in bc]))
+    for source, address, why in skipped:
+        print(f"0x{address:x} {source}: skipped ({why})")
+    print(f"SUMMARY checked {checked} (with x87 code {with_x87}, float events {events_}, "
+          f"symbolic walk unreliable in {unreliable}), skipped {len(skipped)}, functions with findings {findings}")
+    return 1 if findings or skipped else 0
+
+
 def triage():
     for line in open(os.path.join(ROOT, "analysis", "nonmatching-triage.md")):
         cols = [c.strip() for c in line.split("|")]
         if line.startswith("| 0x"):
             source, address = cols[2], int(cols[1], 16)
             if any(a == address and nm for a, _, nm in marked_functions(os.path.join(ROOT, source))):
-                yield source, address, int(cols[6])
+                yield source, address
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    sizes = {(s, a): n for s, a, n in triage()}
-    todo = list(sizes) if "--all" in sys.argv else [(s, int(a, 16)) for s, a in (x.split(":") for x in args)]
+    part = None
+    if "--part" in sys.argv:
+        part = sys.argv[sys.argv.index("--part") + 1]
+        args.remove(part)
+    todo = list(triage()) if "--all" in sys.argv else [(s, int(a, 16)) for s, a in (x.split(":") for x in args)]
     exe, off = pe_reader()
     S = None
+    if "--exact" in sys.argv or "--check" in sys.argv:
+        if "--exact" in sys.argv:
+            todo = exact_functions()
+        if part:
+            i, n = map(int, part.split("/"))
+            todo = todo[i % n::n]
+        return check_all(exe, off, todo, survey(), "--quiet" in sys.argv)
     if "--sym" in sys.argv and "--resolve" in sys.argv:
-        from reloccheck import survey
         S = survey()
     for source, address in todo:
         if "--sym" in sys.argv:
             try:
-                no, nb, diffs, bad, *rg = check_sym(exe, off, source, address, sizes[(source, address)], S,
+                no, nb, diffs, bad, *rg = check_sym(exe, off, source, address, locate(source, address)[2], S,
                                                     "--locals" in sys.argv)
-            except (OSError, KeyError, StopIteration, TypeError, ValueError, IndexError, SystemExit) as e:
-                print(f"0x{address:x} {source}: skipped ({type(e).__name__})")
+            except (Exception, SystemExit) as e:
+                print(f"0x{address:x} {source}: skipped ({reason(e)})")
                 continue
             n = sum(max(len(x), len(y)) for x, y in diffs)
             print(f"0x{address:x} {source}: events {no}/{nb}, {n} differ" + (", unreliable" if bad else "")
@@ -717,9 +875,9 @@ def main():
                                     + ["  --"]))
             continue
         try:
-            no, nb, chunks = check(exe, off, source, address, sizes[(source, address)])
-        except (OSError, KeyError, StopIteration, TypeError, SystemExit) as e:
-            print(f"0x{address:x} {source}: skipped ({type(e).__name__})")
+            no, nb, chunks = check(exe, off, source, address, locate(source, address)[2])
+        except (Exception, SystemExit) as e:
+            print(f"0x{address:x} {source}: skipped ({reason(e)})")
             continue
         print(f"0x{address:x} {source}: x87 {no}/{nb}, {len(chunks)} arithmetic chunks differ")
         if "--quiet" not in sys.argv:
@@ -729,4 +887,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
