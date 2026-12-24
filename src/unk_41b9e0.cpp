@@ -1500,6 +1500,22 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
     b->torque += CrossProduct(f, arm);
 }
 
+// 2026-12-24 (iteration 337): friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
+static inline float GripForce(float force, float speed, float grip)
+{
+    return speed < grip ? (speed / grip) * force : force;
+}
+// 2026-12-24 (iteration 337): reciprocal per component and lower bound of a positive float; shared by Respond and ResolveContacts.
+static inline void Invert(Vec3& v)
+{
+    v.x = DAT_004e1348 / v.x;
+    v.y = DAT_004e1348 / v.y;
+    v.z = DAT_004e1348 / v.z;
+}
+static inline void ClampAbove(float& v, float low)
+{
+    if (*(int*)&v < FB(low)) v = low;
+}
 // original: FUN_0041ef60
 // FUNCTION: RALLYTROPHY 0x41ef60
 // 2026-12-23 (iteration 328, code unchanged): unused3's unwind slot is -328, the original's -304. By the name rule above Collide the named locals listed
@@ -1526,21 +1542,19 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // 2026-12-24 (iteration 335, second pass, code unchanged): the helpers of that lead tried in ResolveContacts: a clamp per float (`ClampAbove(pos.x, 0.001f)`) alone or with
 // Invert(neg) / Invert(pos) keeps it exact; ScaleBySign does not in any of 5 signatures, and ClampAway cannot be shared (there neg.y / neg.z store the loaded DAT_004e1448, here -eps).
 // With the shared two, GripForce as one ?: and `fv *= ct->f`: slot -304 and 12 diff lines left; one symbol fewer is needed between loop 1 and loop 2's `depth`.
+// 2026-12-24 (iteration 337): still exact, with fewer invented locals: grip, tg, f and eps are gone (GripForce, 0.001f literals as in ResolveContacts), `limit` is one ?:, clamps and
+// reciprocals are the helpers shared with ResolveContacts, loop 3's `d` is `dir`. Previous lines: commit 07a310e4. unused3 is at -300 now (was -328, original -304).
+// Second witness: with the triangle's id as an int (it was one there) this text also gives the 1.00 function 0x41d420 instruction for instruction, as the previous text did;
+// the 1.00 unwind table is the same as 1.01's (23 states, state 17 at -304). A second element pointer for loop 2 or loop 3 gives -304 but changes the code (30 / 38 lines).
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {
         return;
     }
-    const float eps = 0.001f;
     Vec3 posS, negS;
     Zero(posS); Zero(negS);
-    float limit;
-    if (car != 0) {
-        limit = car->damageSpeedMin;
-    } else {
-        limit = 1000.0f;
-    }
+    float limit = car != 0 ? car->damageSpeedMin : 1000.0f;
     Vec3 c = vel;
     unsigned int i;
     BodyElem* ct = elems;
@@ -1569,18 +1583,14 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             if (NEG(av.z) != 0) negS.z += av.z; else posS.z += av.z;
         }
     }
-    if (*(int*)&posS.x < FB(eps)) posS.x = eps;
-    if (*(int*)&posS.y < FB(eps)) posS.y = eps;
-    if (*(int*)&posS.z < FB(eps)) posS.z = eps;
-    if (negS.x > DAT_004e1448) negS.x = -eps;
-    if (negS.y > DAT_004e1448) negS.y = -eps;
-    if (negS.z > DAT_004e1448) negS.z = -eps;
-    negS.x = DAT_004e1348 / negS.x;
-    negS.y = DAT_004e1348 / negS.y;
-    negS.z = DAT_004e1348 / negS.z;
-    posS.x = DAT_004e1348 / posS.x;
-    posS.y = DAT_004e1348 / posS.y;
-    posS.z = DAT_004e1348 / posS.z;
+    ClampAbove(posS.x, 0.001f);
+    ClampAbove(posS.y, 0.001f);
+    ClampAbove(posS.z, 0.001f);
+    if (negS.x > DAT_004e1448) negS.x = -0.001f;
+    if (negS.y > DAT_004e1448) negS.y = -0.001f;
+    if (negS.z > DAT_004e1448) negS.z = -0.001f;
+    Invert(negS);
+    Invert(posS);
     float invDt = DAT_004e1348 / dt;
 
     Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
@@ -1622,16 +1632,10 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                     Scale(vel, DAT_004e1348 / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
-                    float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
-                    float tg = tl * invDt;
-                    float f = imp * invDt;
-                    if (tg < grip) {
-                        f = (tg / grip) * f;
-                    }
-                    ct->f = f;
+                    ct->f = GripForce(imp * invDt, tl * invDt, SurfaceValue(stage->bodyFriction, ct) * 9.81f);
                     Vec3 dd = ct->dir;
                     Vec3 fv = dd;
-                    Scale(fv, f);
+                    fv *= ct->f;
                     if (NEG(dd.x) != 0) fn.x -= fv.x; else fp.x += fv.x;
                     if (NEG(dd.y) != 0) fn.y -= fv.y; else fp.y += fv.y;
                     if (NEG(dd.z) != 0) fn.z -= fv.z; else fp.z += fv.z;
@@ -1695,24 +1699,24 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             // fakematch: 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
             Vec3 unused3;
             Vec3 m;
-            Vec3 d = ct->dir;
-            m.x = NEG(d.x) != 0 ? fn.x : fp.x;
-            m.y = NEG(d.y) != 0 ? fn.y : fp.y;
-            m.z = NEG(d.z) != 0 ? fn.z : fp.z;
+            Vec3 dir = ct->dir;
+            m.x = NEG(dir.x) != 0 ? fn.x : fp.x;
+            m.y = NEG(dir.y) != 0 ? fn.y : fp.y;
+            m.z = NEG(dir.z) != 0 ? fn.z : fp.z;
 #if 0 // 2026-12-17 (iteration 256): ct->f read three times (same values as below)
-            m.x = d.x * m.x;
-            m.y = d.y * m.y;
+            m.x = dir.x * m.x;
+            m.y = dir.y * m.y;
             m.x = ct->f * m.x;
             m.y = ct->f * m.y;
-            m.z = ct->f * (m2 * d.z);
+            m.z = ct->f * (m2 * dir.z);
 #endif
-            m.x *= d.x;
-            m.y *= d.y;
-            m.z *= d.z;
+            m.x *= dir.x;
+            m.y *= dir.y;
+            m.z *= dir.z;
             Scale(m, ct->f);
-            // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(d, m) or one expression loads the z product first.
-            float work = d.x * m.x;
-            work += d.y * m.y + d.z * m.z;
+            // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(dir, m) or one expression loads the z product first.
+            float work = dir.x * m.x;
+            work += dir.y * m.y + dir.z * m.z;
             work *= SurfaceValue(stage->bodyFriction, ct);
             if (stage->sparks[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
                 bestWork = work;
@@ -2025,18 +2029,15 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         if (BITS(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
         if (BITS(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
     }
-    if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
-    if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
-    if (BITS(pos.z) < Bits(0.001f)) pos.z = 0.001f;
+    // 2026-12-24 (iteration 337): the clamps and the reciprocals through the helpers shared with Respond. Previous lines: commit 07a310e4.
+    ClampAbove(pos.x, 0.001f);
+    ClampAbove(pos.y, 0.001f);
+    ClampAbove(pos.z, 0.001f);
     if (neg.x > DAT_004e1448) neg.x = -0.001f;
     if (neg.y > DAT_004e1448) neg.y = DAT_004e1448;
     if (neg.z > DAT_004e1448) neg.z = DAT_004e1448;
-    neg.x = DAT_004e1348 / neg.x;
-    neg.y = DAT_004e1348 / neg.y;
-    neg.z = DAT_004e1348 / neg.z;
-    pos.x = DAT_004e1348 / pos.x;
-    pos.y = DAT_004e1348 / pos.y;
-    pos.z = DAT_004e1348 / pos.z;
+    Invert(neg);
+    Invert(pos);
 
     for (i = 0, c = elems; i < contactCount; i++, c++) {
         if (c->active != 0) {
