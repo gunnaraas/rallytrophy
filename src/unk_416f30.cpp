@@ -1,25 +1,78 @@
-// 2026-12-14 (iteration 168): one TU with the former unk_417540.cpp (Stage::FUN_00417540 sits between PropStage::Reset
-// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 only; BoundsNode 0x4182e0.. moved to unk_4182e0.cpp.
-// 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
-// Stage animals/props (0x416f30 group).
+// Stage save block / mode setters (0x416e70..0x416ef0), split off unk_416240.cpp.
+// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 (same TU as unk_416f30.cpp, pair 0x4182d0 area); kept apart.
+#include "stage.h"
+#include <vector>
+#include "rallytrophy.h"
+#include "unk_414750.h"
+#include "unk_416240.h"
 #include "nullstr.h"
 #include "debug_log.h"
-#include "stage.h"             // 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
 #include "unk_416f30.h"
 #include <string>
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): PropPath's shared std::string part
 #include <stdlib.h>
 #include <math.h>
-#include "rallytrophy.h"
 #include "unk_481390.h"
 #include "unk_418570.h"
 #include "scene_object.h"
-// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "unk_417540.h"
 #include "x87_cross.h"
 #include "unk_4af950.h"             // ModelFile (Stage::Load)
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "unk_45e480.h"              // Car (2026-12-15, iteration 244: the player's car; its body is CarBody)
+
+// FUNCTION: RALLYTROPHY 0x416e70
+// Writes the save block: version 0x204, the word at +0x13f0 and the 0x200 bytes at +0x13f8.
+// 2026-12-15 (iteration 221): was S10Stage::Save; the object is the Stage (saveHead / saveBlock are Stage members now).
+void Stage::Save(File* f)
+{
+    int version = 0x204;
+    f->Write(&version, 4);
+    f->Write(&animalLogCount, 4);
+    f->Write(animalLog, 0x200);
+}
+
+// FUNCTION: RALLYTROPHY 0x416ec0
+// Loads the save block (word + 0x80 words) written by S10Stage::Save.
+void Stage::LoadSaveBlock(void* data)
+{
+    // 2026-12-15 (iteration 221): typed members (saveHead / saveBlock); old lines:
+    //     int* s = (int*)data;
+    //     int* b = (int*)this;
+    //     b[0x13f0 / 4] = s[0];
+    //     for (int i = 0; i < 0x80; i++) b[0x13f8 / 4 + i] = s[1 + i];
+    int* s = (int*)data;
+    animalLogCount = s[0];
+    for (int i = 0; i < 0x80; i++) animalLog[i] = s[1 + i];
+}
+
+// FUNCTION: RALLYTROPHY 0x416ef0
+// Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
+void Stage::SetReplayMode(int mode)
+{
+    // 2026-12-15 (iteration 221): typed members (replayMode / saveHead / saveHead2); old lines:
+    //     int* b = (int*)this;
+    //     b[0x13f4 / 4] = 0; b[0x13f0 / 4] = 0; (mode 1) / b[0x13f4 / 4] = 0; (mode 2) / b[0x13ec / 4] = mode;
+    switch (mode) {
+    case 1:
+        animalLogCursor = 0;
+        animalLogCount = 0;
+        break;
+    case 2:
+        animalLogCursor = 0;
+        break;
+    }
+    replayMode = mode;
+}
+
+
+// 2026-12-24 (units): from here on the former src/unk_416f30.cpp, the same object of the original (no ctype guard between them).
+// 2026-12-14 (iteration 168): one TU with the former unk_417540.cpp (Stage::FUN_00417540 sits between PropStage::Reset
+// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 only; BoundsNode 0x4182e0.. moved to unk_4182e0.cpp.
+// 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
+// Stage animals/props (0x416f30 group).
+// 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
+// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 
 char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
 // 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader

@@ -80,8 +80,8 @@ struct ZoneStage {
 // 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation, the original's TrackPoint
 // has plain float members. Kept as it was:
 // 2026-12-24 (iteration 343): the matrix is a class after all (element-wise copy constructor, memcpy assignment, empty destructor): with it std::vector<TrackPoint>::insert is
-// 0x416a40 exactly, and S10Elem / S10Mat / S10Rec of src/unk_416240.cpp are gone. Only the static of NearestCheckpoint is plain floats (DefaultCheckpoint
-// in src/unk_414870.cpp). Previous lines: commit 34835ac4.
+// 0x416a40 exactly, and S10Elem / S10Mat / S10Rec of src/unk_414fe0.cpp are gone. Only the static of NearestCheckpoint is plain floats (DefaultCheckpoint
+// in src/unk_414fe0.cpp). Previous lines: commit 34835ac4.
 struct TrackMatrix {
     float m[16];
     TrackMatrix() {}
@@ -146,7 +146,7 @@ public:
     void LoadReset();                     // 0x414b20
 };
 #endif
-// 2026-12-15 (iteration 222): 0x414750 is std::string::_Freeze itself (instantiated in src/unk_414750.cpp); the view is retired.
+// 2026-12-15 (iteration 222): 0x414750 is std::string::_Freeze itself (instantiated in src/unk_40c790.cpp); the view is retired.
 #if 0
 // VC6 reference-counted string layout used by the buffer freeze helper.
 struct FreezeStringData {

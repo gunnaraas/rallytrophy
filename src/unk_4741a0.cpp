@@ -63,6 +63,11 @@ SkidMarks::SkidMarks()
     name = "SkidMark"; // 2026-12-24 (iteration 341): std::string (its stand-in SkStr: commit a8c87605)
 }
 
+// FUNCTION: RALLYTROPHY 0x474520
+SkidMarks::~SkidMarks()
+{
+}
+
 // FUNCTION: RALLYTROPHY 0x474590
 void SkidMarks::SetQuality(int q)
 {
@@ -82,11 +87,6 @@ typedef void Generated_474480();
 // FUNCTION: RALLYTROPHY 0x4744d0
 // SYMBOL: ??1SkidSeg@@QAE@XZ
 typedef void Generated_4744d0();
-
-// FUNCTION: RALLYTROPHY 0x474520
-SkidMarks::~SkidMarks()
-{
-}
 
 // FUNCTION: RALLYTROPHY 0x4745c0
 void SkidMarks::Reset()

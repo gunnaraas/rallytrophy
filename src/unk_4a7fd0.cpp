@@ -12,6 +12,106 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
+// FUNCTION: RALLYTROPHY 0x4a7fd0
+// SYMBOL: ??0Texture@@QAE@PBD@Z
+Texture::Texture(const char* name)
+{
+    Init(name);
+}
+
+// FUNCTION: RALLYTROPHY 0x4a8030
+// SYMBOL: ??0Texture@@QAE@PBDHH@Z
+Texture::Texture(const char* file, int flags, int deferLoad)
+{
+    Init(file);
+    if (!deferLoad)
+        Load(file);
+    this->flags = flags;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a80c0
+Texture::~Texture()
+{
+    if (device && (uploaded & 1))
+        device->textures->Release(this);
+    delete alphaImage;
+    surface.data = 0;
+    surface.palette = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a8160
+void Texture::Init(const char* fileName)
+{
+    name.Set(fileName);
+    flags = 0;
+    uploaded = 0;
+    unk50 = 1;
+    id = 0;
+    unk20 = 0;
+    device = 0;
+    image = 0;
+    locked = 0;
+    mipMode = 1;
+    alphaBoost = 0;
+    alphaImage = 0;
+    wantAlpha = 0;
+    refCount = 1;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a81b0
+void Texture::AddRef()
+{
+    refCount++;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a81c0
+void Texture::Load(const char* fileName)
+{
+    if (image)
+        return;
+    image = new VidImage(fileName);
+    int boost = alphaBoost;
+    if (boost && image->format >= 5) {
+        image->Convert(7);
+        unsigned char* row = image->data;
+        for (int y = 0; y < image->height; y++) {
+            int width = image->width;
+            if (width > 0) {
+                unsigned char* pixel = row + 3;
+                int x = width;
+                do {
+                    unsigned int alpha = *pixel + boost;
+                    if (alpha > 255)
+                        alpha = 255;
+                    *pixel = (unsigned char)alpha;
+                    pixel += 4;
+                    x--;
+                } while (x);
+            }
+            row += image->pitch;
+        }
+    }
+    if (wantAlpha)
+        CreateAlpha();
+}
+
+// FUNCTION: RALLYTROPHY 0x4a82b0
+void Texture::EnableAlpha()
+{
+    wantAlpha = 1;
+    if (image)
+        CreateAlpha();
+}
+
+// FUNCTION: RALLYTROPHY 0x4a82d0
+void Texture::CreateAlpha()
+{
+    if (!alphaImage && image->format >= 5) {
+        alphaImage = new VidImage(image, 1);
+        alphaImage->Convert(10);
+    }
+}
+
 // FUNCTION: RALLYTROPHY 0x4a8350
 // The x-shift loop halves a fresh copy `int w = width`, like `int h` below: the extra variable gives the original's
 // regalloc.
@@ -71,106 +171,6 @@ void Texture::Upload(RenderDevice* device)
         textures->MakeTextureFromImageDirect(this, source, flags);
     delete image;
     image = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a7fd0
-// SYMBOL: ??0Texture@@QAE@PBD@Z
-Texture::Texture(const char* name)
-{
-    Init(name);
-}
-
-// FUNCTION: RALLYTROPHY 0x4a81b0
-void Texture::AddRef()
-{
-    refCount++;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a8160
-void Texture::Init(const char* fileName)
-{
-    name.Set(fileName);
-    flags = 0;
-    uploaded = 0;
-    unk50 = 1;
-    id = 0;
-    unk20 = 0;
-    device = 0;
-    image = 0;
-    locked = 0;
-    mipMode = 1;
-    alphaBoost = 0;
-    alphaImage = 0;
-    wantAlpha = 0;
-    refCount = 1;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a8030
-// SYMBOL: ??0Texture@@QAE@PBDHH@Z
-Texture::Texture(const char* file, int flags, int deferLoad)
-{
-    Init(file);
-    if (!deferLoad)
-        Load(file);
-    this->flags = flags;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a80c0
-Texture::~Texture()
-{
-    if (device && (uploaded & 1))
-        device->textures->Release(this);
-    delete alphaImage;
-    surface.data = 0;
-    surface.palette = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a81c0
-void Texture::Load(const char* fileName)
-{
-    if (image)
-        return;
-    image = new VidImage(fileName);
-    int boost = alphaBoost;
-    if (boost && image->format >= 5) {
-        image->Convert(7);
-        unsigned char* row = image->data;
-        for (int y = 0; y < image->height; y++) {
-            int width = image->width;
-            if (width > 0) {
-                unsigned char* pixel = row + 3;
-                int x = width;
-                do {
-                    unsigned int alpha = *pixel + boost;
-                    if (alpha > 255)
-                        alpha = 255;
-                    *pixel = (unsigned char)alpha;
-                    pixel += 4;
-                    x--;
-                } while (x);
-            }
-            row += image->pitch;
-        }
-    }
-    if (wantAlpha)
-        CreateAlpha();
-}
-
-// FUNCTION: RALLYTROPHY 0x4a82d0
-void Texture::CreateAlpha()
-{
-    if (!alphaImage && image->format >= 5) {
-        alphaImage = new VidImage(image, 1);
-        alphaImage->Convert(10);
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4a82b0
-void Texture::EnableAlpha()
-{
-    wantAlpha = 1;
-    if (image)
-        CreateAlpha();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8490

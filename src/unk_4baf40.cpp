@@ -33,6 +33,16 @@ MeshChunk::MeshChunk(const MeshChunk& o)
     depth = 0;
 }
 
+// FUNCTION: RALLYTROPHY 0x4baf90
+MeshChunk::~MeshChunk()
+{
+    if (vertices)
+        delete[] vertices;
+    delete[] indices;
+    if (animator)
+        delete animator;
+}
+
 // FUNCTION: RALLYTROPHY 0x4bafe0
 MeshChunk* MeshChunk::Copy(const MeshChunk* o)
 {
@@ -53,14 +63,3 @@ MeshChunk* MeshChunk::Copy(const MeshChunk* o)
     animator = 0;
     return this;
 }
-
-// FUNCTION: RALLYTROPHY 0x4baf90
-MeshChunk::~MeshChunk()
-{
-    if (vertices)
-        delete[] vertices;
-    delete[] indices;
-    if (animator)
-        delete animator;
-}
-

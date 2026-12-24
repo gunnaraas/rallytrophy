@@ -87,11 +87,31 @@ int g_languageIds[20];  // 0x507b70
 int g_languageCount;  // 0x507e40
 int g_textsLoaded;  // 0x507e44
 
+// 2026-12-24 (units): in front of the functions, as their initialisers 0x404c80..0x404d40 show. They stood behind them until
+// LoadLanguageList had its `number` local.
+std::string g_languageNames[20];  // 0x507d00
+std::string g_languageInitials[20];  // 0x507bc0
+
+// Compiler-generated static-init stubs of the two arrays above (vector ctor, atexit vector dtor);
+// the dummy declarations only anchor the match markers.
+// FUNCTION: RALLYTROPHY 0x404c80
+// SYMBOL: _$E18
+void Anchor0(int);
+// FUNCTION: RALLYTROPHY 0x404ca0
+// SYMBOL: _$E20
+void Anchor1(int);
+// FUNCTION: RALLYTROPHY 0x404d00
+// SYMBOL: _$E23
+void Anchor2(int);
+// FUNCTION: RALLYTROPHY 0x404d20
+// SYMBOL: _$E25
+void Anchor3(int);
+
 
 // FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// tens/ones are computed from (i + 1) directly; a separate `number` local changes the register allocation.
+// 2026-12-24 (units): with the two arrays defined in front of it, as in the original, the plain text with `number` is exact.
 // History: analysis/history/language.md
 void LoadLanguageList()
 {
@@ -103,8 +123,9 @@ void LoadLanguageList()
     char initialsKey[] = "LanguageInitials00";
     char idKey[] = "LanguageId00";
     for (int i = 0; i < g_languageCount; i++) {
-        int tens = (i + 1) / 10;
-        int ones = (i + 1) % 10;
+        int number = i + 1;
+        int tens = number / 10;
+        int ones = number % 10;
         nameKey[12] = '0' + tens;
         nameKey[13] = '0' + ones;
         initialsKey[16] = '0' + tens;
@@ -186,23 +207,3 @@ int GetLanguageId(int index)
 {
     return g_languageIds[index];
 }
-
-// 2026-12-14 (TU split): defined after the functions: defined before FUN_00404d50 the TU changes its register allocation (ebp/ebx, 70 differing
-// bytes, as in iteration 167); the original lays the _$E initialisers out before the language code (0x404c80 < 0x404d50), unexplained.
-std::string g_languageNames[20];  // 0x507d00
-std::string g_languageInitials[20];  // 0x507bc0
-
-// Compiler-generated static-init stubs of the two arrays above (vector ctor, atexit vector dtor);
-// the dummy declarations only anchor the match markers.
-// FUNCTION: RALLYTROPHY 0x404c80
-// SYMBOL: _$E18
-void Anchor0(int);
-// FUNCTION: RALLYTROPHY 0x404ca0
-// SYMBOL: _$E20
-void Anchor1(int);
-// FUNCTION: RALLYTROPHY 0x404d00
-// SYMBOL: _$E23
-void Anchor2(int);
-// FUNCTION: RALLYTROPHY 0x404d20
-// SYMBOL: _$E25
-void Anchor3(int);

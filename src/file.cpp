@@ -33,9 +33,6 @@ unsigned int g_archiveXorTable[256] = {   // 0x501d10
     108, 149, 144, 45, 218, 177, 65, 67, 89, 56, 233, 215, 56, 4, 134, 60,
     147, 151, 35, 165, 223, 95, 6, 138, 195, 57, 42, 78, 41, 51, 240, 30,
 };
-unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
-// Compiler-generated initialiser, atexit registration and destructor thunk of the global.
-static std::vector<FileArchiveCache*> g_archiveCaches;
 // Buffered disk/archive file access.
 // 2026-12-14: one TU with the former file_archive.cpp and file_reset.cpp: File (0x4a4d40..), the archive cache
 // (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
@@ -59,6 +56,9 @@ FileArchiveCache::~FileArchiveCache()
 {
     delete[] m_entries;
 }
+unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
+// Compiler-generated initialiser, atexit registration and destructor thunk of the global.
+static std::vector<FileArchiveCache*> g_archiveCaches;
 
 // FUNCTION: RALLYTROPHY 0x4a4c20
 // SYMBOL: _$E35

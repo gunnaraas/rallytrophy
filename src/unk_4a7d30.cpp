@@ -25,33 +25,6 @@ public:
     FastMathTables();
 };
 
-// FUNCTION: RALLYTROPHY 0x4a7dc0
-FastMathTables::FastMathTables()
-{
-    double ln2 = log(2.0);
-    for (int i = 0; i < 4096; i++) {
-        unsigned int bits = FloatBits((float)pow(2.0, -(log(i * 0.000244140625f + 1.0f) / ln2)));
-        g_reciprocalTable[i] = ((bits - 0x3f800000) & 0x7f800000) | (bits & 0x7fffff);
-        float x = (i & 0x7ff) * 0.00048828125f + 1.0f;
-        if (!(i & 0x800))
-            x += x;
-        double e = log(x) / ln2 * 0.5;
-        g_sqrtTable[i] = FloatBits((float)pow(2.0, e)) & 0x7fffff;
-        bits = FloatBits((float)pow(2.0, -e));
-        g_reciprocalSqrtTable[i] = ((bits - 0x3f800000) & 0x7f800000) | (bits & 0x7fffff);
-    }
-}
-
-FastMathTables g_fastMathTables; // 0x56bbbc: builds the three tables before main
-
-// FUNCTION: RALLYTROPHY 0x4a7ee0
-// SYMBOL: _$E19
-typedef void Generated_4a7ee0();
-
-// FUNCTION: RALLYTROPHY 0x4a7ef0
-// SYMBOL: _$E18
-typedef void Generated_4a7ef0();
-
 // x87 control word of the last SaveFpuControlWord() call (set by 0x4a7d30).
 static unsigned int dat_00577bc4;
 static unsigned short dat_00577bc0;
@@ -105,3 +78,30 @@ unsigned short GetFpuControlWord()
         __asm fldcw dat_00577bc0
     return control;
 }
+
+// FUNCTION: RALLYTROPHY 0x4a7dc0
+FastMathTables::FastMathTables()
+{
+    double ln2 = log(2.0);
+    for (int i = 0; i < 4096; i++) {
+        unsigned int bits = FloatBits((float)pow(2.0, -(log(i * 0.000244140625f + 1.0f) / ln2)));
+        g_reciprocalTable[i] = ((bits - 0x3f800000) & 0x7f800000) | (bits & 0x7fffff);
+        float x = (i & 0x7ff) * 0.00048828125f + 1.0f;
+        if (!(i & 0x800))
+            x += x;
+        double e = log(x) / ln2 * 0.5;
+        g_sqrtTable[i] = FloatBits((float)pow(2.0, e)) & 0x7fffff;
+        bits = FloatBits((float)pow(2.0, -e));
+        g_reciprocalSqrtTable[i] = ((bits - 0x3f800000) & 0x7f800000) | (bits & 0x7fffff);
+    }
+}
+
+FastMathTables g_fastMathTables; // 0x56bbbc: builds the three tables before main
+
+// FUNCTION: RALLYTROPHY 0x4a7ee0
+// SYMBOL: _$E19
+typedef void Generated_4a7ee0();
+
+// FUNCTION: RALLYTROPHY 0x4a7ef0
+// SYMBOL: _$E18
+typedef void Generated_4a7ef0();

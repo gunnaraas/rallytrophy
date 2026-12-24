@@ -12,6 +12,81 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
+
+static inline float Dot(const ScenePoint& a, const ScenePoint& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+
+// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
+#if 0
+void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
+    float q = 1.0f - r;
+    ScenePoint onBC = r * vc + q * vb;
+    ScenePoint onAC = r * vc + q * va;
+    out->x = q * ratio;
+    out->y = (1.0f - ratio) * q;
+#endif
+// FUNCTION: RALLYTROPHY 0x4b3470
+// Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
+// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): the three x terms the
+// original orders opposite to its y / z terms are decided by which x fields the body NAMES directly. A field named directly
+// (a read or write of v.x in the function body, even a discarded one) ranks below every field reached only through inline
+// helpers (operator=, -=, Dot, Length), and directly named leaves rank by the order of their first naming (newer first). The
+// original needs ab.x named before inv (u.x = inv * ab.x) and ac.x named before u.x (dot2 loads u.x first), u.x itself named
+// (dot1 loads ap.x, an inline-only leaf, first), and no direct naming of any y / z field. The u stores stay indexed (u[0]: a
+// store through operator[] does not name u.x, so u.x is first named after ac.x).
+// 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
+// SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
+// 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
+// `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
+// History: analysis/history/unk_4b3470.md
+void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
+{
+    const ScenePoint& va = *a;
+    const ScenePoint& vb = *b;
+    const ScenePoint& vc = *c;
+    const ScenePoint& vp = *p;
+    ScenePoint ab;
+    ab = vb;
+    ab -= va;
+    ScenePoint u;
+    // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
+    // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
+    (void)ab.x;
+    float inv = 1.0f / Length(ab);
+    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
+    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
+    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
+#if 0
+    u.x = ab.x * inv;
+    u.y = ab.y * inv;
+    u.z = ab.z * inv;
+#endif
+    u[0] = ab[0] * inv;
+    u[1] = ab[1] * inv;
+    u[2] = ab[2] * inv;
+    ScenePoint ap;
+    ap = vp;
+    ap -= va;
+    ScenePoint f;
+    f = ap;
+    f -= u * Dot(u, ap);
+    ScenePoint ac;
+    ac = vc;
+    ac -= va;
+    ac -= u * Dot(ac, u);
+    // fakematch (2026-12-22, iteration 295): discarded reads; they name ac.x and then u.x, so u.x ranks above ac.x in the dot above
+    // and below the inline-only ap.x in the first one (the original's x terms). No code is emitted for them.
+    (void)ac.x;
+    (void)u.x;
+    float r = Length(f) / Length(ac);
+    ScenePoint onBC = r * vc + (1.0f - r) * vb;
+    ScenePoint onAC = r * vc + (1.0f - r) * va;
+    float den = Length(onAC - onBC);
+    float ratio = Length(vp - onBC) / den;
+    out->x = (1.0f - r) * ratio;
+    out->y = (1.0f - ratio) * (1.0f - r);
+    out->z = r;
+}
 // 2026-12-24 (iteration 343): Pod3 is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
 #if 0
@@ -204,81 +279,6 @@ bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, cons
     return inside;
 }
 
-static inline float Dot(const ScenePoint& a, const ScenePoint& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline float Length(const ScenePoint& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-
-// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
-#if 0
-void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
-    float q = 1.0f - r;
-    ScenePoint onBC = r * vc + q * vb;
-    ScenePoint onAC = r * vc + q * va;
-    out->x = q * ratio;
-    out->y = (1.0f - ratio) * q;
-#endif
-// FUNCTION: RALLYTROPHY 0x4b3470
-// Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
-// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): the three x terms the
-// original orders opposite to its y / z terms are decided by which x fields the body NAMES directly. A field named directly
-// (a read or write of v.x in the function body, even a discarded one) ranks below every field reached only through inline
-// helpers (operator=, -=, Dot, Length), and directly named leaves rank by the order of their first naming (newer first). The
-// original needs ab.x named before inv (u.x = inv * ab.x) and ac.x named before u.x (dot2 loads u.x first), u.x itself named
-// (dot1 loads ap.x, an inline-only leaf, first), and no direct naming of any y / z field. The u stores stay indexed (u[0]: a
-// store through operator[] does not name u.x, so u.x is first named after ac.x).
-// 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
-// SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
-// 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
-// `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
-// History: analysis/history/unk_4b3470.md
-void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
-{
-    const ScenePoint& va = *a;
-    const ScenePoint& vb = *b;
-    const ScenePoint& vc = *c;
-    const ScenePoint& vp = *p;
-    ScenePoint ab;
-    ab = vb;
-    ab -= va;
-    ScenePoint u;
-    // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
-    // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
-    (void)ab.x;
-    float inv = 1.0f / Length(ab);
-    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
-    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
-    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
-#if 0
-    u.x = ab.x * inv;
-    u.y = ab.y * inv;
-    u.z = ab.z * inv;
-#endif
-    u[0] = ab[0] * inv;
-    u[1] = ab[1] * inv;
-    u[2] = ab[2] * inv;
-    ScenePoint ap;
-    ap = vp;
-    ap -= va;
-    ScenePoint f;
-    f = ap;
-    f -= u * Dot(u, ap);
-    ScenePoint ac;
-    ac = vc;
-    ac -= va;
-    ac -= u * Dot(ac, u);
-    // fakematch (2026-12-22, iteration 295): discarded reads; they name ac.x and then u.x, so u.x ranks above ac.x in the dot above
-    // and below the inline-only ap.x in the first one (the original's x terms). No code is emitted for them.
-    (void)ac.x;
-    (void)u.x;
-    float r = Length(f) / Length(ac);
-    ScenePoint onBC = r * vc + (1.0f - r) * vb;
-    ScenePoint onAC = r * vc + (1.0f - r) * va;
-    float den = Length(onAC - onBC);
-    float ratio = Length(vp - onBC) / den;
-    out->x = (1.0f - r) * ratio;
-    out->y = (1.0f - ratio) * (1.0f - r);
-    out->z = r;
-}
-
 // Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
 static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 {
@@ -362,6 +362,3 @@ bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, c
     *hit = va;
     return true;
 }
-
-
-

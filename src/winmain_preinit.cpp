@@ -8,45 +8,6 @@
 // and destructor gives a wrapper (ctor call + atexit registration), the constructor thunk, the atexit registration
 // and the destructor thunk. The functions are bound to the generated symbols below.
 #include "rallytrophy.h"
-// FUNCTION: RALLYTROPHY 0x4a1820
-// Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
-const char* GetProductKey(void)
-{
-    g_productKey[4] = '-';
-    g_productKey[9] = '-';
-    g_productKey[14] = '-';
-    g_productKey[19] = 0;
-    for (int i = 0; i < 4; i++) {
-        g_productKey[i] = (g_productKeyBlob[1 + i] ^ g_productKeyBlob[0]) + i * 7 + 0x6e;
-        g_productKey[5 + i] = (g_productKeyBlob[6 + i] + i * 13 - 0x5f) ^ g_productKeyBlob[5];
-        g_productKey[10 + i] = (g_productKeyBlob[11 + i] ^ g_productKeyBlob[10]) + i * 23 + 0x4c;
-        g_productKey[15 + i] = (g_productKeyBlob[16 + i] + i * 54 - 0x16) ^ g_productKeyBlob[15];
-    }
-    return g_productKey;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a18d0
-// Frame limiter: owes `microseconds` of waiting, sleeps it off in whole
-// milliseconds once more than 1 ms is owed and carries the overshoot forward.
-void LimitFrameRate(int microseconds)
-{
-    if (!g_frameLimiterReady) {
-        g_frameLimiterReady = 1;
-        QueryPerformanceFrequency(&g_performanceFrequency);
-    }
-    g_frameLimitDebt += microseconds;
-    int owed = g_frameLimitDebt - g_frameLimitOvershoot;
-    if (owed > 1000) {
-        LARGE_INTEGER start, end;
-        g_frameLimitDebt = owed;
-        QueryPerformanceCounter(&start);
-        Sleep(g_frameLimitDebt / 1000);
-        QueryPerformanceCounter(&end);
-        end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / g_performanceFrequency.QuadPart;
-        g_frameLimitOvershoot = end.LowPart - g_frameLimitDebt;
-        g_frameLimitDebt %= 1000;
-    }
-}
 
 #include "scene_object.h"
 #include "unk_402d70.h"
@@ -161,3 +122,42 @@ unsigned char g_productKeyBlob[20];  // 0x56b0d8
 int g_frameLimitDebt;  // 0x56b0ec
 int g_frameLimitOvershoot;  // 0x56b0f0
 int g_frameLimiterReady;  // 0x56b0f4
+// FUNCTION: RALLYTROPHY 0x4a1820
+// Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
+const char* GetProductKey(void)
+{
+    g_productKey[4] = '-';
+    g_productKey[9] = '-';
+    g_productKey[14] = '-';
+    g_productKey[19] = 0;
+    for (int i = 0; i < 4; i++) {
+        g_productKey[i] = (g_productKeyBlob[1 + i] ^ g_productKeyBlob[0]) + i * 7 + 0x6e;
+        g_productKey[5 + i] = (g_productKeyBlob[6 + i] + i * 13 - 0x5f) ^ g_productKeyBlob[5];
+        g_productKey[10 + i] = (g_productKeyBlob[11 + i] ^ g_productKeyBlob[10]) + i * 23 + 0x4c;
+        g_productKey[15 + i] = (g_productKeyBlob[16 + i] + i * 54 - 0x16) ^ g_productKeyBlob[15];
+    }
+    return g_productKey;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a18d0
+// Frame limiter: owes `microseconds` of waiting, sleeps it off in whole
+// milliseconds once more than 1 ms is owed and carries the overshoot forward.
+void LimitFrameRate(int microseconds)
+{
+    if (!g_frameLimiterReady) {
+        g_frameLimiterReady = 1;
+        QueryPerformanceFrequency(&g_performanceFrequency);
+    }
+    g_frameLimitDebt += microseconds;
+    int owed = g_frameLimitDebt - g_frameLimitOvershoot;
+    if (owed > 1000) {
+        LARGE_INTEGER start, end;
+        g_frameLimitDebt = owed;
+        QueryPerformanceCounter(&start);
+        Sleep(g_frameLimitDebt / 1000);
+        QueryPerformanceCounter(&end);
+        end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / g_performanceFrequency.QuadPart;
+        g_frameLimitOvershoot = end.LowPart - g_frameLimitDebt;
+        g_frameLimitDebt %= 1000;
+    }
+}

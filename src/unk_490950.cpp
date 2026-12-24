@@ -111,64 +111,6 @@ void SampleBuffer::Reset()
     }
 }
 
-#pragma auto_inline(off)
-// FUNCTION: RALLYTROPHY 0x490fe0
-// Common constructor body: lock, defaults, name "Player 1", result tables.
-void Player::Init()
-{
-    InitializeCriticalSection(&section);
-    bestLapTime = 0;
-    aiTable = 0;
-    ai = 0;
-    name[0] = 0;
-    nationality = 0;
-    isHost = 1;
-    local = 1;
-    active = 1;
-    authFlags = 0;
-    challengeEnd = 0;
-    leaveAnnounced = 1;
-    roundState = 0;
-    id = 0;
-    state = 0;
-    loadProgress = 0;
-    lagLevel = 0;
-    ping = 0;
-    remoteMask = 0;
-    appearanceReceived = 0;
-    ghosted = 0;
-    ghostTime = -60000;
-    car = 0;
-    carModel = 0;
-    splitsPassed = 0;
-    finished = 0;
-    automaticGears = 1;
-    samples.Reset();
-    strcpy(name, "Player 1");
-    maxSpeed = 0;
-    stageTimes = 0;
-    minClockOffset = 10000;
-    maxClockOffset = 0;
-    hostClockOffset = 0;
-    reportedClockOffset = 0;
-    ResetRallyProgress();
-    ClearChampionship();
-    place = 0;
-    rank = 0;
-    savedRank = 0;
-    startSlot = 0;
-    assignedStartSlot = 0;
-    startSlotAssigned = 0;
-    int t = 60000;
-    int* p = &splitTimes[(0x1888 - 0x1884) / 4];
-    do {
-        *p = t;
-        t += 60000;
-        p++;
-    } while (t < 0x535020);
-}
-#pragma auto_inline(on)
-
 // FUNCTION: RALLYTROPHY 0x4909b0
 // SYMBOL: ??0Player@@QAE@HH@Z
 // Player created by the session: a remote one is not driven locally.
@@ -281,6 +223,63 @@ void Player::SetName(const char* newName)
 {
     strcpy(name, newName);
 }
+#pragma auto_inline(off)
+// FUNCTION: RALLYTROPHY 0x490fe0
+// Common constructor body: lock, defaults, name "Player 1", result tables.
+void Player::Init()
+{
+    InitializeCriticalSection(&section);
+    bestLapTime = 0;
+    aiTable = 0;
+    ai = 0;
+    name[0] = 0;
+    nationality = 0;
+    isHost = 1;
+    local = 1;
+    active = 1;
+    authFlags = 0;
+    challengeEnd = 0;
+    leaveAnnounced = 1;
+    roundState = 0;
+    id = 0;
+    state = 0;
+    loadProgress = 0;
+    lagLevel = 0;
+    ping = 0;
+    remoteMask = 0;
+    appearanceReceived = 0;
+    ghosted = 0;
+    ghostTime = -60000;
+    car = 0;
+    carModel = 0;
+    splitsPassed = 0;
+    finished = 0;
+    automaticGears = 1;
+    samples.Reset();
+    strcpy(name, "Player 1");
+    maxSpeed = 0;
+    stageTimes = 0;
+    minClockOffset = 10000;
+    maxClockOffset = 0;
+    hostClockOffset = 0;
+    reportedClockOffset = 0;
+    ResetRallyProgress();
+    ClearChampionship();
+    place = 0;
+    rank = 0;
+    savedRank = 0;
+    startSlot = 0;
+    assignedStartSlot = 0;
+    startSlotAssigned = 0;
+    int t = 60000;
+    int* p = &splitTimes[(0x1888 - 0x1884) / 4];
+    do {
+        *p = t;
+        t += 60000;
+        p++;
+    } while (t < 0x535020);
+}
+#pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x491110
 // Marks the player as finished (retire != 0, with the given time) or clears the result.
@@ -330,28 +329,6 @@ void Player::CreateCar()
     c->player = this;
 }
 
-// FUNCTION: RALLYTROPHY 0x491350
-void Player::ClearGhosted()
-{
-    ghosted = 0;
-    ghostTime = -60000;
-    if (car) {
-        car->SetMaterialMode(0);
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x491470
-void Player::Lock()
-{
-    EnterCriticalSection(&section);
-}
-
-// FUNCTION: RALLYTROPHY 0x491480
-void Player::Unlock()
-{
-    LeaveCriticalSection(&section);
-}
-
 // FUNCTION: RALLYTROPHY 0x4912a0
 void Player::ResetRaceState()
 {
@@ -383,6 +360,16 @@ void Player::ResetRaceState()
     ping = 0;
     ghosted = 0;
     ghostTime = -60000;
+}
+
+// FUNCTION: RALLYTROPHY 0x491350
+void Player::ClearGhosted()
+{
+    ghosted = 0;
+    ghostTime = -60000;
+    if (car) {
+        car->SetMaterialMode(0);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x491370
@@ -444,95 +431,16 @@ void Player::SaveChampionship()
     savedPoints = points;
 }
 
-// FUNCTION: RALLYTROPHY 0x491df0
-void Player::UpdateAI(float dt, int local)
+// FUNCTION: RALLYTROPHY 0x491470
+void Player::Lock()
 {
-    ai->Update(dt, local);
+    EnterCriticalSection(&section);
 }
 
-// FUNCTION: RALLYTROPHY 0x491e10
-AiPath* Player::GetAiPath()
+// FUNCTION: RALLYTROPHY 0x491480
+void Player::Unlock()
 {
-    return car->stageRef.stage->aiPath;
-}
-
-// FUNCTION: RALLYTROPHY 0x491f70
-int Player::GetStageTime()
-{
-    return (&stageTimes)[resultCount];
-}
-
-#define K255 (1.0f / 255)
-#define K127 (1.0f / 127)
-
-// FUNCTION: RALLYTROPHY 0x491c10
-// Convert the biased field in two steps (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt`.
-// Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
-// History: analysis/history/unk_490950.md
-void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
-{
-    float dt = to->time - from->time;
-    float inv = 1.0f / dt;
-    float a0 = from->value[0] * K255;
-    float a1 = from->value[1] * K255;
-    float a2 = from->value[2] * K255;
-    float a3 = from->value[3] * K255;
-    float a4 = from->value[4] - 128; a4 *= K127;
-    float b0 = to->value[0] * K255;
-    float b1 = to->value[1] * K255;
-    float b2 = to->value[2] * K255;
-    float b3 = to->value[3] * K255;
-    float b4 = to->value[4] - 128; b4 *= K127;
-    float s0 = (b0 - a0) * inv;
-    float s1 = (b1 - a1) * inv;
-    float s2 = (b2 - a2) * inv;
-    float s3 = (b3 - a3) * inv;
-    float s4 = (b4 - a4) * inv;
-    buffer->line[0].slope = s0;
-    buffer->line[1].slope = s1;
-    buffer->line[2].slope = s2;
-    buffer->line[3].slope = s3;
-    buffer->line[4].slope = s4;
-    if (copyFrom) {
-        buffer->line[0].offset = a0;
-        buffer->line[1].offset = a1;
-        buffer->line[2].offset = a2;
-        buffer->line[3].offset = a3;
-        buffer->line[4].offset = a4;
-    } else {
-        buffer->line[0].offset = b0;
-        buffer->line[1].offset = b1;
-        buffer->line[2].offset = b2;
-        buffer->line[3].offset = b3;
-        buffer->line[4].offset = b4;
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x491620
-// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
-// Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
-// oldest slot that is older than the new sample.
-void Player::QueueSample(const void* packet)
-{
-    PlayerSample* sample = (PlayerSample*)&((const MsgCarState*)packet)->state;
-    int slot = -1;
-    Lock();
-    if (samples.pendingCount < 32) {
-        slot = samples.pendingCount++;
-    } else {
-        int oldest = sample->time;
-        for (int i = 0; i < 32; i++) {
-            int t = samples.pending[i].time;
-            if (sample->time > t && t < oldest) {
-                oldest = t;
-                slot = i;
-            }
-        }
-    }
-    if (slot != -1) {
-        samples.pending[slot] = *sample;
-    }
-    Unlock();
+    LeaveCriticalSection(&section);
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
@@ -599,6 +507,36 @@ int Player::HandleMessage(const void* data, int size)
         break;
     }
     return length;
+}
+
+#define K255 (1.0f / 255)
+#define K127 (1.0f / 127)
+
+// FUNCTION: RALLYTROPHY 0x491620
+// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
+// Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
+// oldest slot that is older than the new sample.
+void Player::QueueSample(const void* packet)
+{
+    PlayerSample* sample = (PlayerSample*)&((const MsgCarState*)packet)->state;
+    int slot = -1;
+    Lock();
+    if (samples.pendingCount < 32) {
+        slot = samples.pendingCount++;
+    } else {
+        int oldest = sample->time;
+        for (int i = 0; i < 32; i++) {
+            int t = samples.pending[i].time;
+            if (sample->time > t && t < oldest) {
+                oldest = t;
+                slot = i;
+            }
+        }
+    }
+    if (slot != -1) {
+        samples.pending[slot] = *sample;
+    }
+    Unlock();
 }
 
 // FUNCTION: RALLYTROPHY 0x4916a0
@@ -790,6 +728,61 @@ void Player::InterpolateInput(int t)
     c->analog = 1;
 }
 
+// FUNCTION: RALLYTROPHY 0x491c10
+// Convert the biased field in two steps (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt`.
+// Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
+// History: analysis/history/unk_490950.md
+void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
+{
+    float dt = to->time - from->time;
+    float inv = 1.0f / dt;
+    float a0 = from->value[0] * K255;
+    float a1 = from->value[1] * K255;
+    float a2 = from->value[2] * K255;
+    float a3 = from->value[3] * K255;
+    float a4 = from->value[4] - 128; a4 *= K127;
+    float b0 = to->value[0] * K255;
+    float b1 = to->value[1] * K255;
+    float b2 = to->value[2] * K255;
+    float b3 = to->value[3] * K255;
+    float b4 = to->value[4] - 128; b4 *= K127;
+    float s0 = (b0 - a0) * inv;
+    float s1 = (b1 - a1) * inv;
+    float s2 = (b2 - a2) * inv;
+    float s3 = (b3 - a3) * inv;
+    float s4 = (b4 - a4) * inv;
+    buffer->line[0].slope = s0;
+    buffer->line[1].slope = s1;
+    buffer->line[2].slope = s2;
+    buffer->line[3].slope = s3;
+    buffer->line[4].slope = s4;
+    if (copyFrom) {
+        buffer->line[0].offset = a0;
+        buffer->line[1].offset = a1;
+        buffer->line[2].offset = a2;
+        buffer->line[3].offset = a3;
+        buffer->line[4].offset = a4;
+    } else {
+        buffer->line[0].offset = b0;
+        buffer->line[1].offset = b1;
+        buffer->line[2].offset = b2;
+        buffer->line[3].offset = b3;
+        buffer->line[4].offset = b4;
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x491df0
+void Player::UpdateAI(float dt, int local)
+{
+    ai->Update(dt, local);
+}
+
+// FUNCTION: RALLYTROPHY 0x491e10
+AiPath* Player::GetAiPath()
+{
+    return car->stageRef.stage->aiPath;
+}
+
 // Computes the stage times of a simulated opponent from its skill table: each of the ten
 // splits is the reference split scaled by the skill, plus random error, rounded to 10 ms.
 // Matched 2026-11-13: target[i] written out twice (raises its use weight so VC6 steps the 0x250c array and
@@ -826,6 +819,12 @@ void Player::SimulateStageTimes(Stage* stage)
         }
     }
     (&stageTimes)[index] = splitTimes[10];
+}
+
+// FUNCTION: RALLYTROPHY 0x491f70
+int Player::GetStageTime()
+{
+    return (&stageTimes)[resultCount];
 }
 
 // original: 0x491f80 is the guard-byte stub that registers the empty destructor

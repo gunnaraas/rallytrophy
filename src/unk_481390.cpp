@@ -147,6 +147,42 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     }
 }
 
+// FUNCTION: RALLYTROPHY 0x481860
+// The volatile `running` store stops the scheduler hoisting the mode load above the zero stores.
+// History: analysis/history/unk_481390.md
+void NetRace::Reset(int mode)
+{
+    lastStateSend = -5000;
+    lastExtendedSend = -5000;
+    m_splitsShown = 0;
+    showStandings = 0;
+    standingsSplit = 0;
+    m_time = -3000;
+    lastClockSend = -4000;
+    intro = 1;
+    running = 0;
+    frozen = 1;
+    held = mode;
+    startTimesSent = 0;
+    startPending = 0;
+    syncAdjust = 0;
+    lastSentStage = 0;
+    int state = (mode != 0) + 1;
+    for (unsigned int i = 0; i < m_players.size(); i++) {
+        Car* car = m_players[i]->car;
+        m_players[i]->ClearGhosted();
+        car->SetReplayMode(state);
+        car->ClearPartPositions();
+    }
+    frameDeltaCount = 0;
+    frameDeltaPos = 0;
+    for (int j = 0; j < 8; j++) {
+        frameDeltas[j] = 0;
+    }
+    m_stage->SyncElements();
+    ClearMessages();
+}
+
 // FUNCTION: RALLYTROPHY 0x481940
 // One simulation step of dt ms: clock correction, lag/ping classification of remote players, then physics in steps
 // of at most 4 ms.
@@ -303,41 +339,80 @@ void NetRace::Update(int dt)
         m_time = time;
     }
 }
-
-// FUNCTION: RALLYTROPHY 0x481860
-// The volatile `running` store stops the scheduler hoisting the mode load above the zero stores.
+// FUNCTION: RALLYTROPHY 0x481e20
+// Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
+// enough and not in contact.
+// 2026-12-24 (iteration 342): "flagged" is Player::ghosted; the ghost state ends here, nobody retires.
+// A while loop with i++ at the label (a for loop enregisters the outer index in edi).
 // History: analysis/history/unk_481390.md
-void NetRace::Reset(int mode)
+void NetRace::UpdateGhostedPlayers()
 {
-    lastStateSend = -5000;
-    lastExtendedSend = -5000;
-    m_splitsShown = 0;
-    showStandings = 0;
-    standingsSplit = 0;
-    m_time = -3000;
-    lastClockSend = -4000;
-    intro = 1;
-    running = 0;
-    frozen = 1;
-    held = mode;
-    startTimesSent = 0;
-    startPending = 0;
-    syncAdjust = 0;
-    lastSentStage = 0;
-    int state = (mode != 0) + 1;
-    for (unsigned int i = 0; i < m_players.size(); i++) {
-        Car* car = m_players[i]->car;
-        m_players[i]->ClearGhosted();
-        car->SetReplayMode(state);
-        car->ClearPartPositions();
+    unsigned int i = 0;
+    while (i < m_players.size()) {
+        Player* player = m_players[i];
+        if (IsPlayerActive(player)) {
+            if (g_options.ghostMode && !player->local) {
+                player->SetGhosted(1, m_time);
+            } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
+                Car* car = player->car;
+                if (!car->stageRef.applied) {
+                    unsigned int j;
+                    for (j = 0; j < m_players.size(); j++) {
+                        if (j != i && !m_players[j]->ghosted) {
+                            CarBody* own = car->body;
+                            CarBody* other = m_players[j]->car->body;
+                            if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
+                                goto next;
+                            }
+                        }
+                    }
+                    player->SetGhosted(0, 0);
+                }
+            }
+        }
+    next:
+        i++;
     }
-    frameDeltaCount = 0;
-    frameDeltaPos = 0;
-    for (int j = 0; j < 8; j++) {
-        frameDeltas[j] = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x481f40
+int NetRace::RespawnPlayer(Player* player)  // 0x34
+{
+    Car* car = player->car;
+    if (player->finished) {
+        return 0;
     }
-    m_stage->SyncElements();
-    ClearMessages();
+    int lap = car->checkpoint - 3;
+    if (lap < 0) {
+        if (g_race.arcadeMode) {
+            lap += m_stage->checkpointCount;
+        } else {
+            lap = 0;
+        }
+    }
+    player->SetGhosted(1, m_time);
+    car->RespawnAtIndex(lap);
+    return 1;
+}
+
+// FUNCTION: RALLYTROPHY 0x481fa0
+void NetRace::Draw()
+{
+    DrawBars();
+    DrawRaceTime();
+    if (g_race.arcadeMode) {
+        DrawLapCounter();
+    } else {
+        DrawDistance();
+    }
+    UpdateSplit();
+    if (m_localPlayer->splitsPassed != standingsSplit || showStandings) {
+        BuildStandings();
+        if (showStandings) {
+            DrawStandings();
+            DrawPingIcons();
+        }
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x482010
@@ -441,81 +516,6 @@ void FormatTimeDelta(int time, char* text)
     text[i++] = hundredths + '0';
     text[i++] = thousandths + '0';
     text[i] = 0;
-}
-// FUNCTION: RALLYTROPHY 0x481e20
-// Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
-// enough and not in contact.
-// 2026-12-24 (iteration 342): "flagged" is Player::ghosted; the ghost state ends here, nobody retires.
-// A while loop with i++ at the label (a for loop enregisters the outer index in edi).
-// History: analysis/history/unk_481390.md
-void NetRace::UpdateGhostedPlayers()
-{
-    unsigned int i = 0;
-    while (i < m_players.size()) {
-        Player* player = m_players[i];
-        if (IsPlayerActive(player)) {
-            if (g_options.ghostMode && !player->local) {
-                player->SetGhosted(1, m_time);
-            } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
-                Car* car = player->car;
-                if (!car->stageRef.applied) {
-                    unsigned int j;
-                    for (j = 0; j < m_players.size(); j++) {
-                        if (j != i && !m_players[j]->ghosted) {
-                            CarBody* own = car->body;
-                            CarBody* other = m_players[j]->car->body;
-                            if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
-                                goto next;
-                            }
-                        }
-                    }
-                    player->SetGhosted(0, 0);
-                }
-            }
-        }
-    next:
-        i++;
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x481f40
-int NetRace::RespawnPlayer(Player* player)  // 0x34
-{
-    Car* car = player->car;
-    if (player->finished) {
-        return 0;
-    }
-    int lap = car->checkpoint - 3;
-    if (lap < 0) {
-        if (g_race.arcadeMode) {
-            lap += m_stage->checkpointCount;
-        } else {
-            lap = 0;
-        }
-    }
-    player->SetGhosted(1, m_time);
-    car->RespawnAtIndex(lap);
-    return 1;
-}
-
-// FUNCTION: RALLYTROPHY 0x481fa0
-void NetRace::Draw()
-{
-    DrawBars();
-    DrawRaceTime();
-    if (g_race.arcadeMode) {
-        DrawLapCounter();
-    } else {
-        DrawDistance();
-    }
-    UpdateSplit();
-    if (m_localPlayer->splitsPassed != standingsSplit || showStandings) {
-        BuildStandings();
-        if (showStandings) {
-            DrawStandings();
-            DrawPingIcons();
-        }
-    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4823f0
@@ -622,6 +622,24 @@ bool NetRace::HasAllResults()  // 0x1c
     return result;
 }
 
+// FUNCTION: RALLYTROPHY 0x482580
+// Round-trip latency to a remote player in ms (0 for local players).
+int NetRace::GetLatency(Player* player)
+{
+    int latency = 0;
+    DWORD info[0x17];
+    info[0] = sizeof(info);
+    if (!player->local) {
+        IDirectPlay8Peer* peer = g_netSession->m_peer;
+        if (peer) {
+            if (peer->GetConnectionInfo(player->id, info, 0) == 0) {
+                latency = info[1];
+            }
+        }
+    }
+    return latency;
+}
+
 // FUNCTION: RALLYTROPHY 0x4825d0
 // Host: assigns start positions. For a new race, players not ready are
 // dropped and the rest shuffled; otherwise the grid is ordered by total
@@ -712,24 +730,6 @@ void NetRace::SendGrid(int newRace)
         }
         peer->SendTo(0, &orderedBuffer, 1, 0, 0, &orderedHandle, 8);
     }
-}
-
-// FUNCTION: RALLYTROPHY 0x482580
-// Round-trip latency to a remote player in ms (0 for local players).
-int NetRace::GetLatency(Player* player)
-{
-    int latency = 0;
-    DWORD info[0x17];
-    info[0] = sizeof(info);
-    if (!player->local) {
-        IDirectPlay8Peer* peer = g_netSession->m_peer;
-        if (peer) {
-            if (peer->GetConnectionInfo(player->id, info, 0) == 0) {
-                latency = info[1];
-            }
-        }
-    }
-    return latency;
 }
 
 // Orders the Player* array of the net grid by total stage time, then by name.
@@ -1485,17 +1485,6 @@ void NetRace::UpdateMessages()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x484100
-void NetRace::DrawPingIcons()
-{
-    float y = g_screenScaleY * 12.0f;
-    float step = g_screenScaleY * 20.0f;
-    for (int i = 0; i < entryCount; i++) {
-        DrawEntry(g_screenScaleX * 5.0f, y, 2 - m_entries[i].player->ping);
-        y += step;
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x483f60
 // Draws the message log, oldest line first, fading lines out after four
 // seconds.
@@ -1538,6 +1527,17 @@ void NetRace::DrawMessages()
             }
         }
         text->SetScale(g_screenScaleX, g_screenScaleY);
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x484100
+void NetRace::DrawPingIcons()
+{
+    float y = g_screenScaleY * 12.0f;
+    float step = g_screenScaleY * 20.0f;
+    for (int i = 0; i < entryCount; i++) {
+        DrawEntry(g_screenScaleX * 5.0f, y, 2 - m_entries[i].player->ping);
+        y += step;
     }
 }
 

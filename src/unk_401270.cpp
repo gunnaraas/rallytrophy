@@ -55,59 +55,12 @@ void RecPool::Stop()
 {
     mode = 0;
 }
-
-// FUNCTION: RALLYTROPHY 0x401610
-float __cdecl Lerp8(float t, BYTE a, BYTE b)
-{
-    return (b * (1.0f / 255.0f) - a * (1.0f / 255.0f)) * t + a * (1.0f / 255.0f);
-}
-
-// FUNCTION: RALLYTROPHY 0x401650
-void RecPool::Grow()
-{
-    RecSlot* s = new RecSlot[0x400];
-    blocks.push_back(s);
-    for (int j = 0x400; j != 0; j--, s++) {
-        s->next = freeList;
-        freeList = s;
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x401880
-void RecPool::Reset()
-{
-    head = 0;
-    tail = 0;
-    freeList = 0;
-    count = 0;
-    for (unsigned i = 0; i < blocks.size(); i++) {
-        RecSlot* s = blocks[i];
-        for (int j = 0x400; j != 0; j--, s++) {
-            s->next = freeList;
-            freeList = s;
-        }
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4018d0
-RecSlot* RecPool::Alloc()
-{
-    if (freeList == 0)
-        Grow();
-    RecSlot* s = freeList;
-    freeList = s->next;
-    return s;
-}
-
-
-// A recorded sample: the car state packet plus the player's flag state.
-#pragma pack(push, 1)
+float __cdecl Lerp8(float t, BYTE a, BYTE b);
 struct RecSample {
     CarStateData state;                // 0x00
     BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
     int ghostTime;                     // 0x58: Player::flagTime
 };
-#pragma pack(pop)
 
 // Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
 // setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
@@ -180,6 +133,54 @@ void RecPool::Push(Car* car, int clock)
         cur = 0;
     }
 }
+
+// FUNCTION: RALLYTROPHY 0x401610
+float __cdecl Lerp8(float t, BYTE a, BYTE b)
+{
+    return (b * (1.0f / 255.0f) - a * (1.0f / 255.0f)) * t + a * (1.0f / 255.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x401650
+void RecPool::Grow()
+{
+    RecSlot* s = new RecSlot[0x400];
+    blocks.push_back(s);
+    for (int j = 0x400; j != 0; j--, s++) {
+        s->next = freeList;
+        freeList = s;
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x401880
+void RecPool::Reset()
+{
+    head = 0;
+    tail = 0;
+    freeList = 0;
+    count = 0;
+    for (unsigned i = 0; i < blocks.size(); i++) {
+        RecSlot* s = blocks[i];
+        for (int j = 0x400; j != 0; j--, s++) {
+            s->next = freeList;
+            freeList = s;
+        }
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4018d0
+RecSlot* RecPool::Alloc()
+{
+    if (freeList == 0)
+        Grow();
+    RecSlot* s = freeList;
+    freeList = s->next;
+    return s;
+}
+
+
+// A recorded sample: the car state packet plus the player's flag state.
+#pragma pack(push, 1)
+#pragma pack(pop)
 
 // Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
 // 2026-12-14 (iteration 173): RecList 0x4018f0..0x401b00 + vector<void*> dtor 0x401bb0 stay (segment 0x401261..0x401c00, pair 0x401c00); the MeshSet code moved to unk_401c10.cpp.

@@ -142,99 +142,6 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     return g_traceCoverage;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bba10
-// Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
-// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
-// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
-{
-    VidImage* m;
-    m = 0;
-    if (t->texture != 0)
-        m = t->texture->alphaImage;
-    if (m == 0)
-        return 1;
-    const SceneVertex& a = verts[tri[0]];
-    const SceneVertex& b = verts[tri[1]];
-    const SceneVertex& c = verts[tri[2]];
-    Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
-    BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
-    float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * m->width;
-    float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * m->height;
-    int u = (m->width - 1) & RoundF(fu);
-    int v = (m->height - 1) & RoundF(fv);
-    return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x4bbb30
-// Bilinear filter of the 1-bit shade map: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy.
-// Why it matches: the tests read m->bits directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
-// History: analysis/history/unk_4bb260.md
-// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
-// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
-{
-    VidImage* m;
-    m = 0;
-    if (t->texture != 0)
-        m = t->texture->alphaImage;
-    if (m == 0)
-        return 1.0f;
-    {
-        const SceneVertex& a = verts[tri[0]];
-        const SceneVertex& b = verts[tri[1]];
-        const SceneVertex& c = verts[tri[2]];
-        Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
-        BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
-        float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * (float)m->width - 0.5f;
-        float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * (float)m->height - 0.5f;
-        if (t->flags & 4) {
-            if (fu < 0.0f)
-                fu = 0.0f;
-            else {
-                float lim = (float)(m->width - 1);
-                if (!(fu < lim))
-                    fu = lim;
-            }
-        }
-        if (t->flags & 8) {
-            if (fv < 0.0f)
-                fv = 0.0f;
-            else {
-                float lim = (float)(m->height - 1);
-                if (!(fv < lim))
-                    fv = lim;
-            }
-        }
-        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fu);
-        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fv);
-        unsigned col0 = iu >> 16;
-        unsigned u1 = (m->width - 1U) & (col0 + 1);
-        unsigned row0 = iv >> 16;
-        float fx = (float)(iu & 0xffff) * 0.0000152587890625f;
-        float fy = (float)(iv & 0xffff) * 0.0000152587890625f;
-        int r0 = m->pitch * row0;
-        // 2026-12-24 (iteration 339): acc is a float, no double casts of fx / fy. Previous lines: commit 49036c08.
-        float acc = 0.0f;
-        int r1 = ((m->height - 1U) & (row0 + 1)) * m->pitch;
-        if (m->data[r0 + (col0 >> 3)] & (1 << (col0 & 7)))
-            acc = (1.0f - fx) * (1.0f - fy);
-        if (m->data[r0 + (u1 >> 3)] & (1 << (u1 & 7)))
-            acc = (1.0f - fy) * fx + acc;
-        if (m->data[r1 + (col0 >> 3)] & (1 << (col0 & 7)))
-            acc = (1.0f - fx) * fy + acc;
-        if (m->data[r1 + (u1 >> 3)] & (1 << (u1 & 7)))
-            acc = fy * fx + acc;
-        return acc;
-    }
-}
-
-// ---- former unk_4bb3a0.cpp ----
-// 0x4bb3a0: sweep a segment-vs-sphere test over a scene node's model triangles.
-#include <string>
-#include "unk_41d7d0.h"
-#include "unk_4bb3a0.h"
-
 // 2026-12-20 (iteration 279): TraceMat was a view of SceneTransform (include/scene_object.h: the same empty ctor / dtor, SetInverseOf
 // 0x472c90); TraceNodeSweep's inverse is a SceneTransform. Old text:
 #if 0
@@ -247,20 +154,6 @@ public:
 };
 #endif
 __forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
-__forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
-#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
-struct GV3 { float v[3]; GV3() {} ~GV3() {} };
-#endif
-// 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
-// SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
-// 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
-// Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
-// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
-#if 0
-struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
-#endif
-struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
-extern const float g_floatZero;  // 0x4e134c
 // 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
 #if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
@@ -282,6 +175,20 @@ static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + 
 static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
 // fakematch: 2026-12-23 (iteration 333): the sweep's one sign test (the original compares the float's bits) as a helper; only its symbol count matters.
 static inline int NotPositive(const float& f) { return *(int*)&f <= 0; }
+#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
+struct GV3 { float v[3]; GV3() {} ~GV3() {} };
+#endif
+// 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
+// SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
+// 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
+// Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
+// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
+#if 0
+struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
+#endif
+struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
+__forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
+extern const float g_floatZero;  // 0x4e134c
 // FUNCTION: RALLYTROPHY 0x4bb3a0
 // Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.
 // 2026-12-23 (iteration 333): EXACT (100 -> 0; x87check 30 / 30 events, 0 differ). Previous lines: commit 4063a3db. Traced: count (own loop counter) takes ecx and the
@@ -396,6 +303,99 @@ float __cdecl TraceNodeSweep(ModelObject* n)
     }
     return 1.0f;
 }
+
+// FUNCTION: RALLYTROPHY 0x4bba10
+// Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
+// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
+// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
+int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+{
+    VidImage* m;
+    m = 0;
+    if (t->texture != 0)
+        m = t->texture->alphaImage;
+    if (m == 0)
+        return 1;
+    const SceneVertex& a = verts[tri[0]];
+    const SceneVertex& b = verts[tri[1]];
+    const SceneVertex& c = verts[tri[2]];
+    Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
+    BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
+    float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * m->width;
+    float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * m->height;
+    int u = (m->width - 1) & RoundF(fu);
+    int v = (m->height - 1) & RoundF(fv);
+    return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4bbb30
+// Bilinear filter of the 1-bit shade map: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy.
+// Why it matches: the tests read m->bits directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
+// History: analysis/history/unk_4bb260.md
+// 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
+// `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
+float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+{
+    VidImage* m;
+    m = 0;
+    if (t->texture != 0)
+        m = t->texture->alphaImage;
+    if (m == 0)
+        return 1.0f;
+    {
+        const SceneVertex& a = verts[tri[0]];
+        const SceneVertex& b = verts[tri[1]];
+        const SceneVertex& c = verts[tri[2]];
+        Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
+        BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
+        float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * (float)m->width - 0.5f;
+        float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * (float)m->height - 0.5f;
+        if (t->flags & 4) {
+            if (fu < 0.0f)
+                fu = 0.0f;
+            else {
+                float lim = (float)(m->width - 1);
+                if (!(fu < lim))
+                    fu = lim;
+            }
+        }
+        if (t->flags & 8) {
+            if (fv < 0.0f)
+                fv = 0.0f;
+            else {
+                float lim = (float)(m->height - 1);
+                if (!(fv < lim))
+                    fv = lim;
+            }
+        }
+        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fu);
+        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fv);
+        unsigned col0 = iu >> 16;
+        unsigned u1 = (m->width - 1U) & (col0 + 1);
+        unsigned row0 = iv >> 16;
+        float fx = (float)(iu & 0xffff) * 0.0000152587890625f;
+        float fy = (float)(iv & 0xffff) * 0.0000152587890625f;
+        int r0 = m->pitch * row0;
+        // 2026-12-24 (iteration 339): acc is a float, no double casts of fx / fy. Previous lines: commit 49036c08.
+        float acc = 0.0f;
+        int r1 = ((m->height - 1U) & (row0 + 1)) * m->pitch;
+        if (m->data[r0 + (col0 >> 3)] & (1 << (col0 & 7)))
+            acc = (1.0f - fx) * (1.0f - fy);
+        if (m->data[r0 + (u1 >> 3)] & (1 << (u1 & 7)))
+            acc = (1.0f - fy) * fx + acc;
+        if (m->data[r1 + (col0 >> 3)] & (1 << (col0 & 7)))
+            acc = (1.0f - fx) * fy + acc;
+        if (m->data[r1 + (u1 >> 3)] & (1 << (u1 & 7)))
+            acc = fy * fx + acc;
+        return acc;
+    }
+}
+
+// ---- former unk_4bb3a0.cpp ----
+// 0x4bb3a0: sweep a segment-vs-sphere test over a scene node's model triangles.
+#include <string>
+#include "unk_41d7d0.h"
+#include "unk_4bb3a0.h"
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 SegmentInfoGlobal::SegmentInfoGlobal() {}

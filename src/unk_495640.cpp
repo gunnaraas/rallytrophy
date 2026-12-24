@@ -139,12 +139,7 @@ int g_enumeratedPlayer;  // 0x569e68: player being enumerated
 char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
 extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
 extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
-
-// FUNCTION: RALLYTROPHY 0x495640
-// Empty in the release build (a debug trace of an axis GUID).
-void TraceAxisGuid(const GUID* type)
-{
-}
+void TraceAxisGuid(const GUID* type);
 
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
 // otherwise the matching input.ini axis range. Evidence:
@@ -215,6 +210,12 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
         }
     }
     return ok;
+}
+
+// FUNCTION: RALLYTROPHY 0x495640
+// Empty in the release build (a debug trace of an axis GUID).
+void TraceAxisGuid(const GUID* type)
+{
 }
 
 // FUNCTION: RALLYTROPHY 0x495650
@@ -533,8 +534,8 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
 // FUNCTION: RALLYTROPHY 0x496690
 // EnumDevicesBySemantics callback: appends each device to the array passed as
 // context (keeping a reference) and resets the count after the last one.
-static BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
-                                    DWORD remaining, void* context)
+BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
+                             DWORD remaining, void* context)
 {
     ((IDirectInputDevice8A**)context)[g_deviceCount++] = device;
     device->AddRef();
@@ -593,6 +594,38 @@ void ControllerInput::EnumerateDevices()
         devices[i] = 0;
     }
 }
+static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context);
+
+// FUNCTION: RALLYTROPHY 0x496910
+// Finds force-feedback devices (turning autocentering off when force
+// feedback is enabled) and collects the effect types each supports.
+void ControllerInput::CreateEffects()
+{
+    ReleaseEffects();
+    DeviceCaps caps;
+    PropertyDword property;
+    memset(&caps, 0, sizeof(caps));
+    caps.size = sizeof(DeviceCaps);
+    for (unsigned i = 0; i < m_devices.size(); i++) {
+        IDirectInputDevice8A* device = m_devices[i].device;
+        InputDevice& entry = m_devices[i];
+        device->Unacquire();
+        if (device->GetCapabilities(&caps) >= 0 && (caps.flags & 0x100)) {
+            property.size = sizeof(PropertyDword);
+            property.headerSize = 0x10;
+            property.object = 0;
+            property.how = 0;
+            property.data = 0;
+            device->GetProperty(MAKEDIPROP(9), &property); // DIPROP_AUTOCENTER
+            if (property.data == 1 && g_forceOptions.enabled) {
+                property.data = 0;
+                device->SetProperty(MAKEDIPROP(9), &property);
+            }
+            device->Acquire();
+            device->EnumEffects(AddEffectType, &entry, 0);
+        }
+    }
+}
 
 // FUNCTION: RALLYTROPHY 0x496a20
 // EnumEffects callback: records which effect types the device supports in
@@ -634,37 +667,6 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
         return TRUE;
     }
     return TRUE;
-}
-
-// FUNCTION: RALLYTROPHY 0x496910
-// Finds force-feedback devices (turning autocentering off when force
-// feedback is enabled) and collects the effect types each supports.
-void ControllerInput::CreateEffects()
-{
-    ReleaseEffects();
-    DeviceCaps caps;
-    PropertyDword property;
-    memset(&caps, 0, sizeof(caps));
-    caps.size = sizeof(DeviceCaps);
-    for (unsigned i = 0; i < m_devices.size(); i++) {
-        IDirectInputDevice8A* device = m_devices[i].device;
-        InputDevice& entry = m_devices[i];
-        device->Unacquire();
-        if (device->GetCapabilities(&caps) >= 0 && (caps.flags & 0x100)) {
-            property.size = sizeof(PropertyDword);
-            property.headerSize = 0x10;
-            property.object = 0;
-            property.how = 0;
-            property.data = 0;
-            device->GetProperty(MAKEDIPROP(9), &property); // DIPROP_AUTOCENTER
-            if (property.data == 1 && g_forceOptions.enabled) {
-                property.data = 0;
-                device->SetProperty(MAKEDIPROP(9), &property);
-            }
-            device->Acquire();
-            device->EnumEffects(AddEffectType, &entry, 0);
-        }
-    }
 }
 
 // Reads the buffered input of `player`'s devices into the car controls. Returns 1 if a device had to be
@@ -1032,6 +1034,98 @@ void ControllerInput::ReleaseEffects()
     m_effects.resize(0);
 }
 
+// Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
+// or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
+// take coefficients, the periodic ones a magnitude and period.
+// Old history:
+// Was: NONMATCHING, 684 vs 700 bytes. Same switch and field values as the original (the condition cases leave the
+// DIEFFECT beyond the type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
+// 2026-12-06 (rung 10): exact. Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original
+// stores it per iteration); effect memset before the periodic memset; the type-parameter stores are written in the
+// order the original emits them (typeParams first, offset/deadBand/phase last) because VC6 keeps stores to a
+// zeroed struct in source order relative to the argument loads.
+// FUNCTION: RALLYTROPHY 0x4974c0
+// History: analysis/history/unk_495640.md
+void ForceEffect::SetParameters(int a, int b, int c)
+{
+    switch (m_type) {
+    case 1: {
+        for (unsigned i = 0; i < m_effects.size(); i++) {
+            EffectParams effect;
+            int magnitude;
+            memset(&effect, 0, sizeof(effect));
+            effect.typeParams = &magnitude;
+            effect.typeParamsSize = sizeof(int);
+            effect.flags = 0x12;
+            effect.size = sizeof(EffectParams);
+            magnitude = a;
+            m_effects[i]->SetParameters(&effect, 0x100);
+        }
+        break;
+    }
+    case 4: {
+        for (unsigned i = 0; i < m_effects.size(); i++) {
+            ConditionParams condition;
+            EffectParams effect;
+            memset(&condition, 0, sizeof(condition));
+            effect.typeParams = &condition;
+            effect.typeParamsSize = sizeof(ConditionParams);
+            effect.flags = 0x12;
+            effect.size = sizeof(EffectParams);
+            condition.positiveCoefficient = a;
+            condition.negativeCoefficient = b;
+            condition.positiveSaturation = 10000;
+            condition.negativeSaturation = 10000;
+            condition.offset = 0;
+            condition.deadBand = 0;
+            m_effects[i]->SetParameters(&effect, 0x100);
+        }
+        break;
+    }
+    case 8: {
+        for (unsigned i = 0; i < m_effects.size(); i++) {
+            ConditionParams condition;
+            EffectParams effect;
+            memset(&condition, 0, sizeof(condition));
+            effect.typeParams = &condition;
+            effect.typeParamsSize = sizeof(ConditionParams);
+            effect.flags = 0x12;
+            effect.size = sizeof(EffectParams);
+            condition.positiveCoefficient = b;
+            condition.negativeCoefficient = c;
+            condition.positiveSaturation = 10000;
+            condition.negativeSaturation = 10000;
+            condition.offset = a;
+            condition.deadBand = 0;
+            m_effects[i]->SetParameters(&effect, 0x100);
+        }
+        break;
+    }
+    case 2:
+    case 0x20:
+    case 0x40:
+    case 0x80:
+    case 0x100: {
+        for (unsigned i = 0; i < m_effects.size(); i++) {
+            EffectParams effect;
+            PeriodicParams periodic;
+            memset(&effect, 0, sizeof(effect));
+            memset(&periodic, 0, sizeof(periodic));
+            effect.size = sizeof(EffectParams);
+            effect.flags = 0x12;
+            effect.typeParamsSize = sizeof(PeriodicParams);
+            effect.typeParams = &periodic;
+            periodic.magnitude = a;
+            periodic.period = b;
+            periodic.phase = 0;
+            periodic.offset = 0;
+            m_effects[i]->SetParameters(&effect, 0x100);
+        }
+        break;
+    }
+    }
+}
+
 // FUNCTION: RALLYTROPHY 0x497780
 // Creates a force-feedback effect of `type` on one device or on all of them
 // (0x400), starts it when `start` is 1 and keeps it in m_effects.
@@ -1145,98 +1239,6 @@ void ForceEffect::Start()
 {
     for (unsigned i = 0; i < m_effects.size(); i++) {
         m_effects[i]->Start(INFINITE, 0);
-    }
-}
-
-// Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
-// or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
-// take coefficients, the periodic ones a magnitude and period.
-// Old history:
-// Was: NONMATCHING, 684 vs 700 bytes. Same switch and field values as the original (the condition cases leave the
-// DIEFFECT beyond the type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
-// 2026-12-06 (rung 10): exact. Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original
-// stores it per iteration); effect memset before the periodic memset; the type-parameter stores are written in the
-// order the original emits them (typeParams first, offset/deadBand/phase last) because VC6 keeps stores to a
-// zeroed struct in source order relative to the argument loads.
-// FUNCTION: RALLYTROPHY 0x4974c0
-// History: analysis/history/unk_495640.md
-void ForceEffect::SetParameters(int a, int b, int c)
-{
-    switch (m_type) {
-    case 1: {
-        for (unsigned i = 0; i < m_effects.size(); i++) {
-            EffectParams effect;
-            int magnitude;
-            memset(&effect, 0, sizeof(effect));
-            effect.typeParams = &magnitude;
-            effect.typeParamsSize = sizeof(int);
-            effect.flags = 0x12;
-            effect.size = sizeof(EffectParams);
-            magnitude = a;
-            m_effects[i]->SetParameters(&effect, 0x100);
-        }
-        break;
-    }
-    case 4: {
-        for (unsigned i = 0; i < m_effects.size(); i++) {
-            ConditionParams condition;
-            EffectParams effect;
-            memset(&condition, 0, sizeof(condition));
-            effect.typeParams = &condition;
-            effect.typeParamsSize = sizeof(ConditionParams);
-            effect.flags = 0x12;
-            effect.size = sizeof(EffectParams);
-            condition.positiveCoefficient = a;
-            condition.negativeCoefficient = b;
-            condition.positiveSaturation = 10000;
-            condition.negativeSaturation = 10000;
-            condition.offset = 0;
-            condition.deadBand = 0;
-            m_effects[i]->SetParameters(&effect, 0x100);
-        }
-        break;
-    }
-    case 8: {
-        for (unsigned i = 0; i < m_effects.size(); i++) {
-            ConditionParams condition;
-            EffectParams effect;
-            memset(&condition, 0, sizeof(condition));
-            effect.typeParams = &condition;
-            effect.typeParamsSize = sizeof(ConditionParams);
-            effect.flags = 0x12;
-            effect.size = sizeof(EffectParams);
-            condition.positiveCoefficient = b;
-            condition.negativeCoefficient = c;
-            condition.positiveSaturation = 10000;
-            condition.negativeSaturation = 10000;
-            condition.offset = a;
-            condition.deadBand = 0;
-            m_effects[i]->SetParameters(&effect, 0x100);
-        }
-        break;
-    }
-    case 2:
-    case 0x20:
-    case 0x40:
-    case 0x80:
-    case 0x100: {
-        for (unsigned i = 0; i < m_effects.size(); i++) {
-            EffectParams effect;
-            PeriodicParams periodic;
-            memset(&effect, 0, sizeof(effect));
-            memset(&periodic, 0, sizeof(periodic));
-            effect.size = sizeof(EffectParams);
-            effect.flags = 0x12;
-            effect.typeParamsSize = sizeof(PeriodicParams);
-            effect.typeParams = &periodic;
-            periodic.magnitude = a;
-            periodic.period = b;
-            periodic.phase = 0;
-            periodic.offset = 0;
-            m_effects[i]->SetParameters(&effect, 0x100);
-        }
-        break;
-    }
     }
 }
 

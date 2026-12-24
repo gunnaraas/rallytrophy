@@ -87,7 +87,7 @@ MSSAPI void __stdcall AIL_set_stream_loop_count(HSTREAM stream, int count);
 extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long param);
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
-int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
+extern "C" int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
 extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
 struct SoundSource;
 extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]

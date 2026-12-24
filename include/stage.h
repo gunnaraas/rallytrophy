@@ -62,7 +62,7 @@ typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(St
 class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
 #endif
 // 2026-12-15 (iteration 234): SOwner40A7B0 is U40A7B0Owner (include/unk_40a7b0.h: dtor 0x40a7b0, Sync / Set58; the handle is m_target): Stage::signs
-// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_411170.cpp). Old line:
+// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_40c790.cpp). Old line:
 #if 0
 class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   // 0x40a7b0 (U40A7B0Owner: 0x50 is its m_target)
 #endif
@@ -84,7 +84,7 @@ struct AmbientSound : public SoundSource {
     float minVol, maxVol;              // 0x80, 0x84
 };
 struct PlaceObj;
-// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_416240.cpp; Stage::LoadSoundFiles fills it). Old line:
+// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_414fe0.cpp; Stage::LoadSoundFiles fills it). Old line:
 #if 0
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
 #endif
@@ -272,7 +272,7 @@ public:
     void Load();                           // 0x416f30: stage<N>.apf path records and the roaming animal
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
-    // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_411170.cpp).
+    // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_40c790.cpp).
 #if 0 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (S414Sphere retired, include/unk_414330.h). Old lines:
     void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)

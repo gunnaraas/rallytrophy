@@ -305,6 +305,39 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
+// original: DrawBar
+// FUNCTION: RALLYTROPHY 0x438520
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
+// Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
+void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
+{
+    HudPoint uv[4];
+    HudPoint pos[4];
+    Color color;
+    uv[0].x = uv[3].x = 0.0f;
+    uv[0].y = uv[1].y = 0.0f;
+    uv[1].x = uv[2].x = 1.0f;
+    uv[2].y = uv[3].y = 0.25f;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
+    color.value = -1;
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    float fill = (value * 2.24f + 16.0f) * 0.00390625f;
+    uv[0].y = uv[1].y = 0.25f;
+    uv[1].x = uv[2].x = fill;
+    uv[2].y = uv[3].y = 0.5f;
+    pos[1].x = pos[2].x = fill * w + x;
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+}
+
 // FUNCTION: RALLYTROPHY 0x438700
 void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 {
@@ -517,36 +550,3 @@ typedef void Generated_439050();
 // FUNCTION: RALLYTROPHY 0x439070
 // SYMBOL: _$E84
 typedef void Generated_439070();
-
-// original: DrawBar
-// FUNCTION: RALLYTROPHY 0x438520
-// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
-// Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
-void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
-{
-    HudPoint uv[4];
-    HudPoint pos[4];
-    Color color;
-    uv[0].x = uv[3].x = 0.0f;
-    uv[0].y = uv[1].y = 0.0f;
-    uv[1].x = uv[2].x = 1.0f;
-    uv[2].y = uv[3].y = 0.25f;
-    pos[0].x = x; pos[0].y = y;
-    pos[1].x = x + w; pos[1].y = y;
-    pos[2].x = x + w; pos[2].y = y + h;
-    pos[3].x = x; pos[3].y = y + h;
-    color.value = -1;
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
-    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-    float fill = (value * 2.24f + 16.0f) * 0.00390625f;
-    uv[0].y = uv[1].y = 0.25f;
-    uv[1].x = uv[2].x = fill;
-    uv[2].y = uv[3].y = 0.5f;
-    pos[1].x = pos[2].x = fill * w + x;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-}

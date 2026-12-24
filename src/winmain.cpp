@@ -27,9 +27,6 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
-// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
-// included after the particle pool.
-#include <iostream>
 
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
 int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
@@ -55,6 +52,9 @@ HICON g_appIcon;  // 0x56b98c
 int g_settingsMissing;  // 0x56b990
 int g_progressInvalid;  // 0x56b994
 int g_setupOnly;  // 0x56b998
+// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
+// included after the particle pool.
+#include <iostream>
 
 // The display adapter list: preallocates 64 entries.
 // 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
@@ -1205,4 +1205,3 @@ void AutoDetectDetail(void)
 
 // 2026-12-14: FUN_004a7d30 moved to model_triangle_cache.cpp (it writes the x87 control-word globals 0x577bc0/0x577bc4 that only that
 // TU's 0x4a7da0 reads, and the address lies inside its 0x4a65c0..0x4a94c0 range).
-

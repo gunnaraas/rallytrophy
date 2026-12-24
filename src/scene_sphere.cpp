@@ -251,20 +251,9 @@ void SceneSphere::SetTriple(const ScenePoint* p0, const ScenePoint* p1, const Sc
         radius = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }
-
-// FUNCTION: RALLYTROPHY 0x4b50c0
-// original: FUN_004b50c0
-int SceneSphere::Contains(const ScenePoint* point) const
-{
-    float x = point->x - center.x;
-    float y = point->y - center.y;
-    float z = point->z - center.z;
-    if (x * x + y * y + z * z <= radius * radius) return 1;
-    return 0;
-}
+static const double kSphereDetEpsilon = 1.0e-6; // original: 0x4e29b0, bits 0x3eb0c6f7a0b5ed8d
 
 static const double kSphereOne = 1.0;       // original: 0x4e2978
-static const double kSphereDetEpsilon = 1.0e-6; // original: 0x4e29b0, bits 0x3eb0c6f7a0b5ed8d
 
 // FUNCTION: RALLYTROPHY 0x4b4e80
 // original: FUN_004b4e80
@@ -311,4 +300,15 @@ void SceneSphere::SetQuad(const ScenePoint* a, const ScenePoint* b,
         center.z = a->z + offset[2];
         radius = sqrt(offset[0] * offset[0] + offset[1] * offset[1] + offset[2] * offset[2]);
     }
+}
+
+// FUNCTION: RALLYTROPHY 0x4b50c0
+// original: FUN_004b50c0
+int SceneSphere::Contains(const ScenePoint* point) const
+{
+    float x = point->x - center.x;
+    float y = point->y - center.y;
+    float z = point->z - center.z;
+    if (x * x + y * y + z * z <= radius * radius) return 1;
+    return 0;
 }

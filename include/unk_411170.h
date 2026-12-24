@@ -6,7 +6,7 @@
 #include "unk_40b560.h"
 #include "unk_418570.h" // 2026-12-15 (iteration 233): TriCollector / TriMesh (RaceScene::CollectNearPoint / CollectInSphere)
 
-// 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_411170.cpp). Its member
+// 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_40c790.cpp). Its member
 // views are retired with it: S6Sky = Sky (unk_4758b0.h), S6Device = RaceDeviceSlots, S6Object = SceneNode (Stage::obj18), S6Hook =
 // WeatherEffect (Stage::obj6b0), S6View = ViewManager, S6Handle = MeshSet (Stage::owned13a4, `owner` at +0xc), S6Ctx = DrawContext,
 // S6Pos / S6Sphere = S414Sphere (unk_414330.h), S6Elem = U40A850Prop (unk_40a850.h). S6Item / S6Inner / S6Cell stay (views of the cell's
