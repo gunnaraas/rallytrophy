@@ -169,6 +169,13 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // setter that writes z first breaks forward's length (90 raw lines). A named Vec3 or const reference for w - cam->position gets a slot of its own (frame + 8):
 // ruled out. No text that spells the three invProd sums alike in the body itself fits (72 texts, 32 starts in 6 blocks, 64 next blocks, by the key rule).
 // Lead, not merged: analysis/leads/shadowupdate_334_inverse_helper.patch.
+// 2026-12-24 (iteration 335, body unchanged, 16). FOUND: the inverse's translation is one inline level deeper: SetInverse(out, m) = SetInverseOf + SetTranslation(out, m)
+// with one Dot(m.position, row) in x, y, z order on MatrixRow. With it all nine sums of invBody, invCam and invProd are right WITHOUT dummies (one level: invProd's
+// first sum was right in none of 300 dummy counts); `q = clip` and clip.m[] without the cl pointer belong to that form. Lead A,
+// analysis/leads/shadowupdate_335_A_one_inverse_nested.patch: only the three invAxes sums are left, x87check 0 of 26; not kept: Row(i) and member assignments are mixed by score.
+// Left, traced, in invAxes only: right needs its x term first and z before y; up and forward need y, z, x. A chained `axes.m[4] = axes.m[6] = 0.0f` names up's z
+// first and makes up's sum right, but moves the sums before it. Length() as a member of MatrixRow (no y / z locals, x * x + y * y + z * z) gives side's and up's lengths
+// with one text (lead C); in dir its x is numbered too high. A free Length with z, y doubles makes up's and forward's sums right, not three length orders (lead B).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;

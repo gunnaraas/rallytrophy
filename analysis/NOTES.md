@@ -12368,3 +12368,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   inlined int& / int*, const int&, array of one, long, declared outside, while / break: still a web; volatile 94 lines; GetInt in the condition 530.
 - Ruled out: colour members (108 raw lines), blend pair (374), colour class (1016), digit helper (108), glow helper (20 to 80), particle helper (32 to 128), npos spellings (24, 790).
 - Checks: 2083 / 2, DIFF 0, FAILED 0; the object checks unchanged.
+
+## Iteration 336, fourth part (ShadowUpdater::Update: nested inverse helper) (2026-12-24)
+
+- ShadowUpdater::Update 0x4b9d30: 16 bytes, code unchanged. FOUND: the inverse's translation is one inline level deeper, SetInverse(out, m) = SetInverseOf + SetTranslation(out, m) with one Dot in x, y, z order. All nine sums of
+  invBody / invCam / invProd are then right without dummy symbols (with one level invProd's first sum was wrong at all of 300 dummy counts). Lead: analysis/leads/shadowupdate_335_A_one_inverse_nested.patch (x87check 0 of 26, 38 bytes);
+  only the three invAxes sums are left: `right` needs x, z, y, `up` and `forward` y, z, x.
+- Leads B and C (one Length helper; Length() as a MatrixRow member) change the rounding of the lengths and are numbering evidence only. C gives side's and up's length order from one text, so our `double` y / z locals are suspect.
+- Ruled out: Dot as a member or with the row first, sums on m[] in the helper, the whole frame in one SetLookAt helper (36 bytes short).
+- Next: the three normalizations in the exact spelling of StageSign::Step (`dir *= 1.0f / dir.Length()` on a Vec3), on lead A.
