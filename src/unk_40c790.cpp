@@ -788,11 +788,12 @@ Stage::Stage(int a, int b, int c, int d)
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->extraCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", ((const std::string*)&p->name)->c_str());
-                throw std::logic_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
+                // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+                throw std::runtime_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
             }
             if (mesh->pad44 == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
-                throw std::logic_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
+                throw std::runtime_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
             }
             (p)->SetFlag04(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
@@ -1808,7 +1809,7 @@ void Stage::InitEnvironment(const std::string& dir)
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
             // 2026-12-24 (iteration 336): without the locals pp and msg. Previous lines: commit 8f43c1f6.
-            throw std::logic_error(std::string("Invalid storage file: ") + path.c_str());
+            throw std::runtime_error(std::string("Invalid storage file: ") + path.c_str());
         }
         // 2026-12-24 (iteration 336): the Sky through the member, without a local. Previous lines: commit 8f43c1f6.
         this->sky = new Sky;

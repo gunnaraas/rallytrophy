@@ -71,7 +71,8 @@ T_56b0bc::T_56b0bc()
         DAT_0057bc64 = SetWindowsHookExA(
             WH_KEYBOARD, FUN_004b6f90, 0, threadId);
         if (!DAT_0057bc64) {
-            throw assertion_error("Unable to hook keyboard");
+            // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was assertion_error. Previous lines: commit acb60c81.
+            throw std::runtime_error("Unable to hook keyboard");
         }
         DAT_0057bc68 = 0;
     }

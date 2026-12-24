@@ -63,7 +63,8 @@ MouseInput::MouseInput()
         DAT_0057ba08 = SetWindowsHookExA(
             WH_MOUSE, MouseHookProc, 0, threadId);
         if (!DAT_0057ba08) {
-            throw assertion_error("Unable to hook mouse");
+            // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was assertion_error. Previous lines: commit acb60c81.
+            throw std::runtime_error("Unable to hook mouse");
         }
     }
     DAT_0057ba0c++;

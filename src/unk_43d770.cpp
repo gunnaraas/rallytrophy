@@ -118,7 +118,8 @@ PlayerNameMenu::PlayerNameMenu()
     m_state = 0;
     for (int i = 0; i < 6; i++) {
         name[i] = DAT_00501338[i];
-        positions[i].x = (A1_NameX + A1_NameXAdd) * DAT_0056aea8;
+        // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
+        positions[i].x = (A1_NameXAdd + A1_NameX) * DAT_0056aea8;
         positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * DAT_0056aeac;
         labels[i].text = GetText(0x94);
         char number[8];

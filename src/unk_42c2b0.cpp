@@ -695,8 +695,9 @@ void GameScreen1E9C::DrawRanking()
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
     pos[0].y = pos[1].y = DAT_004e1614 * DAT_0056aeac;
-    pos[1].x = pos[2].x = (H4D_X0 + H4D_W) * DAT_0056aea8;
-    pos[2].y = pos[3].y = (H4D_Y0 + H4D_H) * DAT_0056aeac;
+    // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
+    pos[1].x = pos[2].x = (H4D_W + H4D_X0) * DAT_0056aea8;
+    pos[2].y = pos[3].y = (H4D_H + H4D_Y0) * DAT_0056aeac;
     color.value = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
     DAT_0056b0ac->vf35(box);

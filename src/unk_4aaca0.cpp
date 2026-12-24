@@ -279,8 +279,9 @@ static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p
 static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
 // Storage for a 256-entry RGB palette.
 static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x300); }
-#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&ImgString(outOfMemory))
-#define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(outOfMemory))
+// 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&ImgString(outOfMemory))
+#define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&AStr(outOfMemory))
 
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // FUNCTION: RALLYTROPHY 0x4ab010
@@ -404,7 +405,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
     unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
     int h = img->height;
-    if (!result) throw std::logic_error(std::string(outOfMemory));
+    if (!result) throw std::runtime_error(std::string(outOfMemory));
     unsigned int* d = result;
     switch (img->format) {
     case 0: {
@@ -506,7 +507,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
 int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);
-    if (file.Error()) { throw std::logic_error(std::string("Bitmap not loaded")); }
+    if (file.Error()) { throw std::runtime_error(std::string("Bitmap not loaded")); }
     unsigned char header[18];
     unsigned char pixel[5];   // the original reserves this little; like it, an unvalidated bpp > 40 would overrun it
     file.Read(header,18);
@@ -520,7 +521,7 @@ int VidImage::LoadTga(const char* name)
     }
     if (header[2]==1 || header[2]==9) {
         palette=(unsigned char*)PoolAlloc(0x300);
-        if (palette==0) { throw std::logic_error(std::string(outOfMemory)); }
+        if (palette==0) { throw std::runtime_error(std::string(outOfMemory)); }
         unsigned char* p=palette+(header[3]|header[4]<<8)*3;
         switch (header[7]) {
         case 16: {
@@ -551,7 +552,7 @@ int VidImage::LoadTga(const char* name)
     bits=header[16]; bpp=(bits+7)>>3;
     pitch=width*bpp;
     data=(unsigned char*)PoolAlloc(bpp*height*width);
-    if (data==0) { throw std::logic_error(std::string(outOfMemory)); }
+    if (data==0) { throw std::runtime_error(std::string(outOfMemory)); }
     unsigned char top=(header[17]>>5)&1;
     if (header[2]==1 || header[2]==2) {
         if (top!=0) {
@@ -774,7 +775,7 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
         int ph = 1;
         while (ph < height) ph <<= 1;
         if (pw != width || ph != height)
-            throw std::logic_error(std::string("Trying to downsample bitmap which isn't power of 2."));
+            throw std::runtime_error(std::string("Trying to downsample bitmap which isn't power of 2."));
         int oldFormat = format;
         unsigned* src;
         if (bpp != 4) {

@@ -25,6 +25,7 @@ They expect locally supplied game files and toolchain components; see
   definite finding. NONMATCHING functions pair fields through runs of equal bytes; the rest are skipped.
   Commutative swaps (`fld a; fmul b` vs `fld b; fmul a`) show up too: same result, other operand order.
 - [`phantoms.py`](phantoms.py): phantom-declaration audit (a member declared on a class the original defines it on another class). Text evidence from address comments in include/ and src/, object evidence from reloccheck's resolution of undefined `?Name@Class@@` call targets; writes `analysis/phantom-findings.txt`, exit 1 on definite findings. `phantoms.py [--quiet] [--no-objs] [--no-write]`; run `match.py` first for the object evidence.
+- [`linkcheck.py`](linkcheck.py): whole-program link audit over all objects in build/obj (run `match.py` first; about 10 s): undefined symbols by group with original addresses, duplicates, inline copies that differ, data contents, vtable slots, original code no list covers, and the C++ initializer table against our objects. `--list GROUP[,GROUP]|all` prints members; `--link DIR` also runs LINK.EXE with /FORCE and a map file (the resulting `*.image` must never be run).
 - [`relocset.py`](relocset.py): the order-insensitive companion for NONMATCHING code, where `reloccheck.py`
   skips unpaired fields. Compares the multiset of resolved relocation targets of a function with the
   original's (strings and floats by content, calls and globals by address, imports by API) and prints what

@@ -308,14 +308,15 @@ void MeshModel::SetDeformSource(MeshModel* other)
     // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. BudgetId is still needed (without
     // it: 918 B / 618 differing). Old lines:
 #if 0
-    if (mine != theirs) throw std::logic_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
-        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+    if (mine != theirs) throw std::runtime_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
+        if (a->count != b->count) throw std::runtime_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
 #endif
-    if (mine != theirs) throw std::logic_error(std::string("deformation and visual model batch size doesn't match"));
+    if (mine != theirs) throw std::runtime_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::logic_error(std::string("deformation model has invalid vertex count"));
+        if (a->count != b->count) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
         l->count = a->count;
         l->dirty = 1;

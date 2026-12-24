@@ -130,7 +130,8 @@ void MeshSet::Load(ModelFile* file)
                     msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
-                    throw std::logic_error(msg);
+                    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+                    throw std::runtime_error(msg);
                 }
                 node = FirstMeshNode(p);
                 MeshElem* d = el;

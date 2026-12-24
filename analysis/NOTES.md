@@ -12427,3 +12427,16 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   block count. Needed: position.x of prod at 648 to 650 (it is 391), up's and forward's y / z below about 648 with z before y, right's above. The rows are not named in the body (the scaling loads y and z before k).
 - CORRECTION to iteration 337, second part: condition (2) (own numbers for up.x and forward.x) does not make the invAxes sums right on lead E.
 - PARKED until there is a new structural idea.
+
+## Iteration 338, third part (the first whole-program link audit) (2026-12-24)
+
+- CORRECTION OF THE TOTAL: functions.csv / functions_extra.csv miss real code, so "of 2085" is too low. Checked in the exe (real prologues, not listed, pointer references): 0x4208c0 (1250 bytes, StageScreen::Setup), 0x424590 (909,
+  MenuScreen8DC::Setup), 0x4301b0 (504, GameScreen24FC::Draw), 0x4a6e50 (642), 0x4a70e0 (129), 0x4a7170 (604; ModelObject's vtable slots 3, 4, 6), 0x4bcd50 (295, qsort comparator); 0x497f80 (41, no reference found); stubs 0x403260,
+  0x4205d0, 0x4aac00, 0x4b5410. Sizes as reported by the audit.
+- New tool: tools/linkcheck.py (10 s, run match.py first): undefined and duplicate symbols by group, vtable slots, data contents, code outside the lists, C++ initializer order. Baseline: 1220 undefined (517 data, 401 alias, 118 import,
+  86 folded, 64 library, 20 + 3 library problems, 7 without a body, 4 unknown), 1 duplicate, 24 wrong vtable slots in 12 vtables, 13 untracked pieces, 12 initializers missing.
+- WRONG VTABLES: ModelObject and CarBody inherit SceneNode's functions where the original overrides them (Draw, SetBaked, CheckTriangles, UpdateBoundsFromMesh are declared non-virtual); nine effect classes lack slot 6 (0x477080); EffectBase
+  has a virtual the original has not; RaceMode::Reset / Slot4 / Update are pure in the original.
+- WRONG EXCEPTION TYPE, fixed at 26 throws: the original throws std::runtime_error, ours threw logic_error / assertion_error. match.py could not see it (relocation). Left: ColLogicError (4).
+- /alternatename directives are ignored by the VC6 linker (LNK4044). The original links LIBCMT (/MT); with /MT 2070 of 2083 still match (LoadConfig and 12 $E stubs differ).
+- Link order = address order. Missing initializers: 0x403220, 0x4205a0, 0x427600, 0x43a390, 0x4a4c20, 0x4a7ee0, 0x4aabc0, 0x4b5350.
