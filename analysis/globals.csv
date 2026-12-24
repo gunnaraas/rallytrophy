@@ -68,7 +68,7 @@ address,name,type,evidence
 0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
-0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is queued for removal, indexed by g_kickoutTime 1..6 (500..3000); the table starts at 0x4e2428, [0] belongs to the data before"
+0x4e2428,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 1..6 (500..3000)"
 0x4e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
 0x4e27d0,IID_IDirectPlay8LobbiedApplication,GUID,"{819074A3-016C-11D3-AE14-006097B01411}, the DirectX 8 SDK name"
 0x4e27e0,CLSID_DirectPlay8LobbiedApplication,GUID,"{667955AD-6B3B-43CA-B949-BC69B5BAFF7F}, the DirectX 8 SDK name"
@@ -117,7 +117,7 @@ address,name,type,evidence
 0x4f6b20,g_gameSettingsMenuKeys,while (0) ConfigKey[],ConfigKey table of the game settings menu
 0x4f6e18,g_graphicsMenuKeys,ConfigKey[],ConfigKey table of the graphics menu (ViewDistanceText ...)
 0x4f7548,g_rowValueTextIds,int[],text ids by stage - 1 of the value row
-0x4f7550,g_carByRankingFilter,int[],car class filter 1..22 of the high scores -> car index: the values of g_carOrder (0x4f6150); [0] belongs to the data before
+0x4f7554,g_carByRankingFilter,int[],"car class filter 1..22 of the high scores -> car index"
 0x4f7618,g_mainMenuKeys,while (0) ConfigKey[],ConfigKey table of the main menu
 0x4f76e8,g_soundsKeys,ConfigKey[],ConfigKey table of 3dsounds.ini
 0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
@@ -145,9 +145,9 @@ address,name,type,evidence
 0x4fe7a0,g_commandNames,const char*[8],"network command names, first ""connect"""
 0x4fe7c0,g_rallyTable,RallyEntry[54],per-rally table of the network lobby
 0x4ff054,g_championshipPoints,int[],"10, 6, 4, 3, 2, 1 by place"
-0x4ff068,g_tyreDynamicsIds,int[],read by RaceMode::GetTyreDynamicsId (rally * 10 + stage); the table starts at 0x4ff094
 0x4ff078,g_replayButtonColumns,int[],atlas column of each replay button
-0x4ff130,g_stageDriveLights,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's drive light; the table starts at 0x4ff15c
+0x4ff094,g_tyreDynamicsIds,int[],"[rally - 1][stage - 1], read by RaceMode::GetTyreDynamicsId"
+0x4ff15c,g_stageDriveLights,int[],"[rally - 1][stage - 1]; where it is 0 Car::BuildVisibleParts hides a part of the car (its drive light)"
 0x4ff344,g_recordVersion20010823,int,record file version 0x20010823
 0x4ff348,g_recordVersion20011129,int,record file version 0x20011129
 0x4ff34c,g_recordVersion20020111,int,record file version 0x20020111
@@ -185,73 +185,82 @@ address,name,type,evidence
 0x500db8,g_aiWanderAmplitudes,int[][6],steering wander by difficulty
 0x500e98,g_aiAvoidDistance,float,base avoidance distance
 0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
-0x5012e4,g_renderToTexture,int,render-to-texture support found at start
-0x5012e8,g_cubeReflections,int,the cube map reflection shader validates
-0x5012ec,g_standardReflections,int,the standard reflection shader validates
-0x5012f0,g_loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
-0x5012f4,g_alphaBlendingOff,int,"""Alpha Blending"" is off"
-0x5012f8,g_drawDistance,float,View Distance * 400 + 100
+0x5012e0,g_renderOptions,RenderOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x5012e4,g_renderOptions.renderToTexture,int,render-to-texture support found at start
+0x5012e8,g_renderOptions.cubeReflections,int,the cube map reflection shader validates
+0x5012ec,g_renderOptions.standardReflections,int,the standard reflection shader validates
+0x5012f0,g_renderOptions.loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
+0x5012f4,g_renderOptions.alphaBlendingOff,int,"""Alpha Blending"" is off"
+0x5012f8,g_renderOptions.drawDistance,float,View Distance * 400 + 100
 0x501300,g_playerProfile,int[0x41],int[0x41] options block of the player profile
-0x501304,g_ghostCarEnabled,int,"profile option ""Ghost Car"""
-0x501308,g_mirrorEnabled,int,race menu option for the mirror
-0x50130c,g_nameTagsEnabled,int,"profile option [3], gates RaceMode::DrawNameTags"
-0x501310,g_gaugesEnabled,int,profile option that shows the gauges
-0x501314,g_ghostMode,int,ghost option of the time trial menu
-0x501318,g_damageEffects,int,"menu option ""Damage Effects"""
-0x50131c,g_wildlifeEnabled,int,"profile option [7] ""Wildlife"", gates the animals"
-0x501320,g_availableCars,int,"menu option ""Available Cars"""
-0x501324,g_kickoutTime,int,"menu option ""Kickout Time"", index of the lag limit table"
-0x501328,g_selectedCamera,int,camera view index chosen by the camera key
-0x50132c,g_difficulty,int,"0 Novice, 1 Intermediate, 2 Expert (menu texts)"
-0x501330,g_arcadeLapsOption,int,index into the arcade lap counts
-0x501334,g_playerCount,int,number of local players
-0x501338,g_playerNames,char[6][30],names of the local players
+0x501300,g_options,GameOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501304,g_options.ghostCarEnabled,int,"profile option ""Ghost Car"""
+0x501308,g_options.mirrorEnabled,int,race menu option for the mirror
+0x50130c,g_options.nameTagsEnabled,int,"profile option [3], gates RaceMode::DrawNameTags"
+0x501310,g_options.gaugesEnabled,int,profile option that shows the gauges
+0x501314,g_options.ghostMode,int,ghost option of the time trial menu
+0x501318,g_options.damageEffects,int,"menu option ""Damage Effects"""
+0x50131c,g_options.wildlifeEnabled,int,"profile option [7] ""Wildlife"", gates the animals"
+0x501320,g_options.availableCars,int,"menu option ""Available Cars"""
+0x501324,g_options.kickoutTime,int,"menu option ""Kickout Time"", index of the lag limit table"
+0x501328,g_options.selectedCamera,int,camera view index chosen by the camera key
+0x50132c,g_options.difficulty,int,"0 Novice, 1 Intermediate, 2 Expert (menu texts)"
+0x501330,g_options.arcadeLapsOption,int,index into the arcade lap counts
+0x501334,g_options.playerCount,int,number of local players
+0x501338,g_options.playerNames,char[6][30],names of the local players
 0x5013ec,g_playerNationalities,int[6],nationality (flags atlas cell) of each local player
-0x501408,g_forceFeedbackEnabled,int,"controls menu, force feedback on / off"
-0x50140c,g_forceLevel,int,"controls menu ""Force"" slider"
-0x501410,g_forceSensitivity,int,controls menu sensitivity slider
-0x501414,g_forceDeadZone,int,controls menu dead zone slider
+0x501408,g_forceOptions.enabled,int,"controls menu, force feedback on / off"
+0x501408,g_forceOptions,ForceOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50140c,g_forceOptions.level,int,"controls menu ""Force"" slider"
+0x501410,g_forceOptions.sensitivity,int,controls menu sensitivity slider
+0x501414,g_forceOptions.deadZone,int,controls menu dead zone slider
 0x501418,g_detailSettings,int[8],eight detail sliders in graphics menu order ([0] View Distance ... [7] Fog)
-0x50141c,g_trackDetail,int,"detail setting [1], ""Track Detail"""
-0x501420,g_opponentDetail,int,"detail setting [2], ""Opponent Detail"""
-0x501424,g_playerDetail,int,"detail setting [3], ""Player Detail"""
-0x501428,g_effectDetail,int,"detail setting [4], ""Effect Detail"""
-0x50142c,g_reflectionDetail,int,"detail setting [5], ""Reflections"""
-0x501434,g_fogEnabled,int,"detail setting [7], ""Fog"""
+0x501418,g_detail,DetailOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50141c,g_detail.track,int,"detail setting [1], ""Track Detail"""
+0x501420,g_detail.opponents,int,"detail setting [2], ""Opponent Detail"""
+0x501424,g_detail.player,int,"detail setting [3], ""Player Detail"""
+0x501428,g_detail.effects,int,"detail setting [4], ""Effect Detail"""
+0x50142c,g_detail.reflections,int,"detail setting [5], ""Reflections"""
+0x501434,g_detail.fog,int,"detail setting [7], ""Fog"""
 0x501438,g_soundVolumes,int[6],"[0] Engine, [1] Sound Effects, [2] Speech, [3] Ingame Music, [4] Menu Music"
-0x50143c,g_effectsVolume,int,"sound volume [1], ""Sound Effects"""
-0x501440,g_speechVolume,int,"sound volume [2], ""Speech"""
-0x501444,g_ingameMusicVolume,int,"sound volume [3], ""Ingame Music"""
-0x501448,g_menuMusicVolume,int,"sound volume [4], ""Menu Music"""
-0x501450,g_netRace,class NetRace*,NetRace* / RaceMode* of the running race
+0x501438,g_volumes,SoundVolumes,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50143c,g_volumes.effects,int,"sound volume [1], ""Sound Effects"""
+0x501440,g_volumes.speech,int,"sound volume [2], ""Speech"""
+0x501444,g_volumes.ingameMusic,int,"sound volume [3], ""Ingame Music"""
+0x501448,g_volumes.menuMusic,int,"sound volume [4], ""Menu Music"""
+0x501450,g_race.netRace,class NetRace*,NetRace* / RaceMode* of the running race
 0x501450,g_netRace_,H6Race*,"same address, declared H6Race* in this file only"
-0x501454,g_networkGame,int,set to 1 only on the network path
-0x501458,g_arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
-0x50145c,g_damageEnabled,int,"1 in the championship branch, 0 in arcade; gates car damage"
-0x501460,g_ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown"
-0x501464,g_gameMode,int,"0 Championship, 1 Single Rally, 2 Single Stage, 3 Time Trial (menu choice)"
-0x501468,g_lapCount,int,"laps of the race, ""N/M"" lap counter"
-0x50146c,g_replaySpeed,int,"1 normal, 2 paused, 3 slow, 4 fast"
-0x501470,g_demoMode,BYTE,demo / attract mode
-0x501471,g_sessionScores,char,"""/s"" on the command line; data/highscores/sessionscores.hs"
-0x501472,g_relayRace,char,"""/r"" on the command line; SaveGame::LoadRelay / savegame/relay.sav"
-0x501473,g_dataCorrupted,unsigned char,set when a config file's CRC is wrong; blocks the records
-0x501478,g_paceNotesEnabled,int,"game settings menu ""Pace Notes"""
-0x50147c,g_speechEnabled,int,sound menu toggle; every comment's QueueSpeech is gated by it
-0x501480,g_qualifyRequired,int,"when set, a place below 3 or 6 ends the championship"
-0x501488,g_steeringExponent,float,input.ini SteeringExponent
-0x50148c,g_throttleExponent,float,input.ini ThrottleExponent
-0x501490,g_brakeExponent,float,input.ini BrakeExponent
+0x501450,g_race,RaceSetup,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501454,g_race.networkGame,int,set to 1 only on the network path
+0x501458,g_race.arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
+0x50145c,g_race.damageEnabled,int,"1 in the championship branch, 0 in arcade; gates car damage"
+0x501460,g_race.ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown"
+0x501464,g_race.gameMode,int,"0 Championship, 1 Single Rally, 2 Single Stage, 3 Time Trial (menu choice)"
+0x501468,g_race.lapCount,int,"laps of the race, ""N/M"" lap counter"
+0x50146c,g_race.replaySpeed,int,"1 normal, 2 paused, 3 slow, 4 fast"
+0x501470,g_race.demoMode,BYTE,demo / attract mode
+0x501471,g_race.sessionScores,char,"""/s"" on the command line; data/highscores/sessionscores.hs"
+0x501472,g_race.relayRace,char,"""/r"" on the command line; SaveGame::LoadRelay / savegame/relay.sav"
+0x501473,g_race.dataCorrupted,unsigned char,set when a config file's CRC is wrong; blocks the records
+0x501478,g_assists.paceNotesEnabled,int,"game settings menu ""Pace Notes"""
+0x501478,g_assists,AssistOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50147c,g_assists.speechEnabled,int,sound menu toggle; every comment's QueueSpeech is gated by it
+0x501480,g_assists.qualifyRequired,int,"when set, a place below 3 or 6 ends the championship"
+0x501488,g_inputExponents.steering,float,input.ini SteeringExponent
+0x501488,g_inputExponents,InputExponents,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50148c,g_inputExponents.throttle,float,input.ini ThrottleExponent
+0x501490,g_inputExponents.brake,float,input.ini BrakeExponent
 0x501498,g_unlockState,int[0x16],block of unlock counters saved in options.cfg
-0x50149c,g_unlockedArcadeRallies,int,unlock counter clamping the arcade rally choice
+0x501498,g_unlocks,UnlockState,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x50149c,g_unlocks.arcadeRallies,int,unlock counter clamping the arcade rally choice
 0x5014b0,g_unlockedArcadeStages,int[],unlock counters clamping the arcade stage choice
-0x5014c8,g_expertUnlocked,BYTE,unlocks Expert; gates the car mask of the time trial
-0x5014c9,g_arcadeExpertUnlocked,BYTE,the arcade counterpart of the expert unlock
-0x5014cc,g_unlockedCars,DWORD,"bit mask of cars, ANDed into the car selection"
-0x5014d0,g_unlockedArcadeCars,DWORD,the arcade bit mask of cars
-0x5014d4,g_carMaskByDifficulty,DWORD[],car mask indexed by the difficulty
+0x5014c8,g_unlocks.expert,BYTE,unlocks Expert; gates the car mask of the time trial
+0x5014c9,g_unlocks.arcadeExpert,BYTE,the arcade counterpart of the expert unlock
+0x5014cc,g_unlocks.cars,DWORD,"bit mask of cars, ANDed into the car selection"
+0x5014d0,g_unlocks.arcadeCars,DWORD,the arcade bit mask of cars
+0x5014d4,g_unlocks.carsByDifficulty,DWORD[],car mask indexed by the difficulty
 0x5014d8,g_intermediateCarMask,DWORD,element [1] of the car masks by difficulty
-0x5014e0,g_availableCarMasks,int[],"car mask per ""Available Cars"" setting"
+0x5014e0,g_unlocks.availableCars,int[],"car mask per ""Available Cars"" setting"
 0x50150c,g_cpuGapsNovice,float,game ini key CPUGapsNovice
 0x501510,g_cpuGapsIntermediate,float,game ini key CPUGapsIntermediate
 0x501514,g_cpuGapsExpert,float,game ini key CPUGapsExpert
@@ -340,15 +349,15 @@ address,name,type,evidence
 0x508bd8,H2b_toggleX,float,x of the option toggles
 0x508bdc,g_startDemo,int,"nonzero: result 6 of the main menu starts RunDemo instead of quitting; only ever set to 0, the idle timer is compiled out"
 0x508be0,g_demoIndex,int,"demo to play next, cycles 0..2"
-0x508be8,g_leaderColor,DWORD,standings colour of the first line
-0x508bec,g_notStartedColor,DWORD,standings colour of a player that has not started
-0x508bf0,g_localPlayerColor,DWORD,standings colour of the local player
-0x508bf4,g_splitBehindColor,DWORD,"colour of a ""+"" split difference"
-0x508bf8,g_splitAheadColor,DWORD,"colour of a ""-"" split difference"
-0x508bfc,g_menuTitleColor,DWORD,colour of the menu titles
-0x508c04,g_menuItemColor,DWORD,colour of every unselected menu entry
-0x508c08,g_menuUnavailableColor,Color,colour of menu entries that cannot be chosen
-0x508c0c,g_menuSelectedColor,DWORD,colour of the selected menu entry
+0x508be8,TextColors::leader,DWORD,standings colour of the first line
+0x508bec,TextColors::notStarted,DWORD,standings colour of a player that has not started
+0x508bf0,TextColors::localPlayer,DWORD,standings colour of the local player
+0x508bf4,TextColors::splitBehind,DWORD,"colour of a ""+"" split difference"
+0x508bf8,TextColors::splitAhead,DWORD,"colour of a ""-"" split difference"
+0x508bfc,TextColors::title,DWORD,colour of the menu titles
+0x508c04,TextColors::item,DWORD,colour of every unselected menu entry
+0x508c08,TextColors::unavailable,Color,colour of menu entries that cannot be chosen
+0x508c0c,TextColors::selected,DWORD,colour of the selected menu entry
 0x508c10,s_toggleX,float,x of the option toggles; nobody reads it
 0x508c14,g_infoTextColor,TA_Black,"0xff000000, colour of the rally info texts"
 0x508c98,g_inCarCameraLookAt,Vec3,copy of preset 6's lookAt
@@ -493,13 +502,13 @@ address,name,type,evidence
 0x57ba20,g_leftButtonPressed,int,"set by the mouse hook on WM_LBUTTONDOWN, cleared by its readers"
 0x57ba24,g_rightButtonPressed,int,set by the mouse hook on WM_RBUTTONDOWN
 0x57ba28,g_keyPressed,unsigned char[0x100],"byte per virtual key, set by the keyboard hook on key down, cleared by ClearKeys"
-0x57ba35,g_keyPressedReturn,unsigned char,element VK_RETURN (0x0d) of the key-pressed array
-0x57ba43,g_keyPressedEscape,unsigned char,element VK_ESCAPE (0x1b) of the key-pressed array
-0x57ba48,g_keyPressedSpace,unsigned char,element VK_SPACE (0x20) of the key-pressed array
-0x57ba4d,g_keyPressedLeft,unsigned char,element VK_LEFT (0x25) of the key-pressed array
-0x57ba4e,g_keyPressedUp,unsigned char,element VK_UP (0x26) of the key-pressed array
-0x57ba4f,g_keyPressedRight,unsigned char,element VK_RIGHT (0x27) of the key-pressed array
-0x57ba50,g_keyPressedDown,unsigned char,element VK_DOWN (0x28) of the key-pressed array
+0x57ba35,g_keyPressed[VK_RETURN],unsigned char,element VK_RETURN (0x0d) of the key-pressed array
+0x57ba43,g_keyPressed[VK_ESCAPE],unsigned char,element VK_ESCAPE (0x1b) of the key-pressed array
+0x57ba48,g_keyPressed[VK_SPACE],unsigned char,element VK_SPACE (0x20) of the key-pressed array
+0x57ba4d,g_keyPressed[VK_LEFT],unsigned char,element VK_LEFT (0x25) of the key-pressed array
+0x57ba4e,g_keyPressed[VK_UP],unsigned char,element VK_UP (0x26) of the key-pressed array
+0x57ba4f,g_keyPressed[VK_RIGHT],unsigned char,element VK_RIGHT (0x27) of the key-pressed array
+0x57ba50,g_keyPressed[VK_DOWN],unsigned char,element VK_DOWN (0x28) of the key-pressed array
 0x57ba58,g_keyPressedDigits,BYTE[],elements '0'.. (0x30) of the key-pressed array
 0x57bb28,g_keyStates,unsigned char[0x100],"byte per virtual key: 0x80 held, bit 0 toggled"
 0x57bc58,g_keyRepeatEnabled,int,lets the hook report repeats

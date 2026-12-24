@@ -40,6 +40,21 @@ int g_reflectionByLevel[5] = {0, 0, 1, 1, 1};            // 0x5015e4
 int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
 int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
 int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
+int g_setupAdvancedOptions;  // 0x56b0f8
+void* g_shaderFiles[0x40];  // 0x56b0fc
+char g_typedProductKey[MAX_PATH];  // 0x56b1fc
+char g_installPath[0x400];  // 0x56b300
+Progress g_progress;  // 0x56b700
+Settings g_settings;  // 0x56b8c8
+HANDLE g_setupImage1;  // 0x56b960
+HANDLE g_setupImage0;  // 0x56b964
+RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
+int g_selectedAdapter;  // 0x56b984
+int g_selectedSoundDevice;  // 0x56b988
+HICON g_appIcon;  // 0x56b98c
+int g_settingsMissing;  // 0x56b990
+int g_progressInvalid;  // 0x56b994
+int g_setupOnly;  // 0x56b998
 
 // The display adapter list: preallocates 64 entries.
 // 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
@@ -88,7 +103,7 @@ void StoreInstallPath(void)
         g_installPath[i] = 0;
     }
 
-    SetRegistryString(g_registryKey, g_hdPathValueName, g_installPath);
+    SetRegistryString(g_registryKey, "HDPath", g_installPath);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1b40
@@ -104,9 +119,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
     g_commandLine = new CommandLine(commandLine);
     for (int i = 0; i < g_commandLine->GetCount(); i++) {
         if (!_stricmp(g_commandLine->GetArg(i), "/s")) {
-            g_sessionScores = 1;
+            g_race.sessionScores = 1;
         } else if (!_stricmp(g_commandLine->GetArg(i), "/r")) {
-            g_relayRace = 1;
+            g_race.relayRace = 1;
         }
     }
     g_appIcon = LoadIconA(instance, MAKEINTRESOURCE(0x66));
@@ -634,7 +649,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
     g_renderDevice = g_adapterEntries[g_selectedAdapter].adapter;
     if (g_renderDevice->GetCaps()[1] & 8) {
-        DAT_005012e0 = 1;
+        g_renderOptions.unk00 = 1;
     }
     HCURSOR cursor = LoadCursorA(NULL, IDC_ARROW);
     int flags = 0;
@@ -705,11 +720,11 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 
     if ((g_renderDevice->HasEffect(1) && g_renderDevice->HasEffect(3) && g_renderDevice->HasEffect(11)) ||
         (g_renderDevice->HasEffect(2) && g_renderDevice->HasEffect(4) && g_renderDevice->HasEffect(12))) {
-        g_cubeReflections = 1;
+        g_renderOptions.cubeReflections = 1;
     }
     if ((g_renderDevice->HasEffect(6) && g_renderDevice->HasEffect(8) && g_renderDevice->HasEffect(13)) ||
         (g_renderDevice->HasEffect(7) && g_renderDevice->HasEffect(9) && g_renderDevice->HasEffect(14))) {
-        g_standardReflections = 1;
+        g_renderOptions.standardReflections = 1;
     }
 
     g_keyboardInput = new T_56b0bc();
@@ -991,7 +1006,7 @@ int PromptProductKey(HINSTANCE instance)
             accepted = 1;
             break;
         }
-        MessageBoxA(NULL, g_invalidKeyMessage, g_errorTitle, MB_ICONHAND | MB_SYSTEMMODAL);
+        MessageBoxA(NULL, "Invalid CD Key", "ERROR", MB_ICONHAND | MB_SYSTEMMODAL);
     }
     StoreProductKey(accepted);
     return accepted;
@@ -1109,8 +1124,8 @@ void LoadProgressFile(const char* name)
         } else if (file.GetSize() == 0x1bc) {
             file.Read(&g_progress, 0x1bc);
             if (g_progress.magic == PROGRESS_MAGIC_OLD) {
-                g_progress.paceNotesEnabled = 1;
-                g_progress.speechEnabled = 1;
+                g_progress.assists.paceNotesEnabled = 1;
+                g_progress.assists.speechEnabled = 1;
                 valid = true;
             }
         }
@@ -1119,22 +1134,17 @@ void LoadProgressFile(const char* name)
         StoreProductKey(0);
         g_progressInvalid = 1;
     } else {
-        memcpy(g_playerProfile, g_progress.player, sizeof(g_playerProfile));
-        g_forceFeedbackEnabled = g_progress.forceFeedbackEnabled;
-        g_forceLevel = g_progress.forceLevel;
-        g_forceSensitivity = g_progress.forceSensitivity;
-        g_forceDeadZone = g_progress.forceDeadZone;
-        memcpy(g_detailSettings, g_progress.detail, sizeof(g_detailSettings));
-        memcpy(g_soundVolumes, g_progress.soundVolumes, sizeof(g_soundVolumes));
+        g_options = g_progress.options;
+        g_forceOptions = g_progress.force;
+        g_detail = g_progress.detail;
+        g_volumes = g_progress.volumes;
         memcpy(g_productKeyBlob, g_progress.key, sizeof(g_productKeyBlob));
-        memcpy(g_unlockState, g_progress.unlockState, sizeof(g_unlockState));
-        g_paceNotesEnabled = g_progress.paceNotesEnabled;
-        g_speechEnabled = g_progress.speechEnabled;
-        g_qualifyRequired = g_progress.qualifyRequired;
-        g_unlockState[18] = 0x55;
-        g_unlockState[19] = 0x15155;
-        g_unlockState[20] = 0x155555;
-        g_unlockState[21] = 0x3fffff;
+        g_unlocks = g_progress.unlocks;
+        g_assists = g_progress.assists;
+        g_unlocks.availableCars[0] = 0x55;
+        g_unlocks.availableCars[1] = 0x15155;
+        g_unlocks.availableCars[2] = 0x155555;
+        g_unlocks.availableCars[3] = 0x3fffff;
         if (!ValidateProductKey(GetProductKey())) {
             StoreProductKey(0);
         }
@@ -1148,18 +1158,13 @@ void LoadProgressFile(const char* name)
 void SaveProgressFile(const char* name)
 {
     g_progress.magic = PROGRESS_MAGIC;
-    memcpy(g_progress.player, g_playerProfile, sizeof(g_playerProfile));
-    g_progress.forceFeedbackEnabled = g_forceFeedbackEnabled;
-    g_progress.forceLevel = g_forceLevel;
-    g_progress.forceSensitivity = g_forceSensitivity;
-    g_progress.forceDeadZone = g_forceDeadZone;
-    memcpy(g_progress.detail, g_detailSettings, sizeof(g_detailSettings));
-    memcpy(g_progress.soundVolumes, g_soundVolumes, sizeof(g_soundVolumes));
+    g_progress.options = g_options;
+    g_progress.force = g_forceOptions;
+    g_progress.detail = g_detail;
+    g_progress.volumes = g_volumes;
     memcpy(g_progress.key, g_productKeyBlob, sizeof(g_productKeyBlob));
-    memcpy(g_progress.unlockState, g_unlockState, sizeof(g_unlockState));
-    g_progress.paceNotesEnabled = g_paceNotesEnabled;
-    g_progress.speechEnabled = g_speechEnabled;
-    g_progress.qualifyRequired = g_qualifyRequired;
+    g_progress.unlocks = g_unlocks;
+    g_progress.assists = g_assists;
     File file(name, 0x82);
     file.Write(&g_progress, sizeof(Progress));
     file.Close();
@@ -1189,12 +1194,12 @@ void AutoDetectDetail(void)
         } else if (memory > 40) {
             level = 1;
         }
-        g_detailSettings[0] = g_viewDistanceByLevel[level];
-        g_detailSettings[1] = g_trackDetailByLevel[level];
-        g_detailSettings[5] = g_reflectionByLevel[level];
-        g_detailSettings[4] = g_effectDetailByLevel[level];
-        g_detailSettings[3] = g_playerDetailByLevel[level];
-        g_detailSettings[2] = g_opponentDetailByLevel[level];
+        g_detail.viewDistance = g_viewDistanceByLevel[level];
+        g_detail.track = g_trackDetailByLevel[level];
+        g_detail.reflections = g_reflectionByLevel[level];
+        g_detail.effects = g_effectDetailByLevel[level];
+        g_detail.player = g_playerDetailByLevel[level];
+        g_detail.opponents = g_opponentDetailByLevel[level];
     }
 }
 

@@ -18,7 +18,6 @@
 /* Globals */
 extern char g_installPath[0x400]; /* game install directory */  // 0x56b300
 extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0x56b0a8
-extern char g_hdPathValueName[];      /* "HDPath" */  // 0x501634
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
@@ -644,8 +643,6 @@ public:
 /* winmain.cpp */
 extern CommandLine* g_commandLine;  // 0x56b0c4
 extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */  // 0x56b998
-extern char g_sessionScores; /* "/s" */  // 0x501471
-extern char g_relayRace; /* "/r" */  // 0x501472
 extern HICON g_appIcon;  // 0x56b98c
 extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */  // 0x56b968
 extern HANDLE g_setupImage1, g_setupImage0; /* setup dialog images */  // 0x56b960, 0x56b964
@@ -709,31 +706,113 @@ void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
 extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
 extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
-// Option blocks saved in the progress file (initialised data in .data).
-extern int g_playerProfile[0x41];  /* player profile ("Player 1" at +0x38) */  // 0x501300
-extern int g_forceFeedbackEnabled, g_forceLevel, g_forceSensitivity, g_forceDeadZone;  // 0x501408, 0x50140c, 0x501410, 0x501414
-extern int g_detailSettings[8];     /* detail settings ([0]-[5] set by AutoDetectDetail) */  // 0x501418
-extern int g_soundVolumes[6];  // 0x501438
-extern int g_paceNotesEnabled, g_speechEnabled, g_qualifyRequired;  // 0x501478, 0x50147c, 0x501480
-extern int g_unlockState[0x16];  /* [18]-[21] look like unlock bitmasks */  // 0x501498
+// Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
+// VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
+struct RenderOptions {
+    int unk00;                 // 0x00: set by OpenWindowAndCreateSubsystems, never read
+    int renderToTexture;       // 0x04: the device can render into textures
+    int cubeReflections;       // 0x08
+    int standardReflections;   // 0x0c
+    int loadCarEnvMaps;        // 0x10
+    int alphaBlendingOff;      // 0x14
+    float drawDistance;        // 0x18
+};
+extern RenderOptions g_renderOptions;  // 0x5012e0
+// Saved in the progress file: GameOptions, ForceOptions, DetailOptions, SoundVolumes, AssistOptions, UnlockState.
+struct GameOptions {
+    int imperialUnits;         // 0x00: miles instead of kilometres
+    int ghostCarEnabled;       // 0x04
+    int mirrorEnabled;         // 0x08
+    int nameTagsEnabled;       // 0x0c
+    int gaugesEnabled;         // 0x10
+    int ghostMode;             // 0x14
+    int damageEffects;         // 0x18
+    int wildlifeEnabled;       // 0x1c
+    int availableCars;         // 0x20: index into UnlockState::availableCarMasks
+    int kickoutTime;           // 0x24
+    int selectedCamera;        // 0x28: 0..5
+    int difficulty;            // 0x2c: enum Difficulty
+    int arcadeLapsOption;      // 0x30: index into g_arcadeLapCounts
+    int playerCount;           // 0x34
+    char playerNames[6][30];   // 0x38
+    int playerNationalities[6];        // 0xec
+};
+extern GameOptions g_options;  // 0x501300
+struct ForceOptions {
+    int enabled;               // 0x00
+    int level;                 // 0x04: percent
+    int sensitivity;           // 0x08: percent
+    int deadZone;              // 0x0c: percent
+};
+extern ForceOptions g_forceOptions;  // 0x501408
+struct DetailOptions { // [0x00]-[0x14] set by AutoDetectDetail
+    int viewDistance;          // 0x00: percent
+    int track;                 // 0x04: 0..3
+    int opponents;             // 0x08: 0..4
+    int player;                // 0x0c: 0..4
+    int effects;               // 0x10: 0 off, 2 high
+    int reflections;           // 0x14: 0 off, 1 standard, 2 cube
+    int alphaBlending;         // 0x18
+    int fog;                   // 0x1c
+};
+extern DetailOptions g_detail;  // 0x501418
+struct SoundVolumes { // percent
+    int engine;                // 0x00
+    int effects;               // 0x04
+    int speech;                // 0x08
+    int ingameMusic;           // 0x0c
+    int menuMusic;             // 0x10
+    int unk14;                 // 0x14: 1, only saved and loaded
+};
+extern SoundVolumes g_volumes;  // 0x501438
+// The race that is set up or running.
+struct RaceSetup {
+    class NetRace* netRace;    // 0x00: the network race mode
+    int networkGame;           // 0x04
+    int arcadeMode;            // 0x08
+    int damageEnabled;         // 0x0c
+    int ftcRace;               // 0x10
+    int gameMode;              // 0x14: enum GameMode
+    int lapCount;              // 0x18
+    int replaySpeed;           // 0x1c: 1 normal, 2 paused, 3 slow, 4 fast
+    BYTE demoMode;             // 0x20: demo / attract mode
+    char sessionScores;        // 0x21: "/s"
+    char relayRace;            // 0x22: "/r"
+    BYTE dataCorrupted;        // 0x23: a checksum was wrong
+};
+extern RaceSetup g_race;  // 0x501450
+struct AssistOptions {
+    int paceNotesEnabled;      // 0x00
+    int speechEnabled;         // 0x04
+    int qualifyRequired;       // 0x08
+};
+extern AssistOptions g_assists;  // 0x501478
+struct UnlockState {
+    int rallies;               // 0x00: rallies unlocked
+    int arcadeRallies;         // 0x04
+    int stages[5];             // 0x08: per rally
+    int arcadeStages[5];       // 0x1c
+    BYTE expert;               // 0x30
+    BYTE arcadeExpert;         // 0x31
+    DWORD cars;                // 0x34: a bit per car
+    DWORD arcadeCars;          // 0x38
+    DWORD carsByDifficulty[3]; // 0x3c: cars allowed per enum Difficulty
+    int availableCars[4];      // 0x48: cars allowed per GameOptions::availableCars
+};
+extern UnlockState g_unlocks;  // 0x501498
 
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
 struct Progress {
     DWORD magic;              // 0x000
-    int player[0x41];         // 0x004
-    int forceFeedbackEnabled; // 0x108
-    int forceLevel;           // 0x10c
-    int forceSensitivity;     // 0x110
-    int forceDeadZone;        // 0x114
-    int detail[8];            // 0x118
-    int soundVolumes[6];      // 0x138
+    GameOptions options;      // 0x004
+    ForceOptions force;       // 0x108
+    DetailOptions detail;     // 0x118
+    SoundVolumes volumes;     // 0x138
     unsigned char key[20];    // 0x150: product key blob
-    int unlockState[0x16];    // 0x164
-    int paceNotesEnabled;     // 0x1bc
-    int speechEnabled;        // 0x1c0
-    int qualifyRequired;      // 0x1c4
+    UnlockState unlocks;      // 0x164
+    AssistOptions assists;    // 0x1bc
 };
 extern Progress g_progress;  // 0x56b700
 extern int g_progressInvalid;  // 0x56b994
@@ -747,7 +826,6 @@ int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
-extern int DAT_005012e0, g_cubeReflections, g_standardReflections;  // 0x5012e8, 0x5012ec
 extern int g_sampleRates[], g_voiceCounts[];  // 0x5015b0, 0x501590
 void LoadLanguageTexts(int language);
 
@@ -817,8 +895,6 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-extern int g_networkGame;  // 0x501454
-extern unsigned char g_dataCorrupted;  // 0x501473
 extern unsigned short g_crcTable[256];  // 0x4f2c10
 
 /* language.cpp: languages and the game's text table */
@@ -845,8 +921,6 @@ void LoadLanguageList(void);
 extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
 extern char g_typedProductKey[];            /* product key typed into the key dialog */  // 0x56b1fc
-extern char g_errorTitle[];            /* "ERROR" */  // 0x501774
-extern char g_invalidKeyMessage[];            /* invalid key message */  // 0x501cd4
 const char* GetProductKey(void);
 int ValidateProductKey(const char* key);     /* validates a product key */
 int PromptProductKey(HINSTANCE instance);

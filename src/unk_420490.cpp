@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_420490.h"
 #include "profile_names.h"
@@ -45,19 +46,19 @@ void CarBody::SetScale(Vec3 s)
 static Color g_opaqueBlack(0xff000000);  // 0x50892c
 
 // FUNCTION: RALLYTROPHY 0x4205a0
-// SYMBOL: _$E21
+// SYMBOL: _$E31
 void Anchor4205a0();
 
 // FUNCTION: RALLYTROPHY 0x4205b0
-// SYMBOL: _$E18
+// SYMBOL: _$E28
 void Anchor4205b0();
 
 // FUNCTION: RALLYTROPHY 0x4205c0
-// SYMBOL: _$E20
+// SYMBOL: _$E30
 void Anchor4205c0();
 
 // FUNCTION: RALLYTROPHY 0x4205d0
-// SYMBOL: _$E19
+// SYMBOL: _$E29
 void Anchor4205d0();
 
 // FUNCTION: RALLYTROPHY 0x4242a0
@@ -232,9 +233,6 @@ void StageScreen::Release()
 }
 
 // 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
-extern DWORD g_unlockedCars, g_unlockedArcadeCars, g_intermediateCarMask, g_carMaskByDifficulty[];  // 0x5014cc, 0x5014d0, 0x5014d8, 0x5014d4
-extern int g_arcadeMode, g_networkGame, g_gameMode, g_difficulty, g_availableCars;  // 0x501458, 0x501454, 0x501464, 0x50132c, 0x501320
-extern char g_expertUnlocked;  // 0x5014c8
 extern int g_carOrder[];  // 0x4f6150
 
 // FUNCTION: RALLYTROPHY 0x421e30
@@ -249,14 +247,14 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
     net = race;
     Setup(game);
     int i = 0;
-    DWORD sel = g_unlockedCars;
-    if (g_arcadeMode != 0 && g_networkGame == 0) sel = g_unlockedArcadeCars;
-    if (g_networkGame != 0) {
-        sel &= g_availableCarMasks[g_availableCars];
-    } else if (g_gameMode != MODE_TIME_TRIAL) {
-        sel &= g_carMaskByDifficulty[g_difficulty];
-    } else if (!g_expertUnlocked) {
-        sel &= g_intermediateCarMask;
+    DWORD sel = g_unlocks.cars;
+    if (g_race.arcadeMode != 0 && g_race.networkGame == 0) sel = g_unlocks.arcadeCars;
+    if (g_race.networkGame != 0) {
+        sel &= g_unlocks.availableCars[g_options.availableCars];
+    } else if (g_race.gameMode != MODE_TIME_TRIAL) {
+        sel &= g_unlocks.carsByDifficulty[g_options.difficulty];
+    } else if (!g_unlocks.expert) {
+        sel &= g_unlocks.carsByDifficulty[DIFFICULTY_INTERMEDIATE];
     }
     carSel[1] = 0;
     if (0 < count) {
@@ -300,6 +298,7 @@ ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
     { "Height", CONFIG_INT },
     { "Weight", CONFIG_INT },
 };
+int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f6150: car index per place in the menu
 
 // 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
 #if 0
@@ -521,8 +520,6 @@ void StageScreen::LoadCars()
 // ---- StageScreen::RefreshUnits (0x423b90) and StageScreen::Layout (0x421fa0) ----
 
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-extern Color g_menuUnavailableColor;  // 0x508c08
-extern int g_playerCount;  // 0x501334
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 static inline int Bal(int a) { return a; }
@@ -571,10 +568,10 @@ void StageScreen::RefreshUnits()
 #endif
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.GetInt(key);                                  \
-        if (g_playerProfile[0] != 0) v = (int)((float)v * K);    \
+        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
         _itoa(v, buf, 10);                             \
         SetText(e->field, buf);                               \
-        if (g_playerProfile[0] != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
+        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
         else AddText(e->field, GetText(metric)); }
         UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
         UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
@@ -757,7 +754,7 @@ int StageScreen::Layout()
             m_game->Update();
             m_game->DrawVideo(0);
             text->SetScaleX(g_screenScaleX + g_screenScaleX);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->SetScaleY(g_screenScaleY + g_screenScaleY);
             text->Print(g_renderDevice, KTitleX * g_screenScaleX, KTitleY * g_screenScaleY, GetText(0x65), 0, 1.0f, 1.0f);
             StageEntry* entry = &entries[list[carSel[0]].car];
@@ -774,11 +771,11 @@ int StageScreen::Layout()
                 Vec2 one;
                 // fakematch: the (1, 1) stores are written in both arms so VC6 does not hoist them out of the loop
                 if (selected) {
-                    rc = Color(g_menuSelectedColor);
+                    rc = Color(TextColors::selected.value);
                     one.x = 1.0f;
                     one.y = 1.0f;
                 } else {
-                    rc = Color(g_menuItemColor);
+                    rc = Color(TextColors::item.value);
                     one.x = 1.0f;
                     one.y = 1.0f;
                 }
@@ -800,12 +797,12 @@ int StageScreen::Layout()
                 }
                 case 1: {
                     if (!avail) {
-                        text->SetColorObj(Color(g_menuUnavailableColor.value));
+                        text->SetColorObj(Color(TextColors::unavailable.value));
                     }
                     text->Print(g_renderDevice, x, y, strC.c_str(), 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
-                        DrawSpinner(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, 1, g_menuUnavailableColor, 0, 0, 0);
+                        DrawSpinner(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, 1, TextColors::unavailable, 0, 0, 0);
                     } else {
                         DrawSelector(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, selected, automaticGears, 0, 1);
                     }
@@ -813,11 +810,11 @@ int StageScreen::Layout()
                 }
                 case 2:
                     if (!avail) {
-                        text->SetColorObj(Color(g_menuUnavailableColor.value));
+                        text->SetColorObj(Color(TextColors::unavailable.value));
                     }
                     y = K42 * sy + y;
                     text->Print(g_renderDevice, x, y, strA.c_str(), 0, 1.0f, 1.0f);
-                    if (!selected) text->SetColorObj(Color(g_menuItemColor)); else text->SetColorObj(Color(g_menuSelectedColor));
+                    if (!selected) text->SetColorObj(Color(TextColors::item.value)); else text->SetColorObj(Color(TextColors::selected.value));
                     break;
                 case 3:
                     y = K610 * sy;
@@ -890,11 +887,11 @@ int StageScreen::Layout()
                 text2->SetScaleX(ia);
                 text2->SetScaleY(ib);
             }
-            if (g_playerCount > 1) {
+            if (g_options.playerCount > 1) {
                 text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 184.0f, "%s %i: %s", GetText(0x94),
-                             player + 1, ((ProfileNamesView*)g_playerProfile)->name[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
+                             player + 1, g_options.playerNames[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
                 text->SetScale(g_screenScaleX, g_screenScaleY);
             }
             g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);

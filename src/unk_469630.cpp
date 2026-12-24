@@ -440,9 +440,9 @@ void Car::DrawGauges()
     int gear = TEX->gear;
 #endif
     Sprite* base;
-    if (!g_gaugesEnabled) {
+    if (!g_options.gaugesEnabled) {
         base = g_game->meters;
-    } else if (g_playerProfile[0]) {
+    } else if (g_options.imperialUnits) {
         base = metersMph;
     } else {
         base = metersKmh;
@@ -492,7 +492,7 @@ void Car::DrawGauges()
     g_renderDevice->SetMaterial(gear);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
-    if (!g_gaugesEnabled) {
+    if (!g_options.gaugesEnabled) {
         return;
     }
     {

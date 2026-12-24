@@ -6,7 +6,6 @@
 #include <string.h>
 #include <windows.h>
 
-extern char g_emptyString[];            // default player name [0x5070b0]
 int g_recordVersion20010823 = 0x20010823;   // 0x4ff344
 int g_recordVersion20011129 = 0x20011129;   // 0x4ff348
 int g_recordVersion20020111 = 0x20020111;   // 0x4ff34c
@@ -58,7 +57,7 @@ void RecordTable::SetDefaults()
                     ScoreRecord* record = (ScoreRecord*)records + ((base + h) * 23 + k) * 10 + e;
                     char* p = &record->carModel;
                     memset(record, 0, sizeof(ScoreRecord));
-                    strcpy(record->name, g_emptyString);
+                    strcpy(record->name, "");
                     record->date = now;
                     p[-1] = 0;
                     p[0] = car;

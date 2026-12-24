@@ -80,9 +80,13 @@ ConfigKey g_languageKeys[61] = {   // 0x4f2598
     { "LanguageInitials20", CONFIG_STRING },
     { "LanguageId20", CONFIG_INT },
 };
+char g_textLine[0x400];  // 0x5070e0
+char* g_texts[0x1a3];  // 0x5074e0
+int g_currentLanguage;  // 0x507b6c
+int g_languageIds[20];  // 0x507b70
+int g_languageCount;  // 0x507e40
+int g_textsLoaded;  // 0x507e44
 
-extern int g_currentLanguage;          /* current language */  // 0x507b6c
-extern int g_languageCount;          /* language count */  // 0x507e40
 
 // FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50

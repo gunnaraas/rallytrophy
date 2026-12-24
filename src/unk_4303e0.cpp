@@ -12,6 +12,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_445e80.h"
@@ -74,7 +75,7 @@ Game::Game()
     unk0 = 0;
     save = new SaveGame;
     replayStore = new ReplayFiles;
-    if (g_sessionScores) {
+    if (g_race.sessionScores) {
         remoteRecords = new RecordTable;
     }
 }
@@ -122,9 +123,8 @@ extern "C" void __fastcall ReleaseMenus(Game*);
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
 extern "C" void __fastcall FUN_004a95d0(void*);
 #endif
-extern int g_ftcRace;  // 0x501460
-extern int g_damageEnabled;  // 0x50145c
-extern int g_startDemo;  // 0x508bdc
+int g_startDemo;  // 0x508bdc
+int g_demoIndex;  // 0x508be0
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern const ConfigKey G9_GameIniKeys[12];
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
@@ -161,18 +161,18 @@ void Game::Run() {
     while (1) {
         if (g_quitRequested) goto G2_cleanup;
         int state = RunMainMenu();
-        g_ftcRace = 0;
+        g_race.ftcRace = 0;
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
-                SaveProgressFile("data/options.cfg"); g_arcadeMode = 0; g_damageEnabled = 1; g_dataCorrupted = 0;
-                StartRace(); g_relayRace = 0;
+                SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 0; g_race.damageEnabled = 1; g_race.dataCorrupted = 0;
+                StartRace(); g_race.relayRace = 0;
                 textures1.Clear();
                 textures2.Clear();
                 models.Clear();
                 break;
             case 1:
-                g_relayRace = 0; SaveProgressFile("data/options.cfg"); g_arcadeMode = 1; g_damageEnabled = 0; g_dataCorrupted = 0;
+                g_race.relayRace = 0; SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 1; g_race.damageEnabled = 0; g_race.dataCorrupted = 0;
                 // 2026-12-18 (iteration 269): was FUN_00433bc0() (previous text: commit 403cd46).
                 RunArcade();
                 textures1.Clear();
@@ -180,7 +180,7 @@ void Game::Run() {
                 models.Clear();
                 break;
             case 4:
-                g_relayRace = 0; SaveProgressFile("data/options.cfg"); g_arcadeMode = 0; g_damageEnabled = 1; g_dataCorrupted = 0;
+                g_race.relayRace = 0; SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 0; g_race.damageEnabled = 1; g_race.dataCorrupted = 0;
                 RunReplays();
                 textures1.Clear();
                 textures2.Clear();
@@ -347,12 +347,12 @@ void Game::BuildFrontEnd()
     }
     labels[6].y = G3_backY * ys;
     G3_Setup(&menu, this);
-    if (!g_networkGame) {
+    if (!g_race.networkGame) {
         ((MenuScreen*)&screen2dd4)->Setup(this);
     }
     ((MenuScreen*)&lobby)->Setup(this);
     ((MenuScreen*)&playerName)->Setup(this);
-    if (!g_networkGame) {
+    if (!g_race.networkGame) {
         ((MenuScreen*)&screen11a4)->Setup(this);
         ((MenuScreen*)&screen1e9c)->Setup(this);
         ((MenuScreen*)&screen24fc)->Setup(this);
@@ -598,12 +598,12 @@ void Game::ReleaseFrontEnd()
     if (screensActive) {
         screensActive = 0;
         ((MenuScreen*)&menu)->Release();
-        if (!g_networkGame) {
+        if (!g_race.networkGame) {
             ((MenuScreen*)&screen2dd4)->Release();
         }
         ((MenuScreen*)&lobby)->Release();
         ((MenuScreen*)&playerName)->Release();
-        if (!g_networkGame) {
+        if (!g_race.networkGame) {
             ((MenuScreen*)&screen11a4)->Release();
             ((MenuScreen*)&screen1e9c)->Release();
             ((MenuScreen*)&screen24fc)->Release();
@@ -799,8 +799,6 @@ void Game::CreateUiResources()
 
 // ---- Group G5 ----
 
-extern int g_ingameMusicVolume, g_menuMusicVolume;  // 0x501444, 0x501448
-extern int g_effectsVolume;  // 0x50143c
 class G5_Releaseable { public: virtual void Release(int); };
 
 extern "C" void __fastcall ReleaseMenus(Game*);
@@ -944,9 +942,9 @@ void Game::SwitchMusic(int mode, int value)
     musicSet = mode;
     nextMusicSet = mode;
     fadeState = 0;
-    int volume = g_ingameMusicVolume * 127 / 100;
+    int volume = g_volumes.ingameMusic * 127 / 100;
     if (mode == 0 || mode == 3 || mode == 2) {
-        volume = g_menuMusicVolume;
+        volume = g_volumes.menuMusic;
     }
     g_soundSystem->SetStreamVolume(volume);
     musicVolume = volume;
@@ -997,15 +995,15 @@ void Game::Update()
     }
     if (musicSet && nextMusicSet && musicSet != 3 && nextMusicSet != 3 && musicSet != 2 &&
         nextMusicSet != 2) {
-        fade = g_ingameMusicVolume * fade / 100;
+        fade = g_volumes.ingameMusic * fade / 100;
     } else {
-        fade = g_menuMusicVolume * fade / 100;
+        fade = g_volumes.menuMusic * fade / 100;
     }
     if (fade != musicVolume && g_soundSystem) {
         g_soundSystem->SetStreamVolume(fade);
     }
     musicVolume = fade;
-    fade = g_effectsVolume * 100 / 100;
+    fade = g_volumes.effects * 100 / 100;
     soundMove.SetVolume(fade);
     soundSelect.SetVolume(fade);
     soundBack.SetVolume(fade);
@@ -1070,11 +1068,11 @@ int Game::RunMainMenu()
                     selection = i;
             }
         }
-        if (g_keyPressedEscape && ConfirmExit(0)) {
+        if (g_keyPressed[VK_ESCAPE] && ConfirmExit(0)) {
             changed = 1;
         }
         wait = 0;
-        if (g_keyPressedReturn || g_leftButtonPressed) {
+        if (g_keyPressed[VK_RETURN] || g_leftButtonPressed) {
             if (selection != 6) {
                 soundSelect.Play();
                 leave = 1;
@@ -1089,9 +1087,9 @@ int Game::RunMainMenu()
         }
 
         selected = 0;
-        if (g_keyPressedDown)
+        if (g_keyPressed[VK_DOWN])
             selected = 1;
-        if (g_keyPressedUp)
+        if (g_keyPressed[VK_UP])
             --selected;
         if (selected) {
             selection += selected;
@@ -1203,7 +1201,6 @@ int Game::RunMainMenu()
 // };
 //
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
-extern int g_ftcRace;  // 0x501460
 
 // Members called with this in ecx whose declarations elsewhere say otherwise.
 // 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h). Old text:
@@ -1267,7 +1264,7 @@ int Game::StartRace()
     int resumed = 0;
     int carModel[6];
     int automaticGears[6];
-    if (g_relayRace && save->LoadRelay()) {
+    if (g_race.relayRace && save->LoadRelay()) {
         rally = race.m_rally;
         stage = race.m_stageNumber;
         state = 5;
@@ -1282,10 +1279,10 @@ int Game::StartRace()
                 state = 99;
                 break;
             }
-            g_gameMode = r;
+            g_race.gameMode = r;
             if (r == 3) {
                 state = 2;
-                g_playerCount = 1;
+                g_options.playerCount = 1;
             } else {
                 state = 1;
             }
@@ -1316,14 +1313,14 @@ int Game::StartRace()
         }
         case 2:
             if (playerName.Open(this, 0) == -1) {
-                state = g_gameMode != MODE_TIME_TRIAL;
+                state = g_race.gameMode != MODE_TIME_TRIAL;
             } else {
                 state = 3;
             }
             break;
         case 3: {
             int i;
-            for (i = 0; i < g_playerCount;) {
+            for (i = 0; i < g_options.playerCount;) {
                 // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
                 if (screen59e4.Start(this, i, 0) == -1) {
                     if (i == 0) {
@@ -1349,7 +1346,7 @@ int Game::StartRace()
             } else {
                 rally = SelectedRally(trackSelect) + 1;
                 state = 5;
-                if (g_gameMode >= MODE_SINGLE_STAGE) {
+                if (g_race.gameMode >= MODE_SINGLE_STAGE) {
                     stage = SelectedStage(trackSelect) + 1;
                 }
             }
@@ -1359,9 +1356,9 @@ int Game::StartRace()
     if (state == 99) {
         return -1;
     }
-    g_lapCount = 1;
+    g_race.lapCount = 1;
     int rallies = 1;
-    if (g_gameMode == MODE_CHAMPIONSHIP) {
+    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
         rallies = trackSelect.GetRallyCount();
         if (resumed) {
             rallies += 1 - rally;
@@ -1372,22 +1369,22 @@ int Game::StartRace()
     }
     if (!resumed) {
         int i;
-        g_ftcRace = 0;
-        if (g_playerCount == 1 && (carModel[0] & 1)) {
-            g_ftcRace = 1;
+        g_race.ftcRace = 0;
+        if (g_options.playerCount == 1 && (carModel[0] & 1)) {
+            g_race.ftcRace = 1;
         }
-        for (i = 0; i < g_playerCount; i++) {
+        for (i = 0; i < g_options.playerCount; i++) {
             Player* player = new Player(i + 1, 0);
-            player->SetName(g_playerNames[i]);
-            ((G7_Player*)player)->SetNationality(g_playerNationalities[i]); // fakematch: see G7_Player
+            player->SetName(g_options.playerNames[i]);
+            ((G7_Player*)player)->SetNationality(g_options.playerNationalities[i]); // fakematch: see G7_Player
             ((G7_Player*)player)->SetCarModel(carModel[i] + 1);
             ((G7_Player*)player)->SetAutomaticGears(automaticGears[i]);
             player->CreateCar();
             player->active = 0;
             race.AddPlayer(player);
         }
-        if (g_gameMode != MODE_TIME_TRIAL) {
-            for (i = 0; i < 20 - g_playerCount; i++) {
+        if (g_race.gameMode != MODE_TIME_TRIAL) {
+            for (i = 0; i < 20 - g_options.playerCount; i++) {
                 race.AddPlayer(new Player(PLAYER_AI, i + 1));
             }
         }
@@ -1401,7 +1398,7 @@ int Game::StartRace()
         int savedFirst;
         int i;
         if (!resumed) {
-            if (g_gameMode >= MODE_SINGLE_STAGE) {
+            if (g_race.gameMode >= MODE_SINGLE_STAGE) {
                 first = stage;
                 stages = 1;
             } else {
@@ -1428,24 +1425,24 @@ int Game::StartRace()
             resumed = 0;
             for (int k = 1; k < rally; k++) {
                 int n = tracks->GetStageCount(k);
-                if (n > g_unlockState[k + 1]) {
-                    g_unlockState[k + 1] = n;
+                if (n > g_unlocks.stages[k - 1]) {
+                    g_unlocks.stages[k - 1] = n;
                 }
             }
             if (first <= 1) {
-                if (rally - 1 > g_unlockState[0]) {
-                    g_unlockState[0] = rally - 1;
+                if (rally - 1 > g_unlocks.rallies) {
+                    g_unlocks.rallies = rally - 1;
                 }
             } else {
-                if (rally > g_unlockState[0]) {
-                    g_unlockState[0] = rally;
+                if (rally > g_unlocks.rallies) {
+                    g_unlocks.rallies = rally;
                 }
-                if (first > g_unlockState[rally + 1]) {
-                    g_unlockState[rally + 1] = first;
+                if (first > g_unlocks.stages[rally - 1]) {
+                    g_unlocks.stages[rally - 1] = first;
                 }
             }
         }
-        if (g_gameMode == MODE_CHAMPIONSHIP && first == 1) {
+        if (g_race.gameMode == MODE_CHAMPIONSHIP && first == 1) {
             ShowCountryVideo(rally);
         }
         while (stages > 0) {
@@ -1456,7 +1453,7 @@ int Game::StartRace()
             service.Init(rally, first, batch);
             ((MenuScreen*)&service)->Setup(this);
             race.SaveSnapshots(2, 1);
-            for (int p = 0; p < g_playerCount; p++) {
+            for (int p = 0; p < g_options.playerCount; p++) {
                 race.m_localPlayer = race.m_localPlayers[p];
                 Car* car = race.m_localPlayer->car;
                 if (service.Run(this, p, car) == -1) {
@@ -1465,7 +1462,7 @@ int Game::StartRace()
                 }
             }
             ((MenuScreen*)&service)->Release();
-            if (g_relayRace) {
+            if (g_race.relayRace) {
                 save->SaveRelay(first, 1);
             }
             for (int j = 0; j < batch; j++) {
@@ -1476,14 +1473,14 @@ int Game::StartRace()
                 BYTE a = 0;
                 BYTE b = 0;
                 if (stages == 1) {
-                    if (g_gameMode == MODE_CHAMPIONSHIP) {
+                    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                         DEBUG_LOG("SetChampionshipUpdate");
                         race.m_finalStage = 1;
                         if (rallies == 1) {
                             b = 1;
                         }
                     }
-                    if (g_gameMode <= MODE_SINGLE_RALLY) {
+                    if (g_race.gameMode <= MODE_SINGLE_RALLY) {
                         a = 1;
                     }
                 } else {
@@ -1497,7 +1494,7 @@ int Game::StartRace()
                 int result = s->Run(&race, 0, a, b);
                 race.RestoreSnapshots(1, 1);
                 s->Shutdown();
-                if (g_relayRace && !(first & 1)) {
+                if (g_race.relayRace && !(first & 1)) {
                     Player* lead = race.m_localPlayers[0];
                     if (lead->resultCount >= first) {
                         save->SaveRelay(first + 1, 0);
@@ -1532,7 +1529,7 @@ int Game::StartRace()
             SwitchMusic(0, 0);
         }
     }
-    if (g_gameMode == MODE_CHAMPIONSHIP) {
+    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
         int best = 1000;
         for (int i = 0; i < (int)race.m_localPlayers.size(); i++) {
             int rank = race.m_localPlayers[i]->rank;
@@ -1615,8 +1612,6 @@ int Game::StartRace()
 // };
 //
 extern int g_carsCreated;  // 0x508f60
-extern int g_unlockedArcadeRallies;               // rallies unlocked [0x50149c]
-extern int g_unlockedArcadeStages[];             // unlocked arcade stages per rally [0x5014b0]
 
 // FUNCTION: RALLYTROPHY 0x433bc0
 // 2026-12-23 (iteration 321): EXACT (1091 -> 0). Previous lines: commit 2339871e. What did it, each step from the register trace:
@@ -1658,7 +1653,7 @@ int Game::RunArcade()
                 break;
             }
             state = 1;
-            g_gameMode = r;
+            g_race.gameMode = r;
             limit = (r != 0) + 4;
             continue;
         }
@@ -1706,7 +1701,7 @@ int Game::RunArcade()
 #endif
                 rally = SelectedRally(trackSelect) + 1;
                 state = 5;
-                if (g_gameMode == MODE_SINGLE_STAGE) {
+                if (g_race.gameMode == MODE_SINGLE_STAGE) {
                     stage = SelectedStage(trackSelect) + 1;
                 }
             }
@@ -1719,9 +1714,9 @@ int Game::RunArcade()
     if (state == 99) {
         return -1;
     }
-    g_playerCount = 1;
+    g_options.playerCount = 1;
     count = 1;
-    if (g_gameMode == MODE_CHAMPIONSHIP) {
+    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
         count = trackSelect.GetRallyCount();
         if (resumed) {
             count += 1 - rally;
@@ -1732,8 +1727,8 @@ int Game::RunArcade()
     }
     if (!resumed) {
         Player* p = new Player(1, 0);
-        p->SetName(g_playerNames[0]);
-        ((G7_Player*)p)->SetNationality(g_playerNationalities[0]);
+        p->SetName(g_options.playerNames[0]);
+        ((G7_Player*)p)->SetNationality(g_options.playerNationalities[0]);
         ((G7_Player*)p)->SetCarModel(carModel + 1);
         p->startSlot = 6;
         ((G7_Player*)p)->SetAutomaticGears(automaticGears);
@@ -1741,11 +1736,11 @@ int Game::RunArcade()
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ((G7_Player*)ai)->SetCarModel(g_opponentCarModels[g_difficulty][k]);
+            ((G7_Player*)ai)->SetCarModel(g_opponentCarModels[g_options.difficulty][k]);
             ((G7_Player*)ai)->SetAutomaticGears(1);
             ai->startSlot = k + 1;
-            ai->SetName(g_opponents[g_difficulty][k].name);
-            ((G7_Player*)ai)->SetNationality(g_opponents[g_difficulty][k].nationality);
+            ai->SetName(g_opponents[g_options.difficulty][k].name);
+            ((G7_Player*)ai)->SetNationality(g_opponents[g_options.difficulty][k].nationality);
             mode.AddPlayer(ai);
         }
     }
@@ -1753,7 +1748,7 @@ int Game::RunArcade()
     trackSelect.LoadRallyData();
     for (; count > 0; count--, rally++) {
         int s, n, s0, n0;
-        if (g_gameMode == MODE_SINGLE_STAGE) {
+        if (g_race.gameMode == MODE_SINGLE_STAGE) {
             s = stage;
             n = 1;
         } else {
@@ -1763,21 +1758,21 @@ int Game::RunArcade()
         if (resumed) {
             for (k = 1; k < rally; k++) {
                 int stages = trackSelect.GetArcadeStageCount(k);
-                if (stages > g_unlockedArcadeStages[k]) {
-                    g_unlockedArcadeStages[k] = stages;
+                if (stages > g_unlocks.arcadeStages[k - 1]) {
+                    g_unlocks.arcadeStages[k - 1] = stages;
                 }
             }
             int reached = s - trackSelect.rally[rally - 1].firstArcade;
             if (reached <= 1) {
-                if (rally - 1 > g_unlockedArcadeRallies) {
-                    g_unlockedArcadeRallies = rally - 1;
+                if (rally - 1 > g_unlocks.arcadeRallies) {
+                    g_unlocks.arcadeRallies = rally - 1;
                 }
             } else {
-                if (rally > g_unlockedArcadeRallies) {
-                    g_unlockedArcadeRallies = rally;
+                if (rally > g_unlocks.arcadeRallies) {
+                    g_unlocks.arcadeRallies = rally;
                 }
-                if (reached > g_unlockedArcadeStages[rally]) {
-                    g_unlockedArcadeStages[rally] = reached;
+                if (reached > g_unlocks.arcadeStages[rally - 1]) {
+                    g_unlocks.arcadeStages[rally - 1] = reached;
                 }
             }
             resumed = 0;
@@ -1790,7 +1785,7 @@ int Game::RunArcade()
         }
         n0 = n;
         s0 = s;
-        if (g_gameMode == MODE_CHAMPIONSHIP && s == trackSelect.rally[rally - 1].firstArcade + 1) {
+        if (g_race.gameMode == MODE_CHAMPIONSHIP && s == trackSelect.rally[rally - 1].firstArcade + 1) {
             ShowCountryVideo(rally);
         }
         while (n > 0) {
@@ -1814,13 +1809,13 @@ int Game::RunArcade()
                 BYTE lastA = 0;
                 BYTE lastB = 0;
                 if (n == 1) {
-                    if (g_gameMode == MODE_CHAMPIONSHIP) {
+                    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                         mode.m_finalStage = 1;
                         if (count == 1) {
                             lastB = 1;
                         }
                     }
-                    if (g_gameMode <= MODE_SINGLE_RALLY) {
+                    if (g_race.gameMode <= MODE_SINGLE_RALLY) {
                         lastA = 1;
                     }
                 } else {
@@ -1859,7 +1854,7 @@ int Game::RunArcade()
             SwitchMusic(0, 0);
         }
     }
-    if (g_gameMode == MODE_CHAMPIONSHIP && mode.m_localPlayer->rank == 1) {
+    if (g_race.gameMode == MODE_CHAMPIONSHIP && mode.m_localPlayer->rank == 1) {
         StopMusic();
         PlayVictoryVideo();
         SwitchMusic(0, 0);
@@ -1948,9 +1943,7 @@ public:
 //     SoundObject3C* Sound3() { return (SoundObject3C*)&G()->models; }
 // };
 //
-extern int g_damageEnabled;  // 0x50145c
 extern int g_carsCreated;  // 0x508f60
-extern int g_demoIndex;  // 0x508be0
 // game.ini keys (0x4f7688)
 const ConfigKey G9_GameIniKeys[12] = {
     { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
@@ -1979,11 +1972,11 @@ void Game::RunNetworkGame()
     g_renderDevice->EndScene();
     g_renderDevice->Present();
     delete image;
-    g_networkGame = 1;
-    g_arcadeMode = 0;
-    g_damageEnabled = 1;
-    g_gameMode = MODE_SINGLE_STAGE;
-    g_playerCount = 1;
+    g_race.networkGame = 1;
+    g_race.arcadeMode = 0;
+    g_race.damageEnabled = 1;
+    g_race.gameMode = MODE_SINGLE_STAGE;
+    g_options.playerCount = 1;
     Config config;
     config.Define(G9_GameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
@@ -2022,7 +2015,7 @@ void Game::RunNetworkGame()
             switch (state) {
             case 0:
                 if (g_netSession->GetStatus() == 1) {
-                    CopyWideToAnsi(g_playerNames[0], g_netSession->m_playerName, 0x1e);
+                    CopyWideToAnsi(g_options.playerNames[0], g_netSession->m_playerName, 0x1e);
                 }
                 if (playerName.Open(this, &net) == -1) {
                     state = 99;
@@ -2054,15 +2047,15 @@ void Game::RunNetworkGame()
         if (state != 99) {
             trackSelect.LoadRallyData();
             NetSession* n = g_netSession;
-            g_arcadeMode = n->m_rallyInfo[2];
-            g_gameMode = n->m_rallyInfo[3];
-            g_ghostMode = n->m_ghostMode;
-            g_damageEnabled = n->m_damage;
+            g_race.arcadeMode = n->m_rallyInfo[2];
+            g_race.gameMode = n->m_rallyInfo[3];
+            g_options.ghostMode = n->m_ghostMode;
+            g_race.damageEnabled = n->m_damage;
             int rally = n->m_rallyInfo[0];
             int firstStage = n->m_rallyInfo[1];
-            g_lapCount = n->m_rallyInfo[2] ? 3 : 1;
+            g_race.lapCount = n->m_rallyInfo[2] ? 3 : 1;
             int tracks = 1;
-            if (g_gameMode == MODE_CHAMPIONSHIP) {
+            if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                 tracks = trackSelect.rallyCount;
             }
             Player* local = net.m_localPlayer;
@@ -2075,24 +2068,24 @@ void Game::RunNetworkGame()
                     int stageCount;
                     int stageNo;
                     int offset = 0;
-                    if (g_gameMode == MODE_SINGLE_STAGE) {
+                    if (g_race.gameMode == MODE_SINGLE_STAGE) {
                         stageNo = firstStage;
                         stageCount = 1;
                     } else {
                         stageNo = 1;
-                        if (g_arcadeMode == 0) {
+                        if (g_race.arcadeMode == 0) {
                             stageCount = trackSelect.GetStageCount(rally);
                         } else {
                             stageCount = table[-1];
                         }
                     }
-                    if (g_arcadeMode != 0) {
+                    if (g_race.arcadeMode != 0) {
                         offset = table[0];
                     }
                     for (int i = 0; i < (int)net.m_players.size(); i++) {
                         net.m_players[i]->ResetRallyProgress();
                         net.m_players[i]->CreateCar();
-                        if (g_arcadeMode == 0) {
+                        if (g_race.arcadeMode == 0) {
                             net.m_players[i]->car->RepairAll();
                         }
                         Car* car = net.m_players[i]->car;
@@ -2117,7 +2110,7 @@ void Game::RunNetworkGame()
                             if (g_quitRequested) {
                                 goto done;
                             }
-                            if (stageCount == 1 && g_gameMode == MODE_CHAMPIONSHIP) {
+                            if (stageCount == 1 && g_race.gameMode == MODE_CHAMPIONSHIP) {
                                 net.m_finalStage = 1;
                             } else {
                                 net.m_finalStage = 0;
@@ -2169,7 +2162,7 @@ void Game::RunNetworkGame()
 int Game::RunReplays()
 {
     g_carsCreated = 0;
-    g_lapCount = 1;
+    g_race.lapCount = 1;
     ReplayRace race;
     if (replays.Run(this) == -1) {
         return -1;
@@ -2178,7 +2171,7 @@ int Game::RunReplays()
         SwitchMusic(0, 0);
         return -1;
     }
-    g_demoMode = 1;
+    g_race.demoMode = 1;
     trackSelect.LoadRallyData();
     race.SaveSnapshots(2, 1);
     ReleaseFrontEnd();
@@ -2187,7 +2180,7 @@ int Game::RunReplays()
     session.Shutdown();
     BuildFrontEnd();
     SwitchMusic(0, 0);
-    g_demoMode = 0;
+    g_race.demoMode = 0;
     return -1;
 }
 
@@ -2591,7 +2584,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
         y = g_screenScaleY * 350.0f;
-        color = g_menuItemColor;
+        color = TextColors::item.value;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
@@ -2603,11 +2596,11 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         const char* p = line.c_str();
         x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
-            color = g_menuSelectedColor;
+            color = TextColors::selected.value;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-        color = g_menuItemColor;
+        color = TextColors::item.value;
         t->SetColorObj(color);
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
@@ -2617,11 +2610,11 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         // 2026-12-24 (iteration 341): only the last one now (it copies through Color::operator=(const Color&), one site more); the other four are plain
         // `color = argb`. Previous lines: commit 14e29c31.
         if (choice == 1) {
-            color = g_menuSelectedColor;
+            color = TextColors::selected.value;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-        color = Color(g_menuItemColor);
+        color = Color(TextColors::item.value);
         t->SetColorObj(color);
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
@@ -2649,7 +2642,6 @@ int Game::RunConfirmDialog(MenuScreen* screen)
 //     UIRect* noRect;                    // 0x139474
 // };
 
-extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedLeft, g_keyPressedRight;  // 0x57ba35, 0x57ba43, 0x57ba4d, 0x57ba4f
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 // 2026-12-15 (iteration 203): G14_WarpPoint is WarpPoint in include/hud_prims.h.
@@ -2682,7 +2674,7 @@ int Game::ConfirmExit(MenuScreen* screen)
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
         }
-        if (g_keyPressedLeft && sel == 1) {
+        if (g_keyPressed[VK_LEFT] && sel == 1) {
             sel = 0;
             float wx = g_screenScaleX * 496.0f;
             float wy = g_screenScaleY * 400.0f;
@@ -2691,7 +2683,7 @@ int Game::ConfirmExit(MenuScreen* screen)
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
-        if (g_keyPressedRight && sel == 0) {
+        if (g_keyPressed[VK_RIGHT] && sel == 0) {
             sel = 1;
             float wx = g_screenScaleX * 528.0f;
             float wy = g_screenScaleY * 400.0f;
@@ -2709,11 +2701,11 @@ int Game::ConfirmExit(MenuScreen* screen)
             sel = 1;
             soundMove.Play();
         }
-        if (g_keyPressedReturn || g_leftButtonPressed) {
+        if (g_keyPressed[VK_RETURN] || g_leftButtonPressed) {
             soundSelect.Play();
             break;
         }
-        if (g_keyPressedEscape) {
+        if (g_keyPressed[VK_ESCAPE]) {
             sel = 1;
             soundSelect.Play();
             break;
@@ -2732,7 +2724,7 @@ int Game::ConfirmExit(MenuScreen* screen)
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
         y = g_screenScaleY * 350.0f;
-        color = g_menuItemColor;
+        color = TextColors::item.value;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
@@ -2744,21 +2736,21 @@ int Game::ConfirmExit(MenuScreen* screen)
         const char* p = line.c_str();
         x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (sel == 0) {
-            color = g_menuSelectedColor;
+            color = TextColors::selected.value;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-        color = g_menuItemColor;
+        color = TextColors::item.value;
         t->SetColorObj(color);
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         if (sel == 1) {
-            color = g_menuSelectedColor;
+            color = TextColors::selected.value;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-        color = g_menuItemColor;
+        color = TextColors::item.value;
         t->SetColorObj(color);
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
@@ -2799,7 +2791,6 @@ struct G15_Point {
 
 // ---- Group G16 (draft GG) ----
 
-extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedLeft, g_keyPressedRight;  // 0x57ba35, 0x57ba43, 0x57ba4d, 0x57ba4f
 
 // The mouse-warp temporary: inline constructor and empty destructor.
 struct G16_WarpPoint {
@@ -2822,13 +2813,13 @@ int Game::ConfirmDialog(int a)
 {
     int pressed = 0;
     Color color;
-    if (g_keyPressedLeft && dialogChoice == 1) {
+    if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 496.0f));
         g_keyboardInput->ClearKeys();
     }
-    if (g_keyPressedRight && dialogChoice == 0) {
+    if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 528.0f));
@@ -2841,14 +2832,14 @@ int Game::ConfirmDialog(int a)
     } else if (noRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 1;
     }
-    if (g_keyPressedReturn || g_leftButtonPressed) {
+    if (g_keyPressed[VK_RETURN] || g_leftButtonPressed) {
         g_leftButtonPressed = 0;
         g_rightButtonPressed = 0;
         g_keyboardInput->ClearKeys();
         soundSelect.Play();
         pressed = 1;
     }
-    if (g_keyPressedEscape) {
+    if (g_keyPressed[VK_ESCAPE]) {
         dialogChoice = 1;
         soundSelect.Play();
         pressed = 1;
@@ -2857,7 +2848,7 @@ int Game::ConfirmDialog(int a)
     DrawConfirmBackground();
     WrappedGlyphFont* t = smallText;
     float y = g_screenScaleY * 350.0f;
-    color.value = g_menuItemColor;
+    color = TextColors::item;
     float x = g_screenScaleX * 512.0f;
     t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
@@ -2869,21 +2860,21 @@ int Game::ConfirmDialog(int a)
     x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
-        color.value = g_menuSelectedColor;
+        color = TextColors::selected;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-    color.value = g_menuItemColor;
+    color.value = TextColors::item.value;
     t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
-        color.value = g_menuSelectedColor;
+        color.value = TextColors::selected.value;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-    t->SetColorObj(Color(g_menuItemColor));
+    t->SetColorObj(Color(TextColors::item.value));
     if (pressed) return dialogChoice;
     return -1;
 }
@@ -2897,13 +2888,13 @@ int Game::FrameConfirmDialog(int unused)
 {
     int pressed = 0;
     Color color;
-    if (g_keyPressedLeft && dialogChoice == 1) {
+    if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 496.0f));
         g_keyboardInput->ClearKeys();
     }
-    if (g_keyPressedRight && dialogChoice == 0) {
+    if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 528.0f));
@@ -2916,14 +2907,14 @@ int Game::FrameConfirmDialog(int unused)
     } else if (noRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 1;
     }
-    if (g_keyPressedReturn || g_leftButtonPressed) {
+    if (g_keyPressed[VK_RETURN] || g_leftButtonPressed) {
         g_leftButtonPressed = 0;
         g_rightButtonPressed = 0;
         g_keyboardInput->ClearKeys();
         soundSelect.Play();
         pressed = 1;
     }
-    if (g_keyPressedEscape) {
+    if (g_keyPressed[VK_ESCAPE]) {
         dialogChoice = 1;
         soundSelect.Play();
         pressed = 1;
@@ -2932,7 +2923,7 @@ int Game::FrameConfirmDialog(int unused)
     DrawConfirmBackground();
     WrappedGlyphFont* t = smallText;
     float y = g_screenScaleY * 350.0f;
-    color.value = g_menuItemColor;
+    color = TextColors::item;
     float x = g_screenScaleX * 512.0f;
     t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
@@ -2944,21 +2935,21 @@ int Game::FrameConfirmDialog(int unused)
     x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
-        color.value = g_menuSelectedColor;
+        color = TextColors::selected;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-    color.value = g_menuItemColor;
+    color.value = TextColors::item.value;
     t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
-        color.value = g_menuSelectedColor;
+        color.value = TextColors::selected.value;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-    t->SetColorObj(Color(g_menuItemColor));
+    t->SetColorObj(Color(TextColors::item.value));
     if (pressed) return dialogChoice;
     return -1;
 }
@@ -3003,11 +2994,11 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 // The numbers can shift if the TU gains function-local statics or reference-bound temporaries.
 
 // FUNCTION: RALLYTROPHY 0x437e70
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_437e70();
 
 // FUNCTION: RALLYTROPHY 0x437e90
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_437e90();
 
 // TextRenderer allocation layout (constructor at 0x4a9520).
@@ -3102,7 +3093,6 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-extern DWORD g_menuTitleColor;  // 0x508bfc
 
 // The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
 static float G17_titleX = 54.0f;       // 0x4f75e4
@@ -3122,7 +3112,7 @@ void Game::DrawMainMenu(int noPresent)
         g_renderDevice->EnableLights(0);
         RenderVideo();
         DrawVideo(1);
-        t->SetColorObj(Color(g_menuTitleColor));
+        t->SetColorObj(Color(TextColors::title.value));
         t->scaleX = g_screenScaleX * 2.0f;
         t->scaleY = g_screenScaleY * 2.0f;
         t->Print(g_renderDevice, G17_titleX * g_screenScaleX, G17_titleY * g_screenScaleY, GetText(0x31), 0, 1.0f,
@@ -3134,7 +3124,7 @@ void Game::DrawMainMenu(int noPresent)
             HudPoint one;
             one.x = 1.0f;
             one.y = 1.0f;
-            col.value = current ? g_menuSelectedColor : g_menuItemColor;
+            col.value = current ? TextColors::selected.value : TextColors::item.value;
             t->color.value = col.value;
             t->Print(g_renderDevice, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
             i++;

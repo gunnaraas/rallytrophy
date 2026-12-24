@@ -65,10 +65,6 @@ public:
 };
 
 extern NetSession* g_callbackSession;  // the networking object [0x565368]
-extern int g_ghostMode;        // game options shared with the session (see m_ghostMode..) [0x501314]
-extern int g_damageEffects;  // 0x501318
-extern int g_availableCars;  // 0x501320
-extern int g_kickoutTime;  // 0x501324
 extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
 
 // DPN_PLAYER_INFO.
@@ -180,7 +176,7 @@ struct BufferDesc {
     void* data;
 };
 
-extern const GUID g_applicationGuid; // the game's application GUID [0x5012d0]
+extern GUID g_applicationGuid; // the game's application GUID [0x5012d0]
 
 struct RallyEntry {
     const char* name;

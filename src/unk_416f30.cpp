@@ -21,8 +21,7 @@
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "unk_45e480.h"              // Car (2026-12-15, iteration 244: the player's car; its body is CarBody)
 
-extern int g_networkGame, g_arcadeMode, g_wildlifeEnabled;  // 0x501454, 0x501458, 0x50131c
-extern char g_propStageNumberText[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it) [0x5084f4]
+char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
 // 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader
 // (include/unk_401cf0.h), PropVirt a SceneNode, StageCheckpointLookup::Nearest Stage::NearestCheckpoint, MeshContainer::At MeshList::At (include/mesh_list.h).
 #if 0
@@ -281,7 +280,7 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 void Stage::Load()
 {
     owned13a4 = 0;
-    if (g_networkGame == 0 && g_arcadeMode == 0 && g_wildlifeEnabled != 0) {
+    if (!g_race.networkGame && !g_race.arcadeMode && g_options.wildlifeEnabled) {
         std::string path = name;
         path += "data/stage";
         path += _itoa(stageNumber, g_propStageNumberText, 10);

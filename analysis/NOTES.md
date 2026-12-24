@@ -12633,3 +12633,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Bug of the ORIGINAL (kept, exact): the replay / ghost interpolation (src/unk_401270.cpp) sets the hand brake from state.brake instead of the stored hand brake byte.
 - Stage::trackLength was declared int but holds a float's bits: now a float, the int cast and the view W4_StageLength are gone, same bytes (iteration 342, eighth part).
 - Left open: Particle::gravity (two meanings), Wheel::params, CarBody::depth, WheelTyreSurface p18 / p24.
+
+## Iteration 342, ninth part (all data has a definition in source) (2026-12-24)
+
+- The 277 globals that only build/gamedata.obj supplied are defined in src/, with real types and values: 202 definitions, the others became members, array elements or literals. The option scalars are nine structs (RenderOptions, GameOptions, ForceOptions, DetailOptions, SoundVolumes,
+  RaceSetup, AssistOptions, InputExponents, UnlockState): zeros inside .data and 8-byte gaps show aggregates. g_keyPressedX is g_keyPressed[VK_X]; the text colours are static members of TextColors; four arrays had a base address that was too low; kTwoPi and kInv1024 had each other's address.
+  Three names of unk_43a390.cpp stay aliases (menu colours: `.value` puts LobbyScreen::Draw over the inline limit).
+- Symbol-count ties settled by cleanup: g_championshipPoints is no longer declared in a shared header, the dead StageIntVec is retired, StagePair moved to its only user.
+- The player nationalities (0x5013ec) are GameOptions::playerNationalities: they were a second storage beside g_options in the linked program (found by mkdata's `split`).
+- Unused data of the original, not defined: 0x500e9c..0x5012d0 (looks like tables of a pace-note editor), 0x500d0c, 0x500d24, 0x4ff06c, 0x5014f0 (four picture names, then 1.2, 1.0, 0.9), 0x564768 (2048 bytes).
+- Stage::InitEnvironment: still 6 bytes. The bytes are register colouring; with Config::GetVector3 returning Vec3 the three getters HasLensFlare, GetWeatherEffect and GetParticleColor are not needed (lead initenvironment_342_config_vec3.patch: three other functions flip).

@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_4295c0.h"
@@ -204,14 +205,10 @@ void MenuScreen2A8::Setup(MenuGame* game)
     LoadLayout();
 }
 
-extern int g_renderToTexture;               // nonzero: the device can render into textures [0x5012e4]
-extern int g_loadCarEnvMaps;  // 0x5012f0
-extern int g_alphaBlendingOff;               // render state 0xb (set when detail [6] is off) [0x5012f4]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
 static const float kListX = 520.0f;   // 0x004e15a0
 static const float kTitleX = 54.0f;   // 0x004e15a8
 static const float kTitleY = 142.0f;   // 0x004e15ac
-extern float g_drawDistance;             // draw distance [0x5012f8]
 
 // original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
@@ -225,20 +222,20 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
     // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
     // 2026-12-23 (iteration 332): if / else. Previous line (commit b86f1ed4): `DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1;`.
     if (*g_renderDevice->GetCaps() & 4) { // bit 2: render-to-texture support
-        g_renderToTexture = 1;
+        g_renderOptions.renderToTexture = 1;
     } else {
-        g_renderToTexture = 0;
+        g_renderOptions.renderToTexture = 0;
     }
-    g_alphaBlendingOff = g_detailSettings[6] == 0;
-    g_renderDevice->SetRenderState(RS_NO_BLENDING, g_alphaBlendingOff);
-    g_loadCarEnvMaps = 0;
-    float distance = g_detailSettings[0] * 0.01f;
-    g_drawDistance = distance * 400.0f + 100.0f;
-    if (!g_standardReflections && g_detailSettings[5] >= 1) {
-        g_detailSettings[5] = 0;
+    g_renderOptions.alphaBlendingOff = g_detail.alphaBlending == 0;
+    g_renderDevice->SetRenderState(RS_NO_BLENDING, g_renderOptions.alphaBlendingOff);
+    g_renderOptions.loadCarEnvMaps = 0;
+    float distance = g_detail.viewDistance * 0.01f;
+    g_renderOptions.drawDistance = distance * 400.0f + 100.0f;
+    if (!g_renderOptions.standardReflections && g_detail.reflections >= 1) {
+        g_detail.reflections = 0;
     }
-    if (!g_cubeReflections && g_detailSettings[5] >= 2) {
-        g_detailSettings[5] = 0;
+    if (!g_renderOptions.cubeReflections && g_detail.reflections >= 2) {
+        g_detail.reflections = 0;
     }
 }
 
@@ -247,9 +244,9 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
-    if (g_cubeReflections) {
+    if (g_renderOptions.cubeReflections) {
         maxReflections = 2;
-    } else if (g_standardReflections) {
+    } else if (g_renderOptions.standardReflections) {
         maxReflections = 1;
     } else {
         maxReflections = 0;
@@ -413,28 +410,28 @@ int MenuScreen2A8::Frame()
         if (dir != 0 && (unsigned)m_selected <= 7) {
             switch (m_selected) {
             case 0:
-                AdjustVolume(&g_detailSettings[0], dir * 10);
+                AdjustVolume(&g_detail.viewDistance, dir * 10);
                 break;
             case 1:
-                AdjustValue(&g_detailSettings[1], dir, 0, 3);
+                AdjustValue(&g_detail.track, dir, 0, 3);
                 break;
             case 7:
-                AdjustValue(&g_detailSettings[2], dir, 0, 4);
+                AdjustValue(&g_detail.opponents, dir, 0, 4);
                 break;
             case 6:
-                AdjustValue(&g_detailSettings[3], dir, 0, 4);
+                AdjustValue(&g_detail.player, dir, 0, 4);
                 break;
             case 5:
-                AdjustValue(&g_detailSettings[4], dir, 0, 2);
+                AdjustValue(&g_detail.effects, dir, 0, 2);
                 break;
             case 2:
-                Toggle(&g_detailSettings[6], dir);
+                Toggle(&g_detail.alphaBlending, dir);
                 break;
             case 3:
-                Toggle(&g_detailSettings[7], dir);
+                Toggle(&g_detail.fog, dir);
                 break;
             case 4:
-                AdjustValue(&g_detailSettings[5], dir, 0, maxReflections);
+                AdjustValue(&g_detail.reflections, dir, 0, maxReflections);
                 break;
             }
         }
@@ -443,7 +440,7 @@ int MenuScreen2A8::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
@@ -455,8 +452,8 @@ int MenuScreen2A8::Frame()
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 LoopSclQ sc;
-                if (selected) { col.v = g_menuSelectedColor; sc.x = 1.0f; sc.y = 1.0f; }
-                else { col.v = g_menuItemColor; sc.x = 1.0f; sc.y = 1.0f; }
+                if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
+                else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
@@ -464,28 +461,28 @@ int MenuScreen2A8::Frame()
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawSlider(pos.x, pos.y, g_detailSettings[0], m_selected == 0);
+                    DrawSlider(pos.x, pos.y, g_detail.viewDistance, m_selected == 0);
                     break;
                 case 1:
-                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, g_detailSettings[1], 0, 3);
+                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, g_detail.track, 0, 3);
                     break;
                 case 7:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, g_detailSettings[2], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, g_detail.opponents, 0, 4);
                     break;
                 case 6:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, g_detailSettings[3], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, g_detail.player, 0, 4);
                     break;
                 case 5:
-                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, g_detailSettings[4], 0, 2);
+                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, g_detail.effects, 0, 2);
                     break;
                 case 2:
-                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, g_detailSettings[6], 0, 1);
+                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, g_detail.alphaBlending, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detailSettings[7], 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detail.fog, 0, 1);
                     break;
                 case 4:
-                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detailSettings[5], 0, maxReflections);
+                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detail.reflections, 0, maxReflections);
                     break;
                 }
             }
@@ -547,11 +544,11 @@ void MenuScreen2A8::LoadLayout()
 }
 
 // FUNCTION: RALLYTROPHY 0x42c280
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_42c280();
 
 // FUNCTION: RALLYTROPHY 0x42c2a0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_42c2a0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

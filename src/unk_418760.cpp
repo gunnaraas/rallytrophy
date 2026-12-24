@@ -4,7 +4,7 @@
 #include "unk_4b3470.h"
 #include <math.h>
 
-extern Tri* g_walkTriangles;  // 0x508500
+Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
 #if 0

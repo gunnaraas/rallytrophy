@@ -23,11 +23,7 @@
 // GetSlotInfo use std::string, and the players' fields are read and written through accessors. Previous lines: commit 1a8123d8.
 
 // ---- Group FB-2: LoadSlot ----
-extern int g_playerCount;               // player count of the loaded slot [0x501334]
-extern int g_ftcRace;  // 0x501460
-extern char g_playerNames[][30];        // player names of the loaded slot [0x501338]
 // 2026-12-24 (iteration 342): nationalities, no player ids.
-extern int g_playerNationalities[];             // player ids of the loaded slot [0x5013ec]
 
 // One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
 struct SlotPlayerRecord {
@@ -48,10 +44,6 @@ struct SlotPlayerRecord {
 typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
-extern int g_ftcRace;  // 0x501460
-extern int g_damageEnabled;  // 0x50145c
-extern int g_playerCount;  // 0x501334
-extern int g_playerNationalities[];             // one dword per player [0x5013ec]
 DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
@@ -79,7 +71,7 @@ void SaveGame::SaveSlot(int slot)
     File* file;
     std::string path;
     SlotPlayerRecord rec;
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         path = "savegame/arcade";
     } else {
         path = "savegame/rally";
@@ -95,8 +87,8 @@ void SaveGame::SaveSlot(int slot)
     file->Write(&magic, 4);
     file->Write(this, 0x6c);
     rec.size = 0x74;
-    if (g_arcadeMode) {
-        RaceMode* race = g_netRace;
+    if (g_race.arcadeMode) {
+        RaceMode* race = g_race.netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->GetName());
@@ -116,7 +108,7 @@ void SaveGame::SaveSlot(int slot)
             file->Write(&rec, 0x74);
         }
     } else {
-        RaceMode* race = g_netRace;
+        RaceMode* race = g_race.netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->GetName());
@@ -164,7 +156,7 @@ int SaveGame::LoadSlot(int slot)
     int magic1, magic2;
     SlotPlayerRecord rec;
     std::string path;
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         path = "savegame/arcade";
     } else {
         path = "savegame/rally";
@@ -184,12 +176,12 @@ fail:
         return 0;
     }
     file->Read(this, 0x6c);
-    g_difficulty = difficulty;
+    g_options.difficulty = difficulty;
     int n = kind;
-    g_playerCount = n;
-    g_ftcRace = 0;
-    if (g_arcadeMode) {
-        RaceMode* race = g_netRace;
+    g_options.playerCount = n;
+    g_race.ftcRace = 0;
+    if (g_race.arcadeMode) {
+        RaceMode* race = g_race.netRace;
         race->SetStage(rally, stage);
         rec.size = 0x74;
         for (int i = 0; i < n; i++) {
@@ -197,8 +189,8 @@ fail:
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
             p->SetNationality(rec.nationality);
-            strcpy(g_playerNames[i], rec.name);
-            g_playerNationalities[i] = rec.nationality;
+            strcpy(g_options.playerNames[i], rec.name);
+            g_options.playerNationalities[i] = rec.nationality;
             p->SetAutomaticGears(rec.automaticGears);
             p->SetCarModel(rec.carModel);
             for (int k = 0; k < 10; k++) {
@@ -234,7 +226,7 @@ fail:
             race->AddPlayer(p);
         }
     } else {
-        RaceMode* race = g_netRace;
+        RaceMode* race = g_race.netRace;
         race->SetStage(rally, stage);
         rec.size = 0x74;
         for (int i = 0; i < n; i++) {
@@ -242,12 +234,12 @@ fail:
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
             p->SetNationality(rec.nationality);
-            strcpy(g_playerNames[i], rec.name);
-            g_playerNationalities[i] = rec.nationality;
+            strcpy(g_options.playerNames[i], rec.name);
+            g_options.playerNationalities[i] = rec.nationality;
             p->SetAutomaticGears(rec.automaticGears);
             p->SetCarModel(rec.carModel);
             if (n == 1 && !(rec.carModel & 1)) {
-                g_ftcRace = 1;
+                g_race.ftcRace = 1;
             }
             for (int k = 0; k < 10; k++) {
                 p->SetResult(k, rec.results[k]);
@@ -328,7 +320,7 @@ fail:
 // History: analysis/history/unk_44d260.md
 int SaveGame::LoadRelay()
 {
-    g_relayRace = 0;
+    g_race.relayRace = 0;
     if (!File::Exists("savegame/relay.sav")) {
         return false;
     }
@@ -361,8 +353,8 @@ int SaveGame::LoadRelay()
         delete[] buffer;
         return false;
     }
-    g_gameMode = MODE_SINGLE_RALLY;
-    g_difficulty = body.level;
+    g_race.gameMode = MODE_SINGLE_RALLY;
+    g_options.difficulty = body.level;
     int rally = body.rally;
     int stage = body.stage;
     // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
@@ -370,21 +362,21 @@ int SaveGame::LoadRelay()
         delete[] buffer;
         return false;
     }
-    RaceMode* race = g_netRace;
+    RaceMode* race = g_race.netRace;
     race->SetStage(rally, stage);
     Player* player = new Player(1, 0);
     player->SetName(body.name);
     int kind = body.kind;
-    strcpy(g_playerNames[0], body.name);
+    strcpy(g_options.playerNames[0], body.name);
     player->nationality = kind;
-    g_playerNationalities[0] = kind;
+    g_options.playerNationalities[0] = kind;
     int u8 = body.unk8c;
     player->automaticGears = u8;
     player->carModel = body.carModel & 0xff;
     player->CreateCar();
     race->AddPlayer(player);
     if (!(body.carModel & 1)) {
-        g_ftcRace = 1;
+        g_race.ftcRace = 1;
     }
     if (body.stage == 1) {
         for (int i = 0; i < 0x13; i++) {
@@ -429,15 +421,15 @@ int SaveGame::LoadRelay()
         }
     }
     delete[] buffer;
-    g_damageEnabled = 1;
-    g_arcadeMode = 0;
-    g_networkGame = 0;
-    g_difficulty = body.level;
-    g_ftcRace = 0;
-    g_lapCount = 1;
-    g_gameMode = MODE_SINGLE_RALLY;
-    g_playerCount = 1;
-    g_relayRace = 1;
+    g_race.damageEnabled = 1;
+    g_race.arcadeMode = 0;
+    g_race.networkGame = 0;
+    g_options.difficulty = body.level;
+    g_race.ftcRace = 0;
+    g_race.lapCount = 1;
+    g_race.gameMode = MODE_SINGLE_RALLY;
+    g_options.playerCount = 1;
+    g_race.relayRace = 1;
     return true;
 }
 
@@ -452,7 +444,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     FB3_Stats tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
-    RaceMode* race = g_netRace;
+    RaceMode* race = g_race.netRace;
     Car* car = race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
@@ -515,7 +507,7 @@ inline float FB3_PassFloat(float v) { return v; }
 // 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
 void SaveGame::SaveStats()
 {
-    RaceMode* race = g_netRace;
+    RaceMode* race = g_race.netRace;
     int stage = race->m_rally;
     Player* player = race->m_localPlayer;
     int step = race->m_stageNumber;
@@ -533,7 +525,7 @@ void SaveGame::SaveStats()
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     std::string path;
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         path = "savegame/arcade";
     } else {
         path = "savegame/rally";
@@ -572,12 +564,12 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 // History: analysis/history/unk_44d260.md
 void SaveGame::FillHeader()
 {
-    RaceMode* race = g_netRace;
+    RaceMode* race = g_race.netRace;
     int* position = FB1_GAME->position;
     kind = FB1_Count(race->m_localPlayers);
     rally = position[0] + 1;
     stage = position[1] + 1;
-    difficulty = g_difficulty;
+    difficulty = g_options.difficulty;
     Player* local = race->m_localPlayer;
     place = local->place;
     rank = local->rank;

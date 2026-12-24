@@ -5,6 +5,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_43f9e0.h"
 #include "unk_439170.h"
@@ -327,16 +328,16 @@ int MenuScreen8DC::Frame()
         if (dir != 0) {
             switch (m_selected) {
             case 1:
-                Toggle(&g_forceFeedbackEnabled, dir);
+                Toggle(&g_forceOptions.enabled, dir);
                 break;
             case 2:
-                AdjustVolume(&g_forceLevel, dir * 5);
+                AdjustVolume(&g_forceOptions.level, dir * 5);
                 break;
             case 3:
-                AdjustVolume(&g_forceSensitivity, dir * 5);
+                AdjustVolume(&g_forceOptions.sensitivity, dir * 5);
                 break;
             case 4:
-                AdjustVolume(&g_forceDeadZone, dir * 5);
+                AdjustVolume(&g_forceOptions.deadZone, dir * 5);
                 break;
             }
         }
@@ -345,7 +346,7 @@ int MenuScreen8DC::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3e), 0, 1.0f, 1.0f);
@@ -357,24 +358,24 @@ int MenuScreen8DC::Frame()
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 LoopSclQ sc;
-                if (selected) { col.v = g_menuSelectedColor; sc.x = 1.0f; sc.y = 1.0f; }
-                else { col.v = g_menuItemColor; sc.x = 1.0f; sc.y = 1.0f; }
+                if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
+                else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
                 text->Print(g_renderDevice, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
                 float x = kSelectorX * g_screenScaleX;
                 float y = six[i].y;
                 switch (i) {
                 case 1:
-                    DrawSelector(text, &two[g_forceFeedbackEnabled].text, x, y, kSelectorWidth * sx, selected, g_forceFeedbackEnabled, 0, 1);
+                    DrawSelector(text, &two[g_forceOptions.enabled].text, x, y, kSelectorWidth * sx, selected, g_forceOptions.enabled, 0, 1);
                     break;
                 case 2:
-                    DrawSlider(x, y, g_forceLevel, selected);
+                    DrawSlider(x, y, g_forceOptions.level, selected);
                     break;
                 case 3:
-                    DrawSlider(x, y, g_forceSensitivity, selected);
+                    DrawSlider(x, y, g_forceOptions.sensitivity, selected);
                     break;
                 case 4:
-                    DrawSlider(x, y, g_forceDeadZone, selected);
+                    DrawSlider(x, y, g_forceOptions.deadZone, selected);
                     break;
                 }
             }

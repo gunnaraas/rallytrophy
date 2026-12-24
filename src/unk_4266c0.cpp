@@ -5,6 +5,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "hit_rects.h"
@@ -27,11 +28,9 @@
 #include "unk_4303e0.h"
 #include "config_type.h"
 
-extern int g_arcadeMode;  // 0x501458
 
 
 // ---- from group draft H1b ----
-extern int g_arcadeMode;               // race option: nonzero hides item 3 and draws text 0x33 instead of 0x32 [0x501458]
 int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the five items (0x35 .. 0x38, 0x18) [0x4f6998]
 
 // ---- Group H1b ----
@@ -98,7 +97,7 @@ void GameScreen2DD4::Setup(MenuGame* game)
 int GameScreen2DD4::Run(MenuGame* game)
 {
     Setup(game);
-    if (g_arcadeMode && m_selected == 3) {
+    if (g_race.arcadeMode && m_selected == 3) {
         m_selected = 2;
     }
     return Frame();
@@ -181,7 +180,7 @@ int GameScreen2DD4::Frame()
             } else if (m_selected > 4) {
                 m_selected = 0;
             }
-            if (m_selected == 3 && g_arcadeMode) {
+            if (m_selected == 3 && g_race.arcadeMode) {
                 m_selected = dir > 0 ? 4 : 2;
             }
             int cx = (int)(m_items[m_selected]->GetTopLeft().x +
@@ -205,7 +204,7 @@ int GameScreen2DD4::Frame()
             m_selected = 2;
             m_game->Play(0);
         }
-        if (g_arcadeMode == 0) {
+        if (g_race.arcadeMode == 0) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
@@ -254,10 +253,10 @@ int GameScreen2DD4::Frame()
             g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
-            if (g_arcadeMode == 0) {
+            if (g_race.arcadeMode == 0) {
                 text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x32), 0, 1.0f, 1.0f);
             } else {
                 text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x33), 0, 1.0f, 1.0f);
@@ -266,10 +265,10 @@ int GameScreen2DD4::Frame()
             float y = H1b_firstY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 5; i++) {
-                if (g_arcadeMode == 0 || i != 3) {
+                if (g_race.arcadeMode == 0 || i != 3) {
                     int selected = (i == m_selected);
                     Color col;
-                    col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+                    col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     if (i == 4) {
                         y = H1b_backY * sy;
                     }
@@ -278,7 +277,7 @@ int GameScreen2DD4::Frame()
                     y += H1b_step * sy;
                 }
             }
-            g_game->DrawMenuFrame(1, g_arcadeMode ? 3 : 4, 1, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, g_race.arcadeMode ? 3 : 4, 1, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
@@ -315,11 +314,11 @@ void GameScreen2DD4::LoadLayout()
 }
 
 // FUNCTION: RALLYTROPHY 0x4275d0
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_4275d0();
 
 // FUNCTION: RALLYTROPHY 0x4275f0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_4275f0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

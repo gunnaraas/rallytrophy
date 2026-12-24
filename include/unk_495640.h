@@ -166,9 +166,6 @@ extern int g_axisMinValue;              // AxisMinValue [0x5001a4]
 extern int g_axisMaxValue;              // AxisMaxValue [0x5001a8]
 extern AxisCalibration g_rotationAxisRanges[3];     // AnalogRX/RY/RZAxisRange [0x569e18]
 extern AxisCalibration g_axisRanges[3];     // AnalogX/Y/ZAxisRange [0x569e30]
-extern float g_steeringExponent;            // SteeringExponent [0x501488]
-extern float g_throttleExponent;            // ThrottleExponent [0x50148c]
-extern float g_brakeExponent;            // BrakeExponent [0x501490]
 
 
 #endif

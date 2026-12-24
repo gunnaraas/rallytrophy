@@ -34,10 +34,7 @@
 //    0x402960 _Eos, 0x403ba0 append, 0x4bcf30 reserve, 0x409130 operator+) are out of line while the late ones are
 //    expanded; CarString, PathString and PtrVec write each site the way the original has it.
 
-extern int g_carsCreated;               // number of cars created so far (1 << n marks the parts of a car) [0x508f60]
-extern int g_loadCarEnvMaps;  // 0x5012f0
-extern int g_effectDetail;  // 0x501428
-extern int g_damageEnabled;  // 0x50145c
+int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the parts of a car)
 // 2026-12-23 (iteration 320): the material change shared by the four "#E1" lamp arms and the "#E" arm of the constructor. The original loads
 // all operands into registers before the stores, as for an inline function's arguments; the function itself is inferred, not proved.
 // 2026-12-23 (iteration 324): SetLampMaterial is replaced by one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above the constructor; the
@@ -510,7 +507,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         InitSounds(dir);
     }
     int loadFlag = 0;
-    if (g_loadCarEnvMaps) {
+    if (g_renderOptions.loadCarEnvMaps) {
         loadFlag = 1;
     }
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
@@ -712,7 +709,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             body->SetCollision(part);
         }
     }
-    if (crashPart && !row->useBodyLod && g_damageEnabled) {
+    if (crashPart && !row->useBodyLod && g_race.damageEnabled) {
         // 2026-12-15 (iteration 237): MeshModel::SetDeformSource on the body's first mesh; the view lines were
         // `SnapObject* bodyObject = (SnapObject*)body; SnapMesh* m = bodyObject->meshes.At(0); ((MeshView*)m)->Link(...)`
         FirstMeshNode(body)->SetDeformSource(FirstMeshNode(crashPart));
@@ -724,10 +721,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         if (trunkPart) {
             trunkCrash = new ModelObject(trunkPart);
         }
-        if (trunkCrash && trunkCrashPart && g_damageEnabled) {
+        if (trunkCrash && trunkCrashPart && g_race.damageEnabled) {
             FirstMeshNode(trunkCrash)->SetDeformSource(FirstMeshNode(trunkCrashPart));
         }
-        if (hoodCrash && hoodCrashPart && g_damageEnabled) {
+        if (hoodCrash && hoodCrashPart && g_race.damageEnabled) {
             FirstMeshNode(hoodCrash)->SetDeformSource(FirstMeshNode(hoodCrashPart));
         }
     }
@@ -947,7 +944,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         windowSetFlags = 0;
     }
     bool fullEffects = effectDetail == 2;
-    if (!(flags & 1) && g_carDetailLevels[detailLevel].textureDetail == 2 && g_effectDetail == 2) {
+    if (!(flags & 1) && g_carDetailLevels[detailLevel].textureDetail == 2 && g_detail.effects == 2) {
         fullEffects = true;
     }
     if (lamp0.on) {
@@ -1162,7 +1159,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         meshes.AddFlagged(hoodCrash->FirstMesh());
     }
     DEBUG_LOG("add to batch cache");
-    if (reflectionDetail != 1 && (row->useBodyLod || !g_damageEnabled)) {
+    if (reflectionDetail != 1 && (row->useBodyLod || !g_race.damageEnabled)) {
         if (body) {
             modelCache->Release(body);
         }

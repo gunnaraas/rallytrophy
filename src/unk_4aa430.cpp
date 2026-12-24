@@ -30,7 +30,7 @@ extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 
 
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
-extern unsigned short g_wrappedText[];  // 0x577bcc
+unsigned short g_wrappedText[4096];  // 0x577bcc
 #include "font_pen.h"
 static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
 static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]

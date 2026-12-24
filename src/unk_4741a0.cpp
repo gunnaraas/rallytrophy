@@ -8,7 +8,6 @@
 #include "unk_479170.h"
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
 
-extern int g_effectDetail; // render quality, 2 = high [0x501428]
 
 static __forceinline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // FUNCTION: RALLYTROPHY 0x4741a0
@@ -18,7 +17,7 @@ static __forceinline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // therefore sits after it in this file. See study/FINDINGS.md.
 SkidMarks::SkidMarks()
 {
-    int q = g_effectDetail;
+    int q = g_detail.effects;
     quality = q;
     capacity = 0x80 >> (2 - q);
     cur = seg - 1;                 // one before seg[0]: the ring advances before it writes

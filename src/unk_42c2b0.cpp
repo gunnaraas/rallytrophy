@@ -8,6 +8,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
@@ -174,8 +175,7 @@ public:
 //     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
 // };
 
-extern int g_rowValueTextIds[];             // text ids of the value row's first three entries (index stage - 1) [0x4f7548]
-extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedLeft, g_keyPressedUp, g_keyPressedRight, g_keyPressedDown;  // 0x57ba35, 0x57ba43, 0x57ba4d, 0x57ba4e, 0x57ba4f, 0x57ba50
+int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of the value row's first three entries (index stage - 1)
 
 // Layout constants (the original multiplies const * scale: fld const; fmul mem).
 static float H4b_titleX = 54.0f;       // 0x4e15d8
@@ -188,7 +188,8 @@ static float H4b_valueW = 270.0f;      // 0x4e1628
 
 // ---- from group draft H4d ----
 // 2026-12-24 (iteration 342): no row counts: car index by filter 1..22. The filter starts at 1, so the symbol lies one int before the real table (0x4f7554).
-extern int g_carByRankingFilter[];             // per-class row count table [0x4f7550]
+// Car index per car class filter 1..22 (the values of g_carOrder).
+int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
 
 // 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). Setup and Frame below keep theirs:
 // with MenuLabel::SetX/SetY, Sprite::SetColor and one more site after the labels Setup has the original's calls, 43 bytes of store order
@@ -349,22 +350,22 @@ int GameScreen1E9C::Frame()
         wait = 0;
         int dx = 0;
         int dy = 0;
-        if (g_keyPressedEscape) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
             continue;
         }
-        if (g_keyPressedReturn && m_selected == 4) {
+        if (g_keyPressed[VK_RETURN] && m_selected == 4) {
             done = 1;
             continue;
         }
-        if (g_keyPressedDown) {
+        if (g_keyPressed[VK_DOWN]) {
             dy = 1;
-        } else if (g_keyPressedUp) {
+        } else if (g_keyPressed[VK_UP]) {
             dy = -1;
         }
-        if (g_keyPressedRight) {
+        if (g_keyPressed[VK_RIGHT]) {
             dx = 1;
-        } else if (g_keyPressedLeft) {
+        } else if (g_keyPressed[VK_LEFT]) {
             dx = -1;
         }
         m_selected += dy;
@@ -460,7 +461,7 @@ int GameScreen1E9C::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, H4b_titleX * g_screenScaleX, H4b_titleY * g_screenScaleY, GetText(0x2d), 0,
@@ -470,7 +471,7 @@ int GameScreen1E9C::Frame()
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
-                col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+                col.value = selected ? TextColors::selected.value : TextColors::item.value;
                 float y = items[i].y;
                 float x = items[i].x;
                 text->color.value = col.value;
@@ -691,9 +692,9 @@ void GameScreen1E9C::DrawRanking()
     text->Printf(g_renderDevice, x, y, line.c_str());
     int n = carFilter;
     if (n) {
-        n = g_carByRankingFilter[n] + 1;
+        n = g_carByRankingFilter[n - 1] + 1;
     }
-    color.value = g_menuItemColor;
+    color.value = TextColors::item.value;
     text->SetColorObj(color);
     y = H4D_ROWY * g_screenScaleY;
     // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
@@ -758,11 +759,11 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x42e900
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_42e900();
 
 // FUNCTION: RALLYTROPHY 0x42e920
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_42e920();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

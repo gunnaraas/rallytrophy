@@ -98,10 +98,10 @@ void Car::BuildVisibleParts(DrawContext* context)
             int visible = 1;
             if (!noFrontLight) {
                 visible = 1;
-            } else if (!g_networkGame && !g_arcadeMode && g_gameMode != MODE_TIME_TRIAL && g_difficulty == DIFFICULTY_EXPERT) {
+            } else if (!g_race.networkGame && !g_race.arcadeMode && g_race.gameMode != MODE_TIME_TRIAL && g_options.difficulty == DIFFICULTY_EXPERT) {
                 visible = 0;
             }
-            if (!g_netRace->HasDriveLights())
+            if (!g_race.netRace->HasDriveLights())
                 visible = 0;
             SetVisible(driveLight, visible);
         }

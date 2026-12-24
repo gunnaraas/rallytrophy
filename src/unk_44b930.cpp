@@ -7,6 +7,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_44b930.h"
 #include <math.h>
@@ -314,7 +315,7 @@ void ReplayMenu::DrawField(int k)
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
-    Color color(g_menuItemColor);
+    Color color(TextColors::item.value);
     ReplayRecord* rec = &records[k];
     char buf[0x20];
     char dateBuf[0x20];
@@ -409,7 +410,7 @@ void ReplayMenu::Draw(int skipPresent)
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
-        text->SetColorObj(Color(g_menuTitleColor));
+        text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScaleX * 2.0f;
         text->scaleY = g_screenScaleY * 2.0f;
         text->Print(g_renderDevice, FA1_TITLEX * g_screenScaleX, FA1_TITLEY * g_screenScaleY, GetText(0x19e), 0, 1.0f, 1.0f);
@@ -419,7 +420,7 @@ void ReplayMenu::Draw(int skipPresent)
         for (int i = 0; i < 10; i++) {
             int sel = (i == m_selected);
             Color col;
-            col.value = sel ? g_menuSelectedColor : g_menuItemColor;
+            col.value = sel ? TextColors::selected.value : TextColors::item.value;
             text->color.value = col.value;
             float x, y;
             if (i < 2) {
@@ -451,11 +452,11 @@ void ReplayMenu::Draw(int skipPresent)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x44d230
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_44d230();
 
 // FUNCTION: RALLYTROPHY 0x44d250
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_44d250();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

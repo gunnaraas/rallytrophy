@@ -16,7 +16,7 @@
 #include <string>
 #include <stdexcept>
 
-extern int g_modelLoadFlags;  // 0x57b95c
+int g_modelLoadFlags;  // 0x57b95c
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
 // 2026-12-24 (iteration 340): this file uses std::string, std::vector, Vec3 and SceneTransform throughout; the stand-ins BStr, InsStr,

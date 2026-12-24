@@ -50,7 +50,7 @@ void Effect::InitTables()
     int k, i, j;
     for (k = 0; k < 1024; k++) {
         Vec2* e = &EffectTables::sinCos[k];
-        float a = k * kTwoPi * kInv1024;
+        float a = k * kInv1024 * kTwoPi;
         e->x = (float)cos(a);
         e->y = (float)sin(a);
     }
@@ -207,3 +207,7 @@ typedef void Generated_479140();
 // FUNCTION: RALLYTROPHY 0x479160
 // SYMBOL: _$E59
 typedef void Generated_479160();
+
+// Behind their use: visible before it, VC6 multiplies them at compile time.
+extern const float kInv1024 = 1.0f / 1024.0f;  // 0x4e1358
+extern const float kTwoPi = 6.2831855f;  // 0x4e1ec8

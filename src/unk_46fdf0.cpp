@@ -396,7 +396,7 @@ void ParallelShadow::Create(RenderDevice* device, int size)
     spriteA.texture = tex;
     int w = size;
     int h = size;
-    if (g_renderToTexture) {
+    if (g_renderOptions.renderToTexture) {
         spriteA.srcBlend = 1;
         spriteA.alphaOp = 1;
         Sprite::SetColor(spriteA.diffuse, 0, 0, 0, 1.0f);
@@ -771,7 +771,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         spriteB.emissive[2] *= 0.9f;
         spriteB.alphaOp = 1;
         spriteB.emissive[3] *= 0.9f;
-        if (g_renderToTexture)
+        if (g_renderOptions.renderToTexture)
             RenderToTexture(lead);
         else
             RasteriseSoftware(lead);

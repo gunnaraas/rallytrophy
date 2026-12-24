@@ -4,8 +4,9 @@
 #include <string.h>
 #include "unk_41c390.h"
 #include "unk_40c280.h"
-extern int g_messageLoopRunning;  // 0x50243c
-extern MSG g_message;  // 0x57b9d8
+int g_messageLoopRunning = 1;  // 0x50243c
+MSG g_message;  // 0x57b9d8
+char g_quitRequested;  // 0x57b9f4
 // FUNCTION: RALLYTROPHY 0x4b69f0
 // 2026-12-24 (iteration 341): the argument is the RenderDevice (m_active, was a raw offset). Previous lines: commit a8c87605.
 int __cdecl PumpMessages(int wait)

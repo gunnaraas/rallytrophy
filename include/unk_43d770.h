@@ -21,10 +21,6 @@ public:
 
 // Default player names: six 30-byte slots (0x501338) and the icon index of each (0x5013ec); the row count (0x501334,
 // initially 1) and the career flag (0x501458).
-extern char g_playerNames[6][30];  // 0x501338
-extern int g_playerNationalities[6];  // 0x5013ec
-extern int g_playerCount;  // 0x501334
-extern int g_arcadeMode;  // 0x501458
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"

@@ -40,9 +40,9 @@ struct CreditVector : std::vector<CreditLine*> {
 };
 static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
 #define CREDIT_RESET() ((CreditVector&)g_creditLines).Reset()
-extern float g_creditScroll;  // 0x508940
-extern CreditLine* g_visibleCredits[25];  // 0x508944
-extern int g_nextCredit;  // 0x5089a8
+float g_creditScroll;  // 0x508940
+CreditLine* g_visibleCredits[25];  // 0x508944
+int g_nextCredit;  // 0x5089a8
 static int g_creditFlagCount;  // 0x5089c0
 static int g_creditTextLength;  // 0x5089c4
 static char g_creditFlags[16];  // 0x5089c8
@@ -136,7 +136,6 @@ void __fastcall LoadCredits(int)
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
-extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedSpace;  // 0x57ba35, 0x57ba43, 0x57ba48
 // The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/unk_4acd60.h).
 
 // original: FUN_00425e50 (credits screen main loop)
@@ -170,7 +169,7 @@ void __fastcall RunCredits(MenuGame* game)
             g_keyboardInput->ClearKeys();
         }
         game->Update();
-        if (g_leftButtonPressed || g_keyPressedEscape || g_keyPressedReturn || g_keyPressedSpace)
+        if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE])
             done = 1;
         video->Update();
         timer.Update();

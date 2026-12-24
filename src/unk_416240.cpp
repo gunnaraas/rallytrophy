@@ -40,7 +40,6 @@ struct SfxRec {            // sound table entry (stride 0x20) in the Game object
     float nearDist;        // +0x18
     float farDist;         // +0x1c
 };
-extern int g_effectsVolume;  // 0x50143c
 extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
@@ -149,7 +148,7 @@ void Stage::LoadSoundFiles()
                 src[i].is3D = true;
                 src[i].loop = true;
                 src[i].SetSample(Snd()->LoadSample(path.c_str()));
-                src[i].SetVolume(r->volume * g_effectsVolume / 100);
+                src[i].SetVolume(r->volume * g_volumes.effects / 100);
                 src[i].SetRange(r->nearDist, r->farDist);
                 pos.y = pos.y + r->height;
                 src[i].SetPosition(&pos);

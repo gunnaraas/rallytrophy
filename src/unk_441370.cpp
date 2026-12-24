@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_441370.h"
 // 2026-12-15 (iteration 241): the record table is read through the Game (was the GameView view): the Game class and its remaining prerequisite headers.
@@ -44,7 +45,6 @@ inline int TSB_FloatToInt(float f)
 
 
 // ---- from group draft W3 ----
-extern char g_emptyString[];            // global empty text buffer [0x5070b0]
 
 // ---- Group TS-C: Setup ----
 // 2026-12-24 (iteration 340): TC_Tmp, TC_Str and TC_Local (std::string stand-ins) are retired: Setup uses std::string and
@@ -121,7 +121,6 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
 };
 
 extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
-extern char g_emptyString[];            // empty text buffer [0x5070b0]
 
 // The records table inside the game object (Game+0x5c30).
 // 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
@@ -347,19 +346,19 @@ static float TSG_DESC_X = 575.0f;
 static float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
-// SYMBOL: _$E21
+// SYMBOL: _$E31
 typedef void Generated_441370();
 
 // FUNCTION: RALLYTROPHY 0x441380
-// SYMBOL: _$E18
+// SYMBOL: _$E28
 typedef void Generated_441380();
 
 // FUNCTION: RALLYTROPHY 0x441390
-// SYMBOL: _$E20
+// SYMBOL: _$E30
 typedef void Generated_441390();
 
 // FUNCTION: RALLYTROPHY 0x4413a0
-// SYMBOL: _$E19
+// SYMBOL: _$E29
 typedef void Generated_4413a0();
 
 // FUNCTION: RALLYTROPHY 0x4413b0
@@ -429,7 +428,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
     labels[2] = GetText(0xfb);
     labels[3] = GetText(0xfe);
     labels[4] = GetText(0xff);
-    labels[5] = g_emptyString;
+    labels[5] = "";
     for (int r = 0; r < rallyCount; r++) {
         Config config;
         config.Define(g_trackInfoKeys, 0x42);
@@ -456,7 +455,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             _itoa(k + 1, number, 10);
             section += number;
             std::string key;
-            info->lengthText[k] = g_emptyString;
+            info->lengthText[k] = "";
             key = section + "Length";
             info->length[k] = config.GetFloat(key.c_str());
             if (r == 0 && k == 5) {
@@ -475,7 +474,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             int type = config.GetInt(key.c_str());
             key = section + "Surface1Amount";
             int amount = config.GetInt(key.c_str());
-            info->surfaceText[k] = g_emptyString;
+            info->surfaceText[k] = "";
             if (amount > 0) {
                 _itoa(amount, amountText, 10);
                 info->surfaceText[k] = amountText;
@@ -493,9 +492,9 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 info->surfaceText[k] += "% ";
                 info->surfaceText[k] += GetText(type + 0xf1);
             }
-            info->recordSpeed[k] = g_emptyString;
+            info->recordSpeed[k] = "";
             info->stageInfo[k] = 0;
-            if (g_networkGame == 0) {
+            if (g_race.networkGame == 0) {
                 info->stageInfo[k] = new Sprite;
                 full = path + "/textures/StageInfo";
                 _itoa(k + 1, number, 10);
@@ -520,7 +519,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             }
         }
         info->photo = 0;
-        if (g_networkGame == 0) {
+        if (g_race.networkGame == 0) {
             info->photo = new Sprite;
             full = path + "/textures/InfoPhotoWire.tga";
             Sprite* sp = info->photo;
@@ -542,7 +541,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
-    if (g_networkGame == 0) {
+    if (g_race.networkGame == 0) {
         trackBook = new Sprite;
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
@@ -588,7 +587,7 @@ void TrackSelectMenu::LoadRallyData()
             if (r == 0 && k == 5) {
                 km = 4.8f;
             }
-            if (g_playerProfile[0]) {
+            if (g_options.imperialUnits) {
                 km *= 0.6213712f;
             }
             double d = km;
@@ -603,21 +602,21 @@ void TrackSelectMenu::LoadRallyData()
             digits[2] = "0123456789"[tenth];
             std::string& lengthText = info->lengthText[k];
             lengthText = digits;
-            if (g_playerProfile[0]) {
+            if (g_options.imperialUnits) {
                 lengthText += " ";
                 lengthText += GetText(0xf);
             } else {
                 lengthText += GetText(0xe);
             }
             TD_Record* record = (TD_Record*)m_game->records.GetRecordSkip3(r, k, 0, 0);
-            int time = g_arcadeMode ? record->arcadeTime : record->time;
+            int time = g_race.arcadeMode ? record->arcadeTime : record->time;
             FormatTime(time, text);
             info->recordTime[k] = text;
             float speed = info->length[k];
             speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
             int unitText;
-            if (g_playerProfile[0]) {
+            if (g_options.imperialUnits) {
                 unitText = 0xd;
                 speed *= 0.6213712f;
                 topSpeed *= 0.6213712f;
@@ -636,7 +635,7 @@ void TrackSelectMenu::LoadRallyData()
                 info->recordSpeed[k] += " ";
                 TD_S(info->recordSpeed[k]).AppendD(GetText(unitText));
             } else {
-                TD_S(info->recordSpeed[k]).AssignC(g_emptyString);
+                TD_S(info->recordSpeed[k]).AssignC("");
             }
             TD_S(info->recordTopSpeed[k]).AssignC(record->name);
             info->recordCarModel[k] = record->car;
@@ -680,13 +679,13 @@ void TrackSelectMenu::Release()
 // original: FUN_00443580 (never reads this)
 int TrackSelectMenu::GetRallyCount()
 {
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         return 5;
     }
     int unlocked;
-    if (g_arcadeMode) {
-        if (g_gameMode == MODE_CHAMPIONSHIP) {
-            switch (g_difficulty) {
+    if (g_race.arcadeMode) {
+        if (g_race.gameMode == MODE_CHAMPIONSHIP) {
+            switch (g_options.difficulty) {
             case 0:
                 return 3;
             case 1:
@@ -695,11 +694,11 @@ int TrackSelectMenu::GetRallyCount()
                 return 5;
             }
         }
-        unlocked = g_unlockState[1];
-        if (g_gameMode == MODE_SINGLE_STAGE) {
+        unlocked = g_unlocks.arcadeRallies;
+        if (g_race.gameMode == MODE_SINGLE_STAGE) {
             return unlocked;
         }
-        switch (g_difficulty) {
+        switch (g_options.difficulty) {
         case 0:
             if (unlocked > 3) {
                 return 3;
@@ -713,14 +712,14 @@ int TrackSelectMenu::GetRallyCount()
         }
         return unlocked;
     }
-    if (g_gameMode == MODE_CHAMPIONSHIP) {
-        return (g_difficulty != DIFFICULTY_NOVICE) + 4;
+    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
+        return (g_options.difficulty != DIFFICULTY_NOVICE) + 4;
     }
-    unlocked = g_unlockState[0];
-    if (g_gameMode == MODE_TIME_TRIAL) {
+    unlocked = g_unlocks.rallies;
+    if (g_race.gameMode == MODE_TIME_TRIAL) {
         return unlocked;
     }
-    if (g_difficulty == DIFFICULTY_NOVICE && unlocked > 4) {
+    if (g_options.difficulty == DIFFICULTY_NOVICE && unlocked > 4) {
         return 4;
     }
     return unlocked;
@@ -731,10 +730,10 @@ int TrackSelectMenu::GetRallyCount()
 int TrackSelectMenu::GetStageCount(int rally1)
 {
     int count;
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         return GetNumExpert(rally1);
     }
-    switch (g_difficulty) {
+    switch (g_options.difficulty) {
     case 1:
         count = rally[rally1 - 1].numIntermediate;
         break;
@@ -745,12 +744,12 @@ int TrackSelectMenu::GetStageCount(int rally1)
         count = rally[rally1 - 1].numNovice;
         break;
     }
-    int unlocked = g_unlockState[rally1 + 1];
-    if (g_gameMode == MODE_SINGLE_STAGE) {
+    int unlocked = g_unlocks.stages[rally1 - 1];
+    if (g_race.gameMode == MODE_SINGLE_STAGE) {
         if (unlocked < count) {
             return unlocked;
         }
-    } else if (g_gameMode == MODE_TIME_TRIAL) {
+    } else if (g_race.gameMode == MODE_TIME_TRIAL) {
         return unlocked;
     }
     return count;
@@ -760,11 +759,11 @@ int TrackSelectMenu::GetStageCount(int rally1)
 // original: FUN_004436b0
 int TrackSelectMenu::GetArcadeStageCount(int rally1)
 {
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         return rally[rally1 - 1].numArcade;
     }
-    if (g_gameMode >= MODE_SINGLE_STAGE) {
-        return g_unlockState[rally1 + 6];
+    if (g_race.gameMode >= MODE_SINGLE_STAGE) {
+        return g_unlocks.arcadeStages[rally1 - 1];
     }
     return rally[rally1 - 1].numArcade;
 }
@@ -853,7 +852,7 @@ int TrackSelectMenu::Run()
             SetLeftPressed(0);
             SetRightPressed(0);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= MODE_SINGLE_STAGE) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = 1;
@@ -904,7 +903,7 @@ int TrackSelectMenu::Run()
                 m_selected = 3;
                 vert = 0;
             }
-            if (m_selected == 1 && g_gameMode < MODE_SINGLE_STAGE) {
+            if (m_selected == 1 && g_race.gameMode < MODE_SINGLE_STAGE) {
                 m_selected = vert + 1;
             }
             TSE_WARP(m_items, m_selected, sx, sy);
@@ -913,7 +912,7 @@ int TrackSelectMenu::Run()
         if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
-                if (g_gameMode >= MODE_SINGLE_STAGE) {
+                if (g_race.gameMode >= MODE_SINGLE_STAGE) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = -1;
                 }
@@ -924,7 +923,7 @@ int TrackSelectMenu::Run()
             m_selected = 0;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= MODE_SINGLE_STAGE) {
+        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
@@ -1011,7 +1010,7 @@ int TrackSelectMenu::Run()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             m_game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->SetScaleX(g_screenScaleX * 2.0f);
             text->SetScaleY(g_screenScaleY * 2.0f);
             text->Print(g_renderDevice, TSE_TITLEX * g_screenScaleX, TSE_TITLEY * g_screenScaleY, GetText(0x101), 0, 1.0f,
@@ -1022,7 +1021,7 @@ int TrackSelectMenu::Run()
             double yd = TSE_LISTY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
-                if (g_gameMode < MODE_SINGLE_STAGE && i == 1) {
+                if (g_race.gameMode < MODE_SINGLE_STAGE && i == 1) {
                     y = TSE_STEP * sy + y;
                     continue;
                 }
@@ -1030,8 +1029,8 @@ int TrackSelectMenu::Run()
                 bool selected = (m_selected == i);
                 Color col;
                 HudPoint one;
-                if (selected) { col = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->SetColorObj(col);
                 std::string buf;
                 char number[32];
@@ -1079,7 +1078,7 @@ int TrackSelectMenu::Run()
             text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(oldX);
             text->SetScaleY(oldY);
-            if (m_selected != 0 && g_gameMode >= MODE_SINGLE_STAGE) {
+            if (m_selected != 0 && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 DrawDetails();
             } else {
                 DrawDescription();
@@ -1343,9 +1342,9 @@ void TrackSelectMenu::DrawTrackBook()
 }
 
 // FUNCTION: RALLYTROPHY 0x445e50
-// SYMBOL: _$E49
+// SYMBOL: _$E59
 typedef void Generated_445e50();
 
 // FUNCTION: RALLYTROPHY 0x445e70
-// SYMBOL: _$E48
+// SYMBOL: _$E58
 typedef void Generated_445e70();

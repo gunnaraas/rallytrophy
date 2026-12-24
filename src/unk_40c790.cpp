@@ -78,9 +78,19 @@
 
 
 
-extern float g_drawDistance;  // 0x5012f8
-extern char g_stageNumberText[];            // _itoa scratch buffer [0x508440]
-extern int g_trackDetail, g_arcadeMode;  // 0x50141c, 0x501458
+float g_waterAnimationRate;  // 0x5083e0
+EffectUV g_waterSpeed2;  // 0x5083e8
+EffectUV g_waterSpeed1;  // 0x5083f0
+EffectUV g_waterScale;  // 0x5083f8
+EffectUV g_river2Speed;  // 0x508400
+EffectUV g_river2Scale;  // 0x508408
+EffectUV g_river1Speed;  // 0x508410
+EffectUV g_river1Scale;  // 0x508418
+EffectUV g_waterfallSpeed2;  // 0x508420
+EffectUV g_waterfallSpeed1;  // 0x508428
+EffectUV g_waterfallScale2;  // 0x508430
+EffectUV g_waterfallScale1;  // 0x508438
+char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
 extern class Game* g_game;  // 0x56b0c8
 extern const char* GetText(int index);   // text by index
@@ -248,6 +258,19 @@ static __forceinline int RoundF(float v)
 // original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
 struct StGridCircle { BYTE pad[0x1c]; float x, y, z, radius; };   // list 2 objects: centre (x, z) and radius
 struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objects: position (x, z)
+// 2026-12-24 (iteration 342): moved here from include/unk_40c280.h: nothing else used it any more.
+struct StageIntVec {                       // std::vector<int> layout (0x10 bytes)
+    std::allocator<int> allocator;
+    int* first;                            // 0x04
+    int* last;                             // 0x08
+    int* end;                              // 0x0c
+    int* Ucopy(int* f, int* l, int* d);    // 0x424320 (member, args on stack)
+    void Ufill(int* d, unsigned int n, const int* x); // 0x424350
+    void Destroy(int* f, int* l);          // 0x403130
+    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    StageIntVec(const std::allocator<int>& a = std::allocator<int>()) : allocator(a), first(0), last(0), end(0) {}
+    ~StageIntVec() { operator delete(first); first = 0; last = 0; end = 0; }
+};
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
@@ -257,6 +280,7 @@ ConfigKey g_waterfallKeys[4] = {   // 0x4f3b50
     { "Fx2UVScale", CONFIG_VECTOR2 },
     { "Fx2UVSpeed", CONFIG_VECTOR2 },
 };
+char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0: the last two digits are patched in place
 ConfigKey g_riverKeys[2] = {   // 0x4f3b70
     { "Fx1UVScale", CONFIG_VECTOR2 },
     { "Fx1UVSpeed", CONFIG_VECTOR2 },
@@ -461,7 +485,7 @@ Stage::Stage(int a, int b, int c, int d)
     unsigned int n;
 
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
-    texCache.SetDetail(g_trackDetail > 2 ? 2 : g_trackDetail);
+    texCache.SetDetail(g_detail.track > 2 ? 2 : g_detail.track);
 
     loadingLabel = c;
     sounds24d4 = 0; pointCount = 0;
@@ -488,7 +512,7 @@ Stage::Stage(int a, int b, int c, int d)
     LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    unk130 = g_drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    unk130 = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -504,11 +528,11 @@ Stage::Stage(int a, int b, int c, int d)
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     std::string line;                                     // function-scope strings: destroyed at the end
     std::string text;
-    NetRace* net = g_netRace;
+    NetRace* net = g_race.netRace;
     int race = net->m_rally;
     text += GetText(race + 0xb4);
     text += " - ";
-    if (g_arcadeMode == 0) {
+    if (g_race.arcadeMode == 0) {
         text += GetText(0x1a);
         text += " ";
         int stageNumber = net->m_stageNumber;
@@ -641,7 +665,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
-    int lodMask = (g_trackDetail > 2) ? 0 : 0x40;
+    int lodMask = (g_detail.track > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
         SceneNode* node = mf1.parts[i];
         SceneNode* p = node;
@@ -1801,6 +1825,15 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // With a copy constructor in the config vectors the loop is the same code, but 69 nodes are missing. `num` as a local of an inlined append helper: frame 4 bytes smaller.
 // `for (n < 1)` over sprites908 (a real array of one: Stage::Stage builds it with the vector iterator) is removed by the compiler but leaves block borders: 48 lines or more.
 // The skid colour through (const Vec3&, float) copies ints: 30 lines.
+// 2026-12-24 (iteration 342, code unchanged: 6), traced with the inline budget forced (analysis/leads/initenvironment_342_model/), so a form is judged by its code alone:
+// (1) With Config::GetVector3 returning the real Vec3 (`Vec3 loc = config.GetVector3(locKey);`, one more inline call, its copy constructor) the function needs none of the three getters
+// (HasLensFlare, GetWeatherEffect, GetParticleColor): 1895 nodes, inside the 1893 to 1896 that both builds need. Same 6 bytes. Lead: initenvironment_342_config_vec3.patch;
+// not merged: three other functions flip (LoadConfig, SetupDlgProc, operator+ 0x408fd0). `ConfigVector2 size = config.GetVector2(..)` needs a copy constructor too, but is then about 45 nodes short.
+// (2) The registers: the split when `i` gets esi always frees 10, -1, _Nullstr, 1, &texCache and `rings` (plus one dead piece of `rings`); 1 takes the number just below 0xb's from that batch. By
+// the number rules (worked out by hand, not compiled) the original's order follows if the piece of `rings` made by the first split dies at once (fewer than 2 references; here it has 3). In all 33 traced forms
+// with otherwise equal code `rings` is still in that batch.
+// (3) Ruled out with the budget forced: digit, texture cache and local-variable forms and 26 mixes (6 bytes at best); one glow helper 20 lines, a blend pair setter 28; the skid block as a loop over
+// sprites908 48 (its block border moves the Load call and the skid stores); the ring loop or one ring in an inline helper (no size gives the original's calls); region numbering as in functions of 100 blocks: 146.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";

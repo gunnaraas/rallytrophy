@@ -18,6 +18,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_404100.h"
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
@@ -39,6 +40,25 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
+
+int g_championshipPoints[6] = {10, 6, 4, 3, 2, 1};  // 0x4ff054
+int g_replayButtonColumns[7] = {0, 1, 2, 3, 4, 6, 7};  // 0x4ff078
+// Per rally and stage: the section of the tyre dynamics.
+int g_tyreDynamicsIds[5][10] = {   // 0x4ff094
+    {1, 1, 1, 2, 1, 1, 1, 1, 1, 1},
+    {3, 1, 3, 3, 3, 3, 3, 3, 3, 3},
+    {1, 1, 0, 2, 0, 1, 0, 0, 0, 0},
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4},
+    {2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+};
+// Per rally and stage: 0 where the cars have no drive light (RaceMode, 0x48e820).
+int g_stageDriveLights[5][10] = {   // 0x4ff15c
+    {0, 0, 0, 1, 0, 0, 1, 1, 0, 0},
+    {0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0, 1, 0, 0, 0, 1, 0, 0, 0, 0},
+    {0, 0, 1, 0, 0, 1, 0, 0, 0, 0},
+    {1, 0, 0, 1, 0, 0, 0, 0, 0, 0},
+};
 
 // File-scope screen positions (original: 11 init/atexit pairs at
 // 0x4856e0-0x485a2b). A pair is a wrapper (_$E), the initialiser, the atexit
@@ -68,19 +88,19 @@ Color MenuColors::selected(0xffeaf1f7);
 Color MenuColors::normal(0xff000000);
 
 // FUNCTION: RALLYTROPHY 0x4859c0
-// SYMBOL: _$E65
+// SYMBOL: _$E75
 typedef void Generated_4859c0();
 
 // FUNCTION: RALLYTROPHY 0x4859d0
-// SYMBOL: _$E68
+// SYMBOL: _$E78
 typedef void Generated_4859d0();
 
 // FUNCTION: RALLYTROPHY 0x485a10
-// SYMBOL: _$E71
+// SYMBOL: _$E81
 typedef void Generated_485a10();
 
 // FUNCTION: RALLYTROPHY 0x485a20
-// SYMBOL: _$E73
+// SYMBOL: _$E83
 typedef void Generated_485a20();
 
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
@@ -342,7 +362,6 @@ void RaceMode::SendStartTimes()
     startReady = 1;
 }
 
-extern float g_drawDistance;             // draw distance for the ghost fade [0x5012f8]
 
 // FUNCTION: RALLYTROPHY 0x488aa0
 // Per-car setup pass; also fades the ghost car with its distance to the view.
@@ -378,7 +397,7 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
             Vec3 d = view->position;
             Vec3* pos = &car->body->position;
             d -= *pos;
-            double range = g_drawDistance * 1.5;
+            double range = g_renderOptions.drawDistance * 1.5;
             // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
@@ -426,7 +445,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
             Vec3 d = view->position;
             Vec3* pos = &car->body->position;
             d -= *pos;
-            double range = g_drawDistance * 1.5;
+            double range = g_renderOptions.drawDistance * 1.5;
             // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
@@ -743,13 +762,13 @@ void RaceMode::UpdateSounds(int a)
 // 2026-12-15 (iteration 240): was the free `int __stdcall GetTyreDynamicsId(int a, int b)`; the callers pass the RaceMode in ecx.
 int RaceMode::GetTyreDynamicsId(int rally, int stage)
 {
-    return g_tyreDynamicsIds[rally * 10 + stage];
+    return g_tyreDynamicsIds[rally - 1][stage - 1];
 }
 
 // FUNCTION: RALLYTROPHY 0x48e820
 int RaceMode::HasDriveLights()
 {
-    return g_stageDriveLights[m_rally * 10 + m_stageNumber];
+    return g_stageDriveLights[m_rally - 1][m_stageNumber - 1];
 }
 
 // FUNCTION: RALLYTROPHY 0x48e4c0
@@ -991,8 +1010,6 @@ void FormatSessionTime(int time, char* text)
 }
 
 // 2026-12-15 (iteration 241): was `extern char DAT_0057ba35;` (declared unsigned char in include/unk_43a390.h, now included).
-extern DWORD g_splitBehindColor;             // colour of a positive split difference [0x508bf4]
-extern DWORD g_splitAheadColor;             // colour of a negative split difference [0x508bf8]
 
 // FUNCTION: RALLYTROPHY 0x4884e0
 // Draws a split difference ("+MM:SS:hh"), coloured by its sign.
@@ -1006,9 +1023,9 @@ void RaceMode::DrawSplitDelta(int delta)
     float width = text->GetWidth(buffer, 0);
     DWORD color;
     if (buffer[0] == '+') {
-        color = g_splitBehindColor;
+        color = TextColors::splitBehind.value;
     } else if (buffer[0] == '-') {
-        color = g_splitAheadColor;
+        color = TextColors::splitAhead.value;
     } else {
         goto draw;
     }
@@ -1072,11 +1089,6 @@ void RaceMode::DrawRaceTime()
     text->SetScale(g_screenScaleX, g_screenScaleY);
 }
 
-extern DWORD g_leaderColor;             // standings colour of the leader [0x508be8]
-extern DWORD g_notStartedColor;             // standings colour of a player who has not started [0x508bec]
-extern DWORD g_localPlayerColor;             // standings colour of the local player [0x508bf0]
-extern int g_playerCount;  // 0x501334
-extern int g_networkGame;               // race option: shifts the standings table [0x501454]
 
 // FUNCTION: RALLYTROPHY 0x487560
 // Draws the standings table: rank, player name and time per line.
@@ -1088,7 +1100,7 @@ void RaceMode::DrawStandings()
     float xRank = g_screenScaleX * 4.0f;
     float xName = g_screenScaleX * 44.0f;
     float xTime = g_screenScaleX * 315.0f;
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         xRank += 20.0f;
         xName += 4.0f;
         xTime += 4.0f;
@@ -1100,11 +1112,11 @@ void RaceMode::DrawStandings()
     for (; i < entryCount; i++) {
         Player* player = m_entries[i].player;
         if (player == m_localPlayer) {
-            color.value = g_localPlayerColor;
+            color.value = TextColors::localPlayer.value;
         } else if (i == 0) {
-            color.value = g_leaderColor;
-        } else if (player->roundState == 0 && g_playerCount > 1) {
-            color.value = g_notStartedColor;
+            color.value = TextColors::leader.value;
+        } else if (player->roundState == 0 && g_options.playerCount > 1) {
+            color.value = TextColors::notStarted.value;
         } else {
             color.value = 0xffffffff;
         }
@@ -1209,7 +1221,7 @@ void RaceMode::DrawDistance()
     float value = m_localPlayer->car->distanceToFinish;
     int distance = FloatToInt(value);
     const char* label;
-    if (g_playerProfile[0]) {                // profile option: miles instead of kilometres
+    if (g_options.imperialUnits) {                // profile option: miles instead of kilometres
         distance = (int)(distance * 0.6213712f);
         label = GetText(0xf);
     } else {
@@ -1297,36 +1309,36 @@ int RaceMode::WaitingScreen(int unused)
     int ready = 0;
     const char* label;
     color.value = 0xffffffff;
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         if (m_localPlayer->isHost) {
-            if (g_netRace->AllFinished()) {
+            if (g_race.netRace->AllFinished()) {
                 label = GetText(0x152);
-                if (g_keyPressedReturn) {
+                if (g_keyPressed[VK_RETURN]) {
                     ready = 1;
-                    g_netRace->SendStartTimes();
+                    g_race.netRace->SendStartTimes();
                 }
             } else {
                 label = GetText(0x11d);
             }
         } else {
             label = GetText(0x11e);
-            if (g_netRace->running) {
+            if (g_race.netRace->running) {
                 ready = 1;
             }
         }
         DrawPlayerStatus();
     } else {
         label = GetText(0x152);
-        if (g_keyPressedReturn) {
+        if (g_keyPressed[VK_RETURN]) {
             ready = 1;
-            g_netRace->SendStartTimes();
+            g_race.netRace->SendStartTimes();
         }
     }
     text->color.value = color.value;
     text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(label, 0) * 0.5f,
         g_renderDevice->GetHeight() * 0.5f - text->lineHeight * 0.5f, label, 0, 1.0f, 1.0f);
     WrappedGlyphFont* hint = g_game->smallText;
-    if (g_playerCount > 1) {
+    if (g_options.playerCount > 1) {
         hint->color.value = 0xaaffffff;
         hint->SetScale(g_screenScaleX * 1.25f, g_screenScaleY * 1.25f);
         hint->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 18.0f, "%s: %s", GetText(0x94), m_localPlayer->name);
@@ -1335,7 +1347,10 @@ int RaceMode::WaitingScreen(int unused)
     return ready;
 }
 
-extern char g_timeText[];            // formatted time text [0x5653fc]
+char g_timeText[32];  // 0x5653fc: formatted time text
+char g_hudText[32];  // 0x56541c
+int g_sortedPlayerCount;  // 0x565490
+Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
 static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
 
 // FUNCTION: RALLYTROPHY 0x487e00
@@ -1534,7 +1549,7 @@ inline void RmXform(float* o, const float* p, const float* m)
 // 2026-12-15 (iteration 235): DrawNameTag is the font's (camera, position, name): the tag text is the player's name (Player::name at 0).
 void RaceMode::DrawNameTags(Camera* camera)
 {
-    if (g_playerProfile[3]) {
+    if (g_options.nameTagsEnabled) {
         Player* tagged[6];
         WrappedGlyphFont* text = g_game->text;
         int count = 0;
@@ -1568,7 +1583,6 @@ void RaceMode::DrawNameTags(Camera* camera)
     }
 }
 
-extern int g_lapCount;               // number of laps [0x501468]
 
 // std::string whose _Grow, _Eos and append(s, n) the original calls out of line
 // (0x402980, 0x402960, 0x403ba0) while it inlines the copy between them.
@@ -1678,7 +1692,7 @@ void RaceMode::DrawLapCounter()
     Color color(0xffffffff);
     WrappedGlyphFont* text = g_game->GetBigText();
     int lap = m_localPlayer->laps + 1;
-    int laps = g_lapCount;
+    int laps = g_race.lapCount;
     text->color.value = color.value;
     if (lap > laps) {
         lap = laps;
@@ -1771,8 +1785,6 @@ struct NameMenuGame {
     CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
 };
 #endif
-extern char g_emptyString[];            // empty text [0x5070b0]
-extern int g_gameMode;               // game mode (0..3) [0x501464]
 extern float g_mouseX, g_mouseY;   // mouse position [0x57ba00, 0x57ba04]
 extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
 
@@ -1798,11 +1810,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&pos);
     }
-    if (g_gameMode == MODE_SINGLE_RALLY || g_gameMode == MODE_CHAMPIONSHIP) {
+    if (g_race.gameMode == MODE_SINGLE_RALLY || g_race.gameMode == MODE_CHAMPIONSHIP) {
         int stage = m_rally;
         int time = m_stageNumber;
         int best = g_game->trackSelect.GetStageCount(stage);
-        if (g_arcadeMode) {
+        if (g_race.arcadeMode) {
             best = g_game->trackSelect.GetNumArcade(stage);
             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
         }
@@ -1813,11 +1825,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     smallFont->SetScale(g_screenScaleX, g_screenScaleY);
     int showFirst = 1;
     int showSecond = 1;
-    if (g_gameMode == MODE_TIME_TRIAL || (g_gameMode == MODE_SINGLE_STAGE && g_playerCount == 1) || m_runEnded != 0
-        || (g_gameMode == MODE_SINGLE_RALLY && atBest && noRestart)) {
+    if (g_race.gameMode == MODE_TIME_TRIAL || (g_race.gameMode == MODE_SINGLE_STAGE && g_options.playerCount == 1) || m_runEnded != 0
+        || (g_race.gameMode == MODE_SINGLE_RALLY && atBest && noRestart)) {
         showFirst = 0;
     }
-    if (g_networkGame || g_relayRace) {
+    if (g_race.networkGame || g_race.relayRace) {
         showSecond = 0;
     }
     int enter = 0;
@@ -1920,17 +1932,17 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             switch (i) {
             case 0:
                 if (!showFirst) {
-                    size_t length = strlen(g_emptyString);
+                    size_t length = strlen("");
                     if (text.Grow(length, true)) {
-                        memcpy(text.Ptr(), g_emptyString, length);
+                        memcpy(text.Ptr(), "", length);
                         text.Eos(length);
                     }
                 } else {
-                    if (g_gameMode == MODE_CHAMPIONSHIP) {
+                    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                         int stage = m_rally;
                         int time = m_stageNumber;
                         int best = g_game->trackSelect.GetStageCount(stage);
-                        if (g_arcadeMode) {
+                        if (g_race.arcadeMode) {
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
@@ -1943,11 +1955,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         } else {
                             text.assign(GetText(0x156));
                         }
-                    } else if (g_gameMode == MODE_SINGLE_RALLY) {
+                    } else if (g_race.gameMode == MODE_SINGLE_RALLY) {
                         int stage = m_rally;
                         int time = m_stageNumber;
                         int best = g_game->trackSelect.GetStageCount(stage);
-                        if (g_arcadeMode) {
+                        if (g_race.arcadeMode) {
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
@@ -1957,25 +1969,25 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             text.assign(GetText(0x156));
                         }
                     }
-                    if (g_playerCount > 1 && !noRestart) {
+                    if (g_options.playerCount > 1 && !noRestart) {
                         text.assign(GetText(0x155));
                     }
                 }
                 break;
             case 1:
-                if (g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE) {
+                if (g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE) {
                     text.assign(GetText(0x153));
                 }
-                if (g_gameMode == MODE_SINGLE_RALLY || g_gameMode == MODE_CHAMPIONSHIP) {
+                if (g_race.gameMode == MODE_SINGLE_RALLY || g_race.gameMode == MODE_CHAMPIONSHIP) {
                     text.assign(GetText(0x154));
                 }
                 if (!showSecond) {
-                    text.assign(g_emptyString);
+                    text.assign("");
                     y -= step;
                 }
                 break;
             case 2:
-                if (g_networkGame == 0) {
+                if (g_race.networkGame == 0) {
                     text.assign(GetText(0x1e));
                 } else {
                     text.assign(GetText(0x30));
@@ -2173,7 +2185,7 @@ int RaceMode::NameMenu(int reset)
                     g_keyboardInput->ClearKeys();
                 } else {
                     m_editing = 1;
-                    m_text = g_emptyString;
+                    m_text = "";
                     g_renderDevice->m_textInput = 1;
                     g_renderDevice->FlushChars();
                 }
@@ -2272,8 +2284,6 @@ int RaceMode::NameMenu(int reset)
 // Record tables and replay files of the race-mode base (0x4866b0-0x486d20, 0x48de10-0x48e1f0).
 // Note: these functions are compiled with the module's usual flags; the std::string handling below
 // reproduces the original's out-of-line calls (see PathString).
-extern int g_gameMode;               // player count (> 1 skips the rally total) [0x501464]
-extern int g_difficulty;               // record table mode for a single-player rally [0x50132c]
 // The replay header (0x1c bytes) is written from DAT_00565370 and read into DAT_00565390.
 struct ReplayHeader {
     int magic;                         // 0x20010730
@@ -2329,8 +2339,8 @@ void RaceMode::SubmitRecords(BYTE finished)
     ScoreRecord record;
     Player* best = 0;
     GetSystemTime(&record.date);
-    if (g_networkGame && !finished) {
-        if (!g_dataCorrupted) {
+    if (g_race.networkGame && !finished) {
+        if (!g_race.dataCorrupted) {
             for (unsigned int i = 0; i < m_players.size(); i++) {
                 Player* p = m_players[i];
                 if (p->active && p->finished && !p->local) {
@@ -2342,11 +2352,11 @@ void RaceMode::SubmitRecords(BYTE finished)
                     }
                     record.time = 0;
                     record.SetMaxSpeed(p->maxSpeed);
-                    if (g_arcadeMode) {
+                    if (g_race.arcadeMode) {
                         for (int lap = 0; lap < p->laps; lap++) {
                             record.time = p->splitTimes[91 + lap];
                             RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
-                            if (g_sessionScores) {
+                            if (g_race.sessionScores) {
                                 g_game->remoteRecords->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                             }
                         }
@@ -2354,7 +2364,7 @@ void RaceMode::SubmitRecords(BYTE finished)
                         if (RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                             best = p;
                         }
-                        if (g_sessionScores) {
+                        if (g_race.sessionScores) {
                             g_game->remoteRecords->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                         }
                     }
@@ -2375,14 +2385,14 @@ void RaceMode::SubmitRecords(BYTE finished)
         }
         record.time = 0;
         record.SetMaxSpeed(p->maxSpeed);
-        if (g_arcadeMode) {
+        if (g_race.arcadeMode) {
             for (int lap = 0; lap < p->laps; lap++) {
                 record.time = p->splitTimes[91 + lap];
-                if (!g_dataCorrupted) {
+                if (!g_race.dataCorrupted) {
                     if (RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                         m_newRecord = 1;
                     }
-                    if (g_sessionScores) {
+                    if (g_race.sessionScores) {
                         g_game->remoteRecords->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                     }
                 }
@@ -2410,9 +2420,9 @@ void RaceMode::SubmitRecords(BYTE finished)
             strcpy(m_recordName, entry->name);
             m_carText = GetText(0x138 + p->carModel);
             m_recordCarText = GetText(0x138 + entry->carModel);
-            if (!g_dataCorrupted) {
+            if (!g_race.dataCorrupted) {
                 m_newRecord = RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
-                if (g_sessionScores) {
+                if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                 }
             }
@@ -2422,7 +2432,7 @@ void RaceMode::SubmitRecords(BYTE finished)
         }
     }
     g_game->SaveHighscores();
-    if (g_sessionScores) {
+    if (g_race.sessionScores) {
         g_game->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
@@ -2433,7 +2443,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 // History: analysis/history/unk_4856e0.md
 void RaceMode::SubmitRally()
 {
-    if (g_arcadeMode || g_gameMode > MODE_SINGLE_RALLY) {
+    if (g_race.arcadeMode || g_race.gameMode > MODE_SINGLE_RALLY) {
         return;
     }
     int rally = m_rally;
@@ -2444,11 +2454,11 @@ void RaceMode::SubmitRally()
     ScoreRecord record;
     GetSystemTime(&record.date);
     int mode;
-    if (g_networkGame) {
+    if (g_race.networkGame) {
         mode = 2;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* p = m_players[i];
-            if (p->resultCount == stages && !p->local && !g_dataCorrupted) {
+            if (p->resultCount == stages && !p->local && !g_race.dataCorrupted) {
                 strcpy(record.name, p->name);
                 record.carModel = (BYTE)p->carModel;
                 record.nationality = (BYTE)p->nationality;
@@ -2459,13 +2469,13 @@ void RaceMode::SubmitRally()
                     record.time += p->results[k];
                 }
                 RECORDS->InsertRallyRecord(&record, rally - 1, 2);
-                if (g_sessionScores) {
+                if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, 2);
                 }
             }
         }
     } else {
-        mode = g_difficulty;
+        mode = g_options.difficulty;
     }
     Player* p = m_localPlayer;
     if (p->resultCount == stages) {
@@ -2478,15 +2488,15 @@ void RaceMode::SubmitRally()
         for (int k = 0; k < stages; k++) {
             record.time += p->results[k];
         }
-        if (!g_dataCorrupted) {
+        if (!g_race.dataCorrupted) {
             RECORDS->InsertRallyRecord(&record, rally - 1, mode);
-            if (g_sessionScores) {
+            if (g_race.sessionScores) {
                 g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, mode);
             }
         }
     }
     g_game->SaveHighscores();
-    if (g_sessionScores) {
+    if (g_race.sessionScores) {
         g_game->remoteRecords->Save("data/highscores/sessionscores.hs");
     }
 }
@@ -2584,7 +2594,7 @@ int RaceMode::RallySummary(int unused)
     WrappedGlyphFont* text = g_game->text;
     int result = 0;
     int pressed = 0;
-    if (g_keyPressedReturn) {
+    if (g_keyPressed[VK_RETURN]) {
         pressed = 1;
     }
     if (g_leftButtonPressed || pressed) {
@@ -2638,9 +2648,9 @@ int RaceMode::RallySummary(int unused)
             DWORD tint;
             char sign = m_stageDeltas[i][0];
             if (sign == '+') {
-                tint = g_splitBehindColor;
+                tint = TextColors::splitBehind.value;
             } else if (sign == '-') {
-                tint = g_splitAheadColor;
+                tint = TextColors::splitAhead.value;
             } else {
                 goto draw;
             }
@@ -2658,9 +2668,9 @@ int RaceMode::RallySummary(int unused)
         DWORD tint;
         char sign = m_totalDelta[0];
         if (sign == '+') {
-            tint = g_splitBehindColor;
+            tint = TextColors::splitBehind.value;
         } else if (sign == '-') {
-            tint = g_splitAheadColor;
+            tint = TextColors::splitAhead.value;
         } else {
             goto draw2;
         }
@@ -2722,7 +2732,7 @@ int RaceMode::DrawStageResults(int recompute)
             p->SetPlace(i + 1);
             p->stagePlace = i + 1;
         }
-        if (resultsFinal && g_networkGame) {
+        if (resultsFinal && g_race.networkGame) {
             SendGrid(0);
         }
     }
@@ -2747,7 +2757,7 @@ draw:
     title += name;
     title += " ";
     int shown;
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         shown = stageCount - g_game->trackSelect.GetFirstArcadeStage(stageIndex);
     } else {
         shown = stageCount;
@@ -2780,11 +2790,11 @@ draw:
         Player* local = m_localPlayer;
         do {
             if (g_sortedPlayers[i] == local) {
-                color = g_localPlayerColor;
+                color = TextColors::localPlayer.value;
             } else if (i == 0) {
-                color = g_leaderColor;
-            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_playerCount > 1) {
-                color = g_notStartedColor;
+                color = TextColors::leader.value;
+            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_options.playerCount > 1) {
+                color = TextColors::notStarted.value;
             } else {
                 color = 0xffffffff;
             }
@@ -2827,7 +2837,7 @@ draw:
         pressed = 1;
     }
     int done = resultsFinal;
-    if (g_networkGame && m_localPlayer->GetStartSlotAssigned() == 0) {
+    if (g_race.networkGame && m_localPlayer->GetStartSlotAssigned() == 0) {
         done = 0;
     }
     const char* label;
@@ -2900,11 +2910,11 @@ int RaceMode::DrawTotalResults(int sort)
         Player* local = m_localPlayer;
         do {
             if (g_sortedPlayers[i] == local) {
-                color = g_localPlayerColor;
+                color = TextColors::localPlayer.value;
             } else if (i == 0) {
-                color = g_leaderColor;
-            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_playerCount > 1) {
-                color = g_notStartedColor;
+                color = TextColors::leader.value;
+            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_options.playerCount > 1) {
+                color = TextColors::notStarted.value;
             } else {
                 color = 0xffffffff;
             }
@@ -2962,147 +2972,147 @@ int RaceMode::DrawTotalResults(int sort)
 // destructor thunk. The _$E numbers follow the order of the definitions and the headers.
 
 // FUNCTION: RALLYTROPHY 0x4856e0
-// SYMBOL: _$E21
+// SYMBOL: _$E31
 typedef void Generated_4856e0();
 
 // FUNCTION: RALLYTROPHY 0x4856f0
-// SYMBOL: _$E18
+// SYMBOL: _$E28
 typedef void Generated_4856f0();
 
 // FUNCTION: RALLYTROPHY 0x485710
-// SYMBOL: _$E20
+// SYMBOL: _$E30
 typedef void Generated_485710();
 
 // FUNCTION: RALLYTROPHY 0x485720
-// SYMBOL: _$E19
+// SYMBOL: _$E29
 typedef void Generated_485720();
 
 // FUNCTION: RALLYTROPHY 0x485730
-// SYMBOL: _$E26
+// SYMBOL: _$E36
 typedef void Generated_485730();
 
 // FUNCTION: RALLYTROPHY 0x485740
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_485740();
 
 // FUNCTION: RALLYTROPHY 0x485760
-// SYMBOL: _$E25
+// SYMBOL: _$E35
 typedef void Generated_485760();
 
 // FUNCTION: RALLYTROPHY 0x485770
-// SYMBOL: _$E24
+// SYMBOL: _$E34
 typedef void Generated_485770();
 
 // FUNCTION: RALLYTROPHY 0x485780
-// SYMBOL: _$E31
+// SYMBOL: _$E41
 typedef void Generated_485780();
 
 // FUNCTION: RALLYTROPHY 0x485790
-// SYMBOL: _$E28
+// SYMBOL: _$E38
 typedef void Generated_485790();
 
 // FUNCTION: RALLYTROPHY 0x4857b0
-// SYMBOL: _$E30
+// SYMBOL: _$E40
 typedef void Generated_4857b0();
 
 // FUNCTION: RALLYTROPHY 0x4857c0
-// SYMBOL: _$E29
+// SYMBOL: _$E39
 typedef void Generated_4857c0();
 
 // FUNCTION: RALLYTROPHY 0x4857d0
-// SYMBOL: _$E36
+// SYMBOL: _$E46
 typedef void Generated_4857d0();
 
 // FUNCTION: RALLYTROPHY 0x4857e0
-// SYMBOL: _$E33
+// SYMBOL: _$E43
 typedef void Generated_4857e0();
 
 // FUNCTION: RALLYTROPHY 0x485800
-// SYMBOL: _$E35
+// SYMBOL: _$E45
 typedef void Generated_485800();
 
 // FUNCTION: RALLYTROPHY 0x485810
-// SYMBOL: _$E34
+// SYMBOL: _$E44
 typedef void Generated_485810();
 
 // FUNCTION: RALLYTROPHY 0x485820
-// SYMBOL: _$E41
+// SYMBOL: _$E51
 typedef void Generated_485820();
 
 // FUNCTION: RALLYTROPHY 0x485830
-// SYMBOL: _$E38
+// SYMBOL: _$E48
 typedef void Generated_485830();
 
 // FUNCTION: RALLYTROPHY 0x485850
-// SYMBOL: _$E40
+// SYMBOL: _$E50
 typedef void Generated_485850();
 
 // FUNCTION: RALLYTROPHY 0x485860
-// SYMBOL: _$E39
+// SYMBOL: _$E49
 typedef void Generated_485860();
 
 // FUNCTION: RALLYTROPHY 0x485870
-// SYMBOL: _$E46
+// SYMBOL: _$E56
 typedef void Generated_485870();
 
 // FUNCTION: RALLYTROPHY 0x485880
-// SYMBOL: _$E43
+// SYMBOL: _$E53
 typedef void Generated_485880();
 
 // FUNCTION: RALLYTROPHY 0x4858a0
-// SYMBOL: _$E45
+// SYMBOL: _$E55
 typedef void Generated_4858a0();
 
 // FUNCTION: RALLYTROPHY 0x4858b0
-// SYMBOL: _$E44
+// SYMBOL: _$E54
 typedef void Generated_4858b0();
 
 // FUNCTION: RALLYTROPHY 0x4858c0
-// SYMBOL: _$E51
+// SYMBOL: _$E61
 typedef void Generated_4858c0();
 
 // FUNCTION: RALLYTROPHY 0x4858d0
-// SYMBOL: _$E48
+// SYMBOL: _$E58
 typedef void Generated_4858d0();
 
 // FUNCTION: RALLYTROPHY 0x4858f0
-// SYMBOL: _$E50
+// SYMBOL: _$E60
 typedef void Generated_4858f0();
 
 // FUNCTION: RALLYTROPHY 0x485900
-// SYMBOL: _$E49
+// SYMBOL: _$E59
 typedef void Generated_485900();
 
 // FUNCTION: RALLYTROPHY 0x485910
-// SYMBOL: _$E56
+// SYMBOL: _$E66
 typedef void Generated_485910();
 
 // FUNCTION: RALLYTROPHY 0x485920
-// SYMBOL: _$E53
+// SYMBOL: _$E63
 typedef void Generated_485920();
 
 // FUNCTION: RALLYTROPHY 0x485940
-// SYMBOL: _$E55
+// SYMBOL: _$E65
 typedef void Generated_485940();
 
 // FUNCTION: RALLYTROPHY 0x485950
-// SYMBOL: _$E54
+// SYMBOL: _$E64
 typedef void Generated_485950();
 
 // FUNCTION: RALLYTROPHY 0x485960
-// SYMBOL: _$E61
+// SYMBOL: _$E71
 typedef void Generated_485960();
 
 // FUNCTION: RALLYTROPHY 0x485970
-// SYMBOL: _$E58
+// SYMBOL: _$E68
 typedef void Generated_485970();
 
 // FUNCTION: RALLYTROPHY 0x485990
-// SYMBOL: _$E60
+// SYMBOL: _$E70
 typedef void Generated_485990();
 
 // FUNCTION: RALLYTROPHY 0x4859a0
-// SYMBOL: _$E59
+// SYMBOL: _$E69
 typedef void Generated_4859a0();
 
 // FUNCTION: RALLYTROPHY 0x485d80
@@ -3125,7 +3135,7 @@ int RaceMode::DrawGameOver(int unused, int variant)
 
     WrappedGlyphFont* text = g_game->text;
     m_image->Draw(g_renderDevice, 0);
-    text->SetColorObj(Color(g_localPlayerColor));
+    text->SetColorObj(Color(TextColors::localPlayer.value));
     float y0 = g_screenScaleY * 90.0f;
     float y2 = g_screenScaleY * 240.0f;
     int result = 0;
@@ -3162,9 +3172,6 @@ public:
     void SetPosition(HudPoint* position);          // 0x4b6d00
 };
 #endif
-extern DWORD g_menuTitleColor;             // menu text colour [0x508bfc]
-extern DWORD g_menuItemColor;             // menu entry colour [0x508c04]
-extern DWORD g_menuSelectedColor;             // selected menu entry colour [0x508c0c]
 extern float g_mouseX;  // 0x57ba00
 // A sound object inside the game object (offset from DAT_0056b0c8).
 // 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
@@ -3257,47 +3264,47 @@ int RaceMode::OptionsMenu(bool init)
     if (step) {
         switch (m_selectedItem) {
         case 0:
-            AdjustVolume(&g_soundVolumes[0], step * 10);
+            AdjustVolume(&g_volumes.engine, step * 10);
             break;
         case 1:
-            AdjustVolume(&g_soundVolumes[1], step * 10);
+            AdjustVolume(&g_volumes.effects, step * 10);
             break;
         case 2:
-            AdjustVolume(&g_soundVolumes[2], step * 10);
+            AdjustVolume(&g_volumes.speech, step * 10);
             break;
         case 3:
-            AdjustVolume(&g_soundVolumes[3], step * 10);
+            AdjustVolume(&g_volumes.ingameMusic, step * 10);
             break;
         }
     }
     m_image->Draw(g_renderDevice, 0);
     text->SetScale(g_screenScaleX, g_screenScaleY);
-    text->SetColorObj(Color(g_menuTitleColor));
+    text->SetColorObj(Color(TextColors::title.value));
     for (i = 0; i < 5; i++) {
         int selected = i == m_selectedItem;
         Color color;
         HudPoint scale;
-        if (selected) { color.value = g_menuSelectedColor; scale.x = 1.0f; scale.y = 1.0f; }
-        else { color.value = g_menuItemColor; scale.x = 1.0f; scale.y = 1.0f; }
+        if (selected) { color.value = TextColors::selected.value; scale.x = 1.0f; scale.y = 1.0f; }
+        else { color.value = TextColors::item.value; scale.x = 1.0f; scale.y = 1.0f; }
         text->color.value = color.value;
         HudPoint position;
         position.x = g_screenScaleX * 600.0f;
         position.y = (i * 43.0f + 233.0f) * g_screenScaleY;
         switch (i) {
         case 0:
-            DrawSlider(position.x, position.y, g_soundVolumes[0], selected);
+            DrawSlider(position.x, position.y, g_volumes.engine, selected);
             text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5c), 0, scale.x, scale.y);
             break;
         case 1:
-            DrawSlider(position.x, position.y, g_soundVolumes[1], selected);
+            DrawSlider(position.x, position.y, g_volumes.effects, selected);
             text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5d), 0, scale.x, scale.y);
             break;
         case 2:
-            DrawSlider(position.x, position.y, g_soundVolumes[2], selected);
+            DrawSlider(position.x, position.y, g_volumes.speech, selected);
             text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5e), 0, scale.x, scale.y);
             break;
         case 3:
-            DrawSlider(position.x, position.y, g_soundVolumes[3], selected);
+            DrawSlider(position.x, position.y, g_volumes.ingameMusic, selected);
             text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5f), 0, scale.x, scale.y);
             break;
         case 4:
@@ -3311,9 +3318,6 @@ int RaceMode::OptionsMenu(bool init)
     return result;
 }
 
-extern int g_networkGame;  // 0x501454
-extern char g_relayRace;  // 0x501472
-extern int g_gameMode;  // 0x501464
 
 // FUNCTION: RALLYTROPHY 0x489300
 // The pause menu: resume, options, restart, quit; sub-states in unk244/unk240. Returns 1 resume, -1 restart, -2
@@ -3336,12 +3340,12 @@ int RaceMode::InGameMenu(int reset)
         g_mouseInput->SetPosition(&position);
     }
     smallText->scaleX = g_screenScaleX * 2.0f;
-    smallText->SetColorObj(Color(g_menuTitleColor));
+    smallText->SetColorObj(Color(TextColors::title.value));
     smallText->scaleY = g_screenScaleY * 2.0f;
     smallText->Print(g_renderDevice, g_screenScaleX * 54.0f, g_screenScaleY * 142.0f, GetText(0xae), 0, 1.0f, 1.0f);
     smallText->SetScale(g_screenScaleX, g_screenScaleY);
     int showRestart = 1;
-    if (g_networkGame || g_relayRace) {
+    if (g_race.networkGame || g_race.relayRace) {
         showRestart = 0;
     }
     int activate = 0;
@@ -3445,7 +3449,7 @@ menu:
  big->Print(g_renderDevice, x, y, GetText(0x2c), 0, 1.0f, 1.0f); }
                     break;
                 case 2:
-                    if (g_gameMode != MODE_SINGLE_RALLY && g_gameMode != MODE_CHAMPIONSHIP) {
+                    if (g_race.gameMode != MODE_SINGLE_RALLY && g_race.gameMode != MODE_CHAMPIONSHIP) {
                         { const float x = g_renderDevice->GetWidth() * 0.5f - big->GetWidth(GetText(0x153), 0) * 0.5f;
  big->Print(g_renderDevice, x, y, GetText(0x153), 0, 1.0f, 1.0f); }
                     } else {
@@ -3488,27 +3492,27 @@ done:
 // one per static in declaration order; the linker lays them out in reverse order after each function.
 
 // FUNCTION: RALLYTROPHY 0x48a060
-// SYMBOL: _$E79
+// SYMBOL: _$E89
 // Static destructor of FUN_004899a0
 typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
-// SYMBOL: _$E81
+// SYMBOL: _$E91
 // Static destructor of DrawStageResults
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
-// SYMBOL: _$E83
+// SYMBOL: _$E93
 // Static destructor of DrawTotalResults (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
-// SYMBOL: _$E84
+// SYMBOL: _$E94
 // Static destructor of DrawTotalResults (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
-// SYMBOL: _$E85
+// SYMBOL: _$E95
 // Static destructor of DrawTotalResults (third static)
 typedef void Generated_48b050();
 
@@ -3582,7 +3586,7 @@ int RaceMode::PointsScreen(int award)
             // 2026-12-23: 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
             char points[3];
             char rank[32];
-            color.value = *pp == local ? g_localPlayerColor : 0xffffffff;
+            color.value = *pp == local ? TextColors::localPlayer.value : 0xffffffff;
             text->color.value = color.value;
             _itoa((*pp)->points, points, 10);
             row++;
@@ -3608,7 +3612,7 @@ int RaceMode::PointsScreen(int award)
     color.value = 0xffffffff;
     text->color.value = color.value;
     int result = 0;
-    if (g_keyPressedReturn) {
+    if (g_keyPressed[VK_RETURN]) {
         done = 1;
     }
     if (g_leftButtonPressed || done) {
@@ -3715,7 +3719,7 @@ int RaceMode::ReplayBar(int reset)
     if (car) {
         Player* player = car->player;
         text->color.value = color.value;
-        if (g_gameMode != MODE_TIME_TRIAL) {
+        if (g_race.gameMode != MODE_TIME_TRIAL) {
             text->scaleX = g_screenScaleX * 1.5625f;
             text->scaleY = g_screenScaleY * 1.5625f;
             int rank = player->stagePlace;
@@ -3776,7 +3780,7 @@ int RaceMode::AwardsScreen(int unused, BYTE flags)
 {
     WrappedGlyphFont* text = g_game->text;
     m_image->Draw(g_renderDevice, 0);
-    text->SetColorObj(Color(g_localPlayerColor));
+    text->SetColorObj(Color(TextColors::localPlayer.value));
     float yt = g_screenScaleY * 90.0f;
     float y0 = g_screenScaleY * 240.0f;
     int result = 0;
@@ -3841,7 +3845,7 @@ skip:
 }
 
 // FUNCTION: RALLYTROPHY 0x48b610
-// SYMBOL: _$E87
+// SYMBOL: _$E97
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
 
@@ -3850,11 +3854,11 @@ typedef void Generated_48b610();
 // std::ctype<unsigned short>::id (see the include note at the top of this file).
 
 // FUNCTION: RALLYTROPHY 0x48f100
-// SYMBOL: _$E93
+// SYMBOL: _$E103
 typedef void Generated_48f100();
 
 // FUNCTION: RALLYTROPHY 0x48f120
-// SYMBOL: _$E92
+// SYMBOL: _$E102
 typedef void Generated_48f120();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

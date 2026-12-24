@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43d770.h"
@@ -38,9 +39,7 @@ static const float A1_NameXAdd = 58.0f;    // 0x4e14c4
 
 
 // ---- from group draft X2 ----
-extern int g_playerCount;               // number of name rows in use (initially 1) [0x501334]
-extern BYTE g_expertUnlocked, g_arcadeExpertUnlocked;  // 0x5014c8, 0x5014c9
-extern int g_continueBackTextIds[2];            // text ids of the Continue and Back captions (0x17, 0x18) [0x4f8f1c]
+int g_continueBackTextIds[2] = {23, 24};  // 0x4f8f1c: Continue, Back
 
 
 // ---- from group draft X3 ----
@@ -78,7 +77,7 @@ PlayerNameMenu::PlayerNameMenu()
     m_selected = 0;
     m_state = 0;
     for (int i = 0; i < 6; i++) {
-        name[i] = g_playerNames[i];
+        name[i] = g_options.playerNames[i];
         // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
         positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScaleX;
         positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * g_screenScaleY;
@@ -90,7 +89,7 @@ PlayerNameMenu::PlayerNameMenu()
         labels[i].text += ":";
         labels[i].x = A3_X * g_screenScaleX;
         labels[i].y = ((float)i * A3_PITCH + A3_TOP) * g_screenScaleY;
-        nationality[i] = g_playerNationalities[i];
+        nationality[i] = g_options.playerNationalities[i];
     }
 }
 
@@ -182,10 +181,10 @@ int PlayerNameMenu::Open(MenuGame* game, NetRace* net_)
     net = net_;
     Setup(game);
     for (int i = 0; i < 6; i++) {
-        name[i] = g_playerNames[i];
+        name[i] = g_options.playerNames[i];
     }
-    if (g_arcadeMode) {
-        g_playerCount = 1;
+    if (g_race.arcadeMode) {
+        g_options.playerCount = 1;
     }
     SetupLabels();
     if (m_selected < 6 && m_selected >= rowCount) {
@@ -394,7 +393,7 @@ int PlayerNameMenu::Run()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, A4_TITLE_X * g_screenScaleX, A4_TITLE_Y * g_screenScaleY, GetText(0x39), 0, 1.0f, 1.0f);
@@ -409,7 +408,7 @@ int PlayerNameMenu::Run()
                 }
                 int selected = (i == m_selected);
                 Color col;
-                col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+                col.value = selected ? TextColors::selected.value : TextColors::item.value;
                 float ly = labels[i].y;
                 float lx = labels[i].x;
                 text->SetColorObj(col);
@@ -455,7 +454,7 @@ int PlayerNameMenu::Run()
                 cell.x = A3_ARROWX * g_screenScaleX;
                 cell.y = ly - g_screenScaleY * 4.0f;
                 if (i < rowCount) {
-                    col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+                    col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     text->SetColorObj(col);
                     DrawIconCell(text, &cells[GetNationality(i)], cell.x, cell.y, selected, GetNationality(i), 0, (int)A4_ICONS);
                 }
@@ -472,8 +471,8 @@ int PlayerNameMenu::Run()
     DeleteItemRects();
     g_renderDevice->SetTextInput(0);
     for (int i = 0; i < 6; i++) {
-        memcpy(((ProfileNamesView*)g_playerProfile)->name[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
-        g_playerProfile[0x3b + i] = GetNationality(i);
+        memcpy(g_options.playerNames[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
+        g_options.playerNationalities[i] = GetNationality(i);
     }
     nameText->SetScale(g_screenScaleX, g_screenScaleY);
     if (done || GetQuitRequested()) {
@@ -572,7 +571,7 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 // History: analysis/history/unk_43d770.md
 void PlayerNameMenu::SetupLabels()
 {
-    rowCount = g_playerCount;
+    rowCount = g_options.playerCount;
     labels[6].text = GetText(g_continueBackTextIds[0]);
     labels[6].x = g_screenScaleX * 54.0f;
     labels[6].y = (rowCount * 42.0f + 262.0f) * g_screenScaleY;
@@ -611,31 +610,31 @@ void PlayerNameMenu::DrawPlate(float x, float y)
 int PlayerNameMenu::CheckCheatName(const char* name)
 {
     if (strcmp(name, "KALJAKOPPA") == 0) {
-        g_unlockState[0xd] = -1;
-        g_unlockState[0xe] = -1;
-        g_expertUnlocked = 1;
-        g_arcadeExpertUnlocked = 1;
-        g_unlockState[0] = 5;
-        g_unlockState[1] = 5;
-        for (int i = 2; i < 7; i++) {
-            g_unlockState[i] = 6;
-            g_unlockState[i + 5] = 2;
+        g_unlocks.cars = -1;
+        g_unlocks.arcadeCars = -1;
+        g_unlocks.expert = 1;
+        g_unlocks.arcadeExpert = 1;
+        g_unlocks.rallies = 5;
+        g_unlocks.arcadeRallies = 5;
+        for (int i = 0; i < 5; i++) {
+            g_unlocks.stages[i] = 6;
+            g_unlocks.arcadeStages[i] = 2;
         }
-        g_unlockState[2] = 8;
+        g_unlocks.stages[0] = 8;
         return 1;
     }
     if (strcmp(name, "QUALIFY") == 0) {
-        g_qualifyRequired = g_qualifyRequired == 0;
+        g_assists.qualifyRequired = g_assists.qualifyRequired == 0;
     }
     return 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x43f9b0
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_43f9b0();
 
 // FUNCTION: RALLYTROPHY 0x43f9d0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_43f9d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

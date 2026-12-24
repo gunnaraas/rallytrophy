@@ -13,10 +13,7 @@
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-struct SinCos { float cos, sin; };
-extern SinCos g_rotationTable[1024]; // sin/cos table [0x561ec0]
-extern float g_uvOffsets16[]; // 2x2 sprite offsets [0x561b98]
-extern float g_uvCells16[]; // 8x8 sprite cell origins [0x561cb8]
+#include "unk_478be0.h"           // EffectTables
 
 static const float kDamp = 0.1f;                      // 0x4e20f0
 static const float kFadeAt = 0.2f;                    // 0x4e20f4
@@ -26,19 +23,19 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 // Static initialisers of the two fade factors: wrapper and body of each.
 
 // FUNCTION: RALLYTROPHY 0x478020
-// SYMBOL: _$E19
+// SYMBOL: _$E25
 typedef void Generated_478020();
 
 // FUNCTION: RALLYTROPHY 0x478030
-// SYMBOL: _$E18
+// SYMBOL: _$E24
 typedef void Generated_478030();
 
 // FUNCTION: RALLYTROPHY 0x478050
-// SYMBOL: _$E22
+// SYMBOL: _$E28
 typedef void Generated_478050();
 
 // FUNCTION: RALLYTROPHY 0x478060
-// SYMBOL: _$E21
+// SYMBOL: _$E27
 typedef void Generated_478060();
 
 // Zeroes a vector.
@@ -167,8 +164,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * g_rotationTable[idx].cos) + *up * (p->size * g_rotationTable[idx].sin);
-            b = *right * (-p->size * g_rotationTable[idx].sin) + *up * (p->size * g_rotationTable[idx].cos);
+            a = *right * (p->size * EffectTables::sinCos[idx].x) + *up * (p->size * EffectTables::sinCos[idx].y);
+            b = *right * (-p->size * EffectTables::sinCos[idx].y) + *up * (p->size * EffectTables::sinCos[idx].x);
             v[0].position = (p->position - a) + b;
             v[1].position = (p->position + a) + b;
             v[2].position = (p->position + a) - b;
@@ -179,8 +176,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
             v[3].color = p->color;
             int col = p->frame & 3;
             int row = p->frame >> 4;
-            v[0].u = v[3].u = g_uvOffsets16[col * 2] + g_uvCells16[row * 2];
-            v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
+            v[0].u = v[3].u = EffectTables::uv2x2a[col].x + EffectTables::uv8x8[row].x;
+            v[0].v = v[1].v = EffectTables::uv2x2a[col].y + EffectTables::uv8x8[row].y;
             v[1].u = v[2].u = v[3].u + 0.0625f;
             v[2].v = v[3].v = v[1].v + 0.0625f;
             device->DrawQuad(v, texture, depth);
@@ -238,9 +235,9 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
 // Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x478840
-// SYMBOL: _$E29
+// SYMBOL: _$E35
 typedef void Generated_478840();
 
 // FUNCTION: RALLYTROPHY 0x478860
-// SYMBOL: _$E28
+// SYMBOL: _$E34
 typedef void Generated_478860();

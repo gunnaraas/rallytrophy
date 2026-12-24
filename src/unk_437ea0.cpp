@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "hud_pair.h"
 // HitTest destroys its by-value point, as well as the point passed to Contains.
 #if 0
@@ -37,36 +38,18 @@ public:
 // Ten file-scope colour objects with an inline constructor and an empty destructor: each gives four `_$E` COMDATs
 // (initialiser, constructor, atexit registration, guarded destructor thunk). Other modules see them as plain DWORDs
 // (DAT_00508c0c ...), so the objects have file-local type names here.
-class GA_Color {
-public:
-    GA_Color(DWORD argb) { value = argb; }
-    ~GA_Color() {}
-    DWORD value;
-};
 // Static data members of one class: their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks set them.
-class GA_Colors {
-public:
-    static GA_Color c00508c0c;
-    static GA_Color c00508c08;
-    static GA_Color c00508c04;
-    static GA_Color c00508c00;
-    static GA_Color c00508bfc;
-    static GA_Color c00508bf8;
-    static GA_Color c00508bf4;
-    static GA_Color c00508bf0;
-    static GA_Color c00508bec;
-    static GA_Color c00508be8;
-};
-GA_Color GA_Colors::c00508c0c(0xffeaf1f7);
-GA_Color GA_Colors::c00508c08(0xffa0a0a0);
-GA_Color GA_Colors::c00508c04(0xff000000);
-GA_Color GA_Colors::c00508c00(0xff000000);
-GA_Color GA_Colors::c00508bfc(0x35ffffff);
-GA_Color GA_Colors::c00508bf8(0xff90c04b);
-GA_Color GA_Colors::c00508bf4(0xffd14a4f);
-GA_Color GA_Colors::c00508bf0(0xffffa62a);
-GA_Color GA_Colors::c00508bec(0xffffd79b);
-GA_Color GA_Colors::c00508be8(0xffd14a4f);
+// 2026-12-24 (iteration 343): TextColors of include/text_colors.h, which the users include (was GA_Colors and nine DWORDs elsewhere).
+Color TextColors::selected(0xffeaf1f7);
+Color TextColors::unavailable(0xffa0a0a0);
+Color TextColors::item(0xff000000);
+Color TextColors::unk508c00(0xff000000);
+Color TextColors::title(0x35ffffff);
+Color TextColors::splitAhead(0xff90c04b);
+Color TextColors::splitBehind(0xffd14a4f);
+Color TextColors::localPlayer(0xffffa62a);
+Color TextColors::notStarted(0xffffd79b);
+Color TextColors::leader(0xffd14a4f);
 
 // Generated code of the ten colour members: per object the initialiser (10 bytes), the constructor (11), the atexit
 // registration (12) and the guarded destructor thunk (21), in address order. The `_$E` numbers depend on the whole TU:
@@ -343,7 +326,7 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
     if (enabled)
         col = color;
     else
-        col = g_menuItemColor;
+        col = TextColors::item.value;
     float aw = g_screenScaleX * 32.0f;
     float h = g_screenScaleY * 32.0f;
     float right = x + w;
@@ -366,7 +349,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     HudPoint uv[4];
     HudPoint pos[4];
     color.value = -1;
-    other.value = selected ? g_menuSelectedColor : g_menuItemColor;
+    other.value = selected ? TextColors::selected.value : TextColors::item.value;
     float w = g_screenScaleX * 32.0f;
     float h = g_screenScaleY * 32.0f;
     DrawCellA(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon > a);
@@ -488,7 +471,7 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     Color white;
     Color col;
     white.value = -1;
-    col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+    col.value = selected ? TextColors::selected.value : TextColors::item.value;
     float sx = g_screenScaleX * 32.0f;
     float sy = g_screenScaleY * 32.0f;
     float right = x + w;

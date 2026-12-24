@@ -82,10 +82,8 @@ ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
     { "Track5Rate7", CONFIG_FLOAT },
     { "Track5Rate8", CONFIG_FLOAT },
 };
-extern char g_cpuIniPath[];            // "data/settings/cpu01.ini" (digits patched) [0x4ff5b8]
-extern char g_trackRateKey[];            // "Track1Rate1" (digits patched) [0x4ff5d0]
-extern int g_ftcRace;  // 0x501460
-extern int g_difficulty;  // 0x50132c
+char g_cpuIniPath[] = "data/settings/cpu01.ini";  // 0x4ff5b8: the digits are patched in place
+char g_trackRateKey[] = "Track1Rate1";  // 0x4ff5d0: the digits are patched in place
 
 // File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
 // in unk_4303e0.h, 0x20 bytes each) that Car's constructor takes as its set-up block.
@@ -228,14 +226,14 @@ Player::Player(PlayerKind kind, int index)
     config.Load(g_cpuIniPath, true, false, 0);
     strcpy(name, config.GetString("Name"));
     nationality = config.GetInt("Nationality");
-    if (g_ftcRace) {
-        switch (g_difficulty) {
+    if (g_race.ftcRace) {
+        switch (g_options.difficulty) {
         case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
         case 2: carModel = config.GetInt("CarModelFTCExpert"); break;
         default: carModel = config.GetInt("CarModelFTCIntermediate"); break;
         }
     } else {
-        switch (g_difficulty) {
+        switch (g_options.difficulty) {
         case 0: carModel = config.GetInt("CarModelNovice"); break;
         case 2: carModel = config.GetInt("CarModelExpert"); break;
         default: carModel = config.GetInt("CarModelIntermediate"); break;
@@ -297,14 +295,8 @@ void Player::SetGhosted(int ghost, int time)
     }
 }
 
-extern int g_opponentDetail;  // 0x501420
-extern int g_playerDetail;  // 0x501424
-extern int g_effectDetail;  // 0x501428
-extern int g_reflectionDetail;  // 0x50142c
 int g_opponentReflectionLimit[5] = {0, 0, 1, 1, 2};  // 0x4ff5dc
 int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
-extern int g_networkGame;  // 0x501454
-extern int g_arcadeMode;  // 0x501458
 
 // FUNCTION: RALLYTROPHY 0x491130
 // Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
@@ -315,19 +307,19 @@ void Player::CreateCar()
     if (car || roundState == 3) {
         return;
     }
-    if (g_arcadeMode && !g_networkGame) {
+    if (g_race.arcadeMode && !g_race.networkGame) {
         ai = new AIDriver(this);
     }
 
     int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
-    int a = g_effectDetail, b = g_reflectionDetail, mode = 0, flag = 1, index;
+    int a = g_detail.effects, b = g_detail.reflections, mode = 0, flag = 1, index;
     CarTextureCache* setup;
     if (isLocal) {
-        index = g_playerDetail;
+        index = g_detail.player;
         setup = &g_game->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
         mode = 1;
     } else {
-        index = g_opponentDetail;
+        index = g_detail.opponents;
         if (b > g_opponentReflectionLimit[index]) b = g_opponentReflectionLimit[index];
         if (a > g_opponentEffectLimit[index]) a = g_opponentEffectLimit[index];
         setup = &g_game->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
@@ -575,9 +567,9 @@ int Player::HandleMessage(const void* data, int size)
         splitTimes[1 + msg->stage] = msg->time;
         splitsPassed = msg->stage + 1;
         maxSpeed = distance;
-        Stage* stage = g_netRace->m_stage;
+        Stage* stage = g_race.netRace->m_stage;
         int perSection = stage->splitsPerLap;
-        int total = g_lapCount * perSection;
+        int total = g_race.lapCount * perSection;
         if (splitsPassed % perSection == 0) {
             int sections = laps;
             int delta = msg->time;

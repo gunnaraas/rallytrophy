@@ -22,10 +22,7 @@ static CarBody* s_body; // 0x563fd8
 
 // original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
 static const float kDampingBase = 1.0f;   // 0x004e22c0
-extern float g_rotationTable[1024 * 2];  // 0x561ec0
-extern float g_uvOffsets32[]; // uv tables [0x561bb8]
-extern float g_uvOffsets16[];  // 0x561b98
-extern float g_uvCells16[];  // 0x561cb8
+#include "unk_478be0.h"           // EffectTables
 
 // FUNCTION: RALLYTROPHY 0x47c460
 CarParticles::CarParticles()
@@ -364,10 +361,10 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (g_rotationTable[idx * 2] * p->size);
-            a += *up * (g_rotationTable[idx * 2 + 1] * p->size);
-            b = *right * -(g_rotationTable[idx * 2 + 1] * p->size);
-            b += *up * (g_rotationTable[idx * 2] * p->size);
+            a = *right * (EffectTables::sinCos[idx].x * p->size);
+            a += *up * (EffectTables::sinCos[idx].y * p->size);
+            b = *right * -(EffectTables::sinCos[idx].y * p->size);
+            b += *up * (EffectTables::sinCos[idx].x * p->size);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -399,17 +396,17 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
             float u0, v0, cell;
             int row = p->frame >> 4;
             if (row < 9) {
-                u0 = g_uvOffsets32[col * 2];
+                u0 = EffectTables::uv4x4b[col].x;
                 cell = 0.03125f;
-                v0 = g_uvOffsets32[col * 2 + 1];
+                v0 = EffectTables::uv4x4b[col].y;
             } else {
                 col = p->frame & 3;
-                u0 = g_uvOffsets16[col * 2];
-                v0 = g_uvOffsets16[col * 2 + 1];
+                u0 = EffectTables::uv2x2a[col].x;
+                v0 = EffectTables::uv2x2a[col].y;
                 cell = 0.0625f;
             }
-            v[0].u = v[3].u = u0 + g_uvCells16[row * 2];
-            v[0].v = v[1].v = v0 + g_uvCells16[row * 2 + 1];
+            v[0].u = v[3].u = u0 + EffectTables::uv8x8[row].x;
+            v[0].v = v[1].v = v0 + EffectTables::uv8x8[row].y;
             v[1].u = v[2].u = v[3].u + cell;
             v[2].v = v[3].v = v[1].v + cell;
             device->DrawQuad(v, texture, depth);
@@ -1070,9 +1067,9 @@ void CarParticles::Kind11(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47ef50
-// SYMBOL: _$E28
+// SYMBOL: _$E34
 typedef void Generated_47ef50();
 
 // FUNCTION: RALLYTROPHY 0x47ef70
-// SYMBOL: _$E27
+// SYMBOL: _$E33
 typedef void Generated_47ef70();

@@ -80,7 +80,7 @@ void Anchor4bb240();
 #include "unk_4bb3a0.h"
 #include "unk_4b3470.h"
 
-extern float g_floatZero;  // 0x4e134c
+extern const float g_floatZero;  // 0x4e134c
 // 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
 #if 0
 void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
@@ -260,7 +260,7 @@ struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
 #endif
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
-extern float g_floatZero;  // 0x4e134c
+extern const float g_floatZero;  // 0x4e134c
 // 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
 #if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
@@ -400,3 +400,6 @@ float __cdecl TraceNodeSweep(ModelObject* n)
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 SegmentInfoGlobal::SegmentInfoGlobal() {}
 SegmentInfoGlobal::~SegmentInfoGlobal() {}
+
+// Behind its use: visible before it, VC6 takes the value.
+extern const float g_floatZero = 0.0f;  // 0x4e134c

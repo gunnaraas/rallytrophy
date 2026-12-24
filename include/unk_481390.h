@@ -798,7 +798,6 @@ public:
 #endif
 class Game;                            // include/unk_4303e0.h
 extern Game* g_game;  // 0x56b0c8
-extern class NetRace* g_netRace;    // the network race mode [0x501450]
 
 // One network sample of a remote car (0x5c bytes; the first dword is its
 // timestamp). Arrays of it go through the EH vector constructor iterator; the
@@ -1307,14 +1306,6 @@ void FormatSessionTime(int time, char* text); // 0x486be0
 int CompareByStageTime(const void* a, const void* b); // 0x485a50
 int CompareByTotal(const void* a, const void* b);        // 0x485ad0
 int CompareBy1a54(const void* a, const void* b);         // 0x485b50
-extern int g_championshipPoints[];  // 0x4ff054
-// 2026-12-24 (iteration 342): indexed by rally * 10 + stage, both from 1: the symbol lies 11 ints before the real table (0x4ff094).
-extern int g_tyreDynamicsIds[];  // 0x4ff068
-extern DWORD g_localPlayerColor;  // 0x508bf0
-extern int g_replayButtonColumns[];  // 0x4ff078
-extern int g_gameMode;  // 0x501464
-// 2026-12-24 (iteration 342): indexed by rally * 10 + stage, both from 1: the symbol lies 11 ints before the real table (0x4ff15c). 0 = cars without drive light.
-extern int g_stageDriveLights[];  // 0x4ff130
 extern char g_hudText[];  // 0x56541c
 
 // 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
@@ -1421,7 +1412,6 @@ public:
     int m_nextMessage;                 // 0xb1c
 };
 
-extern int g_ghostCarEnabled;  // 0x501304
 
 // Replay race mode (vtable 0x4e2690, module 0x48f130): plays back a recorded
 // race. m_data is a buffer read from the replay file (Load).
@@ -1486,20 +1476,13 @@ void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zer
 int ComparePlayers1884(const void* a, const void* b);
 int ComparePlayersStanding(const void* a, const void* b);
 int ComparePlayersTotal(const void* a, const void* b);
-extern int g_lapCount;               // stage count of the rally? [0x501468]
-extern int g_arcadeMode;               // race option (draws with 0x487b50 instead of 0x487920) [0x501458]
 // Race session loop state (0x493650).
 extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
-extern int g_selectedCamera;               // selected camera (0..5) [0x501328]
-extern int g_difficulty;               // difficulty class (1 / 2) selecting the award thresholds [0x50132c]
-extern int g_fogEnabled;  // 0x501434
-extern int g_replaySpeed;               // replay speed: 1 normal, 2 paused, 3 slow, 4 fast [0x50146c]
-extern BYTE g_demoMode;              // demo / attract mode [0x501470]
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
 extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
 // 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
-extern int g_kickoutLimits[];             // lag limit (ms) per DAT_00501324 setting [0x4e2424]
+extern const int g_kickoutLimits[6];       // lag limit (ms) per GameOptions::kickoutTime 1..6 [0x4e2428]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived

@@ -348,7 +348,7 @@ void Car::StopSounds()
             SampleHolder* ref = slotSurface##SRC; \
             if (ref) { \
                 float x = XEXPR; \
-                float volume = SoundCurveA(x, ref) * g_soundVolumes[0] * 0.01f; \
+                float volume = SoundCurveA(x, ref) * g_volumes.engine * 0.01f; \
                 float pitch = SoundCurveB(x, ref); \
                 float f = (float)level * 0.00390625f; \
                 if (*(int*)&f < 0) \
@@ -387,7 +387,7 @@ void Car::UpdateSounds(int dt)
             }
         }
         if (replayMode != 2) {
-            if (g_speechEnabled) {
+            if (g_assists.speechEnabled) {
                 if (hardHits && raceTime - hitSpeechTime > 5000) {
                     int id;
                     if ((rand() & 0xff) < 0x5c)
@@ -428,27 +428,27 @@ void Car::UpdateSounds(int dt)
         if (lightBreaks) {
             SoundSource* src = &crashSound2;
             src->SetSample(crashSample[2]);
-            src->SetVolume(g_soundVolumes[1] * 127 / 100);
+            src->SetVolume(g_volumes.effects * 127 / 100);
             src->SetPosition((const Vector3*)&lightPos);
             src->Play();
         }
         if (windowBreaks) {
             SoundSource* src = &crashSound1;
             src->SetSample(crashSample[rand() & 1]);
-            src->SetVolume(g_soundVolumes[1] * 127 / 100);
+            src->SetVolume(g_volumes.effects * 127 / 100);
             src->SetPosition((const Vector3*)&windowPos);
             src->Play();
         }
         if (hardCount) {
             SoundSource* src = &crashSound0;
             src->SetSample(crashSample[3 + (rand() & 1)]);
-            src->SetVolume(hardVolume * g_soundVolumes[1] / 100);
+            src->SetVolume(hardVolume * g_volumes.effects / 100);
             src->SetPosition((const Vector3*)&hardPos);
             src->Play();
         } else if (softCount) {
             SoundSource* src = &crashSound0;
             src->SetSample(crashSample[5 + (rand() & 1)]);
-            src->SetVolume(softVolume * g_soundVolumes[1] / 100);
+            src->SetVolume(softVolume * g_volumes.effects / 100);
             src->SetPosition((const Vector3*)&softPos);
             src->Play();
         }
@@ -478,7 +478,7 @@ void Car::UpdateSounds(int dt)
                 int rate = layer->sample->rate;
                 layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
-            layer->source.SetVolume(volume * g_soundVolumes[0] / 100);
+            layer->source.SetVolume(volume * g_volumes.engine / 100);
         }
         fade[0] = SoundRangeFade(rpm, &exhaustLayer[1].range, exhaustLayer[1].fade, 0, 1);
         fade[1] = SoundRangeFade(rpm, &exhaustLayer[2].range, exhaustLayer[2].fade, 1, 1);
@@ -491,7 +491,7 @@ void Car::UpdateSounds(int dt)
                 int rate = layer->sample->rate;
                 layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
-            layer->source.SetVolume(volume * g_soundVolumes[0] / 100);
+            layer->source.SetVolume(volume * g_volumes.engine / 100);
         }
 
     }

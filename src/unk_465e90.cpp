@@ -282,7 +282,7 @@ ConfigKey TyreKeys[270] = {
     { "Dyn29ZFriction", CONFIG_VECTOR2 },
     { "Dyn29XFriction", CONFIG_VECTOR2 },};
 
-extern char g_tireSetNumberText[];            // scratch buffer for the set number [0x5093f8]
+char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
 static inline int Bal(int a) { return a + 1; }
 // fakematch: 2026-12-24 (iteration 340): one scale helper per field, its named factors give the original's operand orders; the natural

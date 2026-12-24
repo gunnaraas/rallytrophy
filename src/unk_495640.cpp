@@ -11,7 +11,6 @@
 #include <math.h>
 #include <iostream.h>
 
-extern char g_emptyString[];  // 0x5070b0
 
 
 std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
@@ -126,15 +125,20 @@ ConfigKey g_inputKeys[14] = {   // 0x500130
 int g_inputBufferSize = 8;   // 0x5001a0
 int g_axisMinValue = -1000;   // 0x5001a4
 int g_axisMaxValue = 1000;   // 0x5001a8
-extern int g_deviceCount;          // devices collected by CollectDevice [0x569e64]
-extern int g_candidateCount;          // unmapped candidates seen by MapDevice [0x569e60]
-extern IDirectInputDevice8A* g_candidateDevices[]; // their devices [0x569d90]
-extern DeviceInstance g_candidateInstances[];        // and their instance data [0x565510]
-extern int g_enumeratedPlayer;          // player being enumerated [0x569e68]
-extern int g_deviceMapped;          // a device was mapped for this player [0x569e10]
-extern char g_playerNameSuffix[];       // appended after each player name (empty) [0x569e6c]
+DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
+IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
+int g_deviceMapped;  // 0x569e10: a device was mapped for this player
+bool g_inputIniLoaded;  // 0x569e58
+bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
+bool g_forceDigitalSteering;  // 0x569e5a: input.ini
+bool g_overrideRanges;  // 0x569e5b: input.ini
+IDirectInput8A* g_directInput;  // 0x569e5c
+int g_candidateCount;  // 0x569e60: unmapped candidates seen by MapDevice
+int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
+int g_enumeratedPlayer;  // 0x569e68: player being enumerated
+char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
 extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
-extern const GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
+extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
 
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
@@ -267,9 +271,9 @@ void ControllerInput::LoadSettings()
             }
             g_rotationAxisRanges[i].scale = 1.0f / g_rotationAxisRanges[i].scale;
         }
-        g_steeringExponent = config.GetFloat("SteeringExponent");
-        g_throttleExponent = config.GetFloat("ThrottleExponent");
-        g_brakeExponent = config.GetFloat("BrakeExponent");
+        g_inputExponents.steering = config.GetFloat("SteeringExponent");
+        g_inputExponents.throttle = config.GetFloat("ThrottleExponent");
+        g_inputExponents.brake = config.GetFloat("BrakeExponent");
         g_inputIniLoaded = true;
     }
 }
@@ -308,7 +312,7 @@ int ControllerInput::Init(int unused, int players)
     }
     m_players = new PlayerDevices[m_playerCount];
     std::string names;
-    names = g_emptyString;
+    names = "";
     char number[32];
     int total = 0;
     int i;
@@ -653,7 +657,7 @@ void ControllerInput::CreateEffects()
             property.how = 0;
             property.data = 0;
             device->GetProperty(MAKEDIPROP(9), &property); // DIPROP_AUTOCENTER
-            if (property.data == 1 && g_forceFeedbackEnabled) {
+            if (property.data == 1 && g_forceOptions.enabled) {
                 property.data = 0;
                 device->SetProperty(MAKEDIPROP(9), &property);
             }
@@ -717,7 +721,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 if (g_forceDigitalSteering) {
                     DigitalSteering(x, controls);
                 } else {
-                    float steering = powf(fabsf(x), g_steeringExponent);
+                    float steering = powf(fabsf(x), g_inputExponents.steering);
                     if (*(unsigned*)&x & 0x80000000) {
                         steering = -steering;
                     }
@@ -735,7 +739,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 1;
                 }
-                controls->SetThrottle(powf(fabsf((value - input->ranges[0].min) * input->ranges[0].scale), g_throttleExponent));
+                controls->SetThrottle(powf(fabsf((value - input->ranges[0].min) * input->ranges[0].scale), g_inputExponents.throttle));
                 continue;
             }
             case 3: {
@@ -748,7 +752,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                     }
                     input->calibrated |= 2;
                 }
-                controls->SetBrake(powf(fabsf((value - input->ranges[1].min) * input->ranges[1].scale), g_brakeExponent));
+                controls->SetBrake(powf(fabsf((value - input->ranges[1].min) * input->ranges[1].scale), g_inputExponents.brake));
                 break;
             }
             case 11: {
@@ -766,10 +770,10 @@ int ControllerInput::Poll(Controls* controls, int player)
                 x = x + x - 1.0f;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    controls->SetBrake(powf(fabsf(x), g_brakeExponent));
+                    controls->SetBrake(powf(fabsf(x), g_inputExponents.brake));
                 } else {
                     controls->SetBrake(0.0f);
-                    controls->SetThrottle(powf(fabsf(x), g_throttleExponent));
+                    controls->SetThrottle(powf(fabsf(x), g_inputExponents.throttle));
                 }
                 break;
             }
@@ -858,7 +862,7 @@ void ControllerInput::DigitalSteering(float steering, Controls* controls)
 void ControllerInput::Refresh()
 {
     EnumerateDevices();
-    if (g_forceFeedbackEnabled) {
+    if (g_forceOptions.enabled) {
         CreateEffects();
     }
     for (unsigned i = 0; i < m_devices.size(); i++) {
@@ -1238,7 +1242,6 @@ void ForceEffect::SetParameters(int a, int b, int c)
 
 
 // 2026-12-24 (iteration 341): RenderDeviceSlots, ImageLoader and ConfigImage were the RenderDevice, its VidDevice and the Texture. Previous lines: commit 14e29c31.
-extern bool g_configureUiInGame; // configure UI drawn by the game (windowed) [0x569e59]
 
 // FUNCTION: RALLYTROPHY 0x497d80
 // Shows DirectInput's device configuration UI, then rebuilds the device
@@ -1343,3 +1346,20 @@ typedef void Generated_497fb0();
 // SYMBOL: ?erase@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEPAUInputDevice@@PAU3@0@Z
 // std::vector<InputDevice>::erase(first, last) (from Init's resize(0))
 typedef void Generated_4982c0();
+
+// The names and values of the DirectX 8 SDK (see the end of unk_4843e0.cpp).
+const GUID GUID_Friction = {0x13541c2a, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2840
+const GUID GUID_Spring = {0x13541c27, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2850
+const GUID GUID_SawtoothDown = {0x13541c26, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2860
+const GUID GUID_SawtoothUp = {0x13541c25, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2870
+const GUID GUID_Triangle = {0x13541c24, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2880
+const GUID GUID_Sine = {0x13541c23, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2890
+const GUID GUID_Square = {0x13541c22, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28a0
+const GUID GUID_ConstantForce = {0x13541c20, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28b0
+const GUID GUID_RzAxis = {0xa36d02e3, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28c0
+const GUID GUID_RyAxis = {0xa36d02f5, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28d0
+const GUID GUID_RxAxis = {0xa36d02f4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28e0
+const GUID GUID_ZAxis = {0xa36d02e2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28f0
+const GUID GUID_YAxis = {0xa36d02e1, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2900
+const GUID GUID_XAxis = {0xa36d02e0, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2910
+const GUID IID_IDirectInput8A = {0xbf798030, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};  // 0x4e2920

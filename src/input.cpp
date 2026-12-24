@@ -8,11 +8,13 @@
 // the TU 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after it).
 
 
+unsigned char g_keyPressed[0x100];  // 0x57ba28
 unsigned char g_keyStates[0x100];  // 0x57bb28
 int g_keyboardHookUsers;  // 0x57bc60
 HHOOK g_keyboardHook;  // 0x57bc64
 int g_keysDownCount;  // 0x57bc68
 int g_textInputEnabled;  // 0x57bc5c
+int g_keyRepeatEnabled;  // 0x57bc58
 
 // The original callback stores translated character input in a global deque.
 extern std::deque<unsigned char> g_keyboardCharacterQueue;

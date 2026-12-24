@@ -12,6 +12,8 @@
 #include "draw_context.h"
 #include "unk_414750.h"
 
+struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 / 0x40c470 / 0x40c4a0  // 2026-12-24 (iteration 342): from include/unk_40c280.h, only this file uses it
+
 // 2026-12-24 (iteration 336): StageInsert was the std::vector<int>::push_back. Previous lines: commit f36ec135.
 
 

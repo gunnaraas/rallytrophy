@@ -27,7 +27,7 @@
 #endif
 #include "unk_40b560.h"
 
-extern float g_paceNoteGap;  // 0x4f2ffc
+float g_paceNoteGap = 16.0f;  // 0x4f2ffc
 
 
 static inline int TrailFloatToInt(float value)
@@ -208,7 +208,7 @@ void TrailQueue::Draw(int now)
             }
         }
     }
-    if (alive == 0 || g_paceNotesEnabled == 0) return;
+    if (alive == 0 || g_assists.paceNotesEnabled == 0) return;
     __int64 wideTotal = (unsigned int)total;
     float s = (float)wideTotal * (1.0f / 255.0f);
     if (s < 1.0f) s = 1.0f;

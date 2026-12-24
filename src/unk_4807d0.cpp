@@ -33,7 +33,7 @@ SingleRace::SingleRace()
     m_splitsShown = 0;
     tyreDynamics = 0;
     warmupTicks = 0;
-    g_netRace = (NetRace*)this; // the global is typed for NetRace in this header
+    g_race.netRace = (NetRace*)this; // the global is typed for NetRace in this header
 }
 
 // FUNCTION: RALLYTROPHY 0x480820
@@ -215,7 +215,7 @@ void SingleRace::FinishRace()  // 0x18
     }
     int last = count - 1;
     float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
-    int rally = g_lapCount;
+    int rally = g_race.lapCount;
     float total = closing + stage->GetCheckpoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
@@ -282,7 +282,7 @@ void SingleRace::FinishRace()  // 0x18
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
         ((int*)&player->stageTimes)[stage->stageNumber] = rounded;
-        player->laps = g_lapCount;
+        player->laps = g_race.lapCount;
         player->resultCount = stage->stageNumber;
         player->finished = 1;
     }

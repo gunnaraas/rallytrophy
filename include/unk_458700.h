@@ -13,6 +13,13 @@ class ForceEffect;
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); forward declaration and CarInput::device renamed (previous text: commit 403cd46).
 class ControllerInput;
 
+struct InputExponents { // input.ini
+    float steering;            // 0x00
+    float throttle;            // 0x04
+    float brake;               // 0x08
+};
+extern InputExponents g_inputExponents;  // 0x501488
+
 class CarInput {
 public:
     CarInput(HWND window, void* unused); // 0x458700 (ret 8)

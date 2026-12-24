@@ -97,10 +97,11 @@ int DwordVec::Size()
 }
 
 // FUNCTION: RALLYTROPHY 0x414480
-extern int g_nullStr;  // 0x4e1344
-int* __cdecl StringNullstr()
+// 2026-12-24 (iteration 343): std::string::_Nullstr(); its static is the zero byte at 0x4e1344.
+const char* __cdecl StringNullstr()
 {
-    return &g_nullStr;
+    static const char c = 0;
+    return &c;
 }
 
 // FUNCTION: RALLYTROPHY 0x4144e0

@@ -8,6 +8,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
@@ -404,7 +405,7 @@ void SlotMenu::DrawField(int k)
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
-    Color color(g_menuItemColor);
+    Color color(TextColors::item.value);
     float x = g_screenScaleX * 485.0f;
     float y = g_screenScaleY * 598.0f;
     char buf[0x20];
@@ -439,7 +440,7 @@ void SlotMenu::DrawField(int k)
     left += GetText(0x1b);
     left += " ";
     int v = records[k].GetStage();
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         v -= m_game->trackSelect.GetFirstArcadeStage(records[k].GetRally());
     }
     itoa(v, buf, 10);
@@ -541,7 +542,7 @@ void SlotMenu::Draw(int skipPresent)
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
-        text->SetColorObj(Color(g_menuTitleColor));
+        text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScaleX * 2.0f;
         text->scaleY = g_screenScaleY * 2.0f;
         text->Print(g_renderDevice, A_TITLEX * g_screenScaleX, A_TITLEY * g_screenScaleY, GetText(0x16f), 0, 1.0f, 1.0f);
@@ -552,7 +553,7 @@ void SlotMenu::Draw(int skipPresent)
             int sel = m_selected;
             int selected = (i == sel);
             Color col;
-            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            col.value = selected ? TextColors::selected.value : TextColors::item.value;
             float ly = labels[i].y;
             float lx = labels[i].x;
             text->color.value = col.value;
@@ -594,11 +595,11 @@ void SlotMenu::Draw(int skipPresent)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x450eb0
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_450eb0();
 
 // FUNCTION: RALLYTROPHY 0x450ed0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_450ed0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

@@ -8,7 +8,6 @@
 // 2026-12-24 (iteration 336): CarShadow was the ParallelShadow (include/unk_46fdf0.h). Previous lines: commit f36ec135.
 #include "unk_46fdf0.h"
 
-extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
 
 // The shadow target embedded at Car+0x20f0.
 // 2026-12-15 (iteration 237): the body is the CarBody and the radius its SceneNode::boundsA.d (a float, as ShadowUpdater::Update takes it); old lines:

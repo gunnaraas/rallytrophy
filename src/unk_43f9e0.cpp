@@ -5,6 +5,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43f9e0.h"
@@ -269,16 +270,16 @@ int RaceOptionsMenu::Frame()
         if (dir != 0 && (unsigned)m_selected <= 3) {
             switch (m_selected) {
             case 0:
-                Toggle(&g_playerProfile[0], dir);
+                Toggle(&g_options.imperialUnits, dir);
                 break;
             case 1:
-                Toggle(&g_ghostCarEnabled, dir);
+                Toggle(&g_options.ghostCarEnabled, dir);
                 break;
             case 2:
-                Toggle(&g_playerProfile[7], dir);
+                Toggle(&g_options.wildlifeEnabled, dir);
                 break;
             case 3:
-                Toggle(&g_paceNotesEnabled, dir);
+                Toggle(&g_assists.paceNotesEnabled, dir);
                 break;
             }
         }
@@ -287,7 +288,7 @@ int RaceOptionsMenu::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, B1_titleX * g_screenScaleX, B1_titleY * g_screenScaleY, GetText(0x3b), 0, 1.0f, 1.0f);
@@ -298,8 +299,8 @@ int RaceOptionsMenu::Frame()
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
@@ -307,16 +308,16 @@ int RaceOptionsMenu::Frame()
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, units, pos.x, pos.y, B2_COLW * sx, selected, g_playerProfile[0], 0, 1);
+                    DrawToggle(text, units, pos.x, pos.y, B2_COLW * sx, selected, g_options.imperialUnits, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_ghostCarEnabled, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostCarEnabled, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_playerProfile[7], 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.wildlifeEnabled, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_paceNotesEnabled, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_assists.paceNotesEnabled, 0, 1);
                     break;
                 }
             }
@@ -366,11 +367,11 @@ void RaceOptionsMenu::LoadLayout()
 }
 
 // FUNCTION: RALLYTROPHY 0x441340
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_441340();
 
 // FUNCTION: RALLYTROPHY 0x441360
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_441360();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

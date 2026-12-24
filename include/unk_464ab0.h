@@ -5,7 +5,6 @@
 #ifndef UNK_464AB0_H
 #define UNK_464AB0_H
 
-extern int g_mirrorEnabled;               // mirror enabled (option) [0x501308]
 
 // 2026-12-15 (iteration 218): MirrorBody is the CarBody (include/unk_41b9e0.h): axisX / axisY / axisZ = local rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), m0 / m1 / m2 = world
 // rows (0x60 / 0x70 / 0x80), unka4 = world.m[17], eyeBlendY / frontZ = boundsA.b.y / .z (0xb0 / 0xb4), centre = boundsA.c (0xb8). Old text:

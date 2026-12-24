@@ -383,7 +383,6 @@ struct W4_CarView {
 // Stage+0xa00 as a float (rally length used for the stage distance); include/unk_481390.h's Stage does not declare it.
 // 2026-12-24 (iteration 342): it does now, as Stage::trackLength (float); the view W4_StageLength is gone (before: commit 68af928a).
 
-extern int g_damageEnabled;  // 0x50145c
 
 // ---- W5 helpers ----
 #include <stddef.h>
@@ -1318,10 +1317,10 @@ void Car::EndFrame()
                 if (n < 0)
                     n = 3;
             }
-            if (g_damageEnabled) {
+            if (g_race.damageEnabled) {
                 float limit = 0.8f;
-                if (g_networkGame == 0 && g_gameMode != MODE_TIME_TRIAL) {
-                    switch (g_difficulty) {
+                if (g_race.networkGame == 0 && g_race.gameMode != MODE_TIME_TRIAL) {
+                    switch (g_options.difficulty) {
                     case 0:
                         limit = 0.9f;
                         break;
@@ -1369,8 +1368,8 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
-                    if (!wrecked && !g_networkGame && !g_arcadeMode && !g_gameMode
-                        && g_netRace->m_localPlayers.size() == 1) {
+                    if (!wrecked && !g_race.networkGame && !g_race.arcadeMode && !g_race.gameMode
+                        && g_race.netRace->m_localPlayers.size() == 1) {
                         int n = 0;
                         if (damageLatch[0])
                             n++;

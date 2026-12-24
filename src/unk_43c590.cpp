@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43f9e0.h"
@@ -261,7 +262,7 @@ int MenuManager::Frame()
             g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, M3_titleX * g_screenScaleX, M3_titleY * g_screenScaleY, GetText(0x2c), 0, 1.0f, 1.0f);
@@ -270,8 +271,8 @@ int MenuManager::Frame()
                 int selected = (i == m_selected);
                 Color col;
                 M3_Sc one;
-                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
@@ -313,11 +314,11 @@ void MenuManager::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x43d740
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_43d740();
 
 // FUNCTION: RALLYTROPHY 0x43d760
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_43d760();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

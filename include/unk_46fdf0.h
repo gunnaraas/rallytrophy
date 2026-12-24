@@ -192,7 +192,6 @@ extern ShadowMat g_shadowView;  // 0x509680
 extern float g_shadowScaleY;  // 0x5096d4
 extern float g_shadowScaleX;  // 0x5096d8
 extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
-extern int g_renderToTexture;                // nonzero: the device can render into textures [0x5012e4]
 
 // The same memory as the structured views ProjectMeshes uses.
 // 2026-12-24 (iteration 340): one storage: g_shadowPlane0..2Normal / Dist were g_shadowPlanes[0..2], and g_shadowSphere was the two variables g_shadowRadius

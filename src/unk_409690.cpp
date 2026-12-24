@@ -38,7 +38,6 @@ __declspec(dllimport) int __stdcall BinkDoFrame(void*);
 __declspec(dllimport) int __stdcall BinkNextFrame(void*);
 __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
-extern int g_menuMusicVolume;   // volume setting (0..100 scaled) [0x501448]
 // 2026-12-24 (iteration 341): VidString, ErrStr and ColLogicError are retired: the three throws are std::runtime_error with a real std::string (the ThrowInfo
 // names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
 // 2026-12-24 (iteration 342): EmptyCall::Run was BinkVideo::EmptyStub. Previous line: commit 1c250117.
@@ -84,7 +83,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
         throw std::runtime_error(std::string("Cannot open video"));
     }
     if (flags != 0) {
-        BinkSetVolume(h, (g_menuMusicVolume << 15) / 100);
+        BinkSetVolume(h, (g_volumes.menuMusic << 15) / 100);
     }
     BinkGetSummary(h, &vid()->srcWidth);
     int width = vid()->srcWidth;

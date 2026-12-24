@@ -2,6 +2,9 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+// 2026-12-24 (iteration 343): these three are TextColors::title / item / selected (include/text_colors.h). LobbyScreen::Draw stands on the limit of
+// VC6's inline budget: read as `.value` of the class members its caller size is 2629 instead of 2623 nodes and one _Eos is expanded too many.
+extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bfc, 0x508c04, 0x508c0c
 #include "unk_450ee0.h"
 #include "unk_43a390.h"
 #include <stdlib.h>
@@ -297,8 +300,8 @@ int LobbyScreen::Frame()
             int unk = Z6_DATA->unk5c10;
             player->carModel = cls + 1;
             player->automaticGears = unk;
-            player->SetName(g_playerNames[0]);
-            player->nationality = g_playerNationalities[0];
+            player->SetName(g_options.playerNames[0]);
+            player->nationality = g_options.playerNationalities[0];
             player->Unlock();
             n->SendPlayerInfo();
             if (n->m_host) {
@@ -311,7 +314,7 @@ int LobbyScreen::Frame()
             int cls = Z6_DATA->table[Z6_DATA->index].value;
             int bit = 1 << cls;
             int cars = g_netSession->m_cars;
-            if (!(g_availableCarMasks[cars] & bit)) {
+            if (!(g_unlocks.availableCars[cars] & bit)) {
                 n->SendState(1);
                 n->ServiceNetwork();
                 joined = 1;
@@ -329,7 +332,7 @@ int LobbyScreen::Frame()
                 m_selected = hit;
             }
         }
-        if (g_keyPressedEscape) {
+        if (g_keyPressed[VK_ESCAPE]) {
             if (m_game->ConfirmExit(this)) {
                 quit = 1;
             }
@@ -339,7 +342,7 @@ int LobbyScreen::Frame()
             continue;
         }
         wait = 0;
-        if (g_keyPressedReturn) {
+        if (g_keyPressed[VK_RETURN]) {
             switch (m_selected) {
             case 0:
                 if (readySent == 0) {
@@ -384,10 +387,10 @@ int LobbyScreen::Frame()
             continue;
         }
         int dir = 0;
-        if (g_keyPressedDown) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (g_keyPressedUp) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {

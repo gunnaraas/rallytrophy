@@ -1,0 +1,10 @@
+--- tools/c2trace/proxy.c	2026-12-24 15:04:26.000000000 -0600
++++ ../bp1-scratch/dt/tools/c2trace/proxy.c	2026-12-24 15:13:35.112284897 -0600
+@@ -63,6 +63,7 @@
+   unsigned* sp=(unsigned*)c->Esp; int k;
+   if(a==0x107180fd&&GetFileAttributes("globals.on")!=0xFFFFFFFF){ FILE* g; char p[99]; static int no; sprintf(p,"g%d.bin",no); g=fopen(p,"wb"); fwrite((void*)0x10799000,1,26324,g); fwrite((void*)0x107ab000,1,224,g); fwrite((void*)0x107ac000,1,9328,g); fclose(g); fprintf(out,"@G %d %s\n",no++,nm(W(c->Ecx,0))); } /* every global of c2 at the start of a function: compare two runs to find state left by the function before */
+   if(a==0x107180fd){ FILE* g=fopen("poke.txt","r"); char p[300]; unsigned x,v; if(g){ while(fscanf(g,"%299s %x %x",p,&x,&v)==3) if(strstr(nm(W(c->Ecx,0)),p)) W(x,0)=v; fclose(g); } } /* poke.txt "NAME_PART ADDR VALUE": sets a global at the start of a function (a causal test only) */
++  if(a==0x107180fd){ FILE* g=fopen("size.txt","r"); char p[300]; int v; if(g){ while(fscanf(g,"%299s %d",p,&v)==2) if(strstr(nm(W(c->Ecx,0)),p)) *(short*)(W(c->Ecx,0)+0x6d)=(short)v; fclose(g); } }
+   if(a==0x107180fd){ unsigned f=W(c->Ecx,0); fprintf(out,"@I FUNCTION %s size %d budget %d flags %x eh %x speed %d esp %d\n",nm(f),(int)(short)H(f,0x6d),(int)(short)H(f,0x6d)*2<1000?1000:(int)(short)H(f,0x6d)*2,W(f,0x73),W(c->Ecx,0x34)&0x18000,W(0x107ac0b4,0),W(0x107ac388,0)); }
+   else if(a==0x107181a8){ idep=c->Edx; fprintf(out,"@I%*s body depth %d budget %d of %s\n",idep*2,"",idep,(int)sp[1],nm(W(c->Ecx,0))); }
+   else if(a==0x107181e3) fprintf(out,"@I%*s sites %d\n",idep*2,"",(int)sp[9]);

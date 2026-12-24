@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include "unk_4bc680.h"
 
-extern const char g_nullText[];  // 0x5024f0
 
 // FUNCTION: RALLYTROPHY 0x4bc8b0
 // Frees the held string.
@@ -28,7 +27,7 @@ void CStr::Set(const char* s)
 // FUNCTION: RALLYTROPHY 0x4bc930
 const char* CStr::Get()
 {
-    return p ? p : g_nullText;
+    return p ? p : "NULL";
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

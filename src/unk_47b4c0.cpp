@@ -133,7 +133,6 @@ inline void Set(Vec3& a, const Vec3& b)
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
 
-extern float g_uvOffsets32[]; // sprite atlas tables [0x561bb8]
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
@@ -200,7 +199,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     EffectVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
-    v[0].u = v[3].u = EffectTables::uv8x8[24].x + g_uvOffsets32[0];
+    v[0].u = v[3].u = EffectTables::uv8x8[24].x + EffectTables::uv4x4b[0].x;
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -213,7 +212,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[3].normal.x = 0;
     v[3].normal.y = 0;
     v[3].normal.z = 0;
-    v[0].v = v[1].v = EffectTables::uv8x8[24].y + g_uvOffsets32[1];
+    v[0].v = v[1].v = EffectTables::uv8x8[24].y + EffectTables::uv4x4b[0].y;
     v[1].u = v[2].u = v[3].u + kSpriteCell;
     v[2].v = v[3].v = v[1].v + kSpriteCell;
     const float* view = (const float*)device->GetViewMatrix();

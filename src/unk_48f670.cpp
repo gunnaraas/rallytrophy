@@ -38,7 +38,7 @@ ScreenPoint g_unusedScreenPos(768.0f, 96.0f);  // 0x5654f0
 // FUNCTION: RALLYTROPHY 0x48f6c0
 GhostRace::GhostRace()
 {
-    g_netRace = (NetRace*)this;
+    g_race.netRace = (NetRace*)this;
     showStandings = 0;
 }
 
@@ -113,7 +113,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     showStandings = 0;
     standingsSplit = 0;
     DeleteGhost();
-    if (!mode && g_gameMode == MODE_TIME_TRIAL && g_ghostCarEnabled) {
+    if (!mode && g_race.gameMode == MODE_TIME_TRIAL && g_options.ghostCarEnabled) {
         LoadReplay();
     }
     intro = 0;
@@ -205,7 +205,7 @@ void GhostRace::UpdateStandings()
     Player* local = m_localPlayer;
     int split = local->splitsPassed;
     standingsSplit = split;
-    if (g_gameMode == MODE_TIME_TRIAL) {
+    if (g_race.gameMode == MODE_TIME_TRIAL) {
         RecordTable* table = &g_game->records;
         RecordEntry* record = table->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
         splitTime = record->splits[split];
@@ -333,3 +333,5 @@ typedef void Generated_48fe10();
 // FUNCTION: RALLYTROPHY 0x48f6f0
 // SYMBOL: ??_GGhostRace@@UAEPAXI@Z
 typedef void Generated_48f6f0();
+
+int g_ghostCompareSplitColumn;  // 0x5654e8

@@ -179,7 +179,7 @@ int MirrorCar::CanSee(MirrorObject* object)
 int Car::CanSee(CarBody* body)
 {
     int visible = 0;
-    if (g_mirrorEnabled && g_replaySpeed && !(body->flags & 3)) {
+    if (g_options.mirrorEnabled && g_race.replaySpeed && !(body->flags & 3)) {
         // 2026-12-20 (iteration 283): ViewFrustum::TestSphere (previous line
         // `if (((MirrorFrustum*)&s_frustum)->TestSphere(&body->boundsA, body->world.m)) {`: commit 6fad110).
         if (s_frustum.TestSphere(&body->boundsA, body->world.m)) {
@@ -198,7 +198,7 @@ int Car::CanSee(CarBody* body)
 // History: analysis/history/unk_464ab0.md
 void Car::DrawMirror(float dt)
 {
-    if (!g_mirrorEnabled) {
+    if (!g_options.mirrorEnabled) {
         return;
     }
     s_view.fov = 1.5707964f;
@@ -249,12 +249,12 @@ void Car::DrawMirror(float dt)
     ctx->fog.x = stage->scene.fog.x;
     ctx->fog.y = stage->scene.fog.y;
     ctx->fog.z = PassFloat(stage->scene.fog.z);
-    ctx->fogMode = g_fogEnabled ? stage->scene.fogMode : 0;
+    ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
     // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
 #if 0
     DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, this);
 #endif
-    g_netRace->DrawSetupExcept(&s_context, &s_view, this);
+    g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
 #endif
@@ -290,7 +290,7 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, this);
 #endif
-    g_netRace->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
+    g_race.netRace->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     stageRef.stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
@@ -299,11 +299,11 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, this);
 #endif
-    g_netRace->DrawLightsExcept(&s_context, &s_view, this);
+    g_race.netRace->DrawLightsExcept(&s_context, &s_view, this);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
     device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);
-    g_netRace->DrawNameTags(&s_view);
+    g_race.netRace->DrawNameTags(&s_view);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).

@@ -198,7 +198,6 @@ void RainEffect::InitDrops()
     }
 }
 
-extern int g_effectDetail; // graphics quality: 0 = effects off [0x501428]
 
 // Component-wise copy (the original's three load/store pairs).
 // 2026-12-24 (iteration 335): Set(a, b) is Vec3::operator=. Previous lines: commit a23fb416.
@@ -269,7 +268,7 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // History: analysis/history/unk_472c90.md
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
-    if (g_effectDetail == 0) {
+    if (g_detail.effects == 0) {
         return;
     }
     int step = FloatToInt(dt * 1000.0f);

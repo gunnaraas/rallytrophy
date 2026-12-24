@@ -58,7 +58,7 @@ NetRace::NetRace()
     hostState = 0;
     lastSentStage = 0;
     ClearMessages();
-    g_netRace = this;
+    g_race.netRace = this;
     m_pingSprite = new Sprite("MenuItems");
     m_pingSprite->texture = new Texture("data/menu/pingindicators.tga", 0x45, 1);
     m_pingSprite->texture->Upload(g_renderDevice);
@@ -130,7 +130,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
         if (!mode) {
             m_players[i]->ResetStageTimes();
         }
-        if (g_ghostMode && !m_players[i]->local) {
+        if (g_options.ghostMode && !m_players[i]->local) {
             m_players[i]->SetGhosted(1, -3000);
         }
     }
@@ -214,7 +214,7 @@ void NetRace::Update(int dt)
                     m_players[i]->ApplyReceivedSamples(time);
                     if (time > 1000) {
                         int age = time - m_players[i]->samples.time;
-                        if (m_host && g_kickoutTime && age > g_kickoutLimits[g_kickoutTime]) {
+                        if (m_host && g_options.kickoutTime && age > g_kickoutLimits[g_options.kickoutTime - 1]) {
                             QueueRemoval((int)m_players[i]);
                         }
                         int ping = 0;
@@ -452,7 +452,7 @@ void NetRace::UpdateGhostedPlayers()
     while (i < m_players.size()) {
         Player* player = m_players[i];
         if (IsPlayerActive(player)) {
-            if (g_ghostMode && !player->local) {
+            if (g_options.ghostMode && !player->local) {
                 player->SetGhosted(1, m_time);
             } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
                 Car* car = player->car;
@@ -485,7 +485,7 @@ int NetRace::RespawnPlayer(Player* player)  // 0x34
     }
     int lap = car->checkpoint - 3;
     if (lap < 0) {
-        if (g_arcadeMode) {
+        if (g_race.arcadeMode) {
             lap += m_stage->checkpointCount;
         } else {
             lap = 0;
@@ -501,7 +501,7 @@ void NetRace::Draw()
 {
     DrawBars();
     DrawRaceTime();
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         DrawLapCounter();
     } else {
         DrawDistance();
@@ -668,7 +668,7 @@ void NetRace::SendGrid(int newRace)
             shuffled[j].type = 0;
             shuffled[j].sub = 3;
             shuffled[j].id = players[j]->id;
-            if (g_ghostMode) {
+            if (g_options.ghostMode) {
                 shuffled[j].slot = 0;
             } else {
                 shuffled[j].slot = j + 1;
@@ -689,7 +689,7 @@ void NetRace::SendGrid(int newRace)
         IDirectPlay8Peer* peer = g_netSession->m_peer;
         orderedBuffer.size = count * sizeof(MsgGridSlot);
         orderedBuffer.data = ordered;
-        if (g_ghostMode) {
+        if (g_options.ghostMode) {
             for (j = 0; j < count; j++) {
                 ordered[j].type = 0;
                 ordered[j].sub = 3;
@@ -1282,7 +1282,7 @@ void ServiceCallback(int, int status, const char*, void* instance)
 {
     Player* player = (Player*)instance;
     if (!status) {
-        g_netRace->FlagAuthFailure(player);
+        g_race.netRace->FlagAuthFailure(player);
     }
 }
 
@@ -1589,3 +1589,8 @@ typedef void Generated_4843b0();
 // FUNCTION: RALLYTROPHY 0x4843d0
 // SYMBOL: _$E23
 typedef void Generated_4843d0();
+
+extern const int g_kickoutLimits[6] = {500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2428
+char g_randomName[36];  // 0x564718
+Player* g_gridPlayers[6];  // 0x56473c: grid order buffer
+int g_compareSplitColumn;  // 0x564754

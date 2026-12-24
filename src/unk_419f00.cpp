@@ -15,7 +15,9 @@
 
 struct ColSrc { int f[11]; char flag; };
 // 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
-extern int g_colModelVertexCount, g_colModelTriangleCount, g_colModelIntCount;  // 0x508504, 0x508508, 0x50850c
+int g_colModelVertexCount;  // 0x508504
+int g_colModelTriangleCount;  // 0x508508
+int g_colModelIntCount;  // 0x50850c
 
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {

@@ -227,7 +227,6 @@ enum { STAGE_INI_KEY_COUNT = 0x11d, STAGE_TIMES_KEY_COUNT = 0x1a,   // entries o
 extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
 extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
-extern int g_gameMode, g_ftcRace, g_difficulty;  // 0x501464, 0x50132c [0x501460]
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
@@ -678,11 +677,11 @@ void Stage::LoadConfig(const char* path)
     AppS(timesPath, ".ini");
     cfg.Define(g_stageTimesKeys, STAGE_TIMES_KEY_COUNT);
     cfg.Load(timesPath.c_str(), true, false, 0);
-    int level = g_difficulty;
-    if (g_gameMode == MODE_TIME_TRIAL || g_networkGame != 0)
+    int level = g_options.difficulty;
+    if (g_race.gameMode == MODE_TIME_TRIAL || g_race.networkGame != 0)
         level = DIFFICULTY_INTERMEDIATE;
     int i;
-    if (g_ftcRace) {
+    if (g_race.ftcRace) {
         switch (level) {
         case DIFFICULTY_NOVICE: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
         case DIFFICULTY_EXPERT: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;

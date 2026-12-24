@@ -148,7 +148,7 @@ Checkpoint* Stage::GetCheckpoint(int index)
     return r;
 }
 
-extern char g_resetStageNumberText[];               // _itoa scratch buffer [0x5084e4]
+char g_resetStageNumberText[16];  // 0x5084e4: _itoa scratch buffer
 // 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
 #if 0
 struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90

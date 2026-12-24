@@ -82,6 +82,18 @@ char* g_speechFiles[68] = {   // 0x500328
     "data/speech/sweet_eng.wav",
     "data/speech/windscreen_eng.wav",
 };
+float g_priorityBias[16] = {   // 0x500438
+    0.0f, 0.001f, 0.002f, 0.003f, 0.004f, 0.005f, 0.006f, 0.007f,
+    0.008f, 0.009f, 0.01f, 0.011f, 0.012f, 0.013f, 0.014f, 0.015f,
+};
+int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speakers
+    0, // AIL_3D_2_SPEAKER
+    1, // AIL_3D_HEADPHONE
+    2, // AIL_3D_SURROUND
+    3, // AIL_3D_4_SPEAKER
+};
+int g_audibleSourceCount;  // 0x569e70
+SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 // T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
 // T_56b0b0::ReleaseSample (0x499340): Miles Sound System wrapper.
 // T_56b0b0::Play (0x4995d0): Miles Sound System wrapper.
@@ -1156,7 +1168,7 @@ void T_56b0b0::PlayNextSpeech(int lock)
                 AIL_set_sample_file(voice->handle, item.sample->data, 0);
             }
             HSAMPLE handle = voice->handle;
-            AIL_set_sample_volume(handle, g_speechVolume * 127 / 100);
+            AIL_set_sample_volume(handle, g_volumes.speech * 127 / 100);
             voice->sample = item.sample;
             voice->active = 1;
             voice->unk4 = 0;

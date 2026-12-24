@@ -94,11 +94,11 @@ NetSession::NetSession()
     m_hostName[0] = 0;
     wcscpy(m_playerName, L"Default player");
     wcscpy(m_sessionName, L"Default Session");
-    m_ghostMode = g_ghostMode;
+    m_ghostMode = g_options.ghostMode;
     m_rally = 0;
-    m_damage = g_damageEffects;
-    m_cars = g_availableCars;
-    m_kickoutTime = g_kickoutTime;
+    m_damage = g_options.damageEffects;
+    m_cars = g_options.availableCars;
+    m_kickoutTime = g_options.kickoutTime;
     settingsChanged = 0;
     m_asyncOperation = 0;
     m_result = 0x80158480;
@@ -252,9 +252,9 @@ void NetSession::ParseCommandLine()
         case 5:
             if (hasArg) {
                 if (_stricmp(g_commandLine->GetArg(i + 1), "1") == 0) {
-                    g_ghostMode = m_ghostMode = 1;
+                    g_options.ghostMode = m_ghostMode = 1;
                 } else {
-                    g_ghostMode = m_ghostMode = 0;
+                    g_options.ghostMode = m_ghostMode = 0;
                 }
                 i++;
             }
@@ -262,9 +262,9 @@ void NetSession::ParseCommandLine()
         case 6:
             if (hasArg) {
                 if (_stricmp(g_commandLine->GetArg(i + 1), "0") == 0) {
-                    g_damageEffects = m_damage = 0;
+                    g_options.damageEffects = m_damage = 0;
                 } else {
-                    g_damageEffects = m_damage = 1;
+                    g_options.damageEffects = m_damage = 1;
                 }
                 i++;
             }
@@ -273,13 +273,13 @@ void NetSession::ParseCommandLine()
             if (hasArg) {
                 const char* cars = g_commandLine->GetArg(i + 1);
                 if (_stricmp(cars, "novice") == 0) {
-                    g_availableCars = m_cars = 0;
+                    g_options.availableCars = m_cars = 0;
                 } else if (_stricmp(cars, "intermediate") == 0) {
-                    g_availableCars = m_cars = 1;
+                    g_options.availableCars = m_cars = 1;
                 } else if (_stricmp(cars, "expert") == 0) {
-                    g_availableCars = m_cars = 2;
+                    g_options.availableCars = m_cars = 2;
                 } else if (_stricmp(cars, "all") == 0) {
-                    g_availableCars = m_cars = 3;
+                    g_options.availableCars = m_cars = 3;
                 }
                 i++;
             }
@@ -414,10 +414,10 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
             SettingsMessage* data = (SettingsMessage*)msg[3];
             if (data->type == 2) {
                 int rally = data->settings.rally;
-                g_ghostMode = m_ghostMode = data->settings.ghostMode;
-                g_damageEffects = m_damage = data->settings.damage;
-                g_availableCars = m_cars = data->settings.cars;
-                g_kickoutTime = m_kickoutTime = data->settings.kickoutTime;
+                g_options.ghostMode = m_ghostMode = data->settings.ghostMode;
+                g_options.damageEffects = m_damage = data->settings.damage;
+                g_options.availableCars = m_cars = data->settings.cars;
+                g_options.kickoutTime = m_kickoutTime = data->settings.kickoutTime;
                 m_rally = rally;
                 m_rallyInfo[0] = g_rallyTable[rally].info[0];
                 m_rallyInfo[1] = g_rallyTable[rally].info[1];
@@ -501,10 +501,10 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
         SessionSettings* data = (SessionSettings*)settings->session.applicationData;
         if (data) {
             int rally = data->rally;
-            g_ghostMode = m_ghostMode = data->ghostMode;
-            g_damageEffects = m_damage = data->damage;
-            g_availableCars = m_cars = data->cars;
-            g_kickoutTime = m_kickoutTime = data->kickoutTime;
+            g_options.ghostMode = m_ghostMode = data->ghostMode;
+            g_options.damageEffects = m_damage = data->damage;
+            g_options.availableCars = m_cars = data->cars;
+            g_options.kickoutTime = m_kickoutTime = data->kickoutTime;
             m_rally = rally;
             m_rallyInfo[0] = g_rallyTable[rally].info[0];
             m_rallyInfo[1] = g_rallyTable[rally].info[1];
@@ -673,10 +673,10 @@ void NetSession::HostSendSettings()
         desc.maxPlayers = 6;
         desc.sessionName = m_sessionName;
         settings.rally = m_rally;
-        settings.ghostMode = g_ghostMode;
-        settings.damage = g_damageEffects;
-        settings.cars = g_availableCars;
-        settings.kickoutTime = g_kickoutTime;
+        settings.ghostMode = g_options.ghostMode;
+        settings.damage = g_options.damageEffects;
+        settings.cars = g_options.availableCars;
+        settings.kickoutTime = g_options.kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -688,10 +688,10 @@ void NetSession::HostSendSettings()
         message.type = 2;
         message.unk1 = 0;
         message.settings.rally = m_rally;
-        message.settings.ghostMode = g_ghostMode;
-        message.settings.damage = g_damageEffects;
-        message.settings.cars = g_availableCars;
-        message.settings.kickoutTime = g_kickoutTime;
+        message.settings.ghostMode = g_options.ghostMode;
+        message.settings.damage = g_options.damageEffects;
+        message.settings.cars = g_options.availableCars;
+        message.settings.kickoutTime = g_options.kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {
@@ -713,10 +713,10 @@ void NetSession::SetSessionDesc(DWORD maxPlayers)
         desc.maxPlayers = maxPlayers;
         desc.sessionName = m_sessionName;
         settings.rally = m_rally;
-        settings.ghostMode = g_ghostMode;
-        settings.damage = g_damageEffects;
-        settings.cars = g_availableCars;
-        settings.kickoutTime = g_kickoutTime;
+        settings.ghostMode = g_options.ghostMode;
+        settings.damage = g_options.damageEffects;
+        settings.cars = g_options.availableCars;
+        settings.kickoutTime = g_options.kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -735,10 +735,10 @@ void NetSession::ResendSettings()
         message.type = 2;
         message.unk1 = 0;
         message.settings.rally = m_rally;
-        message.settings.ghostMode = g_ghostMode;
-        message.settings.damage = g_damageEffects;
-        message.settings.cars = g_availableCars;
-        message.settings.kickoutTime = g_kickoutTime;
+        message.settings.ghostMode = g_options.ghostMode;
+        message.settings.damage = g_options.damageEffects;
+        message.settings.cars = g_options.availableCars;
+        message.settings.kickoutTime = g_options.kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {
@@ -760,3 +760,17 @@ typedef void Generated_4856d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void NetSession::EmptyStub() {}
+
+extern const DWORD g_connectVersion = 0x10002;  // 0x4e24c4
+// The names and values of the DirectX 8 SDK. The original has the GUIDs of dplay8.h and dinput8.h (unk_495640.cpp) in one piece, 0x4e27d0..0x4e292f,
+// only those it uses, between two units: probably from dxguid.lib, which the toolchain has not in this version.
+const GUID IID_IDirectPlay8LobbiedApplication = {0x819074a3, 0x016c, 0x11d3, {0xae, 0x14, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e27d0
+const GUID CLSID_DirectPlay8LobbiedApplication = {0x667955ad, 0x6b3b, 0x43ca, {0xb9, 0x49, 0xbc, 0x69, 0xb5, 0xba, 0xff, 0x7f}};  // 0x4e27e0
+const GUID CLSID_DP8SP_TCPIP = {0xebfe7ba0, 0x628d, 0x11d2, {0xae, 0x0f, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e27f0
+const GUID IID_IDirectPlay8Peer = {0x5102dacf, 0x241b, 0x11d3, {0xae, 0xa7, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e2800
+const GUID CLSID_DirectPlay8Peer = {0x286f484d, 0x375e, 0x4458, {0xa2, 0x72, 0xb1, 0x38, 0xe2, 0xf8, 0x0a, 0x6a}};  // 0x4e2810
+const GUID IID_IDirectPlay8Address = {0x83783300, 0x4063, 0x4c8a, {0x9d, 0xb3, 0x82, 0x83, 0x0a, 0x7f, 0xeb, 0x31}};  // 0x4e2820
+const GUID CLSID_DirectPlay8Address = {0x934a9523, 0xa3ca, 0x4bc5, {0xad, 0xa0, 0xd6, 0xd9, 0x5d, 0x97, 0x94, 0x21}};  // 0x4e2830
+GUID g_serviceProvider;  // 0x564758; 2048 unused bytes follow
+char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
+NetSession* g_callbackSession;  // 0x565368

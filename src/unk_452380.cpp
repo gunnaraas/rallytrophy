@@ -23,7 +23,7 @@
 int Game::UnlockCarsForRank(int position, Player* p)
 {
     int r = 0;
-    switch (g_difficulty) {
+    switch (g_options.difficulty) {
     case 0:
         if (position == 1 && MarkCarUnlocked(p->carModel)) {
             r = 1;
@@ -40,9 +40,9 @@ int Game::UnlockCarsForRank(int position, Player* p)
         }
         break;
     }
-    if (!g_arcadeExpertUnlocked && g_difficulty == DIFFICULTY_INTERMEDIATE) {
+    if (!g_unlocks.arcadeExpert && g_options.difficulty == DIFFICULTY_INTERMEDIATE) {
         r |= 2;
-        g_arcadeExpertUnlocked = 1;
+        g_unlocks.arcadeExpert = 1;
     }
     return r;
 }
@@ -52,14 +52,14 @@ int MarkCarUnlocked(int model)
 {
     int r = 0;
     DWORD bit = (1 << ((model - 1) & 0xfffe)) << 1;
-    if (g_arcadeMode) {
-        if (!(bit & g_unlockedArcadeCars)) {
-            g_unlockedArcadeCars |= bit;
+    if (g_race.arcadeMode) {
+        if (!(bit & g_unlocks.arcadeCars)) {
+            g_unlocks.arcadeCars |= bit;
             r = 1;
         }
     } else {
-        if (!(bit & g_unlockedCars)) {
-            g_unlockedCars |= bit;
+        if (!(bit & g_unlocks.cars)) {
+            g_unlocks.cars |= bit;
             r = 1;
         }
     }
@@ -71,7 +71,7 @@ int MarkCarUnlocked(int model)
 int Game::UnlockCarsForRankEach(int position, Player* p)
 {
     int r = 0;
-    switch (g_difficulty) {
+    switch (g_options.difficulty) {
     case 0:
         if (position == 1 && MarkCarUnlocked(p->carModel)) {
             r = 1;
@@ -88,9 +88,9 @@ int Game::UnlockCarsForRankEach(int position, Player* p)
         }
         break;
     }
-    if (!g_expertUnlocked && g_difficulty == DIFFICULTY_INTERMEDIATE && p->place <= 6) {
+    if (!g_unlocks.expert && g_options.difficulty == DIFFICULTY_INTERMEDIATE && p->place <= 6) {
         r |= 2;
-        g_expertUnlocked = 1;
+        g_unlocks.expert = 1;
     }
     return r;
 }

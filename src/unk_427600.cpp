@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
@@ -31,7 +32,6 @@
 // ---- Group H2a ----
 
 // ---- from group draft H2b ----
-extern int g_difficulty, g_arcadeLapsOption, g_playerCount, g_arcadeMode;  // 0x50132c, 0x501330, 0x501334, 0x501458
 int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
 int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
@@ -53,11 +53,11 @@ static const float H2b_listW = 350.0f;       // 0x4e1574
 static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the toggles end where the list does
 
 // FUNCTION: RALLYTROPHY 0x427600
-// SYMBOL: _$E19
+// SYMBOL: _$E29
 typedef void Generated_427600();
 
 // FUNCTION: RALLYTROPHY 0x427610
-// SYMBOL: _$E18
+// SYMBOL: _$E28
 typedef void Generated_427610();
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
@@ -174,8 +174,6 @@ ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "LapsArrow2_UpperLeft", CONFIG_VECTOR2 },
     { "LapsArrow2_LowerRight", CONFIG_VECTOR2 },
 };
-extern int g_arcadeMode;  // 0x501458
-extern int g_gameMode;  // 0x501464
 
 // FUNCTION: RALLYTROPHY 0x427630
 GameScreen11A4::GameScreen11A4()
@@ -229,29 +227,29 @@ int GameScreen11A4::Run(MenuGame* game)
 {
     Setup(game);
     maxDifficulty = 1;
-    if ((g_arcadeMode && g_arcadeExpertUnlocked) || (!g_arcadeMode && g_expertUnlocked)) {
+    if ((g_race.arcadeMode && g_unlocks.arcadeExpert) || (!g_race.arcadeMode && g_unlocks.expert)) {
         maxDifficulty = 2;
     }
-    if (g_difficulty > maxDifficulty) {
-        g_difficulty = maxDifficulty;
+    if (g_options.difficulty > maxDifficulty) {
+        g_options.difficulty = maxDifficulty;
     }
-    if (m_selected == 2 && !g_arcadeMode) {
+    if (m_selected == 2 && !g_race.arcadeMode) {
         m_selected = 1;
     }
-    if (m_selected == 1 && g_gameMode == MODE_TIME_TRIAL) {
+    if (m_selected == 1 && g_race.gameMode == MODE_TIME_TRIAL) {
         m_selected = 0;
     }
-    if (m_selected == 3 && g_gameMode != MODE_CHAMPIONSHIP) {
+    if (m_selected == 3 && g_race.gameMode != MODE_CHAMPIONSHIP) {
         m_selected = 0;
     }
-    if (m_selected == 0 && g_arcadeMode) {
+    if (m_selected == 0 && g_race.arcadeMode) {
         m_selected = 1;
     }
     int result = Frame();
-    if (g_arcadeMode) {
-        g_lapCount = g_arcadeLapCounts[g_arcadeLapsOption];
+    if (g_race.arcadeMode) {
+        g_race.lapCount = g_arcadeLapCounts[g_options.arcadeLapsOption];
     } else {
-        g_lapCount = 1;
+        g_race.lapCount = 1;
     }
     return result;
 }
@@ -326,27 +324,25 @@ int GameScreen11A4::Frame()
             m_game->Play(0);
         }
         m_selected += dir;
-        int net = g_gameMode;
-        int mode = g_arcadeMode;
         for (;;) {
             int step = dir;
             if (hit != -1 && dir == 0) {
                 step = 1;
             }
             int changed = 0;
-            if (m_selected == 0 && mode) {
+            if (m_selected == 0 && g_race.arcadeMode) {
                 m_selected = step;
                 changed = 1;
             }
-            if (m_selected == 2 && !mode) {
+            if (m_selected == 2 && !g_race.arcadeMode) {
                 m_selected = step + 2;
                 changed = 1;
             }
-            if (m_selected == 1 && net == 3) {
+            if (m_selected == 1 && g_race.gameMode == MODE_TIME_TRIAL) {
                 m_selected = step + 1;
                 changed = 1;
             }
-            if (m_selected == 3 && net) {
+            if (m_selected == 3 && g_race.gameMode) {
                 m_selected = step + 3;
                 continue;
             }
@@ -414,13 +410,13 @@ int GameScreen11A4::Frame()
         if (lr != 0) {
             switch (m_selected) {
             case 2:
-                AdjustValue(&g_arcadeLapsOption, lr, 0, 2);
+                AdjustValue(&g_options.arcadeLapsOption, lr, 0, 2);
                 break;
             case 1:
-                AdjustValue(&g_difficulty, lr, 0, maxDifficulty);
+                AdjustValue(&g_options.difficulty, lr, 0, maxDifficulty);
                 break;
             case 0:
-                AdjustValue(&g_playerCount, lr, 1, 6);
+                AdjustValue(&g_options.playerCount, lr, 1, 6);
                 break;
             }
         }
@@ -429,10 +425,10 @@ int GameScreen11A4::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
-            switch (g_gameMode) {
+            switch (g_race.gameMode) {
             case 2:
                 text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
@@ -448,25 +444,25 @@ int GameScreen11A4::Frame()
             float x = sx * 54.0f;
             for (int i = 0; i < 6; i++) {
                 if (i == 2) {
-                    if (!g_arcadeMode) {
+                    if (!g_race.arcadeMode) {
                         continue;
                     }
                 } else if (i == 1) {
-                    if (g_gameMode == MODE_TIME_TRIAL) {
+                    if (g_race.gameMode == MODE_TIME_TRIAL) {
                         continue;
                     }
                 } else if (i == 3) {
-                    if (g_gameMode) {
+                    if (g_race.gameMode) {
                         continue;
                     }
                 } else if (i == 0) {
-                    if (g_arcadeMode) {
+                    if (g_race.arcadeMode) {
                         continue;
                     }
                 }
                 int selected = (i == m_selected);
                 Color col;
-                col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+                col.value = selected ? TextColors::selected.value : TextColors::item.value;
                 if (i == 5) {
                     y = H2b_backY * sy;
                 }
@@ -477,24 +473,24 @@ int GameScreen11A4::Frame()
                 pos.y = y;
                 switch (i) {
                 case 2:
-                    DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_arcadeLapsOption, 0, 2);
+                    DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_options.arcadeLapsOption, 0, 2);
                     break;
                 case 1:
                     pos.x = H2b_listX * g_screenScaleX;
-                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_difficulty, 0, maxDifficulty);
+                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_options.difficulty, 0, maxDifficulty);
                     break;
                 case 0:
-                    DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, g_playerCount - 1, 0, 5);
+                    DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, g_options.playerCount - 1, 0, 5);
                     break;
                 }
                     y += H2b_step * sy;
             }
             int n = 4;
-            if (g_gameMode == MODE_SINGLE_RALLY) {
+            if (g_race.gameMode == MODE_SINGLE_RALLY) {
                 n = 3;
-            } else if (g_gameMode == MODE_TIME_TRIAL) {
+            } else if (g_race.gameMode == MODE_TIME_TRIAL) {
                 n = 2;
-            } else if (g_gameMode == MODE_SINGLE_STAGE) {
+            } else if (g_race.gameMode == MODE_SINGLE_STAGE) {
                 n = 3;
             }
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
@@ -546,7 +542,7 @@ void GameScreen11A4::LoadLayout()
     H2c_PUSH("LapsArrow1_UpperLeft", "LapsArrow1_LowerRight");
     H2c_PUSH("LapsArrow2_UpperLeft", "LapsArrow2_LowerRight");
     int i;
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         for (i = 1; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 4; i++)
@@ -555,7 +551,7 @@ void GameScreen11A4::LoadLayout()
         m_items[6]->SetEnabled(0);
         m_items[7]->SetEnabled(0);
     }
-    if (g_gameMode == MODE_TIME_TRIAL) {
+    if (g_race.gameMode == MODE_TIME_TRIAL) {
         for (i = 2; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 2; i++)
@@ -564,11 +560,11 @@ void GameScreen11A4::LoadLayout()
         m_items[8]->SetEnabled(0);
         m_items[9]->SetEnabled(0);
     }
-    if (g_gameMode) {
+    if (g_race.gameMode) {
         H2c_RAISE(4);
         m_items[3]->SetEnabled(0);
     }
-    if (!g_arcadeMode) {
+    if (!g_race.arcadeMode) {
         for (i = 3; i < 5; i++)
             H2c_RAISE(i);
         m_items[2]->SetEnabled(0);
@@ -587,11 +583,11 @@ typedef void Generated_4293c0();
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 
 // FUNCTION: RALLYTROPHY 0x429590
-// SYMBOL: _$E26
+// SYMBOL: _$E36
 typedef void Generated_429590();
 
 // FUNCTION: RALLYTROPHY 0x4295b0
-// SYMBOL: _$E25
+// SYMBOL: _$E35
 typedef void Generated_4295b0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

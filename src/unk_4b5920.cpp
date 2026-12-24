@@ -35,11 +35,14 @@ void Tri3::Init(const float* a, const float* b, const float* c, const float* nor
     CopyBits(n, normal);
     d = -planeDist;
 }
-extern int g_projectedAxisY,g_projectedAxisX;  // 0x57b9c0, 0x57b9c4
+int g_projectedAxisY;  // 0x57b9c0
+int g_projectedAxisX;  // 0x57b9c4
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
 // 0x4e1b30 = double 9.999999747378752e-6; 0x4e1344 holds the empty string.
-extern int g_triangleEpsilonBits;  // 0x4e29b8
-extern const float *g_otherTriangleC,*g_otherTriangleB,*g_otherTriangleA;  // 0x57b9c8, 0x57b9cc, 0x57b9d0
+extern const int g_triangleEpsilonBits;  // 0x4e29b8
+const float* g_otherTriangleC;  // 0x57b9c8
+const float* g_otherTriangleB;  // 0x57b9cc
+const float* g_otherTriangleA;  // 0x57b9d0
 static __forceinline int FloatBits(float f) { return *(int*)&f; }
 static __forceinline float Dot(const float* a,const float* b) {return (a[2]*b[2]+a[1]*b[1])+a[0]*b[0];}
 // Same dot as an accumulated sum (z, then y, then x); VC6 orders the x87 operands of its products differently.
@@ -225,3 +228,5 @@ float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
     }
     return 1;
 }
+
+extern const int g_triangleEpsilonBits = 0x358637bd;  // 0x4e29b8: the bits of 1e-6f

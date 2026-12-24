@@ -3,6 +3,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_439170.h"
 #include <string.h>
@@ -129,7 +130,7 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
     do {
         result = Frame();
     } while (result != -1);
-    if (g_networkGame && g_netSession) g_netSession->HostSendSettings();
+    if (g_race.networkGame && g_netSession) g_netSession->HostSendSettings();
     return -1;
 }
 
@@ -236,16 +237,16 @@ int MenuScreenA48::Frame()
         if (dir != 0 && (unsigned)m_selected <= 3) {
             switch (m_selected) {
             case 0:
-                Toggle(&g_damageEffects, dir);
+                Toggle(&g_options.damageEffects, dir);
                 break;
             case 1:
-                Toggle(&g_ghostMode, dir);
+                Toggle(&g_options.ghostMode, dir);
                 break;
             case 2:
-                AdjustValue(&g_availableCars, dir, 0, 3);
+                AdjustValue(&g_options.availableCars, dir, 0, 3);
                 break;
             case 3:
-                AdjustValue(&g_kickoutTime, dir, 0, 6);
+                AdjustValue(&g_options.kickoutTime, dir, 0, 6);
                 break;
             }
         }
@@ -254,7 +255,7 @@ int MenuScreenA48::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, B2_titleX * g_screenScaleX, B2_titleY * g_screenScaleY, GetText(0x3f), 0, 1.0f, 1.0f);
@@ -265,8 +266,8 @@ int MenuScreenA48::Frame()
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
@@ -274,16 +275,16 @@ int MenuScreenA48::Frame()
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_damageEffects, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.damageEffects, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_ghostMode, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostMode, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, g_availableCars, 0, 3);
+                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, g_options.availableCars, 0, 3);
                     break;
                 case 3:
-                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, g_kickoutTime, 0, 6);
+                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, g_options.kickoutTime, 0, 6);
                     break;
                 }
             }
@@ -342,11 +343,11 @@ void MenuScreenA48::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x43a360
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_43a360();
 
 // FUNCTION: RALLYTROPHY 0x43a380
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_43a380();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

@@ -8,9 +8,8 @@
 #include "game_options.h"
 #include <math.h>
 
-extern int g_difficulty;               // difficulty class [0x50132c]
-extern float g_aiAvoidDistance;             // base avoidance distance [0x500e98]
-extern float g_floatOne;  // 0x4e1348
+float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
+extern const float g_floatOne;  // 0x4e1348
 extern "C" void* dat_004de1d8;
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 // 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
@@ -454,9 +453,9 @@ void AIDriver::AvoidObstacles()
         }
     }
     float limit = g_aiAvoidDistance;
-    if (g_difficulty == DIFFICULTY_NOVICE) {
+    if (g_options.difficulty == DIFFICULTY_NOVICE) {
         limit = g_aiAvoidDistance + 0.15f;
-    } else if (g_difficulty == DIFFICULTY_INTERMEDIATE) {
+    } else if (g_options.difficulty == DIFFICULTY_INTERMEDIATE) {
         limit = g_aiAvoidDistance + 0.03f;
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
@@ -707,3 +706,6 @@ typedef void Generated_4a14b0();
 // FUNCTION: RALLYTROPHY 0x4a14d0
 // SYMBOL: _$E22
 typedef void Generated_4a14d0();
+
+// Behind its use: visible before it, VC6 takes the value and orders the division differently.
+extern const float g_floatOne = 1.0f;  // 0x4e1348

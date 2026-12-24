@@ -157,7 +157,7 @@ void MeshSet::Load(ModelFile* file)
 }
 
 
-extern int g_reciprocalSqrtTable[];  // 0x573bc0
+extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 static __forceinline int RoundF(float v)
 {

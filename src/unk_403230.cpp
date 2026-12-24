@@ -11,7 +11,7 @@
 
 #include "vec2.h"
 extern const char* GetText(int index);   // text by index
-extern char g_loadLevelText[];                   // scratch buffer filled by _itoa [0x5070b8]
+char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 
 class Game; // the one definition is include/unk_4303e0.h
 extern Game* g_game;  // 0x56b0c8
@@ -169,7 +169,7 @@ void LoadScreen::Draw(float t)
     int now = timeGetTime();
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
         if ((unsigned)(now - lastSendTime) > 0x96) {
-            if (g_networkGame) {
+            if (g_race.networkGame) {
                 int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
                 if (v < 0)
                     v = 0;
@@ -178,8 +178,8 @@ void LoadScreen::Draw(float t)
 #if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
-                g_netRace->m_localPlayer->loadProgress = v;
-                g_netRace->SendByte((BYTE)v);
+                g_race.netRace->m_localPlayer->loadProgress = v;
+                g_race.netRace->SendByte((BYTE)v);
             }
             lastSendTime = now;
         }

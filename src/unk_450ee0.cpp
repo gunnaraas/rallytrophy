@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -269,22 +270,22 @@ int SoundMenu::Frame()
         if (dir != 0 && (unsigned)m_selected <= 5) {
             switch (m_selected) {
             case 0:
-                AdjustVolume(&g_soundVolumes[0], dir * 10);
+                AdjustVolume(&g_volumes.engine, dir * 10);
                 break;
             case 1:
-                AdjustVolume(&g_soundVolumes[1], dir * 10);
+                AdjustVolume(&g_volumes.effects, dir * 10);
                 break;
             case 2:
-                AdjustVolume(&g_soundVolumes[2], dir * 10);
+                AdjustVolume(&g_volumes.speech, dir * 10);
                 break;
             case 3:
-                AdjustVolume(&g_soundVolumes[3], dir * 10);
+                AdjustVolume(&g_volumes.ingameMusic, dir * 10);
                 break;
             case 4:
-                AdjustVolume(&g_soundVolumes[4], dir * 10);
+                AdjustVolume(&g_volumes.menuMusic, dir * 10);
                 break;
             case 5:
-                Toggle(&g_speechEnabled, dir);
+                Toggle(&g_assists.speechEnabled, dir);
                 break;
             }
         }
@@ -293,7 +294,7 @@ int SoundMenu::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(g_menuTitleColor));
+            text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
@@ -304,8 +305,8 @@ int SoundMenu::Frame()
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
@@ -313,22 +314,22 @@ int SoundMenu::Frame()
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawSlider(pos.x, pos.y, g_soundVolumes[0], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.engine, selected);
                     break;
                 case 1:
-                    DrawSlider(pos.x, pos.y, g_soundVolumes[1], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.effects, selected);
                     break;
                 case 2:
-                    DrawSlider(pos.x, pos.y, g_soundVolumes[2], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.speech, selected);
                     break;
                 case 3:
-                    DrawSlider(pos.x, pos.y, g_soundVolumes[3], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.ingameMusic, selected);
                     break;
                 case 4:
-                    DrawSlider(pos.x, pos.y, g_soundVolumes[4], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.menuMusic, selected);
                     break;
                 case 5:
-                    DrawToggle(text, labels, pos.x, pos.y, kToggleWidth * sx, selected, g_speechEnabled, 0, 1);
+                    DrawToggle(text, labels, pos.x, pos.y, kToggleWidth * sx, selected, g_assists.speechEnabled, 0, 1);
                     break;
                 }
             }
@@ -377,11 +378,11 @@ void SoundMenu::LoadLayout()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452350
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_452350();
 
 // FUNCTION: RALLYTROPHY 0x452370
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_452370();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

@@ -16,7 +16,6 @@
 template class std::basic_string<char>;
 
 void* __cdecl operator new(unsigned int bytes);
-extern int g_difficulty, g_gameMode, g_arcadeMode, g_lapCount, g_damageEnabled;  // 0x50132c, 0x501464, 0x501458, 0x501468, 0x50145c
 #include "loading_replay.h"
 // 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
 // RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
@@ -198,12 +197,12 @@ bool ReplayFiles::Load(int index)
         {
             f->Read(this, 0x70);
             int t6e = arcadeMode;
-            g_difficulty = difficulty;
-            g_gameMode = gameMode;
-            g_lapCount = lapCount;
-            g_arcadeMode = t6e;
-            g_damageEnabled = damageEnabled;
-            g_netRace->SetStage(rally, stage);
+            g_options.difficulty = difficulty;
+            g_race.gameMode = gameMode;
+            g_race.lapCount = lapCount;
+            g_race.arcadeMode = t6e;
+            g_race.damageEnabled = damageEnabled;
+            g_race.netRace->SetStage(rally, stage);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
             NetRace* race = DAT_00501450;
@@ -249,7 +248,7 @@ bool ReplayFiles::Load(int index)
             }
             race->FUN_0048f600(f);
 #endif
-            RaceMode* race = g_netRace;
+            RaceMode* race = g_race.netRace;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
                 // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy" (SaveGame passes an ini path, src/unk_44d260.cpp).
@@ -301,7 +300,6 @@ bool ReplayFiles::Load(int index)
 
 // 2026-12-24 (iteration 341): the replay writer uses the real RaceMode, Player, Car and CarSnapshot (include/unk_481390.h, unk_45e480.h, unk_46bb90.h);
 // NetRace, Player, Car and H6Snapshot were views of them. Previous lines: commit 14e29c31.
-extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMode, g_lapCount;  // 0x50132c, 0x501454, 0x501458, 0x50145c, 0x501464, 0x501468
 
 // 2026-12-24 (iteration 340): H6Str (a std::string stand-in) is retired: SaveChamp uses std::string. Previous lines: commit 1a8123d8.
 
@@ -313,7 +311,7 @@ extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMod
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
-    Player* player = g_netRace->m_localPlayer;
+    Player* player = g_race.netRace->m_localPlayer;
     if (player == 0)
         return false;
     char num[2];
@@ -329,8 +327,8 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
-    NetRace* race = g_netRace;
-    Player* pl = g_netRace->m_localPlayer;
+    NetRace* race = g_race.netRace;
+    Player* pl = g_race.netRace->m_localPlayer;
     if (pl == 0)
         return false;
     std::string s("savegame/champ");
@@ -348,7 +346,7 @@ bool ReplayFiles::SaveChamp(void)
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
-    Player* player = g_netRace->m_localPlayer;
+    Player* player = g_race.netRace->m_localPlayer;
     if (player == 0)
         return false;
     File* f = new File(filename, 0x82);
@@ -358,34 +356,34 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    rally = g_netRace->m_rally;
-    stage = g_netRace->m_stageNumber;
-    difficulty = g_difficulty;
-    gameMode = g_gameMode;
-    lapCount = g_lapCount;
-    damageEnabled = g_damageEnabled != 0;
+    rally = g_race.netRace->m_rally;
+    stage = g_race.netRace->m_stageNumber;
+    difficulty = g_options.difficulty;
+    gameMode = g_race.gameMode;
+    lapCount = g_race.lapCount;
+    damageEnabled = g_race.damageEnabled != 0;
     GetSystemTime(&date);
-    strcpy(driver, g_netRace->m_localPlayer->name);
+    strcpy(driver, g_race.netRace->m_localPlayer->name);
     carModel = player->carModel;
-    if (g_networkGame != 0)
+    if (g_race.networkGame != 0)
         networkGame = 1;
-    if (g_arcadeMode != 0)
+    if (g_race.arcadeMode != 0)
         arcadeMode = 1;
     empty = 0;
     if (networkGame != 0 || arcadeMode != 0) {
-        otherPlayers = g_netRace->m_players.size() - 1;
+        otherPlayers = g_race.netRace->m_players.size() - 1;
     }
     f->Write(this, 0x70);
-    Player* local = g_netRace->m_localPlayer;
+    Player* local = g_race.netRace->m_localPlayer;
     WriteState(local, f);
     if (otherPlayers != 0) {
-        for (int i = 0; i < (int)g_netRace->m_players.size(); i++) {
-            Player* p = g_netRace->m_players[i];
+        for (int i = 0; i < (int)g_race.netRace->m_players.size(); i++) {
+            Player* p = g_race.netRace->m_players[i];
             if (p != local)
                 WriteState(p, f);
         }
     }
-    g_netRace->m_stage->Save(f);
+    g_race.netRace->m_stage->Save(f);
     f->Close();
     delete f;
     return true;

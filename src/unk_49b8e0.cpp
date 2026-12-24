@@ -27,7 +27,6 @@ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 #endif
 
-extern int g_difficulty;               // difficulty class [0x50132c]
 extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
 extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
 extern float g_aiPathStep;             // 1.25 [0x500cfc]
@@ -37,6 +36,16 @@ extern float g_resetTimeJam;  // 0x50151c
 extern float g_resetTimeOutOfTrack;  // 0x501520
 extern float g_resetTimeIllegal1;  // 0x501524
 extern float g_resetTimeIllegal2;  // 0x501528
+float g_aiOversteeringStrength = 0.8f;  // 0x500cf8
+float g_aiPathStep = 1.25f;  // 0x500cfc
+float g_aiLookAheadTime = 1.43f;  // 0x500d00: seconds
+float g_aiBrakingHardness = 1.0f;  // 0x500d04
+float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08; an unused 15.0f follows
+float g_aiSlowDownHardness = 8.0f;  // 0x500d10
+float g_aiSlowDownStart = 3.0f;  // 0x500d14
+float g_aiBrakingStart = 4.0f;  // 0x500d18
+float g_aiBrakingEnd = 6.0f;  // 0x500d1c
+float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20; five unused floats follow (0.08, 0.1, 0.15, 32, 16)
 ConfigKey g_aiKeys[8] = {   // 0x500d38
     { "DriverName", CONFIG_STRING },
     { "DriverNationality", CONFIG_INT },
@@ -47,8 +56,18 @@ ConfigKey g_aiKeys[8] = {   // 0x500d38
     { "SlowDownStart", CONFIG_FLOAT },
     { "SlowDownHardness", CONFIG_FLOAT },
 };
-extern float g_aiOversteeringStrength, g_aiBrakingHardness, g_aiSlowDownHardness, g_aiSlowDownStart, g_aiBrakingStart, g_aiBrakingEnd;  // 0x500cf8, 0x500d04, 0x500d10, 0x500d14, 0x500d18, 0x500d1c
-extern float g_aiSkillMultipliers[][3];        // skill multipliers per difficulty [0x500d78]
+float g_aiSkillMultipliers[5][3] = {   // 0x500d78
+    {1.0f, 0.0f, 1.0f},
+    {1.0f, 0.0f, 1.0f},
+    {1.0f, 0.0f, 1.0f},
+    {1.5f, 1.0f, 1.5f},
+    {1.0f, 0.0f, 1.0f},
+};
+int g_aiWanderAmplitudes[3][6] = {   // 0x500db8: per enum Difficulty, per cent
+    {90, 20, 90, 20, 5000, 10000},
+    {25, 10, 25, 5, 8000, 14000},
+    {15, 10, 15, 10, 10000, 20000},
+};
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
 void ClosestPointOnSegment(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
@@ -232,7 +251,7 @@ void AIDriver::Update(float dt, int local)
     if (!local) {
         UpdateWander();
         if (inStartPhase) {
-            int time = g_netRace->m_time;
+            int time = g_race.netRace->m_time;
             if (time > 10000) {
                 inStartPhase = 0;
             } else {
@@ -264,7 +283,6 @@ float AIDriver::ComputeSteer()
 
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
 // The look-ahead distance used to turn a length into a spline step (1.25 in the data section).
-extern float g_aiPathStep;  // 0x500cfc
 
 // unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
 // 2026-12-21 (iteration 284): a free helper on the real Vec3Slot replaces the AiSpline view (a derived struct reached through
@@ -746,7 +764,7 @@ void AIDriver::UpdatePedals()
             }
         }
     }
-    if (g_difficulty == DIFFICULTY_NOVICE) {
+    if (g_options.difficulty == DIFFICULTY_NOVICE) {
         float cap = 1.0f - g_aiNoviceThrottleCut;
         if (cap < throttle) {
             throttle = cap;
@@ -1208,7 +1226,6 @@ float AIDriver::UpdateLookAheadTarget()
 }
 
 
-extern float g_aiMaxPredictionSpeed;  // 0x500d08
 
 __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
@@ -1700,7 +1717,7 @@ void AIDriver::UpdateStuckState(float dt)
             || stuckState == 2 && g_resetTimeJam * 1000.0f < stuckTime
             || stuckState == 3 && g_resetTimeOutOfTrack * 1000.0f < stuckTime
             || (float)stuckState == 4000.0f && (stuckTime > g_resetTimeIllegal1 || rough != 0 && stuckTime > g_resetTimeIllegal2)) {
-            g_netRace->RespawnPlayer(player);
+            g_race.netRace->RespawnPlayer(player);
             stuckCooldown = 1000.0f;
         }
     }
@@ -1718,7 +1735,7 @@ void AIDriver::SetSkill(int rally)
 // FUNCTION: RALLYTROPHY 0x49f7d0
 void AIDriver::UpdateWander()
 {
-    int difficulty = g_difficulty;
+    int difficulty = g_options.difficulty;
     if (steerWander == steerWanderTarget) {
         int n = g_aiWanderAmplitudes[difficulty][0];
         steerWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;

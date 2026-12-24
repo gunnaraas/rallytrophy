@@ -59,7 +59,7 @@ check:
     if ((stuckState == 1 && stuckTime > g_resetTimeAir) || (stuckState == 2 && stuckTime > g_resetTimeJam)
         || (stuckState == 3 && stuckTime > g_resetTimeOutOfTrack)
         || (stuckState == 4 && (stuckTime > g_resetTimeIllegal1 || (soft && stuckTime > g_resetTimeIllegal2))))
-        g_netRace->RespawnPlayer(player);
+        g_race.netRace->RespawnPlayer(player);
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
@@ -97,7 +97,7 @@ void Car::RespawnAtIndex(int checkpoint)
 void Car::UpdateCheckpoints(int ms)
 {
     int sections = stageRef.stage->splitsPerLap;
-    int total = g_lapCount * sections;
+    int total = g_race.lapCount * sections;
     int gate = passed;
     if (gate < total) {
         PlaceRec* cp = &stageRef.stage->splits[gate % sections];

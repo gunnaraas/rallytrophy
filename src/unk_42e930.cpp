@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_44ea60.h"
@@ -294,7 +295,7 @@ void GameScreen24FC::DrawField(int k)
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
-    Color color(g_menuItemColor);
+    Color color(TextColors::item.value);
     float x = g_screenScaleX * 485.0f;
     float y = g_screenScaleY * 598.0f;
     char buf[0x20];
@@ -329,7 +330,7 @@ void GameScreen24FC::DrawField(int k)
     left += GetText(0x1b);
     left += " ";
     int v = records[k].GetStage();
-    if (g_arcadeMode) {
+    if (g_race.arcadeMode) {
         v -= m_game->trackSelect.GetFirstArcadeStage(records[k].GetRally());
     }
     itoa(v, buf, 10);
@@ -392,7 +393,7 @@ void GameScreen24FC::Draw(int skipPresent)
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
-        text->SetColorObj(Color(g_menuTitleColor));
+        text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScaleX * 2.0f;
         text->scaleY = g_screenScaleY * 2.0f;
         text->Print(g_renderDevice, H5a_TITLEX * g_screenScaleX, H5a_TITLEY * g_screenScaleY, GetText(0x16e), 0, 1.0f, 1.0f);
@@ -402,7 +403,7 @@ void GameScreen24FC::Draw(int skipPresent)
         for (int i = 0; i < 10; i++) {
             int selected = (i == m_selected);
             Color col;
-            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            col.value = selected ? TextColors::selected.value : TextColors::item.value;
             float ly = labels[i].y;
             float lx = labels[i].x;
             text->color.value = col.value;
@@ -421,11 +422,11 @@ void GameScreen24FC::Draw(int skipPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x4303b0
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_4303b0();
 
 // FUNCTION: RALLYTROPHY 0x4303d0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_4303d0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

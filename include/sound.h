@@ -90,7 +90,6 @@ extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, un
 int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
 extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
 struct SoundSource;
-extern int g_speechVolume;   // speech volume, percent [0x501440]
 extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]
 extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]

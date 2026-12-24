@@ -19,13 +19,7 @@ static ParticleBody* s_body; // 0x563f3c
 static Wheel* s_wheel;   // 0x563f40
 static CarBody* s_body; // 0x563f3c
 
-struct SinCos { float cos, sin; };
-extern SinCos g_rotationTable[1024]; // cos at +0, sin at +4 [0x561ec0]
-extern float g_uvOffsets32[];  // 0x561bb8
-extern float g_uvOffsets16[];  // 0x561b98
-extern float g_uvOffsets8[];  // 0x561b78
 extern const float g_particleCellSizes[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125 [0x4e2178]
-extern float g_uvCells16[];  // 0x561cb8
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
 static const float DAMP_BASE[5] = { 0.5f, 0.5f, 0.35f, 0.5f, 0.3f }; // 0x4e2150
@@ -194,12 +188,12 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * g_rotationTable[idx].cos);
+            a = *right * (p->size * EffectTables::sinCos[idx].x);
             float sineSizeA = p->size;
-            a += *up * (sineSizeA * g_rotationTable[idx].sin);
+            a += *up * (sineSizeA * EffectTables::sinCos[idx].y);
             float sineSizeB = p->size;
-            b = *right * -(sineSizeB * g_rotationTable[idx].sin);
-            b += *up * (p->size * g_rotationTable[idx].cos);
+            b = *right * -(sineSizeB * EffectTables::sinCos[idx].y);
+            b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -230,11 +224,11 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
             int col = p->frame & 3;
             int row = p->frame >> 4;
             if (row == 0x13 || row == 0x15) {
-                v[0].u = v[3].u = EffectTables::uv4x4a[13].x + g_uvOffsets8[col * 2];
-                v[0].v = v[1].v = EffectTables::uv4x4a[13].y + g_uvOffsets8[col * 2 + 1];
+                v[0].u = v[3].u = EffectTables::uv4x4a[13].x + EffectTables::uv2x2b[col].x;
+                v[0].v = v[1].v = EffectTables::uv4x4a[13].y + EffectTables::uv2x2b[col].y;
             } else {
-                v[0].u = v[3].u = g_uvOffsets16[col * 2] + g_uvCells16[row * 2];
-                v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
+                v[0].u = v[3].u = EffectTables::uv2x2a[col].x + EffectTables::uv8x8[row].x;
+                v[0].v = v[1].v = EffectTables::uv2x2a[col].y + EffectTables::uv8x8[row].y;
             }
             
             v[1].u = v[2].u = v[3].u + g_particleCellSizes[row - 0x11];
@@ -851,3 +845,5 @@ typedef void Generated_47b490();
 // FUNCTION: RALLYTROPHY 0x47b4b0
 // SYMBOL: _$E33
 typedef void Generated_47b4b0();
+
+extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15

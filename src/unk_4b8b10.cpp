@@ -11,7 +11,7 @@
 #include "unk_4b8b10.h"
 #include "fpu_control.h"
 
-extern int g_reciprocalSqrtTable[];  // 0x573bc0
+extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 struct PointCopy {
     float x, y, z;

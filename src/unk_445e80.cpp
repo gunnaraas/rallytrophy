@@ -5,6 +5,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_445e80.h"
 #include <math.h>
@@ -147,7 +148,6 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
     { "Stage10Surface2Amount", CONFIG_INT },
 };
 
-extern char g_emptyString[];            // global text buffer appended first to every stage's surface string [0x5070b0]
 
 // A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
 // per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
@@ -202,11 +202,9 @@ static float SMD_TUNEX = 598.0f;    // 0x4f9f9c: tune cell x
 static float SMD_TUNEY = 552.0f;    // 0x4f9fa0: tune cell y
 static float SMD_PITCH = 42.0f;     // 0x4f9fa4: row pitch
 static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
-extern int g_damageEnabled;  // 0x50145c
 
 
 // ---- from group draft V5 ----
-extern int g_damageEnabled;  // 0x50145c
 typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 
 // ---- Group SM-E: Frame ----
@@ -239,20 +237,17 @@ struct SME_WarpPoint {
 // ---- from group draft V7 ----
 
 // ---- from group draft V8 ----
-extern const int SMH_PartText[7];   // 0x4f9cf0
-extern const int SMH_PartSprite[7]; // 0x4f9d0c
+int SMH_PartText[7] = {131, 127, 132, 133, 134, 128, 130};  // 0x4f9cf0
+int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
 // 2026-12-15 (iteration 235): was `#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))` (MenuGame::rankText).
 
 
 // ---- from group draft V9 ----
-extern int g_playerCount;               // human player count [0x501334]
 // 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30]; the old text follows.
 // struct SMI_Name {
 //     char text[30];
 // };
 // extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
-extern int g_damageEnabled;  // 0x50145c
-extern int g_arcadeMode;  // 0x501458
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
 static float SMI_TITLEY = 142.0f; // 0x4f9f88
 static float SMI_RALLYY = 630.0f; // 0x4f9f90
@@ -516,7 +511,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int k = stageNo + i;
         stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
         std::string section("Stage");
-        if (g_arcadeMode) {
+        if (g_race.arcadeMode) {
             _itoa(k + 1 - firstArcade, b1, 10);
             _itoa(k + 1 - firstArcade, b2, 10);
         } else {
@@ -534,7 +529,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         if (rallyNo == 0 && k == 5) {
             len = 4.8f;
         }
-        if (g_playerProfile[0]) {
+        if (g_options.imperialUnits) {
             len *= 0.6213712f;
         }
                 int whole = FloatToInt((float)floor(len));
@@ -543,7 +538,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
-        if (g_playerProfile[0]) {
+        if (g_options.imperialUnits) {
             stageLengths[i] += GetText(0xf);
         } else {
             stageLengths[i] += GetText(0xe);
@@ -561,7 +556,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
-        ((C_Str*)&stageSurfaces[i])->AssignOut(g_emptyString);
+        ((C_Str*)&stageSurfaces[i])->AssignOut("");
         if (amount1 > 0) {
             _itoa(amount1, b2, 10);
             stageSurfaces[i] = b2;
@@ -713,8 +708,8 @@ int ServiceMenu::Frame()
     int wait = 0;
     while (PumpMessages(wait) && !done && !picked) {
         int hit;
-        if (g_networkGame) {
-            g_netRace->ServiceNetwork();
+        if (g_race.networkGame) {
+            g_race.netRace->ServiceNetwork();
         }
         mouse = *(HudPoint*)&g_mouseX;
         m_game->Update();
@@ -930,8 +925,8 @@ int ServiceMenu::Frame()
             if (mode == 0) {
                 m_game->Play(0);
                 int hidden;
-                int career = g_gameMode;
-                int net = g_networkGame;
+                int career = g_race.gameMode;
+                int net = g_race.networkGame;
                 for (;;) {
                     hidden = 0;
                     m_selected += vert;
@@ -940,7 +935,7 @@ int ServiceMenu::Frame()
                     } else if (m_selected > 5) {
                         m_selected = 0;
                     }
-                    if (g_arcadeMode && !g_networkGame && (m_selected == 1 || m_selected == 2)) {
+                    if (g_race.arcadeMode && !g_race.networkGame && (m_selected == 1 || m_selected == 2)) {
                         hidden = 1;
                     } else {
                         if (!career && !net) {
@@ -951,7 +946,7 @@ int ServiceMenu::Frame()
                             hidden = 1;
                         }
                     }
-                    if (net && m_selected == 2 && !g_damageEnabled) {
+                    if (net && m_selected == 2 && !g_race.damageEnabled) {
                         continue;
                     }
                     if (!hidden) {
@@ -1097,9 +1092,9 @@ void ServiceMenu::DrawInfo()
                 g_renderDevice->SetMaterial(&stageSprites[i]);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-                color.value = g_menuSelectedColor;
+                color.value = TextColors::selected.value;
             } else {
-                color.value = g_menuItemColor;
+                color.value = TextColors::item.value;
             }
             text->SetColorObj(color);
             text->Print(g_renderDevice, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
@@ -1220,7 +1215,7 @@ void ServiceMenu::DrawTune()
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
             bool selected = tuneRow == i;
-            color.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            color.value = selected ? TextColors::selected.value : TextColors::item.value;
             lil->color.value = color.value;
             lil->Print(g_renderDevice, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
@@ -1321,13 +1316,13 @@ void ServiceMenu::DrawTune()
         }
         lil->scaleX = g_screenScaleX * 0.75f;
         lil->scaleY = g_screenScaleY * 0.75f;
-        lil->SetColorObj(Color(g_menuItemColor));
+        lil->SetColorObj(Color(TextColors::item.value));
         x = g_screenScaleX * 804.0f;
         y = g_screenScaleY * 192.0f;
         lil->Print(g_renderDevice, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = g_screenScaleX * 604.0f;
         lil->Print(g_renderDevice, x, y, GetText(0x77), 0, 1.0f, 1.0f);
-        lil->SetColorObj(Color(g_menuItemColor));
+        lil->SetColorObj(Color(TextColors::item.value));
         int cost = tuneTime[row];
         lil->scaleX = g_screenScaleX * 1.5f;
         lil->scaleY = g_screenScaleY * 1.5f;
@@ -1342,11 +1337,11 @@ void ServiceMenu::DrawTune()
         if (timeLeft < cost && tune[row] == tuneOrig[row]) {
             lil->SetColor(ColorArg(0xFFD14A4F));
         } else {
-            lil->SetColorObj(Color(g_menuItemColor));
+            lil->SetColorObj(Color(TextColors::item.value));
         }
         lil->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
         lil->SetScale(g_screenScaleX, g_screenScaleY);
-        lil->SetColorObj(Color(g_menuItemColor));
+        lil->SetColorObj(Color(TextColors::item.value));
         bigText->wrapping = 1;
         x = g_screenScaleX * 608.0f;
         y = g_screenScaleY * 606.0f;
@@ -1407,7 +1402,7 @@ void ServiceMenu::DrawRepair()
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
             bool selected = (repairRow == i);
-            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            col.value = selected ? TextColors::selected.value : TextColors::item.value;
             text->color.value = col.value;
             text->Print(g_renderDevice, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
@@ -1492,13 +1487,13 @@ void ServiceMenu::DrawRepair()
         text->scaleY = g_screenScaleY * 0.75f;
         x = g_screenScaleX * 804.0f;
         y = g_screenScaleY * 192.0f;
-        text->SetColorObj(Color(g_menuItemColor));
+        text->SetColorObj(Color(TextColors::item.value));
         text->Print(g_renderDevice, x, y, GetText(0x73), 0, 1.0f, 1.0f);
         x = g_screenScaleX * 604.0f;
         text->Print(g_renderDevice, x, y, GetText(0x76), 0, 1.0f, 1.0f);
         text->scaleX = g_screenScaleX * 1.5f;
         text->scaleY = g_screenScaleY * 1.5f;
-        text->SetColorObj(Color(g_menuItemColor));
+        text->SetColorObj(Color(TextColors::item.value));
         int cost = repairTime[repairRow];
         itoa(cost, buf, 10);
         y = g_screenScaleY * 200.0f;
@@ -1509,14 +1504,14 @@ void ServiceMenu::DrawRepair()
         if (left < cost && !repair[repairRow]) {
             text->SetColor(ColorArg(0xffd14a4f));
         } else {
-            text->SetColorObj(Color(g_menuItemColor));
+            text->SetColorObj(Color(TextColors::item.value));
         }
         itoa(left, buf, 10);
         x = g_screenScaleX * 985.0f;
         x -= text->GetWidth(buf, 0);
         text->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
         text->SetScale(g_screenScaleX, g_screenScaleY);
-        text->SetColorObj(Color(g_menuItemColor));
+        text->SetColorObj(Color(TextColors::item.value));
     } else {
         col.value = -1;
         g_renderDevice->SetMaterial(&repairSprite);
@@ -1590,8 +1585,8 @@ void ServiceMenu::BuildRects()
         a.y = i * SMD_PITCH + shift + top;
         b.y = (i + 1) * SMD_PITCH + shift + top;
         rect = (UIRect*)new A_Rect(a, b);
-        if (((i == 1 || i == 2) && g_arcadeMode && !g_networkGame) || ((g_gameMode || g_networkGame) && i == 3) ||
-            (g_networkGame && i == 2 && !g_damageEnabled) || (i == 2 && (g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE))) {
+        if (((i == 1 || i == 2) && g_race.arcadeMode && !g_race.networkGame) || ((g_race.gameMode || g_race.networkGame) && i == 3) ||
+            (g_race.networkGame && i == 2 && !g_race.damageEnabled) || (i == 2 && (g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE))) {
             rect->enabled = 0;
             shift -= SMD_PITCH;
         }
@@ -1642,12 +1637,12 @@ void ServiceMenu::Draw(int skipPresent)
         g_renderDevice->EnableLights(0);
         overlay->Draw(g_renderDevice, 0);
         text->scaleX = g_screenScaleX * 2.0f;
-        text->SetColorObj(Color(g_menuTitleColor));
+        text->SetColorObj(Color(TextColors::title.value));
         text->scaleY = g_screenScaleY * 2.0f;
         text->Print(g_renderDevice, SMI_TITLEX * g_screenScaleX, SMI_TITLEY * g_screenScaleY, GetText(0x75), 0, 1.0f,
                     1.0f);
         text->scaleX = g_screenScaleX * 3.0f;
-        text->SetColorObj(Color(g_menuTitleColor));
+        text->SetColorObj(Color(TextColors::title.value));
         text->scaleY = g_screenScaleY * 3.0f;
         float x = g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
         text->Print(g_renderDevice, x, SMI_RALLYY * g_screenScaleY, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
@@ -1655,18 +1650,17 @@ void ServiceMenu::Draw(int skipPresent)
         x = g_screenScaleX * 54.0f;
         float y = g_screenScaleY * 262.0f;
         for (int i = 0; i < 6; i++) {
-            int f464 = g_gameMode;
-            if (g_arcadeMode && !g_networkGame && (i == 1 || i == 2)) {
+            if (g_race.arcadeMode && !g_race.networkGame && (i == 1 || i == 2)) {
                 continue;
             }
-            if (f464 || g_networkGame) {
+            if (g_race.gameMode || g_race.networkGame) {
                 if (i == 3) {
                     continue;
                 }
-                if (g_networkGame && i == 2 && !g_damageEnabled) {
+                if (g_race.networkGame && i == 2 && !g_race.damageEnabled) {
                     continue;
                 }
-                if ((g_gameMode == MODE_TIME_TRIAL || g_gameMode == MODE_SINGLE_STAGE) && i == 2) {
+                if ((g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE) && i == 2) {
                     continue;
                 }
             }
@@ -1675,7 +1669,7 @@ void ServiceMenu::Draw(int skipPresent)
             }
             Color col;
             bool selected = m_selected == i;
-            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            col.value = selected ? TextColors::selected.value : TextColors::item.value;
             text->color.value = col.value;
             text->Print(g_renderDevice, x, y, GetText(g_rallyTabTextIds[i]), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
@@ -1697,11 +1691,11 @@ void ServiceMenu::Draw(int skipPresent)
             DrawContinuePage();
             break;
         }
-        if (g_playerCount > 1) {
+        if (g_options.playerCount > 1) {
             text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
             text->color.value = 0x99000000;
             text->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 184.0f, "%s %i: %s", GetText(0x94),
-                         player + 1, g_playerNames[player]);
+                         player + 1, g_options.playerNames[player]);
             text->SetScale(g_screenScaleX, g_screenScaleY);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -1714,9 +1708,9 @@ void ServiceMenu::Draw(int skipPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x44b900
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_44b900();
 
 // FUNCTION: RALLYTROPHY 0x44b920
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_44b920();

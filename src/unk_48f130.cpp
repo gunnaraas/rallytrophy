@@ -18,7 +18,7 @@ ReplayRace::ReplayRace()
     m_splitsShown = 0;
     tickCount = 0;
     m_data = 0;
-    g_netRace = (NetRace*)this;
+    g_race.netRace = (NetRace*)this;
 }
 
 // FUNCTION: RALLYTROPHY 0x48f180

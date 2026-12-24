@@ -18,9 +18,7 @@ static ParticleBody* s_body; // 0x561b60
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
-extern float g_rotationTable[]; // (cos, sin) pairs [0x561ec0]
-extern float g_uvOffsets8[];  // 0x561b78
-extern float g_uvCells8[];  // 0x561c38
+#include "unk_478be0.h"           // EffectTables
 
 static const float kAtlasStep = 0.125f;  // 0x4e2094
 static const float kDampBase = 0.35f;    // 0x4e2098
@@ -34,19 +32,19 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x477370
-// SYMBOL: _$E19
+// SYMBOL: _$E25
 typedef void Generated_477370();
 
 // FUNCTION: RALLYTROPHY 0x477380
-// SYMBOL: _$E18
+// SYMBOL: _$E24
 typedef void Generated_477380();
 
 // FUNCTION: RALLYTROPHY 0x4773a0
-// SYMBOL: _$E22
+// SYMBOL: _$E28
 typedef void Generated_4773a0();
 
 // FUNCTION: RALLYTROPHY 0x4773b0
-// SYMBOL: _$E21
+// SYMBOL: _$E27
 typedef void Generated_4773b0();
 
 // FUNCTION: RALLYTROPHY 0x4773d0
@@ -167,10 +165,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * g_rotationTable[idx * 2]);
-            a += *up * (p->size * g_rotationTable[idx * 2 + 1]);
-            b = *right * -(p->size * g_rotationTable[idx * 2 + 1]);
-            b += *up * (p->size * g_rotationTable[idx * 2]);
+            a = *right * (p->size * EffectTables::sinCos[idx].x);
+            a += *up * (p->size * EffectTables::sinCos[idx].y);
+            b = *right * -(p->size * EffectTables::sinCos[idx].y);
+            b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -200,8 +198,8 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             v[3].color = p->color;
             int col = p->frame & 3;
             int row = p->frame >> 4;
-            v[0].u = v[3].u = g_uvOffsets8[col * 2] + g_uvCells8[row * 2];
-            v[0].v = v[1].v = g_uvOffsets8[col * 2 + 1] + g_uvCells8[row * 2 + 1];
+            v[0].u = v[3].u = EffectTables::uv2x2b[col].x + EffectTables::uv4x4a[row].x;
+            v[0].v = v[1].v = EffectTables::uv2x2b[col].y + EffectTables::uv4x4a[row].y;
             double atlasU = kAtlasStep;
             atlasU += v[3].u;
             v[1].u = v[2].u = (float)atlasU;
@@ -367,9 +365,9 @@ void WheelSpray::SpawnCore(float scale, float age)
 // guard bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x477ff0
-// SYMBOL: _$E30
+// SYMBOL: _$E36
 typedef void Generated_477ff0();
 
 // FUNCTION: RALLYTROPHY 0x478010
-// SYMBOL: _$E29
+// SYMBOL: _$E35
 typedef void Generated_478010();

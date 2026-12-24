@@ -150,8 +150,6 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
 
 extern const float kHalfPi; // 0x4e1b28
 extern const float kEight; // 0x4e2048 (8.0f)
-extern int g_effectDetail;  // 0x501428
-extern int g_reflectionDetail;  // 0x50142c
 
 // FUNCTION: RALLYTROPHY 0x475c00
 void Sky::Render(RenderDevice* device, Camera* camera)
@@ -321,7 +319,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     float phase = (px + py) * 3.1415927f;
     Vec2 quad[4];
     int last = layerCount - 1;
-    if (!(g_effectDetail && g_reflectionDetail) && last > 1) {
+    if (!(g_detail.effects && g_detail.reflections) && last > 1) {
         last = 1;
     }
     Color color;
@@ -382,3 +380,7 @@ typedef void Generated_476460();
 // FUNCTION: RALLYTROPHY 0x476480
 // SYMBOL: _$E27
 typedef void Generated_476480();
+
+// Behind their use, as the other constants of this kind (kTwoPi, unk_478be0.cpp).
+extern const float kHalfPi = 1.5707964f;  // 0x4e1b28
+extern const float kEight = 8.0f;  // 0x4e2048

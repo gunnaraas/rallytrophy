@@ -18,9 +18,6 @@ static const float kBrakeRise = 5.0f;   // 0x004e1bb4
 static const float kBrakeFall = 5.0f;   // 0x004e1bb8
 static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
 static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
-extern int g_mirrorEnabled;               // mirror enabled [0x501308]
-extern int g_nameTagsEnabled;  // 0x50130c
-extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
 
 // FUNCTION: RALLYTROPHY 0x458700
 CarInput::CarInput(HWND window, void* unused)
@@ -40,11 +37,11 @@ CarInput::CarInput(HWND window, void* unused)
     effect78 = 0;
     if (g_controllerInput) {
         g_controllerInput->Refresh();
-        if (g_forceFeedbackEnabled) {
-            int saturation = 10000 - g_forceSensitivity * 70;
-            g_controllerInput->SetForceGain(0x400, g_forceLevel * 100);
+        if (g_forceOptions.enabled) {
+            int saturation = 10000 - g_forceOptions.sensitivity * 70;
+            g_controllerInput->SetForceGain(0x400, g_forceOptions.level * 100);
             g_controllerInput->SetSaturation(saturation);
-            g_controllerInput->SetDeadZone(g_forceDeadZone * 25);
+            g_controllerInput->SetDeadZone(g_forceOptions.deadZone * 25);
             effect70 = g_controllerInput->CreateEffect(0x400, 4, 1);
             effect6c = g_controllerInput->CreateEffect(0x400, 8, 1);
             effect74 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
@@ -208,20 +205,20 @@ void CarInput::RequestCameraChange()
 // FUNCTION: RALLYTROPHY 0x458a70
 void CarInput::ToggleMirror()
 {
-    g_mirrorEnabled = !g_mirrorEnabled;
+    g_options.mirrorEnabled = !g_options.mirrorEnabled;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a90
 // original: FUN_00458a90
 void CarInput::ToggleNameTags()
 {
-    g_nameTagsEnabled ^= 1;
+    g_options.nameTagsEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458aa0
 void CarInput::ToggleGauges()
 {
-    g_gaugesEnabled ^= 1;
+    g_options.gaugesEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458ab0

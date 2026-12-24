@@ -14,7 +14,7 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
 // 2026-12-14 (iteration 173): segment 0x4182d1..0x418750 only (TriNode); TriCollector/SweepQuery moved to unk_418760.cpp.
 // BoundsNode (0x4182e0..0x418430), split off unk_416f30.cpp.
-extern int g_minSplitTriangles;  // 0x4f6048
+int g_minSplitTriangles = 5;  // 0x4f6048
 
 extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };

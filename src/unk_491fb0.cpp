@@ -32,9 +32,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+int g_nextScreenshot = 1;  // 0x4ffaac
 ConfigKey g_videoKeys[1] = {   // 0x4ffab0
     { "VideoOutFps", CONFIG_INT },
 };
+int g_cameraViews[6] = {8, 6, 7, 0, 1, 2};  // 0x4ffab8: camera view per GameOptions::selectedCamera
 void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
 
 // FUNCTION: RALLYTROPHY 0x491fb0
@@ -100,9 +102,6 @@ void RaceSession::DestroyCountdown()
 // 2026-12-22 (iteration 314): definitions put in address order (Run, RunAttract, RaceLoop, RecordStageProgress,
 // HandleCameraKeys, UpdateViewport, PickBestPlayer, DrawCountdown), the order of the original source.
 
-extern BYTE g_keyPressedDigits[];            // camera key states (0x57ba58-0x57ba61)
-extern int g_selectedCamera;               // selected camera [0x501328]
-extern BYTE g_demoMode;              // demo/attract flag [0x501470]
 
 // A std::string whose append(s, n) the original calls out of line (0x403ba0) at every site.
 // 2026-12-24 (iteration 340): Run 0x4921d0 and RunAttract 0x492e40 with std::string (ReplayName too) are 4238 / 3171 and 2890 / 2050 bytes: every
@@ -177,7 +176,6 @@ public:
 };
 
 extern int g_gameOverVariant, g_finalStageOfRally, g_lastLocalPlayer;  // 0x565508 [0x5654fc, 0x565500]
-extern float g_drawDistance;  // 0x5012f8
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
 // (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
@@ -227,7 +225,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     int rally = mode->m_rally;
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!g_arcadeMode) {
+    if (!g_race.arcadeMode) {
         title += GetText(0x1a);
         title += " ";
         int stageNumber = mode->m_stageNumber;
@@ -259,14 +257,14 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
     view->name.Assign("Car camera");
-    float cameraDistance = g_drawDistance;
+    float cameraDistance = g_renderOptions.drawDistance;
     view->farPlane = cameraDistance;
     view->nearPlane = 0.2f;
     view->fov = 1.3508849f;
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->m_drawContext = (int)helper;
     DEBUG_LOG("load track");
-    mode->CreateStage((int)label, g_arcadeMode);
+    mode->CreateStage((int)label, g_race.arcadeMode);
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
@@ -344,15 +342,15 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
     } else {
         int step = mode->m_rally;
-        if (g_arcadeMode) {
+        if (g_race.arcadeMode) {
             step += 8;
         } else {
             step += 3;
         }
-        if (g_gameMode >= MODE_SINGLE_STAGE) {
+        if (g_race.gameMode >= MODE_SINGLE_STAGE) {
             int again = 1;
             do {
-                if (g_gameMode != MODE_TIME_TRIAL) {
+                if (g_race.gameMode != MODE_TIME_TRIAL) {
                     mode->SimulateStageTimes();
                 }
                 for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
@@ -360,7 +358,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->m_localPlayers[i]->ResetStageTimes();
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
-                    if (idx + 1 == (int)mode->m_localPlayers.size() && g_gameMode == MODE_SINGLE_STAGE) {
+                    if (idx + 1 == (int)mode->m_localPlayers.size() && g_race.gameMode == MODE_SINGLE_STAGE) {
                         g_lastLocalPlayer = 1;
                     } else {
                         g_lastLocalPlayer = 0;
@@ -436,7 +434,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 mode->SendState(3);
                 if (r > 0) {
                     mode->SaveSnapshots(1, 0);
-                    if (g_relayRace) {
+                    if (g_race.relayRace) {
                         g_game->replayStore->SaveChamp();
                         g_game->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
                     }
@@ -493,7 +491,7 @@ int RaceSession::RunAttract(RaceMode* mode)
 {
     // fakematch (resolved 2026-12-24, iteration 340): the filler and the function-scope block are gone: the same 16-byte argument and tasks[8] as in Run. Previous lines: commit 2e8ec187.
     int inputArgument[4];
-    g_demoMode = 1;
+    g_race.demoMode = 1;
     m_demo = 0;
     g_gameOverVariant = 0;
     m_lastStage = 0;
@@ -505,7 +503,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     int rally = mode->m_rally;
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!g_arcadeMode) {
+    if (!g_race.arcadeMode) {
         title += GetText(0x1a);
         title += " ";
         int stageNumber = mode->m_stageNumber;
@@ -538,12 +536,12 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_drawContext = helper;
     view->name.Assign("Car camera");
     view->nearPlane = 0.2f;
-    float cameraDistance = g_drawDistance;
+    float cameraDistance = g_renderOptions.drawDistance;
     view->farPlane = cameraDistance;
     view->fov = 1.3508849f;
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->m_drawContext = (int)helper;
-    mode->CreateStage((int)label, g_arcadeMode);
+    mode->CreateStage((int)label, g_race.arcadeMode);
     Stage* stage = mode->m_stage;
     m_stage = stage;
 #if 0 // 2026-12-16 (iteration 247): the full Stage
@@ -593,7 +591,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
     int step = mode->m_rally + 8;
-    if (!g_arcadeMode) {
+    if (!g_race.arcadeMode) {
         step = mode->m_rally + 3;
     }
     Player* player = mode->m_localPlayers[0];
@@ -629,7 +627,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     g_keyboardInput->ClearKeys();
     delete m_view;
     delete m_drawContext;
-    g_demoMode = 0;
+    g_race.demoMode = 0;
     return 1;
 }
 
@@ -738,7 +736,7 @@ int RaceSession::RaceLoop(int demo)
     if (demo) {
         view = -1;
     } else {
-        view = g_cameraViews[g_selectedCamera];
+        view = g_cameraViews[g_options.selectedCamera];
     }
     UpdateViewport(1);
     m_view->SelectView(view);
@@ -772,18 +770,18 @@ int RaceSession::RaceLoop(int demo)
         state = 2;
         first = 1;
         startPending = 1;
-        g_replaySpeed = 1;
+        g_race.replaySpeed = 1;
         m_mode->m_replayCommand = -1;
     } else {
         state = 7;
         first = 1;
         m_paused = 0;
         startPending = 1;
-        g_replaySpeed = 0;
+        g_race.replaySpeed = 0;
     }
     Timer clock;
     clock.Reset();
-    if (g_networkGame && !g_demoMode) {
+    if (g_race.networkGame && !g_race.demoMode) {
         m_paused = 0;
     }
     m_mode->StartSounds();
@@ -823,7 +821,7 @@ int RaceSession::RaceLoop(int demo)
                     state = 1;
                     first = 1;
                 }
-                if (!g_networkGame || g_demoMode) {
+                if (!g_race.networkGame || g_race.demoMode) {
                     wait = (int)g_renderDevice;
                     continue;
                 }
@@ -842,16 +840,16 @@ int RaceSession::RaceLoop(int demo)
                     m_mode->Reset(demo);
                     m_view->PlaceCamera();
                 case 1:
-                    g_replaySpeed = 1;
+                    g_race.replaySpeed = 1;
                     break;
                 case 2:
-                    g_replaySpeed = 2;
+                    g_race.replaySpeed = 2;
                     break;
                 case 3:
-                    g_replaySpeed = 3;
+                    g_race.replaySpeed = 3;
                     break;
                 case 4:
-                    g_replaySpeed = 4;
+                    g_race.replaySpeed = 4;
                     break;
                 }
                 view = -1;
@@ -884,7 +882,7 @@ int RaceSession::RaceLoop(int demo)
             if (m_videoOut) {
                 elapsed = 1000 / m_fps;
             }
-            DWORD chunk = g_replaySpeed == 3 ? 16 : 4;
+            DWORD chunk = g_race.replaySpeed == 3 ? 16 : 4;
             DWORD total = accum + elapsed;
             if (total < chunk) {
                 accum = total;
@@ -893,10 +891,10 @@ int RaceSession::RaceLoop(int demo)
             accum = total % chunk;
             total -= accum;
             int dt = total;
-            if (g_replaySpeed == 3) {
+            if (g_race.replaySpeed == 3) {
                 total >>= 2;
                 dt = total;
-            } else if (g_replaySpeed == 4) {
+            } else if (g_race.replaySpeed == 4) {
                 total <<= 2;
                 dt = total;
             }
@@ -924,10 +922,10 @@ int RaceSession::RaceLoop(int demo)
             if (!demo) {
                 CarInput* input = m_input;
                 if (input->cameraButton && !g_cameraKeyLocked) {
-                    if (++g_selectedCamera > 5) {
-                        g_selectedCamera = 0;
+                    if (++g_options.selectedCamera > 5) {
+                        g_options.selectedCamera = 0;
                     }
-                    m_view->SelectView(g_cameraViews[g_selectedCamera]);
+                    m_view->SelectView(g_cameraViews[g_options.selectedCamera]);
                 }
                 if (input->resetButton && m_mode->running && RaceTime(m_mode) >= 1000) {
                     CarBody* body = car->body;
@@ -951,8 +949,8 @@ int RaceSession::RaceLoop(int demo)
                     input->UpdateDemo();
                 }
             }
-            if (!m_paused || g_networkGame) {
-                if (g_replaySpeed != 2) {
+            if (!m_paused || g_race.networkGame) {
+                if (g_race.replaySpeed != 2) {
                     m_mode->Update(dt);
                 }
             }
@@ -984,7 +982,7 @@ int RaceSession::RaceLoop(int demo)
             ctx->ambient = stage->scene.ambientColor;
             ctx->fogColor = stage->scene.fogColor;
             ctx->fog = stage->scene.fog;
-            ctx->fogMode = g_fogEnabled ? stage->scene.fogMode : 0;
+            ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
             // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
             ctx->roots.Add(v);
             RaceMode* mode = m_mode;
@@ -1112,7 +1110,7 @@ int RaceSession::RaceLoop(int demo)
                             view = command;
                         }
                         if (r == 1) {
-                            if (g_demoMode) {
+                            if (g_race.demoMode) {
                                 m_input->ClearOneShots();
                                 m_paused = 0;
                                 state = 0;
@@ -1121,12 +1119,12 @@ int RaceSession::RaceLoop(int demo)
                                 break;
                             }
                             state = 9;
-                            if (!g_networkGame && !g_gameMode && g_lastLocalPlayer && g_finalStageOfRally) {
+                            if (!g_race.networkGame && !g_race.gameMode && g_lastLocalPlayer && g_finalStageOfRally) {
                                 first = 0;
                                 awards = 0;
                                 int bestPlace = 1000;
                                 int bestRank = 1000;
-                                if (g_arcadeMode) {
+                                if (g_race.arcadeMode) {
                                     Player* p = m->m_localPlayers[0];
                                     if (p->place < bestPlace) {
                                         bestPlace = p->place;
@@ -1134,7 +1132,7 @@ int RaceSession::RaceLoop(int demo)
                                     if (p->rank < bestRank) {
                                         bestRank = p->rank;
                                     }
-                                    if (bestPlace > 3 && g_qualifyRequired) {
+                                    if (bestPlace > 3 && g_assists.qualifyRequired) {
                                         g_gameOverVariant = 1;
                                         state = 10;
                                         awards = 0;
@@ -1144,7 +1142,7 @@ int RaceSession::RaceLoop(int demo)
                                             if (bestRank == 1) {
                                                 awards = 1;
                                             } else {
-                                                switch (g_difficulty) {
+                                                switch (g_options.difficulty) {
                                                 case 1:
                                                     if (bestRank <= 2) {
                                                         awards = 2;
@@ -1195,7 +1193,7 @@ int RaceSession::RaceLoop(int demo)
                                         if (bestRank == 1) {
                                             awards |= 1;
                                         } else {
-                                            switch (g_difficulty) {
+                                            switch (g_options.difficulty) {
                                             case 1:
                                                 if (bestRank <= 3) {
                                                     awards |= 4;
@@ -1216,7 +1214,7 @@ int RaceSession::RaceLoop(int demo)
                                             awards |= 8;
                                         }
                                     }
-                                    if (bestPlace > 6 && g_qualifyRequired) {
+                                    if (bestPlace > 6 && g_assists.qualifyRequired) {
                                         g_gameOverVariant = 2;
                                         state = 10;
                                         awards = 0;
@@ -1230,7 +1228,7 @@ int RaceSession::RaceLoop(int demo)
                             view = -1;
                         } else if (r == -1) {
                             view = -1;
-                            if (!g_demoMode) {
+                            if (!g_race.demoMode) {
                                 state = 0xb;
                                 first = 1;
                             } else {
@@ -1259,7 +1257,7 @@ int RaceSession::RaceLoop(int demo)
                         }
                         m_paused = 0;
                         if (m_mode->RallySummary(first) == 1) {
-                            if (g_gameMode == MODE_TIME_TRIAL) {
+                            if (g_race.gameMode == MODE_TIME_TRIAL) {
                                 quit = 1;
                                 result = 1;
                                 state = 0;
@@ -1472,7 +1470,7 @@ int RaceSession::RaceLoop(int demo)
                                 }
                             }
                         }
-                        if (g_speechEnabled) {
+                        if (g_assists.speechEnabled) {
                             g_soundSystem->QueueSpeech(speechId, 1, 0);
                         }
                     }
@@ -1493,7 +1491,7 @@ int RaceSession::RaceLoop(int demo)
                                 g_gameOverVariant = 0;
                             } else {
                                 m->SubmitRecords(1);
-                                state = (g_arcadeMode != 0) + 3;
+                                state = (g_race.arcadeMode != 0) + 3;
                             }
                             first = 1;
                             if (!m->HasAllResults()) {
@@ -1501,7 +1499,7 @@ int RaceSession::RaceLoop(int demo)
                                 m_view->SelectView(-1);
                                 m_view->PlaceCamera();
                             }
-                        } else if (g_networkGame) {
+                        } else if (g_race.networkGame) {
                             LocalPlayer(m_mode)->SetGhosted(1, RaceTime(m_mode));
                         }
                         RaceMode* m = m_mode;
@@ -1540,23 +1538,23 @@ int RaceSession::RaceLoop(int demo)
 // FUNCTION: RALLYTROPHY 0x494c80
 void RaceSession::RecordStageProgress()
 {
-    if (!g_networkGame) {
+    if (!g_race.networkGame) {
         int stage = m_mode->m_rally;
         int progress = m_mode->m_stageNumber;
-        if (g_arcadeMode) {
-            if (stage > g_unlockState[1]) {
-                g_unlockState[1] = stage;
+        if (g_race.arcadeMode) {
+            if (stage > g_unlocks.arcadeRallies) {
+                g_unlocks.arcadeRallies = stage;
             }
             int delta = progress - g_game->trackSelect.rally[stage - 1].firstArcade;
-            if (delta > g_unlockState[stage + 6]) {
-                g_unlockState[stage + 6] = delta;
+            if (delta > g_unlocks.arcadeStages[stage - 1]) {
+                g_unlocks.arcadeStages[stage - 1] = delta;
             }
         } else {
-            if (stage > g_unlockState[0]) {
-                g_unlockState[0] = stage;
+            if (stage > g_unlocks.rallies) {
+                g_unlocks.rallies = stage;
             }
-            if (progress > g_unlockState[stage + 1]) {
-                g_unlockState[stage + 1] = progress;
+            if (progress > g_unlocks.stages[stage - 1]) {
+                g_unlocks.stages[stage - 1] = progress;
             }
         }
     }
@@ -1566,38 +1564,38 @@ void RaceSession::RecordStageProgress()
 void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 {
     int allowed = (!flag && !m_raceOver) ? 0 : 1;
-    if (g_keyPressedDigits[1]) {
+    if (g_keyPressed['1']) {
         int select = 8;
         if (!view->localPlayer) {
             select = 7;
         }
         m_view->SelectView(select);
-        g_selectedCamera = 0;
-    } else if (g_keyPressedDigits[2]) {
+        g_options.selectedCamera = 0;
+    } else if (g_keyPressed['2']) {
         m_view->SelectView(6);
-        g_selectedCamera = 1;
-    } else if (g_keyPressedDigits[3]) {
+        g_options.selectedCamera = 1;
+    } else if (g_keyPressed['3']) {
         m_view->SelectView(7);
-        g_selectedCamera = 2;
-    } else if (g_keyPressedDigits[4]) {
+        g_options.selectedCamera = 2;
+    } else if (g_keyPressed['4']) {
         m_view->SelectView(0);
-        g_selectedCamera = 3;
-    } else if (g_keyPressedDigits[5]) {
+        g_options.selectedCamera = 3;
+    } else if (g_keyPressed['5']) {
         m_view->SelectView(1);
-        g_selectedCamera = 4;
-    } else if (g_keyPressedDigits[6]) {
+        g_options.selectedCamera = 4;
+    } else if (g_keyPressed['6']) {
         m_view->SelectView(2);
-        g_selectedCamera = 5;
-    } else if (g_keyPressedDigits[7] && allowed) {
+        g_options.selectedCamera = 5;
+    } else if (g_keyPressed['7'] && allowed) {
         m_view->SelectView(3);
-    } else if (g_keyPressedDigits[8] && allowed) {
+    } else if (g_keyPressed['8'] && allowed) {
         m_view->SelectView(4);
-    } else if (g_keyPressedDigits[9] && allowed) {
+    } else if (g_keyPressed['9'] && allowed) {
         m_view->SelectView(5);
-    } else if (g_keyPressedDigits[0] && allowed) {
+    } else if (g_keyPressed['0'] && allowed) {
         m_view->SelectView(-1);
     }
-    if (m_raceOver || (flag && (g_networkGame || g_arcadeMode)) || g_demoMode) {
+    if (m_raceOver || (flag && (g_race.networkGame || g_race.arcadeMode)) || g_race.demoMode) {
         int step = m_input->step;
         if (step) {
             m_followed += step;
@@ -1748,3 +1746,8 @@ typedef void Generated_4952d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void DebugOverlay::EmptyStub() {}
+
+int g_finalStageOfRally;  // 0x5654fc
+int g_lastLocalPlayer;  // 0x565500
+int g_cameraKeyLocked;  // 0x565504
+int g_gameOverVariant;  // 0x565508

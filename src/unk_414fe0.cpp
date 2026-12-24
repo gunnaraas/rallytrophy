@@ -20,7 +20,6 @@
 
 
 
-extern int g_effectsVolume;   // sound volume percent [0x50143c]
 
 static ConfigKey AmbientKeys[0x1b] = {   // 0x4f56f0
     { "AmbientSound", CONFIG_STRING }, { "AmbientVolume", CONFIG_INT }, { "NumberOfEvents", CONFIG_INT },
@@ -287,7 +286,7 @@ void Stage::LoadSounds()
         SoundSource* amb = new SoundSource;
         ambientTrack = amb;
         amb->SetSample(g_soundSystem->LoadSample(path.c_str()));
-        amb->SetVolume(g_effectsVolume * vol / 100);
+        amb->SetVolume(g_volumes.effects * vol / 100);
         amb->loop = true;
         int n = cfg.GetInt("NumberOfEvents");
         ambientCount = n;
@@ -336,7 +335,6 @@ SoundHolder416000::SoundHolder416000()
 {
 }
 
-extern int g_effectsVolume;  // 0x50143c
 
 // FUNCTION: RALLYTROPHY 0x416010
 // 2026-12-15 (iteration 237): Stage member (was StageSounds::PlayAll: ambientTrack / pointCount / points)
@@ -398,7 +396,7 @@ void Stage::UpdateAmbient(int dt)
             if (a->timer < 0) {
                 int t = FloatToInt((((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxTime - a->minTime) + a->minTime) * 1000.0f);
                 a->timer += t;
-                a->SetVolume(g_effectsVolume * FloatToInt(((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxVol - a->minVol) + a->minVol) / 100);
+                a->SetVolume(g_volumes.effects * FloatToInt(((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxVol - a->minVol) + a->minVol) / 100);
                 g_soundSystem->Play(a);
             }
     }
