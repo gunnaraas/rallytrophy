@@ -12377,3 +12377,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Leads B and C (one Length helper; Length() as a MatrixRow member) change the rounding of the lengths and are numbering evidence only. C gives side's and up's length order from one text, so our `double` y / z locals are suspect.
 - Ruled out: Dot as a member or with the row first, sums on m[] in the helper, the whole frame in one SetLookAt helper (36 bytes short).
 - Next: the three normalizations in the exact spelling of StageSign::Step (`dir *= 1.0f / dir.Length()` on a Vec3), on lead A.
+
+## Iteration 337, first part (CreateTextRenderers: cause known, text not recoverable) (2026-12-24)
+
+- Game::CreateTextRenderers 0x430cf0: code exact, unwind table 5 states against 11. The 1.00 build (0x42ee90) has the same code and FIVE states with our shape, so the six extra states came with 1.01. They have no cleanup, parent
+  -1, and stand after the five live ones: six `new` expressions that can never run (compiled: exact code and the original's table with six of them after the block, in any never-true form). Their class and text are not in
+  the exe (no cleanup entry; a literal used only in dead code is not written to the object). CLOSED: not landed, because any text would be invented. Corrects iteration 231 ("no extra font name in the exe" proves nothing).
+- Ruled out as live causes: Color by value / reference / temporary, classes with empty destructors, null delete, early return, unused std::string in `if (0)`, inline font helper, empty try (code grows).
+- METHOD: compare the unwind table and the code with the 1.00 build before looking for a cause: it dates the difference.
