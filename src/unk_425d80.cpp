@@ -48,7 +48,7 @@ static int g_creditTextLength;  // 0x5089c4
 static char g_creditFlags[16];  // 0x5089c8
 static char g_creditText[256];  // 0x5089d8
 extern char __fastcall FileReadByte(void* file);
-extern void __fastcall FUN_004c1290(int);
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // FUNCTION: RALLYTROPHY 0x425d90
 // SYMBOL: _$E18
@@ -149,7 +149,7 @@ void __fastcall RunCredits(MenuGame* game)
 {
     LoadCredits((int)game);
     BinkVideo* video = new BinkVideo("data/video/credits.bik", g_renderDevice, 0);
-    ((NetSession*)video)->FUN_0048e660();
+    ((NetSession*)video)->EmptyStub();
     WrappedGlyphFont* text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
     int done = 0;
     int first = 1;

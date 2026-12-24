@@ -213,7 +213,7 @@ int RunSetup(HINSTANCE instance)
     if (!g_renderPluginLoader->LoadPlugin("device/bbdx8.dll")) {
         return -1;
     }
-    AdapterNode* node = g_renderPluginLoader->FUN_00403c90()->m_head;
+    AdapterNode* node = g_renderPluginLoader->GetDevices()->m_head;
     int width = g_settings.width;
     int height = g_settings.height;
     int bpp = g_settings.bpp;
@@ -724,7 +724,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); the new-expression renamed (previous text: commit 403cd46).
     g_controllerInput = new ControllerInput(g_gameWindow, 1);
     g_netSession = new NetSession();
-    g_netSession->FUN_0048e660();
+    g_netSession->EmptyStub();
     return true;
 }
 

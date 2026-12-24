@@ -8,7 +8,7 @@
 // Archive-index cache supporting File's archive-backed lookup.
 
 extern char g_emptyString[];                // empty name of a fresh cache [0x5070b0]
-extern unsigned int DAT_004e2ce4;          // filebuf::openprot
+extern unsigned int g_openProtection;          // filebuf::openprot [0x4e2ce4]
 extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern const char g_zlibVersion[];          // zlib version string [0x502134]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
@@ -24,7 +24,7 @@ static std::vector<FileArchiveCache*> g_archiveCaches;
 // 2026-12-14: one TU with the former file_archive.cpp and file_reset.cpp: File (0x4a4d40..), the archive cache
 // (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
-extern unsigned int DAT_004e2ce4; // filebuf::openprot
+extern unsigned int g_openProtection; // filebuf::openprot [0x4e2ce4]
 extern unsigned int g_archiveXorTable[256]; // XOR key table [0x501d10]
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
@@ -135,7 +135,7 @@ bool File::Open(const char* name, int mode)
     }
     m_encrypted = false;
     if (!OpenArchiveEntry(name, mode, 0)) {
-        m_stream = new fstream(name, mode, DAT_004e2ce4);
+        m_stream = new fstream(name, mode, g_openProtection);
         if (m_stream == 0 || m_stream->fail()) {
             Close();
             throw file_error(name, "Cannot open file");
@@ -196,7 +196,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
             if (index == -1) {
                 struct _stat info;
                 if (_stat(g_openPath, &info) == 0) {
-                    fstream* stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+                    fstream* stream = new fstream(g_openPath, 0x81, g_openProtection);
                     m_stream = stream;
                     if (stream->fail()) {
                         stream->close();
@@ -223,7 +223,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                     }
                 }
             } else if (!probe) {
-                m_stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+                m_stream = new fstream(g_openPath, 0x81, g_openProtection);
             }
             if (index != -1) {
                 FileArchiveCache* cache = g_archiveCaches[index];
@@ -303,7 +303,7 @@ int ArchiveHasEntry(const char* name)
         if (index == -1) {
             struct _stat info;
             if (_stat(g_lookupPath, &info) == 0) {
-                fstream* stream = new fstream(g_lookupPath, 0x81, DAT_004e2ce4);
+                fstream* stream = new fstream(g_lookupPath, 0x81, g_openProtection);
                 if (stream->fail()) {
                     stream->close();
                     delete stream;

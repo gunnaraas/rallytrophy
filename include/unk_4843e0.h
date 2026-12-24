@@ -37,7 +37,7 @@ public:
     void HostSendSettings();           // 0x485400: host: publish the session description, send the settings
     void SetSessionDesc(DWORD maxPlayers); // 0x485540
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
-    void FUN_0048e660();           // 0x48e660 (another module)
+    void EmptyStub();           // 0x48e660 (another module)
 
     IDirectPlay8Peer* m_peer;                  // 0x000
     IDirectPlay8LobbiedApplication* m_lobby;   // 0x004
@@ -69,7 +69,7 @@ extern int g_ghostMode;        // game options shared with the session (see m_gh
 extern int g_damageEffects;  // 0x501318
 extern int g_availableCars;  // 0x501320
 extern int g_kickoutTime;  // 0x501324
-extern const DWORD DAT_004e24c4; // 0x10002: connect data (checked by the host's INDICATE_CONNECT)
+extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
 
 // DPN_PLAYER_INFO.
 struct PlayerInfo {
@@ -165,13 +165,13 @@ struct ProviderCaps {
     DWORD systemBufferSize;
 };
 
-extern const GUID DAT_004e27d0; // IID_IDirectPlay8LobbiedApplication
-extern const GUID DAT_004e27e0; // CLSID_DirectPlay8LobbiedApplication
-extern const GUID DAT_004e27f0; // CLSID_DP8SP_TCPIP
-extern const GUID DAT_004e2820; // IID_IDirectPlay8Address
-extern const GUID DAT_004e2830; // CLSID_DirectPlay8Address
-extern const GUID DAT_004e2800; // IID_IDirectPlay8Peer
-extern const GUID DAT_004e2810; // CLSID_DirectPlay8Peer
+extern const GUID IID_IDirectPlay8LobbiedApplication; // IID_IDirectPlay8LobbiedApplication [0x4e27d0]
+extern const GUID CLSID_DirectPlay8LobbiedApplication; // CLSID_DirectPlay8LobbiedApplication [0x4e27e0]
+extern const GUID CLSID_DP8SP_TCPIP; // CLSID_DP8SP_TCPIP [0x4e27f0]
+extern const GUID IID_IDirectPlay8Address; // IID_IDirectPlay8Address [0x4e2820]
+extern const GUID CLSID_DirectPlay8Address; // CLSID_DirectPlay8Address [0x4e2830]
+extern const GUID IID_IDirectPlay8Peer; // IID_IDirectPlay8Peer [0x4e2800]
+extern const GUID CLSID_DirectPlay8Peer; // CLSID_DirectPlay8Peer [0x4e2810]
 extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
 
 // DPN_BUFFER_DESC.

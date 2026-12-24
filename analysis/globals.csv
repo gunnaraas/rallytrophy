@@ -1,4 +1,6 @@
 address,name,type,evidence
+0x4031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
+0x403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
 0x417e60,SoundStage::NearSphere,function,name of the definition
 0x41c540,CarBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
 0x41c540,PhysBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
@@ -20,17 +22,26 @@ address,name,type,evidence
 0x44d260,C_Profile::SaveSlot,function,name of the definition
 0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
 0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt)
+0x458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
+0x458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
 0x4701b0,BuildColourLuts,function,name of the definition
 0x481e20,NetRace::RetireFlaggedPlayers,function,retires players flagged longer than the limit
 0x485400,HostSendSettings,function,name of the definition
 0x486f80,RaceMode::DrawWrongWay,function,"text 0x118 ""WRONG WAY !"""
 0x48cca0,RaceMode::DrawGameOver,function,"text 0x166 ""Game Over!"""
+0x48e660,Car::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+0x48e660,DebugOverlay::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+0x48e660,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
+0x48e660,G7_Session::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+0x48e660,NetSession::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+0x48e660,SaveGame::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48fb10,GhostRace::UpdateStandings,function,rebuilds the standings around the local player
 0x48fe40,RecordTable::SetDefaults,function,fills every record with its default
 0x490050,RecordTable::InsertStageRecord,function,inserts by the +0x54 total time
 0x4901b0,RecordTable::InsertLapRecord,function,inserts by the +0x58 lap time
 0x490310,RecordTable::InsertRallyRecord,function,inserts into the rally list of a mode
 0x490470,RecordTable::LoadRecords,function,reads highscores.hs
+0x490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
 0x491c10,BuildSampleSlopes,function,slopes between two player samples
 0x4989c0,T_56b0b0::OpenOutput,function,name of the definition
 0x49d060,AIDriver::UpdatePedals,function,sets throttle and brake
@@ -41,6 +52,7 @@ address,name,type,evidence
 0x4a1fe0,RunSetup,function,loads the renderer and shows the setup dialog
 0x4a2270,SelectSavedDevice,function,"finds the saved adapter, mode and sound device"
 0x4a2440,SetupDlgProc,function,dialog procedure of the setup dialog
+0x4a4b06,DirectInput8CreateThunk,function,jmp through the import address of DirectInput8Create
 0x4a5f70,AtEnd,function,name of the definition
 0x4a5fc0,Tell,function,name of the definition
 0x4ad1d0,BoxesOverlap,function,separating axis test of two oriented boxes
@@ -51,8 +63,39 @@ address,name,type,evidence
 0x4b82f0,DrawContext::BeginQueue,function,name of the definition
 0x4c2414,wcslen,function,C runtime
 0x4ce290,_stricmp,function,C runtime
+0x4e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address; include/nullstr.h)
+0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
+0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
+0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
+0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, indexed by g_kickoutTime 1..6 (500..3000); [0] belongs to the data before"
+0x4e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
+0x4e27d0,IID_IDirectPlay8LobbiedApplication,GUID,"{819074A3-016C-11D3-AE14-006097B01411}, the DirectX 8 SDK name"
+0x4e27e0,CLSID_DirectPlay8LobbiedApplication,GUID,"{667955AD-6B3B-43CA-B949-BC69B5BAFF7F}, the DirectX 8 SDK name"
+0x4e27f0,CLSID_DP8SP_TCPIP,GUID,"{EBFE7BA0-628D-11D2-AE0F-006097B01411}, the DirectX 8 SDK name"
+0x4e2800,IID_IDirectPlay8Peer,GUID,"{5102DACF-241B-11D3-AEA7-006097B01411}, the DirectX 8 SDK name"
+0x4e2810,CLSID_DirectPlay8Peer,GUID,"{286F484D-375E-4458-A272-B138E2F80A6A}, the DirectX 8 SDK name"
+0x4e2820,IID_IDirectPlay8Address,GUID,"{83783300-4063-4C8A-9DB3-82830A7FEB31}, the DirectX 8 SDK name"
+0x4e2830,CLSID_DirectPlay8Address,GUID,"{934A9523-A3CA-4BC5-ADA0-D6D95D979421}, the DirectX 8 SDK name"
+0x4e2840,GUID_Friction,GUID,"{13541C2A-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e2850,GUID_Spring,GUID,"{13541C27-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e2860,GUID_SawtoothDown,GUID,"{13541C26-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e2870,GUID_SawtoothUp,GUID,"{13541C25-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e2880,GUID_Triangle,GUID,"{13541C24-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e2890,GUID_Sine,GUID,"{13541C23-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e28a0,GUID_Square,GUID,"{13541C22-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e28b0,GUID_ConstantForce,GUID,"{13541C20-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+0x4e28c0,GUID_RzAxis,GUID,"{A36D02E3-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e28d0,GUID_RyAxis,GUID,"{A36D02F5-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e28e0,GUID_RxAxis,GUID,"{A36D02F4-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e28f0,GUID_ZAxis,GUID,"{A36D02E2-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e2900,GUID_YAxis,GUID,"{A36D02E1-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e2910,GUID_XAxis,GUID,"{A36D02E0-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+0x4e2920,IID_IDirectInput8A,GUID,"{BF798030-483A-4DA2-AA99-5D64ED369700}, the DirectX 8 SDK name; passed to DirectInput8Create"
+0x4e29b8,g_triangleEpsilonBits,int,the bits of 1e-6f: plane distances below it count as 0 in Tri3::Overlap
+0x4e2ce4,g_openProtection,unsigned int,"0644 octal, third argument of every fstream constructor: the CRT's filebuf::openprot"
 0x4f2598,g_languageKeys,ConfigKey[],ConfigKey table of language.ini
 0x4f2c10,g_crcTable,unsigned short[256],CRC-16 table
+0x4f2ffc,g_paceNoteGap,float,16: gap between two pace note icons (icon step = gap * scale + icon width)
 0x4f3198,g_stageIniKeys,ConfigKey[],ConfigKey table (0x11d) of the stage ini
 0x4f3a80,g_stageTimesKeys,ConfigKey[],ConfigKey table (0x1a) of data/stagetimes<N>.ini
 0x4f3b50,g_waterfallKeys,ConfigKey[],ConfigKey table of waterfall.ini
@@ -73,6 +116,7 @@ address,name,type,evidence
 0x4f6b20,g_gameSettingsMenuKeys,while (0) ConfigKey[],ConfigKey table of the game settings menu
 0x4f6e18,g_graphicsMenuKeys,ConfigKey[],ConfigKey table of the graphics menu (ViewDistanceText ...)
 0x4f7548,g_rowValueTextIds,int[],text ids by stage - 1 of the value row
+0x4f7550,g_carByRankingFilter,int[],car class filter 1..22 of the high scores -> car index: the values of g_carOrder (0x4f6150); [0] belongs to the data before
 0x4f7618,g_mainMenuKeys,while (0) ConfigKey[],ConfigKey table of the main menu
 0x4f76e8,g_soundsKeys,ConfigKey[],ConfigKey table of 3dsounds.ini
 0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
@@ -102,6 +146,7 @@ address,name,type,evidence
 0x4ff054,g_championshipPoints,int[],"10, 6, 4, 3, 2, 1 by place"
 0x4ff068,g_tyreDynamicsIds,int[],read by RaceMode::GetTyreDynamicsId (rally * 10 + stage)
 0x4ff078,g_replayButtonColumns,int[],atlas column of each replay button
+0x4ff130,g_stageCarShadows,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's ShadowCaster
 0x4ff344,g_recordVersion20010823,int,record file version 0x20010823
 0x4ff348,g_recordVersion20011129,int,record file version 0x20011129
 0x4ff34c,g_recordVersion20020111,int,record file version 0x20020111
@@ -125,11 +170,15 @@ address,name,type,evidence
 0x500438,g_priorityBias,float[],priority bias of the sound sources
 0x500478,g_speakerTypes,int[],Miles speaker type per setting
 0x500cf8,g_aiOversteeringStrength,float,base of AIDriver tuning [3]; ai_<n>.ini OversteeringStrength is added
+0x500cfc,g_aiPathStep,float,1.25: distance along the path from pathPoint to pathPointAhead (1.25 / segment length)
+0x500d00,g_aiLookAheadTime,float,"1.43 s: the predicted position is position + velocity * 1.43, the look-ahead distance speed * 1.43 + 1"
 0x500d04,g_aiBrakingHardness,float,"base of tuning [1], BrakingHardness"
+0x500d08,g_aiMaxPredictionSpeed,float,15: cap of the horizontal speed used for the predicted position
 0x500d10,g_aiSlowDownHardness,float,"base of tuning [4], SlowDownHardness"
 0x500d14,g_aiSlowDownStart,float,"base of tuning [5], SlowDownStart"
 0x500d18,g_aiBrakingStart,float,"base of tuning [2], BrakingStart"
 0x500d1c,g_aiBrakingEnd,float,"base of tuning [0], BrakingEnd"
+0x500d20,g_aiNoviceThrottleCut,float,0.2: the AI's throttle is at most 1 - 0.2 at difficulty Novice
 0x500d38,g_aiKeys,ConfigKey[],ConfigKey table of data/extras/ai_<n>.ini
 0x500d78,g_aiSkillMultipliers,float[][3],skill factors by difficulty
 0x500db8,g_aiWanderAmplitudes,int[][6],steering wander by difficulty
@@ -138,6 +187,7 @@ address,name,type,evidence
 0x5012e4,g_renderToTexture,int,render-to-texture support found at start
 0x5012e8,g_cubeReflections,int,the cube map reflection shader validates
 0x5012ec,g_standardReflections,int,the standard reflection shader validates
+0x5012f0,g_loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
 0x5012f4,g_alphaBlendingOff,int,"""Alpha Blending"" is off"
 0x5012f8,g_drawDistance,float,View Distance * 400 + 100
 0x501300,g_playerProfile,int[0x41],int[0x41] options block of the player profile
@@ -177,6 +227,7 @@ address,name,type,evidence
 0x501454,g_networkGame,int,set to 1 only on the network path
 0x501458,g_arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
 0x50145c,g_damageEnabled,int,"1 in the championship branch, 0 in arcade; gates car damage"
+0x501460,g_ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown"
 0x501464,g_gameMode,int,"0 Championship, 1 Single Rally, 2 Single Stage, 3 Time Trial (menu choice)"
 0x501468,g_lapCount,int,"laps of the race, ""N/M"" lap counter"
 0x50146c,g_replaySpeed,int,"1 normal, 2 paused, 3 slow, 4 fast"
@@ -227,6 +278,7 @@ address,name,type,evidence
 0x502430,g_nextAxis,int[3],"{1, 2, 0}"
 0x50243c,g_messageLoopRunning,int,cleared on WM_QUIT
 0x502470,g_drawStamp,int,frame stamp of the draw contexts
+0x5024f0,g_nullText,char[],"the text ""NULL"" that CStr::Get returns for no string"
 0x5070b0,g_emptyString,char[],"one zero byte, used wherever an empty text is assigned"
 0x5070b8,g_loadLevelText,char[],_itoa buffer for the load screen level
 0x5070d8,g_loadTextPosition,Vec2,position of the load screen text; one object with one initialiser (0x403230)
@@ -260,6 +312,10 @@ address,name,type,evidence
 0x508430,g_waterfallScale2,EffectUV,waterfall.ini Fx2UVScale
 0x508438,g_waterfallScale1,EffectUV,waterfall.ini Fx1UVScale
 0x508440,g_stageNumberText,char[],_itoa buffer for the stage number in Stage::Load's paths
+0x508460,g_loadSpanNodes,LoadSpan,bar span 0.9..1.0 of the loop over StageGrid::nodes
+0x508468,g_loadSpanGridObjects,LoadSpan,bar span 0.8..0.9 of the loop over StageGrid::objs
+0x508470,g_loadSpanColParts,LoadSpan,bar span 0.5..0.8 of the loop over the collision parts
+0x508478,g_loadSpanColModels,LoadSpan,bar span 0.2..0.5 of the loop that builds the collision models from colBlocks
 0x508480,g_loadSpanColBlocks,LoadSpan,progress span while the collision blocks load
 0x508488,g_loadSpanBlocks,LoadSpan,progress span while its blocks load
 0x508490,g_loadSpanObjects,LoadSpan,progress span while the model's objects load
@@ -281,6 +337,7 @@ address,name,type,evidence
 0x5089c8,g_creditFlags,char[16],flag array of the credits
 0x5089d8,g_creditText,char[256],text of the credits file
 0x508bd8,H2b_toggleX,float,x of the option toggles
+0x508bdc,g_startDemo,int,"nonzero: result 6 of the main menu starts RunDemo instead of quitting; only ever set to 0, the idle timer is compiled out"
 0x508be0,g_demoIndex,int,"demo to play next, cycles 0..2"
 0x508be8,g_leaderColor,DWORD,standings colour of the first line
 0x508bec,g_notStartedColor,DWORD,standings colour of a player that has not started
@@ -333,6 +390,8 @@ address,name,type,evidence
 0x565390,g_replayHeaderIn,ReplayHeader,replay header read back
 0x5653fc,g_timeText,char[],text buffer of the time formatter
 0x56541c,g_hudText,char[],vsprintf buffer of FormatHudText
+0x565448,g_fullScreenSize,ScreenPoint,"(1024, 768), the virtual screen size; not used by any code. Purpose a guess from the value"
+0x565450,g_fullScreenPos,ScreenPoint,"(0, 0), pair of the size (1024, 768); not used by any code. Purpose a guess from the value"
 0x565458,g_splitDeltaPos,ScreenPoint,screen position in DrawSplitDelta
 0x565460,g_barsLeftSize,ScreenPoint,size of the image in DrawBarsLeft
 0x565468,g_barsLeftPos,ScreenPoint,position in DrawBarsLeft
@@ -343,12 +402,17 @@ address,name,type,evidence
 0x565490,g_sortedPlayerCount,int,element count of the qsort over the sorted players
 0x565494,g_sortedPlayers,Player*[],Player* array sorted by qsort for the standings
 0x5654e8,g_ghostCompareSplitColumn,int,split column CompareSplits sorts by
+0x5654f0,g_unusedScreenPos,ScreenPoint,"(768, 96); only its initialiser refers to it"
+0x5654fc,g_finalStageOfRally,int,RaceMode::m_finalStage at the last local player: the points screen follows the total results
+0x565500,g_lastLocalPlayer,int,1 while the last local player drives: the total results follow the stage results; PauseMenu's noRestart
+0x565504,g_cameraKeyLocked,int,"nonzero: RaceLoop ignores the camera key; read there only, never written"
 0x565508,g_gameOverVariant,int,"passed to DrawGameOver: 1 ""top 3"", 2 ""top 6"" text"
 0x565510,g_candidateInstances,DeviceInstance[],DeviceInstance of each candidate device
 0x569d90,g_candidateDevices,IDirectInputDevice8A*[],DirectInput devices without a mapping yet
 0x569e10,g_deviceMapped,int,a device was mapped for this player
 0x569e18,g_rotationAxisRanges,AxisCalibration[3],AnalogRX/RY/RZAxisRange of input.ini
 0x569e30,g_axisRanges,AxisCalibration[3],AnalogX/Y/ZAxisRange of input.ini
+0x569e48,g_unusedVector,std::vector,only its initialiser and destructor refer to it
 0x569e58,g_inputIniLoaded,bool,input.ini has been read
 0x569e59,g_configureUiInGame,bool,the configure UI is drawn by the game
 0x569e5a,g_forceDigitalSteering,bool,input.ini key ForceDigitalSteering
@@ -379,6 +443,7 @@ address,name,type,evidence
 0x56b0d0,g_raceLoopTime,int,sum of the race loop's time steps (ms)
 0x56b0d8,g_productKeyBlob,unsigned char[20],product key block stored in the registry
 0x56b0ec,g_frameLimitDebt,int,time owed by the frame limiter
+0x56b0f0,g_frameLimitOvershoot,int,"microseconds the last Sleep of LimitFrameRate took too long, taken off the next debt"
 0x56b0f4,g_frameLimiterReady,int,the frame limiter has its frequency
 0x56b0f8,g_setupAdvancedOptions,int,the setup dialog's advanced options state
 0x56b0fc,g_shaderFiles,void*[0x40],shader files of the renderer
@@ -407,8 +472,8 @@ address,name,type,evidence
 0x579fd8,g_printfWideText,unsigned short[0x400],its wide copy
 0x57a7d8,g_printText,unsigned short[0x400],wide text buffer of Print
 0x57b95c,g_modelLoadFlags,int,flags of the model being loaded
-0x57b980,g_identityMatrix,BasisMatrix,filled by InitIdentityMatrix 0x4b5360
 0x57b980,BasisMatrix::identity,BasisMatrix,the definition: guarded destructor 0x4b5410 means a static data member
+0x57b980,g_identityMatrix,BasisMatrix,filled by InitIdentityMatrix 0x4b5360
 0x57b9c0,g_projectedAxisY,int,second axis of the triangle projection
 0x57b9c4,g_projectedAxisX,int,first axis of the triangle projection
 0x57b9c8,g_otherTriangleC,const float*,third vertex of the second triangle
@@ -444,3 +509,5 @@ address,name,type,evidence
 0x57bda0,g_drawQueue,DrawQueue,queue flushed with the device after the views
 0x581de4,g_drawContext,DrawContext*,DrawContext* being drawn
 0x581de8,g_segment,SegmentInfoGlobal,the tested segment of the sky visibility query
+0x581e20,g_traceCoverage,float,"sum of the sampled opacities along the ray, 1 = blocked; TraceRay returns it"
+0x581e28,g_traceMode,int,"switch in TraceNodeSweep: 0 nearest hit, 1 nearest hit with the alpha bit set, 2 sum of the opacities"

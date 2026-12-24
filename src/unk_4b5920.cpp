@@ -39,7 +39,7 @@ void Tri3::Init(const float* a, const float* b, const float* c, const float* nor
 extern int g_projectedAxisY,g_projectedAxisX;  // 0x57b9c0, 0x57b9c4
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
 // 0x4e1b30 = double 9.999999747378752e-6; 0x4e1344 holds the empty string.
-extern int DAT_004e29b8;
+extern int g_triangleEpsilonBits;  // 0x4e29b8
 extern const float *g_otherTriangleC,*g_otherTriangleB,*g_otherTriangleA;  // 0x57b9c8, 0x57b9cc, 0x57b9d0
 static __forceinline int FloatBits(float f) { return *(int*)&f; }
 static __forceinline float Dot(const float* a,const float* b) {return (a[2]*b[2]+a[1]*b[1])+a[0]*b[0];}
@@ -83,15 +83,15 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
 {
     TriangleProjection* t=this;
     float u0=DotSum(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d; // fakematch: DotSum for u0 only (Dot for u1/u2) puts all u/v x-terms in the original x87 operand order
-    if (FloatBits((float)fabs(u0))<DAT_004e29b8) u0=0;
-    if (FloatBits((float)fabs(u1))<DAT_004e29b8) u1=0;
-    if (FloatBits((float)fabs(u2))<DAT_004e29b8) u2=0;
+    if (FloatBits((float)fabs(u0))<g_triangleEpsilonBits) u0=0;
+    if (FloatBits((float)fabs(u1))<g_triangleEpsilonBits) u1=0;
+    if (FloatBits((float)fabs(u2))<g_triangleEpsilonBits) u2=0;
     float pu1=u1*u0,pu2=u2*u0;
     if(pu1>0 && pu2>0) return false;
     float v0=DotSum(normal,t->v[0])-plane,v1=DotSum(normal,t->v[1])-plane,v2=DotSum(normal,t->v[2])-plane;
-    if (FloatBits((float)fabs(v0))<DAT_004e29b8) v0=0;
-    if (FloatBits((float)fabs(v1))<DAT_004e29b8) v1=0;
-    if (FloatBits((float)fabs(v2))<DAT_004e29b8) v2=0;
+    if (FloatBits((float)fabs(v0))<g_triangleEpsilonBits) v0=0;
+    if (FloatBits((float)fabs(v1))<g_triangleEpsilonBits) v1=0;
+    if (FloatBits((float)fabs(v2))<g_triangleEpsilonBits) v2=0;
     float pv1=v1*v0,pv2=v2*v0;
     if(pv1>0 && pv2>0) return false;
     Vec3 direction;Cross((float*)&direction,t->n,normal);

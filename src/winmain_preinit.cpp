@@ -35,7 +35,7 @@ void LimitFrameRate(int microseconds)
         QueryPerformanceFrequency(&g_performanceFrequency);
     }
     g_frameLimitDebt += microseconds;
-    int owed = g_frameLimitDebt - DAT_0056b0f0;
+    int owed = g_frameLimitDebt - g_frameLimitOvershoot;
     if (owed > 1000) {
         LARGE_INTEGER start, end;
         g_frameLimitDebt = owed;
@@ -43,7 +43,7 @@ void LimitFrameRate(int microseconds)
         Sleep(g_frameLimitDebt / 1000);
         QueryPerformanceCounter(&end);
         end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / g_performanceFrequency.QuadPart;
-        DAT_0056b0f0 = end.LowPart - g_frameLimitDebt;
+        g_frameLimitOvershoot = end.LowPart - g_frameLimitDebt;
         g_frameLimitDebt %= 1000;
     }
 }
@@ -80,9 +80,9 @@ void Anchor4a17a0();
 // Plain assembly observation: this helper consists of a single RET
 // (Evidence `ev_49873fac4d43975b3306764fba9078e2d2cc7113517defca195fd7daf764fbb8`).
 // FUNCTION: RALLYTROPHY 0x4a17b0
-void __stdcall FUN_004a17b0(void)
-{
-}
+// SYMBOL: _$E23
+// original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_unusedPoint (0x4a17a0 calls it, then 0x4a17c0). Previous lines: commit 5498de5a.
+void Anchor4a17b0();
 
 
 // FUNCTION: RALLYTROPHY 0x4a17c0

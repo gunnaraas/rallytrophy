@@ -83,7 +83,7 @@ ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
 };
 extern char g_cpuIniPath[];            // "data/settings/cpu01.ini" (digits patched) [0x4ff5b8]
 extern char g_trackRateKey[];            // "Track1Rate1" (digits patched) [0x4ff5d0]
-extern int DAT_00501460;
+extern int g_ftcRace;  // 0x501460
 extern int g_difficulty;  // 0x50132c
 
 // File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
@@ -227,7 +227,7 @@ Player::Player(PlayerKind kind, int index)
     config.Load(g_cpuIniPath, true, false, 0);
     strcpy(name, config.GetString("Name"));
     nationality = config.GetInt("Nationality");
-    if (DAT_00501460) {
+    if (g_ftcRace) {
         switch (g_difficulty) {
         case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
         case 2: carModel = config.GetInt("CarModelFTCExpert"); break;

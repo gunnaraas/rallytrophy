@@ -56,8 +56,8 @@ ScreenPoint g_barsSize(512.0f, 64.0f);  // 0x565470
 ScreenPoint g_barsLeftPos(0.0f, 0.0f);  // 0x565468
 ScreenPoint g_barsLeftSize(512.0f, 256.0f);  // 0x565460
 ScreenPoint g_splitDeltaPos(512.0f, 179.0f);  // 0x565458
-ScreenPoint DAT_00565450(0.0f, 0.0f);
-ScreenPoint DAT_00565448(1024.0f, 768.0f);
+ScreenPoint g_fullScreenPos(0.0f, 0.0f);  // 0x565450
+ScreenPoint g_fullScreenSize(1024.0f, 768.0f);  // 0x565448
 
 // Menu entry colours (0x565444, 0x56543c): static data members, hence the guarded destructors.
 struct MenuColors {
@@ -749,7 +749,7 @@ int RaceMode::GetTyreDynamicsId(int rally, int stage)
 // FUNCTION: RALLYTROPHY 0x48e820
 int RaceMode::GetStageValue()
 {
-    return DAT_004ff130[m_rally * 10 + m_stageNumber];
+    return g_stageCarShadows[m_rally * 10 + m_stageNumber];
 }
 
 // FUNCTION: RALLYTROPHY 0x48e4c0

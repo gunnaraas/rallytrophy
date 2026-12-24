@@ -100,12 +100,12 @@ struct ObjectInstance {
 };
 
 // Axis GUIDs in the game's .rdata.
-extern const GUID DAT_004e2910; // X axis
-extern const GUID DAT_004e2900; // Y axis
-extern const GUID DAT_004e28f0; // Z axis
-extern const GUID DAT_004e28e0; // RX axis
-extern const GUID DAT_004e28d0; // RY axis
-extern const GUID DAT_004e28c0; // RZ axis
+extern const GUID GUID_XAxis; // X axis [0x4e2910]
+extern const GUID GUID_YAxis; // Y axis [0x4e2900]
+extern const GUID GUID_ZAxis; // Z axis [0x4e28f0]
+extern const GUID GUID_RxAxis; // RX axis [0x4e28e0]
+extern const GUID GUID_RyAxis; // RY axis [0x4e28d0]
+extern const GUID GUID_RzAxis; // RZ axis [0x4e28c0]
 
 // DIPROPSTRING (0x218 bytes).
 struct PropertyString {
@@ -178,14 +178,14 @@ struct ConditionParams {
 };
 
 // Effect GUIDs in the game's .rdata.
-extern const GUID DAT_004e28b0; // constant force (type 1)
-extern const GUID DAT_004e2880; // type 2
-extern const GUID DAT_004e2840; // condition, type 4
-extern const GUID DAT_004e2850; // condition, type 8
-extern const GUID DAT_004e2890; // type 0x20
-extern const GUID DAT_004e28a0; // type 0x40
-extern const GUID DAT_004e2870; // type 0x80
-extern const GUID DAT_004e2860; // type 0x100
+extern const GUID GUID_ConstantForce; // constant force (type 1) [0x4e28b0]
+extern const GUID GUID_Triangle; // type 2 [0x4e2880]
+extern const GUID GUID_Friction; // condition, type 4 [0x4e2840]
+extern const GUID GUID_Spring; // condition, type 8 [0x4e2850]
+extern const GUID GUID_Sine; // type 0x20 [0x4e2890]
+extern const GUID GUID_Square; // type 0x40 [0x4e28a0]
+extern const GUID GUID_SawtoothUp; // type 0x80 [0x4e2870]
+extern const GUID GUID_SawtoothDown; // type 0x100 [0x4e2860]
 
 struct IDirectInput8A {
     virtual HRESULT __stdcall QueryInterface(const IID& iid, void** object) = 0; // 0x00

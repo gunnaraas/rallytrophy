@@ -1401,7 +1401,7 @@ extern int g_tyreDynamicsIds[];  // 0x4ff068
 extern DWORD g_localPlayerColor;  // 0x508bf0
 extern int g_replayButtonColumns[];  // 0x4ff078
 extern int g_gameMode;  // 0x501464
-extern int DAT_004ff130[];
+extern int g_stageCarShadows[];  // 0x4ff130
 extern char g_hudText[];  // 0x56541c
 
 // 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
@@ -1583,9 +1583,9 @@ extern int g_fogEnabled;  // 0x501434
 extern int g_replaySpeed;               // replay speed: 1 normal, 2 paused, 3 slow, 4 fast [0x50146c]
 extern BYTE g_demoMode;              // demo / attract mode [0x501470]
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
-extern int DAT_005654fc, DAT_00565500, DAT_00565504, g_gameOverVariant;  // 0x565508
+extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
-extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
+extern int g_kickoutLimits[];             // lag limit (ms) per DAT_00501324 setting [0x4e2424]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived

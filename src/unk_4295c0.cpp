@@ -205,7 +205,7 @@ void MenuScreen2A8::Setup(MenuGame* game)
 }
 
 extern int g_renderToTexture;               // nonzero: the device can render into textures [0x5012e4]
-extern int DAT_005012f0;
+extern int g_loadCarEnvMaps;  // 0x5012f0
 extern int g_alphaBlendingOff;               // render state 0xb (set when detail [6] is off) [0x5012f4]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
 static const float kListX = 520.0f;   // 0x004e15a0
@@ -231,7 +231,7 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
     }
     g_alphaBlendingOff = g_detailSettings[6] == 0;
     g_renderDevice->SetRenderState(0xb, g_alphaBlendingOff);
-    DAT_005012f0 = 0;
+    g_loadCarEnvMaps = 0;
     float distance = g_detailSettings[0] * 0.01f;
     g_drawDistance = distance * 400.0f + 100.0f;
     if (!g_standardReflections && g_detailSettings[5] >= 1) {

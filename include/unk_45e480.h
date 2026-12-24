@@ -450,7 +450,7 @@ public:
     void SetSuspensionPreset(int value);                                // 0x466520
     void SetBalancePreset(int value);                                // 0x466590
     void SetSteeringPreset(int value);                                // 0x466610
-    void FUN_0048e660();                                         // 0x48e660 (empty, folded)
+    void EmptyStub();                                         // 0x48e660 (empty, folded)
     void RepairAll();                                         // 0x45a850
     // Methods of the update/physics module (src/unk_45ad10.cpp, defined there as the Car methods of unk_481390.h).
     // fakematch: 2026-12-15 (iteration 205): these four real declarations are the residue that keeps FUN_004a2440 0x4a2440 (winmain.cpp)

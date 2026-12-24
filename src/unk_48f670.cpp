@@ -29,7 +29,7 @@ public:
     ~ScreenPoint() {}
     float x, y;
 };
-ScreenPoint DAT_005654f0(768.0f, 96.0f);
+ScreenPoint g_unusedScreenPos(768.0f, 96.0f);  // 0x5654f0
 
 // ---------------------------------------------------------------------------
 // GhostRace
@@ -119,7 +119,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     Player* player = m_localPlayer;
     Car* car = player->car;
     m_time = -3000;
-    car->FUN_0048e660();
+    car->EmptyStub();
     car->PlaceAt(m_stage->starts[player->startSlot], BasisMatrix::identity);
     car->SetReplayMode(0);
     player->ResetRaceState();
@@ -129,7 +129,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     }
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
-        ghostCar->FUN_0048e660();
+        ghostCar->EmptyStub();
         ghostCar->PlaceAt(m_stage->starts[m_ghost->startSlot], BasisMatrix::identity);
         ghostCar->SetReplayMode(2);
         m_ghost->ResetRaceState();

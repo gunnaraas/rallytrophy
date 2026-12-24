@@ -60,8 +60,8 @@ void SegmentInfo::Update()
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-statics of the TU (only 0x4ba440-0x4bbdef reference 0x581de8..0x581e28).
 static SegmentInfoGlobal g_segment;  // 0x581de8
-static float DAT_00581e20;
-static int DAT_00581e24, DAT_00581e28;
+static float g_traceCoverage;  // 0x581e20
+static int DAT_00581e24, g_traceMode;  // 0x581e28
 
 // FUNCTION: RALLYTROPHY 0x4bb230
 // SYMBOL: _$E14
@@ -75,7 +75,7 @@ void Anchor4bb240();
 // Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
 // unk_481390.h carries a partial view of the draw context under the same name; keep it out of the way.
 #define DrawContext SessionDrawContextView
-#define g_drawContext SessionDAT_00581de4
+#define g_drawContext g_sessionDrawContext
 #include "unk_481390.h"
 #undef DrawContext
 #undef g_drawContext
@@ -85,7 +85,7 @@ void Anchor4bb240();
 #include "unk_4bb3a0.h"
 #include "unk_4b3470.h"
 
-extern float DAT_004e134c;
+extern float g_floatZero;  // 0x4e134c
 // 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
 #if 0
 void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
@@ -114,8 +114,8 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     g_segment.b[2] = to->z;
     g_segment.Update();
     DAT_00581e24 = 0;
-    DAT_00581e28 = 2;
-    DAT_00581e20 = 0;
+    g_traceMode = 2;
+    g_traceCoverage = 0;
     for (int i = 0; i < world->roots.m_count; i++) {
         SceneNode* node = world->roots.m_data[i];
         SceneNode* stack[128];
@@ -126,7 +126,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
         while (node) {
             if (node->type == 1 && (node->boundsA.flags & 1)) {
                 TraceNodeSweep((ModelObject*)node);
-                if (!(DAT_00581e20 < 1.0f))
+                if (!(g_traceCoverage < 1.0f))
                     return 1.0f;
             }
             if (node->firstChild) {
@@ -144,7 +144,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
             }
         }
     }
-    return DAT_00581e20;
+    return g_traceCoverage;
 }
 
 // FUNCTION: RALLYTROPHY 0x4bba10
@@ -265,7 +265,7 @@ struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
 #endif
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
-extern float DAT_004e134c;
+extern float g_floatZero;  // 0x4e134c
 // 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
 #if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
@@ -377,7 +377,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                         AddTo(hit, t * *(Vec3*)seg->diff);
                         if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
                             continue;
-                        switch (DAT_00581e28) {
+                        switch (g_traceMode) {
                         case 0:
                             if (t < best)
                                 best = t;
@@ -388,11 +388,11 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 best = t;
                             break;
                         case 2:
-                            DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit) + DAT_00581e20;
+                            g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;
                             break;
                         }
-                        if (DAT_00581e20 >= 1.0f)
-                            return DAT_004e134c;
+                        if (g_traceCoverage >= 1.0f)
+                            return g_floatZero;
                     }
                 }
                 return best;

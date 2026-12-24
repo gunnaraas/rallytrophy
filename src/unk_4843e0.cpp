@@ -119,11 +119,11 @@ NetSession::~NetSession()
 HRESULT NetSession::Initialize()
 {
     m_lobbyConnection = 0;
-    HRESULT hr = CoCreateInstance(DAT_004e2810, 0, 1, DAT_004e2800, (void**)&m_peer);
+    HRESULT hr = CoCreateInstance(CLSID_DirectPlay8Peer, 0, 1, IID_IDirectPlay8Peer, (void**)&m_peer);
     if (hr < 0) {
         return hr;
     }
-    hr = CoCreateInstance(DAT_004e27e0, 0, 1, DAT_004e27d0, (void**)&m_lobby);
+    hr = CoCreateInstance(CLSID_DirectPlay8LobbiedApplication, 0, 1, IID_IDirectPlay8LobbiedApplication, (void**)&m_lobby);
     if (hr < 0) {
         return hr;
     }
@@ -157,7 +157,7 @@ HRESULT NetSession::Initialize()
     }
     ServiceProviderInfo* info = providers;
     for (DWORD i = 0; i < count; info++, i++) {
-        if (memcmp(&info->guid, &DAT_004e27f0, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &CLSID_DP8SP_TCPIP, sizeof(GUID)) == 0) {
             g_serviceProvider = info->guid;
             m_providerFound = 1;
             break;
@@ -546,7 +546,7 @@ HRESULT NetSession::Start()
     m_lobbied = 0;
     hostAddress = 0;
     deviceAddress = 0;
-    HRESULT hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&deviceAddress);
+    HRESULT hr = CoCreateInstance(CLSID_DirectPlay8Address, 0, 1, IID_IDirectPlay8Address, (void**)&deviceAddress);
     if (hr < 0) {
         return hr;
     }
@@ -560,7 +560,7 @@ HRESULT NetSession::Start()
             return hr;
         }
     } else {
-        hr = CoCreateInstance(DAT_004e2830, 0, 1, DAT_004e2820, (void**)&hostAddress);
+        hr = CoCreateInstance(CLSID_DirectPlay8Address, 0, 1, IID_IDirectPlay8Address, (void**)&hostAddress);
         if (hr < 0) {
             return hr;
         }
@@ -618,7 +618,7 @@ HRESULT NetSession::Start()
         }
         m_joined = 1;
     } else {
-        hr = m_peer->Connect(&ls.session, ls.hostAddress, *ls.deviceAddresses, 0, 0, &DAT_004e24c4, 4, 0, 0,
+        hr = m_peer->Connect(&ls.session, ls.hostAddress, *ls.deviceAddresses, 0, 0, &g_connectVersion, 4, 0, 0,
                              &m_asyncOperation, 0);
         m_result = hr;
         if (hr < 0) {
@@ -759,4 +759,4 @@ typedef void Generated_4856b0();
 typedef void Generated_4856d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void NetSession::FUN_0048e660() {}
+void NetSession::EmptyStub() {}

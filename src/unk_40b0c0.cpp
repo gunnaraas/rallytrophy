@@ -27,7 +27,7 @@
 #endif
 #include "unk_40b560.h"
 
-extern float DAT_004f2ffc;
+extern float g_paceNoteGap;  // 0x4f2ffc
 
 
 static inline int TrailFloatToInt(float value)
@@ -224,12 +224,12 @@ void TrailQueue::Draw(int now)
     float xs = (float)dimension * (1.0f / 768.0f);
     uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;
     uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
-    float fade = (s - 1.0f) * DAT_004f2ffc;
+    float fade = (s - 1.0f) * g_paceNoteGap;
     float offset = (g_paceNoteSize.x * s + fade) * 0.5f;
     float y = g_paceNoteOrigin.x - offset;
     y *= ys;
     h = g_paceNoteSize.x * ys;
-    step = DAT_004f2ffc * ys + h;
+    step = g_paceNoteGap * ys + h;
     g_renderDevice->EnableLights(0);
     Sprite* spr = g_game->paceNotes;
     g_renderDevice->SetMaterial(spr);

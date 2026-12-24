@@ -33,7 +33,7 @@
 //    expanded; CarString, PathString and PtrVec write each site the way the original has it.
 
 extern int g_carsCreated;               // number of cars created so far (1 << n marks the parts of a car) [0x508f60]
-extern int DAT_005012f0;
+extern int g_loadCarEnvMaps;  // 0x5012f0
 extern int g_effectDetail;  // 0x501428
 extern int g_damageEnabled;  // 0x50145c
 // 2026-12-23 (iteration 320): the material change shared by the four "#E1" lamp arms and the "#E" arm of the constructor. The original loads
@@ -508,7 +508,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         InitSounds(dir);
     }
     int loadFlag = 0;
-    if (DAT_005012f0) {
+    if (g_loadCarEnvMaps) {
         loadFlag = 1;
     }
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
@@ -1217,7 +1217,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     DEBUG_LOG("reset race");
     ResetState(); // 2026-12-15 (iteration 208): was Reset(); 2026-12-15 (iteration 210): was ((Car*)this)->ResetState()
     DEBUG_LOG("repair car");
-    FUN_0048e660();
+    EmptyStub();
     RepairAll();
     // 2026-12-16 (iteration 246): was `for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); ...` with `MaterialSprite* orig`.
     for (CarList<Sprite*>::Node* node = ((CarList<Sprite*>::Node*)&materials)->Next(); node; node = node->Next()) {
@@ -2409,7 +2409,7 @@ typedef void Generated_464aa0();
 // 2026-12-15 (iteration 211): Car's empty method called as car->FUN_0048e660() (src/unk_48f130, 481390, 4807d0, 48f670, 491fb0 and the
 // constructor). It is defined here so the class has no declaration without a Car:: definition; the linker folds this empty body into
 // 0x48e660 (RaceMode::Lock in unk_4856e0.cpp holds the FUNCTION marker), so there is none here.
-void Car::FUN_0048e660()
+void Car::EmptyStub()
 {
 }
 

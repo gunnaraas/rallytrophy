@@ -118,7 +118,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     lastSentStage = 0;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        car->FUN_0048e660();
+        car->EmptyStub();
         if (!mode) {
             m_players[i]->startSlot = m_players[i]->assignedStartSlot;
             m_players[i]->startSlotAssigned = 0;
@@ -213,7 +213,7 @@ void NetRace::Update(int dt)
                     m_players[i]->ApplyReceivedSamples(time);
                     if (time > 1000) {
                         int age = time - m_players[i]->samples.time;
-                        if (m_host && g_kickoutTime && age > DAT_004e2424[g_kickoutTime]) {
+                        if (m_host && g_kickoutTime && age > g_kickoutLimits[g_kickoutTime]) {
                             AddUnk8c0((int)m_players[i]);
                         }
                         int ping = 0;

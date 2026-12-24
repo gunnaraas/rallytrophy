@@ -24,7 +24,7 @@
 
 // ---- Group FB-2: LoadSlot ----
 extern int g_playerCount;               // player count of the loaded slot [0x501334]
-extern int DAT_00501460;
+extern int g_ftcRace;  // 0x501460
 extern char g_playerNames[][30];        // player names of the loaded slot [0x501338]
 extern int g_playerIcons[];             // player ids of the loaded slot [0x5013ec]
 
@@ -47,7 +47,7 @@ struct SlotPlayerRecord {
 typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
-extern int DAT_00501460;
+extern int g_ftcRace;  // 0x501460
 extern int g_damageEnabled;  // 0x50145c
 extern int g_playerCount;  // 0x501334
 extern int g_playerIcons[];             // one dword per player [0x5013ec]
@@ -186,7 +186,7 @@ fail:
     g_difficulty = pad2c;
     int n = kind;
     g_playerCount = n;
-    DAT_00501460 = 0;
+    g_ftcRace = 0;
     if (g_arcadeMode) {
         RaceMode* race = g_netRace;
         race->SetStage(index, value);
@@ -246,7 +246,7 @@ fail:
             p->SetUnk24(rec.automaticGears);
             p->SetCarModel(rec.flags);
             if (n == 1 && !(rec.flags & 1)) {
-                DAT_00501460 = 1;
+                g_ftcRace = 1;
             }
             for (int k = 0; k < 10; k++) {
                 p->SetResult(k, rec.results[k]);
@@ -301,7 +301,7 @@ fail:
              
              
              
-    FUN_0048e660();
+    EmptyStub();
     file->Close();
     delete file;
     return 1;
@@ -383,7 +383,7 @@ int SaveGame::LoadRelay()
     player->CreateCar();
     race->AddPlayer(player);
     if (!(body.flags & 1)) {
-        DAT_00501460 = 1;
+        g_ftcRace = 1;
     }
     if (body.stage == 1) {
         for (int i = 0; i < 0x13; i++) {
@@ -432,7 +432,7 @@ int SaveGame::LoadRelay()
     g_arcadeMode = 0;
     g_networkGame = 0;
     g_difficulty = body.level;
-    DAT_00501460 = 0;
+    g_ftcRace = 0;
     g_lapCount = 1;
     g_gameMode = MODE_SINGLE_RALLY;
     g_playerCount = 1;
@@ -594,5 +594,5 @@ typedef void Generated_44ea30();
 typedef void Generated_44ea50();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void SaveGame::FUN_0048e660() {}
+void SaveGame::EmptyStub() {}
 void SaveGame::SetName(const char* newName) { strcpy(name, newName); }

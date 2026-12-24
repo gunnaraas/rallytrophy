@@ -38,7 +38,7 @@ static float M1_backY = 610.0f;          // 0x4e17c4
 // 2026-12-15 (iteration 203): M2_Screen2 / M2_Screen5 are gone: MenuScreen2A8::Run / MenuScreenA48::Run.
 // class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
 // class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
-extern "C" int __stdcall FUN_0042a210(int);
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 
 // ---- from group draft Y3 ----

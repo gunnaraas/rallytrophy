@@ -530,7 +530,7 @@ public:
     ~RenderPluginLoader();                               // 0x4bbe20
     int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
     int SelectDevice(DisplayAdapter* adapter); // selects the adapter
-    List<RenderDevice*>* FUN_00403c90();       // all devices
+    List<RenderDevice*>* GetDevices();       // all devices
     void UnloadPlugins();                       // unloads the plugins
 
     List<RenderDevice*> m_devices; // 0x0
@@ -679,7 +679,7 @@ int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
-extern int g_frameLimitDebt, DAT_0056b0f0, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4
+extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
 extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
 // Option blocks saved in the progress file (initialised data in .data).
 extern int g_playerProfile[0x41];  /* player profile ("Player 1" at +0x38) */  // 0x501300

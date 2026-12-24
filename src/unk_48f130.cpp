@@ -40,7 +40,7 @@ void ReplayRace::PlaceAtStart(int)  // 0x10
     startReady = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        car->FUN_0048e660();
+        car->EmptyStub();
         car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();

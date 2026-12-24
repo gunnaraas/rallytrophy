@@ -10,7 +10,7 @@
 
 extern int g_difficulty;               // difficulty class [0x50132c]
 extern float g_aiAvoidDistance;             // base avoidance distance [0x500e98]
-extern float DAT_004e1348;
+extern float g_floatOne;  // 0x4e1348
 extern "C" void* dat_004de1d8;
 extern "C" void fun_0049ffa0();
 extern "C" void fun_004a0420();
@@ -654,7 +654,7 @@ float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
     f.y = dir->y;
     f.z = dir->z;
     double ls = sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
-    float inv2 = (float)(DAT_004e1348 / ls);
+    float inv2 = (float)(g_floatOne / ls);
     float x = f.x, y = f.y, z = f.z;
     f.x = inv2 * x;
     f.y = inv2 * y;

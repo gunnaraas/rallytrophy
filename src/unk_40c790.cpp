@@ -84,17 +84,9 @@ extern int g_trackDetail, g_arcadeMode;  // 0x50141c, 0x501458
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
 extern class Game* g_game;  // 0x56b0c8
 extern const char* GetText(int index);   // text by index
-extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 extern void DebugLogStub();
-extern void FUN_00490ad0();
-extern void FUN_0040c6f0();
-extern void FUN_0040c700();
-extern void FUN_00404cd0();
-extern void FUN_00430720();
-extern void FUN_0040c520();
-extern void FUN_0040c5e0();
-extern void FUN_004a8580();
-extern void FUN_004a86d0();
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
 // 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs); old lines:
@@ -276,7 +268,7 @@ ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
     { "Fx1UVSpeed", CONFIG_VECTOR2 },
     { "Fx2UVSpeed", CONFIG_VECTOR2 },
 };
-extern char DAT_004e1344[];
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 extern "C" int __cdecl _stricmp(const char* a, const char* b);   // case-insensitive compare
 
 
@@ -353,7 +345,7 @@ ConfigKey FlareKeys[51] = {
     { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
-extern void __cdecl FUN_004bd00b(); // std::_Xlen
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 extern "C" char* __cdecl _itoa(int value, char* buf, int radix);
 
 #define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
@@ -397,10 +389,10 @@ void Anchor40c800();
 // Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
 // objects with an empty constructor and destructor.
 static LoadSpan g_loadSpanColBlocks(0.1f, 0.1f);  // 0x508480
-static LoadSpan DAT_00508478(0.2f, 0.3f);
-static LoadSpan DAT_00508470(0.5f, 0.3f);
-static LoadSpan DAT_00508468(0.8f, 0.1f);
-static LoadSpan DAT_00508460(0.9f, 0.1f);
+static LoadSpan g_loadSpanColModels(0.2f, 0.3f);  // 0x508478
+static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
+static LoadSpan g_loadSpanGridObjects(0.8f, 0.1f);  // 0x508468
+static LoadSpan g_loadSpanNodes(0.9f, 0.1f);  // 0x508460
 ScenePoint g_unusedPoint0;
 ScenePoint g_unusedPoint1;
 ScenePoint g_unusedPoint2;
@@ -785,7 +777,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.push_back(m);
         if (o)
             delete o;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508478, (float)((int)(n + 1)) / (float)colBlocks.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
@@ -812,7 +804,7 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete p;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508470, (float)(i + 1) / (float)(int)mf3.parts.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColParts, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
     // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
@@ -1230,12 +1222,12 @@ void StageGrid::Build()
             cell->refs.push_back(made);
             allRefs.push_back(made);
         }
-        label->Draw(SpanAt(DAT_00508468, (float)(i + 1) / (float)objs.size()));
+        label->Draw(SpanAt(g_loadSpanGridObjects, (float)(i + 1) / (float)objs.size()));
     }
     float first = objs.size();
     for (i = 0; i < nodes.size(); i++) {
         nodes[i]->node->UpdateBounds();
-        label->Draw(SpanAt(DAT_00508460, (float)(i + 1) / (float)nodes.size()));
+        label->Draw(SpanAt(g_loadSpanNodes, (float)(i + 1) / (float)nodes.size()));
     }
     for (i = 0; i < count48; i++) {
         Checkpoint* rec = &records48[i];

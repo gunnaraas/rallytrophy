@@ -2,7 +2,7 @@
 // clashes with scene_object.h's DrawContext view (class redefinition via unk_4b7a40.h). The sweep code 0x4b3470.. (pair 0x4b44a0) is unk_4b3470.cpp.
 // unk_481390.h carries a partial view of the draw context (and its global) under the same names as unk_4b7a40.h.
 #define DrawContext SessionDrawContextView
-#define g_drawContext SessionDAT_00581de4
+#define g_drawContext g_sessionDrawContext
 #include "unk_4b3050.h"
 #undef DrawContext
 #undef g_drawContext

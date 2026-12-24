@@ -97,10 +97,10 @@ int DwordVec::Size()
 }
 
 // FUNCTION: RALLYTROPHY 0x414480
-extern int DAT_004e1344;
+extern int g_nullStr;  // 0x4e1344
 int* __cdecl Func414480()
 {
-    return &DAT_004e1344;
+    return &g_nullStr;
 }
 
 // FUNCTION: RALLYTROPHY 0x4144e0

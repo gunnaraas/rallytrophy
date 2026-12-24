@@ -122,9 +122,9 @@ extern "C" void __fastcall ReleaseMenus(Game*);
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
 extern "C" void __fastcall FUN_004a95d0(void*);
 #endif
-extern int DAT_00501460;
+extern int g_ftcRace;  // 0x501460
 extern int g_damageEnabled;  // 0x50145c
-extern int DAT_00508bdc;
+extern int g_startDemo;  // 0x508bdc
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern const ConfigKey G9_GameIniKeys[12];
 extern "C" void fun_0049a550();
@@ -164,7 +164,7 @@ void Game::Run() {
     while (1) {
         if (g_quitRequested) goto G2_cleanup;
         int state = RunMainMenu();
-        DAT_00501460 = 0;
+        g_ftcRace = 0;
         if ((unsigned int)state <= 6) {
             switch (state) {
             case 0:
@@ -191,7 +191,7 @@ void Game::Run() {
                 break;
             case 3: RunHighscores(); break;
             case 5: StopMusic(); RunCredits(this); SwitchMusic(0, 0); break;
-            case 6: if (DAT_00508bdc) RunDemo(); else goto G2_cleanup; break;
+            case 6: if (g_startDemo) RunDemo(); else goto G2_cleanup; break;
             case 2: RunOptionsMenu(); break;
             }
         }
@@ -1037,7 +1037,7 @@ int Game::RunMainMenu()
     int i;
     int x, y;
     float widthScale, heightScale;
-    DAT_00508bdc = 0;
+    g_startDemo = 0;
     wait = 0;
     changed = 0;
     g_renderDevice->SetRenderState(5, 0);
@@ -1206,7 +1206,7 @@ int Game::RunMainMenu()
 // };
 //
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
-extern int DAT_00501460;
+extern int g_ftcRace;  // 0x501460
 
 // Members called with this in ecx whose declarations elsewhere say otherwise.
 // 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h). Old text:
@@ -1243,7 +1243,7 @@ public:
 #endif
 class G7_Session : public RaceSession {   // also the G8/G9 views (iteration 204)
 public:
-    void FUN_0048e660();               // 0x48e660 (empty, folded)
+    void EmptyStub();               // 0x48e660 (empty, folded)
 };
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
@@ -1375,9 +1375,9 @@ int Game::StartRace()
     }
     if (!resumed) {
         int i;
-        DAT_00501460 = 0;
+        g_ftcRace = 0;
         if (g_playerCount == 1 && (carClass[0] & 1)) {
-            DAT_00501460 = 1;
+            g_ftcRace = 1;
         }
         for (i = 0; i < g_playerCount; i++) {
             Player* player = new Player(i + 1, 0);
@@ -1496,7 +1496,7 @@ int Game::StartRace()
                 race.m_stageNumber = first;
                 ReleaseFrontEnd();
                 RaceSession* s = &session;
-                ((G7_Session*)s)->FUN_0048e660();
+                ((G7_Session*)s)->EmptyStub();
                 int result = s->Run(&race, 0, a, b);
                 race.RestoreSnapshots(1, 1);
                 s->Shutdown();
@@ -1832,7 +1832,7 @@ int Game::RunArcade()
                 mode.m_rally = rally;
                 mode.m_stageNumber = s;
                 ReleaseFrontEnd();
-                ((G7_Session*)&session)->FUN_0048e660();
+                ((G7_Session*)&session)->EmptyStub();
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
@@ -2130,7 +2130,7 @@ void Game::RunNetworkGame()
                             net.m_stageNumber = stageNo + offset;
                             net.m_rally = rally;
                             ReleaseFrontEnd();
-                            ((G7_Session*)&session)->FUN_0048e660();
+                            ((G7_Session*)&session)->EmptyStub();
                             net.ServiceNetwork();
                             net.SetRemovalAllowed(0);
                             net.ServiceNetwork();
@@ -2185,7 +2185,7 @@ int Game::RunReplays()
     trackSelect.LoadRallyData();
     race.SaveSnapshots(2, 1);
     ReleaseFrontEnd();
-    ((G7_Session*)&session)->FUN_0048e660();
+    ((G7_Session*)&session)->EmptyStub();
     session.RunAttract(&race);
     session.Shutdown();
     BuildFrontEnd();
@@ -2243,7 +2243,7 @@ int Game::RunDemo()
     ((G9_PlayerSet&)player).Set(c[g_demoIndex]);
     GhostRace race;
     ((G9_RaceSet&)race).Set(a[g_demoIndex], b[g_demoIndex], &player);
-    ((G7_Session*)&session)->FUN_0048e660();
+    ((G7_Session*)&session)->EmptyStub();
     session.Run(&race, g_demoIndex + 1, 0, 0);
     session.Shutdown();
     g_controllerInput->Unacquire();
@@ -2312,7 +2312,8 @@ extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
 
 // FUNCTION: RALLYTROPHY 0x490ad0
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.
-void* __fastcall FUN_00490ad0(void* self)
+// original: FUN_00490ad0
+void* __fastcall EmptyConstructor(void* self)
 {
     return self;
 }
@@ -3171,7 +3172,7 @@ void Game::DrawConfirmBackground()
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}
-void G7_Session::FUN_0048e660() {}
+void G7_Session::EmptyStub() {}
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 SaveGame::SaveGame() {}

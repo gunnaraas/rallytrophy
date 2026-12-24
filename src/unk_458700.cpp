@@ -193,7 +193,8 @@ void CarInput::SetReverse(int pressed)
 }
 
 // FUNCTION: RALLYTROPHY 0x458a50
-void CarInput::FUN_00458a50()
+// original: FUN_00458a50
+void CarInput::RequestPause()
 {
     button28 = 1;
 }
@@ -211,7 +212,8 @@ void CarInput::ToggleMirror()
 }
 
 // FUNCTION: RALLYTROPHY 0x458a90
-void CarInput::FUN_00458a90()
+// original: FUN_00458a90
+void CarInput::ToggleNameTags()
 {
     g_nameTagsEnabled ^= 1;
 }

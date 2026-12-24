@@ -12577,3 +12577,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - LoadConfig tie settled by names: StageSurface (215 indices R0..S4), the sizes of the two key tables, the digit places of the split keys (their definitions, 0x4f3bc8 / 0x4f3bd8, were missing). TOOL NOTE: shift.sh inserts after the LAST #include; with an include
   below the function it measures declarations AFTER the function, which is a different window.
 - Leads: loadconfig_341_real_string.patch (all calls right, 3 bytes, the tie), loaddriver_341_real_string.patch (10 bytes, operand order in five appends), snowfall_340_loop_in_constructor.patch.
+
+## Iteration 342, first part (the last FUN_ / DAT_ names in live code) (2026-12-24)
+
+- Live placeholder names 83 -> 3 (64 renamed, 17 unused declarations removed, one was the compiler's initialiser of g_unusedPoint): analysis/names.csv with the evidence. The three left are written and never read: DAT_005012e0 (bit 3 of the second GetCaps word),
+  DAT_0057b970 (1 in BuildFromPoints), DAT_00581e24 (0 in TraceRay). The other ~500 FUN_ / DAT_ names occur only in comments. Guesses of purpose are marked in the csv: g_loadCarEnvMaps, DrawDebugText, g_fullScreenPos, g_fullScreenSize.
+- Existing names that are WRONG or vague (open): Car::damaged 0x1eb8 is the transparent ghost-car mode; RaceMode::GetStageValue tells whether cars have a shadow on the stage; CarInput button24 / button28 are reverse / pause; the empty calls on the BinkVideo should be
+  its member; g_carByRankingFilter, g_kickoutLimits and g_stageCarShadows start before their real table (first entry at +4, +4 and +11 ints). 18 fun_004xxxxx names of alternatename stand-ins are left.
+- Dead in the original: g_startDemo and g_loadCarEnvMaps are only ever 0, button28 (Escape) is never read.

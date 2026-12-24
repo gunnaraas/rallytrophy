@@ -19,7 +19,8 @@ DebugOverlay::DebugOverlay()
 // FUNCTION: RALLYTROPHY 0x4031e0
 // 2026-12-19 (iteration 275): the overlay's text pass, a thiscall member (RaceLoop calls it with ecx = 0x56aeb0) (previous line
 // `void __stdcall Noop4031e0(int, int, int)`: commit 495f1c4).
-void DebugOverlay::FUN_004031e0(WrappedGlyphFont* text, int a, int b)
+// original: FUN_004031e0
+void DebugOverlay::DrawDebugText(WrappedGlyphFont* text, int a, int b)
 {
 }
 

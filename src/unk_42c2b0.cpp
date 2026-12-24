@@ -187,7 +187,7 @@ static float H4b_valueW = 270.0f;      // 0x4e1628
 
 
 // ---- from group draft H4d ----
-extern int DAT_004f7550[];             // per-class row count table
+extern int g_carByRankingFilter[];             // per-class row count table [0x4f7550]
 
 // 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). Setup and Frame below keep theirs:
 // with MenuLabel::SetX/SetY, Sprite::SetColor and one more site after the labels Setup has the original's calls, 43 bytes of store order
@@ -690,7 +690,7 @@ void GameScreen1E9C::DrawRanking()
     text->Printf(g_renderDevice, x, y, line.c_str());
     int n = carClass;
     if (n) {
-        n = DAT_004f7550[n] + 1;
+        n = g_carByRankingFilter[n] + 1;
     }
     color.value = g_menuItemColor;
     text->SetColorObj(color);

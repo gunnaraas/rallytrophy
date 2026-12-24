@@ -7,7 +7,7 @@
 #include "unk_464ab0.h"
 #include "unk_459230.h"
 
-void FUN_0048e660_plain();          // the folded empty function 0x48e660
+void EmptyFunction();          // the folded empty function 0x48e660
 
 // The draw context of the six-face render, a file-scope static with an empty destructor.
 static DrawContext s_context;       // 0x508dc8
@@ -117,7 +117,7 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     p.z *= 0.5f;
     ENV_TRANSFORM();
     s_context.ClearViews();
-    FUN_0048e660_plain();
+    EmptyFunction();
     Stage* stage = stageRef.stage;
     stage->CollectVisible(&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
@@ -268,4 +268,4 @@ typedef void Generated_459860();
 typedef void Generated_459880();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void FUN_0048e660_plain() {}
+void EmptyFunction() {}

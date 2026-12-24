@@ -14,7 +14,7 @@
 extern char g_emptyString[];  // 0x5070b0
 
 
-std::vector<Vector3> DAT_00569e48; // element type unknown: has an empty destructor; Vector3 reproduces the code
+std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
 AxisCalibration g_axisRanges[3];  // 0x569e30
 AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
 
@@ -133,7 +133,7 @@ extern DeviceInstance g_candidateInstances[];        // and their instance data 
 extern int g_enumeratedPlayer;          // player being enumerated [0x569e68]
 extern int g_deviceMapped;          // a device was mapped for this player [0x569e10]
 extern char g_playerNameSuffix[];       // appended after each player name (empty) [0x569e6c]
-extern const GUID DAT_004e2920;   // IID_IDirectInput8A
+extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
 extern const GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
 
 // FUNCTION: RALLYTROPHY 0x495640
@@ -184,17 +184,17 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
             TraceAxisGuid(&info.type);
             int i = -1;
             int j = -1;
-            if (!memcmp(&info.type, &DAT_004e2910, sizeof(GUID))) {
+            if (!memcmp(&info.type, &GUID_XAxis, sizeof(GUID))) {
                 i = 0;
-            } else if (!memcmp(&info.type, &DAT_004e2900, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_YAxis, sizeof(GUID))) {
                 i = 1;
-            } else if (!memcmp(&info.type, &DAT_004e28f0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_ZAxis, sizeof(GUID))) {
                 i = 2;
-            } else if (!memcmp(&info.type, &DAT_004e28e0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RxAxis, sizeof(GUID))) {
                 j = 0;
-            } else if (!memcmp(&info.type, &DAT_004e28d0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RyAxis, sizeof(GUID))) {
                 j = 1;
-            } else if (!memcmp(&info.type, &DAT_004e28c0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RzAxis, sizeof(GUID))) {
                 j = 2;
             }
             if (i >= 0) {
@@ -331,7 +331,7 @@ int ControllerInput::Init(int unused, int players)
         m_cursor += strlen(m_cursor) + 1;
     }
     m_cursor = m_names;
-    int result = DirectInput8Create(GetModuleHandleA(0), 0x800, DAT_004e2920, (void**)&g_directInput, 0);
+    int result = DirectInput8Create(GetModuleHandleA(0), 0x800, IID_IDirectInput8A, (void**)&g_directInput, 0);
     if (result < 0) {
         return result;
     }
@@ -598,29 +598,29 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
     unsigned* types = (unsigned*)context;
     switch ((BYTE)info->type) {
     case 4:
-        if (memcmp(&info->guid, &DAT_004e2840, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Friction, sizeof(GUID)) == 0) {
             *types |= 4;
             return TRUE;
         }
-        if (memcmp(&info->guid, &DAT_004e2850, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Spring, sizeof(GUID)) == 0) {
             *types |= 8;
             return TRUE;
         }
         break;
     case 3:
-        if (memcmp(&info->guid, &DAT_004e2880, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Triangle, sizeof(GUID)) == 0) {
             *types |= 2;
         }
-        if (memcmp(&info->guid, &DAT_004e2890, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Sine, sizeof(GUID)) == 0) {
             *types |= 0x20;
         }
-        if (memcmp(&info->guid, &DAT_004e28a0, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Square, sizeof(GUID)) == 0) {
             *types |= 0x40;
         }
-        if (memcmp(&info->guid, &DAT_004e2870, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_SawtoothUp, sizeof(GUID)) == 0) {
             *types |= 0x80;
         }
-        if (memcmp(&info->guid, &DAT_004e2860, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_SawtoothDown, sizeof(GUID)) == 0) {
             *types |= 0x100;
             return TRUE;
         }
@@ -803,7 +803,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 break;
             case 14:
                 if (pressed) {
-                    controls->FUN_00458a50();
+                    controls->RequestPause();
                 }
                 break;
             case 16:
@@ -823,7 +823,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 break;
             case 17:
                 if (pressed) {
-                    controls->FUN_00458a90();
+                    controls->ToggleNameTags();
                 }
                 break;
             case 18:
@@ -912,7 +912,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         LONG magnitude = 0;
         params.typeParamsSize = sizeof(magnitude);
         params.typeParams = &magnitude;
-        if (device->CreateEffect(DAT_004e28b0, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_ConstantForce, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -925,7 +925,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2880, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Triangle, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -940,7 +940,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         condition.positiveSaturation = 10000;
         params.typeParamsSize = sizeof(condition);
         params.typeParams = &condition;
-        if (device->CreateEffect(DAT_004e2840, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Friction, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -955,7 +955,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         condition.negativeSaturation = 10000;
         params.typeParamsSize = sizeof(condition);
         params.typeParams = &condition;
-        if (device->CreateEffect(DAT_004e2850, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Spring, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -968,7 +968,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2890, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Sine, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -981,7 +981,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e28a0, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Square, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -994,7 +994,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2870, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_SawtoothUp, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -1007,7 +1007,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2860, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_SawtoothDown, &params, &effect, 0) < 0) {
             return 0;
         }
         break;

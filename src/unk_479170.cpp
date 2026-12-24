@@ -24,7 +24,7 @@ extern SinCos g_rotationTable[1024]; // cos at +0, sin at +4 [0x561ec0]
 extern float g_uvOffsets32[];  // 0x561bb8
 extern float g_uvOffsets16[];  // 0x561b98
 extern float g_uvOffsets8[];  // 0x561b78
-extern const float DAT_004e2178[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125
+extern const float g_particleCellSizes[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125 [0x4e2178]
 extern float g_uvCells16[];  // 0x561cb8
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
@@ -237,8 +237,8 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
                 v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
             }
             
-            v[1].u = v[2].u = v[3].u + DAT_004e2178[row - 0x11];
-            v[2].v = v[3].v = v[1].v + DAT_004e2178[row - 0x11];
+            v[1].u = v[2].u = v[3].u + g_particleCellSizes[row - 0x11];
+            v[2].v = v[3].v = v[1].v + g_particleCellSizes[row - 0x11];
             device->DrawQuad(v, texture, depth);
         }
     }

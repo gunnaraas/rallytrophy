@@ -520,11 +520,10 @@ void StageScreen::LoadCars()
 
 // ---- StageScreen::RefreshUnits (0x423b90) and StageScreen::Layout (0x421fa0) ----
 
-extern void __cdecl FUN_004c19bc();                          // _ftol on the value of the last ini lookup (guess)
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 extern Color g_menuUnavailableColor;  // 0x508c08
 extern int g_playerCount;  // 0x501334
-extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
-extern void __cdecl FUN_004239c0(StageScreen* s, short sel, StageEntry* e, int sy);   // guess
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 static inline int Bal(int a) { return a; }
 // One-line std::string helpers used by RefreshUnits for every unit string.

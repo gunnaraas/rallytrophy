@@ -46,7 +46,7 @@ struct DebugOverlay {
     int d[8][13];
     DebugOverlay();                      // 0x403190
     ~DebugOverlay();                     // 0x48e660 (empty, folded)
-    void FUN_0048e660();                 // 0x48e660 (empty, folded): called before and after the text pass
-    void FUN_004031e0(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc): the text pass
+    void EmptyStub();                 // 0x48e660 (empty, folded): called before and after the text pass
+    void DrawDebugText(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc): the text pass
 };
 #endif

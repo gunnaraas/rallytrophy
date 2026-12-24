@@ -30,7 +30,7 @@ public:
     int LoadSlot(int slot);            // 0x44d6a0: returns 0/1
     void SetName(const char* newName); // 0x490fb0 (folded with Player::SetName): the slot name
     void FillHeader();                 // 0x44e960: describe the running race in the header
-    void FUN_0048e660();               // 0x48e660 (empty, folded)
+    void EmptyStub();               // 0x48e660 (empty, folded)
     // LoadRelay 0x44deb0, SaveRelay 0x44e3e0 and SaveStats 0x44e650 are written as SlotStore methods
     // (include/unk_44ea60.h): the same object, viewed through FB3_Body in src/unk_44d260.cpp.
     // 2026-12-15 (iteration 239): they are SaveGame methods now (SlotStore, a view without data, is retired):

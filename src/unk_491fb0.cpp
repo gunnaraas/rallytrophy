@@ -175,7 +175,7 @@ public:
     unsigned int reserve;
 };
 
-extern int g_gameOverVariant, DAT_005654fc, DAT_00565500;  // 0x565508
+extern int g_gameOverVariant, g_finalStageOfRally, g_lastLocalPlayer;  // 0x565508 [0x5654fc, 0x565500]
 extern float g_drawDistance;  // 0x5012f8
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
@@ -317,8 +317,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         }
     }
     m_mode = mode;
-    DAT_005654fc = 0;
-    DAT_00565500 = 0;
+    g_finalStageOfRally = 0;
+    g_lastLocalPlayer = 0;
     m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
     if (m_demo) {
@@ -360,9 +360,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                     if (idx + 1 == (int)mode->m_localPlayers.size() && g_gameMode == MODE_SINGLE_STAGE) {
-                        DAT_00565500 = 1;
+                        g_lastLocalPlayer = 1;
                     } else {
-                        DAT_00565500 = 0;
+                        g_lastLocalPlayer = 0;
                     }
                     Player* p = mode->m_localPlayers[idx];
                     Car* car = p->car;
@@ -415,11 +415,11 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
                     int value = mode->m_finalStage; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
-                    DAT_005654fc = value;
-                    DAT_00565500 = 1;
+                    g_finalStageOfRally = value;
+                    g_lastLocalPlayer = 1;
                 } else {
-                    DAT_005654fc = 0;
-                    DAT_00565500 = 0;
+                    g_finalStageOfRally = 0;
+                    g_lastLocalPlayer = 0;
                 }
                 Player* p = mode->m_localPlayers[idx];
                 Car* car = p->car;
@@ -441,7 +441,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();
-                    m_car->FUN_0048e660();
+                    m_car->EmptyStub();
                     mode->RestoreSnapshots(0, 0);
                     g_game->SwitchMusic(1, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
@@ -587,8 +587,8 @@ int RaceSession::RunAttract(RaceMode* mode)
         }
     }
     m_mode = mode;
-    DAT_005654fc = 0;
-    DAT_00565500 = 0;
+    g_finalStageOfRally = 0;
+    g_lastLocalPlayer = 0;
     m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
     int step = mode->m_rally + 8;
@@ -600,7 +600,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->m_localPlayer = player;
     Car* car = player->car;
     m_car = car;
-    DAT_00565500 = 0;
+    g_lastLocalPlayer = 0;
     mode->SaveSnapshots(0, 0);
     g_game->SwitchMusic(step, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
@@ -648,7 +648,7 @@ struct VirtualObject {
 
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
-void FUN_0048e660_plain();
+void EmptyFunction();
 // 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there). Old text:
 #if 0
 class DebugOverlay {
@@ -737,7 +737,7 @@ int RaceSession::RaceLoop(int demo)
     world.m[8] = world.m[9] = world.m[11] = 0.0f;
     world.m[12] = world.m[13] = world.m[14] = 0.0f;
     world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
-    car->FUN_0048e660();
+    car->EmptyStub();
 #if 0 // 2026-12-19 (iteration 273): world is the IdentityMatrix already (identity cast dropped). Old line:
     car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
 #endif
@@ -935,7 +935,7 @@ int RaceSession::RaceLoop(int demo)
             }
             if (!demo) {
                 CarInput* input = m_input;
-                if (input->cameraButton && !DAT_00565504) {
+                if (input->cameraButton && !g_cameraKeyLocked) {
                     if (++g_selectedCamera > 5) {
                         g_selectedCamera = 0;
                     }
@@ -977,7 +977,7 @@ int RaceSession::RaceLoop(int demo)
             g_renderDevice->SetCameraMatrix(v->world.m, 1);
             DrawContext* ctx = m_drawContext;
             ctx->ClearViews();
-            FUN_0048e660_plain();
+            EmptyFunction();
             Stage* stage = m_stage;
             g_drawContext = ctx;
             stage->CollectVisible(v, ctx);
@@ -1093,9 +1093,9 @@ int RaceSession::RaceLoop(int demo)
                     m_mode->Slot16();
                     m_mode->DrawOverlay();
                 }
-                g_debugOverlay.FUN_0048e660();
-                g_debugOverlay.FUN_004031e0(text, 0, 0);
-                g_debugOverlay.FUN_0048e660();
+                g_debugOverlay.EmptyStub();
+                g_debugOverlay.DrawDebugText(text, 0, 0);
+                g_debugOverlay.EmptyStub();
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot4();`: commit 495f1c4).
                 g_renderDevice->vf04();
                 if (state) {
@@ -1133,7 +1133,7 @@ int RaceSession::RaceLoop(int demo)
                                 break;
                             }
                             state = 9;
-                            if (!g_networkGame && !g_gameMode && DAT_00565500 && DAT_005654fc) {
+                            if (!g_networkGame && !g_gameMode && g_lastLocalPlayer && g_finalStageOfRally) {
                                 first = 0;
                                 awards = 0;
                                 int bestPlace = 1000;
@@ -1289,7 +1289,7 @@ int RaceSession::RaceLoop(int demo)
                         }
                         m_paused = 0;
                         if (m_mode->DrawStageResults(first) == 1) {
-                            if (DAT_00565500) {
+                            if (g_lastLocalPlayer) {
                                 state = 5;
                                 first = 1;
                             } else {
@@ -1308,7 +1308,7 @@ int RaceSession::RaceLoop(int demo)
                         }
                         m_paused = 0;
                         if (m_mode->DrawTotalResults(first) == 1) {
-                            if (DAT_005654fc) {
+                            if (g_finalStageOfRally) {
                                 state = 6;
                                 first = 1;
                             } else {
@@ -1369,7 +1369,7 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->SetVolume(0x7f);
                         }
                         m_paused = 0;
-                        int r = m_mode->PauseMenu(first, DAT_00565500);
+                        int r = m_mode->PauseMenu(first, g_lastLocalPlayer);
                         switch (r) {
                         case 1:
                             m_input->ClearOneShots();
@@ -1759,4 +1759,4 @@ typedef void Generated_4952b0();
 typedef void Generated_4952d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void DebugOverlay::FUN_0048e660() {}
+void DebugOverlay::EmptyStub() {}

@@ -36,7 +36,7 @@ static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
 static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
-void FUN_0048e660_plain();          // the folded empty function 0x48e660
+void EmptyFunction();          // the folded empty function 0x48e660
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -237,7 +237,7 @@ void Car::DrawMirror(float dt)
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);`: commit f85f30c).
     g_renderDevice->SetRenderState(0xe, 1);
     s_context.ClearViews();
-    FUN_0048e660_plain();
+    EmptyFunction();
     MirrorStage* stage = (MirrorStage*)stageRef.stage;
     stageRef.stage->CollectVisible(&s_view, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;

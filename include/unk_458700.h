@@ -30,10 +30,10 @@ public:
     void SetBrakeDigital(int pressed);    // 0x458a10: brake (digital)
     void SetHandbrake(int pressed);    // 0x458a30: handbrake
     void SetReverse(int pressed);    // 0x458a40
-    void FUN_00458a50();               // 0x458a50: one-shot flag 0x28
+    void RequestPause();               // 0x458a50: one-shot flag 0x28
     void RequestCameraChange();               // 0x458a60: camera button
     void ToggleMirror();               // 0x458a70: toggles DAT_00501308 (mirror)
-    void FUN_00458a90();               // 0x458a90: toggles DAT_0050130c
+    void ToggleNameTags();               // 0x458a90: toggles DAT_0050130c
     void ToggleGauges();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
     void RequestReset();               // 0x458ab0: reset button
     void StepFollowedPlayer(int step);       // 0x458ac0: +1 / -1

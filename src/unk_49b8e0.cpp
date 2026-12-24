@@ -28,9 +28,9 @@ __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = 
 
 extern int g_difficulty;               // difficulty class [0x50132c]
 extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
-extern float DAT_00500d00;             // 1.43
-extern float DAT_00500cfc;             // 1.25
-extern float DAT_00500d20;             // 0.2
+extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
+extern float g_aiPathStep;             // 1.25 [0x500cfc]
+extern float g_aiNoviceThrottleCut;             // 0.2 [0x500d20]
 extern float g_resetTimeAir;             // stuck times in seconds (0x501518..0x501528)
 extern float g_resetTimeJam;  // 0x50151c
 extern float g_resetTimeOutOfTrack;  // 0x501520
@@ -274,7 +274,7 @@ float AIDriver::ComputeSteer()
 
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
 // The look-ahead distance used to turn a length into a spline step (1.25 in the data section).
-extern float DAT_00500cfc;
+extern float g_aiPathStep;  // 0x500cfc
 
 // unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
 // 2026-12-21 (iteration 284): a free helper on the real Vec3Slot replaces the AiSpline view (a derived struct reached through
@@ -400,8 +400,8 @@ float AIDriver::UpdatePathTarget()
     if (A.Length() < B.Length() && A.Length() < C.Length()) {
         // Nearest to the first edge (node a to the first corner point).
         splinePhase = 0;
-        float inv0 = DAT_00500cfc / len0;
-        float inv1 = DAT_00500cfc / len1;
+        float inv0 = g_aiPathStep / len0;
+        float inv1 = g_aiPathStep / len1;
         A += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `A -= *(Vec3*)seg->a;`.
@@ -445,8 +445,8 @@ float AIDriver::UpdatePathTarget()
     } else if (B.Length() < C.Length()) {
         // Nearest to the middle edge.
         splinePhase = 1;
-        float inv1 = DAT_00500cfc / len1;
-        float inv2 = DAT_00500cfc / len2;
+        float inv1 = g_aiPathStep / len1;
+        float inv2 = g_aiPathStep / len2;
         B += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `B -= *(Vec3*)(&seg->control[0]);`.
@@ -491,8 +491,8 @@ float AIDriver::UpdatePathTarget()
     } else {
         // Nearest to the last edge (second corner point to node b).
         splinePhase = 2;
-        float inv2 = DAT_00500cfc / len2;
-        float inv3 = DAT_00500cfc / len3;
+        float inv2 = g_aiPathStep / len2;
+        float inv3 = g_aiPathStep / len3;
         C += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `C -= *(Vec3*)(&seg->control[1]);`.
@@ -757,7 +757,7 @@ void AIDriver::UpdatePedals()
         }
     }
     if (g_difficulty == DIFFICULTY_NOVICE) {
-        float cap = 1.0f - DAT_00500d20;
+        float cap = 1.0f - g_aiNoviceThrottleCut;
         if (cap < throttle) {
             throttle = cap;
         }
@@ -962,7 +962,7 @@ float AIDriver::UpdateLookAheadTarget()
 // 2026-12-18 (iteration 271): the length written out (the original's z, y, x load order; the inline Vec3::Length gives x, z, y): 1318 -> 1312.
 // Previous condition `vel2.Length() > DAT_004e134c` (commit da8e196).
     if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > 0.0f) {
-        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + 1.0f;
+        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * g_aiLookAheadTime + 1.0f;
         if (look < 5.0f) {
             look = 5.0f;
         }
@@ -1096,9 +1096,9 @@ float AIDriver::UpdateLookAheadTarget()
     }
     // 2026-12-20 (iteration 281): LenZXY. Previous lines (commit 6c4453f): `float f1 = (float)(DAT_00500cfc / sl);`,
     // `float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;`, `float len2 = (float)sqrt(l2q);`.
-    float f1 = DAT_00500cfc / LenZXY(dir);
+    float f1 = g_aiPathStep / LenZXY(dir);
     float len2 = LenZXY(dir2);
-    float f2 = DAT_00500cfc / len2;
+    float f2 = g_aiPathStep / len2;
 #if 0 // 2026-12-18 (iteration 271): the PathSpline view of unk134 is retired (unk134 is a Vec3Slot, whose Spline is 0x4a7f30: x, y, z = t, t^2, t^3). Old lines:
     unk134.x = t;
     PathSpline* spline = (PathSpline*)&unk134;
@@ -1218,7 +1218,7 @@ float AIDriver::UpdateLookAheadTarget()
 }
 
 
-extern float DAT_00500d08;
+extern float g_aiMaxPredictionSpeed;  // 0x500d08
 
 __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
@@ -1273,7 +1273,7 @@ float AIDriver::UpdatePredictedTarget()
     p = body->vel;
     p.y = 0;
     float speed = HorizontalLength(p);
-    if (speed > DAT_00500d08) {
+    if (speed > g_aiMaxPredictionSpeed) {
 #if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
       // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
       // The scaled p.y (0) is still stored as in the original. Old lines (commit b6b52a8):
@@ -1289,11 +1289,11 @@ float AIDriver::UpdatePredictedTarget()
 #endif
         float k;
         // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
-        p[0] *= (k = DAT_00500d08 / speed);
+        p[0] *= (k = g_aiMaxPredictionSpeed / speed);
         p[1] = p[1] * k;
         p[2] = p[2] * k;
     }
-    p = car->body->position + p * DAT_00500d00;
+    p = car->body->position + p * g_aiLookAheadTime;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1364,8 +1364,8 @@ float AIDriver::UpdatePredictedTarget()
 
     if (v0.Length() < v1.Length() && v0.Length() < v2.Length()) {
         // Nearest to the first piece.
-        float step0 = DAT_00500cfc / len0;
-        float step1 = DAT_00500cfc / len1;
+        float step0 = g_aiPathStep / len0;
+        float step1 = g_aiPathStep / len1;
         v0 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v0 -= *(ScenePoint*)cur->a;`, `n = *(ScenePoint*)u0 - *(ScenePoint*)cur->a;`.
@@ -1394,8 +1394,8 @@ float AIDriver::UpdatePredictedTarget()
         }
     } else if (v2.Length() > v1.Length()) {
         // Nearest to the middle piece.
-        float step1 = DAT_00500cfc / len1;
-        float step2 = DAT_00500cfc / len2;
+        float step1 = g_aiPathStep / len1;
+        float step2 = g_aiPathStep / len2;
         v1 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v1 -= *(ScenePoint*)u0;`, `n = *(ScenePoint*)u1 - *(ScenePoint*)u0;`.
@@ -1425,8 +1425,8 @@ float AIDriver::UpdatePredictedTarget()
         }
     } else {
         // Nearest to the last piece.
-        float step2 = DAT_00500cfc / len2;
-        float stepGap = DAT_00500cfc / lenGap;
+        float step2 = g_aiPathStep / len2;
+        float stepGap = g_aiPathStep / lenGap;
         v2 += p; // v2.y is 0: the original copies p.y here; v2.y is reset below
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v2 -= *(ScenePoint*)u1;`, `n = *(ScenePoint*)cur->b - *(ScenePoint*)u1;`.
