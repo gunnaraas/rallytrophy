@@ -371,19 +371,17 @@ void MeshModel::Repair()
     dirtyCount = 0;
 }
 
-struct RfV { float p[3]; float n[3]; };
-#define RV ((RfV*)d->vertex)
 // 2026-12-15 (iteration 230): RfDir / RfPod kept. Measured: the Vec3 form (`position = posA * iw; position += posB * w; normal = nrmA * iw;
 // normal += nrmB * w;`, no volatile snapshot, in-body temporaries) is 479 = 479 bytes with 8 differing: the first `+=` emits
 // `fld [eax]; fadd [ecx]` (temp first) where the original has `fld [ecx]; fadd [eax]`. Tried with no change: a SceneVertex* local (477 bytes,
 // 345 differing), a Vec3& position local (480), `d->dirty = 1` moved around the weight / iw lines (8 or 54), `1.0f - w` inline,
 // `* d->weight` (468), `position = position + t` (534, calls 0x419f00). The normal `+=` already matches.
-struct RfPod { float x, y, z; };
-struct RfDir { RfPod* Scale(RfPod* out, float k) const; };           // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
+// 2026-12-24 (iteration 337): RfV / RfPod / RfDir retired: Refresh is written on the Vec3 members, and exact. Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x4b95b0
 // original: FUN_004b95b0
 // Independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the
 // original x87 load order.
+// 2026-12-24 (iteration 337): no snapshot any more: the operators of Vec3 with `normal *= inv` give that order.
 // History: analysis/history/unk_4b8b10.md
 void MeshModel::Refresh()
 {
@@ -398,27 +396,17 @@ void MeshModel::Refresh()
                     float w = d->weight;
                     float iw = 1.0f - w;
                     d->dirty = 1;
-                    RfPod t; RfPod* pt = ((RfDir*)&d->posA)->Scale(&t, iw);
-                    d->vertex->position.x = pt->x; d->vertex->position.y = pt->y; d->vertex->position.z = pt->z;
-                    RfPod t2; RfPod* pt2 = ((RfDir*)&d->posB)->Scale(&t2, w);
-                    d->vertex->position.x += pt2->x;
-                    d->vertex->position.y += pt2->y;
-                    d->vertex->position.z += pt2->z;
-                    RfPod t3; RfPod* pt3 = ((RfDir*)&d->nrmA)->Scale(&t3, iw);
-                    float* nv = &d->vertex->position.x + 3;
-                    nv[0] = pt3->x; nv[1] = pt3->y; nv[2] = pt3->z;
-                    RfPod t4; RfPod* pt4 = ((RfDir*)&d->nrmB)->Scale(&t4, w);
-                    float oldN = *(volatile float*)&RV->n[0]; // fakematch: forces n[0] to load before pt4->x, as in the original
-                    RV->n[0] = oldN + pt4->x;
-                    RV->n[1] += pt4->y; RV->n[2] += pt4->z;
+                    // 2026-12-24 (iteration 337): whole-vector operators; the volatile snapshot (fakematch) is gone, exact together with `normal *= inv`. Previous lines: commit f36ec135.
+                    d->vertex->position = d->posA * iw;
+                    d->vertex->position += d->posB * w;
+                    d->vertex->normal = d->nrmA * iw;
+                    d->vertex->normal += d->nrmB * w;
                     float* nn = &d->vertex->position.x + 3; float q = nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2];
                     int bits = *(int*)&q;
                     int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
                     r &= 0x7fffffff;
                     float inv = *(float*)&r;
-                    RV->n[0] = inv * RV->n[0];
-                    RV->n[1] = inv * RV->n[1];
-                    RV->n[2] = inv * RV->n[2];
+                    d->vertex->normal *= inv;
                 }
             }
         }

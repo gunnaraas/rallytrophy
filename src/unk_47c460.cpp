@@ -85,6 +85,7 @@ inline bool FloatBelow(const float& a, const float& b)
 }
 
 // a = b + a, b * a per component (the operand order the original compiled).
+// 2026-12-24 (iteration 337): only Update's position step still needs it (`position += velocity * dt` there swaps one add); the other four sums are Vec3::operator+=. Previous lines: commit f36ec135.
 inline void AddTo(Vec3& a, const Vec3& b)
 {
     a.x = b.x + a.x;
@@ -92,12 +93,6 @@ inline void AddTo(Vec3& a, const Vec3& b)
     a.z = b.z + a.z;
 }
 
-inline void Scale(Vec3& a, float k)
-{
-    a.x = k * a.x;
-    a.y = k * a.y;
-    a.z = k * a.z;
-}
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -279,7 +274,8 @@ void CarParticles::Update(float dt)
             }
             p->next = particles;
             particles = p;
-            Scale(p->velocity, damping);
+            // 2026-12-24 (iteration 337): Vec3::operator*=; the free helper Scale is gone. Previous lines: commit f36ec135.
+            p->velocity *= damping;
             p->velocity.y = dt * p->gravity + p->velocity.y;
             p->rotation = dt * p->spin + p->rotation;
         } else {
@@ -489,7 +485,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float lon = s_wheel->slipA;
     p->velocity -= BODY_FORWARD * lon * 0.2f * r1;
     float lat = s_wheel->slipB;
-    AddTo(p->velocity, BODY_RIGHT * lat * 0.3f * r2);
+    p->velocity += BODY_RIGHT * lat * 0.3f * r2;
     p->velocity.y += 2.5f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
@@ -635,16 +631,15 @@ Particle* CarParticles::SpawnCoreB(float rate)
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
     Vec3 v = s_body->vel * 0.9f;
-    AddTo(v, s_body->PointVel(p->position) * 0.9f);
-    p->velocity.x = v.x;
-    p->velocity.y = v.y;
-    p->velocity.z = v.z;
+    // 2026-12-24 (iteration 337): whole-vector operators. Previous lines: commit f36ec135.
+    v += s_body->PointVel(p->position) * 0.9f;
+    p->velocity = v;
     float lon = s_wheel->slipA;
-    // fakematch: 2026-12-20 (iteration 281): the body's forward / right rows read as s_body->local.Row(2) / Row(0) (were s_body->Forward() /
+    // fakematch (resolved 2026-12-24: with the velocity copied as a whole vector the accessors are exact): 2026-12-20 (iteration 281): the body's forward / right rows read as s_body->local.Row(2) / Row(0) (were s_body->Forward() /
     // Right(), commit 6c4453f): since CarBody::Right / Forward return local.Row(n) the extra inline level flips the x add of the `+=` (4 bytes).
-    p->velocity -= s_body->local.Row(2) * lon * 0.1f;
+    p->velocity -= s_body->Forward() * lon * 0.1f;
     float lat = s_wheel->slipB;
-    p->velocity += s_body->local.Row(0) * lat * 0.1f;
+    p->velocity += s_body->Right() * lat * 0.1f;
     p->velocity.y = p->velocity.y + 1.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     Vec3 jit;
@@ -809,7 +804,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     } else if (s_wheel->slipB > 0.0f) {
         side = s_wheel->slipB; side *= r2; side *= 0.15f;
     }
-    p->velocity.y = p->velocity.y; // fakematch: no-op store; breaks the x87 operand-order tie of the next line (fld [esi+0x1c] first), see NOTES iteration 179
+    // 2026-12-24 (iteration 337): the no-op store `p->velocity.y = p->velocity.y;` (fakematch of iteration 179) is gone; not needed any more. Previous lines: commit f36ec135.
     p->velocity += BODY_RIGHT * side;
     p->velocity.y = (fabsf(s_wheel->slipB) * 0.2f + push * 4.0f) * r3 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578125e-5f;
@@ -928,7 +923,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
             lat = s_wheel->SlipB() * r3 * 0.15f;
         }
     }
-    AddTo(p->velocity, s_body->Right() * lat);
+    p->velocity += s_body->Right() * lat;
     p->velocity.y = (fabsf(s_wheel->slipB) * 0.05f + f * 1.5f) * r4 + p->velocity.y + 2.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
@@ -1044,7 +1039,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
         }
         lat = f + lat;
     }
-    AddTo(p->velocity, s_body->Right() * lat);
+    p->velocity += s_body->Right() * lat;
     p->velocity.y = (fabsf(s_wheel->slipB) * 0.2f + f * 4.0f) * r4 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);

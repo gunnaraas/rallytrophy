@@ -1581,12 +1581,6 @@ inline void Copy3(Vec3& dst, const ConfigVector3& c)
 #define COPY2(dst, src) Copy2(dst, src)
 #define COPY3(dst, src) Copy3(dst, src)
 
-inline void Scale3(Vec3* p, const float& k)
-{
-    p->x *= k;
-    p->y *= k;
-    p->z *= k;
-}
 
 const float kDegToRad = 0.017453292f;
 
@@ -1683,7 +1677,8 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
         double kd = mass;
         float k = (float)kd;
         Copy3(v->momentOfInertia, r_);
-        Scale3(&v->momentOfInertia, k);
+        // 2026-12-24 (iteration 337): Vec3::operator*= (Scale3 is gone). Previous lines: commit f36ec135.
+        v->momentOfInertia *= k;
     }
     COPY3(v->centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(v->aeroDrag, config.GetVector3("AeroDrag"));

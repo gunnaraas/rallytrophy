@@ -265,12 +265,6 @@ void CarRain::Init(RainScene* scene)
 
 // 2026-12-15 (iteration 237): SceneNode::boundsA (was CarRain::bounds, CarBounds: min / max / radius are a / b / d); the box is scaled by
 // ScaleBox (CarPoint::operator*= of the old view).
-static __forceinline void ScaleBox(ScenePoint& p, float k)
-{
-    p.x *= k;
-    p.y *= k;
-    p.z *= k;
-}
 
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
@@ -286,8 +280,9 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
-    ScaleBox(boundsA.a, 1.1f);
-    ScaleBox(boundsA.b, 1.1f);
+    // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleBox is gone). Previous lines: commit f36ec135.
+    boundsA.a *= 1.1f;
+    boundsA.b *= 1.1f;
 }
 
 extern float DAT_004e1f38;

@@ -1268,17 +1268,12 @@ void LoadCameraPresets()
 void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
-    CameraPreset& p = CameraTable::presets[6];
-    p.lookAt[0] = pos->x;
-    p.position[0] = pos->x;
-    p.position[1] = pos->y;
-    p.position[2] = pos->z;
-    p.lookAt[1] = pos->y;
-    p.lookAt[2] = pos->z;
-    // fakematch: x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
-    p.lookAt[0] = CameraTable::presets[6].lookAt[0] + DAT_00508c98.x;
-    p.lookAt[1] = p.lookAt[1] + DAT_00508c98.y;
-    p.lookAt[2] = p.lookAt[2] + DAT_00508c98.z;
+    // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
+    // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h. Previous lines: commit f36ec135.
+    *(Vec3*)CameraTable::presets[6].position = *pos;
+    *(Vec3*)CameraTable::presets[6].lookAt = *pos;
+    // fakematch (resolved 2026-12-24): x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
+    *(Vec3*)CameraTable::presets[6].lookAt += *(Vec3*)&DAT_00508c98;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

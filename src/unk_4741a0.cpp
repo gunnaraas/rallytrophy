@@ -257,7 +257,9 @@ __forceinline void SkLink(SkidSeg* s, SkidSeg* p)
     float v = p->v[3].v;
     SkVertA(s, 0, pa);
     SkVertA(s, 1, pa);
-    s->v[0].v = s->v[1].v = v; // fakematch: chained store gives the original fst v[1] / fstp v[0] order
+    // 2026-12-24 (iteration 337): two plain stores (the chained form was tagged fakematch; same bytes). Previous lines: commit f36ec135.
+    s->v[1].v = v;
+    s->v[0].v = v;
     *(int*)&s->a.y = y;
 }
 

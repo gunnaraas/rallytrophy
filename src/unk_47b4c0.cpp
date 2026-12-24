@@ -240,12 +240,10 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         depth = view[2] * p->position.x + depth;
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
-            const ScenePoint* pos = (const ScenePoint*)&p->position; // fakematch: ScenePoint view of the position, so pc is copied with operator=
+            // 2026-12-24 (iteration 337): the position is read as the Vec3 it is, the corners are whole-vector sums: exact only together (two fakematches resolved). Previous lines: commit f36ec135.
             ScenePoint w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
-            pt.x = pos->x;
-            pt.y = pos->y;
-            pt.z = pos->z;
+            pt = p->position;
             pt -= (*(const ScenePoint*)&p->velocity) * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
@@ -257,12 +255,8 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             ScenePoint ra, rb;
             float len2 = dy * dy + dx * dx;
             if (len2 < 0.0001f) {
-                ra.x = right->x;
-                ra.y = right->y;
-                ra.z = right->z;
-                rb.x = up->x;
-                rb.y = up->y;
-                rb.z = up->z;
+                ra = *right;
+                rb = *up;
             } else {
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
@@ -272,32 +266,24 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             ScenePoint pc, q;
-            pc = *pos;
+            pc = p->position;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             ScenePoint t1 = rb * size;
             ScenePoint t2 = ra * size;
             ScenePoint e, f;
-            e.x = t2.x + t1.x;
-            e.y = t2.y + t1.y;
-            e.z = t2.z + t1.z;
-            f.x = t2.x - t1.x;
-            f.y = t2.y - t1.y;
-            f.z = t2.z - t1.z;
-            v[0].position.x = q.x - e.x;
-            v[0].position.y = q.y - e.y;
-            v[0].position.z = q.z - e.z;
-            v[1].position.x = q.x - f.x;
-            v[1].position.y = q.y - f.y;
-            v[1].position.z = q.z - f.z;
-            v[2].position.x = e.x; // fakematch: accumulated x sums load e.x / f.x first
-            v[2].position.x += pc.x;
-            v[2].position.y = e.y + pc.y;
-            v[2].position.z = e.z + pc.z;
-            v[3].position.x = f.x;
-            v[3].position.x += pc.x;
-            v[3].position.y = f.y + pc.y;
-            v[3].position.z = f.z + pc.z;
+            e = t2;
+            e += t1;
+            f = t2;
+            f -= t1;
+            v[0].position = q;
+            v[0].position -= e;
+            v[1].position = q;
+            v[1].position -= f;
+            v[2].position = e;
+            v[2].position += pc;
+            v[3].position = f;
+            v[3].position += pc;
             v[0].color = p->color;
             v[1].color = p->color;
             ((BYTE*)&v[0].color)[3] = ((BYTE*)&p->color)[3] >> 1;

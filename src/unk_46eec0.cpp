@@ -226,13 +226,6 @@ inline void ScaleVec(Vec3& v, float k)
 #endif
 
 // 2026-12-22 (iteration 310): scales R and U in Render (`R.x *= (s = size)` left an x87 copy entry in the scheduling window for each).
-inline void ScaleVec(Vec3& v, const float& s)
-{
-    float k = s;
-    v.x *= k;
-    v.y *= k;
-    v.z *= k;
-}
 
 inline float Dot(const Vec3& a, const Vec3& b)
 {
@@ -396,8 +389,9 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     ScaleVec(U, size);
 #endif
     // 2026-12-22 (iteration 310): both through ScaleVec. Previous lines: commit 5acfd786.
-    ScaleVec(R, size);
-    ScaleVec(U, size);
+    // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleVec is gone). Previous lines: commit f36ec135.
+    R *= size;
+    U *= size;
     quad[0].position -= R;
     quad[0].position += U;
     quad[1].position += R;

@@ -1,0 +1,47 @@
+--- a/src/unk_4bb170.cpp
++++ b/src/unk_4bb170.cpp
+@@ -325,9 +325,9 @@
+         d = DotZYX(n->boundsA.c, seg->dir); d = d - seg->dist; // chained: VC6 re-associates the one-expression sum
+         if (-n->boundsA.d <= d && d <= seg->len + n->boundsA.d) {
+             Vec3 q = start;
+-            AddTo(q, d * *(Vec3*)seg->dir);
+-            Vec3 df;
+-            Sub3(&df.x, &q.x, &n->boundsA.c.x);
++            q += d * *(Vec3*)seg->dir;
++            Vec3 df = q;
++            df -= n->boundsA.c;
+             if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
+                 float best = 1.0f;
+                 for (unsigned i = 0; i < list->records.size(); i++) {
+@@ -348,17 +348,17 @@
+                         // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
+                         // rec->normal[0];`.
+                         // 2026-12-22 (iteration 307): the tests leave through `continue` (were nested ifs: commit 75f23497).
+-                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), NotPositive(d))))
++                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), *(int*)&d <= 0)))
+                             continue;
+                         float r = rec->circle.radius;
+                         const Vec3& center = rec->circle.center;
+-                        float* sd = seg->dir; d = sd[2] * center.z; d = sd[1] * center.y + d; d = sd[0] * center.x + d; d = d - seg->dist;
++                        d = DotZYX(center, seg->dir); d = d - seg->dist;
+                         if (!(-r <= d && d <= r + seg->len))
+                             continue;
+                         Vec3 w = start;
+-                        AddTo(w, d * *(Vec3*)sd);
+-                        Vec3 ef;
+-                        Sub3(&ef.x, &w.x, &center.x);
++                        w += d * *(Vec3*)seg->dir;
++                        Vec3 ef = w;
++                        ef -= center;
+                         float t;
+                         float den;
+                         float t2;
+@@ -374,7 +374,7 @@
+                         if (!(t >= DAT_004e134c && t <= DAT_004e1348))
+                             continue;
+                         Vec3 hit = start;
+-                        AddTo(hit, t * *(Vec3*)seg->diff);
++                        hit += t * *(Vec3*)seg->diff;
+                         if (!PointInTri(&hit.x, rec->normal, &verts[tri[0]].position.x, &verts[tri[1]].position.x, &verts[tri[2]].position.x))
+                             continue;
+                         switch (DAT_00581e28) {

@@ -286,12 +286,7 @@ static __forceinline void W4_Set(W4_Vec3& d, const RawVec3& s)
     d.y = s.y;
     d.z = s.z;
 }
-static __forceinline void W4_Scale(Vec3& d, float k)
-{
-    d.x *= k;
-    d.y *= k;
-    d.z *= k;
-}
+// 2026-12-24 (iteration 337): W4_Scale is gone: Vec3::operator*=. Previous lines: commit f36ec135.
 // ctrl2 = bodyVel - ctrl2, bit for bit, through the out-of-line subtract 0x414330 whose result is a plain (ctor-free) W4_Vec3.
 // The casts bridge the vector types this decomp keeps apart (ScenePoint / Vec3 carry destructors, which would add an EH state
 // to Car::Update); not steering.
@@ -770,15 +765,9 @@ static inline void W6_AddTo(float* dst, const Vec3& v)
 }
 
 inline float W6_Rd(const float* p) { return *p; }
-// W6_AddTo for the torque add: fakematch: x is read into a temp so VC6 loads the cross result first
+// W6_AddTo for the torque add: fakematch (resolved 2026-12-24): x is read into a temp so VC6 loads the cross result first
 // (fld [eax]; fadd torque.x) as the original does; the plain form commutes that one add.
-static inline void W6_AddTorque(float* dst, const Vec3& v)
-{
-    float x = v.x;
-    dst[0] = x + dst[0];
-    dst[1] = v.y + dst[1];
-    dst[2] = v.z + dst[2];
-}
+// 2026-12-24 (iteration 337): W6_AddTorque is gone: `torque += CrossProduct(...)` with the force added the same way. Previous lines: commit f36ec135.
 
 // Anti-roll term of an axle: (compress a - compress b) * rate.
 // fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; the multiply inside the helper
@@ -1319,7 +1308,7 @@ void Car::EndFrame()
     float dtSec = dtMs * 0.001f;
     W4_Set(ctrl0, body->vel);
     ctrl0 -= ctrl1;
-    W4_Scale(ctrl0, 1.0f / dtSec);
+    ctrl0 *= 1.0f / dtSec;
     for (int i = 0; i < 4; i++)
         wheel[i].UpdateSpinMatrix(dtSec);
     if (!tracks) {
@@ -1481,7 +1470,7 @@ void Car::Update(int dt)
     UpdatePointVelocities();
     PhysicsStep(dtSec);
     ctrl2 = body->vel - ctrl2;
-    W4_Scale(ctrl2, invDt);
+    ctrl2 *= invDt;
     UpdateSpringPoints(dtSec);
     if (replayMode != 2) {
         int s = player->roundState;
@@ -1711,7 +1700,8 @@ void Car::PhysicsStep(float dt)
 void Car::ApplySuspensionForces()
 {
     Car* c = this;
-    WheelBody* body = (WheelBody*)c->body;
+    // 2026-12-24 (iteration 337): on the real CarBody (was a WheelBody view), force and torque through Vec3's operators. Previous lines: commit f36ec135.
+    CarBody* body = c->body;
     float front = W6_Roll(c->spring[1].compress, c->spring[0].compress, c->frontRollBar[c->setup[2]]);
     float rear = W6_Roll(c->spring[2].compress, c->spring[3].compress, c->rearRollBar[c->setup[2]]);
     float arb[4];
@@ -1744,26 +1734,25 @@ void Car::ApplySuspensionForces()
             const float* point = &w->local.Row(1).x; // stored before dead's EH state (2026-12-15, iteration 237: row 1 of SceneNode::local, was w->up)
             Vec3 dead;
             {
-                const float* matrix = body->rotation;
+                const float* matrix = body->local.m;
                 float* result = (float*)&dead;
                 W6_XFORM();
             }
-            Vec3 force = *(Vec3*)&body->rotation[4] * f;
+            Vec3 force = body->local.Row(1) * f;
             Vec3 world;
             { // own operand locals (the original re-stores matrix in a new slot)
-                const float* trans = body->position;
-                const float* matrix = body->rotation;
+                const float* trans = &body->position.x;
+                const float* matrix = body->local.m;
                 const float* point = s->anchor;
                 float* result = (float*)&world;
                 W6_XFORM_ADD();
             }
             {
                 Vec3 arm; // declared before the force add, in its own block (frame slot below dead)
-                W6_AddTo(body->force, force);
-                arm.x = world.x - body->centre[0];
-                arm.y = world.y - body->centre[1];
-                arm.z = world.z - body->centre[2];
-                W6_AddTorque(body->torque, CrossProduct(force, arm));
+                body->force += force;
+                arm = world;
+                arm -= body->centre;
+                body->torque += CrossProduct(force, arm);
             }
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
             *last = lf;

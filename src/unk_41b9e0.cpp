@@ -147,6 +147,7 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 #endif
 
 // Scales a vector in place.
+// 2026-12-24 (iteration 337): only Respond and ResolveContacts still use it; CollideWith's records take Vec3::operator*=. Previous lines: commit f36ec135.
 static inline void Scale(Vec3& v, float k)
 {
     v.x *= k;
@@ -176,7 +177,7 @@ static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.
             hit1->pt = hit; \
             hit1->n = A->n; \
             hit1->v = dv; \
-            Scale(hit1->v, f1); \
+            hit1->v *= f1; \
             hit1++; \
             contactCount = contactCount + 1; \
         } \
@@ -188,7 +189,7 @@ static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.
                 hit2->pt = hit; \
                 hit2->n = B->n; \
                 hit2->v = dv; \
-                Scale(hit2->v, f2); \
+                hit2->v *= f2; \
                 hit2++; \
                 other->contactCount = other->contactCount + 1; \
             } \
@@ -546,7 +547,7 @@ void CarBody::FUN_0041c540()
     // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
     for (int i = 0; i < 1; i++) {
         py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
-        pz = (float)(double)(w.y * qp->x) + w.z * qp->w - w.x * qp->y; // fakematch: the cast puts this term first
+        pz = w.y * qp->x + w.z * qp->w - w.x * qp->y;
         pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
         px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
     }
@@ -572,10 +573,8 @@ void CarBody::FUN_0041c540()
     src14c.ToMatrix(local.m);
     Xform(&off.x, &up.x, local.m);
     position = centre;
-    ScenePoint* pp = &position;
-    pp->x -= off.x;
-    pp->y -= off.y;
-    pp->z -= off.z;
+    // 2026-12-24 (iteration 337): whole-vector subtract; with it pz needs no cast (fakematch resolved). Previous lines: commit f36ec135.
+    position -= off;
     centre = off + position;
     UpdateInertia();
     Rot(&angVel.x, &angMom.x, inertia.m);

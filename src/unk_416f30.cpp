@@ -263,12 +263,7 @@ struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 #endif
 extern float DAT_004e138c;                                                    // 0.5f
 
-static inline void Scale(Vec3& v, float k)
-{
-    v.x = k * v.x;
-    v.y = k * v.y;
-    v.z = k * v.z;
-}
+// 2026-12-24 (iteration 337): the free helper Scale is gone: its four uses are Vec3::operator*=. Previous lines: commit f36ec135.
 
 // fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the file block stay calls only with one more inline site behind them (inlsim.py: 834 nodes
 // without it, 889 with it; the function has 879).
@@ -308,7 +303,7 @@ void Stage::Load()
                     f.Read(&prop.b, 0xc);
                     ScenePoint mid = prop.a;
                     mid += prop.b;
-                    Scale(mid, 0.5f);
+                    mid *= 0.5f;
                     Checkpoint* cp = NearestCheckpoint(&mid, 0);
                     if (cp) {
                         float dx = prop.b.x - prop.a.x;
@@ -473,7 +468,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
-            Scale(animalDir, DAT_004e1348 / Length3(animalDir));
+            animalDir *= DAT_004e1348 / Length3(animalDir);
             // 2026-12-23 (iteration 315): the up axis is a temporary, as the operands of X87Cross in src/unk_419f00.cpp: a named local can be reached through r for VC6, so its
             // three stores held back the load of r->a.x. Previous lines (a float up[3] local): commit c9eaac7c.
             X87Cross(&animalSide.x, &((const Vec3&)Vec3(0.0f, 1.0f, 0.0f)).x, &animalDir.x);
@@ -534,7 +529,7 @@ tail:
         f5 = f5 / r->length;
         vec1378 = r->b;
         vec1378 -= r->a;
-        Scale(vec1378, f5);
+        vec1378 *= f5;
         vec1378 += r->a;
 
         Vec3 lo;
@@ -618,7 +613,7 @@ tail:
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            Scale(obj->local.Row(2), DAT_004e1348 / Length3(obj->local.Row(2)));
+            obj->local.Row(2) *= DAT_004e1348 / Length3(obj->local.Row(2));
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = vec1378;

@@ -12395,3 +12395,19 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   (below about 203, now 581 / 585), y and z late; (3) +6 own symbols (mod 8). (2) and (3) met by an illegal diagnostic: all twelve inverse sums right.
 - Ruled out: rows as Vec3& (y and z leave the x87 stack), Step's nested spelling (inline budget), free Normalize, SetRow, reference locals; the cross product with named rows (&axes.up.x), m + 4 or MatrixRow& (same code as &axes.m[4]).
 - Idea in work: the inverse helper runs three times before forward, so a form of it that is 11 to 19 numbers cheaper per call meets (1).
+
+## Iteration 337, third part (1.00 as a witness; Respond; steering removed) (2026-12-24)
+
+- CarBody::Respond: new text with fewer invented locals (GripForce, ClampAbove and Invert shared with ResolveContacts, `limit` as one ?:, 0.001f literals, `fv *= ct->f`): exact in 1.01, and with an int triangle id exact against
+  1.00 (0x41d420) too. unused3's slot -328 -> -300 (original -304): 4 bytes of named locals are missing before it. The 1.00 unwind table is the same as 1.01's. ScaleBySign and ClampAway stay refused.
+- Stage::InitEnvironment: 1.00 is 0x411f00 (v100.py misses it). Same registers there, so the cause is older than 1.01. FILTER: with these 55 inline sites the original's body has 1943 to 1946 nodes (1.00 calls _Eos at the first
+  env append, 1.01 does not). Only three source differences between the builds.
+- ShadowUpdater::Update: 1.00 (0x4b5400) has the same operand orders in all lengths, scalings and inverse sums although the code after them differs. Lead E, analysis/leads/shadowupdate_338_E_row_members.patch: 21 bytes, 26 raw
+  lines, x87check 0 of 26, one natural text without steering (MatrixRow::Set, Clear, Normalize, operator*=); condition (1) of the second part is met. NOT merged: the four members flip LoadConfig (6 bytes, symbol count).
+  Left: invProd.m[14], invAxes.m[13], invAxes.m[14] need y, z, x. Component-wise forms of the position, zero row and up (60 mixes) are worse (30 to 68 lines).
+- STEERING: 10 fakematch tags resolved with natural code (live tags 188 -> 178) and seven file-local scale helpers replaced by Vec3::operator*=: FUN_0041c540, SpawnCoreB, CarParticles (no-op store), CarEmitterC::Render (2),
+  MeshModel::Refresh (volatile), ViewManager::FUN_00458150, ApplySuspensionForces, SkidMarks::AddSegment, H_Normalize. Whole-vector forms count together: change all vector statements of a block before judging one.
+- match.py masks the operands of globals: a variant that swaps globals counts only after reloccheck (FUN_00458150 member by member passes match and fails there).
+- Nearly natural, left as they are: Stage::AddPoint 4 bytes, CarLight::Render 2, Collide's ScaleEdge 6, ProjectMeshes without `face` 6, Prepare 2 to 14, MeshSet::Interp 3, UpdatePredictedTarget 4, TraceNodeSweep 4
+  (lead tracenodesweep_337_whole_vectors.patch).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 400.

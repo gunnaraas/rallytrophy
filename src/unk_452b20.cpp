@@ -686,10 +686,9 @@ inline float H_Ratio(float a, float b)
 // Unit-length scaling of a three-float vector (inline function in the original).
 inline void H_Normalize(float* v)
 {
-    // fakematch: reading the row as x/y/z members (not v[0..2]) makes VC6 sum the squares x, y, z like the original
-    H_V3* p = (H_V3*)v;
-    float len = (float)sqrt(p->x * p->x + p->y * p->y + p->z * p->z);
-    p->x = p->x * (1.0f / len); p->y = (1.0f / len) * p->y; p->z = (1.0f / len) * p->z;
+    // 2026-12-24 (iteration 337): Vec3's own Length() and operator*= (was the H_V3 view, a steering tag, resolved here, not in H_NormalizeDriver). Previous lines: commit f36ec135.
+    Vec3& row = *(Vec3*)v;
+    row *= 1.0f / row.Length();
 }
 
 // The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.

@@ -199,10 +199,8 @@ void AIDriver::ClearTick()
 // Normalize(Vec3Slot& v)`.
 static __forceinline void Normalize(Vec3& v)
 {
-    float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
+    // 2026-12-24 (iteration 337): Vec3::operator*= and Length(). Previous lines: commit f36ec135.
+    v *= 1.0f / v.Length();
 }
 
 // FUNCTION: RALLYTROPHY 0x49bfa0
@@ -1484,11 +1482,8 @@ float AIDriver::UpdatePredictedTarget()
     n.x = n.z;
     n.z = -px;
     n.y = 0;
-    float lenN = n.Length();
-    float kN = 1.0f / lenN;
-    n[0] *= kN;
-    n[1] *= kN; // n.y is 0; scaling it anyway is what keeps the original's n.y * forward.y term below
-    n[2] *= kN;
+    // 2026-12-24 (iteration 337): the plain normalise (n.y is 0; scaling it keeps the original's n.y * forward.y term below). Previous lines: commit f36ec135.
+    n *= 1.0f / n.Length();
     // 2026-12-20 (iteration 283): parenthesised: VC6 had re-associated the sum to (z + x) + y; the original adds (y + z) + x (x87check
     // --sym --resolve --locals: 1 regrouped -> 0 differing events; the y term is 0 * forward.y, so only signed zeros could differ).
     // Previous line (commit 6fad110): `steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;`.
