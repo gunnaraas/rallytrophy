@@ -1,0 +1,293 @@
+include/glyph_font.h:90 - // 2026-12-15 (iteration 235): fakematch: the explicit padding `char unknown131[
+include/hit_rects.h:9 - // fakematch: 2026-12-24 (iteration 336): the spelling through the first compone
+include/hud_prims.h:43 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/loading_replay.h:49 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/model_triangle_cache.h:19 - // 2026-12-15 (iteration 224): fakematch: an identity since ScenePoint is a type
+include/rallytrophy.h:59 - // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, Draw
+include/rallytrophy.h:89 - // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematc
+include/rallytrophy.h:118 - // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf
+include/rallytrophy.h:128 - // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf
+include/rallytrophy.h:173 - // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf
+include/scene_object.h:90 - // 2026-12-23 (iteration 331): m[] and the rows by name. fakematch: only the spe
+include/scene_object.h:167 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/sound.h:314 - // fakematch: an empty hook with no counterpart in the game; a destructor body i
+include/sprite.h:44 - // Sprite member left out of the shared declaration). fakematch: 2026-12-18 (ite
+include/stage.h:174 - // fakematch: 2026-12-19 (iteration 277): StRecord24 is unused (its only user, r
+include/stage.h:195 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/stage.h:201 - // (include/unk_40b560.h), whose own type as the member makes ~Stage inexact (74
+include/stage.h:414 - // fakematch: 2026-12-19 (iteration 277): the rest of the per-surface block type
+include/unk_40a7b0.h:6 - // ScenePoint / SceneTransform since iteration 219). fakematch: retired here to 
+include/unk_40a7b0.h:59 - // fakematch: 2026-12-15 (iteration 219): the two words at 0x4c as typed members
+include/unk_40c830.h:51 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_411170.h:95 - // fakematch: volatile re-read keeps the original's indexed reload instead of a 
+include/unk_411600.h:17 - // fakematch: 2026-12-15 (iteration 239): a real Stage word typed (LoadConfig do
+include/unk_411600.h:23 - // fakematch: 2026-12-15 (iteration 240): four more real Stage words typed (incl
+include/unk_411600.h:31 - // fakematch: 2026-12-20 (iteration 281): the grid vectors typed (include/stage.
+include/unk_411600.h:37 - // fakematch: 2026-12-20 (iteration 283): the grid origin typed (include/stage.h
+include/unk_411600.h:87 - // fakematch: 2026-12-15 (iteration 236): two real Stage words typed (LoadConfig
+include/unk_411600.h:94 - // fakematch: 2026-12-15 (iteration 244): four real Stage members typed (include
+include/unk_411600.h:105 - // fakematch: 2026-12-15 (iteration 245): four more real Stage members typed (in
+include/unk_411600.h:115 - // fakematch: 2026-12-16 (iteration 246): three more real Stage members typed (i
+include/unk_411600.h:122 - // fakematch: 2026-12-16 (iteration 247): two more real Stage members typed (inc
+include/unk_411600.h:131 - // fakematch: 2026-12-17 (iteration 254): four more real Stage members typed (in
+include/unk_411600.h:137 - // fakematch: 2026-12-23 (iteration 324): one more real Stage member typed (incl
+include/unk_411600.h:150 - // fakematch: 2026-12-22 (iteration 308): six more real Stage members typed (inc
+include/unk_411600.h:166 - // fakematch: 2026-12-15 (iteration 241): two real Stage words typed (include/st
+include/unk_4137c0.h:10 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_414330.h:26 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_414fe0.h:8 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_416f30.h:10 - // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the f
+include/unk_41b9e0.h:81 - // fakematch: 2026-12-15 (iteration 217): PlainMat4 is unused since CarBody::wor
+include/unk_420490.h:54 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_420490.h:104 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_420490.h:108 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_420490.h:220 - // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Ga
+include/unk_43a390.h:57 - // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90)
+include/unk_43d770.h:57 - // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90)
+include/unk_441370.h:37 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_44b930.h:61 - // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90)
+include/unk_45e480.h:140 - // fakematch: 2026-12-16 (iteration 246): the material node typedef of src/unk_4
+include/unk_45e480.h:399 - // 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the dec
+include/unk_45e480.h:466 - // fakematch: 2026-12-15 (iteration 205): these four real declarations are the r
+include/unk_45e480.h:471 - // fakematch: 2026-12-15 (iteration 205 residue fix): FUN_004a2440 0x4a2440 (win
+include/unk_45e480.h:594 - // fakematch: 2026-12-15 (iteration 210, Car plan step 5): the one-class switch 
+include/unk_465e90.h:45 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4666a0.h:13 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4666a0.h:27 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_46c2c0.h:18 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_46c2c0.h:60 - // fakematch: 2026-12-15 (iteration 231 merge): RawMatrix and SceneTransform are
+include/unk_481390.h:441 - // 2026-12-15 (iteration 243): fakematch: unused (the AI driver reads the real C
+include/unk_481390.h:756 - // both in `#if 0` blocks (the Game's sounds are SoundSource members; 0x49b730 i
+include/unk_481390.h:1114 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_481390.h:1551 - volatile int unk85c;               // 0x85c; fakematch: volatile, SetHost loads 
+include/unk_481390.h:1552 - volatile int unk860;               // 0x860; fakematch: volatile, AddPlayer stor
+include/unk_481390.h:1864 - // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): t
+include/unk_4ae4b0.h:123 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4af230.h:14 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4af960.h:20 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4af960.h:26 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/unk_4b7a40.h:11 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+include/vec3.h:72 - // 2026-12-15 (iteration 224): fakematch: residue choice (symbol count mod 64, N
+src/config.cpp:367 0x4079c0 // fakematch: 2026-12-23 (iteration 332): dead block found by trying; what the o
+src/input_mouse.cpp:45 - // 2026-12-19 (iteration 275): fakematch: in the original the cursor is MouseInp
+src/model_triangle_cache.cpp:146 0x4a6e50 SceneBounds& bounds = boundsB; // fakematch: 2026-12-24 the flags byte is addres
+src/model_triangle_cache.cpp:174 0x4a7170 // fakematch: 2026-12-24 two things follow the original's code, not a visible re
+src/scene_object.cpp:12 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/sound.cpp:169 - // fakematch: a one-use wrapper; its inline expansion spends VC6's inline budget
+src/sound.cpp:215 0x4983a0 // fakematch: row 0 and the position go through the At() accessors, rows 1-3 thr
+src/sound.cpp:404 0x498e10 // fakematch: the macro's spelling is a guess (`1 ? (void)0 : DebugLog` and `if 
+src/unk_401c10.cpp:21 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_401c10.cpp:271 0x4021b0 Vec3* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated
+src/unk_401c10.cpp:272 0x4021b0 const Vec3& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, s
+src/unk_403c90.cpp:44 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_403c90.cpp:103 0x403c90 // fakematch: 2026-12-23 (iteration 322): one-use accessor; the distance is copi
+src/unk_403c90.cpp:170 0x403c90 // fakematch: 2026-12-23 (iteration 322): one-use accessor, an inline site that 
+src/unk_403c90.cpp:171 0x403c90 // 2026-12-16 (iteration 247 merge): these three inline helpers stand in for the
+src/unk_403c90.cpp:175 0x403c90 // fakematch: 2026-12-23 (iteration 322): one-use setter of the race mode's two 
+src/unk_403c90.cpp:372 0x403ca0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_403c90.cpp:582 0x4047c0 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_409690.cpp:42 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_409690.cpp:46 - // fakematch: 2026-12-15 (iteration 231 merge): std::string stand-in (as the ite
+src/unk_409690.cpp:66 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_40a640.cpp:288 0x40a850 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_40c790.cpp:139 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_40c790.cpp:143 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_40c790.cpp:152 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_40c790.cpp:160 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_40c790.cpp:212 - // fakematch: 2026-12-23 (iteration 325): one use. The store has to go through t
+src/unk_40c790.cpp:758 0x40c9b0 // fakematch: 2026-12-23 (iteration 325): a local used once. The original's scra
+src/unk_40c790.cpp:953 0x40f390 // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a wo
+src/unk_40c790.cpp:1199 0x40fcc0 // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. T
+src/unk_40c790.cpp:1645 0x4110c0 // fakematch: 2026-12-23 (iteration 330): one use (the skid colour). The order a
+src/unk_411170.cpp:87 0x411320 // fakematch: 2026-12-15 (iteration 234): the original reads the projection thro
+src/unk_411170.cpp:232 0x411520 // fakematch: 2026-12-19 (iteration 273): Raw2 / Raw3 are unused (only Raw4 copi
+src/unk_411170.cpp:260 0x411520 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_411170.cpp:296 0x411520 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_411170.cpp:318 0x411520 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_414870.cpp:72 0x414870 // fakematch: y*y is computed into its own statement first so VC6 squares the de
+src/unk_414870.cpp:92 0x4149d0 double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stac
+src/unk_414870.cpp:93 0x4149d0 if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gi
+src/unk_414fe0.cpp:130 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_416240.cpp:49 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_416240.cpp:55 - // fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow
+src/unk_416f30.cpp:250 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_416f30.cpp:266 - // fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the fi
+src/unk_416f30.cpp:326 0x416f30 // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the 
+src/unk_416f30.cpp:466 0x417540 // fakematch: 2026-12-23 (iteration 315): reads as "flatten the direction", prob
+src/unk_416f30.cpp:658 0x417ee0 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator
+src/unk_418760.cpp:99 0x418a70 // fakematch: 2026-12-22 (iteration 307) one-site helper called at each of the t
+src/unk_418760.cpp:414 0x4193a0 ScenePoint p; // fakematch: 2026-12-15 (iteration 231) unreferenced local (EH st
+src/unk_419f00.cpp:19 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_419f00.cpp:45 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_419f00.cpp:145 0x419f30 // fakematch: 2026-12-22 (iteration 302): EdgeLengthSq is Vec3::SquaredLength wi
+src/unk_41b9e0.cpp:539 0x41c540 // fakematch: the original has a block boundary between the four products and th
+src/unk_41b9e0.cpp:846 0x41ca70 // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the
+src/unk_41b9e0.cpp:912 0x41ca70 // fakematch: 2026-12-23 (iteration 327): unused, as in CollideWith. The origina
+src/unk_41b9e0.cpp:1683 0x41ef60 // fakematch: 2026-12-23 (iteration 314): nothing reads or writes unused3; the o
+src/unk_41b9e0.cpp:1701 0x41ef60 // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(dir,
+src/unk_41b9e0.cpp:2031 0x41fc60 // fakematch: 2026-12-23 (iteration 315): Scale() reads c->imp through a referen
+src/unk_420490.cpp:324 0x421e30 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_420490.cpp:407 0x421e30 // fakematch: 2026-12-24: the title's assignment calls std::string::assign (0x40
+src/unk_420490.cpp:414 0x421e30 // fakematch: 2026-12-24: std::string::assign(const char*) spelled on the InlStr
+src/unk_420490.cpp:489 0x420db0 path.c_str(); // fakematch: a second c_str() expansion (no code) gives the Weigh
+src/unk_420490.cpp:678 0x423b90 Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expa
+src/unk_420490.cpp:861 0x421fa0 // fakematch: one counter shared by both row loops (the second loop reuses r4 on
+src/unk_420490.cpp:868 0x421fa0 // fakematch: the (1, 1) stores are written in both arms so VC6 does not hoist t
+src/unk_420490.cpp:1085 0x421fa0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4243b0.cpp:170 0x424920 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_427600.cpp:87 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_42c2b0.cpp:48 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_42c2b0.cpp:82 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_42c2b0.cpp:194 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_42e930.cpp:55 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4303e0.cpp:242 0x430eb0 // fakematch: the four line sprites' quads are open-coded while the later three 
+src/unk_4303e0.cpp:385 0x430f60 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4303e0.cpp:1230 0x432e10 // fakematch: one-use inline setters; they serialise the new-player stores (load
+src/unk_4303e0.cpp:1387 0x433220 ((G7_Player*)player)->SetIcon(g_playerIcons[i]); // fakematch: see G7_Player
+src/unk_4303e0.cpp:1841 0x433bc0 int tyres = g_arcadeTyreDynamics[rally - 1][leg]; // fakematch: one-use locals (
+src/unk_4303e0.cpp:2296 0x434e00 // fakematch: 2026-12-24 (iteration 336): the local for the name adds the last n
+src/unk_4303e0.cpp:2619 0x436250 // fakematch: these last two colours are assigned as Color temporaries (the earl
+src/unk_4303e0.cpp:2661 0x436250 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4303e0.cpp:2841 0x4368a0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4303e0.cpp:2862 0x4368a0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_439170.cpp:89 0x439250 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_43a390.cpp:565 0x43afa0 // fakematch: 2026-12-23 (iteration 321): one use each (they belong in NetSessio
+src/unk_43c590.cpp:54 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_43d770.cpp:66 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:56 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:70 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:123 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:253 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:277 - // fakematch: the destination pointer is initialised before the length is taken.
+src/unk_441370.cpp:305 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:348 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:380 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:388 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_441370.cpp:540 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_445e80.cpp:154 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_445e80.cpp:243 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_445e80.cpp:1491 0x44a420 *(volatile float*)&pos[0].y = y; // fakematch: volatile store keeps this copy be
+src/unk_44b930.cpp:87 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_44d260.cpp:6 - // 2026-12-14 (iteration 180) fakematch: declaration-count tie. unk_41b9e0.h for
+src/unk_44d260.cpp:25 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_44d260.cpp:84 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_44d260.cpp:91 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_44d260.cpp:586 0x44e3e0 // fakematch: the snapshot offset in dwords as its own statement (the original c
+src/unk_44ea60.cpp:151 0x44ed70 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_44ea60.cpp:286 0x44ed70 // fakematch: 2026-12-22 (iteration 302): xstring's _Eos is `assign(_Ptr[_Len = 
+src/unk_44ea60.cpp:566 0x44fad0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_450ee0.cpp:52 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_452b20.cpp:671 0x452eb0 // fakematch: H_V3 view as in H_Normalize
+src/unk_452b20.cpp:674 0x452eb0 // fakematch: a double inv used for x and narrowed for y/z gives the original's 
+src/unk_452b20.cpp:1179 0x454d10 // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original doe
+src/unk_452b20.cpp:1359 0x455060 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_452b20.cpp:1365 0x455060 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_452b20.cpp:1581 0x455070 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_452b20.cpp:1679 0x455ec0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4563e0.cpp:617 0x4569e0 // fakematch: 2026-12-22 (iteration 307) one-site helper: a value returned throu
+src/unk_4563e0.cpp:629 0x4569e0 // fakematch: 2026-12-22 (iteration 307) one-site helper: the store through the 
+src/unk_4563e0.cpp:1122 0x4578c0 // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the
+src/unk_4581f0.cpp:195 0x4581f0 // fakematch: 2026-12-22 (iteration 309): `lo.y -= 1.5f;` with redundant parenth
+src/unk_459890.cpp:297 0x459910 // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note abo
+src/unk_459890.cpp:328 0x459910 // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note abo
+src/unk_459890.cpp:649 0x45a980 // fakematch: 2026-12-15 (iteration 217): the original re-reads Car::body for ev
+src/unk_45ad10.cpp:774 0x45ad20 // fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; 
+src/unk_45ad10.cpp:1513 0x45b900 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_45ad10.cpp:1515 0x45b900 // fakematch: one-use named squares keep the x, z, y order at the normalise site
+src/unk_45ad10.cpp:1550 0x45bc20 float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores
+src/unk_45ad10.cpp:1620 0x45bc20 W5_AddForceAt(b, vel * -(down + 0.0f), wp2); // fakematch: flips fchs/push order
+src/unk_45ad10.cpp:1886 0x45c700 // fakematch: 2026-12-23 (iteration 328): four fields read and written through r
+src/unk_45ad10.cpp:1990 0x45c700 // fakematch: 2026-12-23 (iteration 328): `range` and `params` are used once; se
+src/unk_45dac0.cpp:89 0x45dac0 // fakematch: 2026-12-18 (iteration 266): the SunModels / SunModel / SunMeshList
+src/unk_45dac0.cpp:164 0x45dac0 // 2026-12-15 (iteration 224): fakematch: field-wise copy for `hit = cand` (Vec3
+src/unk_45e480.cpp:60 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_45e480.cpp:378 0x45e480 //   multiple of 2048. fakematch: 2026-12-23 (iteration 325): the set of whole-v
+src/unk_45e480.cpp:836 0x45e480 // fakematch: 2026-12-23 (iteration 325): color134 is the fourth float of the co
+src/unk_45e480.cpp:1128 0x45e480 // fakematch: 2026-12-23 (iteration 325): _Destroy(_First, _Last) of the STL's i
+src/unk_45e480.cpp:1311 0x461a40 // fakematch: 2026-12-16 (iteration 246): the lists hold Sprites (CarList<Sprite
+src/unk_45e480.cpp:1974 0x4634e0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_45e480.cpp:2046 0x463940 // fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `
+src/unk_4654f0.cpp:176 0x465570 // fakematch: StateControls/StateDrive are overlays on the flat CarStateView (no
+src/unk_4654f0.cpp:181 0x465570 // fakematch: the handbrake store is only pinned at a non-zero offset, so the bl
+src/unk_465e90.cpp:302 - *(volatile int*)&d[2] = r.i[2]; // fakematch: orders the d[1]/d[2] copy stores l
+src/unk_4666a0.cpp:585 0x467440 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_46c2c0.cpp:238 0x46c6b0 // fakematch: 2026-12-23 (iteration 319): used once. The original loads lat / lo
+src/unk_46eec0.cpp:54 - // fakematch: the volatile stores keep the three translation stores the original
+src/unk_46eec0.cpp:79 - // 2026-12-19 (iteration 276): fakematch: the CityLight's store groups as inline
+src/unk_46eec0.cpp:110 0x46eec0 // fakematch: SceneName (the std::string stand-in) copied as the string it stand
+src/unk_46eec0.cpp:117 0x46eec0 // fakematch: the int copy of y and the volatile kind store pin `kind = 5` betwe
+src/unk_46fdf0.cpp:54 0x46fe50 // fakematch: the classes deriving from ShadowInterface are not in this module's
+src/unk_46fdf0.cpp:281 0x470190 // fakematch: `c` and `i` are the caller's locals passed by reference: the origi
+src/unk_46fdf0.cpp:538 0x470940 // symbols pushed the sum to 1960. fakematch: 2026-12-23 (iteration 332): what r
+src/unk_46fdf0.cpp:551 0x470940 // fakematch: 2026-12-23 (iteration 332): the six names between dir and fwd, and
+src/unk_46fdf0.cpp:934 0x471ab0 // of shared expressions before v0 had to change by one (operand keys go by numb
+src/unk_472c90.cpp:155 0x472d00 // fakematch: a call with inlining off keeps the destructor out of line.
+src/unk_4741a0.cpp:14 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4741a0.cpp:253 0x474600 int y = *(int*)&p->b.y; // fakematch: int copy loaded early, stored last (origin
+src/unk_4741a0.cpp:305 0x4746b0 // fakematch: int copies load y/z before the alpha store and store them after v[
+src/unk_474c50.cpp:68 0x474c50 // fakematch: 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 is declared fo
+src/unk_474c50.cpp:70 0x474c50 // fakematch: 2026-12-15 (iteration 241): GameView (and StageTable) left include
+src/unk_474c50.cpp:72 0x474c50 // fakematch: 2026-12-15 (iteration 245): AiBody, LoadTask and SessionObject lef
+src/unk_474c50.cpp:74 0x474c50 // fakematch: 2026-12-16 (iteration 246): OverlayImage left include/unk_481390.h
+src/unk_474c50.cpp:76 0x474c50 // fakematch: 2026-12-20 (iteration 278): RaceDeviceSlots left include/unk_48139
+src/unk_474c50.cpp:78 0x474c50 // fakematch: 2026-12-20 (iteration 281): SceneTransform::Row / Row const are de
+src/unk_474c50.cpp:80 0x474c50 // fakematch: 2026-12-20 (iteration 283): the CameraAxes view left include/view_
+src/unk_474c50.cpp:82 0x474c50 // fakematch: 2026-12-22 (iteration 302): the file's float constants are macros 
+src/unk_4758b0.cpp:131 0x475b20 SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter
+src/unk_4758b0.cpp:334 0x475eb0 // fakematch: 2026-12-23 (iteration 329): v holds the y half extent from here on
+src/unk_4758b0.cpp:344 0x475eb0 // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one
+src/unk_47b4c0.cpp:170 0x47b560 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
+src/unk_47b4c0.cpp:177 0x47b560 const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads f
+src/unk_47b4c0.cpp:182 0x47b560 float t1 = L[4]; // fakematch: split product keeps m4 before m12
+src/unk_47b4c0.cpp:187 0x47b560 float t2 = L[8]; // fakematch: split product keeps m8 before m12
+src/unk_47b4c0.cpp:234 0x47b730 float k = 0.03f / (camera->hasPrevious ? (scale = LensView(camera, cam)) : (cam 
+src/unk_47b4c0.cpp:349 0x47bf80 // fakematch: the first sideways term is added through local copies of each comp
+src/unk_481390.cpp:414 0x4822b0 // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use or
+src/unk_481390.cpp:1043 0x4831c0 // tagged `fakematch:` below (do/while(0) chat wrapper for the cached zero regis
+src/unk_481390.cpp:1081 0x4831c0 // fakematch: do/while(0) wrapper starts the original's cached zero register (xo
+src/unk_481390.cpp:1093 0x4831c0 IDirectPlay8Peer* peer = g_netSession->m_peer; // fakematch: one-use local, m_pe
+src/unk_481390.cpp:1181 0x4831c0 int c = m_players[i]->carModel; // fakematch: int temps keep the original's dwor
+src/unk_481390.cpp:1236 0x4831c0 DWORD id = player->id; // fakematch: one-use local, loads id after the delta*oth
+src/unk_4856e0.cpp:975 0x486be0 // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use or
+src/unk_4856e0.cpp:1584 0x488880 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4856e0.cpp:2723 0x4899a0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4856e0.cpp:3630 0x48b080 // fakematch: 2026-12-23: the named sum; `p->unk1a54 = old + DAT_004ff054[i];` l
+src/unk_490950.cpp:319 0x491130 int isLocal = local; // fakematch: copy of local; gives the original's register 
+src/unk_491fb0.cpp:138 0x492190 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_491fb0.cpp:416 0x4921d0 int value = mode->unk248; // fakematch: named local shifts VC6's scratch-registe
+src/unk_491fb0.cpp:685 0x492e40 // fakematch: 2026-12-23 (iteration 320) IsFrozen, CarOf, GearMode and HasFinish
+src/unk_491fb0.cpp:696 0x492e40 // fakematch: 2026-12-23 (iteration 320) the cast stays only until DrawContext 0
+src/unk_491fb0.cpp:699 0x492e40 // fakematch: 2026-12-23 (iteration 320) one use: the colour's class assignment 
+src/unk_49b8e0.cpp:533 0x49c130 // fakematch: the parentheses around the two products only add the one entry the
+src/unk_49b8e0.cpp:589 0x49c130 // 2026-12-23 (iteration 318): fakematch: n again for the offset from the car to
+src/unk_49b8e0.cpp:1181 0x49d970 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_49b8e0.cpp:1354 0x49e3d0 // 2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and 
+src/unk_49b8e0.cpp:1457 0x49e3d0 // 2026-12-23 (iteration 317): fakematch: the blend in statements through a loca
+src/unk_49fee0.cpp:158 0x49ffa0 // 2026-12-23 (iteration 333): fakematch: the position through oc->body, the vel
+src/unk_49fee0.cpp:197 0x49ffa0 // fakematch: the local `body` beside ocb (a register web of its own in this blo
+src/unk_49fee0.cpp:224 0x49ffa0 // reproduces it. fakematch: those two locals.
+src/unk_49fee0.cpp:227 0x49ffa0 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the par
+src/unk_4aaca0.cpp:191 0x4aafc0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4aaca0.cpp:227 0x4aafc0 // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4ae4b0.cpp:51 0x4ae4b0 Bal(1); // fakematch: 2026-12-17 (iteration 262): inline-budget ballast (one cal
+src/unk_4af230.cpp:22 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4af230.cpp:73 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4af230.cpp:88 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4af230.cpp:176 - // 2026-12-15 (iteration 223): fakematch: std::string stand-in â pins VC6's in
+src/unk_4af230.cpp:877 0x4b1af0 // fakematch: 2026-12-17 (iteration 261): the named colour keeps the or-result o
+src/unk_4af230.cpp:933 0x4b1ec0 // fakematch: 2026-12-15 (iteration 242): the named colour keeps the or-result o
+src/unk_4b3050.cpp:34 0x4b3050 unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read 
+src/unk_4b3050.cpp:40 0x4b3050 ScenePoint d;          // fakematch: declared above so `goto hit` skips no initi
+src/unk_4b3050.cpp:42 0x4b3050 int k = s->kind - 1;   // fakematch: kind 1 -> hit, kind 2 -> case 1 below (give
+src/unk_4b3050.cpp:52 0x4b3050 hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
+src/unk_4b3470.cpp:56 0x4b3800 // fakematch: the two `s = 0` groups differ only in this store order (and the -e
+src/unk_4b3470.cpp:89 0x4b3800 // fakematch: the three `t = 1` leaves use three bracketings of the same sum so 
+src/unk_4b3470.cpp:110 0x4b3800 if (t <= 0.0f) { s = 0.0f; t = 1.0f; r = (e + e) + dist + c; } // fakematch: bra
+src/unk_4b5920.cpp:84 0x4b59b0 float u0=DotSum(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d; // fakemat
+src/unk_4bb170.cpp:39 0x4bb170 // fakematch: `*p + 0` is the only form that makes VC6 emit `fld len; fdivr 1.0f
+src/unk_4bb170.cpp:55 0x4bb170 float* p = &len; // fakematch: len read through a pointer so VC6 reloads it for 
+src/unk_4bb170.cpp:56 0x4bb170 Scale3(dir, 1.0f / (*p + 0)); // fakematch: see above
+src/unk_4bb170.cpp:288 0x4bbb30 // fakematch: 2026-12-23 (iteration 333): the sweep's one sign test (the origina
+src/unk_4bb170.cpp:337 0x4bb3a0 // fakematch: the count is used once, by the loop's own counter (one variable fo
+src/winmain.cpp:776 0x4a3a00 // fakematch: destroyed through the global and freed through a copy taken inside
+292

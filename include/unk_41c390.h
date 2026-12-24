@@ -15,7 +15,7 @@ public:
     BYTE data[0x34];
 };
 #endif
-struct Raw3 { float x, y, z; };         // plain copy (no constructors)
+// 2026-12-24 (iteration 341): Raw3 retired (no user left). Previous lines: commit 14e29c31.
 #if 0
 struct Quat {
     float x, y, z, w;

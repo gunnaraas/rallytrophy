@@ -1,7 +1,9 @@
 // Replay race mode ReplayRace (0x48f130-0x48f66f, vtable 0x4e2690). Types are in
 // include/unk_481390.h; see analysis/racemode-base.md for the base class.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
@@ -13,10 +15,10 @@
 // FUNCTION: RALLYTROPHY 0x48f130
 ReplayRace::ReplayRace()
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_data = 0;
-    DAT_00501450 = (NetRace*)this;
+    g_race.netRace = (NetRace*)this;
 }
 
 // FUNCTION: RALLYTROPHY 0x48f180
@@ -27,20 +29,20 @@ ReplayRace::~ReplayRace()
 
 // PE transcription preserves the original initializer register timing and player update loop.
 // FUNCTION: RALLYTROPHY 0x48f1b0
-void ReplayRace::Slot4(int)
+void ReplayRace::PlaceAtStart(int)  // 0x10
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_time = -3000;
     intro = 1;
     running = 0;
     frozen = 1;
     held = 1;
-    unk44 = 1;
+    startReady = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->EmptyStub();
+        car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();
     }
@@ -53,7 +55,7 @@ void ReplayRace::Slot4(int)
 // FUNCTION: RALLYTROPHY 0x48f260
 void ReplayRace::Reset(int)
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_time = -3000;
     intro = 1;
@@ -62,7 +64,7 @@ void ReplayRace::Reset(int)
     held = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->ClearRetired();
+        m_players[i]->ClearGhosted();
         car->SetReplayMode(2);
         car->ClearPartPositions();
     }
@@ -74,8 +76,8 @@ void ReplayRace::Reset(int)
 // One simulation step of dt ms (the replay drives the cars): the physics runs in steps of at most 4 ms.
 void ReplayRace::Update(int dt)
 {
-    ResetFlaggedPlayers();
-    if (++tickCount >= 10 && unk44) {
+    ClearGhostedPlayers();
+    if (++tickCount >= 10 && startReady) {
         running = 1;
     }
     int time = m_time;
@@ -109,10 +111,10 @@ void ReplayRace::Update(int dt)
             m_players[i]->car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->flagged) {
+            if (!m_players[i]->ghosted) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->flagged) {
+                    if (!m_players[j]->ghosted) {
                         car->CollideWithCar(m_players[j]->car);
                     }
                 }
@@ -137,25 +139,26 @@ void ReplayRace::Update(int dt)
 // FUNCTION: RALLYTROPHY 0x48f500
 // Players that have been flagged long enough and whose car is not in contact with any other unflagged car are reset
 // by FUN_00491110(0, 0).
+// 2026-12-24 (iteration 342): "flagged" is Player::ghosted, FUN_00491110 is Player::SetGhosted: the ghost state ends.
 // History: analysis/history/unk_48f130.md
-void RaceMode::ResetFlaggedPlayers()
+void RaceMode::ClearGhostedPlayers()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
+        if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
             Car* car = player->car;
             if (!car->stageRef.applied) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
-                    if (j != i && !m_players[j]->flagged) {
+                    if (j != i && !m_players[j]->ghosted) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
+                        if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                             goto next;
                         }
                     }
                 }
-                player->SetRetired(0, 0);
+                player->SetGhosted(0, 0);
             }
         }
     next:;
@@ -163,7 +166,7 @@ void RaceMode::ResetFlaggedPlayers()
 }
 
 // FUNCTION: RALLYTROPHY 0x48f5f0
-int ReplayRace::Slot13(Player* player)
+int ReplayRace::RespawnPlayer(Player* player)  // 0x34
 {
     return 0;
 }
@@ -182,11 +185,11 @@ void ReplayRace::Load(File* file)
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48f640
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_48f640();
 
 // FUNCTION: RALLYTROPHY 0x48f660
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_48f660();
 
 // FUNCTION: RALLYTROPHY 0x48f160

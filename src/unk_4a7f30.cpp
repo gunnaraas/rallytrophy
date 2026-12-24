@@ -13,16 +13,13 @@
 #include "x87_xform.h"
 
 // Catmull-Rom spline value between p1 and p2 for the stored powers t, t^2, t^3 of the parameter.
-struct SplineCoefficients {
-    float Eval(float p0, float p1, float p2, float p3); // 0x4a7f30
-    float t, t2, t3;
-};
+// 2026-12-24 (iteration 340): the class is Vec3Slot (include/unk_481390.h), as every caller has it (was SplineCoefficients here). Previous lines: commit a8c87605.
 
 // FUNCTION: RALLYTROPHY 0x4a7f30
-float SplineCoefficients::Eval(float p0, float p1, float p2, float p3)
+float Vec3Slot::Spline(float p0, float p1, float p2, float p3)
 {
     float a = p0 * -0.5f;
-    return ((p1 * 1.5f + a) - p2 * 1.5f + p3 * 0.5f) * t3
-        + (p0 - p1 * 2.5f + p2 * 2 - p3 * 0.5f) * t2
-        + (p2 * 0.5f + a) * t + p1;
+    return ((p1 * 1.5f + a) - p2 * 1.5f + p3 * 0.5f) * z
+        + (p0 - p1 * 2.5f + p2 * 2 - p3 * 0.5f) * y
+        + (p2 * 0.5f + a) * x + p1;
 }

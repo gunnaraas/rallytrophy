@@ -87,14 +87,13 @@ MSSAPI void __stdcall AIL_set_stream_loop_count(HSTREAM stream, int count);
 extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long param);
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
-void FUN_004a4ae0();
-extern int DAT_00500478[]; // Miles speaker type per Settings::speakers
+int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
+extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
 struct SoundSource;
-extern int DAT_00501440;   // speech volume, percent
-extern float DAT_00500438[]; // priority bias per SoundSource::priorityClass
-extern int DAT_00569e70;     // number of sources in DAT_00569e74
-extern SoundSource* DAT_00569e74[]; // audible 3D sources sorted by priority
-extern char* DAT_00500328[]; // speech file names, "data/speech/left1_eng.wav", ...
+extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]
+extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
+extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
+extern char* g_speechFiles[]; // speech file names, "data/speech/left1_eng.wav", ... [0x500328]
 
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").
 struct DeviceInfo {
@@ -187,7 +186,7 @@ struct SoundSource {
     float farDistance;  // 0x38: inaudible beyond this
     Vector3 position;   // 0x3c
     Vector3 velocity;   // 0x48
-    int unk54;          // 0x54
+    int fadeLevel;      // 0x54
     unsigned priorityClass; // 0x58: low 4 bits index the priority bias table
     // 0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
     // back-to-back group clears in Play3D/Update3D (one merged `and` otherwise) and every setter's |= (a memory-

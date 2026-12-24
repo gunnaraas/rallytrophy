@@ -6,27 +6,28 @@
 
 // ShadowCaster hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70).
 // Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).
-struct ShadowArr4 { float v[4]; float& operator[](int i) { return v[i]; } ~ShadowArr4() {} };
-class ShadowObject : public SceneNode {
+// 2026-12-24 (iteration 342): these are the lights, no shadow casters: from 0x124 on the kind and the fields of a D3DLIGHT8.
+struct LightColor4 { float v[4]; float& operator[](int i) { return v[i]; } ~LightColor4() {} };
+class Light : public SceneNode {
 public:
-    ShadowObject();                    // original: FUN_004ba440
+    Light();                    // original: FUN_004ba440
     void Reset();                      // original: FUN_004ba4a0
-    virtual ~ShadowObject();           // original: FUN_004ba5f0 (deleting dtor 0x4ba600)
+    virtual ~Light();           // original: FUN_004ba5f0 (deleting dtor 0x4ba600)
     int kind;                          // 0x124
     // 2026-12-23 (iteration 323): was `ShadowVec4 q128;` (commit 1a3dffb7); the Stage copies its light colour here as one Vec3.
     Vec3 color;                        // 0x128
-    float color134;                    // 0x134
-    ShadowArr4 f138;                   // 0x138
-    ShadowArr4 f148;                   // 0x148
-    float f158, f15c, f160, f164, f168, f16c, f170, f174;
+    float colorAlpha;                  // 0x134
+    LightColor4 specular;               // 0x138
+    LightColor4 ambient;                // 0x148
+    float range, falloff, attenuation0, attenuation1, attenuation2, theta, phi, intensity;
 };
-class ShadowObjectB : public ShadowObject {
+class DirectionalLight : public Light {
 public:
-    ShadowObjectB();                   // original: FUN_004ba580
+    DirectionalLight();                   // original: FUN_004ba580
 };
-class ShadowCaster : public ShadowObject {
+class SpotLight : public Light {
 public:
-    ShadowCaster();                    // original: FUN_004ba5a0
+    SpotLight();                    // original: FUN_004ba5a0
 };
 
 // 2026-12-20 (iteration 283): ViewFrustum::Init takes the RenderDevice (include/rallytrophy.h: SetupFrustum 0xd0, GetMatrixB 0xe8);

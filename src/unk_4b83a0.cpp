@@ -14,89 +14,68 @@ void IntVec::Resize(unsigned int n, const int& x)
 
 // FUNCTION: RALLYTROPHY 0x4b8640
 // History: analysis/history/unk_4b83a0.md
-SceneEntry::SceneEntry(): flag2c(0), meshes(), sets()
+MeshModel::MeshModel()
 {
-    count44 = 0;
-    count40 = 0;
-    pad50 = 0;
-    verts = 0;
+    polyCount = 0;
+    extraCount = 0;
+    dirtyCount = 0;
+    extra = 0;
     polys = 0;
 }
 
-// The two clears are inlined vector::resize(0) (T x = T() by value is the dead zero store at esp+0x14);
-// meshes goes through the out-of-line Size() 0x414460.
-static inline void Resize0M(MeshVec* v, unsigned n, EntryMesh* x)
-{
-    unsigned s = v->Size();
-    if (s < n)
-        v->Ins(v->end(), n - s, x);
-    else if (n < s)
-        v->Erase(v->begin() + n, v->end());
-}
-template <class V, class T> static inline void Resize0(V* v, unsigned n, T x)
-{
-    if (v->size() < n)
-        v->insert(v->end(), n - v->size(), x);
-    else if (n < v->size())
-        v->Erase(v->begin() + n, v->end());
-}
+// 2026-12-24 (iteration 336): Resize0M / Resize0 were the std::vector::resize. Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x4b8680
-// SYMBOL: ??4SceneEntry@@QAEAAV0@ABV0@@Z
+// SYMBOL: ??4MeshModel@@QAEXABU0@@Z
 // Deep-copy assignment; the original leaks the copied sets, then calls LinkDeformVertices 0x4b9170 and returns its
 // eax.
 // History: analysis/history/unk_4b83a0.md
-SceneEntry& SceneEntry::operator=(const SceneEntry& o)
+void MeshModel::operator=(const MeshModel& o)
 {
     int i;
-    delete[] verts;
+    delete[] extra;
     delete polys;
-    for (i = 0; (unsigned)i < meshes.size(); i++)
-        delete meshes[i];
-    for (i = 0; (unsigned)i < sets.size(); i++) {
-        delete[] sets[i]->mats;
-        delete sets[i];
+    for (i = 0; (unsigned)i < chunks.size(); i++)
+        delete chunks[i];
+    for (i = 0; (unsigned)i < deform.size(); i++) {
+        delete[] deform[i]->verts;
+        delete deform[i];
     }
-    Resize0(&sets, 0, (EntryMatSet*)0);
-    Resize0M(&meshes, 0, (EntryMesh*)0);
-    for (i = 0; (unsigned)i < o.meshes.size(); i++)
+    deform.resize(0);
+    chunks.resize(0);
+    for (i = 0; (unsigned)i < o.chunks.size(); i++)
         {
-        EntryMesh* m = new EntryMesh(*o.meshes[i]);
-        MeshVec* r = &meshes;
-        r->Ins(r->end(), 1, m);
+        chunks.push_back(new MeshChunk(*o.chunks[i]));
     }
-    head[0] = o.head[0]; head[1] = o.head[1]; head[2] = o.head[2]; head[3] = o.head[3];
-    head[4] = o.head[4]; head[5] = o.head[5]; head[6] = o.head[6]; head[7] = o.head[7];
-    head[8] = o.head[8]; head[9] = o.head[9]; head[10] = o.head[10];
-    flag2c = o.flag2c;
-    count40 = o.count40;
-    count44 = o.count44;
-    if (count40 || count44) {
-        verts = new EntryVec3[count40];
-        polys = new unsigned int[count44 * 4];
-        memcpy(verts, o.verts, count40 * sizeof(EntryVec3));
-        memcpy(polys, o.polys, count44 * 16);
+    bounds = o.bounds;
+    extraCount = o.extraCount;
+    polyCount = o.polyCount;
+    if (extraCount != 0 || polyCount != 0) {
+        extra = new ScenePoint[extraCount];
+        polys = new unsigned int[polyCount * 4];
+        memcpy(extra, o.extra, extraCount * sizeof(ScenePoint));
+        memcpy(polys, o.polys, polyCount * 16);
     }
-    for (i = 0; (unsigned)i < o.sets.size(); i++) {
-        EntryMatSet* os = o.sets[i];
-        EntryMatSet* s = new EntryMatSet;
+    for (i = 0; (unsigned)i < o.deform.size(); i++) {
+        DeformList* os = o.deform[i];
+        DeformList* s = new DeformList;
         s->count = os->count;
-        s->extra = os->extra;
-        s->mats = new EntryMat[s->count];
-        memcpy(s->mats, os->mats, s->count * sizeof(EntryMat));
+        s->dirty = os->dirty;
+        s->verts = new DeformVertex[s->count];
+        memcpy(s->verts, os->verts, s->count * sizeof(DeformVertex));
     }
-    return LinkDeformVertices();
+    LinkDeformVertices();
 }
 
 // FUNCTION: RALLYTROPHY 0x4b89f0
-SceneEntry::~SceneEntry()
+MeshModel::~MeshModel()
 {
     unsigned i;
-    for (i = 0; (unsigned)i < meshes.size(); i++)
-        delete meshes[i];
-    for (i = 0; (unsigned)i < sets.size(); i++) {
-        delete[] sets[i]->mats;
-        delete sets[i];
+    for (i = 0; (unsigned)i < chunks.size(); i++)
+        delete chunks[i];
+    for (i = 0; (unsigned)i < deform.size(); i++) {
+        delete[] deform[i]->verts;
+        delete deform[i];
     }
-    delete[] verts;
+    delete[] extra;
     delete polys;
 }

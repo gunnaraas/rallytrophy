@@ -13,11 +13,13 @@ struct TriangleProjection {
     int Point(const float* p,const float* a,const float* b,const float* c);
     int Contains(const float* p);
 };
-struct CShape : TriangleProjection { // 0x34-byte triangle shape helper
-    ~CShape() {}
-    void Init(float* a, float* b, float* c, float* n, float dd);     // 0x4b5920
-    int Test(float* a, float* b, float* c, float* n, float dd);      // 0x4b59b0
-    float Edge(float* a, float* b, float* hit, float* tmp);          // 0x4b6800
+struct Tri3 :   TriangleProjection { // 0x34-byte triangle shape helper
+    // 2026-12-24 (iteration 336): one class for CShape and Tri3 (include/unk_41ca70.h). Previous lines: commit f36ec135.
+    Tri3() {}
+    ~Tri3() {}
+    void Init(const float* a, const float* b, const float* c, const float* n, float d);    // 0x4b5920
+    int Overlap(const float* a, const float* b, const float* c, const float* n, float d);  // 0x4b59b0
+    float EdgeDist(const float* a, const float* b, float* out, float* nrm);                // 0x4b6800
 };
 // 2026-12-19 (iteration 277): CPointVel was a view of the CarBody: 0x4204f0 is CarBody::PointVel (include/unk_41b9e0.h), which CollideWith
 // 0x41d7d0 calls on this / other. Old text:

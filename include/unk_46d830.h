@@ -90,6 +90,7 @@ public:
     void SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood); // 0x46e1a0
     void Update(float dt);             // 0x46e2d0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46e430
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void Respawn(CarDrop* drop);       // inlined into Init and Update
 
 #if 0 // 2026-12-15 (iteration 237): SceneNode members (id; boundsA is copied from the body object by SetBounds, box x1.1)

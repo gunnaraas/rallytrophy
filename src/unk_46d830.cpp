@@ -36,15 +36,7 @@ static __forceinline void AddRevX(Vec3* d, const Vec3& o)
     d->z = o.z + d->z;
 }
 
-// Copies a Vec3 through integer registers.
-inline void CopyBits(Vec3* dst, const Vec3& src)
-{
-    int* d = (int*)dst;
-    d[0] = *(const int*)&src.x;
-    d[1] = *(const int*)&src.y;
-    d[2] = *(const int*)&src.z;
-}
-
+// 2026-12-24 (iteration 341): plain Vec3 assignments; the helper CopyBits (three dwords through int pointers) is gone. Previous lines: commit a8c87605.
 // Resets one rain mesh's saved transform to identity and its translation to zero (hood and trunk in the constructor).
 // 2026-12-17 (iteration 258): through this reference helper VC6 schedules the identity stores as in the original (m[0]
 // first among the 1.0 stores, then m[2], m[1], m[3], m[7], m[6], m[4], ...) and keeps the vptr store first; the direct
@@ -115,7 +107,7 @@ CarRain::CarRain(int count)
     m->material = 0;
     m->vertices = new EffectVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->unk24 = 0;
+    mesh->lightMask = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
     mesh->owner = 0;
@@ -167,85 +159,71 @@ inline void CarRain::Respawn(CarDrop* drop)
     drop->size = (float)(rand() & 0x3ff) * kDropSizeStep + 0.015f;
     int r = rand() % totalCount;
     if (r < bodyCount) {
-        CopyBits(&drop->pos, bodyVerts[r]);
+        drop->pos = bodyVerts[r];
         drop->matrix = &liveBody;
     } else if (r < hoodCount + bodyCount) {
-        CopyBits(&drop->pos, hoodVerts[r - bodyCount]);
+        drop->pos = hoodVerts[r - bodyCount];
         drop->matrix = &liveHood;
     } else {
-        CopyBits(&drop->pos, trunkVerts[r - hoodCount - bodyCount]);
+        drop->pos = trunkVerts[r - hoodCount - bodyCount];
         drop->matrix = &liveTrunk;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x46dd80
+// 2026-12-24 (iteration 341): plain Vec3 assignments. Previous lines: commit a8c87605.
 // totalCount is accumulated in the member itself (three += statements); a single sum expression
 // loads and adds the counts in a different order.
 void CarRain::Init(RainScene* scene)
 {
     int z = 0;
-    WindowMeshData* body = (WindowMeshData*)z;
-    WindowMeshData* trunk = (WindowMeshData*)z;
-    WindowMeshData* hood = (WindowMeshData*)z;
+    MeshNode* body = (MeshNode*)z;
+    MeshNode* trunk = (MeshNode*)z;
+    MeshNode* hood = (MeshNode*)z;
     int i = z;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
             break;
         }
-        SceneObject* obj = scene->objects[i];
+        ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = NullStr::Get();
-            if (obj->name != 0) {
-                name = obj->name;
+            if (obj->name.ptr != 0) {
+                name = obj->name.ptr;
             }
             if (_stricmp(name, "rain_body") == 0) {
-                body = obj->source.GetMeshData(0);
-                memcpy(&savedBody, obj->matrix, sizeof(savedBody));
-                {
-                    int* dst = (int*)&bodyPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
-                }
+                body = obj->meshes.At(0);
+                memcpy(&savedBody, &obj->local, sizeof(savedBody));
+                bodyPos = obj->position;
             }
             if (_stricmp(name, "rain_hood") == 0) {
-                hood = obj->source.GetMeshData(0);
-                memcpy(&savedHood, obj->matrix, sizeof(savedHood));
-                {
-                    int* dst = (int*)&hoodPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
-                }
+                hood = obj->meshes.At(0);
+                memcpy(&savedHood, &obj->local, sizeof(savedHood));
+                hoodPos = obj->position;
             }
             if (_stricmp(name, "rain_trunk") == 0) {
-                trunk = obj->source.GetMeshData(0);
-                memcpy(&savedTrunk, obj->matrix, sizeof(savedTrunk));
-                {
-                    int* dst = (int*)&trunkPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
-                }
+                trunk = obj->meshes.At(0);
+                memcpy(&savedTrunk, &obj->local, sizeof(savedTrunk));
+                trunkPos = obj->position;
             }
         }
         i++;
     }
-    int n = body->vertexCount;
+    int n = body->extraCount;
     bodyCount = n;
     bodyVerts = new Vec3[n];
-    memcpy(bodyVerts, body->vertices, body->vertexCount * sizeof(Vec3));
+    memcpy(bodyVerts, body->extra, body->extraCount * sizeof(Vec3));
     if (trunk != 0) {
-        n = trunk->vertexCount;
+        n = trunk->extraCount;
         trunkCount = n;
         trunkVerts = new Vec3[n];
-        memcpy(trunkVerts, trunk->vertices, trunk->vertexCount * sizeof(Vec3));
+        memcpy(trunkVerts, trunk->extra, trunk->extraCount * sizeof(Vec3));
     }
     if (hood != 0) {
-        n = hood->vertexCount;
+        n = hood->extraCount;
         hoodCount = n;
         hoodVerts = new Vec3[n];
-        memcpy(hoodVerts, hood->vertices, hood->vertexCount * sizeof(Vec3));
+        memcpy(hoodVerts, hood->extra, hood->extraCount * sizeof(Vec3));
     }
     totalCount = bodyCount;
     totalCount += trunkCount;
@@ -265,12 +243,6 @@ void CarRain::Init(RainScene* scene)
 
 // 2026-12-15 (iteration 237): SceneNode::boundsA (was CarRain::bounds, CarBounds: min / max / radius are a / b / d); the box is scaled by
 // ScaleBox (CarPoint::operator*= of the old view).
-static __forceinline void ScaleBox(ScenePoint& p, float k)
-{
-    p.x *= k;
-    p.y *= k;
-    p.z *= k;
-}
 
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
@@ -286,12 +258,11 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
-    ScaleBox(boundsA.a, 1.1f);
-    ScaleBox(boundsA.b, 1.1f);
+    // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleBox is gone). Previous lines: commit f36ec135.
+    boundsA.a *= 1.1f;
+    boundsA.b *= 1.1f;
 }
 
-extern float DAT_004e1f38;
-extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
@@ -299,14 +270,14 @@ extern float DAT_004e1348;
 // History: analysis/history/unk_46d830.md
 void CarRain::Update(float dt)
 {
-    float step = dt / DAT_004e1f38;
+    float step = dt / kDropPeriod;
     int n = dropCount;
     if (n > 0) {
         CarDrop* d = drops;
         for (int left = n; left; left--, d++) {
             float phase;
             d->phase = (phase = step + d->phase);
-            if (!(phase < DAT_004e1348)) {
+            if (!(phase < 1.0f)) {
                 d->phase = phase - (float)floor(phase);
                 Respawn(d);
             }
@@ -359,6 +330,7 @@ void CarRain::Update(float dt)
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x46e430
+// 2026-12-24 (iteration 341): plain Vec3 assignments. Previous lines: commit a8c87605.
 // 2026-12-20 (iteration 282, 6 compiles): the hood matrix's translation row is named once (`Vec3& hoodTranslation = liveHood.Row(3)`,
 // SceneTransform::Row) and written in both fallback arms (exact). `CopyBits(&liveHood.Row(3), ...)` or `liveHood.Row(3) = ...` at both
 // sites flips the x add of the first and third vertex's AddRev (`fld [esi]; fadd [eax]`, 4 bytes; one Row expansion per site, iteration 281).
@@ -373,7 +345,8 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     SceneTransform* body = &liveBody;
     memcpy(body, &bodyWorld, sizeof(liveBody));
     Vec3& hoodTranslation = liveHood.Row(3);
-    CarBodyObject* hood = *(CarBodyObject* volatile*)&hoodObject;
+    // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
+    CarBodyObject* hood = hoodObject;
     if (hood != 0) {
         memcpy(&liveHood, &hood->world, sizeof(liveHood));
     } else {
@@ -381,7 +354,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], hoodPos);
 #endif
-        CopyBits(&hoodTranslation, hoodPos);
+        hoodTranslation = hoodPos;
         liveHood.Multiply(body);
     }
     if (trunkObject != 0) {
@@ -392,7 +365,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
 #if 0 // 2026-12-20 (iteration 282): as above. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], trunkPos);
 #endif
-        CopyBits(&hoodTranslation, trunkPos);
+        hoodTranslation = trunkPos;
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
@@ -419,26 +392,26 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         const Vec3* point = &d->pos;
         Vec3* result = &pos;
         CAR_TRANSFORM_POINT();
-        CopyBits(&v->position, pos);
+        v->position = pos;
         AddRev(&v->position, up * s);
         v->position -= right * h;
         v->color = color.value;
         v++;
-        CopyBits(&v->position, pos);
+        v->position = pos;
         AddRevX(&v->position, up * s);
         AddRev(&v->position, right * h);
         v->color = color.value;
         v++;
-        CopyBits(&v->position, pos);
+        v->position = pos;
         AddRev(&v->position, right * h);
         v->color = color.value;
         v++;
-        CopyBits(&v->position, pos);
+        v->position = pos;
         v->position -= right * h;
         v->color = color.value;
         v++;
     }
-    device->vf44(1);
+    device->ResetWorldMatrix(1);
     device->DrawMesh(mesh, 1);
 }
 

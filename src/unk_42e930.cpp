@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_44ea60.h"
@@ -26,6 +27,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "mouse_cursor.h"
 
 // ---- Group H5a ----
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
@@ -37,6 +39,8 @@ static const float H5a_COLX = 485.0f;    // slot column x
 static const float H5d_RIGHT = 908.0f;   // right-aligned record text x
 static const float H5a_ROWY = 260.0f;    // slot rows y
 static const float H5a_PITCH = 42.0f;    // row pitch
+static const float H5a_TITLEX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside H5a_LEFT 0x4e1678)
+static const float H5a_TITLEY = 142.0f;  // Draw's header text y
 
 
 // ---- from group draft H5b ----
@@ -50,69 +54,7 @@ typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1]
 // ---- from group draft H5c ----
 
 // ---- from group draft H5d ----
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct H5d_Str {
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void AssignCall(const char* s, unsigned int n);   // 0x404ba0
-    void AppendCall(const char* s, unsigned int n);   // 0x403ba0
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    static void Xlen();                                      // 0x4bd00b
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AppendA(const char* s) { AppendCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    void AppendC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-};
-#define H5d_L (*(H5d_Str*)&left)
-#define H5d_R (*(H5d_Str*)&right)
+// 2026-12-24 (iteration 340): H5d_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x42e930
 GameScreen24FC::GameScreen24FC()
@@ -141,18 +83,18 @@ void GameScreen24FC::Setup(MenuGame* game)
     }
     m_game = game;
     m_state = 1;
-    float x = H5a_LEFT * DAT_0056aea8;
-    float y = H5a_TOP * DAT_0056aeac;
+    float x = H5a_LEFT * g_screenScaleX;
+    float y = H5a_TOP * g_screenScaleY;
     labels[0].text = GetText(0x99);
     labels[0].x = x;
     labels[0].y = y;
-    y = H5a_BACKY * DAT_0056aeac;
+    y = H5a_BACKY * g_screenScaleY;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
-    float sx = H5a_COLX * DAT_0056aea8;
-    float sy = DAT_0056aeac * 260.0f; // literal preserves target global/constant operand order
-    float step = H5a_PITCH * DAT_0056aeac;
+    float sx = H5a_COLX * g_screenScaleX;
+    float sy = g_screenScaleY * 260.0f; // literal preserves target global/constant operand order
+    float step = H5a_PITCH * g_screenScaleY;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
         labels[i].y = sy;
@@ -178,43 +120,43 @@ int GameScreen24FC::Frame()
     HudPoint mouse;
     int done = 0;
     std::string unused;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int clicked = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     int first = 1;
     RefreshSlots();
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
         int hit;
         m_game->Update();
-        mouse = *(HudPoint*)&DAT_0057ba00;
+        mouse = MouseState::cursor;
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             hit = HitTest(mouse, 0, 9);
             if (hit != -1) {
                 m_selected = hit;
             }
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
         int dir = 0;
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             if (m_selected <= 1) {
                 done = 1;
                 continue;
             }
             m_selected = 0;
             dir = 1;
-        } else if (DAT_0057ba28[VK_RETURN]) {
+        } else if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 1) {
                 done = 1;
                 continue;
@@ -227,7 +169,7 @@ int GameScreen24FC::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (H5B_SAVE->LoadSlot(m_selected - 2)) {
                     m_game->Play(1);
@@ -236,9 +178,9 @@ int GameScreen24FC::Frame()
                 }
             }
         }
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir++;
-        } else if (DAT_0057ba28[VK_UP]) {
+        } else if (g_keyPressed[VK_UP]) {
             dir--;
         }
         hit = HitTest(mouse, 0, 9);
@@ -267,16 +209,16 @@ int GameScreen24FC::Frame()
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+            g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
                 float cx = m_items[2]->GetTopLeft().x +
@@ -284,7 +226,7 @@ int GameScreen24FC::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
@@ -299,12 +241,12 @@ int GameScreen24FC::Frame()
         Slot3(0);
 #endif
         Draw(0);
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -321,27 +263,27 @@ void GameScreen24FC::BuildRects()
 {
     float top;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
     b.y = H5a_PITCH + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
     b.y = H5a_PITCH + H5a_BACKY;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
 }
@@ -354,97 +296,159 @@ void GameScreen24FC::DrawField(int k)
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
-    Color color(DAT_00508c04);
-    float x = DAT_0056aea8 * 485.0f;
-    float y = DAT_0056aeac * 598.0f;
+    Color color(TextColors::item.value);
+    float x = g_screenScaleX * 485.0f;
+    float y = g_screenScaleY * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
-        H5d_L.AssignA(GetText(0x9a));
-        H5d_L.AppendA(": ");
-        text->color.value = color.value;
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(records[k].text, 0);
-        text->Print(DAT_0056b0ac, x, y, records[k].text, 0, 1.0f, 1.0f);
+        left = GetText(0x9a);
+        left += ": ";
+        text->SetColorObj(color);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(records[k].text, 0);
+        text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
     } else {
-        H5d_L.AssignA(GetText(0x96));
-        H5d_L.AppendA(": ");
-        text->color.value = color.value;
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        left = GetText(0x96);
+        left += ": ";
+        text->SetColorObj(color);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
-        H5d_L.AssignA(buf);
-        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        left = buf;
+        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignA(GetText(0x9f));
-    H5d_L.AppendA(": ");
-    text->color.value = color.value;
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    H5d_L.AssignB(GetText(0xb4 + records[k].index));
-    H5d_L.AppendA(" ");
-    H5d_L.AppendA(GetText(0x1b));
-    H5d_L.AppendA(" ");
-    int v = records[k].value;
-    if (DAT_00501458) {
-        v -= *(int*)((BYTE*)m_game + records[k].index * 1512 + 0x3680);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
+    left = GetText(0x9f);
+    left += ": ";
+    text->SetColorObj(color);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    left = GetText(0xb4 + records[k].GetRally());
+    left += " ";
+    left += GetText(0x1b);
+    left += " ";
+    int v = records[k].GetStage();
+    if (g_race.arcadeMode) {
+        v -= m_game->trackSelect.GetFirstArcadeStage(records[k].GetRally());
     }
     itoa(v, buf, 10);
-    H5d_L.AppendA(buf);
-    x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    left += buf;
+    x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
-        y = DAT_0056aeac * 18.0f + y;
-        x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignB(GetText(0xa0));
-        H5d_L.AppendA(": ");
-        text->color.value = color.value;
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].count1 > 0) {
-            itoa(records[k].count1, buf, 10);
-            H5d_L.AssignB(buf);
+        y = g_screenScaleY * 18.0f + y;
+        x = g_screenScaleX * 485.0f;
+        left = GetText(0xa0);
+        left += ": ";
+        text->SetColorObj(color);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        if (records[k].GetPlace() > 0) {
+            itoa(records[k].GetPlace(), buf, 10);
+            left = buf;
         } else {
-            H5d_L.AssignB("-");
+            left = "-";
         }
-        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 18.0f + y;
-        x = DAT_0056aea8 * 485.0f;
-        H5d_L.AssignC(GetText(0xa1));
-        H5d_L.AppendD(": ");
-        text->color.value = color.value;
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].count2 > 0) {
-            itoa(records[k].count2, buf, 10);
-            H5d_L.AssignC(buf);
+        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 18.0f + y;
+        x = g_screenScaleX * 485.0f;
+        left = GetText(0xa1);
+        left += ": ";
+        text->SetColorObj(color);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        if (records[k].GetRank() > 0) {
+            itoa(records[k].GetRank(), buf, 10);
+            left = buf;
         } else {
-            H5d_L.AssignC("-");
+            left = "-";
         }
-        x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-        text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
-    H5d_L.AssignC(GetText(0x171));
-    H5d_L.AppendC(": ");
-    text->color.value = color.value;
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
+    left = GetText(0x171);
+    left += ": ";
+    text->SetColorObj(color);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
-    H5d_R.AssignC(dateBuf);
+    right = dateBuf;
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
-    H5d_R.AppendC(" / ");
-    H5d_R.AppendC(dateBuf);
-    x = H5d_RIGHT * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, right.c_str(), 0, 1.0f, 1.0f);
+    right += " / ";
+    right += dateBuf;
+    x = H5d_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
+    text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x4301b0
+// MenuScreen slot 3: the background video, the title and the list, then the selected slot's record. Like SlotMenu::Draw
+// without the name entry. Presents unless skipPresent is 1.
+void GameScreen24FC::Draw(int skipPresent)
+{
+    MenuGame* game = m_game;
+    WrappedGlyphFont* text = game->smallText;
+    game->UpdateVideo();
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->EnableLights(0);
+        game->DrawVideo(0);
+        text->SetColorObj(Color(TextColors::title.value));
+        text->scaleX = g_screenScaleX * 2.0f;
+        text->scaleY = g_screenScaleY * 2.0f;
+        text->Print(g_renderDevice, H5a_TITLEX * g_screenScaleX, H5a_TITLEY * g_screenScaleY, GetText(0x16e), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
+        game->DrawLineBox(480.0f, 240.0f);
+        game->DrawLineLoadSave(480.0f, 590.0f);
+        for (int i = 0; i < 10; i++) {
+            int selected = (i == m_selected);
+            Color col;
+            col.value = selected ? TextColors::selected.value : TextColors::item.value;
+            float ly = labels[i].y;
+            float lx = labels[i].x;
+            text->color.value = col.value;
+            text->Print(g_renderDevice, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
+        }
+        if (m_selected > 1) {
+            DrawField(m_selected - 2);
+        }
+        g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
+        if (skipPresent != 1) {
+            g_renderDevice->Present();
+        }
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4303b0
-// SYMBOL: _$E23
+// SYMBOL: _$E34
 typedef void Generated_4303b0();
 
 // FUNCTION: RALLYTROPHY 0x4303d0
-// SYMBOL: _$E22
+// SYMBOL: _$E33
 typedef void Generated_4303d0();
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void GameScreen24FC::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}
+
+// The linker folded this copy with SlotMenu::RefreshSlots 0x450920 (2026-12-24, iteration 340).
+void GameScreen24FC::RefreshSlots()
+{
+    for (int i = 0; i < 8; i++) {
+        m_game->save->GetSlotInfo(i, &records[i]);
+        if (records[i].kind) {
+            labels[i + 2].text = records[i].name;
+        } else {
+            labels[i + 2].text = GetText(0x27);
+        }
+    }
+}

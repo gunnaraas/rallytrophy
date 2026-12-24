@@ -40,25 +40,26 @@ typedef void Inst_402bd0();
 // std::string::max_size()
 typedef void Inst_402aa0();
 
-// Forces the implicit std::logic_error members into this object.
-void UseLogicError(const std::logic_error& e, std::logic_error* p)
+// 2026-12-24 (iteration 343): runtime_error, as the ThrowInfo records of the image say (was std::logic_error, UseLogicError). Previous lines: commit 34835ac4.
+// Forces the implicit std::runtime_error members into this object.
+void UseRuntimeError(const std::runtime_error& e, std::runtime_error* p)
 {
-    std::logic_error copy(e);
+    std::runtime_error copy(e);
     delete p;
     throw copy;
 }
 
 // FUNCTION: RALLYTROPHY 0x402750
-// SYMBOL: ??1logic_error@std@@UAE@XZ
-// std::logic_error::~logic_error
+// SYMBOL: ??1runtime_error@std@@UAE@XZ
+// std::runtime_error::~runtime_error
 typedef void Inst_402750();
 
 // FUNCTION: RALLYTROPHY 0x4027d0
-// SYMBOL: ??_Glogic_error@std@@UAEPAXI@Z
-// std::logic_error scalar deleting destructor
+// SYMBOL: ??_Gruntime_error@std@@UAEPAXI@Z
+// std::runtime_error scalar deleting destructor
 typedef void Inst_4027d0();
 
 // FUNCTION: RALLYTROPHY 0x4027f0
-// SYMBOL: ??0logic_error@std@@QAE@ABV01@@Z
-// std::logic_error copy constructor
+// SYMBOL: ??0runtime_error@std@@QAE@ABV01@@Z
+// std::runtime_error copy constructor
 typedef void Inst_4027f0();

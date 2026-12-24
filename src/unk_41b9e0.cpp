@@ -27,15 +27,10 @@
 #include "unk_41d7d0.h"
 #include "unk_419f00.h"
 
-extern float DAT_004e1348;
 
 // Compiler-generated $E initialiser and atexit registration of this global.
-HashMap DAT_00508510;
+HashMap g_edgePairs;  // 0x508510
 
-extern float DAT_004e138c;
-extern double DAT_004e1438; // 0.9999
-extern double DAT_004e1430; // 1.0001
-extern float DAT_004e1348;
 
 static inline const Vec3* Addr(const Vec3& v) { return &v; }
 
@@ -126,8 +121,6 @@ inline void Rot(float* o, const float* p, const float* m)
     }
 }
 
-extern float DAT_004e1348;
-extern HashMap DAT_00508510;
 // 2026-12-22 (iteration 288): 0x41ba60 is CarBody::PlaneMask (defined below); CollideWith's cells go through VertMask. Old line:
 #if 0
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
@@ -147,6 +140,7 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 #endif
 
 // Scales a vector in place.
+// 2026-12-24 (iteration 337): only Respond and ResolveContacts still use it; CollideWith's records take Vec3::operator*=. Previous lines: commit f36ec135.
 static inline void Scale(Vec3& v, float k)
 {
     v.x *= k;
@@ -176,7 +170,7 @@ static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.
             hit1->pt = hit; \
             hit1->n = A->n; \
             hit1->v = dv; \
-            Scale(hit1->v, f1); \
+            hit1->v *= f1; \
             hit1++; \
             contactCount = contactCount + 1; \
         } \
@@ -188,7 +182,7 @@ static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.
                 hit2->pt = hit; \
                 hit2->n = B->n; \
                 hit2->v = dv; \
-                Scale(hit2->v, f2); \
+                hit2->v *= f2; \
                 hit2++; \
                 other->contactCount = other->contactCount + 1; \
             } \
@@ -248,17 +242,16 @@ struct Sph {
     int Contains(const float* p, float extra) const
     {
         float rr = extra + r;
-        struct V { int x; float y, z; } c;
-        *(int*)&c.y = *(int*)&y;
         float rr2 = rr * rr;
-        float dx = x - p[0];
-        *(int*)&c.z = *(int*)&z;
-        float dy = c.y - p[1];
-        float dz = c.z - p[2];
-        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+        Vec3 d(*(const Vec3*)&x);
+        d.x -= p[0];
+        d.y -= p[1];
+        d.z -= p[2];
+        float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
         return *(int*)&d2 <= *(int*)&rr2;
     }
 };
+
 struct SphC {
     float x, y, z, r;
     ~SphC() {}
@@ -322,6 +315,7 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 
 
 // FUNCTION: RALLYTROPHY 0x41bab0
+// 2026-12-24 (iteration 341): dt is written as 0.01f; the scale is a Vec3. Previous lines: commit a8c87605.
 // Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
 // History: analysis/history/unk_41b9e0.md
 
@@ -329,7 +323,7 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 // 2026-12-15 (iteration 218): proto is the model part (ModelObject), scale / up are RawVec3 (were `const CarBody* proto, const DWORD* s, const DWORD* u`).
 CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawVec3* u)
 {
-    float inv = DAT_004e1348 / m;
+    float inv = 1.0f / m;
     mass = m;
     Z3(vel);
     Z3(angVel);
@@ -338,7 +332,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     depth = 0;
     Z3(angMom);
     invMass = inv;
-    SetScale(*(const DV3*)s);
+    SetScale(*(const Vec3*)s);
     Vec3* pu = &up;
     pu->x = u->x;
     pu->y = u->y;
@@ -347,7 +341,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     Z3(force);
     Z3(torque);
     Z3(force2);
-    *(DWORD*)&dt = 0x3c23d70a;
+    dt = 0.01f;
     Z3(torque2);
 #if 0 // 2026-12-15 (iteration 217): ModelObject::meshes (was the Meshes() view of meshHead); the old line:
     Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
@@ -404,7 +398,7 @@ void CarBody::Reset()
     Z3(torque2);
     dt = 0;
     src14c.Init(&local);
-    FUN_0041c540();
+    IntegrateRotation();
     contactCount = 0;
 }
 
@@ -528,7 +522,7 @@ void CarBody::UpdateDerived()
 // Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
 // A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
 // History: analysis/history/unk_41c390.md
-void CarBody::FUN_0041c540()
+void CarBody::IntegrateRotation()
 {
     ScenePoint w = angVel;
     ScenePoint off;
@@ -546,7 +540,7 @@ void CarBody::FUN_0041c540()
     // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
     for (int i = 0; i < 1; i++) {
         py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
-        pz = (float)(double)(w.y * qp->x) + w.z * qp->w - w.x * qp->y; // fakematch: the cast puts this term first
+        pz = w.y * qp->x + w.z * qp->w - w.x * qp->y;
         pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
         px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
     }
@@ -561,8 +555,8 @@ void CarBody::FUN_0041c540()
     qp->w = dq.w + qp->w;
     float n3 = src14c.w, n2 = src14c.z, n1 = src14c.y, n0 = src14c.x;
     float n = n3 * n3 + n2 * n2 + n1 * n1 + n0 * n0;
-    if (n < DAT_004e1438 || n > DAT_004e1430) {
-        float s = DAT_004e1348 / (float)sqrt(n);
+    if (n < 0.9999 || n > 1.0001) {
+        float s = 1.0f / (float)sqrt(n);
         float* f = &src14c.x;
         f[0] = s * src14c.x;
         f[1] = s * f[1];
@@ -572,10 +566,8 @@ void CarBody::FUN_0041c540()
     src14c.ToMatrix(local.m);
     Xform(&off.x, &up.x, local.m);
     position = centre;
-    ScenePoint* pp = &position;
-    pp->x -= off.x;
-    pp->y -= off.y;
-    pp->z -= off.z;
+    // 2026-12-24 (iteration 337): whole-vector subtract; with it pz needs no cast (fakematch resolved). Previous lines: commit f36ec135.
+    position -= off;
     centre = off + position;
     UpdateInertia();
     Rot(&angVel.x, &angMom.x, inertia.m);
@@ -708,7 +700,6 @@ void PhysBody::SetCollision3(CollisionPart* part)
 
 // Car body vs. triangle-list collision.
 
-extern float DAT_004e1348;
 
 inline void Xform(float* result, const float* point, const float* matrix, const float* trans)
 {
@@ -784,7 +775,7 @@ static __forceinline unsigned int VertMask(TVert* v, const CPlane* pl)
     if (c == 0) {
         // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
         // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
-        mask = CarBody::PlaneMask(&pl[0].n.x, &v->x);
+        mask = CarBody::PlaneMask(&pl[0].n.x, &v->position.x);
         v->pad = mask | 0x100;
     } else {
         mask = c & 0x3f;
@@ -821,16 +812,7 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
     hit++;
 }
 
-// Scales one edge of the box (a unit axis) by the box's width along it.
-// fakematch: 2026-12-23 (iteration 327): the width is assigned inside the first product. That leaves an x87 copy (op 162), which takes the integer
-// slot of cycle 28 as in the original, so that the EH state store follows `fmul st,st(1)` at 0x41cb0c.
-static __forceinline void ScaleEdge(Vec3& edge, const float& lo, const float& hi)
-{
-    float width;
-    edge.x *= (width = hi - lo);
-    edge.y *= width;
-    edge.z *= width;
-}
+// 2026-12-24 (iteration 338): the edges are scaled in Collide by Vec3's operator*= (was the ScaleEdge helper, its width assigned inside the first product). Previous lines: commit 4b5812f9.
 
 // Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (Extend above for one field). A macro: the edges'
 // fields have to be mentioned in Collide itself, then they are numbered before ScaleEdge's width and the width stays the first factor.
@@ -860,9 +842,10 @@ int CarBody::Collide(TriCollector* q, int unused)
     Vec3 ez = local.Row(2);
     Vec3 mn, mx;
     // 2026-12-23 (iteration 327): through ScaleEdge. Previous lines: commit f7c445ca.
-    ScaleEdge(ex, box.a.x, box.b.x);
-    ScaleEdge(ey, box.a.y, box.b.y);
-    ScaleEdge(ez, box.a.z, box.b.z);
+    // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes). Previous lines: commit 4b5812f9.
+    ex *= (box.b.x - box.a.x);
+    ey *= (box.b.y - box.a.y);
+    ez *= (box.b.z - box.a.z);
     Xform(&mn.x, &box.a.x, &local.Row(0).x, &position.x);
     mx = mn;
     // 2026-12-23 (iteration 327): one form for the nine edge components. Previous lines: commit f7c445ca.
@@ -889,18 +872,18 @@ int CarBody::Collide(TriCollector* q, int unused)
         Tri* t = *it;
         unsigned int s = t->sel;
         unsigned int ib = (s >> 4) & 3, ia = (s >> 6) & 3;
-        float yb = t->v[ib]->y;
-        float ya = t->v[ia]->y;
+        float yb = t->v[ib]->position.y;
+        float ya = t->v[ia]->position.y;
         if (ya >= mn.y && yb <= mx.y) {
             ib = s & 3;
             ia = (s >> 2) & 3;
-            float xb = t->v[ib]->x;
-            float xa = t->v[ia]->x;
+            float xb = t->v[ib]->position.x;
+            float xa = t->v[ia]->position.x;
             if (xa >= mn.x && xb <= mx.x) {
                 ib = (s >> 8) & 3;
                 ia = (s >> 10) & 3;
-                float zb = t->v[ib]->z;
-                float za = t->v[ia]->z;
+                float zb = t->v[ib]->position.z;
+                float za = t->v[ia]->position.z;
                 if (za >= mn.z && zb <= mx.z) {
                     t->v[0]->pad = 0;
                     t->v[1]->pad = 0;
@@ -982,7 +965,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             ColModel* model = attach->p;
             model->Transform(&local.Row(0).x, &position.x);
             model->ClearInts();
-            DAT_00508510.Init();
+            g_edgePairs.Init();
             int result = 0;
             Tri* A = head;
             Tri3 ta, tb;
@@ -991,9 +974,9 @@ int CarBody::Collide(TriCollector* q, int unused)
             int gen = 1;
             for (; A != 0; A = A->next, gen++) {
                 Tri* m = (Tri*)model->tris;
-                const float* v0 = &A->v[0]->x;
-                const float* v1 = &A->v[1]->x;
-                const float* v2 = &A->v[2]->x;
+                const float* v0 = &A->v[0]->position.x;
+                const float* v1 = &A->v[1]->position.x;
+                const float* v2 = &A->v[2]->position.x;
                 const Vec3* tn = &A->n;
                 ta.Init(v0, v1, v2, &tn->x, A->d);
                 for (int n = model->nTris; n != 0; n--, m++) {
@@ -1010,37 +993,37 @@ int CarBody::Collide(TriCollector* q, int unused)
                         float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
-                            const float* w0 = &m->v[0]->x;
-                            const float* w1 = &m->v[1]->x;
-                            const float* w2 = &m->v[2]->x;
+                            const float* w0 = &m->v[0]->position.x;
+                            const float* w1 = &m->v[1]->position.x;
+                            const float* w2 = &m->v[2]->position.x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
                                 // 2026-12-22 (iteration 312): declared here, not before the loops: the original is in EH state 0x10
                                 // (not 0x11) at the loop entry and goes to 0x12 in one store.
                                 Vec3 cp;
                                 Vec3 nrm;
-                                if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < 1.0f) {
                                     *m->e[0] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != DAT_004e1348) {
+                                if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != 1.0f) {
                                     *m->e[1] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != DAT_004e1348) {
+                                if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != 1.0f) {
                                     *m->e[2] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[0]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < 1.0f) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[0]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[1]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < 1.0f) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[1]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[2]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < 1.0f) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[2]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
                             }
@@ -1186,9 +1169,9 @@ int ColBody::Collide(TriCollector* q, int unused)
             int gen = 1;
             for (Tri* t = head; t != 0; t = t->next, gen++) {
                 Tri* m = mt;
-                const float* v0 = &t->v[0]->x;
-                const float* v1 = &t->v[1]->x;
-                const float* v2 = &t->v[2]->x;
+                const float* v0 = &t->v[0]->position.x;
+                const float* v1 = &t->v[1]->position.x;
+                const float* v2 = &t->v[2]->position.x;
                 const Vec3* tn = &t->n;
                 ta.Init(v0, v1, v2, &tn->x, t->d);
                 for (int n = nTris; n != 0; n--, m++) {
@@ -1197,9 +1180,9 @@ int ColBody::Collide(TriCollector* q, int unused)
                         float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
-                            const float* w0 = &m->v[0]->x;
-                            const float* w1 = &m->v[1]->x;
-                            const float* w2 = &m->v[2]->x;
+                            const float* w0 = &m->v[0]->position.x;
+                            const float* w1 = &m->v[1]->position.x;
+                            const float* w2 = &m->v[2]->position.x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
@@ -1347,10 +1330,10 @@ int CarBody::CollideWith(CarBody* other, int flag)
     ColModel* tm = attach->p;
     tm->Transform(local.m, &position.x);
     tm->ClearInts();
-    DAT_00508510.Init();
+    g_edgePairs.Init();
     // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
     Tri* A = head;
-    CShape ta, tb;
+    Tri3 ta, tb;
     // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
     // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
     // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
@@ -1362,7 +1345,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     Vec3 v1 = vel;
     Vec3 v2 = other->vel;
     // 2026-12-19 (iteration 277): invMass (was `FL(this, 0x130)` / `FL(other, 0x130)` in the three lines, previous commit f85f30c).
-    float f = DAT_004e1348 / (invMass + other->invMass);
+    float f = 1.0f / (invMass + other->invMass);
     // 2026-12-20 (iteration 278): each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/unk_452b20.cpp,
     // `float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130]; fmul st,st(1)`, then
     // `fstp st(0)`) (previous lines `float f1 = invMass * f;` / `float f2 = other->invMass * f;`: commit d3332be).
@@ -1372,48 +1355,48 @@ int CarBody::CollideWith(CarBody* other, int flag)
     f2 *= f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
-        float* a0 = &A->v[0]->x;
-        float* a1 = &A->v[1]->x;
-        float* a2 = &A->v[2]->x;
+        float* a0 = &A->v[0]->position.x;
+        float* a1 = &A->v[1]->position.x;
+        float* a2 = &A->v[2]->position.x;
         float* An = &A->n.x;
         ta.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
             int near2 = ((Sph*)A)->Contains(B->c, B->r);
             if (near2) {
-                float* b0 = &B->v[0]->x;
-                float* b1 = &B->v[1]->x;
-                float* b2 = &B->v[2]->x;
+                float* b0 = &B->v[0]->position.x;
+                float* b1 = &B->v[1]->position.x;
+                float* b2 = &B->v[2]->position.x;
                 float* Bn = &B->n.x;
-                if (ta.Test(b0, b1, b2, Bn, B->d)) {
+                if (ta.Overlap(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
                     Vec3 tmp;
-                    if ((int)*B->e[0] != gen && ta.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                    if ((int)*B->e[0] != gen && ta.EdgeDist(b0, b1, (float*)&hit, (float*)&tmp) < 1.0f) {
                         *B->e[0] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[1] != gen && ta.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[1] != gen && ta.EdgeDist(b1, b2, (float*)&hit, (float*)&tmp) != 1.0f) {
                         *B->e[1] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[2] != gen && ta.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[2] != gen && ta.EdgeDist(b2, b0, (float*)&hit, (float*)&tmp) != 1.0f) {
                         *B->e[2] = gen;
                         RECORD(DotGroupYZ)
                     }
                     tb.Init(b0, b1, b2, Bn, B->d);
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
-                        tb.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
+                        tb.EdgeDist(a0, a1, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotGroupXZ)
                     }
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
-                        tb.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
+                        tb.EdgeDist(a1, a2, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotGroupXZ)
                     }
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
-                        tb.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
+                        tb.EdgeDist(a2, a0, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotGroupXZ)
                     }
                 }
@@ -1436,12 +1419,6 @@ struct PVm { float x, y, z; PV operator*(float k) const; };   // 0x40b0c0, POD r
 #if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
 #endif
-extern float DAT_004e1348;
-extern float DAT_004e1448;
-extern float DAT_004e134c;
-extern float DAT_004e1444;
-extern float DAT_004e1440;
-extern float DAT_004e13dc;
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 // Stage per-surface tables indexed by the triangle's id.
@@ -1500,6 +1477,22 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
     b->torque += CrossProduct(f, arm);
 }
 
+// 2026-12-24 (iteration 337): friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
+static inline float GripForce(float force, float speed, float grip)
+{
+    return speed < grip ? (speed / grip) * force : force;
+}
+// 2026-12-24 (iteration 337): reciprocal per component and lower bound of a positive float; shared by Respond and ResolveContacts.
+static inline void Invert(Vec3& v)
+{
+    v.x = 1.0f / v.x;
+    v.y = 1.0f / v.y;
+    v.z = 1.0f / v.z;
+}
+static inline void ClampAbove(float& v, float low)
+{
+    if (*(int*)&v < FB(low)) v = low;
+}
 // original: FUN_0041ef60
 // FUNCTION: RALLYTROPHY 0x41ef60
 // 2026-12-23 (iteration 328, code unchanged): unused3's unwind slot is -328, the original's -304. By the name rule above Collide the named locals listed
@@ -1520,21 +1513,29 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // before unused3 are 12 bytes fewer. With loop 3's `d` under a name of a later bucket (`dir`) localslots.py then gives unused3 -304, the original's
 // slot (computed, not built). Left: about 6 more symbols (mod 8). With Scale(m, d) for the three `m *= d` lines, 6 assigned dummies are exact; with one
 // helper for the sign-selected scale of `a`, 7 are. Lead, not merged: analysis/leads/respond_334_gripforce.patch.
+// 2026-12-24 (iteration 335, code unchanged): the free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each); for fv and m it is neutral.
+// LEAD, not merged: GripForce plus helpers for the sign-selected scale of `a`, the clamps and the reciprocals, loop 3's `d` called `dir`: unused3 at -304 as in the original
+// and one swap left (4 diff lines, the sum of loop 1's d). Condition fitted to three traces: number(v.x) - 2 * number(v.y) >= -1536 there; it is 625 - 2 * 1100 (here 662 - 2 * 1068).
+// 2026-12-24 (iteration 335, second pass, code unchanged): the helpers of that lead tried in ResolveContacts: a clamp per float (`ClampAbove(pos.x, 0.001f)`) alone or with
+// Invert(neg) / Invert(pos) keeps it exact; ScaleBySign does not in any of 5 signatures, and ClampAway cannot be shared (there neg.y / neg.z store the loaded DAT_004e1448, here -eps).
+// With the shared two, GripForce as one ?: and `fv *= ct->f`: slot -304 and 12 diff lines left; one symbol fewer is needed between loop 1 and loop 2's `depth`.
+// 2026-12-24 (iteration 337): still exact, with fewer invented locals: grip, tg, f and eps are gone (GripForce, 0.001f literals as in ResolveContacts), `limit` is one ?:, clamps and
+// reciprocals are the helpers shared with ResolveContacts, loop 3's `d` is `dir`. Previous lines: commit 07a310e4. unused3 is at -300 now (was -328, original -304).
+// Second witness: with the triangle's id as an int (it was one there) this text also gives the 1.00 function 0x41d420 instruction for instruction, as the previous text did;
+// the 1.00 unwind table is the same as 1.01's (23 states, state 17 at -304). A second element pointer for loop 2 or loop 3 gives -304 but changes the code (30 / 38 lines).
+// 2026-12-24 (iteration 338): code exact and unwind table equal: unused3 is at -304. The missing 4-byte local is a named value of loop 2; `grip` (the limit passed to GripForce),
+// the surface's friction before `* 9.81f` or the surface's elasticity before `imp *` each give the original's code and slot, so which one had a name is a guess. Names for the
+// inverse length, the speed, the force, the denominator of k, the normal velocity and the friction in loop 3 change the code. With this sum unused3's name has to fall in hash bucket
+// 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or arm do not. A selected scale as a Vec3 of its own is not optimised away, so the object is unused.
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
     if (contactCount == 0) {
         return;
     }
-    const float eps = 0.001f;
     Vec3 posS, negS;
     Zero(posS); Zero(negS);
-    float limit;
-    if (car != 0) {
-        limit = car->damageSpeedMin;
-    } else {
-        limit = 1000.0f;
-    }
+    float limit = car != 0 ? car->damageSpeedMin : 1000.0f;
     Vec3 c = vel;
     unsigned int i;
     BodyElem* ct = elems;
@@ -1563,19 +1564,15 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             if (NEG(av.z) != 0) negS.z += av.z; else posS.z += av.z;
         }
     }
-    if (*(int*)&posS.x < FB(eps)) posS.x = eps;
-    if (*(int*)&posS.y < FB(eps)) posS.y = eps;
-    if (*(int*)&posS.z < FB(eps)) posS.z = eps;
-    if (negS.x > DAT_004e1448) negS.x = -eps;
-    if (negS.y > DAT_004e1448) negS.y = -eps;
-    if (negS.z > DAT_004e1448) negS.z = -eps;
-    negS.x = DAT_004e1348 / negS.x;
-    negS.y = DAT_004e1348 / negS.y;
-    negS.z = DAT_004e1348 / negS.z;
-    posS.x = DAT_004e1348 / posS.x;
-    posS.y = DAT_004e1348 / posS.y;
-    posS.z = DAT_004e1348 / posS.z;
-    float invDt = DAT_004e1348 / dt;
+    ClampAbove(posS.x, 0.001f);
+    ClampAbove(posS.y, 0.001f);
+    ClampAbove(posS.z, 0.001f);
+    if (negS.x > -0.001f) negS.x = -0.001f;
+    if (negS.y > -0.001f) negS.y = -0.001f;
+    if (negS.z > -0.001f) negS.z = -0.001f;
+    Invert(negS);
+    Invert(posS);
+    float invDt = 1.0f / dt;
 
     Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
     Zero(fp); Zero(fn);
@@ -1592,14 +1589,14 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             a.y = a.y * ct->imp.y;
             a.z = a.z * ct->imp.z;
             float pen = -DotXYZ(a, ct->n);
-            if (pen > DAT_004e134c) {
+            if (pen > 0.0f) {
                 Vec3 r, rn, bv;
                 r = ct->pt;
                 r -= centre;
                 rn = CrossProduct(r, ct->n);
                 Xform(&bv.x, &rn.x, inertia.m);
                 CrossAsm(&rn.x, &bv.x, &r.x);
-                float k = DAT_004e1348 / (DotXYZ(rn, ct->n) + invMass);
+                float k = 1.0f / (DotXYZ(rn, ct->n) + invMass);
                 float imp = k * pen;
 
                 // tangential (friction) direction: velocity minus its normal component
@@ -1611,21 +1608,17 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                 vel = ct->v;
                 vel -= ct->v * DotXYZ(ct->v, ct->n);
                 float t2 = vel.SquaredLength();
-                if (t2 > DAT_004e1444) {
+                if (t2 > 0.001f * 0.001f) {
                     float tl = (float)sqrt(t2);
-                    Scale(vel, DAT_004e1348 / sqrtf(vel.SquaredLength()));
+                    Scale(vel, 1.0f / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
+                    // 2026-12-24 (iteration 338): the grip limit named; its 4 bytes give unused3 (loop 3) the original's unwind slot. Previous line: commit 4b5812f9.
                     float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
-                    float tg = tl * invDt;
-                    float f = imp * invDt;
-                    if (tg < grip) {
-                        f = (tg / grip) * f;
-                    }
-                    ct->f = f;
+                    ct->f = GripForce(imp * invDt, tl * invDt, grip);
                     Vec3 dd = ct->dir;
                     Vec3 fv = dd;
-                    Scale(fv, f);
+                    fv *= ct->f;
                     if (NEG(dd.x) != 0) fn.x -= fv.x; else fp.x += fv.x;
                     if (NEG(dd.y) != 0) fn.y -= fv.y; else fp.y += fv.y;
                     if (NEG(dd.z) != 0) fn.z -= fv.z; else fp.z += fv.z;
@@ -1689,26 +1682,26 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             // fakematch: 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
             Vec3 unused3;
             Vec3 m;
-            Vec3 d = ct->dir;
-            m.x = NEG(d.x) != 0 ? fn.x : fp.x;
-            m.y = NEG(d.y) != 0 ? fn.y : fp.y;
-            m.z = NEG(d.z) != 0 ? fn.z : fp.z;
+            Vec3 dir = ct->dir;
+            m.x = NEG(dir.x) != 0 ? fn.x : fp.x;
+            m.y = NEG(dir.y) != 0 ? fn.y : fp.y;
+            m.z = NEG(dir.z) != 0 ? fn.z : fp.z;
 #if 0 // 2026-12-17 (iteration 256): ct->f read three times (same values as below)
-            m.x = d.x * m.x;
-            m.y = d.y * m.y;
+            m.x = dir.x * m.x;
+            m.y = dir.y * m.y;
             m.x = ct->f * m.x;
             m.y = ct->f * m.y;
-            m.z = ct->f * (m2 * d.z);
+            m.z = ct->f * (m2 * dir.z);
 #endif
-            m.x *= d.x;
-            m.y *= d.y;
-            m.z *= d.z;
+            m.x *= dir.x;
+            m.y *= dir.y;
+            m.z *= dir.z;
             Scale(m, ct->f);
-            // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(d, m) or one expression loads the z product first.
-            float work = d.x * m.x;
-            work += d.y * m.y + d.z * m.z;
+            // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(dir, m) or one expression loads the z product first.
+            float work = dir.x * m.x;
+            work += dir.y * m.y + dir.z * m.z;
             work *= SurfaceValue(stage->bodyFriction, ct);
-            if (stage->sparks[SID(ct)] != 0 && ct->len > DAT_004e13dc && work > bestWork) {
+            if (stage->sparks[SID(ct)] != 0 && ct->len > 3.0f && work > bestWork) {
                 bestWork = work;
                 workPos = ct->pt;
                 workNormal = ct->n;
@@ -1907,8 +1900,8 @@ void RespBody::Respond(void* car, void* stage, int flag)
             Vec3 unused3;
             Vec3 m;
             Vec3 d = ct->dir;
-            *(int*)&m.x = NEG(d.x) != 0 ? *(int*)&fn.x : *(int*)&fp.x;
-            *(int*)&m.y = NEG(d.y) != 0 ? *(int*)&fn.y : *(int*)&fp.y;
+            m.x = NEG(d.x) ? fn.x : fp.x;
+            m.y = NEG(d.y) ? fn.y : fp.y;
             float m2 = (NEG(d.z) != 0) ? fn.z : fp.z;
 #if 0 // 2026-12-17 (iteration 256): ct->f read three times (same values as below)
             m.x = d.x * m.x;
@@ -1944,7 +1937,6 @@ void RespBody::Respond(void* car, void* stage, int flag)
 #undef NEG
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/unk_41fc60.h.
 
-extern float DAT_004e134c, DAT_004e1348, DAT_004e1448;
 #include "cross_product.h"
 #if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b);   // cross product
@@ -2019,18 +2011,15 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         if (BITS(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
         if (BITS(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
     }
-    if (BITS(pos.x) < Bits(0.001f)) pos.x = 0.001f;
-    if (BITS(pos.y) < Bits(0.001f)) pos.y = 0.001f;
-    if (BITS(pos.z) < Bits(0.001f)) pos.z = 0.001f;
-    if (neg.x > DAT_004e1448) neg.x = -0.001f;
-    if (neg.y > DAT_004e1448) neg.y = DAT_004e1448;
-    if (neg.z > DAT_004e1448) neg.z = DAT_004e1448;
-    neg.x = DAT_004e1348 / neg.x;
-    neg.y = DAT_004e1348 / neg.y;
-    neg.z = DAT_004e1348 / neg.z;
-    pos.x = DAT_004e1348 / pos.x;
-    pos.y = DAT_004e1348 / pos.y;
-    pos.z = DAT_004e1348 / pos.z;
+    // 2026-12-24 (iteration 337): the clamps and the reciprocals through the helpers shared with Respond. Previous lines: commit 07a310e4.
+    ClampAbove(pos.x, 0.001f);
+    ClampAbove(pos.y, 0.001f);
+    ClampAbove(pos.z, 0.001f);
+    if (neg.x > -0.001f) neg.x = -0.001f;
+    if (neg.y > -0.001f) neg.y = -0.001f;
+    if (neg.z > -0.001f) neg.z = -0.001f;
+    Invert(neg);
+    Invert(pos);
 
     for (i = 0, c = elems; i < contactCount; i++, c++) {
         if (c->active != 0) {
@@ -2041,7 +2030,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         // fakematch: 2026-12-23 (iteration 315): Scale() reads c->imp through a reference, which numbers its address temporaries before c->n's; three `w.x = w.x * c->imp.x;` lines (as in Respond) swap products below.
         Scale(w, c->imp);
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
-        if (pen > DAT_004e134c) {
+        if (pen > 0.0f) {
         Vec3 r, rn, av;
         r = c->pt;
         r -= centre;
@@ -2049,7 +2038,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
         // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
-        float inv = DAT_004e1348 / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
+        float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;
         ScenePoint j(c->n);
         Scale(j, jj);

@@ -98,12 +98,7 @@ struct Mat4 {                           // 4x4 float matrix with the empty destr
 };
 #endif
 
-struct DV3 {                            // three dwords with the empty destructor
-    DWORD x, y, z;
-    DV3() {}
-    DV3(const DV3& o) { x = o.x; y = o.y; z = o.z; }
-    ~DV3() {}
-};
+// 2026-12-24 (iteration 340): DV3 (three dwords) was the Vec3. Previous lines: commit a8c87605.
 
 struct FV3 {
     float x, y, z;
@@ -156,9 +151,10 @@ public:
 #endif
     CarBody(const ModelObject* proto, float mass, const RawVec3* scaleIn, const RawVec3* upIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
-    void SetScale(DV3 s);               // 0x420490 (ScaleBody::SetScale(x, y, z); the caller passes a copy)
+    // 2026-12-24 (iteration 341): the scale is a Vec3 (was three dwords, DV3). Previous lines: commit a8c87605.
+    void SetScale(Vec3 s);               // 0x420490 (the caller passes a copy)
     void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
-    void FUN_0041c540();                // 0x41c540
+    void IntegrateRotation();                // 0x41c540
 #if 0 // 2026-12-19 (iteration 272): named (evidence at the definitions, src/unk_41b9e0.cpp); 0x41fc60's first argument is the Car (Car::ApplyCarCollisions passes
       // `this`; the body reads Car::damageSpeedMin and calls Car::AddContact), null from the prop collision code. Old lines:
     int FUN_0041d7d0(CarBody* other, int flag); // 0x41d7d0: body-vs-body collision
@@ -234,7 +230,13 @@ public:
     float invMass;                      // 0x130
     float Mass() const { return mass; }        // 2026-12-23 (iteration 318): both read by Wheel::UpdateForces
     float InvMass() const { return invMass; }
-    DV3 scale;                          // 0x134
+    // 2026-12-24 (iteration 343): inferred inline call sites of StageSign::Step 0x40a850 (vector::size stays a call there); the names are ours.
+    Vec3& GetPosition() { return position; }
+    const Vec3& GetVelocity() const { return vel; }
+    const Vec3& GetAngularVelocity() const { return angVel; }
+    ColHolder* GetAttach() const { return attach; }
+    void SetTimeStep(float seconds) { dt = seconds; }
+    Vec3 scale;                          // 0x134
     FV3 scaleInv;                       // 0x140
 #if 0 // 2026-12-15 (iteration 218): Quat
     Mat4Src src14c;                     // 0x14c

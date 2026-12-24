@@ -50,9 +50,9 @@
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x45de90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateLights()
 {
-    LightsCar* v = (LightsCar*)this;
     int i;
     int intact;
     Vec3 front;
@@ -170,11 +170,11 @@ void Car::UpdateLights()
     }
     bool braking = brake > 0.0f;
     bool reversing = drivetrain.gear == -1;
-    if (v->sprite1be90) {
+    if (sprite1be90) {
         if (braking) {
-            *v->sprite1be90 = lightsBraking;
+            sprite1be90->texture = lightsBraking;
         } else {
-            *v->sprite1be90 = lightsLit;
+            sprite1be90->texture = lightsLit;
         }
     }
     for (i = 0; i < 2; i++) {

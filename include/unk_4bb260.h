@@ -20,8 +20,10 @@ float TraceRay(DrawContext* world, const float* from, const float* to);         
 int SkySampleBit(SkyTexOwner* t, const unsigned short* tri, int verts, float* point);        // 0x4bba10
 float SkySampleBilinear(SkyTexOwner* t, const unsigned short* tri, int verts, float* point);  // 0x4bbb30
 #endif
-float TraceRay(DrawContext* world, const float* from, const float* to);                          // 0x4bb260
+class Vec3;
+// 2026-12-24 (iteration 340): the points are Vec3 (Sky::Update passes Vec3s); its declaration with a SkyWorld is gone. Previous lines: commit a8c87605.
+float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to);                            // 0x4bb260
 struct MeshMaterial;
 struct SceneVertex;
-int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point);        // 0x4bba10
-float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point);  // 0x4bbb30
+int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point);        // 0x4bba10
+float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point);  // 0x4bbb30

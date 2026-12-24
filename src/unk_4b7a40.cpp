@@ -6,52 +6,41 @@
 #include "unk_4b7a40.h"
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): the culling frustum
 
-DrawQueue DAT_0057bda0;
+DrawQueue g_drawQueue;  // 0x57bda0
+DrawContext* g_drawContext;  // 0x581de4
+int g_drawStamp = 1;  // 0x502470: number of the current draw pass
 
-// Item draw call: slot 6 of the scene node vtable.
-class DrawItem {
-public:
-    virtual void S0(); virtual void S1(); virtual void S2(); virtual void S3(); virtual void S4(); virtual void S5();
-    virtual void Draw(DrawDevice* device, int flag, DrawQueue* queue);
-};
+// 2026-12-24 (iteration 341): DrawItem (unused) is retired. Previous lines: commit 14e29c31.
 
 #if 0 // 2026-12-20 (iteration 283): the destructor thunk is compiler-generated (s_cullFrustum below). Old line (6fad110):
 extern "C" void __cdecl Thunk_004b7c70();
 #endif
 
 // FUNCTION: RALLYTROPHY 0x4b7a10
-// SYMBOL: _$E14
+// SYMBOL: _$E18
 void Anchor4b7a10();
 
 // FUNCTION: RALLYTROPHY 0x4b7a20
-// SYMBOL: _$E16
+// SYMBOL: _$E20
 void Anchor4b7a20();
 
 // FUNCTION: RALLYTROPHY 0x4b7a30
-// SYMBOL: _$E15
+// SYMBOL: _$E19
 void Anchor4b7a30();
 
 
 // FUNCTION: RALLYTROPHY 0x4b7a40
 DrawContext::DrawContext()
-    : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), specials(0x40, 0x40)
+    : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), lights(0x40, 0x40)
 {
-    DrawNameString* str = (DrawNameString*)&name;
-    unsigned int n = strlen("Scene");
     type = 4;
-    if (str->Grow(n, true)) {
-        char* p = str->ptr;
-        memcpy(p, "Scene", n);
-        p[str->len = n] = 0;
-    }
-    unk188.x = 0;
-    unk188.y = 0;
-    unk188.z = 0;
-    unk174.value = 0;
-    unk178.mode = 0;
-    unk178.a = 0;
-    unk178.c = 0;
-    unk178.b = 1.0f;
+    name = "Scene";
+    ambient = Vec3(0, 0, 0);
+    fogColor.value = 0;
+    fogMode = 0;
+    fog.x = 0;
+    fog.z = 0;
+    fog.y = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7bd0
@@ -80,26 +69,26 @@ void __stdcall RegisterDrawFrustumExit()
 static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50
-// SYMBOL: _$E19
+// SYMBOL: _$E23
 typedef void Generated_4b7c50();
 
 // FUNCTION: RALLYTROPHY 0x4b7c60
-// SYMBOL: _$E21
+// SYMBOL: _$E25
 typedef void Generated_4b7c60();
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
-// The three lists are reset through the inline DrawArray::Clear() (hand-written stores mis-schedule the Init push).
+// The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/unk_4b7a40.md
 // 2026-12-20 (iteration 283): RenderDevice (previous line `void DrawContext::CullViews(DrawDevice* device, int)`: commit 6fad110).
-void DrawContext::CullViews(RenderDevice* device, int)
+void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
     solids.Clear();
     normals.Clear();
-    specials.Clear();
+    lights.Clear();
     // 2026-12-20 (iteration 283): ViewFrustum (previous line `DAT_0057bc88.Init(device);`: commit 6fad110).
     s_cullFrustum.Init(device);
-    DAT_00502470++;
+    g_drawStamp++;
     for (int i = 0; i < roots.m_count; i++) {
         SceneNode* node = roots.m_data[i];
         SceneNode* stack[128];
@@ -116,7 +105,7 @@ void DrawContext::CullViews(RenderDevice* device, int)
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             solids.Add(node);
-                            node->stamp = DAT_00502470;
+                            node->stamp = g_drawStamp;
                         }
                     } else {
                         skip = 1;
@@ -126,14 +115,14 @@ void DrawContext::CullViews(RenderDevice* device, int)
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                 } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                     normals.Add(node);
-                    node->stamp = DAT_00502470;
+                    node->stamp = g_drawStamp;
                 }
                 break;
             case 2:
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
                 if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->boundsA, node->world.m, 25.0f)) {
-                    specials.Add(node);
-                    node->stamp = DAT_00502470;
+                    lights.Add(node);
+                    node->stamp = g_drawStamp;
                 }
                 break;
             case 3:
@@ -145,12 +134,12 @@ void DrawContext::CullViews(RenderDevice* device, int)
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             normals.Add(node);
-                            node->stamp = DAT_00502470;
+                            node->stamp = g_drawStamp;
                         }
                     // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                     } else if (s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                         normals.Add(node);
-                        node->stamp = DAT_00502470;
+                        node->stamp = g_drawStamp;
                     }
                 }
             }
@@ -179,60 +168,61 @@ void DrawContext::CullViews(RenderDevice* device, int)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8160
-void DrawContext::DrawViews(DrawDevice* device, void* view)
+void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
-    int zero = 0;
-    DAT_00581db4.Resize0();
-    zero = 0;
-    DAT_00581dc4.Fill(0, &zero);
-    zero = 0;
-    DAT_00581dd4.Fill(0, &zero);
-    DAT_0057bdb0 = device->Slot88(0xb);
-    device->Slota0(&unk188);
-    if (unk178.mode) {
-        device->Slot84(0xd, 1);
-        device->Slot90(unk178.mode, &unk174, unk178.a, unk178.b, unk178.c);
+    // 2026-12-24 (iteration 340): the queue's own three lists (previous lines, through stand-ins at 0x581db4 / dc4 / dd4: commit aa0cbe30).
+    g_drawQueue.Clear();
+    g_drawQueue.zero = device->GetRenderState(RS_NO_BLENDING);
+    device->SetAmbient(&ambient);
+    if (fogMode) {
+        device->SetRenderState(RS_FOG, 1);
+        device->SetFog(fogMode, &fogColor, fog.x, fog.y, fog.z);
     } else {
-        device->Slot84(0xd, 0);
+        device->SetRenderState(RS_FOG, 0);
     }
-    device->Slot94();
-    for (int i = 0; i < specials.m_count; i++)
-        device->Slot9c(specials.m_data[i], i);
-    device->SetMatrix(1);
-    for (SceneNode** it = solids.m_data; it != solids.m_end; ++it) {
+    device->DisableLights();
+    for (int i = 0; i < lights.Count(); i++)
+        device->SetLight(lights[i], i);
+    device->ResetWorldMatrix(1);
+    for (SceneNode** it = solids.Begin(); it != solids.End(); ++it) {
         if (*it)
-            (*it)->Draw(device, view, &DAT_0057bda0);
+            (*it)->Draw(device, view, &g_drawQueue);
     }
-    for (SceneNode** nit = normals.m_data; nit != normals.m_end; ++nit) {
+    for (SceneNode** nit = normals.Begin(); nit != normals.End(); ++nit) {
         if (*nit)
-            (*nit)->Draw(device, view, &DAT_0057bda0);
+            (*nit)->Draw(device, view, &g_drawQueue);
     }
-    DAT_0057bda0.Flush(device, 1);
+    g_drawQueue.Flush(device, 1);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b82f0
-void DrawContext::BeginQueue(DrawDevice* device, int unused)
+void DrawContext::BeginQueue(RenderDevice* device, Camera*)
 {
-    DAT_0057bda0.Begin(device);
+    g_drawQueue.Begin(device);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8310
-void DrawContext::Slot1(void* view)
+void DrawContext::UpdateWorldTransforms(void* view)  // 0x4
 {
     for (int n = roots.m_count, i = 0; n > 0; n--, i++)
-        roots.m_data[i]->Slot1(view);
+        roots.m_data[i]->UpdateWorldTransforms(view);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8340
 void DrawContext::StampVisible()
 {
-    int stamp = DAT_00502470;
+    int stamp = g_drawStamp;
     SceneNode** p;
     for (p = solids.m_data; p != solids.m_end; p++)
         (*p)->stamp = stamp;
     for (p = normals.m_data; p != normals.m_end; p++)
         (*p)->stamp = stamp;
-    for (p = specials.m_data; p != specials.m_end; p++)
+    for (p = lights.m_data; p != lights.m_end; p++)
         (*p)->stamp = stamp;
 }
 
+// 2026-12-24 (iteration 343): the destructor of the four node lists, called only by the constructor's unwind funclets 0x4df7b1..0x4df7db;
+// tools/link.py found it missing from our lists.
+// FUNCTION: RALLYTROPHY 0x4b8580
+// SYMBOL: ??1?$Array@PAVSceneNode@@@@QAE@XZ
+typedef void Generated_4b8580();

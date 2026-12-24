@@ -3,6 +3,7 @@
 // Map: analysis/range-4649f0.md section 1.
 #include <string>
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -36,7 +37,7 @@ static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
 static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
-void FUN_0048e660_plain();          // the folded empty function 0x48e660
+void EmptyFunction();          // the folded empty function 0x48e660
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -102,6 +103,7 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x464c10
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
 // backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
 // caller's `view` matrix and projection.
@@ -109,18 +111,17 @@ inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, f
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
 void Car::SetupMirrorCamera(ViewManager* view)
 {
-    MirrorCar* car = (MirrorCar*)this;
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    CarBody* body = car->body;
+    CarBody* body = this->body;
     Vec3 eye = body->boundsA.c;
     eye.z = body->boundsA.b.z;
     eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
     const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     MIRROR_TRANSFORM();
-    CarBody* b = car->body;
+    CarBody* b = this->body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];
     s_view.local.m[2] = b->local.m[2];
@@ -145,17 +146,17 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.world.m[13] = s_view.position.y;
     s_view.world.m[14] = s_view.position.z;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    RenderDevice* device = DAT_0056b0ac;
+    RenderDevice* device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
-    device->vf48(s_view.world.m, 1);
-    SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
+    device->SetCameraMatrix(s_view.world.m, 1);
+    SetProjection(g_renderDevice, s_view.fov, s_view.nearPlane, s_view.farPlane);
     // 2026-12-20 (iteration 283): ViewFrustum::Init (previous line `((SkidFrustum*)&s_frustum)->Init(DAT_0056b0ac);`: commit 6fad110).
-    s_frustum.Init(DAT_0056b0ac);
+    s_frustum.Init(g_renderDevice);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
+    device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(view->world.m, 1);`: commit f85f30c).
-    device->vf48(view->world.m, 1);
-    SetProjection(DAT_0056b0ac, view->fov, view->nearPlane, view->farPlane);
+    device->SetCameraMatrix(view->world.m, 1);
+    SetProjection(g_renderDevice, view->fov, view->nearPlane, view->farPlane);
 }
 
 // 2026-12-20 (iteration 282): a Car member (Car::DrawCar calls it on the viewer car with the other car's CarBody); the object is that
@@ -178,7 +179,7 @@ int MirrorCar::CanSee(MirrorObject* object)
 int Car::CanSee(CarBody* body)
 {
     int visible = 0;
-    if (DAT_00501308 && DAT_0050146c && !(body->flags & 3)) {
+    if (g_options.mirrorEnabled && g_race.replaySpeed && !(body->flags & 3)) {
         // 2026-12-20 (iteration 283): ViewFrustum::TestSphere (previous line
         // `if (((MirrorFrustum*)&s_frustum)->TestSphere(&body->boundsA, body->world.m)) {`: commit 6fad110).
         if (s_frustum.TestSphere(&body->boundsA, body->world.m)) {
@@ -189,6 +190,7 @@ int Car::CanSee(CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Renders the rear-view mirror: same camera as 0x464c10, then a second scene pass (stage, shadows, lights) into
 // the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
@@ -196,21 +198,20 @@ int Car::CanSee(CarBody* body)
 // History: analysis/history/unk_464ab0.md
 void Car::DrawMirror(float dt)
 {
-    MirrorCar* car = (MirrorCar*)this;
-    if (!DAT_00501308) {
+    if (!g_options.mirrorEnabled) {
         return;
     }
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    Vec3 eye = car->body->boundsA.c;
-    eye.z = car->body->boundsA.b.z;
-    eye.y = car->body->boundsA.b.y * 0.85f + car->body->world.m[17] * 0.15f;
-    const float* matrix = car->body->world.m;
+    Vec3 eye = body->boundsA.c;
+    eye.z = body->boundsA.b.z;
+    eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
+    const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     float* result = &s_view.position.x;
     MIRROR_TRANSFORM();
-    CarBody* b = car->body;
+    CarBody* b = body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];
     s_view.local.m[2] = b->local.m[2];
@@ -235,95 +236,94 @@ void Car::DrawMirror(float dt)
     s_view.world.m[13] = s_view.position.y;
     s_view.world.m[14] = s_view.position.z;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);`: commit f85f30c).
-    DAT_0056b0ac->SetRenderState(0xe, 1);
+    g_renderDevice->SetRenderState(RS_MIRRORED, 1);
     s_context.ClearViews();
-    FUN_0048e660_plain();
-    MirrorStage* stage = (MirrorStage*)car->stage;
-    car->stage->CollectVisible(&s_view, &s_context);
-    MirrorContext* ctx = (MirrorContext*)&s_context;
-    ctx->unk188 = stage->unk1c4;
-    ctx->unk188 = stage->unk1c4;
-    ctx->unk180 = PassFloat(stage->unk1b4);
-    ctx->unk18c = stage->unk1c8;
-    ctx->unk190 = stage->unk1cc;
-    ctx->unk174 = stage->unk1a8;
-    ctx->unk178 = stage->unk1ac;
-    ctx->unk17c = stage->unk1b0;
-    ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
+    EmptyFunction();
+    Stage* stage = stageRef.stage;
+    stageRef.stage->CollectVisible(&s_view, &s_context);
+    DrawContext* ctx = &s_context;
+    // 2026-12-24 (iteration 341): whole assignments as in the race loop, and the store of ambient.x is no longer written twice; the density goes through
+    // the FPU (PassFloat). Previous lines: commit 14e29c31.
+    ctx->ambient = stage->scene.ambientColor;
+    ctx->fogColor = stage->scene.fogColor;
+    ctx->fog.x = stage->scene.fog.x;
+    ctx->fog.y = stage->scene.fog.y;
+    ctx->fog.z = PassFloat(stage->scene.fog.z);
+    ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
     // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
 #if 0
-    DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, (Car*)this);
+    DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, this);
 #endif
-    DAT_00501450->DrawSetupExcept(&s_context, &s_view, (Car*)this);
+    g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
 #endif
-    s_context.Slot1(0);
+    s_context.UpdateWorldTransforms(0);
     int vx, vy, vw, vh;
-    float mx = DAT_0056aea8; mx *= s_mirrorPos.x;
+    float mx = g_screenScaleX; mx *= s_mirrorPos.x;
     int x = FloatToInt(mx);
-    float my = DAT_0056aeac; my *= s_mirrorPos.y;
+    float my = g_screenScaleY; my *= s_mirrorPos.y;
     int y = FloatToInt(my);
-    int w = FloatToInt(s_mirrorSize.x * DAT_0056aea8);
-    int h = FloatToInt(s_mirrorSize.y * DAT_0056aeac);
-    ((MirrorDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
-    ((MirrorDevice*)DAT_0056b0ac)->SetViewport(x, y, w, h);
+    int w = FloatToInt(s_mirrorSize.x * g_screenScaleX);
+    int h = FloatToInt(s_mirrorSize.y * g_screenScaleY);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->SetViewport(x, y, w, h);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    RenderDevice* device = DAT_0056b0ac;
+    RenderDevice* device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot24(2);`: commit f85f30c).
-    device->vf24(2);
+    device->Clear(CLEAR_DEPTH);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
-    device->SetRenderState(1, 1);
+    device = g_renderDevice;
+    device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
+    device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
-    device->vf48(s_view.world.m, 1);
-    SetProjection(DAT_0056b0ac, s_view.fov, s_view.nearPlane, s_view.farPlane);
+    device->SetCameraMatrix(s_view.world.m, 1);
+    SetProjection(g_renderDevice, s_view.fov, s_view.nearPlane, s_view.farPlane);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
-    s_context.FUN_004b7c80(DAT_0056b0ac, &s_view);
+    s_context.CullViews(g_renderDevice, &s_view);
     // 2026-12-18 (iteration 265): the mirror's camera is passed as the Camera (was `(int)&s_view`). Old line:
 #if 0
-    DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, (Car*)this);
+    DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, this);
 #endif
     // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
 #if 0
-    DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, (Car*)this);
+    DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, this);
 #endif
-    DAT_00501450->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
-    // 2026-12-19 (iteration 276): the RenderDevice (previous line `car->stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
-    car->stage->RenderSky(DAT_0056b0ac, &s_view);
+    g_race.netRace->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
+    stageRef.stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
-    s_context.FUN_004b8160(DAT_0056b0ac, &s_view);
+    s_context.DrawViews(g_renderDevice, &s_view);
     // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
-    DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, (Car*)this);
+    DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, this);
 #endif
-    DAT_00501450->DrawLightsExcept(&s_context, &s_view, (Car*)this);
+    g_race.netRace->DrawLightsExcept(&s_context, &s_view, this);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
-    device->SetRenderState(1, 1);
-    DAT_00501450->DrawNameTags(&s_view);
+    device = g_renderDevice;
+    device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);
+    g_race.netRace->DrawNameTags(&s_view);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
+    device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).
-    device->vf32(3);
-    // 2026-12-19 (iteration 276): the RenderDevice (previous line `car->stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);`: commit bed2c18).
-    car->stage->UpdateWeather(DAT_0056b0ac, &s_view, &s_context, 0.0f);
+    device->Flush(3);
+    // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);`: commit bed2c18).
+    stageRef.stage->UpdateWeather(g_renderDevice, &s_view, &s_context, 0.0f);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
+    device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).
-    device->vf32(3);
+    device->Flush(3);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
-    device->SetRenderState(0xe, 0);
+    device = g_renderDevice;
+    device->SetRenderState(RS_MIRRORED, 0);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
-    device->SetRenderState(1, 2);
-    ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
+    device = g_renderDevice;
+    device->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
+    g_renderDevice->SetViewport(vx, vy, vw, vh);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
-    device = DAT_0056b0ac;
-    device->SetRenderState(0xd, 0);
+    device = g_renderDevice;
+    device->SetRenderState(RS_FOG, 0);
 }
 
 // Compiler-generated pieces of the file-scope statics (four per static: init-table wrapper, constructor,

@@ -9,6 +9,7 @@ template <class T>
 class CarList {
 public:
     struct Node {
+        Node() { prev = 0; next = 0; data = 0; }
         ~Node() {}
         Node* Next();  // 0x464990 (out of line: the constructor calls it)
         T Data();      // 0x4649a0

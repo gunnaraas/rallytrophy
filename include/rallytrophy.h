@@ -16,13 +16,12 @@
 #include <string>
 
 /* Globals */
-extern char DAT_0056b300[0x400]; /* game install directory */
-extern HKEY DAT_0056b0a8;        /* HKLM\Software\Bugbear\Rally Trophy */
-extern char DAT_00501634[];      /* "HDPath" */
+extern char g_installPath[0x400]; /* game install directory */  // 0x56b300
+extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0x56b0a8
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
-    int GetRefreshCount() const { return refreshCount; }
+    // 2026-12-24 (iteration 342): GetRefreshCount(), which nothing called, is gone (keeps the symbol count LoadConfig 0x411600 depends on). Previous line: commit 1c250117.
     int GetRefresh(int index) const { return refresh[index]; }
     DWORD GetAntialias() const { return antialias; }
 
@@ -34,6 +33,23 @@ struct DisplayMode {
     int refreshCount; // 0x14
     int refresh[1];   // 0x18: refresh rates in Hz (0 = default)
 };
+
+// The numbers of RenderDevice::SetRenderState, Clear and SetDepthFunc.
+// 2026-12-24 (iteration 341): read from the switch of bbdx8.dll (1.00) at 0x10009410; 2, 3, 4 and 10 do nothing there.
+enum RenderState {
+    RS_CULL_MODE = 1,          // CullMode
+    RS_DEPTH_WRITE = 5,    // D3DRS_ZWRITEENABLE
+    RS_TEXTURE_QUALITY = 6,
+    RS_TEXTURE_FILTER = 7, // 0 point, 1 linear, 2 anisotropic
+    RS_MIP_FILTER = 8,     // 0 none, 1 point, 2 linear
+    RS_MIP_LEVELS = 9,     // stored, not read
+    RS_NO_BLENDING = 11,   // materials are alpha tested instead of blended
+    RS_FOG = 13,          // D3DRS_FOGENABLE
+    RS_MIRRORED = 14      // stored for the game (the mirror's view is flipped)
+};
+enum CullMode { CULL_NONE, CULL_CLOCKWISE, CULL_COUNTERCLOCKWISE };
+enum ClearFlags { CLEAR_COLOR = 1, CLEAR_DEPTH = 2 };   // RenderDevice::Clear
+enum DepthFunc { DEPTH_LESS_EQUAL = 4, DEPTH_ALWAYS = 8 }; // the values of D3DCMPFUNC
 
 // Renderer device implemented by the plugin DLL (Device/bbdx8.dll). Only the
 // vtable slots and fields the game uses so far are named; slot N is at +4*N.
@@ -48,7 +64,7 @@ public:
     virtual void vf06();
     virtual void vf07();
     virtual char ReadChar(); // 0x20: next typed character
-    virtual void vf09();
+    virtual void FlushChars(); // 0x24: forget the typed characters
     virtual void vf10();
     virtual HWND OpenWindow(HINSTANCE instance, const char* title, HICON icon, HCURSOR cursor,
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
@@ -66,7 +82,7 @@ public:
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
     virtual void vf16();
-    virtual void vf17();
+    virtual float GetAspect(); // 0x44: pixel aspect of the display mode
     // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
     // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
     // (include/unk_481390.h) declares them. Old lines:
@@ -84,7 +100,7 @@ public:
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
 #endif
-    virtual void Clear(class RectArg color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
+    virtual void SetClearColor(class ColorF color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
     // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
     // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
@@ -92,14 +108,14 @@ public:
     virtual void vf23();
     virtual void vf24();
 #endif
-    virtual void vf23(float value); // 0x5c
-    virtual void vf24(int value);   // 0x60
+    virtual void SetClearDepth(float value); // 0x5c
+    virtual void Clear(int flags);  // 0x60: ClearFlags
     virtual void vf25();
     virtual void vf26();
     virtual int BeginScene(); // 0x6c
     virtual void EndScene(); // 0x70
-    virtual void vf29();
-    virtual void vf30();
+    virtual void PushRenderTarget();  // 0x74
+    virtual void PopRenderTarget();  // 0x78
 #if 0 // 2026-12-19 (iteration 276): slot 31 (0x7c) is the render-target select: the shadow's `SetRenderTarget(spriteA.texture, 0, 0, 0)`
       // (include/unk_46fdf0.h, src/unk_46fdf0.cpp) and the environment map's `BeginFace(car->target, face, 1, 1)` (include/unk_459230.h,
       // src/unk_459230.cpp) call it through device views of DAT_0056b0ac with a texture and three ints. Old line:
@@ -109,10 +125,10 @@ public:
 #if 0 // 2026-12-19 (iteration 275): RaceLoop pushes the mode (`push 3; call [eax+0x80]`, five sites). Old line:
     virtual void vf32();
 #endif
-    virtual void vf32(int mode);  // 0x80
+    virtual void Flush(int mode); // 0x80
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
-    virtual void vf35(class Sprite* material); // 0x8c: select the material
+    virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
     // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
     // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
@@ -120,9 +136,9 @@ public:
 #if 0
     virtual void vf36();
 #endif
-    virtual void vf36(int mode, void* value, float a, float b, float c); // 0x90
-    virtual void vf37();
-    virtual void vf38(int value); // 0x98
+    virtual void SetFog(int mode, class Color* color, float a, float b, float c); // 0x90
+    virtual void DisableLights();  // 0x94
+    virtual void EnableLights(int value); // 0x98
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
     // it (DrawDevice::Slot9c).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
@@ -130,40 +146,40 @@ public:
 #if 0
     virtual void vf39();
 #endif
-    virtual void vf39(void* light, int index); // 0x9c
+    virtual void SetLight(class SceneNode* light, int index); // 0x9c
 #if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
       // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
       // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
       // exact at +1 symbol only: typedef probes 0..8). Old line:
     virtual void vf40();
 #endif
-    virtual void vf40(const class Vec3* value); // 0xa0
+    virtual void SetAmbient(const class Vec3* value); // 0xa0
 #if 0 // 2026-12-17 (iteration 259): see vf23 above
     virtual void vf41();
 #endif
-    virtual void vf41(int mode, float a, float b); // 0xa4
-    virtual void vf42(int value); // 0xa8
+    virtual void SetAlphaTest(int mode, float a, float b); // 0xa4
+    virtual void SetDepthFunc(int value); // 0xa8
     virtual void vf43();
-    virtual void vf44(int value); // 0xb0
-    virtual void vf45();
-    virtual void vf46(const float* world, int flag); // 0xb8: set the world matrix
-    virtual void vf47();
-    virtual void vf48(const float* matrix, int flag); // 0xc0
-    virtual void vf49();
+    virtual void ResetWorldMatrix(int value); // 0xb0
+    virtual void GetWorldMatrix();  // 0xb4
+    virtual void SetWorldMatrix(const float* world, int flag); // 0xb8: set the world matrix
+    virtual void GetCameraMatrix();  // 0xbc
+    virtual void SetCameraMatrix(const float* matrix, int flag); // 0xc0
+    virtual void GetProjectionMatrix();  // 0xc4
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf50();
 #endif
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
-    virtual void vf51(float a, float b, float c, float d, int flag); // 0xcc
+    virtual void SetPerspective(float a, float b, float c, float d, int flag); // 0xcc
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0xd0 is SetupFrustum(ViewFrustum*) (include/unk_4ba440.h's FrustumDevice view). Old line:
     virtual void vf52();
 #endif
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
     // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void vf53();
-    virtual void vf54();
-    virtual void vf55();
-    virtual void vf56();
+    virtual void GetWorldViewMatrix();  // 0xd8
+    virtual void GetWorldViewProjectionMatrix();  // 0xdc
+    virtual void GetInverseWorldMatrix();  // 0xe0
     virtual const float* GetViewMatrix(); // 0xe4: current view matrix (4x4, row vectors)
     virtual const float* GetMatrixB(); // 0xe8: second matrix (4x4, row vectors; the view matrix's counterpart)
     virtual void vf59();
@@ -176,10 +192,10 @@ public:
     virtual void vf61();
     virtual void vf62();
 #endif
-    virtual void vf61(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
-    virtual void vf62(class Vec4* point); // 0xf8: clip space to screen, in place
+    virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
+    virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
-    virtual void vf64(class Mesh* mesh); // 0x100: draw a mesh
+    virtual void DrawBufferedMesh(class DynamicMesh* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
@@ -194,18 +210,18 @@ public:
     virtual void vf67();
 #endif
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
-    virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
+    virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
 #endif
-    virtual void DrawImage(class ConfigImage* image); // 0x118
-    virtual void vf71();
-    virtual void vf72();
-    virtual void vf73();
-    virtual void vf74();
+    virtual void DrawImage(class Texture* image); // 0x118
+    virtual class ModelUploadBuffer* CreateVertexBuffer(int format, int count, int flags, int type); // 0x11c (0 on failure)
+    virtual void DestroyVertexBuffer(ModelUploadBuffer* buffer); // 0x120
+    virtual ModelUploadBuffer* CreateIndexBuffer(int count, int flags, int type); // 0x124 (0 on failure)
+    virtual void DestroyIndexBuffer(ModelUploadBuffer* buffer); // 0x128
     virtual void LoadFileData(const char* name, void* data, int size, int slot); // 0x12c
-    virtual char vf76(int feature);                                    // 0x130
+    virtual char HasEffect(int feature);                               // 0x130
 
     int GetWidth() const { return m_width; }
     int GetHeight() const { return m_height; }
@@ -216,8 +232,12 @@ public:
     // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
     char unk10[0x10];
     class VidDevice* textures; // 0x20: texture/surface factory
-    int resourceVersion; // 0x24: compared with the chunk resources' version
+    int frame;      // 0x24: compared with the mesh animators' stamp (each runs once per frame)
     char m_active;  // 0x28: rendering possible (window active)
+    void SetTextInput(int on) { m_textInput = on; }
+    int m_textInput; // 0x2c: typed characters are queued
+    char unk30[0x5c - 0x30];
+    int m_charCount; // 0x5c: queued characters
 };
 
 // Programs the projection (field of view, aspect 1, near, far) through vf51. The original stores the three float
@@ -225,7 +245,7 @@ public:
 // the mirror 0x464ab0..). 2026-12-17 (iteration 259): one inline here for the copies of src/unk_464ab0.cpp and src/unk_472c90.cpp.
 inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
 {
-    device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
+    device->SetPerspective(fov, 1.0f, nearPlane, farPlane, 1);
 }
 
 #ifdef RT_FILE_TYPED_LAYOUT
@@ -431,6 +451,12 @@ public:
         m_end++;
     }
 
+    // 2026-12-24 (iteration 341): the destructor and the four accessors come from DrawArray (include/unk_4b7a40.h), the same template.
+    ~Array() { operator delete(m_data); }
+    void Clear() { m_end = m_data; m_count = 0; }
+    T* Begin() { return m_data; }
+    T* End() { return m_end; }
+    int Count() { return m_count; }
     T& operator[](int index) { return m_data[index]; }
 
     T* m_data;      // 0x0
@@ -512,7 +538,7 @@ public:
     ~MouseInput();                     // 0x4b6bf0: removes it with the last
     Vec2* GetPosition();               // 0x4243c0: &cursor
     void SetPosition(Vec2* position);  // 0x4b6d00: moves the system cursor there
-    // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in src/input_mouse.cpp's TU only (a
+    // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in include/mouse_cursor.h (a
     // static data member declaration in this header renumbers every TU's `_$E` symbols; see the dated note there).
 };
 // A loaded renderer plugin DLL.
@@ -530,7 +556,7 @@ public:
     ~RenderPluginLoader();                               // 0x4bbe20
     int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
     int SelectDevice(DisplayAdapter* adapter); // selects the adapter
-    List<RenderDevice*>* FUN_00403c90();       // all devices
+    List<RenderDevice*>* GetDevices();       // all devices
     void UnloadPlugins();                       // unloads the plugins
 
     List<RenderDevice*> m_devices; // 0x0
@@ -544,6 +570,7 @@ public:
     ~BinkVideo();                                                 // 0x40a060
     void Render(RenderDevice* device);                            // 0x40a0f0
     int Update();                                                 // 0x40a4a0: -1 done, 1 new frame
+    void EmptyStub();                                             // 0x48e660 (empty, folded): called after creation and per frame
 
 private:
     char m_data[0xac];
@@ -570,7 +597,7 @@ private:
 };
 #endif
 
-extern char DAT_0057b9f4; /* quit requested */
+extern char g_quitRequested; /* quit requested */  // 0x57b9f4
 
 int PumpMessages(int wait); /* pumps window messages; 0 once the game should quit */
 
@@ -614,30 +641,28 @@ public:
 };
 
 /* winmain.cpp */
-extern CommandLine* DAT_0056b0c4;
-extern int DAT_0056b998;  /* "setup" on the command line: only show the setup dialog */
-extern char DAT_00501471; /* "/s" */
-extern char DAT_00501472; /* "/r" */
-extern HICON DAT_0056b98c;
-extern Array<AdapterEntry> DAT_0056b968; /* display adapters (setup dialog) */
-extern HANDLE DAT_0056b960, DAT_0056b964; /* setup dialog images */
-int FUN_004a2270(void);
-BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
-extern int DAT_0056b984;           /* selected adapter */
-extern int DAT_0056b988;           /* selected sound device */
-extern int DAT_0056b0f8;           /* setup dialog: advanced options enabled */
+extern CommandLine* g_commandLine;  // 0x56b0c4
+extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */  // 0x56b998
+extern HICON g_appIcon;  // 0x56b98c
+extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */  // 0x56b968
+extern HANDLE g_setupImage1, g_setupImage0; /* setup dialog images */  // 0x56b960, 0x56b964
+int SelectSavedDevice(void);
+BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
+extern int g_selectedAdapter;           /* selected adapter */  // 0x56b984
+extern int g_selectedSoundDevice;           /* selected sound device */  // 0x56b988
+extern int g_setupAdvancedOptions;           /* setup dialog: advanced options enabled */  // 0x56b0f8
 const char* GetLanguageName(int index);  /* language name */
 // WinMain-owned subsystem objects (roles observed from their constructors and
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
-extern T_56b0b0* DAT_0056b0b0;
+extern T_56b0b0* g_soundSystem;  // 0x56b0b0
 // 2026-12-18 (iteration 269): renamed to ControllerInput (previous line `extern T_56b0b4* DAT_0056b0b4;`: commit 403cd46).
-extern ControllerInput* DAT_0056b0b4;
-extern NetSession* DAT_0056b0b8;
-extern T_56b0bc* DAT_0056b0bc;
+extern ControllerInput* g_controllerInput;  // 0x56b0b4
+extern NetSession* g_netSession;  // 0x56b0b8
+extern T_56b0bc* g_keyboardInput;  // 0x56b0bc
 // 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
-extern MouseInput* DAT_0056b0c0;
-extern RenderPluginLoader* DAT_0056b980;
+extern MouseInput* g_mouseInput;  // 0x56b0c0
+extern RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
 void FreeLanguageTexts(void);
 void FillDisplayModeCombo(HWND dialog);
 void FillRefreshAndAntialiasCombos(HWND dialog);
@@ -648,8 +673,8 @@ void PlayJoWooDLogo(void);
 void PlayIntroVideo(void);
 void FreeArchiveCaches(void);
 unsigned short GetFpuControlWord(void);
-extern RenderDevice* DAT_0056b0ac; /* active renderer device */
-extern void* DAT_0056b0fc[0x40];   /* file data loaded by LoadShaderFile */
+extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
+extern void* g_shaderFiles[0x40];   /* file data loaded by LoadShaderFile */  // 0x56b0fc
 // Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
 #define SETTINGS_MAGIC 0x20011015
 struct Settings {
@@ -662,7 +687,7 @@ struct Settings {
     int bpp;           // 0x70
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
-    char unk7c;        // 0x7c: window creation flag (cleared if the mode fails)
+    char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
     char unk7d;        // 0x7d
     char unk7e;        // 0x7e: set by FUN_004a45c0
     int language;      // 0x80: index into the language list
@@ -672,55 +697,136 @@ struct Settings {
     int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
     int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
 };
-extern Settings DAT_0056b8c8;
-extern int DAT_0056b990;
+extern Settings g_settings;  // 0x56b8c8
+extern int g_settingsMissing;  // 0x56b990
 bool FileExists(const char* name); /* file exists */
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);
-extern LARGE_INTEGER DAT_00501530; /* performance counter frequency */
-extern int DAT_0056b0ec, DAT_0056b0f0, DAT_0056b0f4;
-extern int DAT_005015bc[5], DAT_005015d0[5], DAT_005015e4[5], DAT_005015f8[5], DAT_0050160c[5], DAT_00501620[5];
-// Option blocks saved in the progress file (initialised data in .data).
-extern int DAT_00501300[0x41];  /* player profile ("Player 1" at +0x38) */
-extern int DAT_00501408, DAT_0050140c, DAT_00501410, DAT_00501414;
-extern int DAT_00501418[8];     /* detail settings ([0]-[5] set by AutoDetectDetail) */
-extern int DAT_00501438[6];
-extern int DAT_00501478, DAT_0050147c, DAT_00501480;
-extern int DAT_00501498[0x16];  /* [18]-[21] look like unlock bitmasks */
+extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
+extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
+extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
+// Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
+// VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
+struct RenderOptions {
+    int unk00;                 // 0x00: set by OpenWindowAndCreateSubsystems, never read
+    int renderToTexture;       // 0x04: the device can render into textures
+    int cubeReflections;       // 0x08
+    int standardReflections;   // 0x0c
+    int loadCarEnvMaps;        // 0x10
+    int alphaBlendingOff;      // 0x14
+    float drawDistance;        // 0x18
+};
+extern RenderOptions g_renderOptions;  // 0x5012e0
+// Saved in the progress file: GameOptions, ForceOptions, DetailOptions, SoundVolumes, AssistOptions, UnlockState.
+struct GameOptions {
+    int imperialUnits;         // 0x00: miles instead of kilometres
+    int ghostCarEnabled;       // 0x04
+    int mirrorEnabled;         // 0x08
+    int nameTagsEnabled;       // 0x0c
+    int gaugesEnabled;         // 0x10
+    int ghostMode;             // 0x14
+    int damageEffects;         // 0x18
+    int wildlifeEnabled;       // 0x1c
+    int availableCars;         // 0x20: index into UnlockState::availableCarMasks
+    int kickoutTime;           // 0x24
+    int selectedCamera;        // 0x28: 0..5
+    int difficulty;            // 0x2c: enum Difficulty
+    int arcadeLapsOption;      // 0x30: index into g_arcadeLapCounts
+    int playerCount;           // 0x34
+    char playerNames[6][30];   // 0x38
+    int playerNationalities[6];        // 0xec
+};
+extern GameOptions g_options;  // 0x501300
+struct ForceOptions {
+    int enabled;               // 0x00
+    int level;                 // 0x04: percent
+    int sensitivity;           // 0x08: percent
+    int deadZone;              // 0x0c: percent
+};
+extern ForceOptions g_forceOptions;  // 0x501408
+struct DetailOptions { // [0x00]-[0x14] set by AutoDetectDetail
+    int viewDistance;          // 0x00: percent
+    int track;                 // 0x04: 0..3
+    int opponents;             // 0x08: 0..4
+    int player;                // 0x0c: 0..4
+    int effects;               // 0x10: 0 off, 2 high
+    int reflections;           // 0x14: 0 off, 1 standard, 2 cube
+    int alphaBlending;         // 0x18
+    int fog;                   // 0x1c
+};
+extern DetailOptions g_detail;  // 0x501418
+struct SoundVolumes { // percent
+    int engine;                // 0x00
+    int effects;               // 0x04
+    int speech;                // 0x08
+    int ingameMusic;           // 0x0c
+    int menuMusic;             // 0x10
+    int unk14;                 // 0x14: 1, only saved and loaded
+};
+extern SoundVolumes g_volumes;  // 0x501438
+// The race that is set up or running.
+struct RaceSetup {
+    class NetRace* netRace;    // 0x00: the network race mode
+    int networkGame;           // 0x04
+    int arcadeMode;            // 0x08
+    int damageEnabled;         // 0x0c
+    int ftcRace;               // 0x10
+    int gameMode;              // 0x14: enum GameMode
+    int lapCount;              // 0x18
+    int replaySpeed;           // 0x1c: 1 normal, 2 paused, 3 slow, 4 fast
+    BYTE demoMode;             // 0x20: demo / attract mode
+    char sessionScores;        // 0x21: "/s"
+    char relayRace;            // 0x22: "/r"
+    BYTE dataCorrupted;        // 0x23: a checksum was wrong
+};
+extern RaceSetup g_race;  // 0x501450
+struct AssistOptions {
+    int paceNotesEnabled;      // 0x00
+    int speechEnabled;         // 0x04
+    int qualifyRequired;       // 0x08
+};
+extern AssistOptions g_assists;  // 0x501478
+struct UnlockState {
+    int rallies;               // 0x00: rallies unlocked
+    int arcadeRallies;         // 0x04
+    int stages[5];             // 0x08: per rally
+    int arcadeStages[5];       // 0x1c
+    BYTE expert;               // 0x30
+    BYTE arcadeExpert;         // 0x31
+    DWORD cars;                // 0x34: a bit per car
+    DWORD arcadeCars;          // 0x38
+    DWORD carsByDifficulty[3]; // 0x3c: cars allowed per enum Difficulty
+    int availableCars[4];      // 0x48: cars allowed per GameOptions::availableCars
+};
+extern UnlockState g_unlocks;  // 0x501498
 
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
 struct Progress {
     DWORD magic;              // 0x000
-    int player[0x41];         // 0x004
-    int unk108;               // 0x108
-    int unk10c;               // 0x10c
-    int unk110;               // 0x110
-    int unk114;               // 0x114
-    int detail[8];            // 0x118
-    int unk138[6];            // 0x138
+    GameOptions options;      // 0x004
+    ForceOptions force;       // 0x108
+    DetailOptions detail;     // 0x118
+    SoundVolumes volumes;     // 0x138
     unsigned char key[20];    // 0x150: product key blob
-    int unk164[0x16];         // 0x164
-    int unk1bc;               // 0x1bc
-    int unk1c0;               // 0x1c0
-    int unk1c4;               // 0x1c4
+    UnlockState unlocks;      // 0x164
+    AssistOptions assists;    // 0x1bc
 };
-extern Progress DAT_0056b700;
-extern int DAT_0056b994;
+extern Progress g_progress;  // 0x56b700
+extern int g_progressInvalid;  // 0x56b994
 void LoadProgressFile(const char* name);
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
 void LoadShaderFile(const char* name, int slot);
 void SaveSettingsFile(const char* name, int flag);
 void AutoDetectDetail(void);
-int FUN_004a1fe0(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
+int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
-extern HWND DAT_0056b0cc;          /* game window */
-extern float DAT_0056aea8, DAT_0056aeac; /* screen size relative to 1024x768 */
-extern int DAT_005012e0, DAT_005012e8, DAT_005012ec;
-extern int DAT_005015b0[], DAT_00501590[];
+extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
+extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
+extern int g_sampleRates[], g_voiceCounts[];  // 0x5015b0, 0x501590
 void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
@@ -745,7 +851,8 @@ public:
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
 struct ConfigVector2 { ~ConfigVector2() {} float values[2]; };
 struct ConfigVector3 { ~ConfigVector3() {} float values[3]; };
-struct ConfigVector4 { ~ConfigVector4() {} float values[4]; };
+// 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
+struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
 template<class T, int Type> class ConfigValue : public ConfigEntry {
 public:
@@ -788,22 +895,20 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-extern int DAT_00501454;
-extern unsigned char DAT_00501473;
-extern unsigned short DAT_004f2c10[256];
+extern unsigned short g_crcTable[256];  // 0x4f2c10
 
 /* language.cpp: languages and the game's text table */
-extern char* DAT_005074e0[0x1a3]; /* texts of the current language */
-extern int DAT_00507b70[20];      /* language ids (PRIMARYLANGID) */
-extern std::string DAT_00507bc0[20]; /* language initials */
-extern std::string DAT_00507d00[20]; /* language names */
-extern ConfigKey DAT_004f2598[];     /* keys of language.ini */
-extern int DAT_00507e44;          /* texts loaded */
-extern char DAT_005070e0[0x400];  /* line buffer for loading texts */
-extern char DAT_00507e84[];       /* current statement */
-extern int DAT_00508284;          /* parse position */
-extern int DAT_00508288;          /* parse buffer size */
-extern char* DAT_0050828c;        /* parse buffer */
+extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0
+extern int g_languageIds[20];      /* language ids (PRIMARYLANGID) */  // 0x507b70
+extern std::string g_languageInitials[20]; /* language initials */  // 0x507bc0
+extern std::string g_languageNames[20]; /* language names */  // 0x507d00
+extern ConfigKey g_languageKeys[];     /* keys of language.ini */  // 0x4f2598
+extern int g_textsLoaded;          /* texts loaded */  // 0x507e44
+extern char g_textLine[0x400];  /* line buffer for loading texts */  // 0x5070e0
+extern char g_statement[];       /* current statement */  // 0x507e84
+extern int g_parsePos;          /* parse position */  // 0x508284
+extern int g_parseBufferSize;          /* parse buffer size */  // 0x508288
+extern char* g_parseBuffer;        /* parse buffer */  // 0x50828c
 const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
@@ -813,11 +918,9 @@ int ReadStatement(void);
 int ReadWord(char* word);
 unsigned short __stdcall SaveFpuControlWord(void);
 void LoadLanguageList(void);
-extern char DAT_0056ae78[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */
-extern unsigned char DAT_0056b0d8[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */
-extern char DAT_0056b1fc[];            /* product key typed into the key dialog */
-extern char DAT_00501774[];            /* "ERROR" */
-extern char DAT_00501cd4[];            /* invalid key message */
+extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
+extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
+extern char g_typedProductKey[];            /* product key typed into the key dialog */  // 0x56b1fc
 const char* GetProductKey(void);
 int ValidateProductKey(const char* key);     /* validates a product key */
 int PromptProductKey(HINSTANCE instance);
@@ -825,9 +928,9 @@ void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
 /* unk_4b7390.cpp */
-extern unsigned char DAT_0057ba28[0x100]; /* key states, indexed by virtual-key code */
-extern int DAT_0057ba20, DAT_0057ba24;
-extern int DAT_0057bc58;
+extern unsigned char g_keyPressed[0x100]; /* key states, indexed by virtual-key code */  // 0x57ba28
+extern int g_leftButtonPressed, g_rightButtonPressed;  // 0x57ba20, 0x57ba24
+extern int g_keyRepeatEnabled;  // 0x57bc58
 void SetKeyRepeatEnabled(int value);
 
 // Frame timer on top of timeGetTime. The first instance raises the multimedia

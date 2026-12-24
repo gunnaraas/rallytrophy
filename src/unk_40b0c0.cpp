@@ -27,7 +27,7 @@
 #endif
 #include "unk_40b560.h"
 
-extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
+float g_paceNoteGap = 16.0f;  // 0x4f2ffc
 
 
 static inline int TrailFloatToInt(float value)
@@ -62,8 +62,8 @@ U40A850Query::U40A850Query()
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in unk_4303e0.h).
 // 2026-12-15 (iteration 200): the members of the former HudGameView now live in GameView (include/unk_481390.h):
 //     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
-static HudVec2 DAT_005083d8(512.0f, 100.0f);
-static HudVec2 DAT_005083d0(64.0f, 64.0f);
+static HudVec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
+static HudVec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
 // FUNCTION: RALLYTROPHY 0x40b120
 // SYMBOL: _$E18
@@ -81,7 +81,7 @@ void Anchor40b170();
 // SYMBOL: _$E25
 void Anchor40b190();
 
-static HudVec2 DAT_005082d0[32] = {
+static HudVec2 g_paceNoteCells[32] = {  // 0x5082d0
     HudVec2(0.0f, 0.0f),
     HudVec2(0.25f, 0.0f),
     HudVec2(0.5f, 0.0f),
@@ -125,20 +125,20 @@ void Anchor40b1c0();
 void Anchor40b450();
 
 // FUNCTION: RALLYTROPHY 0x40b480
-U40B480::~U40B480()
+SurfaceZone::~SurfaceZone()
 {
     int i = 0;
     do {
-        if (slot[i] != -1) DAT_0056b0b0->ReleaseSpeech(slot[i]);
+        if (sound[i] != -1) g_soundSystem->ReleaseSpeech(sound[i]);
         i++;
     } while (i < 4);
 }
 
 // FUNCTION: RALLYTROPHY 0x40b4e0
-U40B4E0::U40B4E0()
+TrailQueue::TrailQueue()
 {
-    for (int i=0;i<4;i++) e4[i].v=-1;
-    Init();
+    for (int i=0;i<4;i++) color[i].value = -1;
+    Clear();
 }
 
 
@@ -158,12 +158,12 @@ void TrailQueue::Push(int corner, int t)
     int i = head;
     time[i] = t;
     used[i] = 1;
-    quad[i][0] = quad[i][6] = DAT_005082d0[corner].x;
-    quad[i][1] = quad[i][3] = DAT_005082d0[corner].y;
-    float dx = quad[i][0];
-    quad[i][2] = quad[i][4] = dx + DAT_004e13a4;
-    float dy = quad[i][1];
-    quad[i][5] = quad[i][7] = dy + DAT_004e13a4;
+    quad[i][0].x = quad[i][3].x = g_paceNoteCells[corner].x;
+    quad[i][0].y = quad[i][1].y = g_paceNoteCells[corner].y;
+    float dx = quad[i][0].x;
+    quad[i][1].x = quad[i][2].x = dx + 0.25f;
+    float dy = quad[i][0].y;
+    quad[i][2].y = quad[i][3].y = dy + 0.25f;
     head = (head + 1) & 3;
 }
 
@@ -182,8 +182,8 @@ void TrailQueue::Draw(int now)
             } else {
                 int age = now - t;
                 if (age < 500) {
-                    float scaled = (float)age * DAT_004e13b0; // original: (age * 0.002) * 255, VC6 regroups the one-liner
-                    scaled = scaled * DAT_004e13ac;
+                    float scaled = (float)age * 0.002f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+                    scaled = scaled * 255.0f;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
                     // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = alpha;`: commit f85f30c).
@@ -192,8 +192,8 @@ void TrailQueue::Draw(int now)
                 }
                 else if (age > 0x1194)
                 {
-                    float scaled = (float)(age - 0x1194) * DAT_004e13b0;
-                    scaled = scaled * DAT_004e13ac;
+                    float scaled = (float)(age - 0x1194) * 0.002f;
+                    scaled = scaled * 255.0f;
                     int delta = TrailFloatToInt(scaled);
                     // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).
                     color[k].a = (BYTE)(0xff - delta);
@@ -208,38 +208,38 @@ void TrailQueue::Draw(int now)
             }
         }
     }
-    if (alive == 0 || DAT_00501478 == 0) return;
+    if (alive == 0 || g_assists.paceNotesEnabled == 0) return;
     __int64 wideTotal = (unsigned int)total;
-    float s = (float)wideTotal * DAT_004e13a8;
-    if (s < DAT_004e1348) s = 1.0f;
+    float s = (float)wideTotal * (1.0f / 255.0f);
+    if (s < 1.0f) s = 1.0f;
     int height, width, dimension;
     float h;
     HudPoint uv[4];
     float step;
-    height = ((int*)DAT_0056b0ac)[1];
+    height = g_renderDevice->m_width;
     dimension = height;
-    float ys = (float)dimension * DAT_004e1358;
-    width = ((int*)DAT_0056b0ac)[2];
+    float ys = (float)dimension * (1.0f / 1024.0f);
+    width = g_renderDevice->m_height;
     dimension = width;
-    float xs = (float)dimension * DAT_004e1354;
-    uv[0].y = uv[1].y = DAT_005083d8.y * xs;
-    uv[2].y = uv[3].y = (DAT_005083d0.y + DAT_005083d8.y) * xs;
-    float fade = (s - DAT_004e1348) * DAT_004f2ffc;
-    float offset = (DAT_005083d0.x * s + fade) * DAT_004e138c;
-    float y = DAT_005083d8.x - offset;
+    float xs = (float)dimension * (1.0f / 768.0f);
+    uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;
+    uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
+    float fade = (s - 1.0f) * g_paceNoteGap;
+    float offset = (g_paceNoteSize.x * s + fade) * 0.5f;
+    float y = g_paceNoteOrigin.x - offset;
     y *= ys;
-    h = DAT_005083d0.x * ys;
-    step = DAT_004f2ffc * ys + h;
-    DAT_0056b0ac->vf38(0);
-    Sprite* spr = DAT_0056b0c8->paceNotes;
-    DAT_0056b0ac->vf35(spr);
+    h = g_paceNoteSize.x * ys;
+    step = g_paceNoteGap * ys + h;
+    g_renderDevice->EnableLights(0);
+    Sprite* spr = g_game->paceNotes;
+    g_renderDevice->SetMaterial(spr);
     unsigned i = head;
     for (int n = 4; n; n--) {
         if (used[i]) {
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
-            DAT_0056b0ac->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            g_renderDevice->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }
         i = (i + 1) & 3;

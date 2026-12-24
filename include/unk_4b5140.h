@@ -9,10 +9,5 @@
 #include "unk_46c2c0.h"
 #include "unk_4b9d30.h"
 // Additional matrix entry points not declared on the existing matrix aliases.
-struct BasisMatrix {
-    float m[16];
-    BasisMatrix(const FV3& a, const FV3& b, const FV3& c);
-    BasisMatrix* SetBasis(const FV3& a, const FV3& b, const FV3& c); // constructor entry alias, 0x4b5430
-
-};
+#include "basis_matrix.h"
 #endif

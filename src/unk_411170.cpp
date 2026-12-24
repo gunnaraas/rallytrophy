@@ -20,22 +20,23 @@
 #include "unk_411170.h"
 #include "unk_4758b0.h"             // Sky
 #include "unk_474c50.h"             // WeatherEffect
+#include "config_type.h"
+#include "game_options.h"
+#include "config_type.h"
 #if 0 // 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h, through stage.h); nothing else of the header is used here. Old line:
 #include "unk_40a850.h"             // U40A850Prop (Stage::StepElements)
 #endif
 
 
 // FUNCTION: RALLYTROPHY 0x411170
-// 2026-12-15 (iteration 234): argument casts: CollectHandles takes the draw context as its GrowArray view (the array at
-// +0x124), Sky / WeatherEffect / SceneNode::Render take the device and the view under their own view names
-// (SkyDevice / RenderDevice, Camera): the same objects, not unified yet.
+// 2026-12-24 (iteration 341): no argument casts left: CollectHandles and Sky::Update take the DrawContext. Previous lines: commit 14e29c31.
 // 2026-12-15 (iteration 236): the view is the Camera (the mirror passes its own camera); was `CollectHandles(Cell(view->pos), ...)`.
 void Stage::CollectVisible(Camera* view, DrawContext* context)
 {
-    CollectHandles(Cell(&view->position.x), (GrowArray*)context);
+    CollectHandles(Cell(&view->position.x), context);
     // 2026-12-18 (iteration 271): unk1374 is animalActive (previous line `if (unk1374 != 0)`: commit da8e196).
     if (animalActive != 0)
-        ((GrowArray*)context)->Add((int)owned13a4->owner);
+        context->roots.Add(owned13a4->owner);
     if (trackRecording != 0)
         AddPoint();
 }
@@ -96,7 +97,7 @@ static inline float Fov(MirrorView* v) { return v->fov; }
 
 // FUNCTION: RALLYTROPHY 0x411350
 // 2026-12-19 (iteration 276): the device is the RenderDevice (RaceDeviceSlots view): SetClear = vf51 (0xcc), Slot42 = vf42 (0xa8),
-// Slot32 = vf32 (0x80); the `(RenderDevice*)device` casts are gone. The three old definitions follow, disabled (previous commit bed2c18).
+// Slot32 = vf32 (0x80); the `device` casts are gone. The three old definitions follow, disabled (previous commit bed2c18).
 void Stage::RenderSky(RenderDevice* device, Camera* view)
 {
     obj18->position.x = view->position.x;
@@ -104,19 +105,19 @@ void Stage::RenderSky(RenderDevice* device, Camera* view)
     obj18->position.z = view->position.z;
     float saved = view->farPlane;
     view->farPlane = 3000.0f;
-    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    device->SetPerspective(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     SceneNode* obj = obj18;
-    device->SetRenderState(5, 0);
-    device->vf42(8);
-    obj->Slot1(0);
+    device->SetRenderState(RS_DEPTH_WRITE, 0);
+    device->SetDepthFunc(DEPTH_ALWAYS);
+    obj->UpdateWorldTransforms(0);
     obj->Render(device, view);
     if (sky != 0)
-        sky->Render((SkyDevice*)device, view);
-    device->vf32(3);
+        sky->Render(device, view);
+    device->Flush(3);
     view->farPlane = saved;
-    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
-    device->SetRenderState(5, 1);
-    device->vf42(4);
+    device->SetPerspective(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    device->SetRenderState(RS_DEPTH_WRITE, 1);
+    device->SetDepthFunc(DEPTH_LESS_EQUAL);
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
@@ -130,7 +131,7 @@ void Stage::UpdateWeather(RenderDevice* device, Camera* view, DrawContext* conte
 void Stage::UpdateSky(RenderDevice* device, Camera* view, DrawContext* context, float dt)
 {
     if (sky != 0)
-        sky->Update((SkyDevice*)device, view, (SkyWorld*)context, dt);
+        sky->Update(device, view, context, dt);
 }
 
 #if 0 // 2026-12-19 (iteration 276): the RaceDeviceSlots definitions (markers dropped: they stay with the new definitions above)
@@ -143,29 +144,29 @@ void Stage::RenderSky(RaceDeviceSlots* device, Camera* view)
     view->farPlane = 3000.0f;
     device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     SceneNode* obj = obj18;
-    device->SetRenderState(5, 0);
+    device->SetRenderState(RS_DEPTH_WRITE, 0);
     device->Slot42(8);
     obj->Slot1(0);
-    obj->Render((RenderDevice*)device, view);
+    obj->Render(device, view);
     if (sky != 0)
-        sky->Render((SkyDevice*)device, view);
+        sky->Render(device, view);
     device->Slot32(3);
     view->farPlane = saved;
     device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
-    device->SetRenderState(5, 1);
+    device->SetRenderState(RS_DEPTH_WRITE, 1);
     device->Slot42(4);
 }
 
 void Stage::UpdateWeather(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (obj6b0 != 0)
-        obj6b0->Update((RenderDevice*)device, view, (int)context, (int)this, dt);
+        obj6b0->Update(device, view, (int)context, (int)this, dt);
 }
 
 void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
 {
     if (sky != 0)
-        sky->Update((SkyDevice*)device, view, (SkyWorld*)context, dt);
+        sky->Update(device, view, context, dt);
 }
 #endif
 
@@ -185,18 +186,18 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
     }
 }
 
-struct S6Delta : U40Empty { float x, y, z; };
-
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)`,
 // `S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;`, `d.x = sph->x;`, `d.z = sph->z;`, `d.y = sph->y;`, `float r = sph->r;`: commit 893319e).
+// 2026-12-24 (iteration 339): the delta is a Vec3; the stand-in S6Delta is gone, which also keeps LoadConfig 0x411600 on its symbol-count tie
+// (include/model_object.h and scene_object.h gained declarations). Previous lines: commit 0d22901a
 void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
     S6Inner* in = (S6Inner*)&Cell(&sph->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
-        S6Delta d;
+        Vec3 d;
         d.x = sph->center.x;
         d.z = sph->center.z;
         d.y = sph->center.y;
@@ -218,23 +219,18 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 #undef protected
 #include <stdlib.h>
 #include <string.h>
-#include "unk_411600.h"
+// 2026-12-24 (iteration 341): include/unk_411600.h is gone: StageConfigLoader was the Stage. Previous lines: commit 14e29c31.
 #include "rallytrophy.h"
 
-extern ConfigKey DAT_004f3198[];     // 0x11d keys
-extern ConfigKey DAT_004f3a80[];     // 0x1a keys
-extern float DAT_004e13a8, DAT_004e13a0, DAT_0050150c, DAT_00501510, DAT_00501514;
-extern int DAT_00501464, DAT_00501460, DAT_0050132c;
-extern char DAT_004f3bd8[];          // "CPUSplit0": the digit at [8] is patched in the loop
-extern char DAT_004f3bc8[];          // "CPUFTCSplit0": digit at [11]
+enum { STAGE_INI_KEY_COUNT = 0x11d, STAGE_TIMES_KEY_COUNT = 0x1a,   // entries of the two tables
+       SPLIT_KEY_DIGIT = 8, FTC_SPLIT_KEY_DIGIT = 11 };              // place of the digit in "CPUSplit0" and "CPUFTCSplit0"
+extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
+extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
+extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
+extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
+extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
-// fakematch: 2026-12-19 (iteration 273): Raw2 / Raw3 are unused (only Raw4 copies the SplashColor vectors). Retiring them settles the LoadConfig
-// 0x411600 symbol-count tie that the StageSign step (include/unk_40a7b0.h, the unk_40a850.h include dropped above) moved. Old lines:
-#if 0
-struct Raw2 { int a, b; };
-struct Raw3 { int a, b, c; };
-#endif
-struct Raw4 { int a, b, c, d; };
+// 2026-12-24 (iteration 341): Raw4 retired: Stage::splashColor is ConfigVector4. Previous lines: commit 14e29c31.
 
 static inline int RoundF(float v)
 {
@@ -247,13 +243,9 @@ static inline int RoundF(float v)
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
 static inline void Copy3(float* d, const ConfigVector3& c) { d[0] = c.values[0]; d[1] = c.values[1]; d[2] = c.values[2]; }
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// Only used for the ForceRange pairs below.
-#define FLD(T, o) (*(T*)((unsigned char*)this + (o)))
 // Member copies of config vectors as ints (the original moves them through integer registers).
 #define CP2(m, e) { r_ = (const int*)&(e); ((int*)&(m))[0] = r_[0]; ((int*)&(m))[1] = r_[1]; }
 #define CP3(m, e) { r_ = (const int*)&(e); ((int*)&(m))[0] = r_[0]; ((int*)&(m))[1] = r_[1]; ((int*)&(m))[2] = r_[2]; }
-// Left raw: typing the ForceRange pairs (forceRange[20][2] in the header, offset 0x38c) flips LoadConfig's split-time operand order.
-#define CP2o(o, e) { r_ = (const int*)&(e); FLD(int, o) = r_[0]; FLD(int, (o) + 4) = r_[1]; }
 
 // Sound-name assigns of R0-T6: the original calls std::string::_Grow out of line but copies and terminates inline.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -357,6 +349,13 @@ struct XS : std::string {
 #pragma comment(linker, "/alternatename:?CopyX@XS@@QAEXI@Z=?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?EosX@XS@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 
+// Road surfaces, by the letter and digit of their keys in the stage ini.
+enum StageSurface {
+    SURFACE_R0, SURFACE_R1, SURFACE_R2, SURFACE_R3, SURFACE_R4,
+    SURFACE_T0, SURFACE_T1, SURFACE_T2, SURFACE_T3, SURFACE_T4, SURFACE_T5, SURFACE_T6, SURFACE_T7, SURFACE_T8, SURFACE_T9,
+    SURFACE_S0, SURFACE_S1, SURFACE_S2, SURFACE_S3, SURFACE_S4,
+    SURFACE_COUNT
+};
 // FUNCTION: RALLYTROPHY 0x411600
 // Why it matches: the sun colours are copied with the float Copy3 helper and the static one is scaled through a
 // `float* w` (LoadCarIni 0x462350 does the same with its wiper angles): VC6 then issues the static x load after
@@ -370,363 +369,688 @@ struct XS : std::string {
 //  - The original picks p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
 //    original sat on the same tie, so no spelling of AppS can fix it: a form with a fixed order would treat all three alike.
 //  - Conditions: with w0..w4 the numbers of the five t.n webs and w5..w8 of the t.p webs (creation order): w0 < w5, w1 < w6, w2 > w8.
+// 2026-12-24 (iteration 340): SndStr, NameStr and XS can be std::string: with inline functions for the vector copies (instead of the CP macros), the
+// ForceRange pairs typed and SetColor for the two window / particle colours all calls are right and 3 bytes differ, the tie above (".ini").
 // History: analysis/history/unk_411170.md
-void StageConfigLoader::LoadConfig(const char* path)
+// 2026-12-24 (iteration 341): a Stage method (was StageConfigLoader::LoadConfig, a copy of the Stage with 40 typed words for the symbol count).
+// fakematch: 2026-12-24 (iteration 341): where the gap factor is applied with `time *= gap` the compiler loads the time first, as the original does;
+// in the first two cases of the FTC loop it loads the gap first, which is the plain product. The original's own spelling is not known.
+void Stage::LoadConfig(const char* path)
 {
     const int* r_;
     ConfigVector3 fog;
     Config cfg;
-    cfg.Define(DAT_004f3198, 0x11d);
+    cfg.Define(g_stageIniKeys, STAGE_INI_KEY_COUNT);
     cfg.Load(path, true, false, 0);
-    CP2(animalSpeed, cfg.GetVector2("AnimalSpeed"));
-    animalAnimationSpeed = cfg.GetFloat("AnimalAnimationSpeed");
-    animalActivateDistance = cfg.GetFloat("AnimalActivateDistance");
-    animalScareDistance = cfg.GetFloat("AnimalScareDistance");
-    animalPropability = cfg.GetFloat("AnimalPropability");
-    weatherEffect = cfg.GetInt("WeatherEffect");
-    fogMode = cfg.GetInt("FogMode");
-    CP2(fogRange, cfg.GetVector2("FogRange"));
-    fogDensity = cfg.GetFloat("FogDensity");
+    CP2(scene.animalSpeed, cfg.GetVector2("AnimalSpeed"));
+    scene.animalAnimationSpeed = cfg.GetFloat("AnimalAnimationSpeed");
+    scene.animalActivateDistance = cfg.GetFloat("AnimalActivateDistance");
+    scene.animalScareDistance = cfg.GetFloat("AnimalScareDistance");
+    scene.animalPropability = cfg.GetFloat("AnimalPropability");
+    scene.weatherEffect = cfg.GetInt("WeatherEffect");
+    scene.fogMode = cfg.GetInt("FogMode");
+    CP2(scene.fog, cfg.GetVector2("FogRange"));
+    scene.fog.z = cfg.GetFloat("FogDensity");
     fog = cfg.GetVector3("FogColor");
-    fogA = 0;
-    fogR = (char)RoundF(fog.values[0]);
-    fogG = (char)RoundF(fog.values[1]);
-    fogB = (char)RoundF(fog.values[2]);
-    driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
-    CP3(skidMarkColor, cfg.GetVector3("SkidMarkColor"));
-    skidMarkColor[0] *= 0.003921569f;
-    skidMarkColor[1] *= 0.003921569f;
-    skidMarkColor[2] *= 0.003921569f;
-    CP3(ambientColor, cfg.GetVector3("AmbientColor"));
-    ambientColor[0] *= 0.003921569f;
-    ambientColor[1] *= 0.003921569f;
-    ambientColor[2] *= 0.003921569f;
-    Copy3(sunColorStatic, cfg.GetVector3("SunColorStatic"));
-    Copy3(sunColorDynamic, cfg.GetVector3("SunColorDynamic"));
-    float* w = sunColorStatic;
+    scene.fogColor.a = 0;
+    scene.fogColor.r = (char)RoundF(fog.values[0]);
+    scene.fogColor.g = (char)RoundF(fog.values[1]);
+    scene.fogColor.b = (char)RoundF(fog.values[2]);
+    scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
+    CP3(scene.skidMarkColor, cfg.GetVector3("SkidMarkColor"));
+    scene.skidMarkColor.x *= 0.003921569f;
+    scene.skidMarkColor.y *= 0.003921569f;
+    scene.skidMarkColor.z *= 0.003921569f;
+    CP3(scene.ambientColor, cfg.GetVector3("AmbientColor"));
+    scene.ambientColor.x *= 0.003921569f;
+    scene.ambientColor.y *= 0.003921569f;
+    scene.ambientColor.z *= 0.003921569f;
+    Copy3(&scene.meshTint.x, cfg.GetVector3("SunColorStatic"));
+    Copy3(&scene.lightColor.x, cfg.GetVector3("SunColorDynamic"));
+    float* w = &scene.meshTint.x;
     w[0] *= 0.003921569f;
     w[1] *= 0.003921569f;
     w[2] *= 0.003921569f;
-    sunColorDynamic[0] *= 0.003921569f;
-    sunColorDynamic[1] *= 0.003921569f;
-    sunColorDynamic[2] *= 0.003921569f;
-    CP2(shadowRange, cfg.GetVector2("ShadowRange"));
-    CP2(shadowScale, cfg.GetVector2("ShadowScale"));
+    scene.lightColor.x *= 0.003921569f;
+    scene.lightColor.y *= 0.003921569f;
+    scene.lightColor.z *= 0.003921569f;
+    CP2(scene.shadowRange, cfg.GetVector2("ShadowRange"));
+    CP2(scene.shadowScale, cfg.GetVector2("ShadowScale"));
     ConfigVector4 col;
     col = cfg.GetVector4("ParticleColor");
-    Set4(particleColor, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    Set4(scene.particleColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
     col = cfg.GetVector4("InteriorWindowColor");
-    Set4(interiorWindowColor, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
-    lensFlare = cfg.GetInt("LensFlare");
-    SetSnd(lensFlareSettings, cfg.GetString("LensFlareSettings"));
-    flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
-    *(Raw4*)splashColor[0] = *(Raw4*)&cfg.GetVector4("SplashColor1");
-    *(Raw4*)splashColor[1] = *(Raw4*)&cfg.GetVector4("SplashColor2");
-    *(Raw4*)splashColor[2] = *(Raw4*)&cfg.GetVector4("SplashColor3");
-    *(Raw4*)splashColor[3] = *(Raw4*)&cfg.GetVector4("SplashColor4");
+    Set4(scene.interiorWindowColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    scene.lensFlare = cfg.GetInt("LensFlare");
+    SetSnd(scene.lensFlareSettings, cfg.GetString("LensFlareSettings"));
+    scene.flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
+    splashColor[0] = cfg.GetVector4("SplashColor1");
+    splashColor[1] = cfg.GetVector4("SplashColor2");
+    splashColor[2] = cfg.GetVector4("SplashColor3");
+    splashColor[3] = cfg.GetVector4("SplashColor4");
     splashRate[0] = cfg.GetFloat("SplashRate1");
     splashRate[1] = cfg.GetFloat("SplashRate2");
     splashRate[2] = cfg.GetFloat("SplashRate3");
     splashRate[3] = cfg.GetFloat("SplashRate4");
-    dynamics[0] = cfg.GetInt("R0Dynamics");
-    dynamics[1] = cfg.GetInt("R1Dynamics");
-    dynamics[2] = cfg.GetInt("R2Dynamics");
-    dynamics[3] = cfg.GetInt("R3Dynamics");
-    dynamics[4] = cfg.GetInt("R4Dynamics");
-    dynamics[5] = cfg.GetInt("T0Dynamics");
-    dynamics[6] = cfg.GetInt("T1Dynamics");
-    dynamics[7] = cfg.GetInt("T2Dynamics");
-    dynamics[8] = cfg.GetInt("T3Dynamics");
-    dynamics[9] = cfg.GetInt("T4Dynamics");
-    dynamics[10] = cfg.GetInt("T5Dynamics");
-    dynamics[11] = cfg.GetInt("T6Dynamics");
-    dynamics[12] = cfg.GetInt("T7Dynamics");
-    dynamics[13] = cfg.GetInt("T8Dynamics");
-    dynamics[14] = cfg.GetInt("T9Dynamics");
-    dynamics[15] = cfg.GetInt("S0Dynamics");
-    dynamics[16] = cfg.GetInt("S1Dynamics");
-    dynamics[17] = cfg.GetInt("S2Dynamics");
-    dynamics[18] = cfg.GetInt("S3Dynamics");
-    dynamics[19] = cfg.GetInt("S4Dynamics");
-    elasticity[0] = cfg.GetFloat("R0Elasticity");
-    elasticity[1] = cfg.GetFloat("R1Elasticity");
-    elasticity[2] = cfg.GetFloat("R2Elasticity");
-    elasticity[3] = cfg.GetFloat("R3Elasticity");
-    elasticity[4] = cfg.GetFloat("R4Elasticity");
-    elasticity[5] = cfg.GetFloat("T0Elasticity");
-    elasticity[6] = cfg.GetFloat("T1Elasticity");
-    elasticity[7] = cfg.GetFloat("T2Elasticity");
-    elasticity[8] = cfg.GetFloat("T3Elasticity");
-    elasticity[9] = cfg.GetFloat("T4Elasticity");
-    elasticity[10] = cfg.GetFloat("T5Elasticity");
-    elasticity[11] = cfg.GetFloat("T6Elasticity");
-    elasticity[12] = cfg.GetFloat("T7Elasticity");
-    elasticity[13] = cfg.GetFloat("T8Elasticity");
-    elasticity[14] = cfg.GetFloat("T9Elasticity");
-    elasticity[15] = cfg.GetFloat("S0Elasticity");
-    elasticity[16] = cfg.GetFloat("S1Elasticity");
-    elasticity[17] = cfg.GetFloat("S2Elasticity");
-    elasticity[18] = cfg.GetFloat("S3Elasticity");
-    elasticity[19] = cfg.GetFloat("S4Elasticity");
-    bodyFriction[0] = cfg.GetFloat("R0BodyFriction");
-    bodyFriction[1] = cfg.GetFloat("R1BodyFriction");
-    bodyFriction[2] = cfg.GetFloat("R2BodyFriction");
-    bodyFriction[3] = cfg.GetFloat("R3BodyFriction");
-    bodyFriction[4] = cfg.GetFloat("R4BodyFriction");
-    bodyFriction[5] = cfg.GetFloat("T0BodyFriction");
-    bodyFriction[6] = cfg.GetFloat("T1BodyFriction");
-    bodyFriction[7] = cfg.GetFloat("T2BodyFriction");
-    bodyFriction[8] = cfg.GetFloat("T3BodyFriction");
-    bodyFriction[9] = cfg.GetFloat("T4BodyFriction");
-    bodyFriction[10] = cfg.GetFloat("T5BodyFriction");
-    bodyFriction[11] = cfg.GetFloat("T6BodyFriction");
-    bodyFriction[12] = cfg.GetFloat("T7BodyFriction");
-    bodyFriction[13] = cfg.GetFloat("T8BodyFriction");
-    bodyFriction[14] = cfg.GetFloat("T9BodyFriction");
-    bodyFriction[15] = cfg.GetFloat("S0BodyFriction");
-    bodyFriction[16] = cfg.GetFloat("S1BodyFriction");
-    bodyFriction[17] = cfg.GetFloat("S2BodyFriction");
-    bodyFriction[18] = cfg.GetFloat("S3BodyFriction");
-    bodyFriction[19] = cfg.GetFloat("S4BodyFriction");
-    roughness[0] = cfg.GetFloat("R0Roughness");
-    roughness[1] = cfg.GetFloat("R1Roughness");
-    roughness[2] = cfg.GetFloat("R2Roughness");
-    roughness[3] = cfg.GetFloat("R3Roughness");
-    roughness[4] = cfg.GetFloat("R4Roughness");
-    roughness[5] = cfg.GetFloat("T0Roughness");
-    roughness[6] = cfg.GetFloat("T1Roughness");
-    roughness[7] = cfg.GetFloat("T2Roughness");
-    roughness[8] = cfg.GetFloat("T3Roughness");
-    roughness[9] = cfg.GetFloat("T4Roughness");
-    roughness[10] = cfg.GetFloat("T5Roughness");
-    roughness[11] = cfg.GetFloat("T6Roughness");
-    roughness[12] = cfg.GetFloat("T7Roughness");
-    roughness[13] = cfg.GetFloat("T8Roughness");
-    roughness[14] = cfg.GetFloat("T9Roughness");
-    roughness[15] = cfg.GetFloat("S0Roughness");
-    roughness[16] = cfg.GetFloat("S1Roughness");
-    roughness[17] = cfg.GetFloat("S2Roughness");
-    roughness[18] = cfg.GetFloat("S3Roughness");
-    roughness[19] = cfg.GetFloat("S4Roughness");
-    sparks[0] = cfg.GetInt("R0Sparks");
-    sparks[1] = cfg.GetInt("R1Sparks");
-    sparks[2] = cfg.GetInt("R2Sparks");
-    sparks[3] = cfg.GetInt("R3Sparks");
-    sparks[4] = cfg.GetInt("R4Sparks");
-    sparks[5] = cfg.GetInt("T0Sparks");
-    sparks[6] = cfg.GetInt("T1Sparks");
-    sparks[7] = cfg.GetInt("T2Sparks");
-    sparks[8] = cfg.GetInt("T3Sparks");
-    sparks[9] = cfg.GetInt("T4Sparks");
-    sparks[10] = cfg.GetInt("T5Sparks");
-    sparks[11] = cfg.GetInt("T6Sparks");
-    sparks[12] = cfg.GetInt("T7Sparks");
-    sparks[13] = cfg.GetInt("T8Sparks");
-    sparks[14] = cfg.GetInt("T9Sparks");
-    sparks[15] = cfg.GetInt("S0Sparks");
-    sparks[16] = cfg.GetInt("S1Sparks");
-    sparks[17] = cfg.GetInt("S2Sparks");
-    sparks[18] = cfg.GetInt("S3Sparks");
-    sparks[19] = cfg.GetInt("S4Sparks");
-    splash[0] = cfg.GetInt("R0Splash");
-    splash[1] = cfg.GetInt("R1Splash");
-    splash[2] = cfg.GetInt("R2Splash");
-    splash[3] = cfg.GetInt("R3Splash");
-    splash[4] = cfg.GetInt("R4Splash");
-    splash[5] = cfg.GetInt("T0Splash");
-    splash[6] = cfg.GetInt("T1Splash");
-    splash[7] = cfg.GetInt("T2Splash");
-    splash[8] = cfg.GetInt("T3Splash");
-    splash[9] = cfg.GetInt("T4Splash");
-    splash[10] = cfg.GetInt("T5Splash");
-    splash[11] = cfg.GetInt("T6Splash");
-    splash[12] = cfg.GetInt("T7Splash");
-    splash[13] = cfg.GetInt("T8Splash");
-    splash[14] = cfg.GetInt("T9Splash");
-    splash[15] = cfg.GetInt("S0Splash");
-    splash[16] = cfg.GetInt("S1Splash");
-    splash[17] = cfg.GetInt("S2Splash");
-    splash[18] = cfg.GetInt("S3Splash");
-    splash[19] = cfg.GetInt("S4Splash");
-    skidmark[0] = cfg.GetInt("R0Skidmark");
-    skidmark[1] = cfg.GetInt("R1Skidmark");
-    skidmark[2] = cfg.GetInt("R2Skidmark");
-    skidmark[3] = cfg.GetInt("R3Skidmark");
-    skidmark[4] = cfg.GetInt("R4Skidmark");
-    skidmark[5] = cfg.GetInt("T0Skidmark");
-    skidmark[6] = cfg.GetInt("T1Skidmark");
-    skidmark[7] = cfg.GetInt("T2Skidmark");
-    skidmark[8] = cfg.GetInt("T3Skidmark");
-    skidmark[9] = cfg.GetInt("T4Skidmark");
-    skidmark[10] = cfg.GetInt("T5Skidmark");
-    skidmark[11] = cfg.GetInt("T6Skidmark");
-    skidmark[12] = cfg.GetInt("T7Skidmark");
-    skidmark[13] = cfg.GetInt("T8Skidmark");
-    skidmark[14] = cfg.GetInt("T9Skidmark");
-    skidmark[15] = cfg.GetInt("S0Skidmark");
-    skidmark[16] = cfg.GetInt("S1Skidmark");
-    skidmark[17] = cfg.GetInt("S2Skidmark");
-    skidmark[18] = cfg.GetInt("S3Skidmark");
-    skidmark[19] = cfg.GetInt("S4Skidmark");
-    effect1[0] = cfg.GetInt("R0Effect1");
-    effect1[1] = cfg.GetInt("R1Effect1");
-    effect1[2] = cfg.GetInt("R2Effect1");
-    effect1[3] = cfg.GetInt("R3Effect1");
-    effect1[4] = cfg.GetInt("R4Effect1");
-    effect1[5] = cfg.GetInt("T0Effect1");
-    effect1[6] = cfg.GetInt("T1Effect1");
-    effect1[7] = cfg.GetInt("T2Effect1");
-    effect1[8] = cfg.GetInt("T3Effect1");
-    effect1[9] = cfg.GetInt("T4Effect1");
-    effect1[10] = cfg.GetInt("T5Effect1");
-    effect1[11] = cfg.GetInt("T6Effect1");
-    effect1[12] = cfg.GetInt("T7Effect1");
-    effect1[13] = cfg.GetInt("T8Effect1");
-    effect1[14] = cfg.GetInt("T9Effect1");
-    effect1[15] = cfg.GetInt("S0Effect1");
-    effect1[16] = cfg.GetInt("S1Effect1");
-    effect1[17] = cfg.GetInt("S2Effect1");
-    effect1[18] = cfg.GetInt("S3Effect1");
-    effect1[19] = cfg.GetInt("S4Effect1");
-    effect2[0] = cfg.GetInt("R0Effect2");
-    effect2[1] = cfg.GetInt("R1Effect2");
-    effect2[2] = cfg.GetInt("R2Effect2");
-    effect2[3] = cfg.GetInt("R3Effect2");
-    effect2[4] = cfg.GetInt("R4Effect2");
-    effect2[5] = cfg.GetInt("T0Effect2");
-    effect2[6] = cfg.GetInt("T1Effect2");
-    effect2[7] = cfg.GetInt("T2Effect2");
-    effect2[8] = cfg.GetInt("T3Effect2");
-    effect2[9] = cfg.GetInt("T4Effect2");
-    effect2[10] = cfg.GetInt("T5Effect2");
-    effect2[11] = cfg.GetInt("T6Effect2");
-    effect2[12] = cfg.GetInt("T7Effect2");
-    effect2[13] = cfg.GetInt("T8Effect2");
-    effect2[14] = cfg.GetInt("T9Effect2");
-    effect2[15] = cfg.GetInt("S0Effect2");
-    effect2[16] = cfg.GetInt("S1Effect2");
-    effect2[17] = cfg.GetInt("S2Effect2");
-    effect2[18] = cfg.GetInt("S3Effect2");
-    effect2[19] = cfg.GetInt("S4Effect2");
-    reset[0] = cfg.GetInt("R0Reset");
-    reset[1] = cfg.GetInt("R1Reset");
-    reset[2] = cfg.GetInt("R2Reset");
-    reset[3] = cfg.GetInt("R3Reset");
-    reset[4] = cfg.GetInt("R4Reset");
-    reset[5] = cfg.GetInt("T0Reset");
-    reset[6] = cfg.GetInt("T1Reset");
-    reset[7] = cfg.GetInt("T2Reset");
-    reset[8] = cfg.GetInt("T3Reset");
-    reset[9] = cfg.GetInt("T4Reset");
-    reset[10] = cfg.GetInt("T5Reset");
-    reset[11] = cfg.GetInt("T6Reset");
-    reset[12] = cfg.GetInt("T7Reset");
-    reset[13] = cfg.GetInt("T8Reset");
-    reset[14] = cfg.GetInt("T9Reset");
-    reset[15] = cfg.GetInt("S0Reset");
-    reset[16] = cfg.GetInt("S1Reset");
-    reset[17] = cfg.GetInt("S2Reset");
-    reset[18] = cfg.GetInt("S3Reset");
-    reset[19] = cfg.GetInt("S4Reset");
-    CP2o(0x38c, cfg.GetVector2("R0ForceRange"));
-    CP2o(0x394, cfg.GetVector2("R1ForceRange"));
-    CP2o(0x39c, cfg.GetVector2("R2ForceRange"));
-    CP2o(0x3a4, cfg.GetVector2("R3ForceRange"));
-    CP2o(0x3ac, cfg.GetVector2("R4ForceRange"));
-    CP2o(0x3b4, cfg.GetVector2("T0ForceRange"));
-    CP2o(0x3bc, cfg.GetVector2("T1ForceRange"));
-    CP2o(0x3c4, cfg.GetVector2("T2ForceRange"));
-    CP2o(0x3cc, cfg.GetVector2("T3ForceRange"));
-    CP2o(0x3d4, cfg.GetVector2("T4ForceRange"));
-    CP2o(0x3dc, cfg.GetVector2("T5ForceRange"));
-    CP2o(0x3e4, cfg.GetVector2("T6ForceRange"));
-    CP2o(0x3ec, cfg.GetVector2("T7ForceRange"));
-    CP2o(0x3f4, cfg.GetVector2("T8ForceRange"));
-    CP2o(0x3fc, cfg.GetVector2("T9ForceRange"));
-    CP2o(0x404, cfg.GetVector2("S0ForceRange"));
-    CP2o(0x40c, cfg.GetVector2("S1ForceRange"));
-    CP2o(0x414, cfg.GetVector2("S2ForceRange"));
-    CP2o(0x41c, cfg.GetVector2("S3ForceRange"));
-    CP2o(0x424, cfg.GetVector2("S4ForceRange"));
-    SetSnd(sounds[0], cfg.GetString("R0Sound"));
-    SetSnd(sounds[1], cfg.GetString("R1Sound"));
-    SetSnd(sounds[2], cfg.GetString("R2Sound"));
-    SetSnd(sounds[3], cfg.GetString("R3Sound"));
-    SetSnd(sounds[4], cfg.GetString("R4Sound"));
-    SetSnd(sounds[5], cfg.GetString("T0Sound"));
-    SetSnd(sounds[6], cfg.GetString("T1Sound"));
-    SetSnd(sounds[7], cfg.GetString("T2Sound"));
-    SetSnd(sounds[8], cfg.GetString("T3Sound"));
-    SetSnd(sounds[9], cfg.GetString("T4Sound"));
-    SetSnd(sounds[10], cfg.GetString("T5Sound"));
-    SetSnd(sounds[11], cfg.GetString("T6Sound"));
-    ((XS&)sounds[12]).Asg(cfg.GetString("T7Sound"));
-    ((XS&)sounds[13]).Asg(cfg.GetString("T8Sound"));
-    ((XS&)sounds[14]).Asg(cfg.GetString("T9Sound"));
+    scene.dynamics[SURFACE_R0] = cfg.GetInt("R0Dynamics");
+    scene.dynamics[SURFACE_R1] = cfg.GetInt("R1Dynamics");
+    scene.dynamics[SURFACE_R2] = cfg.GetInt("R2Dynamics");
+    scene.dynamics[SURFACE_R3] = cfg.GetInt("R3Dynamics");
+    scene.dynamics[SURFACE_R4] = cfg.GetInt("R4Dynamics");
+    scene.dynamics[SURFACE_T0] = cfg.GetInt("T0Dynamics");
+    scene.dynamics[SURFACE_T1] = cfg.GetInt("T1Dynamics");
+    scene.dynamics[SURFACE_T2] = cfg.GetInt("T2Dynamics");
+    scene.dynamics[SURFACE_T3] = cfg.GetInt("T3Dynamics");
+    scene.dynamics[SURFACE_T4] = cfg.GetInt("T4Dynamics");
+    scene.dynamics[SURFACE_T5] = cfg.GetInt("T5Dynamics");
+    scene.dynamics[SURFACE_T6] = cfg.GetInt("T6Dynamics");
+    scene.dynamics[SURFACE_T7] = cfg.GetInt("T7Dynamics");
+    scene.dynamics[SURFACE_T8] = cfg.GetInt("T8Dynamics");
+    scene.dynamics[SURFACE_T9] = cfg.GetInt("T9Dynamics");
+    scene.dynamics[SURFACE_S0] = cfg.GetInt("S0Dynamics");
+    scene.dynamics[SURFACE_S1] = cfg.GetInt("S1Dynamics");
+    scene.dynamics[SURFACE_S2] = cfg.GetInt("S2Dynamics");
+    scene.dynamics[SURFACE_S3] = cfg.GetInt("S3Dynamics");
+    scene.dynamics[SURFACE_S4] = cfg.GetInt("S4Dynamics");
+    scene.elasticity[SURFACE_R0] = cfg.GetFloat("R0Elasticity");
+    scene.elasticity[SURFACE_R1] = cfg.GetFloat("R1Elasticity");
+    scene.elasticity[SURFACE_R2] = cfg.GetFloat("R2Elasticity");
+    scene.elasticity[SURFACE_R3] = cfg.GetFloat("R3Elasticity");
+    scene.elasticity[SURFACE_R4] = cfg.GetFloat("R4Elasticity");
+    scene.elasticity[SURFACE_T0] = cfg.GetFloat("T0Elasticity");
+    scene.elasticity[SURFACE_T1] = cfg.GetFloat("T1Elasticity");
+    scene.elasticity[SURFACE_T2] = cfg.GetFloat("T2Elasticity");
+    scene.elasticity[SURFACE_T3] = cfg.GetFloat("T3Elasticity");
+    scene.elasticity[SURFACE_T4] = cfg.GetFloat("T4Elasticity");
+    scene.elasticity[SURFACE_T5] = cfg.GetFloat("T5Elasticity");
+    scene.elasticity[SURFACE_T6] = cfg.GetFloat("T6Elasticity");
+    scene.elasticity[SURFACE_T7] = cfg.GetFloat("T7Elasticity");
+    scene.elasticity[SURFACE_T8] = cfg.GetFloat("T8Elasticity");
+    scene.elasticity[SURFACE_T9] = cfg.GetFloat("T9Elasticity");
+    scene.elasticity[SURFACE_S0] = cfg.GetFloat("S0Elasticity");
+    scene.elasticity[SURFACE_S1] = cfg.GetFloat("S1Elasticity");
+    scene.elasticity[SURFACE_S2] = cfg.GetFloat("S2Elasticity");
+    scene.elasticity[SURFACE_S3] = cfg.GetFloat("S3Elasticity");
+    scene.elasticity[SURFACE_S4] = cfg.GetFloat("S4Elasticity");
+    bodyFriction[SURFACE_R0] = cfg.GetFloat("R0BodyFriction");
+    bodyFriction[SURFACE_R1] = cfg.GetFloat("R1BodyFriction");
+    bodyFriction[SURFACE_R2] = cfg.GetFloat("R2BodyFriction");
+    bodyFriction[SURFACE_R3] = cfg.GetFloat("R3BodyFriction");
+    bodyFriction[SURFACE_R4] = cfg.GetFloat("R4BodyFriction");
+    bodyFriction[SURFACE_T0] = cfg.GetFloat("T0BodyFriction");
+    bodyFriction[SURFACE_T1] = cfg.GetFloat("T1BodyFriction");
+    bodyFriction[SURFACE_T2] = cfg.GetFloat("T2BodyFriction");
+    bodyFriction[SURFACE_T3] = cfg.GetFloat("T3BodyFriction");
+    bodyFriction[SURFACE_T4] = cfg.GetFloat("T4BodyFriction");
+    bodyFriction[SURFACE_T5] = cfg.GetFloat("T5BodyFriction");
+    bodyFriction[SURFACE_T6] = cfg.GetFloat("T6BodyFriction");
+    bodyFriction[SURFACE_T7] = cfg.GetFloat("T7BodyFriction");
+    bodyFriction[SURFACE_T8] = cfg.GetFloat("T8BodyFriction");
+    bodyFriction[SURFACE_T9] = cfg.GetFloat("T9BodyFriction");
+    bodyFriction[SURFACE_S0] = cfg.GetFloat("S0BodyFriction");
+    bodyFriction[SURFACE_S1] = cfg.GetFloat("S1BodyFriction");
+    bodyFriction[SURFACE_S2] = cfg.GetFloat("S2BodyFriction");
+    bodyFriction[SURFACE_S3] = cfg.GetFloat("S3BodyFriction");
+    bodyFriction[SURFACE_S4] = cfg.GetFloat("S4BodyFriction");
+    roughness[SURFACE_R0] = cfg.GetFloat("R0Roughness");
+    roughness[SURFACE_R1] = cfg.GetFloat("R1Roughness");
+    roughness[SURFACE_R2] = cfg.GetFloat("R2Roughness");
+    roughness[SURFACE_R3] = cfg.GetFloat("R3Roughness");
+    roughness[SURFACE_R4] = cfg.GetFloat("R4Roughness");
+    roughness[SURFACE_T0] = cfg.GetFloat("T0Roughness");
+    roughness[SURFACE_T1] = cfg.GetFloat("T1Roughness");
+    roughness[SURFACE_T2] = cfg.GetFloat("T2Roughness");
+    roughness[SURFACE_T3] = cfg.GetFloat("T3Roughness");
+    roughness[SURFACE_T4] = cfg.GetFloat("T4Roughness");
+    roughness[SURFACE_T5] = cfg.GetFloat("T5Roughness");
+    roughness[SURFACE_T6] = cfg.GetFloat("T6Roughness");
+    roughness[SURFACE_T7] = cfg.GetFloat("T7Roughness");
+    roughness[SURFACE_T8] = cfg.GetFloat("T8Roughness");
+    roughness[SURFACE_T9] = cfg.GetFloat("T9Roughness");
+    roughness[SURFACE_S0] = cfg.GetFloat("S0Roughness");
+    roughness[SURFACE_S1] = cfg.GetFloat("S1Roughness");
+    roughness[SURFACE_S2] = cfg.GetFloat("S2Roughness");
+    roughness[SURFACE_S3] = cfg.GetFloat("S3Roughness");
+    roughness[SURFACE_S4] = cfg.GetFloat("S4Roughness");
+    sparks[SURFACE_R0] = cfg.GetInt("R0Sparks");
+    sparks[SURFACE_R1] = cfg.GetInt("R1Sparks");
+    sparks[SURFACE_R2] = cfg.GetInt("R2Sparks");
+    sparks[SURFACE_R3] = cfg.GetInt("R3Sparks");
+    sparks[SURFACE_R4] = cfg.GetInt("R4Sparks");
+    sparks[SURFACE_T0] = cfg.GetInt("T0Sparks");
+    sparks[SURFACE_T1] = cfg.GetInt("T1Sparks");
+    sparks[SURFACE_T2] = cfg.GetInt("T2Sparks");
+    sparks[SURFACE_T3] = cfg.GetInt("T3Sparks");
+    sparks[SURFACE_T4] = cfg.GetInt("T4Sparks");
+    sparks[SURFACE_T5] = cfg.GetInt("T5Sparks");
+    sparks[SURFACE_T6] = cfg.GetInt("T6Sparks");
+    sparks[SURFACE_T7] = cfg.GetInt("T7Sparks");
+    sparks[SURFACE_T8] = cfg.GetInt("T8Sparks");
+    sparks[SURFACE_T9] = cfg.GetInt("T9Sparks");
+    sparks[SURFACE_S0] = cfg.GetInt("S0Sparks");
+    sparks[SURFACE_S1] = cfg.GetInt("S1Sparks");
+    sparks[SURFACE_S2] = cfg.GetInt("S2Sparks");
+    sparks[SURFACE_S3] = cfg.GetInt("S3Sparks");
+    sparks[SURFACE_S4] = cfg.GetInt("S4Sparks");
+    splash[SURFACE_R0] = cfg.GetInt("R0Splash");
+    splash[SURFACE_R1] = cfg.GetInt("R1Splash");
+    splash[SURFACE_R2] = cfg.GetInt("R2Splash");
+    splash[SURFACE_R3] = cfg.GetInt("R3Splash");
+    splash[SURFACE_R4] = cfg.GetInt("R4Splash");
+    splash[SURFACE_T0] = cfg.GetInt("T0Splash");
+    splash[SURFACE_T1] = cfg.GetInt("T1Splash");
+    splash[SURFACE_T2] = cfg.GetInt("T2Splash");
+    splash[SURFACE_T3] = cfg.GetInt("T3Splash");
+    splash[SURFACE_T4] = cfg.GetInt("T4Splash");
+    splash[SURFACE_T5] = cfg.GetInt("T5Splash");
+    splash[SURFACE_T6] = cfg.GetInt("T6Splash");
+    splash[SURFACE_T7] = cfg.GetInt("T7Splash");
+    splash[SURFACE_T8] = cfg.GetInt("T8Splash");
+    splash[SURFACE_T9] = cfg.GetInt("T9Splash");
+    splash[SURFACE_S0] = cfg.GetInt("S0Splash");
+    splash[SURFACE_S1] = cfg.GetInt("S1Splash");
+    splash[SURFACE_S2] = cfg.GetInt("S2Splash");
+    splash[SURFACE_S3] = cfg.GetInt("S3Splash");
+    splash[SURFACE_S4] = cfg.GetInt("S4Splash");
+    skidmark[SURFACE_R0] = cfg.GetInt("R0Skidmark");
+    skidmark[SURFACE_R1] = cfg.GetInt("R1Skidmark");
+    skidmark[SURFACE_R2] = cfg.GetInt("R2Skidmark");
+    skidmark[SURFACE_R3] = cfg.GetInt("R3Skidmark");
+    skidmark[SURFACE_R4] = cfg.GetInt("R4Skidmark");
+    skidmark[SURFACE_T0] = cfg.GetInt("T0Skidmark");
+    skidmark[SURFACE_T1] = cfg.GetInt("T1Skidmark");
+    skidmark[SURFACE_T2] = cfg.GetInt("T2Skidmark");
+    skidmark[SURFACE_T3] = cfg.GetInt("T3Skidmark");
+    skidmark[SURFACE_T4] = cfg.GetInt("T4Skidmark");
+    skidmark[SURFACE_T5] = cfg.GetInt("T5Skidmark");
+    skidmark[SURFACE_T6] = cfg.GetInt("T6Skidmark");
+    skidmark[SURFACE_T7] = cfg.GetInt("T7Skidmark");
+    skidmark[SURFACE_T8] = cfg.GetInt("T8Skidmark");
+    skidmark[SURFACE_T9] = cfg.GetInt("T9Skidmark");
+    skidmark[SURFACE_S0] = cfg.GetInt("S0Skidmark");
+    skidmark[SURFACE_S1] = cfg.GetInt("S1Skidmark");
+    skidmark[SURFACE_S2] = cfg.GetInt("S2Skidmark");
+    skidmark[SURFACE_S3] = cfg.GetInt("S3Skidmark");
+    skidmark[SURFACE_S4] = cfg.GetInt("S4Skidmark");
+    effect1[SURFACE_R0] = cfg.GetInt("R0Effect1");
+    effect1[SURFACE_R1] = cfg.GetInt("R1Effect1");
+    effect1[SURFACE_R2] = cfg.GetInt("R2Effect1");
+    effect1[SURFACE_R3] = cfg.GetInt("R3Effect1");
+    effect1[SURFACE_R4] = cfg.GetInt("R4Effect1");
+    effect1[SURFACE_T0] = cfg.GetInt("T0Effect1");
+    effect1[SURFACE_T1] = cfg.GetInt("T1Effect1");
+    effect1[SURFACE_T2] = cfg.GetInt("T2Effect1");
+    effect1[SURFACE_T3] = cfg.GetInt("T3Effect1");
+    effect1[SURFACE_T4] = cfg.GetInt("T4Effect1");
+    effect1[SURFACE_T5] = cfg.GetInt("T5Effect1");
+    effect1[SURFACE_T6] = cfg.GetInt("T6Effect1");
+    effect1[SURFACE_T7] = cfg.GetInt("T7Effect1");
+    effect1[SURFACE_T8] = cfg.GetInt("T8Effect1");
+    effect1[SURFACE_T9] = cfg.GetInt("T9Effect1");
+    effect1[SURFACE_S0] = cfg.GetInt("S0Effect1");
+    effect1[SURFACE_S1] = cfg.GetInt("S1Effect1");
+    effect1[SURFACE_S2] = cfg.GetInt("S2Effect1");
+    effect1[SURFACE_S3] = cfg.GetInt("S3Effect1");
+    effect1[SURFACE_S4] = cfg.GetInt("S4Effect1");
+    effect2[SURFACE_R0] = cfg.GetInt("R0Effect2");
+    effect2[SURFACE_R1] = cfg.GetInt("R1Effect2");
+    effect2[SURFACE_R2] = cfg.GetInt("R2Effect2");
+    effect2[SURFACE_R3] = cfg.GetInt("R3Effect2");
+    effect2[SURFACE_R4] = cfg.GetInt("R4Effect2");
+    effect2[SURFACE_T0] = cfg.GetInt("T0Effect2");
+    effect2[SURFACE_T1] = cfg.GetInt("T1Effect2");
+    effect2[SURFACE_T2] = cfg.GetInt("T2Effect2");
+    effect2[SURFACE_T3] = cfg.GetInt("T3Effect2");
+    effect2[SURFACE_T4] = cfg.GetInt("T4Effect2");
+    effect2[SURFACE_T5] = cfg.GetInt("T5Effect2");
+    effect2[SURFACE_T6] = cfg.GetInt("T6Effect2");
+    effect2[SURFACE_T7] = cfg.GetInt("T7Effect2");
+    effect2[SURFACE_T8] = cfg.GetInt("T8Effect2");
+    effect2[SURFACE_T9] = cfg.GetInt("T9Effect2");
+    effect2[SURFACE_S0] = cfg.GetInt("S0Effect2");
+    effect2[SURFACE_S1] = cfg.GetInt("S1Effect2");
+    effect2[SURFACE_S2] = cfg.GetInt("S2Effect2");
+    effect2[SURFACE_S3] = cfg.GetInt("S3Effect2");
+    effect2[SURFACE_S4] = cfg.GetInt("S4Effect2");
+    reset[SURFACE_R0] = cfg.GetInt("R0Reset");
+    reset[SURFACE_R1] = cfg.GetInt("R1Reset");
+    reset[SURFACE_R2] = cfg.GetInt("R2Reset");
+    reset[SURFACE_R3] = cfg.GetInt("R3Reset");
+    reset[SURFACE_R4] = cfg.GetInt("R4Reset");
+    reset[SURFACE_T0] = cfg.GetInt("T0Reset");
+    reset[SURFACE_T1] = cfg.GetInt("T1Reset");
+    reset[SURFACE_T2] = cfg.GetInt("T2Reset");
+    reset[SURFACE_T3] = cfg.GetInt("T3Reset");
+    reset[SURFACE_T4] = cfg.GetInt("T4Reset");
+    reset[SURFACE_T5] = cfg.GetInt("T5Reset");
+    reset[SURFACE_T6] = cfg.GetInt("T6Reset");
+    reset[SURFACE_T7] = cfg.GetInt("T7Reset");
+    reset[SURFACE_T8] = cfg.GetInt("T8Reset");
+    reset[SURFACE_T9] = cfg.GetInt("T9Reset");
+    reset[SURFACE_S0] = cfg.GetInt("S0Reset");
+    reset[SURFACE_S1] = cfg.GetInt("S1Reset");
+    reset[SURFACE_S2] = cfg.GetInt("S2Reset");
+    reset[SURFACE_S3] = cfg.GetInt("S3Reset");
+    reset[SURFACE_S4] = cfg.GetInt("S4Reset");
+    CP2(forceRange[SURFACE_R0], cfg.GetVector2("R0ForceRange"));
+    CP2(forceRange[SURFACE_R1], cfg.GetVector2("R1ForceRange"));
+    CP2(forceRange[SURFACE_R2], cfg.GetVector2("R2ForceRange"));
+    CP2(forceRange[SURFACE_R3], cfg.GetVector2("R3ForceRange"));
+    CP2(forceRange[SURFACE_R4], cfg.GetVector2("R4ForceRange"));
+    CP2(forceRange[SURFACE_T0], cfg.GetVector2("T0ForceRange"));
+    CP2(forceRange[SURFACE_T1], cfg.GetVector2("T1ForceRange"));
+    CP2(forceRange[SURFACE_T2], cfg.GetVector2("T2ForceRange"));
+    CP2(forceRange[SURFACE_T3], cfg.GetVector2("T3ForceRange"));
+    CP2(forceRange[SURFACE_T4], cfg.GetVector2("T4ForceRange"));
+    CP2(forceRange[SURFACE_T5], cfg.GetVector2("T5ForceRange"));
+    CP2(forceRange[SURFACE_T6], cfg.GetVector2("T6ForceRange"));
+    CP2(forceRange[SURFACE_T7], cfg.GetVector2("T7ForceRange"));
+    CP2(forceRange[SURFACE_T8], cfg.GetVector2("T8ForceRange"));
+    CP2(forceRange[SURFACE_T9], cfg.GetVector2("T9ForceRange"));
+    CP2(forceRange[SURFACE_S0], cfg.GetVector2("S0ForceRange"));
+    CP2(forceRange[SURFACE_S1], cfg.GetVector2("S1ForceRange"));
+    CP2(forceRange[SURFACE_S2], cfg.GetVector2("S2ForceRange"));
+    CP2(forceRange[SURFACE_S3], cfg.GetVector2("S3ForceRange"));
+    CP2(forceRange[SURFACE_S4], cfg.GetVector2("S4ForceRange"));
+    SetSnd(surfaceSounds[SURFACE_R0], cfg.GetString("R0Sound"));
+    SetSnd(surfaceSounds[SURFACE_R1], cfg.GetString("R1Sound"));
+    SetSnd(surfaceSounds[SURFACE_R2], cfg.GetString("R2Sound"));
+    SetSnd(surfaceSounds[SURFACE_R3], cfg.GetString("R3Sound"));
+    SetSnd(surfaceSounds[SURFACE_R4], cfg.GetString("R4Sound"));
+    SetSnd(surfaceSounds[SURFACE_T0], cfg.GetString("T0Sound"));
+    SetSnd(surfaceSounds[SURFACE_T1], cfg.GetString("T1Sound"));
+    SetSnd(surfaceSounds[SURFACE_T2], cfg.GetString("T2Sound"));
+    SetSnd(surfaceSounds[SURFACE_T3], cfg.GetString("T3Sound"));
+    SetSnd(surfaceSounds[SURFACE_T4], cfg.GetString("T4Sound"));
+    SetSnd(surfaceSounds[SURFACE_T5], cfg.GetString("T5Sound"));
+    SetSnd(surfaceSounds[SURFACE_T6], cfg.GetString("T6Sound"));
+    ((XS&)surfaceSounds[SURFACE_T7]).Asg(cfg.GetString("T7Sound"));
+    ((XS&)surfaceSounds[SURFACE_T8]).Asg(cfg.GetString("T8Sound"));
+    ((XS&)surfaceSounds[SURFACE_T9]).Asg(cfg.GetString("T9Sound"));
     cfg.Close();
     char buf[8];
     itoa(stageNumber, buf, 10);
-    NameStr nm(stageName);
-    std::string& name = nm;
-    AppS(name, "data/stagetimes");
-    AppS(name, buf);
-    AppS(name, ".ini");
-    cfg.Define(DAT_004f3a80, 0x1a);
-    cfg.Load(name.c_str(), true, false, 0);
-    int level = DAT_0050132c;
-    if (DAT_00501464 == 3 || DAT_00501454 != 0)
-        level = 1;
+    NameStr nm(name);
+    std::string& timesPath = nm;
+    AppS(timesPath, "data/stagetimes");
+    AppS(timesPath, buf);
+    AppS(timesPath, ".ini");
+    cfg.Define(g_stageTimesKeys, STAGE_TIMES_KEY_COUNT);
+    cfg.Load(timesPath.c_str(), true, false, 0);
+    int level = g_options.difficulty;
+    if (g_race.gameMode == MODE_TIME_TRIAL || g_race.networkGame != 0)
+        level = DIFFICULTY_INTERMEDIATE;
     int i;
-    if (DAT_00501460) {
+    if (g_race.ftcRace) {
         switch (level) {
-        case 0: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
-        case 2: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;
+        case DIFFICULTY_NOVICE: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
+        case DIFFICULTY_EXPERT: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;
         default: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {
-            DAT_004f3bc8[11] = (char)(i + '0');
+            g_cpuFtcSplitKey[FTC_SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3("CPUFTCSplit0");
             switch (level) {
-            case 0:
-                cpuSplitMs[i] = RoundF(v.values[0] * 1000.0f);
-                { float q = DAT_0050150c * v.values[0]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+            case DIFFICULTY_NOVICE:
+                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
+                aiTimeSpread[i] = RoundF(v.values[0] * g_cpuGapsNovice * 1000.0f);
                 break;
-            case 2:
-                cpuSplitMs[i] = RoundF(v.values[2] * 1000.0f);
-                { float q = DAT_00501514 * v.values[2]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+            case DIFFICULTY_EXPERT:
+                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
+                aiTimeSpread[i] = RoundF(v.values[2] * g_cpuGapsExpert * 1000.0f);
                 break;
             default:
-                cpuSplitMs[i] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1]; q = q * DAT_00501510; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
+                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             }
         }
     } else {
         switch (level) {
-        case 0: CP3(commentTimes, cfg.GetVector3("CommentTimesNovice")); break;
-        case 2: CP3(commentTimes, cfg.GetVector3("CommentTimesExpert")); break;
+        case DIFFICULTY_NOVICE: CP3(commentTimes, cfg.GetVector3("CommentTimesNovice")); break;
+        case DIFFICULTY_EXPERT: CP3(commentTimes, cfg.GetVector3("CommentTimesExpert")); break;
         default: CP3(commentTimes, cfg.GetVector3("CommentTimesIntermediate")); break;
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {
-            DAT_004f3bd8[8] = (char)(i + '0');
+            g_cpuSplitKey[SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3("CPUSplit0");
             switch (level) {
-            case 0:
-                cpuSplitMs[i] = RoundF(v.values[0] * 1000.0f);
-                { float q = v.values[0] * DAT_0050150c; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+            case DIFFICULTY_NOVICE:
+                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
+                { float time = v.values[0]; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
-            case 2:
-                cpuSplitMs[i] = RoundF(v.values[2] * 1000.0f);
-                { float q = v.values[2] * DAT_00501514; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+            case DIFFICULTY_EXPERT:
+                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
+                { float time = v.values[2]; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             default:
-                cpuSplitMs[i] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1] * DAT_00501510; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
+                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             }
         }
     }
     cfg.Close();
 }
+
+// The key tables of LoadConfig (0x4f3198, 0x4f3a80).
+ConfigKey g_stageIniKeys[285] = {   // 0x4f3198
+    { "AnimalSpeed", CONFIG_VECTOR2 },
+    { "AnimalAnimationSpeed", CONFIG_FLOAT },
+    { "AnimalPropability", CONFIG_FLOAT },
+    { "AnimalActivateDistance", CONFIG_FLOAT },
+    { "AnimalScareDistance", CONFIG_FLOAT },
+    { "FlareAlphaScale", CONFIG_FLOAT },
+    { "LensFlare", CONFIG_INT },
+    { "LensFlareSettings", CONFIG_STRING },
+    { "WeatherEffect", CONFIG_INT },
+    { "FogMode", CONFIG_INT },
+    { "FogColor", CONFIG_VECTOR3 },
+    { "FogRange", CONFIG_VECTOR2 },
+    { "FogDensity", CONFIG_FLOAT },
+    { "DriveLightIntensity", CONFIG_FLOAT },
+    { "AmbientColor", CONFIG_VECTOR3 },
+    { "SunColorStatic", CONFIG_VECTOR3 },
+    { "SunColorDynamic", CONFIG_VECTOR3 },
+    { "ShadowRange", CONFIG_VECTOR2 },
+    { "ShadowScale", CONFIG_VECTOR2 },
+    { "ParticleColor", CONFIG_VECTOR4 },
+    { "SkidMarkColor", CONFIG_VECTOR3 },
+    { "InteriorWindowColor", CONFIG_VECTOR4 },
+    { "SplashRate1", CONFIG_FLOAT },
+    { "SplashRate2", CONFIG_FLOAT },
+    { "SplashRate3", CONFIG_FLOAT },
+    { "SplashRate4", CONFIG_FLOAT },
+    { "SplashColor1", CONFIG_VECTOR4 },
+    { "SplashColor2", CONFIG_VECTOR4 },
+    { "SplashColor3", CONFIG_VECTOR4 },
+    { "SplashColor4", CONFIG_VECTOR4 },
+    { "R0Dynamics", CONFIG_INT },
+    { "R0Elasticity", CONFIG_FLOAT },
+    { "R0BodyFriction", CONFIG_FLOAT },
+    { "R0Roughness", CONFIG_FLOAT },
+    { "R0Sparks", CONFIG_INT },
+    { "R0Splash", CONFIG_INT },
+    { "R0Skidmark", CONFIG_INT },
+    { "R0Effect1", CONFIG_INT },
+    { "R0Effect2", CONFIG_INT },
+    { "R0Damage", CONFIG_FLOAT },
+    { "R0Reset", CONFIG_INT },
+    { "R0ForceRange", CONFIG_VECTOR2 },
+    { "R1Dynamics", CONFIG_INT },
+    { "R1Elasticity", CONFIG_FLOAT },
+    { "R1BodyFriction", CONFIG_FLOAT },
+    { "R1Roughness", CONFIG_FLOAT },
+    { "R1Sparks", CONFIG_INT },
+    { "R1Splash", CONFIG_INT },
+    { "R1Skidmark", CONFIG_INT },
+    { "R1Effect1", CONFIG_INT },
+    { "R1Effect2", CONFIG_INT },
+    { "R1Damage", CONFIG_FLOAT },
+    { "R1Reset", CONFIG_INT },
+    { "R1ForceRange", CONFIG_VECTOR2 },
+    { "R2Dynamics", CONFIG_INT },
+    { "R2Elasticity", CONFIG_FLOAT },
+    { "R2BodyFriction", CONFIG_FLOAT },
+    { "R2Roughness", CONFIG_FLOAT },
+    { "R2Sparks", CONFIG_INT },
+    { "R2Splash", CONFIG_INT },
+    { "R2Skidmark", CONFIG_INT },
+    { "R2Effect1", CONFIG_INT },
+    { "R2Effect2", CONFIG_INT },
+    { "R2Damage", CONFIG_FLOAT },
+    { "R2Reset", CONFIG_INT },
+    { "R2ForceRange", CONFIG_VECTOR2 },
+    { "R3Dynamics", CONFIG_INT },
+    { "R3Elasticity", CONFIG_FLOAT },
+    { "R3BodyFriction", CONFIG_FLOAT },
+    { "R3Roughness", CONFIG_FLOAT },
+    { "R3Sparks", CONFIG_INT },
+    { "R3Splash", CONFIG_INT },
+    { "R3Skidmark", CONFIG_INT },
+    { "R3Effect1", CONFIG_INT },
+    { "R3Effect2", CONFIG_INT },
+    { "R3Damage", CONFIG_FLOAT },
+    { "R3Reset", CONFIG_INT },
+    { "R3ForceRange", CONFIG_VECTOR2 },
+    { "R4Dynamics", CONFIG_INT },
+    { "R4Elasticity", CONFIG_FLOAT },
+    { "R4BodyFriction", CONFIG_FLOAT },
+    { "R4Roughness", CONFIG_FLOAT },
+    { "R4Sparks", CONFIG_INT },
+    { "R4Splash", CONFIG_INT },
+    { "R4Skidmark", CONFIG_INT },
+    { "R4Effect1", CONFIG_INT },
+    { "R4Effect2", CONFIG_INT },
+    { "R4Damage", CONFIG_FLOAT },
+    { "R4Reset", CONFIG_INT },
+    { "R4ForceRange", CONFIG_VECTOR2 },
+    { "T0Dynamics", CONFIG_INT },
+    { "T0Elasticity", CONFIG_FLOAT },
+    { "T0BodyFriction", CONFIG_FLOAT },
+    { "T0Roughness", CONFIG_FLOAT },
+    { "T0Sparks", CONFIG_INT },
+    { "T0Splash", CONFIG_INT },
+    { "T0Skidmark", CONFIG_INT },
+    { "T0Effect1", CONFIG_INT },
+    { "T0Effect2", CONFIG_INT },
+    { "T0Damage", CONFIG_FLOAT },
+    { "T0Reset", CONFIG_INT },
+    { "T0ForceRange", CONFIG_VECTOR2 },
+    { "T1Dynamics", CONFIG_INT },
+    { "T1Elasticity", CONFIG_FLOAT },
+    { "T1BodyFriction", CONFIG_FLOAT },
+    { "T1Roughness", CONFIG_FLOAT },
+    { "T1Sparks", CONFIG_INT },
+    { "T1Splash", CONFIG_INT },
+    { "T1Skidmark", CONFIG_INT },
+    { "T1Effect1", CONFIG_INT },
+    { "T1Effect2", CONFIG_INT },
+    { "T1Damage", CONFIG_FLOAT },
+    { "T1Reset", CONFIG_INT },
+    { "T1ForceRange", CONFIG_VECTOR2 },
+    { "T2Dynamics", CONFIG_INT },
+    { "T2Elasticity", CONFIG_FLOAT },
+    { "T2BodyFriction", CONFIG_FLOAT },
+    { "T2Roughness", CONFIG_FLOAT },
+    { "T2Sparks", CONFIG_INT },
+    { "T2Splash", CONFIG_INT },
+    { "T2Skidmark", CONFIG_INT },
+    { "T2Effect1", CONFIG_INT },
+    { "T2Effect2", CONFIG_INT },
+    { "T2Damage", CONFIG_FLOAT },
+    { "T2Reset", CONFIG_INT },
+    { "T2ForceRange", CONFIG_VECTOR2 },
+    { "T3Dynamics", CONFIG_INT },
+    { "T3Elasticity", CONFIG_FLOAT },
+    { "T3BodyFriction", CONFIG_FLOAT },
+    { "T3Roughness", CONFIG_FLOAT },
+    { "T3Sparks", CONFIG_INT },
+    { "T3Splash", CONFIG_INT },
+    { "T3Skidmark", CONFIG_INT },
+    { "T3Effect1", CONFIG_INT },
+    { "T3Effect2", CONFIG_INT },
+    { "T3Damage", CONFIG_FLOAT },
+    { "T3Reset", CONFIG_INT },
+    { "T3ForceRange", CONFIG_VECTOR2 },
+    { "T4Dynamics", CONFIG_INT },
+    { "T4Elasticity", CONFIG_FLOAT },
+    { "T4BodyFriction", CONFIG_FLOAT },
+    { "T4Roughness", CONFIG_FLOAT },
+    { "T4Sparks", CONFIG_INT },
+    { "T4Splash", CONFIG_INT },
+    { "T4Skidmark", CONFIG_INT },
+    { "T4Effect1", CONFIG_INT },
+    { "T4Effect2", CONFIG_INT },
+    { "T4Damage", CONFIG_FLOAT },
+    { "T4Reset", CONFIG_INT },
+    { "T4ForceRange", CONFIG_VECTOR2 },
+    { "T5Dynamics", CONFIG_INT },
+    { "T5Elasticity", CONFIG_FLOAT },
+    { "T5BodyFriction", CONFIG_FLOAT },
+    { "T5Roughness", CONFIG_FLOAT },
+    { "T5Sparks", CONFIG_INT },
+    { "T5Splash", CONFIG_INT },
+    { "T5Skidmark", CONFIG_INT },
+    { "T5Effect1", CONFIG_INT },
+    { "T5Effect2", CONFIG_INT },
+    { "T5Damage", CONFIG_FLOAT },
+    { "T5Reset", CONFIG_INT },
+    { "T5ForceRange", CONFIG_VECTOR2 },
+    { "T6Dynamics", CONFIG_INT },
+    { "T6Elasticity", CONFIG_FLOAT },
+    { "T6BodyFriction", CONFIG_FLOAT },
+    { "T6Roughness", CONFIG_FLOAT },
+    { "T6Sparks", CONFIG_INT },
+    { "T6Splash", CONFIG_INT },
+    { "T6Skidmark", CONFIG_INT },
+    { "T6Effect1", CONFIG_INT },
+    { "T6Effect2", CONFIG_INT },
+    { "T6Damage", CONFIG_FLOAT },
+    { "T6Reset", CONFIG_INT },
+    { "T6ForceRange", CONFIG_VECTOR2 },
+    { "T7Dynamics", CONFIG_INT },
+    { "T7Elasticity", CONFIG_FLOAT },
+    { "T7BodyFriction", CONFIG_FLOAT },
+    { "T7Roughness", CONFIG_FLOAT },
+    { "T7Sparks", CONFIG_INT },
+    { "T7Splash", CONFIG_INT },
+    { "T7Skidmark", CONFIG_INT },
+    { "T7Effect1", CONFIG_INT },
+    { "T7Effect2", CONFIG_INT },
+    { "T7Damage", CONFIG_FLOAT },
+    { "T7Reset", CONFIG_INT },
+    { "T7ForceRange", CONFIG_VECTOR2 },
+    { "T8Dynamics", CONFIG_INT },
+    { "T8Elasticity", CONFIG_FLOAT },
+    { "T8BodyFriction", CONFIG_FLOAT },
+    { "T8Roughness", CONFIG_FLOAT },
+    { "T8Sparks", CONFIG_INT },
+    { "T8Splash", CONFIG_INT },
+    { "T8Skidmark", CONFIG_INT },
+    { "T8Effect1", CONFIG_INT },
+    { "T8Effect2", CONFIG_INT },
+    { "T8Damage", CONFIG_FLOAT },
+    { "T8Reset", CONFIG_INT },
+    { "T8ForceRange", CONFIG_VECTOR2 },
+    { "T9Dynamics", CONFIG_INT },
+    { "T9Elasticity", CONFIG_FLOAT },
+    { "T9BodyFriction", CONFIG_FLOAT },
+    { "T9Roughness", CONFIG_FLOAT },
+    { "T9Sparks", CONFIG_INT },
+    { "T9Splash", CONFIG_INT },
+    { "T9Skidmark", CONFIG_INT },
+    { "T9Effect1", CONFIG_INT },
+    { "T9Effect2", CONFIG_INT },
+    { "T9Damage", CONFIG_FLOAT },
+    { "T9Reset", CONFIG_INT },
+    { "T9ForceRange", CONFIG_VECTOR2 },
+    { "S0Dynamics", CONFIG_INT },
+    { "S0Elasticity", CONFIG_FLOAT },
+    { "S0BodyFriction", CONFIG_FLOAT },
+    { "S0Roughness", CONFIG_FLOAT },
+    { "S0Sparks", CONFIG_INT },
+    { "S0Splash", CONFIG_INT },
+    { "S0Skidmark", CONFIG_INT },
+    { "S0Effect1", CONFIG_INT },
+    { "S0Effect2", CONFIG_INT },
+    { "S0Damage", CONFIG_FLOAT },
+    { "S0Reset", CONFIG_INT },
+    { "S0ForceRange", CONFIG_VECTOR2 },
+    { "S1Dynamics", CONFIG_INT },
+    { "S1Elasticity", CONFIG_FLOAT },
+    { "S1BodyFriction", CONFIG_FLOAT },
+    { "S1Roughness", CONFIG_FLOAT },
+    { "S1Sparks", CONFIG_INT },
+    { "S1Splash", CONFIG_INT },
+    { "S1Skidmark", CONFIG_INT },
+    { "S1Effect1", CONFIG_INT },
+    { "S1Effect2", CONFIG_INT },
+    { "S1Damage", CONFIG_FLOAT },
+    { "S1Reset", CONFIG_INT },
+    { "S1ForceRange", CONFIG_VECTOR2 },
+    { "S2Dynamics", CONFIG_INT },
+    { "S2Elasticity", CONFIG_FLOAT },
+    { "S2BodyFriction", CONFIG_FLOAT },
+    { "S2Roughness", CONFIG_FLOAT },
+    { "S2Sparks", CONFIG_INT },
+    { "S2Splash", CONFIG_INT },
+    { "S2Skidmark", CONFIG_INT },
+    { "S2Effect1", CONFIG_INT },
+    { "S2Effect2", CONFIG_INT },
+    { "S2Damage", CONFIG_FLOAT },
+    { "S2Reset", CONFIG_INT },
+    { "S2ForceRange", CONFIG_VECTOR2 },
+    { "S3Dynamics", CONFIG_INT },
+    { "S3Elasticity", CONFIG_FLOAT },
+    { "S3BodyFriction", CONFIG_FLOAT },
+    { "S3Roughness", CONFIG_FLOAT },
+    { "S3Sparks", CONFIG_INT },
+    { "S3Splash", CONFIG_INT },
+    { "S3Skidmark", CONFIG_INT },
+    { "S3Effect1", CONFIG_INT },
+    { "S3Effect2", CONFIG_INT },
+    { "S3Damage", CONFIG_FLOAT },
+    { "S3Reset", CONFIG_INT },
+    { "S3ForceRange", CONFIG_VECTOR2 },
+    { "S4Dynamics", CONFIG_INT },
+    { "S4Elasticity", CONFIG_FLOAT },
+    { "S4BodyFriction", CONFIG_FLOAT },
+    { "S4Roughness", CONFIG_FLOAT },
+    { "S4Sparks", CONFIG_INT },
+    { "S4Splash", CONFIG_INT },
+    { "S4Skidmark", CONFIG_INT },
+    { "S4Effect1", CONFIG_INT },
+    { "S4Effect2", CONFIG_INT },
+    { "S4Damage", CONFIG_FLOAT },
+    { "S4Reset", CONFIG_INT },
+    { "S4ForceRange", CONFIG_VECTOR2 },
+    { "R0Sound", CONFIG_STRING },
+    { "R1Sound", CONFIG_STRING },
+    { "R2Sound", CONFIG_STRING },
+    { "R3Sound", CONFIG_STRING },
+    { "R4Sound", CONFIG_STRING },
+    { "T0Sound", CONFIG_STRING },
+    { "T1Sound", CONFIG_STRING },
+    { "T2Sound", CONFIG_STRING },
+    { "T3Sound", CONFIG_STRING },
+    { "T4Sound", CONFIG_STRING },
+    { "T5Sound", CONFIG_STRING },
+    { "T6Sound", CONFIG_STRING },
+    { "T7Sound", CONFIG_STRING },
+    { "T8Sound", CONFIG_STRING },
+    { "T9Sound", CONFIG_STRING },
+};
+ConfigKey g_stageTimesKeys[26] = {   // 0x4f3a80
+    { "CommentTimesNovice", CONFIG_VECTOR3 },
+    { "CommentTimesIntermediate", CONFIG_VECTOR3 },
+    { "CommentTimesExpert", CONFIG_VECTOR3 },
+    { "CommentTimesFTCNovice", CONFIG_VECTOR3 },
+    { "CommentTimesFTCIntermediate", CONFIG_VECTOR3 },
+    { "CommentTimesFTCExpert", CONFIG_VECTOR3 },
+    { "CPUSplit0", CONFIG_VECTOR3 },
+    { "CPUSplit1", CONFIG_VECTOR3 },
+    { "CPUSplit2", CONFIG_VECTOR3 },
+    { "CPUSplit3", CONFIG_VECTOR3 },
+    { "CPUSplit4", CONFIG_VECTOR3 },
+    { "CPUSplit5", CONFIG_VECTOR3 },
+    { "CPUSplit6", CONFIG_VECTOR3 },
+    { "CPUSplit7", CONFIG_VECTOR3 },
+    { "CPUSplit8", CONFIG_VECTOR3 },
+    { "CPUSplit9", CONFIG_VECTOR3 },
+    { "CPUFTCSplit0", CONFIG_VECTOR3 },
+    { "CPUFTCSplit1", CONFIG_VECTOR3 },
+    { "CPUFTCSplit2", CONFIG_VECTOR3 },
+    { "CPUFTCSplit3", CONFIG_VECTOR3 },
+    { "CPUFTCSplit4", CONFIG_VECTOR3 },
+    { "CPUFTCSplit5", CONFIG_VECTOR3 },
+    { "CPUFTCSplit6", CONFIG_VECTOR3 },
+    { "CPUFTCSplit7", CONFIG_VECTOR3 },
+    { "CPUFTCSplit8", CONFIG_VECTOR3 },
+    { "CPUFTCSplit9", CONFIG_VECTOR3 },
+};
+// 2026-12-24 (iteration 341): the two key names whose digit LoadConfig patches follow the tables in the original (were only declared).
+char g_cpuFtcSplitKey[] = "CPUFTCSplit0";   // 0x4f3bc8
+char g_cpuSplitKey[] = "CPUSplit0";         // 0x4f3bd8

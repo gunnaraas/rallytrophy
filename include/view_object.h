@@ -88,6 +88,10 @@ public:
         float value = fov;
         return value;
     }
+    // 2026-12-24 (iteration 343): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    void SetNearPlane(float distance) { nearPlane = distance; }
+    void SetFarPlane(float distance) { farPlane = distance; }
+    void SetFov(float angle) { fov = angle; }
     float nearPlane;                // 0x124
     float farPlane;                 // 0x128
     float fov;                      // 0x12c
@@ -95,7 +99,8 @@ public:
                                     //        copied from the stage camera zone (ViewManager::UpdateZone)
                                     //        (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose)
     int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
-    float previousPosition[3];      // 0x138: last frame's position
+    Vec3 previousPosition;          // 0x138: last frame's position
+                                    //        (2026-12-24, iteration 335: was float[3]; previous lines: commit a23fb416)
     ViewMatrix previous;            // 0x144: last frame's matrix (identity by the ctor)
     ViewMatrix basis;               // 0x184
     float frameTime;                // 0x1c4: the frame time of the camera step (the renderers' sprite stretch scale)

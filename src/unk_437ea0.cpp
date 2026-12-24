@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "hud_pair.h"
 // HitTest destroys its by-value point, as well as the point passed to Contains.
 #if 0
@@ -37,36 +38,18 @@ public:
 // Ten file-scope colour objects with an inline constructor and an empty destructor: each gives four `_$E` COMDATs
 // (initialiser, constructor, atexit registration, guarded destructor thunk). Other modules see them as plain DWORDs
 // (DAT_00508c0c ...), so the objects have file-local type names here.
-class GA_Color {
-public:
-    GA_Color(DWORD argb) { value = argb; }
-    ~GA_Color() {}
-    DWORD value;
-};
 // Static data members of one class: their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks set them.
-class GA_Colors {
-public:
-    static GA_Color c00508c0c;
-    static GA_Color c00508c08;
-    static GA_Color c00508c04;
-    static GA_Color c00508c00;
-    static GA_Color c00508bfc;
-    static GA_Color c00508bf8;
-    static GA_Color c00508bf4;
-    static GA_Color c00508bf0;
-    static GA_Color c00508bec;
-    static GA_Color c00508be8;
-};
-GA_Color GA_Colors::c00508c0c(0xffeaf1f7);
-GA_Color GA_Colors::c00508c08(0xffa0a0a0);
-GA_Color GA_Colors::c00508c04(0xff000000);
-GA_Color GA_Colors::c00508c00(0xff000000);
-GA_Color GA_Colors::c00508bfc(0x35ffffff);
-GA_Color GA_Colors::c00508bf8(0xff90c04b);
-GA_Color GA_Colors::c00508bf4(0xffd14a4f);
-GA_Color GA_Colors::c00508bf0(0xffffa62a);
-GA_Color GA_Colors::c00508bec(0xffffd79b);
-GA_Color GA_Colors::c00508be8(0xffd14a4f);
+// 2026-12-24 (iteration 343): TextColors of include/text_colors.h, which the users include (was GA_Colors and nine DWORDs elsewhere).
+Color TextColors::selected(0xffeaf1f7);
+Color TextColors::unavailable(0xffa0a0a0);
+Color TextColors::item(0xff000000);
+Color TextColors::unk508c00(0xff000000);
+Color TextColors::title(0x35ffffff);
+Color TextColors::splitAhead(0xff90c04b);
+Color TextColors::splitBehind(0xffd14a4f);
+Color TextColors::localPlayer(0xffffa62a);
+Color TextColors::notStarted(0xffffd79b);
+Color TextColors::leader(0xffd14a4f);
 
 // Generated code of the ten colour members: per object the initialiser (10 bytes), the constructor (11), the atexit
 // registration (12) and the guarded destructor thunk (21), in address order. The `_$E` numbers depend on the whole TU:
@@ -78,7 +61,6 @@ GA_Color GA_Colors::c00508be8(0xffd14a4f);
 
 // ---- from group draft O4 ----
 static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
-HudPoint GetDefaultPoint();               // 0x439080 (cdecl, returns through a hidden pointer)
 
 
 // ---- from group draft Q5 ----
@@ -86,10 +68,7 @@ HudPoint GetDefaultPoint();               // 0x439080 (cdecl, returns through a 
 // ---- from group draft Q6 ----
 
 // ---- from group draft O7 ----
-struct G_Point {
-    float x, y;
-};
-extern "C" G_Point* __cdecl HudPoint_Default(G_Point* result); // 0x439080
+// 2026-12-24 (iteration 340): G_Point / HudPoint_Default were Vec2 and GetDefaultPoint (include/unk_481390.h). Previous lines: commit a8c87605.
 
 
 // ---- from group draft Q8 ----
@@ -295,9 +274,9 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // original: DrawCellB
@@ -321,20 +300,20 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x438700
 void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 {
     Color white(0xffffffff);
-    float w = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
+    float w = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
     DrawCellA(x, y, w, h, white, selected && value > 0);
-    DrawBar(x + w, y, D_SLIDERW * DAT_0056aea8 - w, DAT_0056aeac * 32.0f, value);
-    DrawCellB(D_SLIDERW * DAT_0056aea8 + x, y, w, h, white, selected && value < 100);
+    DrawBar(x + w, y, D_SLIDERW * g_screenScaleX - w, g_screenScaleY * 32.0f, value);
+    DrawCellB(D_SLIDERW * g_screenScaleX + x, y, w, h, white, selected && value < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
@@ -347,15 +326,15 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
     if (enabled)
         col = color;
     else
-        col = DAT_00508c04;
-    float aw = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
+        col = TextColors::item.value;
+    float aw = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
     float right = x + w;
     DrawCellA(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
     text->color.value = col.value;
-    text->Print(DAT_0056b0ac, x, y, label->c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, label->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
     DrawCellB(right, y, aw, h, white, enabled && value < hi);
 }
@@ -370,16 +349,16 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     HudPoint uv[4];
     HudPoint pos[4];
     color.value = -1;
-    other.value = selected ? DAT_00508c0c : DAT_00508c04;
-    float w = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
-    DrawCellA(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon > a);
+    other.value = selected ? TextColors::selected.value : TextColors::item.value;
+    float w = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
+    DrawCellA(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon > a);
     x = w + x;
     float off = (32.0f - cell->height) * 0.5f;
     pos[0].x = pos[3].x = x;
-    pos[0].y = pos[1].y = DAT_0056aeac * off + y;
-    pos[1].x = pos[2].x = DAT_0056aea8 * cell->width + x;
-    pos[2].y = pos[3].y = (off + cell->height) * DAT_0056aeac + y;
+    pos[0].y = pos[1].y = g_screenScaleY * off + y;
+    pos[1].x = pos[2].x = g_screenScaleX * cell->width + x;
+    pos[2].y = pos[3].y = (off + cell->height) * g_screenScaleY + y;
     uv[0].x = uv[3].x = cell->uv[0].x;
     uv[0].y = uv[1].y = cell->uv[0].y;
     uv[1].x = uv[2].x = cell->uv[1].x;
@@ -387,11 +366,11 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
 #if 0 // 2026-12-19 (iteration 273): SpriteCell::texture is a Sprite* (include/unk_43d770.h). Old line:
     DAT_0056b0ac->vf35((Sprite*)cell->texture);
 #endif
-    DAT_0056b0ac->vf35(cell->texture);
+    g_renderDevice->SetMaterial(cell->texture);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-    x = DAT_0056aea8 * cell->width + x;
-    DrawCellB(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon < b);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    x = g_screenScaleX * cell->width + x;
+    DrawCellB(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon < b);
 }
 
 static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int hi)
@@ -492,17 +471,16 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     Color white;
     Color col;
     white.value = -1;
-    col.value = selected ? DAT_00508c0c : DAT_00508c04;
-    float sx = DAT_0056aea8 * 32.0f;
-    float sy = DAT_0056aeac * 32.0f;
+    col.value = selected ? TextColors::selected.value : TextColors::item.value;
+    float sx = g_screenScaleX * 32.0f;
+    float sy = g_screenScaleY * 32.0f;
     float right = x + w;
     DrawCellA(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
     text->color.value = col.value;
-    text->Print(DAT_0056b0ac, x, y, value->c_str(), 0, 1.0f, 1.0f);
-    G_Point tmp;
-    HudPoint_Default(&tmp);
+    text->Print(g_renderDevice, x, y, value->c_str(), 0, 1.0f, 1.0f);
+    GetDefaultPoint();
     DrawCellB(right, y, sx, sy, white, selected && current < hi);
 }
 
@@ -513,7 +491,7 @@ void MenuScreen::DrawCursor(HudPoint position)
 }
 
 // FUNCTION: RALLYTROPHY 0x438f90
-int MenuScreen::HitTest(Pair position, int first, int last)
+int MenuScreen::HitTest(Vec2 position, int first, int last)
 {
     int end;
     if (first == -1) {
@@ -561,14 +539,14 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;
     uv[1].x = uv[2].x = fill;
     uv[2].y = uv[3].y = 0.5f;
     pos[1].x = pos[2].x = fill * w + x;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }

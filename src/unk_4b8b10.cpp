@@ -9,10 +9,9 @@
 #include <math.h>
 #include <stdexcept>
 #include "unk_4b8b10.h"
+#include "fpu_control.h"
 
-extern int DAT_00573bc0[];
-extern unsigned short __cdecl SaveSceneControlWord();          // original: FUN_004a7da0 (GetFpuControlWord)
-extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
+extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 struct PointCopy {
     float x, y, z;
@@ -54,7 +53,7 @@ void MeshModel::ComputeBounds()
 // History: analysis/history/unk_4b8b10.md
 void MeshModel::ComputeBoundsAndSphere()
 {
-    unsigned short controlWord = SaveSceneControlWord();
+    unsigned short controlWord = GetFpuControlWord();
     ScenePoint minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
     ScenePoint maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
     float maxDistSq = 0;
@@ -92,7 +91,7 @@ void MeshModel::ComputeBoundsAndSphere()
     }
     sphere.Build();
     bounds.SetSphere(sphere.center, sphere.radius);
-    RestoreSceneControlWord(controlWord);
+    SetFpuControlWord(controlWord);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8e50
@@ -108,7 +107,7 @@ void MeshModel::Translate(const float* d)
             v->position.z = d[2] + v->position.z;
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int n = extraCount; n > 0; n--, p += 3) {
         p[0] = p[0] + d[0];
         p[1] = p[1] + d[1];
@@ -129,7 +128,7 @@ void MeshModel::Scale(const float* s)
             v->position.z = s[2] * v->position.z;
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int n = extraCount; n > 0; n--, p += 3) {
         p[0] = p[0] * s[0];
         p[1] = p[1] * s[1];
@@ -199,7 +198,7 @@ void MeshModel::Transform(const float* m)
             } while (n < (int)c->count);
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int k = 0; k < extraCount; k++, p += 3) Xform(p, m);
 }
 
@@ -233,21 +232,7 @@ void MeshModel::LinkDeformVertices()
     }
 }
 
-#include <memory>
-void __cdecl StageFree(void* p);           // 0x4bd000
-struct ChunkVec {                          // std::vector<MeshChunk**> layout
-    std::allocator<int> allocator;
-    int* first;
-    int* last;
-    int* end;
-    void Insert(int* P, unsigned int M, const int& X);   // 0x4bc680 out of line
-    int* Ucopy(int* f, int* l, int* d);    // 0x424320
-    void Ufill(int* d, unsigned int n, const int* x); // 0x424350
-    void Destroy(int* f, int* l);          // 0x403130
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall();               // 0x414460 out of line
-};
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140
+// 2026-12-24 (iteration 336): ChunkVec was the std::vector. Previous lines: commit f36ec135.
 
 static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
 
@@ -308,14 +293,15 @@ void MeshModel::SetDeformSource(MeshModel* other)
     // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. BudgetId is still needed (without
     // it: 918 B / 618 differing). Old lines:
 #if 0
-    if (mine != theirs) throw std::logic_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
-        if (a->count != b->count) throw std::logic_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
+    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+    if (mine != theirs) throw std::runtime_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
+        if (a->count != b->count) throw std::runtime_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
 #endif
-    if (mine != theirs) throw std::logic_error(std::string("deformation and visual model batch size doesn't match"));
+    if (mine != theirs) throw std::runtime_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::logic_error(std::string("deformation model has invalid vertex count"));
+        if (a->count != b->count) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
         l->count = a->count;
         l->dirty = 1;
@@ -323,7 +309,7 @@ void MeshModel::SetDeformSource(MeshModel* other)
         DeformVertex* d = l->verts;
         SceneVertex* sa = a->vertices;
         SceneVertex* sb = b->vertices;
-        { ChunkVec* v = (ChunkVec*)&deform; v->Insert(v->last, 1, *(int*)&l); }
+        deform.push_back(l);
         for (int n = 0; n < l->count; d++, sa++, sb++, n++) {
             d->dirty = 1;
             d->weight = 0;
@@ -371,19 +357,17 @@ void MeshModel::Repair()
     dirtyCount = 0;
 }
 
-struct RfV { float p[3]; float n[3]; };
-#define RV ((RfV*)d->vertex)
 // 2026-12-15 (iteration 230): RfDir / RfPod kept. Measured: the Vec3 form (`position = posA * iw; position += posB * w; normal = nrmA * iw;
 // normal += nrmB * w;`, no volatile snapshot, in-body temporaries) is 479 = 479 bytes with 8 differing: the first `+=` emits
 // `fld [eax]; fadd [ecx]` (temp first) where the original has `fld [ecx]; fadd [eax]`. Tried with no change: a SceneVertex* local (477 bytes,
 // 345 differing), a Vec3& position local (480), `d->dirty = 1` moved around the weight / iw lines (8 or 54), `1.0f - w` inline,
 // `* d->weight` (468), `position = position + t` (534, calls 0x419f00). The normal `+=` already matches.
-struct RfPod { float x, y, z; };
-struct RfDir { RfPod* Scale(RfPod* out, float k) const; };           // 0x40b0c0 (Vec3::operator*(float)), hidden POD result
+// 2026-12-24 (iteration 337): RfV / RfPod / RfDir retired: Refresh is written on the Vec3 members, and exact. Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x4b95b0
 // original: FUN_004b95b0
 // Independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the
 // original x87 load order.
+// 2026-12-24 (iteration 337): no snapshot any more: the operators of Vec3 with `normal *= inv` give that order.
 // History: analysis/history/unk_4b8b10.md
 void MeshModel::Refresh()
 {
@@ -398,27 +382,17 @@ void MeshModel::Refresh()
                     float w = d->weight;
                     float iw = 1.0f - w;
                     d->dirty = 1;
-                    RfPod t; RfPod* pt = ((RfDir*)&d->posA)->Scale(&t, iw);
-                    d->vertex->position.x = pt->x; d->vertex->position.y = pt->y; d->vertex->position.z = pt->z;
-                    RfPod t2; RfPod* pt2 = ((RfDir*)&d->posB)->Scale(&t2, w);
-                    d->vertex->position.x += pt2->x;
-                    d->vertex->position.y += pt2->y;
-                    d->vertex->position.z += pt2->z;
-                    RfPod t3; RfPod* pt3 = ((RfDir*)&d->nrmA)->Scale(&t3, iw);
-                    float* nv = &d->vertex->position.x + 3;
-                    nv[0] = pt3->x; nv[1] = pt3->y; nv[2] = pt3->z;
-                    RfPod t4; RfPod* pt4 = ((RfDir*)&d->nrmB)->Scale(&t4, w);
-                    float oldN = *(volatile float*)&RV->n[0]; // fakematch: forces n[0] to load before pt4->x, as in the original
-                    RV->n[0] = oldN + pt4->x;
-                    RV->n[1] += pt4->y; RV->n[2] += pt4->z;
+                    // 2026-12-24 (iteration 337): whole-vector operators; the volatile snapshot (fakematch) is gone, exact together with `normal *= inv`. Previous lines: commit f36ec135.
+                    d->vertex->position = d->posA * iw;
+                    d->vertex->position += d->posB * w;
+                    d->vertex->normal = d->nrmA * iw;
+                    d->vertex->normal += d->nrmB * w;
                     float* nn = &d->vertex->position.x + 3; float q = nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2];
                     int bits = *(int*)&q;
-                    int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
+                    int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
                     r &= 0x7fffffff;
                     float inv = *(float*)&r;
-                    RV->n[0] = inv * RV->n[0];
-                    RV->n[1] = inv * RV->n[1];
-                    RV->n[2] = inv * RV->n[2];
+                    d->vertex->normal *= inv;
                 }
             }
         }
@@ -529,3 +503,6 @@ void MeshModel::Load(const float* src, int count)
         Refresh();
     }
 }
+
+// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+ChunkList::ChunkList() {} // 0x405580

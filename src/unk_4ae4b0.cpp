@@ -45,15 +45,16 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
 #if 0
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
-        if (!buffer) throw std::logic_error(*(std::string*)&AStr("failed to create vertexbuffer"));
+        // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+        if (!buffer) throw std::runtime_error(*(std::string*)&AStr("failed to create vertexbuffer"));
 #endif
         Bal(1); // fakematch: 2026-12-17 (iteration 262): inline-budget ballast (one call; was five with the AStr stand-in)
-        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
-        if (!buffer) throw std::logic_error(std::string("failed to create vertexbuffer"));
-        if (!buffer->Lock(0, 0, 0)) throw std::logic_error(std::string("failed to lock vertexbuffer"));
+        ModelUploadBuffer* buffer = device->CreateVertexBuffer(format, count, 0, 2);
+        if (!buffer) throw std::runtime_error(std::string("failed to create vertexbuffer"));
+        if (!buffer->Lock(0, 0, 0)) throw std::runtime_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
         for (unsigned int i = 0; i < meshList->size(); ++i) {
-            Mesh* mesh = (Mesh*)(*meshList)[i];
+            DynamicMesh* mesh = (DynamicMesh*)(*meshList)[i];
             *(int*)((char*)mesh + 0x28) = index;
             *(ModelUploadBuffer**)((char*)mesh + 0x30) = buffer;
             if (format & 0x20) {
@@ -103,7 +104,7 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
             }
         }
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock vertexbuffer"));
+        if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock vertexbuffer"));
         buffer->Finish();
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelBufferVector& buffers = *(ModelBufferVector*)&vertices; // 2026-12-15 (iteration 239): ModelCacheState::vertices (was &b1c of the CarModelCache view)
@@ -117,43 +118,43 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
 {
     if (count > 0) {
         DebugLogStub("create ib: %i", count);
-        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateIndices(count, 0, 2);
-        if (!buffer) throw std::logic_error(std::string("failed to create indexbuffer"));
+        ModelUploadBuffer* buffer = device->CreateIndexBuffer(count, 0, 2);
+        if (!buffer) throw std::runtime_error(std::string("failed to create indexbuffer"));
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);
-        if (!destination) throw std::logic_error(std::string("failed to lock indexbuffer"));
+        if (!destination) throw std::runtime_error(std::string("failed to lock indexbuffer"));
         std::vector<void*>& meshes = *meshList;
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
-            Mesh* mesh = (Mesh*)meshes[i];
-            MeshBufferSlots& slots = *(MeshBufferSlots*)mesh->unk28;
+            DynamicMesh* mesh = (DynamicMesh*)meshes[i];
+            MeshBufferSlots& slots = *(MeshBufferSlots*)&mesh->f28;
             slots.indexStart = index;
             slots.indexBuffer = buffer;
-            unsigned int n = mesh->primitiveCount * 3;
+            unsigned int n = mesh->triangleCount * 3;
             unsigned int bytes = n * 2;
             memcpy(destination, mesh->indices, bytes);
             destination += bytes;
             index += n;
         }
-        if (!buffer->Unlock()) throw std::logic_error(std::string("failed to unlock indexbuffer"));
-        ModelBufferVector& buffers = *(ModelBufferVector*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
-        buffers.Insert(buffers.end(), 1, buffer);
+        if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock indexbuffer"));
+        std::vector<ModelUploadBuffer*>& buffers = indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
+        buffers.push_back(buffer);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4aecb0
-void __fastcall RecycleModelList(List<void*>* list)
+void CacheInsertList::Reset()
 {
-    List<void*>::Node* node = list->m_head;
+    Node* node = m_head;
     while (node) {
-        list->m_head = node->next;
-        if (node == list->m_tail) list->m_tail = node->prev;
-        else list->m_head->prev = node->prev;
-        int count = list->m_count;
-        node->next = list->m_free;
+        m_head = node->next;
+        if (node == m_tail) m_tail = node->prev;
+        else m_head->prev = node->prev;
+        int count = m_count;
+        node->next = m_free;
         node->prev = 0;
-        list->m_free = node;
-        ++list->m_freeCount;
-        node = list->m_head;
-        list->m_count = count - 1;
+        m_free = node;
+        ++m_freeCount;
+        node = m_head;
+        m_count = count - 1;
     }
 }

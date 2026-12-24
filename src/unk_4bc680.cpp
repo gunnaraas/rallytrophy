@@ -20,12 +20,12 @@ DrawQueue::DrawQueue()
 
 // FUNCTION: RALLYTROPHY 0x4bcb50
 // Draws the sorted opaque list (a) and the transparent list (b) in lockstep, switching texture/matrix on change, then clears both.
-void DrawQueue::Flush(DrawDevice* device, int flag)
+void DrawQueue::Flush(RenderDevice* device, int flag)
 {
     if (a.size() > 0)
         qsort(&a[0], a.size(), 4, DrawCompare);
-    QMatrixOwner* curMat = 0;
-    int curKey = 0;
+    SceneNode* curOwner = 0;
+    MeshMaterial* curMaterial = 0;
     int na = a.size();
     int nb = b.size();
     int n = na;
@@ -33,51 +33,119 @@ void DrawQueue::Flush(DrawDevice* device, int flag)
         n = nb;
     for (int i = 0; i < n; i++) {
         if (i < na) {
-            QItem* it = (QItem*)a[i];
-            if (it->key != curKey) {
-                curKey = it->key;
-                device->SetTexture(curKey);
+            MeshChunk* it = a[i];
+            if (it->material != curMaterial) {
+                curMaterial = it->material;
+                device->SetMaterial((Sprite*)curMaterial);
             }
-            if (it->matrix != curMat) {
-                curMat = it->matrix;
-                if (curMat)
-                    device->SetMatrix2(curMat->world, 1);
+            if (it->transformOwner != curOwner) {
+                curOwner = it->transformOwner;
+                if (curOwner)
+                    device->SetWorldMatrix(curOwner->world.m, 1);
                 else
-                    device->SetMatrix(1);
+                    device->ResetWorldMatrix(1);
             }
-            if (it->tex && it->tex->frame != device->frame)
-                it->tex->Upload();
-            device->DrawItem(it);
+            if (it->animator && it->animator->stamp != device->frame)
+                it->animator->Update();
+            device->DrawBufferedMesh((DynamicMesh*)it);
         }
         if (i < nb) {
-            QItem* it = (QItem*)b[i];
-            if (it->tex && it->tex->frame != device->frame)
-                it->tex->Upload();
-            device->DrawItem2(it, 1);
+            MeshChunk* it = b[i];
+            if (it->animator && it->animator->stamp != device->frame)
+                it->animator->Update();
+            device->DrawMesh((DynamicMesh*)it, 1);
         }
     }
     a.resize(0);
     b.resize(0);
 }
 
+// FUNCTION: RALLYTROPHY 0x4bcd50
+// Sort order of the opaque list: texture stages, render state, material, matrix, then depth.
+int __cdecl DrawCompare(const void* pa, const void* pb)
+{
+    const MeshChunk* a = *(const MeshChunk* const*)pa;
+    const MeshChunk* b = *(const MeshChunk* const*)pb;
+    const Sprite* ma = (const Sprite*)a->material;
+    const Sprite* mb = (const Sprite*)b->material;
+    int result = 0;
+    unsigned ia = 0, ib = 0;
+    const Texture* sa = ma->texture;
+    const Texture* sb = mb->texture;
+    if (sa != sb) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if ((sa = ma->texture2) != (sb = mb->texture2)) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if ((sa = ma->texture3) != (sb = mb->texture3)) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if (a->vertexBuffer != b->vertexBuffer) {
+        if (a->vertexBuffer < b->vertexBuffer)
+            result = -1;
+        else if (a->vertexBuffer > b->vertexBuffer)
+            result = 1;
+    } else if (a->indexBuffer != b->indexBuffer) {
+        if (a->indexBuffer < b->indexBuffer)
+            result = -1;
+        else if (a->indexBuffer > b->indexBuffer)
+            result = 1;
+    } else if (ma != mb) {
+        if (ma < mb)
+            result = -1;
+        else if (ma > mb)
+            result = 1;
+    } else if (a->transformOwner != b->transformOwner) {
+        if (a->transformOwner < b->transformOwner)
+            result = -1;
+        else if (a->transformOwner > b->transformOwner)
+            result = 1;
+    } else {
+        if (a->depth < b->depth)
+            result = -1;
+        else if (a->depth > b->depth)
+            result = 1;
+    }
+    return result;
+}
+
 // FUNCTION: RALLYTROPHY 0x4bce80
 // Draws and clears the overlay list (c), recording how many items it held.
-void DrawQueue::Begin(DrawDevice* device)
+void DrawQueue::Begin(RenderDevice* device)
 {
     unsigned n = c.size();
     count = n;
     for (unsigned i = 0; i < n; i++) {
-        QItem* it = (QItem*)c[i];
-        QTexture* t = it->tex;
-        if (t && t->frame != device->frame)
-            t->Upload();
-        device->DrawItem2(it, 1);
+        MeshChunk* it = c[i];
+        StageAnimator* animator = it->animator;
+        if (animator && animator->stamp != device->frame)
+            animator->Update();
+        device->DrawMesh((DynamicMesh*)it, 1);
     }
     c.resize(0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcf30
-// SYMBOL: ?reserve@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXI@Z
-// std::vector<void*>::reserve
+// SYMBOL: ?reserve@?$vector@PAUMeshChunk@@V?$allocator@PAUMeshChunk@@@std@@@std@@QAEXI@Z
+// std::vector<MeshChunk*>::reserve
 typedef void Generated_4bcf30();
 

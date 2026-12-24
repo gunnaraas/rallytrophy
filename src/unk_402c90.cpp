@@ -17,7 +17,7 @@
 #include <windows.h>
 #include "unk_402d70.h"
 
-extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
+void* __cdecl operator new(unsigned int bytes);
 
 static inline unsigned int Hash(unsigned int k)
 {
@@ -127,69 +127,24 @@ void HashMap::LinkBlock(HashNode* p)
 
 // VC6's vector layout and insert(count, value) body, copied from the local VC6 vector header's algorithm.
 // The target expands this call in HashMap::Grow while retaining the allocator helpers as calls.
-struct HashPoolVec {
-    char alloc;
-    HashNode** first;
-    HashNode** last;
-    HashNode** end;
-    unsigned int Size() const { return first == 0 ? 0 : (unsigned int)(last - first); }
-    HashNode** Ucopy(HashNode** f, HashNode** l, HashNode** d); // 0x424320
-    void Ufill(HashNode** d, unsigned int n, HashNode* const& x); // 0x424350
-    void Destroy(HashNode** f, HashNode** l); // 0x403130
-    static void ConstructPtr(HashNode** p, HashNode* const& v); // 0x403140
-    void Insert(HashNode** P, unsigned int M, HashNode* const& X)
-    {
-        if ((unsigned int)(end - last) < M) {
-            unsigned int N = Size() + (M < Size() ? Size() : M);
-            int An = (int)N;
-            if (An < 0)
-                An = 0;
-            HashNode** S = (HashNode**)operator new(An * sizeof(HashNode*));
-            HashNode** Q = S;
-            for (HashNode** F = first; F != P; ++Q, ++F)
-                ConstructPtr(Q, *F);
-            Ufill(Q, M, X);
-            Ucopy(P, last, Q + M);
-            Destroy(first, last);
-            operator delete(first);
-            end = S + N;
-            last = S + Size() + M;
-            first = S;
-        } else if ((unsigned int)(last - P) < M) {
-            Ucopy(P, last, P + M);
-            Ufill(last, M - (last - P), X);
-            for (HashNode** F = P; F != last; ++F)
-                *F = X;
-            last += M;
-        } else if (0 < M) {
-            Ucopy(last - M, last, last);
-            std::copy_backward(P, last - M, last);
-            std::fill(P, P + M, X);
-            last += M;
-        }
-    }
-};
+// 2026-12-24 (iteration 336): HashPoolVec was the std::vector<HashNode*>. Previous lines: commit f36ec135.
 
 // FUNCTION: RALLYTROPHY 0x402f30
 void HashMap::Grow()
 {
-    HashNode* blk = (HashNode*)PoolAlloc(0x4000);
-    HashPoolVec* v = (HashPoolVec*)&pool;
-    v->Insert(v->last, 1, blk);
+    HashNode* blk = (HashNode*)operator new(0x4000);
+    pool.push_back(blk);
     LinkBlock(blk);
 }
 
 // FUNCTION: RALLYTROPHY 0x403130
-void __stdcall Noop403130(int, int)
-{
-}
+// SYMBOL: ?_Destroy@?$vector@PAUHashNode@@V?$allocator@PAUHashNode@@@std@@@std@@IAEXPAPAUHashNode@@0@Z
+// 2026-12-24 (iteration 343): this and the next are std::vector<HashNode*>'s own helpers, called by insert in Grow; were Noop403130 and ConstructPointer. Previous lines:
+// commit 34835ac4.
+typedef void Generated_403130();
 
 // VC6 std::_Construct helper for pointer elements: copy one pointer when the destination is non-null.
 // FUNCTION: RALLYTROPHY 0x403140
-void __cdecl ConstructPointer(void** dest, void* const* value)
-{
-    if (dest) {
-        *dest = *value;
-    }
-}
+// SYMBOL: ?_Construct@std@@YAXPAPAUHashNode@@ABQAU2@@Z
+typedef void Generated_403140();
 

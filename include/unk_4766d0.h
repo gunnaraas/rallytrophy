@@ -4,7 +4,9 @@
  * unk_481390.h, unk_47c460.h and unk_476490.h. */
 #ifndef UNK_4766D0_H
 #define UNK_4766D0_H
-#include "effect_base.h" // 2026-12-15 (iteration 237): EffectBase moved out of unk_47c460.h
+#include "scene_object.h"
+#include "model_object.h"
+#include "model_triangle_cache.h"
 
 // A vertex of the window mesh as Init records it (0x2c bytes, new[] with the empty ctor/dtor
 // folded to 0x490ad0/0x402c90).
@@ -25,68 +27,30 @@ struct RainDrop {
 };
 
 // The first 44 bytes of a mesh data block: box and bookkeeping, copied as one block.
-struct MeshBounds {
-    int w[11];
-};
 
 // The window mesh's data block (returned by Sprite-like object method 0x4a6800).
-struct WindowMeshData {
-    MeshBounds bounds;                 // 0x00
-    BYTE flags;                        // 0x2c
-    BYTE unk2d[0x40 - 0x2d];
-    int vertexCount;                   // 0x40
-    BYTE unk44[4];
-    Vec3* vertices;                    // 0x48
-};
 
 // The object that owns the window mesh (a Stage scene object).
-class WindowSource {
-public:
-    WindowMeshData* GetMeshData(int index); // 0x4a6800 (thiscall on the member at +0x124)
-};
 
 // A Stage scene object: only what WindowRain::Init reads.
-struct SceneObject {
-    BYTE unk0[4];
-    int type;                          // 0x04: 1 = mesh object
-    BYTE unk8[0x14 - 8];
-    int posX;                          // 0x14
-    int posY;                          // 0x18
-    int posZ;                          // 0x1c
-    float matrix[16];                  // 0x20
-    BYTE unk60[0x118 - 0x60];
-    const char* name;                  // 0x118: the std::string's data pointer (null = empty)
-    BYTE unk11c[0x124 - 0x11c];
-    WindowSource source;               // 0x124
-};
+// 2026-12-24 (iteration 336): SceneObject and WindowSource were the ModelObject and its MeshList, WindowMeshData the MeshNode; WindowRain derives from SceneNode. Previous lines: commit f36ec135.
 
 // The Stage's scene object list.
 struct RainScene {
     BYTE unk0[0x48];
-    std::vector<SceneObject*> objects; // 0x48 (first at 0x4c, last at 0x50)
+    std::vector<ModelObject*> objects; // 0x48 (first at 0x4c, last at 0x50)
 };
 
-class WindowRain : public EffectBase {
+class WindowRain : public SceneNode {
 public:
     WindowRain(int dropCount);         // 0x4766d0 (scalar deleting dtor 0x476a70)
     ~WindowRain();                     // 0x476a90
     void AddView(int unused, const Vec3* position, float a, float b, float c, float d); // 0x476b70
     void Init(RainScene* scene);       // 0x476be0
     void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0
-    virtual void vf6(RenderDevice* device, Camera* camera, int unused); // 0x477080
+    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class, 2026-12-24, iteration 343: folded with the other Draw bodies of this kind)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4770a0
 
-    BYTE unk4[4];
-    int unk8;                          // 0x08: zeroed by the ctor
-    BYTE unkc[8];
-    int posX;                          // 0x14: Init copies of three dwords of the window object
-    int posY;                          // 0x18
-    int posZ;                          // 0x1c
-    float matrix[16];                  // 0x20: the window object's transform
-    BYTE unk60[0xa0 - 0x60];
-    MeshBounds bounds;                 // 0xa0: copied from the window mesh data block
-    BYTE flags;                        // 0xcc
-    BYTE unkcd[0x124 - 0xcd];
     Sprite sprite;                     // 0x124
     int viewCount;                     // 0x1f8: 0..2 split-screen views
     Vec3 viewPos[2];                   // 0x1fc

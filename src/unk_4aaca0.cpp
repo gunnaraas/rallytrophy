@@ -33,21 +33,14 @@
 // 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
 // 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
-extern "C" void __cdecl fun_004bd000(void* p);
-extern "C" void* __cdecl fun_004c1276(int bytes);
-extern "C" int __cdecl fun_004aac50(int fmt);
 // 2026-12-18 (iteration 269): fun_004ab910 was DecodeArgb32 under a second name (the VidImage* alias Copy / Resize / Downsample called);
 // every caller calls DecodeArgb32 (include/unk_4ab910.h) now. Old line:
 #if 0
 extern "C" unsigned int* __fastcall fun_004ab910(VidImage* p);
 #endif
-struct CvtTwin { void Conv(unsigned fmt); };
 // 2026-12-18 (iteration 269): ConvertImageFormat takes the VidImage (the ImgW5 view is retired), so the twin aliases its new name. Old line:
 #if 0
-#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
 #endif
-#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAVVidImage@@HI@Z")
-extern float DAT_004e138c;
 
 // FUNCTION: RALLYTROPHY 0x4aac50
 int __cdecl PixelFormatBytes(unsigned v)
@@ -62,7 +55,8 @@ int __cdecl PixelFormatBytes(unsigned v)
 }
 
 // FUNCTION: RALLYTROPHY 0x4aaca0
-VidImage* VidImage::Init0()
+// SYMBOL: ??0VidImage@@QAE@XZ
+VidImage::VidImage()
 {
     Base();
     width = 0;
@@ -73,12 +67,12 @@ VidImage* VidImage::Init0()
     data = 0;
     palette = 0;
     format = -1;
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aacd0
 // 2026-12-18 (iteration 268): the argument is the file name and the loader is VidImage::LoadTga (was `int a` / Sub4abf30(a); previous text: commit fcea41e).
-VidImage* VidImage::Init1(const char* fileName)
+// SYMBOL: ??0VidImage@@QAE@PBD@Z
+VidImage::VidImage(const char* fileName)
 {
     Base();
     bpp = 0;
@@ -90,20 +84,20 @@ VidImage* VidImage::Init1(const char* fileName)
     data = 0;
     palette = 0;
     LoadTga(fileName);
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aad10
 // The "Out of memory" message pointer must be a file-static `static const char*` defined here (extern: 2 bytes off).
 // The throw is a runtime_error, not logic_error.
 // History: analysis/history/unk_4aaca0.md
-VidImage* VidImage::Create(int w, int h, int fmt)
+// SYMBOL: ??0VidImage@@QAE@HHH@Z
+VidImage::VidImage(int w, int h, int fmt)
 {
     Base();
-    bpp = fun_004aac50(fmt);
+    bpp = PixelFormatBytes(fmt);
     if (bpp && w && h) {
         int rowBytes = bpp * w;
-        data = (unsigned char*)fun_004c1276(rowBytes * h);
+        data = (unsigned char*)operator new(rowBytes * h);
         if (data==0) {
             throw std::runtime_error(std::string(outOfMemory));
         }
@@ -114,12 +108,12 @@ VidImage* VidImage::Create(int w, int h, int fmt)
         format = fmt;
         bits = bpp * 8;
     }
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aae80
 // 2026-12-18 (iteration 269): the convert branch calls DecodeArgb32 (was the fun_004ab910 alias of the same function; previous text: commit 403cd46). Same bytes.
-VidImage* VidImage::Copy(VidImage* src, char convert)
+// SYMBOL: ??0VidImage@@QAE@PAV0@D@Z
+VidImage::VidImage(VidImage* src, char convert)
 {
     Base();
     width = src->width;
@@ -134,7 +128,7 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
             format = 7;
         else
             format = 4;
-        return this;
+        return;
     }
     int w = width;
     int rows = height;
@@ -144,7 +138,7 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
     format = src->format;
     int rowBytes = px * w;
     pitch = rowBytes;
-    data = (unsigned char*)fun_004c1276(px * rows * w);
+    data = (unsigned char*)operator new(px * rows * w);
     unsigned char* from = src->data;
     unsigned char* to = data;
     for (int y = rows; y > 0; y--) {
@@ -153,17 +147,17 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
         from += src->pitch;
     }
     if (src->palette) {
-        palette = (unsigned char*)fun_004c1276(0x300);
+        palette = (unsigned char*)operator new(0x300);
         memcpy(palette, src->palette, 0x300);
     }
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aafa0
-void VidImage::Free()
+// SYMBOL: ??1VidImage@@QAE@XZ
+VidImage::~VidImage()
 {
-    fun_004bd000(data);
-    fun_004bd000(palette);
+    operator delete(data);
+    operator delete(palette);
 }
 
 // FUNCTION: RALLYTROPHY 0x4aafc0
@@ -186,7 +180,7 @@ void VidImage::Clear()
 #if 0
 extern unsigned int* __fastcall DecodeArgb32(ImgW5* img, int unused);
 #endif
-extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
+void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
 
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -278,9 +272,10 @@ static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p
 // Green channel of a 32-bit ARGB pixel, used as the grey level.
 static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
 // Storage for a 256-entry RGB palette.
-static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x300); }
-#define ALLOC0(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&ImgString(outOfMemory))
-#define ALLOC(d, T, n) d = (T*)PoolAlloc(n); img->data = (unsigned char*)d; if (!d) throw std::logic_error(*(std::string*)&AStr(outOfMemory))
+static inline unsigned char* NewPalette() { return (unsigned char*)operator new(0x300); }
+// 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+#define ALLOC0(d, T, n) d = (T*)operator new(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&ImgString(outOfMemory))
+#define ALLOC(d, T, n) d = (T*)operator new(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&AStr(outOfMemory))
 
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // FUNCTION: RALLYTROPHY 0x4ab010
@@ -292,8 +287,9 @@ static inline unsigned char* NewPalette() { return (unsigned char*)PoolAlloc(0x3
 // 2026-12-23 (iteration 332): ehcheck finding gone: the stand-in CStr is renamed ImgString (the name CStr resolved its destructor to the real
 // char* wrapper's, 0x4bc8b0). Previous lines: commit b86f1ed4.
 // History: analysis/history/unk_4aaca0.md
-void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
+void VidImage::Convert(int fmt)
 {
+    VidImage* img = this;
     if (fmt == (unsigned int)img->format) return;
     unsigned int* src = DecodeArgb32(img);
 #if 0 // 2026-12-18 (iteration 269): VidImage member name. Old line:
@@ -390,7 +386,7 @@ void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
 }
 
 
-extern void* __cdecl PoolAlloc(unsigned int);
+void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl PoolFree(void*);
 extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (the earlier rejection is void: one TU, one static): 1556 bytes, 53 -> 51 differing, insdiff --norm 8 -> 4 lines; the edi/esi string-pointer swap is fixed, only the two epilogue reload orders are left.
@@ -402,9 +398,9 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // History: analysis/history/unk_4aaca0.md
 unsigned int* __fastcall DecodeArgb32(VidImage* img)
 {
-    unsigned int* result = (unsigned int*)PoolAlloc(img->width*img->height*4);
+    unsigned int* result = (unsigned int*)operator new(img->width*img->height*4);
     int h = img->height;
-    if (!result) throw std::logic_error(std::string(outOfMemory));
+    if (!result) throw std::runtime_error(std::string(outOfMemory));
     unsigned int* d = result;
     switch (img->format) {
     case 0: {
@@ -506,7 +502,7 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
 int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);
-    if (file.Error()) { throw std::logic_error(std::string("Bitmap not loaded")); }
+    if (file.Error()) { throw std::runtime_error(std::string("Bitmap not loaded")); }
     unsigned char header[18];
     unsigned char pixel[5];   // the original reserves this little; like it, an unvalidated bpp > 40 would overrun it
     file.Read(header,18);
@@ -519,8 +515,8 @@ int VidImage::LoadTga(const char* name)
     default: format=0; break;
     }
     if (header[2]==1 || header[2]==9) {
-        palette=(unsigned char*)PoolAlloc(0x300);
-        if (palette==0) { throw std::logic_error(std::string(outOfMemory)); }
+        palette=(unsigned char*)operator new(0x300);
+        if (palette==0) { throw std::runtime_error(std::string(outOfMemory)); }
         unsigned char* p=palette+(header[3]|header[4]<<8)*3;
         switch (header[7]) {
         case 16: {
@@ -550,8 +546,8 @@ int VidImage::LoadTga(const char* name)
     height=header[15]<<8|header[14];
     bits=header[16]; bpp=(bits+7)>>3;
     pitch=width*bpp;
-    data=(unsigned char*)PoolAlloc(bpp*height*width);
-    if (data==0) { throw std::logic_error(std::string(outOfMemory)); }
+    data=(unsigned char*)operator new(bpp*height*width);
+    if (data==0) { throw std::runtime_error(std::string(outOfMemory)); }
     unsigned char top=(header[17]>>5)&1;
     if (header[2]==1 || header[2]==2) {
         if (top!=0) {
@@ -711,6 +707,7 @@ static __forceinline void ClampChannel(float& v)
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 static const float roundingBias = 0.5f;                  // added to each blended channel
 // FUNCTION: RALLYTROPHY 0x4ac920
+// 2026-12-24 (iteration 341): the right neighbour is indexed (was a byte offset). Previous lines: commit a8c87605.
 // 2026-12-22 (iteration 305): EXACT (1080). The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float
 // constant in the function (rule from NOTES iteration 302, not traced here: without one each asm operand counts 3 references). With 1/65536 and 0.5 named
 // the slots, the y-loop head and the size agree; 1.0f stays a literal (naming it too: 1088 or more). Previous lines: commit 43e1adac.
@@ -740,8 +737,8 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
             float hi0=255.0f,lo0=0.0f,hi1=255.0f,lo1=0.0f,hi2=255.0f,lo2=0.0f,hi3=255.0f,lo3=0.0f;
             unsigned int fx=((x<<16)/(newWidth-1))*((unsigned int)width-1);
             unsigned int ix=fx>>16;
-            unsigned int one=1; if (ix>=(unsigned int)width-1) one=0; unsigned int j4=(ix+one)<<2;
-            PxQ c0=((PxQ*)a)[ix], c1=*(PxQ*)((char*)a+j4), c2=((PxQ*)b)[ix], c3=*(PxQ*)((char*)b+j4);
+            unsigned int one=1; if (ix>=(unsigned int)width-1) one=0;
+            PxQ c0=((PxQ*)a)[ix], c1=((PxQ*)a)[ix+one], c2=((PxQ*)b)[ix], c3=((PxQ*)b)[ix+one];
             float tx=(float)(fx&65535)*fixed16ToFloat;
             float w0=(1.0f-tx)*sy, w1=tx*sy, w2=(1.0f-tx)*ty, w3=tx*ty;
             float blue=(float)c3.b*w3+(float)c2.b*w2+(float)c1.b*w1+(float)c0.b*w0+roundingBias;
@@ -767,23 +764,25 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;
     if (shift != 0) {
-        int w = *(volatile int*)&width >> xShift;
+        // 2026-12-24 (iteration 340): the width through a reference (was a volatile read). Previous line: commit 2e8ec187.
+        const int& columns = width;
+        int w = columns >> xShift;
         int h = height >> yShift;
         int pw = 1;
         while (pw < width) pw <<= 1;
         int ph = 1;
         while (ph < height) ph <<= 1;
         if (pw != width || ph != height)
-            throw std::logic_error(std::string("Trying to downsample bitmap which isn't power of 2."));
+            throw std::runtime_error(std::string("Trying to downsample bitmap which isn't power of 2."));
         int oldFormat = format;
         unsigned* src;
         if (bpp != 4) {
             src = DecodeArgb32(this);
-            fun_004bd000(data);
+            operator delete(data);
         } else src = (unsigned*)data;
-        fun_004bd000(palette);
+        operator delete(palette);
         format = 7;
-        unsigned* dst = (unsigned*)fun_004c1276(h * w * 4);
+        unsigned* dst = (unsigned*)operator new(h * w * 4);
         data = (unsigned char*)dst;
         palette = 0;
         unsigned* cur = dst;
@@ -813,14 +812,14 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
                           ((g >> shift) & 255)) << 8 | ((b >> shift) & 255);
             }
         }
-        fun_004bd000(src);
+        operator delete(src);
         pitch = w * 4;
         width = w;
         height = h;
         bits = 32;
         bpp = 4;
-        if (outputFormat != -1) ((CvtTwin*)this)->Conv(outputFormat);
-        else ((CvtTwin*)this)->Conv(oldFormat);
+        if (outputFormat != -1) Convert(outputFormat);
+        else Convert(oldFormat);
     }
 }
 
@@ -841,3 +840,6 @@ void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, i
         src += sourcePitch;
     }
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void VidImage::Base() {}

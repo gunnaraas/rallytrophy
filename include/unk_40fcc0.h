@@ -78,7 +78,7 @@ public:
 #endif
     LoadScreen* label;                             // 0x1364
     BYTE pad1368[0x24c8 - 0x1368];
-    struct NpfRec* records2c;                      // 0x24c8
+    struct SurfaceZone* records2c;                      // 0x24c8
     int count2c;                                   // 0x24cc
     // 2026-12-23 (iteration 324): Progress() (iteration 317) is retired, Build uses SpanAt(). Previous lines: commit 56a4a7e1.
     GridCell* Cell(float* pos);                    // 0x411080

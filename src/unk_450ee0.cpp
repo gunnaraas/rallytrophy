@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include <math.h>
 #include <stdlib.h>
@@ -51,121 +52,52 @@ public:
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class C_String {
-public:
-    C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~C_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-#pragma comment(linker, "/alternatename:?Tidy@C_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@C_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@C_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 #if 0
 #pragma comment(linker, "/alternatename:??0C_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0C_Rect@@QAE@UC_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 #endif
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct C_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            CopyInline(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
+// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
+#include "hit_rects.h"
+#include "config_type.h"
+#include "mouse_cursor.h"
+ConfigKey g_soundMenuKeys[34] = {   // 0x4fa330
+    { "EngineText_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineText_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsText_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsText_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechText_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechText_LowerRight", CONFIG_VECTOR2 },
+    { "MusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicText_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicText_LowerRight", CONFIG_VECTOR2 },
+    { "CommentsText_UpperLeft", CONFIG_VECTOR2 },
+    { "CommentsText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "EngineArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "EngineArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "EngineArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundEffectsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "SpeechArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "SpeechArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "MusicArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "MusicArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "MusicArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "MenuMusicArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "MenuMusicArrow2_LowerRight", CONFIG_VECTOR2 },
 };
-#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define C_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBack(rect); \
-    } while (0)
-#define C_ADD_LAST(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBackExpanded(rect); \
-    } while (0)
-extern ConfigKey DAT_004fa330[];   // soundmenu.ini key table (34 keys)
 
 // FUNCTION: RALLYTROPHY 0x450ee0
 SoundMenu::SoundMenu()
@@ -194,8 +126,8 @@ void SoundMenu::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float xs = g_renderDevice->GetWidth() * 0.0009765625f;
+    float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     head.text = GetText(0x5b);
     head.x = xs * 32.0f;
     head.y = ys * 16.0f;
@@ -233,8 +165,10 @@ int SoundMenu::Run(MenuGame* game, NetRace* net_)
     return r;
 }
 
-extern float DAT_004e1a74; // 400.0f, a plain float in the original (loaded first in `DAT * sx`)
-extern float DAT_004e1a68, DAT_004e1a6c, DAT_004e1a70; // 520.0f, 42.0f, 142.0f: plain floats too
+static const float kToggleX = 520.0f;   // 0x004e1a68
+static const float kTitleX = 42.0f;   // 0x004e1a6c
+static const float kTitleY = 142.0f;   // 0x004e1a70
+static const float kToggleWidth = 400.0f;   // 0x004e1a74
 // FUNCTION: RALLYTROPHY 0x451460
 // Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
 // 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
@@ -242,12 +176,12 @@ extern float DAT_004e1a68, DAT_004e1a6c, DAT_004e1a70; // 520.0f, 42.0f, 142.0f:
 int SoundMenu::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -258,25 +192,25 @@ int SoundMenu::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 7; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 6) {
                 done = 1;
             } else {
@@ -286,10 +220,10 @@ int SoundMenu::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -309,20 +243,20 @@ int SoundMenu::Frame()
         }
         for (int i = 0; i < 7; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = MouseState::cursor;
             if (m_items[7]->Contains(mouse)) {
                 dir--;
             }
@@ -337,81 +271,81 @@ int SoundMenu::Frame()
         if (dir != 0 && (unsigned)m_selected <= 5) {
             switch (m_selected) {
             case 0:
-                AdjustVolume(&DAT_00501438[0], dir * 10);
+                AdjustVolume(&g_volumes.engine, dir * 10);
                 break;
             case 1:
-                AdjustVolume(&DAT_00501438[1], dir * 10);
+                AdjustVolume(&g_volumes.effects, dir * 10);
                 break;
             case 2:
-                AdjustVolume(&DAT_00501438[2], dir * 10);
+                AdjustVolume(&g_volumes.speech, dir * 10);
                 break;
             case 3:
-                AdjustVolume(&DAT_00501438[3], dir * 10);
+                AdjustVolume(&g_volumes.ingameMusic, dir * 10);
                 break;
             case 4:
-                AdjustVolume(&DAT_00501438[4], dir * 10);
+                AdjustVolume(&g_volumes.menuMusic, dir * 10);
                 break;
             case 5:
-                Toggle(&DAT_0050147c, dir);
+                Toggle(&g_assists.speechEnabled, dir);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e1a6c * DAT_0056aea8, DAT_004e1a70 * DAT_0056aeac, GetText(0x3d), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 7; i++) {
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = DAT_004e1a68 * DAT_0056aea8;
+                pos.x = kToggleX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawSlider(pos.x, pos.y, DAT_00501438[0], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.engine, selected);
                     break;
                 case 1:
-                    DrawSlider(pos.x, pos.y, DAT_00501438[1], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.effects, selected);
                     break;
                 case 2:
-                    DrawSlider(pos.x, pos.y, DAT_00501438[2], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.speech, selected);
                     break;
                 case 3:
-                    DrawSlider(pos.x, pos.y, DAT_00501438[3], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.ingameMusic, selected);
                     break;
                 case 4:
-                    DrawSlider(pos.x, pos.y, DAT_00501438[4], selected);
+                    DrawSlider(pos.x, pos.y, g_volumes.menuMusic, selected);
                     break;
                 case 5:
-                    DrawToggle(text, labels, pos.x, pos.y, DAT_004e1a74 * sx, selected, DAT_0050147c, 0, 1);
+                    DrawToggle(text, labels, pos.x, pos.y, kToggleWidth * sx, selected, g_assists.speechEnabled, 0, 1);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -423,30 +357,44 @@ int SoundMenu::Frame()
 // C_RectVector pins the first eight insertions out of line and expands the ninth with the target's helper-call policy.
 // Local objcmp observations and measured alternatives: docs/analysis/sound-menu-layout.md.
 // original: FUN_00451c10 (thiscall; SoundMenu layout loader)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void SoundMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004fa330, 0x22);
-    C_String path("data/extras/soundmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    C_ADD("EngineText_UpperLeft", "EngineText_LowerRight");
-    C_ADD("SoundEffectsText_UpperLeft", "SoundEffectsText_LowerRight");
-    C_ADD("SpeechText_UpperLeft", "SpeechText_LowerRight");
-    C_ADD("MusicText_UpperLeft", "MusicText_LowerRight");
-    C_ADD("MenuMusicText_UpperLeft", "MenuMusicText_LowerRight");
-    C_ADD("CommentsText_UpperLeft", "CommentsText_LowerRight");
-    C_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    C_ADD("EngineArrow1_UpperLeft", "EngineArrow1_LowerRight");
-    C_ADD_LAST("EngineArrow2_UpperLeft", "EngineArrow2_LowerRight");
+    config.Define(g_soundMenuKeys, 0x22);
+    std::string filename("data/extras/soundmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "EngineText");
+    ADD_HIT_RECT(rect, m_items, "SoundEffectsText");
+    ADD_HIT_RECT(rect, m_items, "SpeechText");
+    ADD_HIT_RECT(rect, m_items, "MusicText");
+    ADD_HIT_RECT(rect, m_items, "MenuMusicText");
+    ADD_HIT_RECT(rect, m_items, "CommentsText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(rect, m_items, "EngineArrow1");
+    ADD_HIT_RECT(rect, m_items, "EngineArrow2");
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452350
-// SYMBOL: _$E23
+// SYMBOL: _$E34
 typedef void Generated_452350();
 
 // FUNCTION: RALLYTROPHY 0x452370
-// SYMBOL: _$E22
+// SYMBOL: _$E33
 typedef void Generated_452370();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void SoundMenu::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

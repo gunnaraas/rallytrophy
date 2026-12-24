@@ -1,12 +1,11 @@
 #include "rallytrophy.h"
 #include "scene_object.h"
+#include "fpu_control.h"
 
 typedef char SceneNameSizeCheck[sizeof(SceneName) == sizeof(std::string) ? 1 : -1];
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
-extern int DAT_00502470;
-unsigned short __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
-void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
+extern int g_drawStamp;  // 0x502470
 
 // Original string::assign instance at 0x4024f0; keep this call out of line.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -16,74 +15,42 @@ public:
     SceneStringView& Assign(const SceneStringView&, unsigned int, unsigned int);
 };
 
+// Both work on a sub-object through its address, as the constructor's stores show (offsets of `position`, the matrices and the bounds alias).
+static inline void SetZero(Vec3& v)
+{
+    v.x = v.y = v.z = 0;
+}
+
+static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and box are known
+{
+    bounds.flags &= ~3;
+}
+
 // FUNCTION: RALLYTROPHY 0x4b2830
 // original: FUN_004b2830
 // Evidence: ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc
 // Member layout follows the five EH unwind states. Volatile stores preserve
 // the observed initialization order; ordinary stores retain VC6 scheduling
 // of the identity constant and bounds-flag mask. 0x3f800000 is float 1.0.
+// 2026-12-24 (iteration 341): written with the members (was raw offsets through volatile pointers). Previous lines: commit a8c87605.
 SceneNode::SceneNode()
 {
-    volatile int* fields = (volatile int*)this;
-    volatile unsigned char* bytes = (volatile unsigned char*)this;
-    ((int*)this)[0x14 / 4] = 0;
-    fields[0x20 / 4] = 0x3f800000;
-    fields[0x4 / 4] = 0;
-    fields[0x8 / 4] = -1;
-    fields[0x60 / 4] = 0x3f800000;
-    fields[0x5c / 4] = 0x3f800000;
-    fields[0x48 / 4] = 0x3f800000;
-    fields[0x34 / 4] = 0x3f800000;
-    fields[0x1c / 4] = 0;
-    fields[0x18 / 4] = 0;
-    fields[0x4c / 4] = 0;
-    fields[0x9c / 4] = 0x3f800000;
-    fields[0x88 / 4] = 0x3f800000;
-    fields[0x74 / 4] = 0x3f800000;
-    fields[0x28 / 4] = 0;
-    fields[0x24 / 4] = 0;
-    fields[0x8c / 4] = 0;
-    unsigned char selected = bytes[0xcc];
-    fields[0x68 / 4] = 0;
-    fields[0x64 / 4] = 0;
-    bytes[0xc] = 0;
-    fields[0x10 / 4] = 0;
-    fields[0xc0 / 4] = 0;
-    fields[0xbc / 4] = 0;
-    fields[0xb8 / 4] = 0;
-    selected &= 0xfc;
-    ((int*)this)[0x2c / 4] = 0;
-    ((int*)this)[0x3c / 4] = 0;
-    ((int*)this)[0x38 / 4] = 0;
-    ((int*)this)[0x30 / 4] = 0;
-    ((int*)this)[0x44 / 4] = 0;
-    ((int*)this)[0x40 / 4] = 0;
-    ((int*)this)[0x58 / 4] = 0;
-    ((int*)this)[0x54 / 4] = 0;
-    ((int*)this)[0x50 / 4] = 0;
-    bytes[0xcc] = selected;
-    fields[0xa8 / 4] = 0;
-    fields[0xa4 / 4] = 0;
-    fields[0xa0 / 4] = 0;
-    fields[0x104 / 4] = 0;
-    fields[0x100 / 4] = 0;
-    fields[0x10c / 4] = 0;
-    fields[0x108 / 4] = 0;
-    fields[0x110 / 4] = 0;
-    fields[0x6c / 4] = 0;
-    fields[0x7c / 4] = 0;
-    fields[0x78 / 4] = 0;
-    fields[0x70 / 4] = 0;
-    fields[0x84 / 4] = 0;
-    fields[0x80 / 4] = 0;
-    fields[0x98 / 4] = 0;
-    fields[0x94 / 4] = 0;
-    fields[0x90 / 4] = 0;
-    fields[0xc4 / 4] = 0;
-    fields[0xc8 / 4] = 0;
-    fields[0xb4 / 4] = 0;
-    fields[0xb0 / 4] = 0;
-    fields[0xac / 4] = 0;
+    type = 0;
+    id = -1;
+    flags = 0;
+    stamp = 0;
+    next = previous = 0;
+    firstChild = parent = 0;
+    lastChild = 0;
+    SetZero(position);
+    local.SetIdentity();
+    world.SetIdentity();
+    SetZero(boundsA.c);
+    boundsA.d = 0;
+    boundsA.e = 0;
+    ClearValid(boundsA);
+    SetZero(boundsA.a);
+    SetZero(boundsA.b);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b29c0
@@ -162,9 +129,9 @@ void SceneNode::Detach()
 
 // FUNCTION: RALLYTROPHY 0x4b3010
 // original: FUN_004b3010
-void SceneNode::SetFlag04(int on)
+void SceneNode::SetBaked(int baked)
 {
-    if (on) flags |= 4;
+    if (baked) flags |= 4;
     else flags &= ~4;
 }
 
@@ -172,24 +139,24 @@ void SceneNode::SetFlag04(int on)
 // original: FUN_004b3030
 int SceneNode::IsCurrent()
 {
-    return stamp == DAT_00502470;
+    return stamp == g_drawStamp;
 }
 
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view);
 
 // FUNCTION: RALLYTROPHY 0x4b2c10
 // original: FUN_004b2c10
-void SceneNode::Slot1(void* view)
+void SceneNode::UpdateWorldTransforms(void* view)  // 0x4
 {
     UpdateSceneWorldTransforms(this, view);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2fc0
 // original: FUN_004b2fc0
-void SceneNode::Slot4(void* context)
+void SceneNode::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
-        if (child->firstChild) child->Slot4(context);
+        if (child->firstChild) child->AppendToSphere(sphere);
     }
 }
 
@@ -202,20 +169,20 @@ void SceneNode::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x4b2d50
 // original: FUN_004b2d50
-void SceneNode::Slot3()
+void SceneNode::UpdateBounds()  // 0xc
 {
     boundsB = boundsA;
     if (firstChild) {
-        unsigned short savedWord = SaveSceneControlWord();
+        unsigned short savedWord = GetFpuControlWord();
         for (SceneNode* node = firstChild; node; node = node->next) {
-            if (node->firstChild) node->Slot3();
+            if (node->firstChild) node->UpdateBounds();
         }
         SceneSphere sphere;
         sphere.ResetPoints();
         sphere.center.x = sphere.center.y = sphere.center.z = 0;
         sphere.radius = 0;
         for (SceneNode* child = firstChild; child; child = child->next) {
-            if (child->firstChild) child->Slot4(&sphere);
+            if (child->firstChild) child->AppendToSphere(&sphere);
             if (child->boundsB.flags & 2) {
                 if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
                 if (child->boundsB.a.y < boundsB.a.y) boundsB.a.y = child->boundsB.a.y;
@@ -227,7 +194,7 @@ void SceneNode::Slot3()
         }
         sphere.Build();
         boundsB.SetSphere(sphere.center, sphere.radius);
-        RestoreSceneControlWord(savedWord);
+        SetFpuControlWord(savedWord);
     }
 }
 
@@ -277,3 +244,7 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
         } while (current);
     }
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void SceneNode::UpdateBoundsFromMesh() {}
+int SceneNode::CheckTriangles() { return 1; }

@@ -6,9 +6,7 @@
 
 // One 0x20-byte triangle record of a model's triangle list: plane normal, plane offset, bounding sphere.
 struct SunTri {
-    float nx;                          // 0x00
-    float ny;                          // 0x04
-    float nz;                          // 0x08
+    Vec3 normal;                       // 0x00
     float d;                           // 0x0c
     float cx;                          // 0x10: bounding sphere centre
     float cy;                          // 0x14
@@ -17,7 +15,8 @@ struct SunTri {
 };
 // A 0x2c-byte mesh vertex; only the shade byte is used.
 struct SunVertex {
-    BYTE unk0[0x19];
+    Vec3 position;                     // 0x00
+    BYTE unkc[0x19 - 0xc];
     BYTE shade;                        // 0x19
     BYTE unk1a[0x2c - 0x1a];
 };

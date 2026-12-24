@@ -7,18 +7,14 @@
 // A HUD rectangle (0x14 bytes): corners and an enabled flag. Same class as the one unk_4856e0.cpp declares locally.
 class UIRect {
 public:
-    UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
-    {
-        left = topLeft.x;
-        top = topLeft.y;
-        right = bottomRight.x;
-        bottom = bottomRight.y;
-        enabled = 1;
-    }
+    UIRect(HudPoint topLeft, HudPoint bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
     ~UIRect();                                     // 0x48e660 (empty, called out of line)
     HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
     HudPoint GetBottomRight();                     // 0x4243f0
     int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
+    void SetTopLeft(HudPoint point);               // 0x4295c0
+    void SetBottomRight(HudPoint point);           // 0x4295d0
+    void SetEnabled(int on) { enabled = on; }
     float left, top, right, bottom;
     int enabled;
 };
@@ -31,7 +27,17 @@ public:
     ~MenuLabel() {}
     void SetY(float py) { y = py; }
     void SetX(float px) { x = px; }
-    void SetPos(float px, float py) { *(volatile int*)&unk20 = -1; SetX(px); SetY(py); }
+    const std::string& GetText() const { return text; } // 2026-12-24 (iteration 340): see include/input_state.h
+    // fakematch: 2026-12-24 (iteration 341): the two references keep the -1 store ahead of x's load, as in RaceOptionsMenu::Setup and
+    // SoundMenu::Setup (0x451040); plain `unk20 = -1; SetX(px); SetY(py);` swaps these two instructions (7 bytes).
+    void SetPos(float px, float py)
+    {
+        int& state = unk20;
+        float& left = x;
+        state = -1;
+        left = px;
+        SetY(py);
+    }
     std::string text;                  // 0x00
     float width;                       // 0x10: text width in pixels (set by the menu manager's Setup)
     float height;                      // 0x14: text line height
@@ -138,7 +144,7 @@ public:
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
 #endif
-    int HitTest(Pair position, int first, int last); // 0x438f90
+    int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(MenuGame* game) { m_state = 1; m_game = game; }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08
@@ -156,7 +162,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (folded)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (folded)
+    virtual void Draw(int unused) {}    // 0x4414c0 (folded)
     int Run(MenuGame* game, NetRace* net); // 0x451430
     int Frame();                       // 0x451460
     void LoadLayout();                 // 0x451c10
@@ -167,8 +173,6 @@ public:
     NetRace* net;                      // 0x188: network session serviced every frame (may be null)
 };
 
-extern float DAT_0057ba00, DAT_0057ba04;
 class MouseInput;
-extern DWORD DAT_00508bfc, DAT_00508c04, DAT_00508c0c;
 
 #endif

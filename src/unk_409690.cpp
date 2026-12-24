@@ -22,9 +22,6 @@
 // BinkVideo constructor (0x4097a0): opens the video, picks a texture split for 320x240 / 512x384 and builds the surface.
 #include <stdexcept>
 #include "unk_4097a0.h"
-#define BK1 ((BinkFn1)DAT_0059b2f8)
-#define BK2 ((BinkFn2)DAT_0059b2f8)
-#define BK7 ((BinkFn7)DAT_0059b2f8)
 
 void __fastcall FillVideoTextures(BinkVideo* v); // defined at 0x40a560, used by Render (0x40a0f0)
 
@@ -34,67 +31,22 @@ __declspec(dllimport) int __stdcall BinkSetIOSize(int);
 __declspec(dllimport) void* __stdcall BinkOpen(const char*, int);
 __declspec(dllimport) int __stdcall BinkSetVolume(void*, int);
 __declspec(dllimport) int __stdcall BinkGetSummary(void*, void*);
+__declspec(dllimport) int __stdcall BinkClose(void*);
+__declspec(dllimport) int __stdcall BinkService(void*);
+__declspec(dllimport) int __stdcall BinkWait(void*);
+__declspec(dllimport) int __stdcall BinkDoFrame(void*);
+__declspec(dllimport) int __stdcall BinkNextFrame(void*);
+__declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
-extern int DAT_00501448;   // volume setting (0..100 scaled)
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-15 (iteration 231, rung 0b): renamed from CStr (the name of the real char* wrapper class, 0x4bc8b0, whose ~CStr marker
-// made the unwind funclets resolve there); the destructor is the out-of-line std::string one, 0x430720, as in the original's funclets.
-// fakematch: 2026-12-15 (iteration 231 merge): std::string stand-in (as the iteration-223 ones): VidString is std::string; its out-of-line dtor is aliased to the basic_string dtor (0x430720) so the EH funclets target the right function.
-struct VidString {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    bool Grow(unsigned int n, bool trim);
-    void Eos(unsigned int n);
-    VidString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
-        ptr = 0; len = 0; res = 0;
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
-    }
-    VidString(const char* s, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
-        ptr = 0; len = 0; res = 0;
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) { memcpy(ptr, s, n); len = n; ptr[n] = 0; }
-    }
-    ~VidString();                       // 0x430720 (std::string destructor, out of line: the unwind funclets jump to it)
-};
-#pragma comment(linker, "/alternatename:?Grow@VidString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@VidString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#pragma comment(linker, "/alternatename:??1VidString@@QAE@XZ=??1?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@XZ")
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct ErrStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    void Assign(const VidString& x, unsigned int pos, unsigned int n);
-    ErrStr(const VidString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
-    ~ErrStr();
-};
-#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUVidString@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
-class ColLogicError : public std::exception {
-public:
-    ColLogicError(const VidString& s) : std::exception(""), str(s) {}
-    virtual ~ColLogicError();
-    ErrStr str;
-};
-struct EmptyCall { void Run(); };   // folded empty function 0x48e660
+// 2026-12-24 (iteration 341): VidString, ErrStr and ColLogicError are retired: the three throws are std::runtime_error with a real std::string (the ThrowInfo
+// names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
+// 2026-12-24 (iteration 342): EmptyCall::Run was BinkVideo::EmptyStub. Previous line: commit 1c250117.
 
-// FUNCTION: RALLYTROPHY 0x409690
-NamedHolder::~NamedHolder()
-{
-}
+// 2026-12-24 (iteration 343): 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their markers are there); NamedBase,
+// NamedHolder and NamedDerived were second copies of them. Previous lines: commit 34835ac4.
 
-// FUNCTION: RALLYTROPHY 0x4096e0
-// SYMBOL: ??_GNamedDerived@@UAEPAXI@Z
-typedef void Generated_4096e0();
-
-// FUNCTION: RALLYTROPHY 0x409700
-// SYMBOL: ??_GNamedHolder@@UAEPAXI@Z
-typedef void Generated_409700();
-
-// FUNCTION: RALLYTROPHY 0x409720
-// SYMBOL: ??1NamedDerived@@UAE@XZ
-// Compiler-generated: no user dtor, so VC6 skips the derived vptr store.
-NamedDerived* NewNamedDerived() { return new NamedDerived; } // forces the vtable/dtor emission
-
+// fakematch: 2026-12-24 (iteration 341): the members of BinkVideo are only known here; the class (include/rallytrophy.h) holds them as char m_data[0xac].
+// Not tried with real members (that header was in other hands). EmptyCall::Run is the folded empty function 0x48e660.
 #define vid() ((BinkVideoLayout*)this)   // typed view of the BinkVideo data (only inside BinkVideo members)
 // 2026-12-15 (iteration 219): ehcheck reports no finding; the local CStr stand-in is the std::string-like temporary (destructor 0x430720), not the real CStr (0x4bc8b0, a char* wrapper), so it stays.
 // 2026-12-15 (iteration 231, rung 0b): the whole-tree ehcheck flags states 0/16/19 (funclets jump to 0x430720, the out-of-line std::string destructor; ours went to ??1CStr, whose marker is the real CStr 0x4bc8b0). The stand-in is renamed VidString and its destructor is declared out of line (the std::string one): exact, ehcheck identical. Tried first: real `throw std::logic_error(std::string("..."))` for all three throws: 2300 vs 2203 bytes (the first string expands _Eos inline, the original calls 0x402960; the exception object lands at ebp-0x28 instead of -0x44), not kept.
@@ -113,10 +65,10 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     void* h = BinkOpen(name, bf | 0x1000000);
     vid()->bink = (BinkHandle*)h;
     if (h == 0) {
-        throw ColLogicError(VidString("Cannot open video"));
+        throw std::runtime_error(std::string("Cannot open video"));
     }
     if (flags != 0) {
-        BinkSetVolume(h, (DAT_00501448 << 15) / 100);
+        BinkSetVolume(h, (g_volumes.menuMusic << 15) / 100);
     }
     BinkGetSummary(h, &vid()->srcWidth);
     int width = vid()->srcWidth;
@@ -131,63 +83,49 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     if (width == 0x140 && height == 0xf0) {
         vid()->slotCount = 2;
         Sprite* s0 = new Sprite;
-        vid()->slots[0].sprite = s0;
-        vid()->slots[1].sprite = new Sprite;
+        vid()->slots[0] = s0;
+        vid()->slots[1] = new Sprite;
         VidImage* img = new VidImage(0x100, 0x100, vid()->format);
         s0->texture = dev->MakeTextureFromImage(new Texture("AviLeft"), img, 0x15, 0);
-        if (img) {
-            img->~VidImage();
-            operator delete(img);
-        }
+        delete img;
         img = new VidImage(0x40, 0x100, vid()->format);
-        vid()->slots[1].sprite->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
-        if (img) {
-            img->~VidImage();
-            operator delete(img);
-        }
+        vid()->slots[1]->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
+        delete img;
     } else if (width == 0x200 && height == 0x180) {
         vid()->slotCount = 4;
         Sprite* s0 = new Sprite;
-        vid()->slots[0].sprite = s0;
-        vid()->slots[1].sprite = new Sprite;
-        vid()->slots[2].sprite = new Sprite;
-        vid()->slots[3].sprite = new Sprite;
+        vid()->slots[0] = s0;
+        vid()->slots[1] = new Sprite;
+        vid()->slots[2] = new Sprite;
+        vid()->slots[3] = new Sprite;
         s0->texture = dev->MakeTexture(new Texture("avi0"), vid()->format, 0x100, 0x100, 0x15);
-        vid()->slots[1].sprite->texture = dev->MakeTexture(new Texture("avi1"), vid()->format, 0x100, 0x100, 0x15);
-        vid()->slots[2].sprite->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
-        vid()->slots[3].sprite->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
+        vid()->slots[1]->texture = dev->MakeTexture(new Texture("avi1"), vid()->format, 0x100, 0x100, 0x15);
+        vid()->slots[2]->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
+        vid()->slots[3]->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
     } else {
-        throw ColLogicError(VidString("Unsupported video resolution", 0));
+        throw std::runtime_error(std::string("Unsupported video resolution"));
     }
     Texture* bt = new Texture("bink");
-    vid()->surface = (VidSurface*)bt;
-    vid()->surface = (VidSurface*)dev->MakeSurface(bt, vid()->format, width, vid()->srcHeight, 5);
+    vid()->surface = bt;
+    vid()->surface = dev->MakeSurface(bt, vid()->format, width, vid()->srcHeight, 5);
     switch (vid()->format) {
     case 1: case 5: vid()->copyFlags = 9; break;
     case 2: vid()->copyFlags = 10; break;
     case 3: vid()->copyFlags = 1; break;
     case 6: vid()->copyFlags = 7; break;
     case 4: case 7: vid()->copyFlags = 3; break;
-    default: throw ColLogicError(VidString("Invalid video format", 0));
+    default: throw std::runtime_error(std::string("Invalid video format"));
     }
     for (int i = 0; i < vid()->slotCount; i++) {
-        Sprite* s = vid()->slots[i].sprite;
-        s->unk9c = 0xe;
-        s->unk98 = 0xf;
-        s->unk60[0] = 1.0f;
-        s->unk60[1] = 1.0f;
-        s->unk60[2] = 1.0f;
-        s->unk60[3] = 1.0f;
+        Sprite* s = vid()->slots[i];
+        s->flags = 0xe;
+        s->materialSources = 0xf;
+        Sprite::SetColor(s->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     }
-    ((EmptyCall*)this)->Run();
+    EmptyStub();
 }
 #undef vid
 
-
-typedef int (__stdcall *BinkFn1)(void*);
-typedef int (__stdcall *BinkFn2)(void*, void*);
-typedef int (__stdcall *BinkFn7)(void*, void*, int, int, int, int, int);
-extern void* DAT_0059b2f8; // Bink import slot (all Bink calls go through it)
 
 // FUNCTION: RALLYTROPHY 0x40a060
 BinkVideo::~BinkVideo()
@@ -195,16 +133,13 @@ BinkVideo::~BinkVideo()
     BinkVideoLayout* self = (BinkVideoLayout*)this;
     int n = self->slotCount;
     if (n > 0) {
-        VidSlot* pp = self->slots;
+        Sprite** pp = self->slots;
         int m = n;
         do {
-            VidHolder* p = pp->holder;
-            if (p != 0 && p->a != 0) {
-                delete p->a;
-                if (pp->holder != 0) {
-                    p->BaseDtor();
-                    operator delete(p);
-                }
+            Sprite* p = *pp;
+            if (p != 0 && p->texture != 0) {
+                delete p->texture;
+                delete *pp;
             }
             pp++;
             m--;
@@ -213,17 +148,14 @@ BinkVideo::~BinkVideo()
     void* h = self->bink;
     if (h != 0) {
         BYTE summary[0x7c];
-        BK2(h, summary);
-        BK1(h);
+        BinkGetSummary(h, summary);
+        BinkClose(h);
         self->bink = 0;
     }
-    delete (VidPoly*)self->surface;
+    delete self->surface;
     operator delete(self->buffer);
 }
 
-extern float DAT_004e1388; // 2/3
-extern float DAT_004e138c; // 0.5
-extern float DAT_004e1390; // 0.8
 
 
 // FUNCTION: RALLYTROPHY 0x40a0f0
@@ -231,8 +163,8 @@ extern float DAT_004e1390; // 0.8
 // History: analysis/history/unk_409690.md
 void BinkVideo::Render(RenderDevice* device)
 {
-    float w = (float)DAT_0056b0ac->GetWidth();
-    float h = (float)DAT_0056b0ac->GetHeight();
+    float w = (float)g_renderDevice->GetWidth();
+    float h = (float)g_renderDevice->GetHeight();
     HudPoint pos[4];
     HudPoint uv[4];
     Color color(0xffffffff);
@@ -248,17 +180,17 @@ void BinkVideo::Render(RenderDevice* device)
         uv[0].y = uv[1].y = 0;
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
-        DAT_0056b0ac->vf35(self->slots[0].sprite);
+        g_renderDevice->SetMaterial(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(self->slots[1].sprite);
+        g_renderDevice->SetMaterial(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
-        if ((*self->slots[0].tex)->dirty == 0) {
+        if (self->slots[0]->texture->unk50 == 0) {
             FillVideoTextures(this);
         }
         pos[0].x = pos[3].x = 0;
@@ -269,54 +201,53 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
-        DAT_0056b0ac->vf35(self->slots[0].sprite);
+        g_renderDevice->SetMaterial(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(self->slots[1].sprite);
+        g_renderDevice->SetMaterial(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
-        DAT_0056b0ac->vf35(self->slots[2].sprite);
+        g_renderDevice->SetMaterial(self->slots[2]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        DAT_0056b0ac->vf35(self->slots[3].sprite);
+        g_renderDevice->SetMaterial(self->slots[3]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x40a4a0
 // Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready.
-// Every Bink call goes through the one patched import slot, so the API behind each BK1 call (wait / do frame / next
-// frame) is only known from the order.
+// The API behind each Bink call comes from analysis/api_callsites.csv (SecuROM sends them all through one slot).
 int BinkVideo::Update()
 {
     BinkVideoLayout* self = (BinkVideoLayout*)this;
     BinkHandle* bink = self->bink;
     int result = 0;
-    BK1(bink);
-    if (BK1(bink) == 0) {
+    BinkService(bink);
+    if (BinkWait(bink) == 0) {
         result = 1;
-        BK1(bink);
+        BinkDoFrame(bink);
         if (bink->frameNum == bink->frames - 1)
             result = -1;
-        VidSurface* surface = self->surface;
-        VidSurface::Lock_t* lock = surface->Lock();
-        int failed = BK7(bink, lock->bits, lock->pitch, lock->width, 0, 0, self->copyFlags);
+        Texture* surface = self->surface;
+        VidImage* lock = surface->Lock();
+        int failed = BinkCopyToBuffer(bink, lock->data, lock->pitch, lock->height, 0, 0, self->copyFlags);
         surface->Unlock();
-        BK1(bink);
+        BinkNextFrame(bink);
         if (failed == 0) {
             if (self->width == 0x140)
-                ((VidEmpty*)this)->Empty();
+                EmptyStub();
             else
                 FillVideoTextures(this);
         } else if (result != -1)
@@ -330,19 +261,21 @@ void __fastcall FillVideoTextures(BinkVideo* v)
 {
     BinkVideoLayout* self = (BinkVideoLayout*)v;
     void* h = self->bink;
-    BK1(h);
-    VidTex* first = *self->slots[0].tex;
-    void* src = self->surface;
+    BinkService(h);
+    Texture* first = self->slots[0]->texture;
+    Texture* src = self->surface;
     first->CopyFrom(src, 0, 0);
-    first->dirty = 1;
-    BK1(h);
-    (*self->slots[1].tex)->CopyFrom(src, 0x100, 0);
-    first->dirty = 1;
-    BK1(h);
-    (*self->slots[2].tex)->CopyFrom(src, 0, 0x100);
-    first->dirty = 1;
-    BK1(h);
-    (*self->slots[3].tex)->CopyFrom(src, 0x100, 0x100);
-    first->dirty = 1;
+    first->unk50 = 1;
+    BinkService(h);
+    self->slots[1]->texture->CopyFrom(src, 0x100, 0);
+    first->unk50 = 1;
+    BinkService(h);
+    self->slots[2]->texture->CopyFrom(src, 0, 0x100);
+    first->unk50 = 1;
+    BinkService(h);
+    self->slots[3]->texture->CopyFrom(src, 0x100, 0x100);
+    first->unk50 = 1;
 }
 
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void BinkVideo::EmptyStub() {}

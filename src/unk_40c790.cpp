@@ -43,11 +43,25 @@
 #include "unk_4666a0.h"
 #include <memory>
 #include "unk_472c90.h"
-#include "unk_4137c0.h"
-#include "stage_record.h"
+// 2026-12-24 (iteration 341): include/unk_4137c0.h (the FlareString stand-ins, no user left) is gone. Previous lines: commit 14e29c31.
+#include "unk_45e480.h"
+#include "unk_450ee0.h"
+#include "unk_44ea60.h"
+#include "unk_44d260.h"
+#include "unk_404100.h"
+#include "unk_445e80.h"
+#include "unk_43f9e0.h"
+#include "unk_439170.h"
+#include "unk_43c590.h"
+#include "unk_43a390.h"
+#include "unk_43d770.h"
+#include "unk_44b930.h"
+#include "unk_441370.h"
+#include "unk_4303e0.h"
 #include "unk_46eec0.h"
 #include "unk_4af950.h"
 #include "unk_4ba440.h"
+#include "fpu_control.h"
 // 2026-12-23 (iteration 319): stage_record.h, unk_46eec0.h, unk_4af950.h and unk_4ba440.h: the constructor's real types.
 // 2026-12-14 (TU audit part 2): merged translation unit (0x40c280..0x411110): the Stage module, formerly unk_40c280.cpp +
 // unk_40c830.cpp + unk_40c9b0.cpp + unk_40ebc0.cpp + unk_40f390.cpp + unk_410720.cpp. Evidence: unk_40c830's pieces
@@ -63,28 +77,26 @@
 // 2026-12-14 (TU split, iteration 172): four small TUs (unk_40b8d0.cpp, unk_40c520.cpp, unk_40c6f0.cpp); the Stage body 0x40c790..0x4110c0 is pair-free and stays one file.
 
 
-extern float DAT_004e138c;
 
-extern float DAT_005012f8, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
-extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
-extern char DAT_00508440[];            // _itoa scratch buffer
-extern int DAT_0050141c, DAT_00501458;
+float g_waterAnimationRate;  // 0x5083e0
+EffectUV g_waterSpeed2;  // 0x5083e8
+EffectUV g_waterSpeed1;  // 0x5083f0
+EffectUV g_waterScale;  // 0x5083f8
+EffectUV g_river2Speed;  // 0x508400
+EffectUV g_river2Scale;  // 0x508408
+EffectUV g_river1Speed;  // 0x508410
+EffectUV g_river1Scale;  // 0x508418
+EffectUV g_waterfallSpeed2;  // 0x508420
+EffectUV g_waterfallSpeed1;  // 0x508428
+EffectUV g_waterfallScale2;  // 0x508430
+EffectUV g_waterfallScale1;  // 0x508438
+char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
-extern class Game* DAT_0056b0c8;
+extern class Game* g_game;  // 0x56b0c8
 extern const char* GetText(int index);   // text by index
-extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
-extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
-extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 extern void DebugLogStub();
-extern void FUN_00490ad0();
-extern void FUN_0040c6f0();
-extern void FUN_0040c700();
-extern void FUN_00404cd0();
-extern void FUN_00430720();
-extern void FUN_0040c520();
-extern void FUN_0040c5e0();
-extern void FUN_004a8580();
-extern void FUN_004a86d0();
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
 // 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs); old lines:
@@ -125,7 +137,7 @@ struct StEntryVec : std::vector<StGridEntry*> {
 };
 #endif
 // 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
-#define RAW ((StStageRaw*)this)
+#include "config_type.h"
 
 
 // 2026-12-23 (iteration 319): StNetRaces retired: StageRecordGameView (include/stage_record.h), as RaceSession::Run. Previous lines: commit 73a3db46.
@@ -230,7 +242,7 @@ struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: m
 
 // 2026-12-23 (iteration 323): NameOf (node name or "") retired: Stage::Stage reads the name with std::string::c_str(). Previous lines: commit 1a3dffb7.
 
-extern float DAT_004e13b4;
+static const float kCellMargin = 15.0f;   // 0x004e13b4
 
 static __forceinline int RoundF(float v)
 {
@@ -246,16 +258,42 @@ static __forceinline int RoundF(float v)
 // original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
 struct StGridCircle { BYTE pad[0x1c]; float x, y, z, radius; };   // list 2 objects: centre (x, z) and radius
 struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objects: position (x, z)
+// 2026-12-24 (iteration 342): moved here from include/unk_40c280.h: nothing else used it any more.
+struct StageIntVec {                       // std::vector<int> layout (0x10 bytes)
+    std::allocator<int> allocator;
+    int* first;                            // 0x04
+    int* last;                             // 0x08
+    int* end;                              // 0x0c
+    int* Ucopy(int* f, int* l, int* d);    // 0x424320 (member, args on stack)
+    void Ufill(int* d, unsigned int n, const int* x); // 0x424350
+    void Destroy(int* f, int* l);          // 0x403130
+    unsigned int Size() const { return first == 0 ? 0 : last - first; }
+    StageIntVec(const std::allocator<int>& a = std::allocator<int>()) : allocator(a), first(0), last(0), end(0) {}
+    ~StageIntVec() { operator delete(first); first = 0; last = 0; end = 0; }
+};
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
-extern ConfigKey DAT_004f3b50[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4)
-extern ConfigKey DAT_004f3b70[];   // Fx1UVScale, Fx1UVSpeed (2)
-extern ConfigKey DAT_004f3b80[];   // FxAnimSpeed, FxUVScale, Fx1UVSpeed, Fx2UVSpeed (4)
-extern char DAT_004e1344[];
-extern "C" int __cdecl FUN_004ce290(const char* a, const char* b);   // case-insensitive compare
+ConfigKey g_waterfallKeys[4] = {   // 0x4f3b50
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVScale", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
+char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0: the last two digits are patched in place
+ConfigKey g_riverKeys[2] = {   // 0x4f3b70
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+};
+ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
+    { "FxAnimSpeed", CONFIG_FLOAT },
+    { "FxUVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
+extern "C" int __cdecl _stricmp(const char* a, const char* b);   // case-insensitive compare
 
-#define LOADER ((TextureLoader*)((BYTE*)this + 0xd4))
 
 #if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
 static __forceinline const char* MatName(int* m)
@@ -272,89 +310,70 @@ static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; 
 #endif
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
-static LoadSpan DAT_00508490(0.0f, 0.05f);
-static LoadSpan DAT_00508488(0.05f, 0.05f);
+static LoadSpan g_loadSpanObjects(0.0f, 0.05f);  // 0x508490
+static LoadSpan g_loadSpanBlocks(0.05f, 0.05f);  // 0x508488
 
 // Keys of the flare ini (0x4f3000, 51 entries).
 ConfigKey FlareKeys[51] = {
-    { "GlowMap", 0 },
-    { "GlowSize", 2 },
-    { "NumberOfRings", 1 },
-    { "Ring00Map", 0 },
-    { "Ring00SizeSharpness", 3 },
-    { "Ring00ScaleLocRot", 4 },
-    { "Ring01Map", 0 },
-    { "Ring01SizeSharpness", 3 },
-    { "Ring01ScaleLocRot", 4 },
-    { "Ring02Map", 0 },
-    { "Ring02SizeSharpness", 3 },
-    { "Ring02ScaleLocRot", 4 },
-    { "Ring03Map", 0 },
-    { "Ring03SizeSharpness", 3 },
-    { "Ring03ScaleLocRot", 4 },
-    { "Ring04Map", 0 },
-    { "Ring04SizeSharpness", 3 },
-    { "Ring04ScaleLocRot", 4 },
-    { "Ring05Map", 0 },
-    { "Ring05SizeSharpness", 3 },
-    { "Ring05ScaleLocRot", 4 },
-    { "Ring06Map", 0 },
-    { "Ring06SizeSharpness", 3 },
-    { "Ring06ScaleLocRot", 4 },
-    { "Ring07Map", 0 },
-    { "Ring07SizeSharpness", 3 },
-    { "Ring07ScaleLocRot", 4 },
-    { "Ring08Map", 0 },
-    { "Ring08SizeSharpness", 3 },
-    { "Ring08ScaleLocRot", 4 },
-    { "Ring09Map", 0 },
-    { "Ring09SizeSharpness", 3 },
-    { "Ring09ScaleLocRot", 4 },
-    { "Ring10Map", 0 },
-    { "Ring10SizeSharpness", 3 },
-    { "Ring10ScaleLocRot", 4 },
-    { "Ring11Map", 0 },
-    { "Ring11SizeSharpness", 3 },
-    { "Ring11ScaleLocRot", 4 },
-    { "Ring12Map", 0 },
-    { "Ring12SizeSharpness", 3 },
-    { "Ring12ScaleLocRot", 4 },
-    { "Ring13Map", 0 },
-    { "Ring13SizeSharpness", 3 },
-    { "Ring13ScaleLocRot", 4 },
-    { "Ring14Map", 0 },
-    { "Ring14SizeSharpness", 3 },
-    { "Ring14ScaleLocRot", 4 },
-    { "Ring15Map", 0 },
-    { "Ring15SizeSharpness", 3 },
-    { "Ring15ScaleLocRot", 4 },
+    { "GlowMap", CONFIG_STRING },
+    { "GlowSize", CONFIG_FLOAT },
+    { "NumberOfRings", CONFIG_INT },
+    { "Ring00Map", CONFIG_STRING },
+    { "Ring00SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring00ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring01Map", CONFIG_STRING },
+    { "Ring01SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring01ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring02Map", CONFIG_STRING },
+    { "Ring02SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring02ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring03Map", CONFIG_STRING },
+    { "Ring03SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring03ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring04Map", CONFIG_STRING },
+    { "Ring04SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring04ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring05Map", CONFIG_STRING },
+    { "Ring05SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring05ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring06Map", CONFIG_STRING },
+    { "Ring06SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring06ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring07Map", CONFIG_STRING },
+    { "Ring07SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring07ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring08Map", CONFIG_STRING },
+    { "Ring08SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring08ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring09Map", CONFIG_STRING },
+    { "Ring09SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring09ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring10Map", CONFIG_STRING },
+    { "Ring10SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring10ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring11Map", CONFIG_STRING },
+    { "Ring11SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring11ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring12Map", CONFIG_STRING },
+    { "Ring12SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring12ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring13Map", CONFIG_STRING },
+    { "Ring13SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring13ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring14Map", CONFIG_STRING },
+    { "Ring14SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring14ScaleLocRot", CONFIG_VECTOR3 },
+    { "Ring15Map", CONFIG_STRING },
+    { "Ring15SizeSharpness", CONFIG_VECTOR2 },
+    { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
-extern void __cdecl FUN_004bd00b(); // std::_Xlen
-extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
+extern "C" char* __cdecl _itoa(int value, char* buf, int radix);
 
 #define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
 
-struct FlareRect { float v[4]; ~FlareRect() {} };
-
-// The bytes of Stage::scene (0x1a0..0x340) that the loaders read and write. StageScene (unk_40c830.h) only models the
-// members the unwind map names, so these fields get a view; offsets are Stage offsets (iteration 191).
-struct StSceneState {
-    BYTE pad00[0x30];                  // 0x1b8..0x1c0: three floats copied to the skid sprite (read raw in SceneSetup, see SceneVec3)
-    float placement[3];                // 0x1d0: the position every scene object is placed at (Place takes its address)
-    int unk1dc, unk1e0, unk1e4;        // 0x1dc: read as ints into the first city light's material
-    BYTE pad48[0x58 - 0x48];
-    FlareRect flareRect;               // 0x1f8
-    BYTE pad68[0x78 - 0x68];
-    int hasFlares;                     // 0x218
-    // 2026-12-18 (iteration 264): the flare-set name is a real std::string (Stage::InitEnvironment builds the path with operator+). Old line:
-#if 0
-    FlareString flarePath;             // 0x21c
-#endif
-    std::string flarePath;             // 0x21c
-    int weather;                       // 0x22c: 1 = rain, 2 = snow
-};
-static __forceinline StSceneState& Live(StageScene& scene) { return *(StSceneState*)&scene; }
+// 2026-12-24 (iteration 340): FlareRect, StSceneState and Live() retired: StageScene has the real members (include/unk_40c830.h). Previous lines: commit a683ae03.
 
 
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
@@ -392,11 +411,11 @@ void Anchor40c800();
 
 // Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
 // objects with an empty constructor and destructor.
-static LoadSpan DAT_00508480(0.1f, 0.1f);
-static LoadSpan DAT_00508478(0.2f, 0.3f);
-static LoadSpan DAT_00508470(0.5f, 0.3f);
-static LoadSpan DAT_00508468(0.8f, 0.1f);
-static LoadSpan DAT_00508460(0.9f, 0.1f);
+static LoadSpan g_loadSpanColBlocks(0.1f, 0.1f);  // 0x508480
+static LoadSpan g_loadSpanColModels(0.2f, 0.3f);  // 0x508478
+static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
+static LoadSpan g_loadSpanGridObjects(0.8f, 0.1f);  // 0x508468
+static LoadSpan g_loadSpanNodes(0.9f, 0.1f);  // 0x508460
 ScenePoint g_unusedPoint0;
 ScenePoint g_unusedPoint1;
 ScenePoint g_unusedPoint2;
@@ -466,34 +485,34 @@ Stage::Stage(int a, int b, int c, int d)
     unsigned int n;
 
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
-    texCache.SetDetail(DAT_0050141c > 2 ? 2 : DAT_0050141c);
+    texCache.SetDetail(g_detail.track > 2 ? 2 : g_detail.track);
 
     loadingLabel = c;
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
-    owned13a4 = 0; replayMode = 0; saveHead = 0; unka00 = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
+    owned13a4 = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
     SetDeferred(texCache, 1);                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
-    stageCount = b;
+    stageNumber = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
-    _itoa(a, DAT_00508440, 10);
+    _itoa(a, g_stageNumberText, 10);
     std::string& root = name;
     root = "data/tracks/track";
-    root += DAT_00508440;
+    root += g_stageNumberText;
     root += "/";
-    unsigned short fpcw = SaveSceneControlWord();
+    unsigned short fpcw = GetFpuControlWord();
 
     // stage config: <root>data/stage<N>.txt
     std::string cfg(root);
     cfg += "data/stage";
-    cfg += _itoa(stageCount, DAT_00508440, 10);
+    cfg += _itoa(stageNumber, g_stageNumberText, 10);
     cfg += ".txt";
-    RAW->LoadConfig(cfg.c_str());
+    LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    unk130 = DAT_005012f8 * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    unk130 = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -502,21 +521,21 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    trackRecording = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
+    trackRecording = 0; checkpointCount = 0; checkpoints = 0; splitsPerLap = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     std::string line;                                     // function-scope strings: destroyed at the end
     std::string text;
-    NetRace* net = DAT_00501450;
-    int race = net->unk28;
+    NetRace* net = g_race.netRace;
+    int race = net->m_rally;
     text += GetText(race + 0xb4);
     text += " - ";
-    if (DAT_00501458 == 0) {
+    if (g_race.arcadeMode == 0) {
         text += GetText(0x1a);
         text += " ";
-        int stageNumber = net->unk2c;
+        int stageNumber = net->m_stageNumber;
         _itoa(stageNumber, num, 10);
         text += num;
     } else {
@@ -524,8 +543,8 @@ Stage::Stage(int a, int b, int c, int d)
         text += " ";
         text += GetText(0x1b);
         text += " ";
-        int stageNumber = net->unk2c;
-        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[race].best, num, 10);
+        int stageNumber = net->m_stageNumber;
+        _itoa(stageNumber - g_game->trackSelect.rally[race - 1].firstArcade, num, 10);
         text += num;
     }
     text += "\n";
@@ -536,7 +555,7 @@ Stage::Stage(int a, int b, int c, int d)
     // model file names
     std::string stageModel(root);
     stageModel += "models/stage";
-    stageModel += _itoa(stageCount, DAT_00508440, 10);
+    stageModel += _itoa(stageNumber, g_stageNumberText, 10);
     stageModel += ".bmf";
     std::string texDir(root);
     texDir += "textures/";
@@ -545,7 +564,7 @@ Stage::Stage(int a, int b, int c, int d)
 
     std::string skyModel(root);
     skyModel += "models/stage";
-    skyModel += _itoa(stageCount, DAT_00508440, 10);
+    skyModel += _itoa(stageNumber, g_stageNumberText, 10);
     skyModel += "sky.bmf";
     ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&listc0, 0);
 
@@ -568,7 +587,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (SpriteList::Node* node = listc0.m_head; node; ) {       // materials list of the sky model
         Sprite* m = node->data;
         node = node->next;
-        m->unk98 = 0xf;
+        m->materialSources = 0xf;
         m->unk14 = 0;
     }
 
@@ -577,9 +596,9 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = mf1.objects[i];
         SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
-            if (((ShadowObject*)node)->kind == 1) {
+            if (((Light*)node)->kind == 1) {
                 node->id = 126;
-                ShadowObject* light = (ShadowObject*)p;
+                Light* light = (Light*)p;
                 light->color.x = scene.lightColor.x;
                 light->color.y = scene.lightColor.y;
                 light->color.z = scene.lightColor.z;
@@ -590,7 +609,9 @@ Stage::Stage(int a, int b, int c, int d)
                     if (len > 1e-5f) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;
+                        // 2026-12-24 (iteration 341): the row's y in a local: one inline site less, as StageScene's Color and Vec3 members (fogColor, fog) add two. Previous lines: commit 14e29c31.
+                        float up = light->local.Row(2).y;
+                        float k = 1.0f - up * up;
                         if (k <= 0.0f)
                             k = 0.0f;
                         float s = (float)sqrt(k);
@@ -607,8 +628,8 @@ Stage::Stage(int a, int b, int c, int d)
                         Scale(light->local.Row(1), 1.0f / Length3(light->local.Row(1)));
                     }
                 }
-            } else if (((ShadowObject*)node)->kind == 2 && node->parent != 0) {
-                CityLight* light = new CityLight(node, (TextureLoader*)&texCache, &sprite6b4, &sprite788);
+            } else if (((Light*)node)->kind == 2 && node->parent != 0) {
+                CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
                 node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
                 preloadObjs.push_back(light);
                 sceneObjs.push_back(light);
@@ -621,30 +642,30 @@ Stage::Stage(int a, int b, int c, int d)
                     MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->chunks.size(); k++) {
                         Sprite* e = (Sprite*)mesh->chunks[k]->material;
-                        e->unk40[0] = 0.25f;
-                        e->unk40[1] = 0.25f;
-                        e->unk40[2] = 0.25f;
+                        e->diffuse[0] = 0.25f;
+                        e->diffuse[1] = 0.25f;
+                        e->diffuse[2] = 0.25f;
                     }
                 }
             }
         }
         sceneObjs.push_back(p);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508490, (float)(i + 1) / (float)(int)mf1.objects.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanObjects, (float)(i + 1) / (float)(int)mf1.objects.size()));
     }
 
     // model 1 list at +0x38
     for (i = 0; i < (int)mf1.blocks.size(); i++) {
-        ModelObject* t = (ModelObject*)mf1.blocks[i];
+        ModelObject* t = mf1.blocks[i];
         blockObjs.push_back(t);
         blockObjs[i]->TintVertices(&scene.meshTint.x);
-        blockObjs[i]->SetFlag04(1);
+        blockObjs[i]->SetBaked(1);
         blockObjs[i]->RebuildTriangleCache();
         blockObjs[i]->id = 1;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508488, (float)(i + 1) / (float)(int)mf1.blocks.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
-    int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
+    int lodMask = (g_detail.track > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
         SceneNode* node = mf1.parts[i];
         SceneNode* p = node;
@@ -656,10 +677,10 @@ Stage::Stage(int a, int b, int c, int d)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
-            if (((ShadowObject*)node)->kind == 1) {
+            if (((Light*)node)->kind == 1) {
                 preloadObjs.push_back(p);
-            } else if (((ShadowObject*)node)->kind == 2) {
-                CityLight* light = new CityLight(node, (TextureLoader*)&texCache, &sprite6b4, &sprite788);
+            } else if (((Light*)node)->kind == 2) {
+                CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
                 preloadObjs.push_back(light);
                 sceneObjs.push_back(light);
                 i++;
@@ -713,9 +734,9 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // grid from the model bounds
-    vec164 = *(ScenePoint*)&mf1.trackA;
-    vec170 = *(ScenePoint*)&mf1.trackB;
-    vec188 = *(ScenePoint*)&mf1.trackC;
+    vec164 = mf1.trackA;
+    vec170 = mf1.trackB;
+    vec188 = mf1.trackC;
     gridCols = RoundF((vec170.x - vec164.x) / vec188.x + 0.5f);
     gridRows = RoundF((vec170.z - vec164.z) / vec188.z + 0.5f);
     vec170.x = (float)gridCols * vec188.x + vec164.x;
@@ -752,7 +773,7 @@ Stage::Stage(int a, int b, int c, int d)
     // collision model (c.bmf)
     std::string colModel(root);
     colModel += "models/stage";
-    colModel += _itoa(stageCount, DAT_00508440, 10);
+    colModel += _itoa(stageNumber, g_stageNumberText, 10);
     colModel += "c.bmf";
     ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, (CarList<Sprite*>*)&listac, 0);
 
@@ -761,9 +782,10 @@ Stage::Stage(int a, int b, int c, int d)
         colObjs48.push_back(node);
     }
     for (i = 0; i < (int)mf3.blocks.size(); i++) {
-        colBlocks.push_back((ModelObject*)mf3.blocks[i]);
-        colBlocks[i]->SetFlag04(1);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508480, (float)(i + 1) / (float)(int)mf3.blocks.size()));
+        ModelObject* block = mf3.blocks[i];
+        colBlocks.push_back(block);
+        colBlocks[i]->SetBaked(1);
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColBlocks, (float)(i + 1) / (float)(int)mf3.blocks.size()));
     }
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
@@ -780,7 +802,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.push_back(m);
         if (o)
             delete o;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508478, (float)((int)(n + 1)) / (float)colBlocks.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
@@ -788,13 +810,14 @@ Stage::Stage(int a, int b, int c, int d)
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->extraCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no vertices.", ((const std::string*)&p->name)->c_str());
-                throw std::logic_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
+                // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+                throw std::runtime_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
             }
-            if (mesh->pad44 == 0) {
+            if (mesh->polyCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
-                throw std::logic_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
+                throw std::runtime_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
             }
-            (p)->SetFlag04(1);
+            (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
             m->p->BuildTree(0x10);
@@ -806,15 +829,15 @@ Stage::Stage(int a, int b, int c, int d)
         }
         if (p)
             delete p;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508470, (float)(i + 1) / (float)(int)mf3.parts.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColParts, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
     // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
     LoadReset();
     // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
     LoadSoundFiles();
-    RAW->Build();
-    RAW->Fill();
+    ((StageGrid*)this)->Build();     // Stage::Build and Stage::FillCells, defined on their view class
+    ((StageGrid*)this)->FillCells();
     ScanEffects();
     // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
     LoadSounds();
@@ -823,7 +846,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < blockObjs.size(); n++)
         modelCache.Release(blockObjs[n]);
     modelCache.Release((ModelObject*)obj18);
-    RestoreSceneControlWord(fpcw);
+    SetFpuControlWord(fpcw);
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
     // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
@@ -834,7 +857,7 @@ Stage::Stage(int a, int b, int c, int d)
     if (d != 0) {
         std::string ai(root);
         ai += "data/stage";
-        ai += _itoa(stageCount, DAT_00508440, 10);
+        ai += _itoa(stageNumber, g_stageNumberText, 10);
         ai += ".ai";
         aiPath->Load(ai.c_str());
     }
@@ -848,38 +871,34 @@ Stage::Stage(int a, int b, int c, int d)
 
 
 // FUNCTION: RALLYTROPHY 0x40eb80
-// SYMBOL: ??1StageSceneOut@@QAE@XZ
+// SYMBOL: ??1StageScene@@QAE@XZ
 // Out-of-line copy of the inline StageScene destructor (the unwind thunks of Stage's constructor and destructor call
 // it); the ten empty-destructor members reproduce the original unwind state 9 for the member at 0x7c.
-class StageSceneOut {
-public:
-    ~StageSceneOut();
-#if 0 // 2026-12-15 (iteration 219): the members are StageScene's now (unk_40c830.h)
-    BYTE pad0[0x28 - 10];
-    SceneDt dt0, dt1, dt2, dt3, dt4, dt5, dt6, dt7, dt8, dt9;
-    BYTE pad28[0x7c - 0x28];
-    SceneObj7c obj7c;
-#endif
-    BYTE pad0[8];
-    SceneDt4 m08;
-    SceneDt12 m0c, m18, m24, m30, m3c;
-    SceneDt8 m48, m50;
-    SceneDt16 m58;
-    SceneDt20 m68;
-    std::string obj7c;
-};
-StageSceneOut::~StageSceneOut()
-{
-}
+// 2026-12-24 (iteration 343): it is the implicit destructor of StageScene (include/unk_40c830.h) itself; the copy StageSceneOut is gone. Previous lines: commit 34835ac4.
+typedef void Generated_40eb80();
+
+// 2026-12-24 (iteration 343): the next three are vector members that Stage's constructor and destructor use; were Vec48::Clear, Vec24::Clear and DwordVec::Size in
+// unk_414330.cpp. Previous lines: commit 34835ac4.
+// FUNCTION: RALLYTROPHY 0x4143e0
+// SYMBOL: ??1?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAE@XZ
+typedef void Generated_4143e0();
+
+// FUNCTION: RALLYTROPHY 0x414420
+// SYMBOL: ??1?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAE@XZ
+typedef void Generated_414420();
+
+// FUNCTION: RALLYTROPHY 0x414460
+// SYMBOL: ?size@?$vector@PAUCheckpoint@@V?$allocator@PAUCheckpoint@@@std@@@std@@QBEIXZ
+typedef void Generated_414460();
 
 static inline void ReleaseSample(const SoundSource* source)
 {
     if (source) {
         Sample* sample = source->sample;
-        DAT_0056b0b0->ReleaseSample(sample);
+        g_soundSystem->ReleaseSample(sample);
     }
 }
-static inline void ReleaseEvent(const AmbientSound& event) { DAT_0056b0b0->ReleaseSample(event.eventSample); }
+static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->ReleaseSample(event.eventSample); }
 // FUNCTION: RALLYTROPHY 0x40ebc0
 // The body deletes the owned objects in the original's order; the member destruction that follows is generated
 // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
@@ -915,7 +934,7 @@ Stage::~Stage()
     listc0.DeleteAll();
     delete sprite9e0;
     delete sprite9dc;
-    delete[] arra08;
+    delete[] checkpoints;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
     ReleaseSample(ambientTrack);
@@ -938,7 +957,7 @@ void StageGrid::FillCells()
 {
     float invW = 1.0f / cellW;
     // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
-    int mbits = *(int*)&DAT_004e13b4;
+    int mbits = *(int*)&kCellMargin;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
     float invH = 1.0f / cellH;
@@ -1058,7 +1077,7 @@ void StageGrid::FillCells()
             }
             for (i = 0; i < cell->records2c.size(); i++) {
                 float rd = diag;
-                NpfRec* obj = cell->records2c[i];
+                SurfaceZone* obj = cell->records2c[i];
                 rd += 25.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
@@ -1074,10 +1093,10 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         GridCell* c = &cells[cols * y + x];
-                        float dx = c->x; dx -= obj->pointA[0];
-                        float dy = c->z; dy -= obj->pointA[2];
+                        float dx = c->x; dx -= obj->position.x;
+                        float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
-                            ((StageVecs5*)&c->lists)->InsertBack5((int)obj);
+                            c->lists.PushE((int)obj);
                     }
             }
         }
@@ -1193,7 +1212,7 @@ void StageGrid::Build()
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
-                o->SetFlag04(1);
+                o->SetBaked(1);
             if (o->type == 1)
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
@@ -1223,20 +1242,20 @@ void StageGrid::Build()
             cell->refs.push_back(made);
             allRefs.push_back(made);
         }
-        label->Draw(SpanAt(DAT_00508468, (float)(i + 1) / (float)objs.size()));
+        label->Draw(SpanAt(g_loadSpanGridObjects, (float)(i + 1) / (float)objs.size()));
     }
     float first = objs.size();
     for (i = 0; i < nodes.size(); i++) {
-        nodes[i]->node->Slot3();
-        label->Draw(SpanAt(DAT_00508460, (float)(i + 1) / (float)nodes.size()));
+        nodes[i]->node->UpdateBounds();
+        label->Draw(SpanAt(g_loadSpanNodes, (float)(i + 1) / (float)nodes.size()));
     }
     for (i = 0; i < count48; i++) {
         Checkpoint* rec = &records48[i];
         Cell(&rec->position.x)->records48.push_back(rec);
     }
     for (i = 0; i < count2c; i++) {
-        NpfRec* rec = &records2c[i];
-        Cell(rec->pointA)->records2c.push_back(rec);
+        SurfaceZone* rec = &records2c[i];
+        Cell(&rec->position.x)->records2c.push_back(rec);
     }
 }
 #if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
@@ -1251,7 +1270,7 @@ void StageGrid::Build()
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
-                o->SetFlag04(1);
+                o->SetBaked(1);
             if (o->type == 1)
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
@@ -1450,132 +1469,132 @@ void Stage::LoadEffect(int* p)
 #endif
     DynamicMesh* mesh = (DynamicMesh*)p;
     int kind = mesh->material->unkbc;
-    if (FUN_004ce290("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
-    else if (FUN_004ce290("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
-    else if (FUN_004ce290("water", mesh->material->name.c_str()) == 0) kind = 6;
+    if (_stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
+    else if (_stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
+    else if (_stricmp("water", mesh->material->name.c_str()) == 0) kind = 6;
 
     Sprite* m = mesh->material;
 
     if (kind == 2 || kind == 3) {
         if (st.waterfallLoaded == 0) {
-            st.waterfallTex[0] = LOADER->Load("data/global/effects/waterfall_1.tga", 0x40);
-            st.waterfallTex[1] = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
+            st.waterfallTex[0] = texCache.Load("data/global/effects/waterfall_1.tga", 0x40);
+            st.waterfallTex[1] = texCache.Load("data/global/effects/waterfall_2.tga", 0x40);
             st.waterfallLoaded = 1;
             Config cfg;
-            cfg.Define(DAT_004f3b50, 4);
+            cfg.Define(g_waterfallKeys, 4);
             cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508438.x = v.values[0]; DAT_00508438.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVScale"); DAT_00508430.x = v.values[0]; DAT_00508430.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508428.x = v.values[0]; DAT_00508428.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_00508420.x = v.values[0]; DAT_00508420.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_waterfallScale1.x = v.values[0]; g_waterfallScale1.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx2UVScale"); g_waterfallScale2.x = v.values[0]; g_waterfallScale2.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterfallSpeed1.x = v.values[0]; g_waterfallSpeed1.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.values[0]; g_waterfallSpeed2.y = v.values[1]; }
         }
-        m->unk98 = 0xf;
-        Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-        Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-        m->unk9c = 2;
-        m->unk18 = 5;
-        m->unk1c = 6;
-        m->unk24 = 4;
-        m->unka0 = 0;
-        Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-        m->unk38 = 0xf;
+        m->materialSources = 0xf;
+        Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+        m->flags = 2;
+        m->srcBlend = 5;
+        m->destBlend = 6;
+        m->alphaOp = 4;
+        m->zBias = 0;
+        Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+        m->effect = 0xf;
         m->texture = st.waterfallTex[0];
         m->texture2 = st.waterfallTex[1];
         float sx, sy, vx, vy;
         if (kind == 2) {
-            sx = DAT_00508438.x; sy = DAT_00508438.y;
-            vx = DAT_00508428.x; vy = DAT_00508428.y;
+            sx = g_waterfallScale1.x; sy = g_waterfallScale1.y;
+            vx = g_waterfallSpeed1.x; vy = g_waterfallSpeed1.y;
         } else {
-            sx = DAT_00508430.x; sy = DAT_00508430.y;
-            vx = DAT_00508420.x; vy = DAT_00508420.y;
+            sx = g_waterfallScale2.x; sy = g_waterfallScale2.y;
+            vx = g_waterfallSpeed2.x; vy = g_waterfallSpeed2.y;
         }
         mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
     } else {
         if (kind == 4) {
             if (st.river1Loaded == 0) {
-                st.river1Tex[0] = LOADER->Load("data/global/effects/river1_1.tga", 0x40);
-                st.river1Tex[1] = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
+                st.river1Tex[0] = texCache.Load("data/global/effects/river1_1.tga", 0x40);
+                st.river1Tex[1] = texCache.Load("data/global/effects/river1_2.tga", 0x40);
                 st.river1Loaded = 1;
                 Config cfg;
-                cfg.Define(DAT_004f3b70, 2);
+                cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river1.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508418.x = v.values[0]; DAT_00508418.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508410.x = v.values[0]; DAT_00508410.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river1Scale.x = v.values[0]; g_river1Scale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.values[0]; g_river1Speed.y = v.values[1]; }
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-            m->unk38 = 0xf;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->effect = 0xf;
             m->texture = st.river1Tex[0];
             m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
-            sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
+            sx = g_river1Scale.x; sy = g_river1Scale.y; vx = g_river1Speed.x; vy = g_river1Speed.y;
             mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 5) {
             if (st.river2Loaded == 0) {
-                st.river2Tex[0] = LOADER->Load("data/global/effects/river2_1.tga", 0x40);
-                st.river2Tex[1] = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
+                st.river2Tex[0] = texCache.Load("data/global/effects/river2_1.tga", 0x40);
+                st.river2Tex[1] = texCache.Load("data/global/effects/river2_2.tga", 0x40);
                 st.river2Loaded = 1;
                 Config cfg;
-                cfg.Define(DAT_004f3b70, 2);
+                cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river2.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508408.x = v.values[0]; DAT_00508408.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508400.x = v.values[0]; DAT_00508400.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river2Scale.x = v.values[0]; g_river2Scale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.values[0]; g_river2Speed.y = v.values[1]; }
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-            m->unk38 = 0xf;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->effect = 0xf;
             m->texture = st.river2Tex[0];
             m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
-            sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
+            sx = g_river2Scale.x; sy = g_river2Scale.y; vx = g_river2Speed.x; vy = g_river2Speed.y;
             mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
                 st.lakeLoaded = 1;
-                int len = strlen(DAT_004f3ba0);
+                int len = strlen(g_waterLoopPath);
                 Texture** slot = st.lakeFrames;
                 for (int i = 0; i < 0x20; i++) {
                     int lo = i % 10;
-                    DAT_004f3ba0[len - 6] = (char)(i / 10) + '0';
-                    DAT_004f3ba0[len - 5] = (char)lo + '0';
-                    slot[i] = LOADER->Load(DAT_004f3ba0, 0x40);
+                    g_waterLoopPath[len - 6] = (char)(i / 10) + '0';
+                    g_waterLoopPath[len - 5] = (char)lo + '0';
+                    slot[i] = texCache.Load(g_waterLoopPath, 0x40);
                 }
                 st.lakeTex = st.lakeFrames[0];
                 Config cfg;
-                cfg.Define(DAT_004f3b80, 4);
+                cfg.Define(g_lakeKeys, 4);
                 cfg.Load("data/global/effects/lake.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); DAT_005083f8.x = v.values[0]; DAT_005083f8.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_005083f0.x = v.values[0]; DAT_005083f0.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_005083e8.x = v.values[0]; DAT_005083e8.y = v.values[1]; }
-                DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
+                { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); g_waterScale.x = v.values[0]; g_waterScale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterSpeed1.x = v.values[0]; g_waterSpeed1.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterSpeed2.x = v.values[0]; g_waterSpeed2.y = v.values[1]; }
+                g_waterAnimationRate = cfg.GetFloat("FxAnimSpeed");
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-            m->unk38 = 0x18;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->effect = 0x18;
             m->texture2 = st.lakeTex;
-            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, DAT_005083e0,
-                                          (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
+            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, g_waterAnimationRate,
+                                          (Vec2*)&g_waterScale, (Vec2*)&g_waterSpeed1, (Vec2*)&g_waterSpeed2);
         }
     }
 }
@@ -1585,7 +1604,7 @@ void Stage::LoadEffect(int* p)
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
+void Stage::CollectHandles(StageLoader* cell, DrawContext* out)
 {
     cell->lists.Collect(out);
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
@@ -1596,7 +1615,7 @@ void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 #endif
         CarBody* handle = signs[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
-            out->Add((int)handle);
+            out->roots.Add(handle);
     }
 }
 
@@ -1613,8 +1632,8 @@ StageLoader* Stage::Cell(float* pos)
 // FUNCTION: RALLYTROPHY 0x4110c0
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - vec164.x) / vec188.x - DAT_004e138c);
-    int cz = RoundF((pos[2] - vec164.z) / vec188.z - DAT_004e138c);
+    int cx = RoundF((pos[0] - vec164.x) / vec188.x - 0.5f);
+    int cz = RoundF((pos[2] - vec164.z) / vec188.z - 0.5f);
     if (cx < 0)
         cx = 0;
     else if (cx >= gridCols)
@@ -1772,80 +1791,123 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // Replayed (a model, not compiled): 1 to 15 extra webs made with the locals and freed before that split or after the block, or 1 to 6 neighbouring webs or any one symbol removed, never
 // give 1 a number between the other two. Two of those six not split there would, and so would some sets of 2 or more webs freed there. No source for either found.
 // Setters for the ints (blend pair, 0x98 / 0x9c, depth = 1, all five) shift the inline budget: 108 to 630 lines (now 12); chained 0x3c / 0x98: 24.
+// 2026-12-24 (iteration 336, still 6), traced and replayed. The third region split pops -1 / 0xb / 1 as the 4th, 5th and 6th of the seven web numbers that the second split
+// freed; a batch is popped in descending order, so 1 always gets the lowest, whatever the numbers are (64 file symbol counts moved the numbers, never the order).
+// The original's order needs 0xb on the LOWEST number of that batch. The smallest way found: `rings` has no register web (it lives in memory) and the web of 10 reuses a low
+// number (23). Checked with a diagnostic (the address of `rings` stored in a global, 20 or 33 file typedefs, chained digit stores): -1 / 0xb / 1 = 97 / 23 / 36 and the
+// original's registers. No natural source for it found: `rings` through an inlined int& or int*, a const int&, an array of one, long, declared outside, while / break loops: a web.
+// Neutral: the real type TextureCacheState for the loader.
+// 2026-12-24 (iteration 336, follow-up, still 6): inline budget computed (inlsim.py): with these 55 inline sites the original's calls need a body of 1943 to 1973 nodes; this one has
+// 1945, so `glow`, `map`, `msg`, `pp` and `sk` could go (before the direct digits the body was too small: _Eos of `env += num` became a call). The skid colour through
+// Sprite::SetColor gives another store order also inside its window (1967 to 1997). One helper for both glow sprites: 20 raw lines, one for both particle sprites: 32, both with
+// the original's calls. None of 24 mixes of string and glow forms changes the six webs of the second split, so 0xb and 1 keep the wrong registers.
+// 2026-12-24 (iteration 337, code unchanged): second witness. The 1.00 build has this function at 0x411f00 (2911 bytes; tools/v100.py did not find it). It differs from 1.01 only in
+// three places: Config::Load takes two arguments, RainEffect is 0x5c bytes, and the first append of env calls _Eos instead of expanding it. The ring loop, the limit in memory and
+// edx = 0xb / ecx = 1 are the same. This text with the two-argument Load gives the 1.00 code too, except for the same 6 bytes (0xb / 1). Inline budget: that text has 1941 nodes, this
+// one 1945, and the _Eos call flips between 1942 and 1943 (inlsim.py), so with the same 55 inline sites the original has 1943 to 1946 nodes here: a filter for new spellings.
+// 2026-12-24 (iteration 338, code unchanged: 6). CORRECTION to iteration 336, whose "`rings` lives in memory" is not the original's cause. Its slot [esp+0x38] is shared with the throw's const char*
+// temporary. Compiled: a `rings` whose address is taken (dead `if (0) f(&rings)`) gets a slot of its own ([esp+0x58]) and other slots move; in a block of its own the frame is 8 bytes smaller;
+// volatile is compared in memory (`cmp esi,[esp+0x38]`); in a struct with the glow or ring size 393 lines or more. None of these is the original.
+// The condition, counted again: the third split leaves seven numbers, taken from the top (39, 113, 109, 100, 99, 97, 23); -1 / 0xb / 1 get the 4th to 6th. The original needs 0xb on the last one:
+// two numbers fewer, or two more pieces taken before -1. The 33 forms traced here with otherwise equal code all keep seven and three (loader through a local or an inline getter, `rings` as
+// a class, union, const or reference, do-while, sky / size / digit locals). The loop or one ring in an inline helper with Stage* changes both counts, but also the frame (379 / 275 lines).
+// 2026-12-24 (iteration 340, still 6): real types (SetTint and the ConfigVector copies stay). The loader is Stage::texCache with its real type (TextureLoader is a typedef of TextureCacheState), the scene fields are
+// StageScene's own members (particleColor, lensFlare, lensFlareSettings; the StSceneState view, FlareRect and Live() are retired) and the ring digits are a const table (kDigits).
+// These forms alone are too small for VC6's inline budget (1930 nodes): the original needs two more call sites (one before the strings, one between env's last append and its
+// c_str) and 1943 to 1946 nodes, which the getters HasLensFlare, GetWeatherEffect and GetParticleColor give (1946). With the two-argument Config::Load of 1.00 the same text has
+// 1942 nodes and gives the 1.00 code (0x411f00) except for the same registers of 0xb / 1 and the size of RainEffect: _Eos is a call there, as in the original.
+// Open: the web numbers (traced: seven freed, three pieces before -1, as in iteration 338). The real types and the other forms traced here with equal code keep seven and three.
+// With a copy constructor in the config vectors the loop is the same code, but 69 nodes are missing. `num` as a local of an inlined append helper: frame 4 bytes smaller.
+// `for (n < 1)` over sprites908 (a real array of one: Stage::Stage builds it with the vector iterator) is removed by the compiler but leaves block borders: 48 lines or more.
+// The skid colour through (const Vec3&, float) copies ints: 30 lines.
+// 2026-12-24 (iteration 342, code unchanged: 6), traced with the inline budget forced (analysis/leads/initenvironment_342_model/), so a form is judged by its code alone:
+// (1) With Config::GetVector3 returning the real Vec3 (`Vec3 loc = config.GetVector3(locKey);`, one more inline call, its copy constructor) the function needs none of the three getters
+// (HasLensFlare, GetWeatherEffect, GetParticleColor): 1895 nodes, inside the 1893 to 1896 that both builds need. Same 6 bytes. Lead: initenvironment_342_config_vec3.patch;
+// not merged: three other functions flip (LoadConfig, SetupDlgProc, operator+ 0x408fd0). `ConfigVector2 size = config.GetVector2(..)` needs a copy constructor too, but is then about 45 nodes short.
+// (2) The registers: the split when `i` gets esi always frees 10, -1, _Nullstr, 1, &texCache and `rings` (plus one dead piece of `rings`); 1 takes the number just below 0xb's from that batch. By
+// the number rules (worked out by hand, not compiled) the original's order follows if the piece of `rings` made by the first split dies at once (fewer than 2 references; here it has 3). In all 33 traced forms
+// with otherwise equal code `rings` is still in that batch.
+// (3) Ruled out with the budget forced: digit, texture cache and local-variable forms and 26 mixes (6 bytes at best); one glow helper 20 lines, a blend pair setter 28; the skid block as a loop over
+// sprites908 48 (its block border moves the Load call and the skid stores); the ring loop or one ring in an inline helper (no size gives the original's calls); region numbering as in functions of 100 blocks: 146.
+// The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
+// "0123456789") lie in .data.
+static const char kDigits[] = "0123456789";
+
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
 #endif
     // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
-    if (Live(scene).hasFlares != 0) {
+    if (scene.HasLensFlare()) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
         std::string path;
-        path = "data/global/flares/" + scene.obj7c;
+        path = "data/global/flares/" + scene.lensFlareSettings;
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            const char* pp = path.c_str();
-            std::string msg("Invalid storage file: ");
-            throw std::logic_error(msg + pp);
+            // 2026-12-24 (iteration 336): without the locals pp and msg. Previous lines: commit 8f43c1f6.
+            throw std::runtime_error(std::string("Invalid storage file: ") + path.c_str());
         }
-        Sky* sky = new Sky;
-        this->sky = sky;   // the member (the local `sky` is the new Sky)
-        sky->direction = vec1c;
+        // 2026-12-24 (iteration 336): the Sky through the member, without a local. Previous lines: commit 8f43c1f6.
+        this->sky = new Sky;
+        this->sky->direction = vec1c;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
         // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
         std::string layer(path);
-        const char* glow = config.GetString("GlowMap");
-        layer += glow;
+        // 2026-12-24 (iteration 336): without the locals glow, and map in the loop. Previous lines: commit 8f43c1f6.
+        layer += config.GetString("GlowMap");
         float glowSize = config.GetFloat("GlowSize");
-        sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
+        this->sky->SetBase(layer.c_str(), &texCache, glowSize);
         for (int i = 0; i < rings; i++) {
-            char t = "0123456789"[i / 10];
-            char o = "0123456789"[i % 10];
-            mapKey[4] = t; sizeKey[4] = t; locKey[4] = t;
-            mapKey[5] = o; sizeKey[5] = o; locKey[5] = o;
+            // 2026-12-24 (iteration 336): the digits written straight into each key (the spelling of src/unk_441370.cpp and src/unk_445e80.cpp),
+            // without locals. Previous lines: commit 8f43c1f6.
+            mapKey[4] = kDigits[i / 10];
+            mapKey[5] = kDigits[i % 10];
+            sizeKey[4] = kDigits[i / 10];
+            sizeKey[5] = kDigits[i % 10];
+            locKey[4] = kDigits[i / 10];
+            locKey[5] = kDigits[i % 10];
             layer = path;
-            const char* map = config.GetString(mapKey);
-            layer += map;
+            layer += config.GetString(mapKey);
             const ConfigVector2& s2 = config.GetVector2(sizeKey);
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
             ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
             // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
             // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
-            this->sky->AddLayer(layer.c_str(), (TextureLoader*)&texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            this->sky->AddLayer(layer.c_str(), &texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
         }
     }
-    if (scene.weatherEffect != 0) switch (scene.weatherEffect) {
-    case 1:
-        obj6b0 = new RainEffect((TextureLoader*)&texCache, 0x400, 0x200);
+    if (scene.GetWeatherEffect() != WEATHER_NONE) switch (scene.GetWeatherEffect()) {
+    case WEATHER_RAIN:
+        obj6b0 = new RainEffect(&texCache, 0x400, 0x200);
         break;
-    case 2:
-        obj6b0 = new SnowFall((TextureLoader*)&texCache, 0x1000);
+    case WEATHER_SNOW:
+        obj6b0 = new SnowFall(&texCache, 0x1000);
         break;
     }
-#define loader ((TextureLoader*)&texCache)
     std::string skid;
     skid = dir + "SkidMark1.tga";
-    Texture* sk = loader->Load(skid.c_str(), 0x40);
     // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
     // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
     // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
-    sprites908[0].texture = sk;
-    sprites908[0].unk24 = 4;
-    sprites908[0].unk98 = 0xd;
-    sprites908[0].unk9c = 2;
-    sprites908[0].unk18 = 5;
-    sprites908[0].unk1c = 6;
-    SetTint(sprites908[0].unk60, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
-    Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
-    sprites908[0].unka0 = 0xf;
+    // 2026-12-24 (iteration 336): without the locals sk. Previous lines: commit 8f43c1f6.
+    sprites908[0].texture = texCache.Load(skid.c_str(), 0x40);
+    sprites908[0].alphaOp = 4;
+    sprites908[0].materialSources = 0xd;
+    sprites908[0].flags = 2;
+    sprites908[0].srcBlend = 5;
+    sprites908[0].destBlend = 6;
+    SetTint(sprites908[0].emissive, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
+    Sprite::SetColor(sprites908[0].ambient, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].specular, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].diffuse, 0, 0, 0, 1.0f);
+    sprites908[0].zBias = 0xf;
 
     std::string env;
     env = dir + "CarBodyEnv";
@@ -1853,56 +1915,63 @@ void Stage::InitEnvironment(const std::string& dir)
       // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
         char num[20];
-        FUN_004c1902(stageCount, num, 10);
+        _itoa(stageCount, num, 10);
         env.Add(num);
     }
 #endif
     // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
-    FUN_004c1902(stageCount, num, 10);
+    _itoa(stageNumber, num, 10);
     env += num;
     env += ".tga";
-    carEnvTex = loader->Load(env.c_str(), 0x40);
+    carEnvTex = texCache.Load(env.c_str(), 0x40);
     env = name;
     env += "textures/particles.tga";
-    FlareRect rc = Live(scene).flareRect;
+    SceneColor rc = scene.GetParticleColor();
     sprite9dc = new Sprite;
-    sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    sprite9dc->unk98 = 0xd;
-    sprite9dc->unk9c = 2;
-    sprite9dc->unk18 = 5;
-    sprite9dc->unk1c = 2;
-    Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
-    sprite9dc->unk24 = 4;
+    sprite9dc->texture = texCache.Load(env.c_str(), 0x40);
+    sprite9dc->materialSources = 0xd;
+    sprite9dc->flags = 2;
+    sprite9dc->srcBlend = 5;
+    sprite9dc->destBlend = 2;
+    Sprite::SetColor(sprite9dc->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9dc->ambient, 0, 0, 0, 0);
+    sprite9dc->alphaOp = 4;
     // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
     // lines: commit d1a538c5.
     sprite9e0 = new Sprite;
     sprite9e0->texture = sprite9dc->texture;
-    sprite9e0->unk98 = 0xd;
-    sprite9e0->unk9c = 2;
-    sprite9e0->unk18 = 5;
-    sprite9e0->unk1c = 6;
-    Sprite::SetColor(sprite9e0->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9e0->unk70, 0, 0, 0, 0);
-    sprite9e0->unk24 = 4;
-    Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
+    sprite9e0->materialSources = 0xd;
+    sprite9e0->flags = 2;
+    sprite9e0->srcBlend = 5;
+    sprite9e0->destBlend = 6;
+    Sprite::SetColor(sprite9e0->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9e0->ambient, 0, 0, 0, 0);
+    sprite9e0->alphaOp = 4;
+    Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
     sprite6b4.unkb8 = -1;
-    sprite6b4.unk18 = 2;
-    sprite6b4.unk1c = 2;
-    sprite6b4.unk98 = 0xb;
-    Sprite::SetColor(sprite6b4.unk70, 0, 0, 0, 0);
-    sprite6b4.unk9c = 2;
-    sprite6b4.unk3c = 1;
-    Sprite::SetColor(sprite788.unk60, 0, 0, 0, 0);
+    sprite6b4.srcBlend = 2;
+    sprite6b4.destBlend = 2;
+    sprite6b4.materialSources = 0xb;
+    Sprite::SetColor(sprite6b4.ambient, 0, 0, 0, 0);
+    sprite6b4.flags = 2;
+    sprite6b4.fogColorMode = 1;
+    Sprite::SetColor(sprite788.emissive, 0, 0, 0, 0);
     sprite788.unkb8 = -1;
-    sprite788.unk18 = 2;
-    sprite788.unk1c = 2;
-    sprite788.unk98 = 0xb;
-    Sprite::SetColor(sprite788.unk70, 0, 0, 0, 0);
-    sprite788.unk9c = 2;
-    sprite788.unk3c = 1;
-#undef loader
+    sprite788.srcBlend = 2;
+    sprite788.destBlend = 2;
+    sprite788.materialSources = 0xb;
+    Sprite::SetColor(sprite788.ambient, 0, 0, 0, 0);
+    sprite788.flags = 2;
+    sprite788.fogColorMode = 1;
 }
 
+
+// FUNCTION: RALLYTROPHY 0x414550
+// SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
+// string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
+typedef void Inst_414550();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void __cdecl StageLog(const char*, ...) {}

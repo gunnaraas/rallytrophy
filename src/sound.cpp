@@ -11,6 +11,89 @@
 // T_56b0b0::T_56b0b0 (0x4983a0): Miles Sound System wrapper constructor.
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
+
+char* g_speechFiles[68] = {   // 0x500328
+    "data/speech/left1_eng.wav",
+    "data/speech/left2_eng.wav",
+    "data/speech/left3_eng.wav",
+    "data/speech/left4_eng.wav",
+    "data/speech/left5_eng.wav",
+    "data/speech/lefthairpin_eng.wav",
+    "data/speech/leftturn_eng.wav",
+    "data/speech/rightone_eng.wav",
+    "data/speech/righttwo_eng.wav",
+    "data/speech/rightthree_eng.wav",
+    "data/speech/rightfour_eng.wav",
+    "data/speech/rightfive_eng.wav",
+    "data/speech/righthairpin_eng.wav",
+    "data/speech/rightturn_eng.wav",
+    "data/speech/tightens_eng.wav",
+    "data/speech/opens_eng.wav",
+    "data/speech/straight_eng.wav",
+    "data/speech/careful_eng.wav",
+    "data/speech/carefulbridge_eng.wav",
+    "data/speech/carefultunnel_eng.wav",
+    "data/speech/jump_eng.wav",
+    "data/speech/jumpmaybe_eng.wav",
+    "data/speech/caution_eng.wav",
+    "data/speech/cautionrocks_eng.wav",
+    "data/speech/cautionditch_eng.wav",
+    "data/speech/cautionlogs_eng.wav",
+    "data/speech/cautionpost_eng.wav",
+    "data/speech/dontcut_eng.wav",
+    "data/speech/dontcutrocks_eng.wav",
+    "data/speech/dontcutditch_eng.wav",
+    "data/speech/dontcutlogs_eng.wav",
+    "data/speech/dontcutpost_eng.wav",
+    "data/speech/321go_eng.wav",
+    "data/speech/finish_eng.wav",
+    "data/speech/didthe_eng.wav",
+    "data/speech/howdid_eng.wav",
+    "data/speech/ohno_eng.wav",
+    "data/speech/better_eng.wav",
+    "data/speech/not_eng.wav",
+    "data/speech/notbad_eng.wav",
+    "data/speech/couldhave_eng.wav",
+    "data/speech/yournot_eng.wav",
+    "data/speech/notoobad2_eng.wav",
+    "data/speech/nice_eng.wav",
+    "data/speech/pretty_eng.wav",
+    "data/speech/waytoofast_eng.wav",
+    "data/speech/wow_eng.wav",
+    "data/speech/ouch2_eng.wav",
+    "data/speech/arethose_eng.wav",
+    "data/speech/dontruin_eng.wav",
+    "data/speech/letschange_eng.wav",
+    "data/speech/letsstick_eng.wav",
+    "data/speech/please_eng.wav",
+    "data/speech/stop_eng.wav",
+    "data/speech/takeiteasy_eng.wav",
+    "data/speech/ahmy_eng.wav",
+    "data/speech/ouch_eng.wav",
+    "data/speech/ok_eng.wav",
+    "data/speech/nexttime_eng.wav",
+    "data/speech/gogo2_eng.wav",
+    "data/speech/thisisnot_eng.wav",
+    "data/speech/letsgo2_eng.wav",
+    "data/speech/slam_eng.wav",
+    "data/speech/okthistime_eng.wav",
+    "data/speech/watchout_eng.wav",
+    "data/speech/watchoutanimal2_eng.wav",
+    "data/speech/sweet_eng.wav",
+    "data/speech/windscreen_eng.wav",
+};
+float g_priorityBias[16] = {   // 0x500438
+    0.0f, 0.001f, 0.002f, 0.003f, 0.004f, 0.005f, 0.006f, 0.007f,
+    0.008f, 0.009f, 0.01f, 0.011f, 0.012f, 0.013f, 0.014f, 0.015f,
+};
+int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speakers
+    0, // AIL_3D_2_SPEAKER
+    1, // AIL_3D_HEADPHONE
+    2, // AIL_3D_SURROUND
+    3, // AIL_3D_4_SPEAKER
+};
+int g_audibleSourceCount;  // 0x569e70
+SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 // T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
 // T_56b0b0::ReleaseSample (0x499340): Miles Sound System wrapper.
 // T_56b0b0::Play (0x4995d0): Miles Sound System wrapper.
@@ -101,6 +184,14 @@ static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
 
 template class List<SoundSource*>;
 
+// Copies a position into a matrix row.
+static inline void CopyToRow(float* row, const Vector3& p)
+{
+    row[0] = p.x;
+    row[1] = p.y;
+    row[2] = p.z;
+}
+
 // FUNCTION: RALLYTROPHY 0x498360
 // qsort comparator: orders 3D sources by descending priority.
 int ComparePriority(const void* a, const void* b)
@@ -170,7 +261,7 @@ T_56b0b0::~T_56b0b0()
 void T_56b0b0::Startup()
 {
     AIL_set_redist_directory("SndDrivers");
-    FUN_004a4ae0();
+    SoundStaticInitializer();
     AIL_startup();
     m_devices.resize(0);
     m_default = 0;
@@ -227,8 +318,8 @@ DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, i
     m_driver = AIL_open_digital_driver(rate, bits, channels, 0);
     if (m_driver) {
         BinkSetSoundSystem(BinkOpenMiles, (unsigned long)m_driver);
-        if (AIL_HWND() != DAT_0056b0cc) {
-            AIL_set_DirectSound_HWND(m_driver, DAT_0056b0cc);
+        if (AIL_HWND() != g_gameWindow) {
+            AIL_set_DirectSound_HWND(m_driver, g_gameWindow);
         }
         if (wanted) {
             HPROVIDER provider = wanted->provider;
@@ -248,7 +339,7 @@ DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, i
             }
         }
         if (m_provider) {
-            AIL_set_3D_speaker_type(m_provider, DAT_00500478[speakers]);
+            AIL_set_3D_speaker_type(m_provider, g_speakerTypes[speakers]);
             AllocateVoices();
             return wanted;
         }
@@ -404,7 +495,7 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
     if (!sample) {
         return 0;
     }
-    // fakematch: refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head
+    // fakematch (resolved 2026-12-24, iteration 340: an ordinary named count): refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head
     // and the expanded Remove below keep the head test in ebp.
     int refs = --sample->refs;
     Sample* result = sample;
@@ -424,26 +515,13 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
                 m_voices3D[j].sample = 0;
             }
         }
-        // fakematch: head cached in a local, Remove expanded in place (compare with the local head).
-        ObjectList<Sample*>::Node* head = m_samples.m_head;
-        ObjectList<Sample*>::Node* node = m_samples.Find(sample);
+        // fakematch (resolved 2026-12-24, iteration 340): ObjectList::Remove itself; the list by reference keeps its head in a register, as in
+        // the original. Previous lines: commit 2e8ec187.
+        ObjectList<Sample*>& samples = m_samples;
+        ObjectList<Sample*>::Node* node = samples.Find(sample);
         if (node) {
             delete node->data;
-            if (node == head) {
-                m_samples.m_head = node->next;
-            } else {
-                node->prev->next = node->next;
-            }
-            if (node == m_samples.m_tail) {
-                m_samples.m_tail = node->prev;
-            } else {
-                node->next->prev = node->prev;
-            }
-            node->next = m_samples.m_free;
-            node->prev = 0;
-            m_samples.m_free = node;
-            m_samples.m_freeCount++;
-            m_samples.m_count--;
+            samples.Remove(node);
         }
         result = 0;
     }
@@ -454,8 +532,8 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
 // Miles end-of-sample callback for 2D voices.
 static void __stdcall OnSampleEndCallback(HSAMPLE handle)
 {
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->OnSampleEnd(handle);
+    if (g_soundSystem) {
+        g_soundSystem->OnSampleEnd(handle);
     }
 }
 
@@ -463,8 +541,8 @@ static void __stdcall OnSampleEndCallback(HSAMPLE handle)
 // Miles end-of-sample callback for 3D voices.
 static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle)
 {
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->On3DSampleEnd(handle);
+    if (g_soundSystem) {
+        g_soundSystem->On3DSampleEnd(handle);
     }
 }
 
@@ -811,12 +889,10 @@ void T_56b0b0::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    // fakematch: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
+    // fakematch (resolved 2026-12-24, iteration 338): the copy is an inline helper, whose stores have those edges. Previous lines: commit 4b5812f9.
+    // Was: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
     // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
-    float* viewTranslation = m_view.m[3];
-    viewTranslation[0] = m_position.x;
-    viewTranslation[1] = m_position.y;
-    viewTranslation[2] = m_position.z;
+    CopyToRow(m_view.m[3], m_position);
     InvertRigid(m_view);
     while (m_audible.m_head) {
         m_audible.RemoveNode(m_audible.m_head);
@@ -871,7 +947,7 @@ void T_56b0b0::Update()
             }
         }
     } else {
-        DAT_00569e70 = m_audible.m_count;
+        g_audibleSourceCount = m_audible.m_count;
         int k = 0;
         for (node = m_audible.m_head; node; node = node->next) {
             SoundSource* source = node->data;
@@ -899,20 +975,20 @@ void T_56b0b0::Update()
             if (source->minDistance != oldMin) {
                 source->flags |= SOUND_CHANGED_DISTANCES;
             }
-            DAT_00569e74[k++] = source;
-            source->priority = gain + DAT_00500438[source->priorityClass & 0xf];
+            g_audibleSources[k++] = source;
+            source->priority = gain + g_priorityBias[source->priorityClass & 0xf];
         }
-        qsort(DAT_00569e74, DAT_00569e70, sizeof(SoundSource*), ComparePriority);
+        qsort(g_audibleSources, g_audibleSourceCount, sizeof(SoundSource*), ComparePriority);
         int i;
-        for (i = m_voices3DCount; i < DAT_00569e70; i++) {
-            SoundSource* source = DAT_00569e74[i];
+        for (i = m_voices3DCount; i < g_audibleSourceCount; i++) {
+            SoundSource* source = g_audibleSources[i];
             Stop3D(source);
             if (source->loop) {
                 source->culled = 1;
             }
         }
         for (i = 0; i < m_voices3DCount; i++) {
-            SoundSource* source = DAT_00569e74[i];
+            SoundSource* source = g_audibleSources[i];
             if (source->state == 1 || source->culled) {
                 Play3D(source);
                 source->state = 0;
@@ -989,7 +1065,7 @@ void T_56b0b0::SetStreamVolume(int volume)
 void T_56b0b0::LoadSpeech(int index)
 {
     if (!m_disabled) {
-        char* name = DAT_00500328[index];
+        char* name = g_speechFiles[index];
         int length = strlen(name);
         const char* language = GetLanguageInitials(GetLanguage());
         name[length - 7] = language[0];
@@ -1092,7 +1168,7 @@ void T_56b0b0::PlayNextSpeech(int lock)
                 AIL_set_sample_file(voice->handle, item.sample->data, 0);
             }
             HSAMPLE handle = voice->handle;
-            AIL_set_sample_volume(handle, DAT_00501440 * 127 / 100);
+            AIL_set_sample_volume(handle, g_volumes.speech * 127 / 100);
             voice->sample = item.sample;
             voice->active = 1;
             voice->unk4 = 0;
@@ -1216,4 +1292,14 @@ typedef void Generated_49b5a0();
 // Sample::~Sample (implicit, destroys the name)
 typedef void Generated_49b5f0();
 
-
+// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+typedef ObjectList<Sample*> SampleList;
+typedef ObjectList<SoundSource*> SourceList;
+template<> void SampleList::RemoveNode(Node* node) // 0x414490
+{
+    Remove(node);
+}
+template<> void SourceList::RemoveNode(Node* node) // 0x414490
+{
+    Remove(node);
+}

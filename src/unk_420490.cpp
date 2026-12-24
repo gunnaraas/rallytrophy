@@ -4,6 +4,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_420490.h"
 #include "profile_names.h"
@@ -20,29 +21,45 @@
 #include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_4303e0.h"
+#include "input_state.h"
 // 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
-extern float DAT_004e1348;
-extern DWORD DAT_0050892c;
-extern int __cdecl atexit(void (__cdecl *callback)(void));
+#include "color.h"
+#include "config_type.h"
+#include "unk_41b9e0.h"
+#include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
-void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
+// 2026-12-24 (iteration 341): CarBody::SetScale with a Vec3 (was the view ScaleBody with three dwords). Previous lines: commit a8c87605.
+void CarBody::SetScale(Vec3 s)
 {
-    scale[0] = x;
-    scale[1] = y;
-    scale[2] = z;
-    inv[0] = DAT_004e1348 / *(float*)&scale[0];
-    inv[1] = DAT_004e1348 / *(float*)&scale[1];
-    inv[2] = DAT_004e1348 / *(float*)&scale[2];
+    scale = s;
+    scaleInv.x = 1.0f / scale.x;
+    scaleInv.y = 1.0f / scale.y;
+    scaleInv.z = 1.0f / scale.z;
 }
 
+// 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
+// registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
+// Previous lines: commit 0d22901a.
+static Color g_opaqueBlack(0xff000000);  // 0x50892c
+
+// FUNCTION: RALLYTROPHY 0x4205a0
+// SYMBOL: _$E32
+void Anchor4205a0();
+
 // FUNCTION: RALLYTROPHY 0x4205b0
-void Fun_004205b0()
-{
-    DAT_0050892c = 0xff000000;
-}
+// SYMBOL: _$E29
+void Anchor4205b0();
+
+// FUNCTION: RALLYTROPHY 0x4205c0
+// SYMBOL: _$E31
+void Anchor4205c0();
+
+// FUNCTION: RALLYTROPHY 0x4205d0
+// SYMBOL: _$E30
+void Anchor4205d0();
 
 // FUNCTION: RALLYTROPHY 0x4242a0
 // The switch index/jump tables after the function are emitted by the compiler (the original has them too).
@@ -104,14 +121,6 @@ ScenePoint CarBody::PointVel(const ScenePoint& point)
     return r;
 }
 
-void __cdecl Fun_004205d0();                // 0x4205d0: module static destructor
-
-// FUNCTION: RALLYTROPHY 0x4205c0
-void Fun_004205c0()
-{
-    atexit(Fun_004205d0);
-}
-
 // FUNCTION: RALLYTROPHY 0x4242f0
 DWORD* PtrArray::At(int i)
 {
@@ -119,37 +128,21 @@ DWORD* PtrArray::At(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x424300
-Pair* Pair::Assign(const Pair* o)
-{
-    *this = *o;
-    return this;
-}
+// SYMBOL: ??0Vec2@@QAE@ABV0@@Z
+// 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
+// 2026-12-24 (iteration 343): it is Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up; the stand-in Pair, which made a second
+// copy of it (tools/link.py --list folds), is gone. Previous lines: commit 34835ac4.
+typedef void Generated_424300();
 
+// 2026-12-24 (iteration 343): the next two are the helpers of std::vector<UIRect*>::insert, which this file expands; were the hand-written Fun_00424320 / Fun_00424350.
+// Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x424320
-DWORD* __stdcall Fun_00424320(DWORD* f, DWORD* l, DWORD* d)
-{
-    if (f != l) {
-        do {
-            if (d != 0) {
-                *d = *f;
-            }
-            f++;
-            d++;
-        } while (f != l);
-    }
-    return d;
-}
+// SYMBOL: ?_Ucopy@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEPAPAVUIRect@@PBQAV3@0PAPAV3@@Z
+typedef void Generated_424320();
 
 // FUNCTION: RALLYTROPHY 0x424350
-void __stdcall Fun_00424350(DWORD* d, unsigned int n, DWORD* x)
-{
-    for (; n > 0; n--) {
-        if (d != 0) {
-            *d = *x;
-        }
-        d++;
-    }
-}
+// SYMBOL: ?_Ufill@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEXPAPAVUIRect@@IABQAV3@@Z
+typedef void Generated_424350();
 
 // FUNCTION: RALLYTROPHY 0x4205e0
 StageScreen::StageScreen()
@@ -158,7 +151,7 @@ StageScreen::StageScreen()
     carSel[1] = 0;
     entries = 0;
     count = 3;
-    pairIndex = 1;
+    automaticGears = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x420710
@@ -168,7 +161,7 @@ typedef void Generated_420710();
 // FUNCTION: RALLYTROPHY 0x420730
 StageScreen::~StageScreen()
 {
-    Free();
+    Release();
 }
 
 // FUNCTION: RALLYTROPHY 0x421a80
@@ -185,7 +178,7 @@ StageEntry::~StageEntry()
 // A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
 // h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
 // History: analysis/history/unk_420490.md
-void StageScreen::Free()
+void StageScreen::Release()
 {
     if (m_state == 0)
         return;
@@ -216,10 +209,7 @@ void StageScreen::Free()
 }
 
 // 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
-extern DWORD DAT_005014cc, DAT_005014d0, DAT_005014d8, DAT_005014d4[];
-extern int DAT_00501458, DAT_00501454, DAT_00501464, DAT_0050132c, DAT_00501320;
-extern char DAT_005014c8;
-extern int DAT_004f6150[];
+extern int g_carOrder[];  // 0x4f6150
 
 // FUNCTION: RALLYTROPHY 0x421e30
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
@@ -233,18 +223,18 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
     net = race;
     Setup(game);
     int i = 0;
-    DWORD sel = DAT_005014cc;
-    if (DAT_00501458 != 0 && DAT_00501454 == 0) sel = DAT_005014d0;
-    if (DAT_00501454 != 0) {
-        sel &= DAT_005014e0[DAT_00501320];
-    } else if (DAT_00501464 != 3) {
-        sel &= DAT_005014d4[DAT_0050132c];
-    } else if (!DAT_005014c8) {
-        sel &= DAT_005014d8;
+    DWORD sel = g_unlocks.cars;
+    if (g_race.arcadeMode != 0 && g_race.networkGame == 0) sel = g_unlocks.arcadeCars;
+    if (g_race.networkGame != 0) {
+        sel &= g_unlocks.availableCars[g_options.availableCars];
+    } else if (g_race.gameMode != MODE_TIME_TRIAL) {
+        sel &= g_unlocks.carsByDifficulty[g_options.difficulty];
+    } else if (!g_unlocks.expert) {
+        sel &= g_unlocks.carsByDifficulty[DIFFICULTY_INTERMEDIATE];
     }
     carSel[1] = 0;
     if (0 < count) {
-        int* p = DAT_004f6150;
+        int* p = g_carOrder;
         do {
             int car = *p;
             DWORD bit = 1;
@@ -270,8 +260,21 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 }
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
-extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
-extern const char* PTR_DAT_004f6078[];
+extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
+ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
+    { "Name", CONFIG_STRING },
+    { "FullName", CONFIG_STRING },
+    { "Year", CONFIG_INT },
+    { "EngineCyl", CONFIG_INT },
+    { "EngineCC", CONFIG_INT },
+    { "Power", CONFIG_INT },
+    { "Transmission", CONFIG_INT },
+    { "Length", CONFIG_INT },
+    { "Width", CONFIG_INT },
+    { "Height", CONFIG_INT },
+    { "Weight", CONFIG_INT },
+};
+int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f6150: car index per place in the menu
 
 // 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
 #if 0
@@ -302,88 +305,41 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class StagePathText {
-public:
-    StagePathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    StagePathText(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        AssignGrow(s);
+// 2026-12-24 (iteration 340): Layout uses std::string and the input and font accessors (the stand-in StagePathText: commit 14e29c31).
+
+// FUNCTION: RALLYTROPHY 0x4208c0
+void StageScreen::Setup(MenuGame* game)
+{
+    if (m_state) {
+        return;
     }
-    StagePathText(const StagePathText& o) : alloc(o.alloc)  // std::string copy ctor: the allocator comes from o
-    {
-        Tidy(false);
-        AssignString(*(const std::string*)&o, 0, std::string::npos);
-    }
-    StagePathText(const char* s, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        AssignChars(s, strlen(s));
-    }
-    ~StagePathText() { Free(true); }
-    unsigned char& Refcnt(const char* s) { return ((unsigned char*)s)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(size_t n, bool trim);    // 0x402980
-    void Eos(size_t n);               // 0x402960
-    void Append(const char* s, size_t n); // 0x403ba0
-    void AssignString(const std::string& s, size_t pos, size_t n)
-    {
-        ((std::string*)this)->assign(s, pos, n);
-    }
-    void AssignGrow(const char* s)
-    {
-        size_t n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignString(const StagePathText& s, size_t pos, size_t n);
-    void AssignChars(const char* s, size_t n); // std::string::assign(const char*, n) 0x402a10
-    void AppendCall(const char* s) { Append(s, strlen(s)); }
-    void AppendStd(const char* s) { ((std::string*)this)->append(s); }
-    void AppendInl(const char* s)
-    {
-        size_t n = strlen(s);
-        if (std::string::npos - len <= n) std::_Xlen();
-        if (0 < n) {
-            size_t tot = n + len;
-            if (Grow(tot, false)) {
-                memcpy(ptr + len, s, n);
-                Eos(tot);
-            }
-        }
-    }
-    void AppendCopy(const char* s)     // std::string::append(const char*) with traits copy (Weight unit)
-    {
-        size_t n = strlen(s);
-        if (std::string::npos - len <= n) std::_Xlen();
-        if (0 < n) {
-            size_t tot = len + n;
-            if (Grow(tot, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(tot);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    size_t len;
-    size_t reserve;
-};
+    int width = g_renderDevice->GetWidth();
+    int height = g_renderDevice->GetHeight();
+    title = GetText(0x65);
+    float xs = width * 0.0009765625f;
+    float ys = height * 0.0013020834f;
+    textScale.x = xs * 32.0f;
+    unk40 = -1;
+    textScale.y = ys * 16.0f;
+    names[0] = GetText(0x66);
+    names[1] = GetText(0x67);
+    names[2] = GetText(0x6c);
+    names[3] = GetText(0x47);
+    names[4] = GetText(0x68);
+    names[5] = GetText(0x69);
+    names[6] = GetText(0x6a);
+    names[7] = GetText(0x6b);
+    strA = GetText(0x17);
+    strD = GetText(0x18);
+    strB = GetText(0x61);
+    strC = GetText(0x62);
+    gearboxTexts[0] = GetText(0x63);
+    gearboxTexts[1] = GetText(0x64);
+    m_game = game;
+    m_state = 1;
+    LoadCars();
+    LoadLayout();
+}
 
 // FUNCTION: RALLYTROPHY 0x420db0
 // Every string is the real std::string (dir/path locals, entry fields via a std::string cast); VC6's own inline
@@ -403,11 +359,11 @@ void StageScreen::LoadCars()
     if (i < n) {
         StageEntry* e = entries;
         do {
-            IniFile ini;
-            ini.Open((const char*)&PTR_DAT_004f6078, 0xb);
+            Config ini;
+            ini.Define(g_carInfoKeys, 0xb);
             char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
             char buf[256];
-            FUN_004c1902(i + 1, num, 10);
+            _itoa(i + 1, num, 10);
             std::string dir("data/cars/car_");
             dir += num;
             std::string path(dir);
@@ -422,16 +378,16 @@ void StageScreen::LoadCars()
 #define S(f) (*(std::string*)&e->f)
             S(s0) = ini.GetStr("Name");
             S(s1) = ini.GetStr("FullName");
-            FUN_004c1902(ini.Find("Year"), buf, 10);
+            _itoa(ini.Find("Year"), buf, 10);
             S(s2) = buf;
-            FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
+            _itoa(ini.Find("EngineCyl"), buf, 10);
             S(s3) = buf;
             S(s3) += GetText(0x6f);
             S(s3) += " ";
-            FUN_004c1902(ini.Find("EngineCC"), buf, 10);
+            _itoa(ini.Find("EngineCC"), buf, 10);
             S(s3) += buf;
             S(s3) += GetText(0x70);
-            FUN_004c1902(ini.Find("Power"), buf, 10);
+            _itoa(ini.Find("Power"), buf, 10);
             S(s4) = buf;
             S(s4) += " ";
             S(s4) += GetText(0x14);
@@ -440,50 +396,50 @@ void StageScreen::LoadCars()
             } else {
                 S(s5) = GetText(0x6e);
             }
-            FUN_004c1902(ini.Find("Length"), buf, 10);
+            _itoa(ini.Find("Length"), buf, 10);
             S(a) = buf;
             S(a) += " mm";
-            FUN_004c1902(ini.Find("Width"), buf, 10);
+            _itoa(ini.Find("Width"), buf, 10);
             S(b) = buf;
             S(b) += " mm";
-            FUN_004c1902(ini.Find("Height"), buf, 10);
+            _itoa(ini.Find("Height"), buf, 10);
             S(c) = buf;
             S(c) += " mm";
-            FUN_004c1902(ini.Find("Weight"), buf, 10);
+            _itoa(ini.Find("Weight"), buf, 10);
             S(d) = buf;
             S(d) += " Kg";
 #undef S
 #endif
-            e->s0 = ini.GetStr("Name");
-            e->s1 = ini.GetStr("FullName");
-            FUN_004c1902(ini.Find("Year"), buf, 10);
+            e->s0 = ini.GetString("Name");
+            e->s1 = ini.GetString("FullName");
+            _itoa(ini.GetInt("Year"), buf, 10);
             e->s2 = buf;
-            FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
+            _itoa(ini.GetInt("EngineCyl"), buf, 10);
             e->s3 = buf;
             e->s3 += GetText(0x6f);
             e->s3 += " ";
-            FUN_004c1902(ini.Find("EngineCC"), buf, 10);
+            _itoa(ini.GetInt("EngineCC"), buf, 10);
             e->s3 += buf;
             e->s3 += GetText(0x70);
-            FUN_004c1902(ini.Find("Power"), buf, 10);
+            _itoa(ini.GetInt("Power"), buf, 10);
             e->s4 = buf;
             e->s4 += " ";
             e->s4 += GetText(0x14);
-            if (ini.Find("Transmission") == 0) {
+            if (ini.GetInt("Transmission") == 0) {
                 e->s5 = GetText(0x6d);
             } else {
                 e->s5 = GetText(0x6e);
             }
-            FUN_004c1902(ini.Find("Length"), buf, 10);
+            _itoa(ini.GetInt("Length"), buf, 10);
             e->a = buf;
             e->a += " mm";
-            FUN_004c1902(ini.Find("Width"), buf, 10);
+            _itoa(ini.GetInt("Width"), buf, 10);
             e->b = buf;
             e->b += " mm";
-            FUN_004c1902(ini.Find("Height"), buf, 10);
+            _itoa(ini.GetInt("Height"), buf, 10);
             e->c = buf;
             e->c += " mm";
-            FUN_004c1902(ini.Find("Weight"), buf, 10);
+            _itoa(ini.GetInt("Weight"), buf, 10);
             e->d = buf;
             e->d += " Kg";
             // 2026-12-20 (iteration 278): built through the UiItem view of the Sprite: typed through the Sprite the function is 1 byte
@@ -494,11 +450,11 @@ void StageScreen::LoadCars()
             { path = dir + "/InfoPhotoWire.tga";
             Texture* t0 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[0] = (DWORD)t0;
-            t0->Upload(DAT_0056b0ac); }
+            t0->Upload(g_renderDevice); }
             { path = dir + "/InfoPhotoFull.tga";
             Texture* t1 = new Texture(path.c_str(), 0x841, 0);
             wire->tex[1] = (DWORD)t1;
-            t1->Upload(DAT_0056b0ac); }
+            t1->Upload(g_renderDevice); }
             SetQuad4(&wire->f[0x10 - 2], 1.0f);
             SetQuad4(&wire->f[0x18 - 2], 1.0f);
             SetQuad4(&wire->f[0x1c - 2], 0.0f);
@@ -514,7 +470,7 @@ void StageScreen::LoadCars()
             { path = dir + "/carbook.tga";
             Texture* t2 = new Texture(path.c_str(), 0x841, 0);
             book->tex[0] = (DWORD)t2;
-            t2->Upload(DAT_0056b0ac); }
+            t2->Upload(g_renderDevice); }
             SetItem(book);
         } while (e++, ++i < n);
     }
@@ -523,14 +479,14 @@ void StageScreen::LoadCars()
     // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carBookNo = (Holder1*)(n0 = new UiItem);`: commit d3332be).
     carBookNo = (Sprite*)(n0 = new UiItem);
     n0->tex[0] = (DWORD)(n0t = new Texture("data/menu/carbook_no.tga", 0x841, 0));
-    n0t->Upload(DAT_0056b0ac);
+    n0t->Upload(g_renderDevice);
     SetItem(n0);
     UiItem* n1;
     Texture* n1t;
     // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carNo = (Holder1*)(n1 = new UiItem);`: commit d3332be).
     carNo = (Sprite*)(n1 = new UiItem);
     n1->tex[0] = (DWORD)(n1t = new Texture("data/menu/car_no.tga", 0x841, 0));
-    n1t->Upload(DAT_0056b0ac);
+    n1t->Upload(g_renderDevice);
     SetItem(n1);
 }
 
@@ -539,13 +495,8 @@ void StageScreen::LoadCars()
 
 // ---- StageScreen::RefreshUnits (0x423b90) and StageScreen::Layout (0x421fa0) ----
 
-extern void __cdecl FUN_004c19bc();                          // _ftol on the value of the last ini lookup (guess)
-extern DWORD (__stdcall* DAT_0059b2f8)();
-extern Color DAT_00508c08;
-extern int DAT_00501334;
-extern DWORD DAT_0050892c;
-extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
-extern void __cdecl FUN_004239c0(StageScreen* s, short sel, StageEntry* e, int sy);   // guess
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 static inline int Bal(int a) { return a; }
 // One-line std::string helpers used by RefreshUnits for every unit string.
@@ -566,9 +517,9 @@ void StageScreen::RefreshUnits()
         char buf[32];
         char num[32];
         int v;
-        IniFile ini;
-        ini.Open((const char*)&PTR_DAT_004f6078, 0xb);
-        FUN_004c1902(i + 1, num, 10);                         // car number i + 1
+        Config ini;
+        ini.Define(g_carInfoKeys, 0xb);
+        _itoa(i + 1, num, 10);                         // car number i + 1
         std::string dir("data/cars/car_");
         dir += num;
         std::string path(dir);
@@ -580,7 +531,7 @@ void StageScreen::RefreshUnits()
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.Find(key);                                  \
         if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
-        FUN_004c1902(v, buf, 10);                             \
+        _itoa(v, buf, 10);                             \
         SetText(S(field), buf);                               \
         if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
         else AddText(S(field), GetText(metric)); }
@@ -592,11 +543,11 @@ void StageScreen::RefreshUnits()
 #undef S
 #endif
 #define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.Find(key);                                  \
-        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
-        FUN_004c1902(v, buf, 10);                             \
+        { v = ini.GetInt(key);                                  \
+        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
+        _itoa(v, buf, 10);                             \
         SetText(e->field, buf);                               \
-        if (DAT_00501300[0] != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
+        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
         else AddText(e->field, GetText(metric)); }
         UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
         UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
@@ -607,7 +558,6 @@ void StageScreen::RefreshUnits()
     Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
 }
 
-extern float DAT_004e1480; // 25.0, added at run time to 575/798 in the original (not folded)
 static const float K262 = 262.0f;
 static const float K42 = 42.0f;
 static const float K54 = 54.0f;
@@ -635,16 +585,16 @@ int StageScreen::Layout()
 {
     float x;
     int exitFlag = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int done = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text2 = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
     RefreshUnits();
-    unk244 = DAT_0059b2f8();
+    photoFadeStart = timeGetTime();
     int first = 1;
     int avail0 = Fun_004242a0(list[carSel[0]].car);
     int avail = list[carSel[0]].flag;
@@ -655,22 +605,22 @@ int StageScreen::Layout()
         }
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            SetLeftPressed(0);
+            SetRightPressed(0);
             for (int i = 0; i < 4; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (GetKeyPressed(VK_RETURN)) {
                         if (m_selected == 2) {
                 if (avail) {
                     m_game->Play(1);
@@ -684,15 +634,15 @@ int StageScreen::Layout()
                 continue;
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             exitFlag = 1;
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (GetKeyPressed(VK_DOWN)) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (GetKeyPressed(VK_UP)) {
             dir--;
         }
         if (dir != 0) {
@@ -708,30 +658,30 @@ int StageScreen::Layout()
             int cy = (int)(m_items[m_selected]->GetTopLeft().y + (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             Vec2 p((float)cx * sx, (float)cy * sy);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition(&p);
+            g_mouseInput->SetPosition(&p);
         }
         int delta = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (GetKeyPressed(VK_LEFT)) {
             delta = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (GetKeyPressed(VK_RIGHT)) {
             delta++;
         }
-        if (DAT_0057ba20) {
+        if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 delta--;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[5]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[5]->Contains(*g_mouseInput->GetPosition())) {
                 delta++;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[6]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[6]->Contains(*g_mouseInput->GetPosition())) {
                 delta--;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[7]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[7]->Contains(*g_mouseInput->GetPosition())) {
                 delta++;
             }
             if (m_selected == 2) {
@@ -752,7 +702,7 @@ int StageScreen::Layout()
             case 0: {
                 int cnt = carSel[1];
                 if (delta + carSel[0] < cnt && delta + carSel[0] >= 0) {
-                    unk244 = DAT_0059b2f8();
+                    photoFadeStart = timeGetTime();
                 }
                 AdjustValue(&carSel[0], delta, 0, cnt - 1);
                 avail0 = Fun_004242a0(list[carSel[0]].car);
@@ -761,7 +711,7 @@ int StageScreen::Layout()
             }
             case 1:
                 if (avail) {
-                    AdjustValue(&pairIndex, delta, 0, 1);
+                    AdjustValue(&automaticGears, delta, 0, 1);
                 } else {
                     m_game->Play(3);
                 }
@@ -770,21 +720,21 @@ int StageScreen::Layout()
         }
         for (int i = 0; i < 4; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             m_game->Update();
             m_game->DrawVideo(0);
-            text->scaleX = DAT_0056aea8 + DAT_0056aea8;
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleY = DAT_0056aeac + DAT_0056aeac;
-            text->Print(DAT_0056b0ac, KTitleX * DAT_0056aea8, KTitleY * DAT_0056aeac, GetText(0x65), 0, 1.0f, 1.0f);
+            text->SetScaleX(g_screenScaleX + g_screenScaleX);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->SetScaleY(g_screenScaleY + g_screenScaleY);
+            text->Print(g_renderDevice, KTitleX * g_screenScaleX, KTitleY * g_screenScaleY, GetText(0x65), 0, 1.0f, 1.0f);
             StageEntry* entry = &entries[list[carSel[0]].car];
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             DrawPhoto(entry, avail);
             DrawBook(entry, avail);
             float y = K262 * sy;
@@ -797,67 +747,65 @@ int StageScreen::Layout()
                 Vec2 one;
                 // fakematch: the (1, 1) stores are written in both arms so VC6 does not hoist them out of the loop
                 if (selected) {
-                    rc = Color(DAT_00508c0c);
+                    rc = Color(TextColors::selected.value);
                     one.x = 1.0f;
                     one.y = 1.0f;
                 } else {
-                    rc = Color(DAT_00508c04);
+                    rc = Color(TextColors::item.value);
                     one.x = 1.0f;
                     one.y = 1.0f;
                 }
                 text->SetColorObj(rc);
-                // 2026-12-17 (iteration 262): measured `std::string s;` with `s += "/"; s += buf;`: Layout 4100 B / 2614 differing (the
-                // real constructor's _Tidy and the appends' _Eos expand inline; the original calls both), so the stand-in view stays.
-                StagePathText s0; std::string& s = *(std::string*)&s0;
+                std::string s;
                 switch (r4) {
                 case 0: {
-                    text->Print(DAT_0056b0ac, x, y, strB.ptr ? strB.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strB.c_str(), 0, 1.0f, 1.0f);
                     x = K350 * sx;
                     char buf[32];
-                    FUN_004c1902(carSel[0] + 1, buf, 10);
-                    s.assign(buf);
-                    s0.AppendCopy("/");
+                    _itoa(carSel[0] + 1, buf, 10);
+                    s = buf;
+                    s += "/";
                     int cnt = carSel[1];
-                    FUN_004c1902(cnt, buf, 10);
-                    s0.AppendCopy(buf);
+                    _itoa(cnt, buf, 10);
+                    s += buf;
                     DrawSelector(text, &s, x, y, K130 * sx, selected, carSel[0], 0, cnt - 1);
                     break;
                 }
                 case 1: {
                     if (!avail) {
-                        text->SetColorObj(Color(DAT_00508c08.value));
+                        text->SetColorObj(Color(TextColors::unavailable.value));
                     }
-                    text->Print(DAT_0056b0ac, x, y, strC.ptr ? strC.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strC.c_str(), 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
-                        DrawSpinner(text, &pair[pairIndex], xa, y, K230 * sx, 1, DAT_00508c08, 0, 0, 0);
+                        DrawSpinner(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, 1, TextColors::unavailable, 0, 0, 0);
                     } else {
-                        DrawSelector(text, &pair[pairIndex], xa, y, K230 * sx, selected, pairIndex, 0, 1);
+                        DrawSelector(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, selected, automaticGears, 0, 1);
                     }
                     break;
                 }
                 case 2:
                     if (!avail) {
-                        text->SetColorObj(Color(DAT_00508c08.value));
+                        text->SetColorObj(Color(TextColors::unavailable.value));
                     }
                     y = K42 * sy + y;
-                    text->Print(DAT_0056b0ac, x, y, strA.ptr ? strA.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
-                    if (!selected) text->SetColorObj(Color(DAT_00508c04)); else text->SetColorObj(Color(DAT_00508c0c));
+                    text->Print(g_renderDevice, x, y, strA.c_str(), 0, 1.0f, 1.0f);
+                    if (!selected) text->SetColorObj(Color(TextColors::item.value)); else text->SetColorObj(Color(TextColors::selected.value));
                     break;
                 case 3:
                     y = K610 * sy;
                     x = K54 * sx;
-                    text->Print(DAT_0056b0ac, x, y, strD.ptr ? strD.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strD.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = K42 * sy + y;
             }
-            text->SetColorObj(Color(DAT_0050892c));
-            text2->SetColorObj(Color(DAT_0050892c));
+            text->SetColorObj(g_opaqueBlack);
+            text2->SetColorObj(g_opaqueBlack);
             float ia = text->scaleX;
             float ib = text->scaleY;
-            text->scaleX = ia * 0.85f;
-            text->scaleY = ib * 0.85f;
+            text->SetScaleX(ia * 0.85f);
+            text->SetScaleY(ib * 0.85f);
             // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code). Old lines:
 #if 0
             if (avail) {
@@ -865,16 +813,16 @@ int StageScreen::Layout()
             }
 #endif
             if (avail) {
-                text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.c_str(), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, K576 * sx, K424 * sy, entry->s1.c_str(), 0, 1.0f, 1.0f);
             }
             if (avail0) {
                 text->SetColor(ColorArg(0xff740000));
-                text->Print(DAT_0056b0ac, 760.0f * sx - text->GetWidth(GetText(0x71), 0) * 0.5f, 633.0f * sy,
+                text->Print(g_renderDevice, 760.0f * sx - text->GetWidth(GetText(0x71), 0) * 0.5f, 633.0f * sy,
                             GetText(0x71), 0, 1.0f, 1.0f);
             }
             y = K450 * sy;
-            text->scaleX = ia;
-            text->scaleY = ib;
+            text->SetScaleX(ia);
+            text->SetScaleY(ib);
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {
@@ -887,9 +835,9 @@ int StageScreen::Layout()
                 std::string* v;
                 std::string* u;
                 x = K575 * sx;
-                text2->Print(DAT_0056b0ac, x, y, names[r4].c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y, names[r4].c_str(), 0, 1.0f, 1.0f);
                 x = K798 * sx;
-                text2->Print(DAT_0056b0ac, x, y, names[4 + r4].c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y, names[4 + r4].c_str(), 0, 1.0f, 1.0f);
                 switch (r4) {
                 case 0: v = &entry->s2; u = &entry->a; break;
                 case 1: v = &entry->s3; u = &entry->b; break;
@@ -899,8 +847,8 @@ int StageScreen::Layout()
                 case 2: v = &entry->s4; u = &entry->c; break;
                 case 3: v = &entry->s5; u = &entry->d; break;
                 }
-                text2->scaleX = sa;
-                text2->scaleY = sb;
+                text2->SetScaleX(sa);
+                text2->SetScaleY(sb);
                 float y2 = K15 * sy + y;
                 x = (K25 + K575) * sx;
 #if 0 // 2026-12-17 (iteration 262): old lines
@@ -908,33 +856,33 @@ int StageScreen::Layout()
                 x = (K25 + K798) * sx;
                 text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
 #endif
-                text2->Print(DAT_0056b0ac, x, y2, v->c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y2, v->c_str(), 0, 1.0f, 1.0f);
                 x = (K25 + K798) * sx;
-                text2->Print(DAT_0056b0ac, x, y2, u->c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y2, u->c_str(), 0, 1.0f, 1.0f);
                 y = K48 * sy + y;
-                text2->scaleX = ia;
-                text2->scaleY = ib;
+                text2->SetScaleX(ia);
+                text2->SetScaleY(ib);
             }
-            if (DAT_00501334 > 1) {
-                text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
+            if (g_options.playerCount > 1) {
+                text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
                 text->SetColorObj(Color(0x99000000));
-                text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                             player + 1, ((ProfileNamesView*)DAT_00501300)->name[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
-                text->SetScale(DAT_0056aea8, DAT_0056aeac);
+                text->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 184.0f, "%s %i: %s", GetText(0x94),
+                             player + 1, g_options.playerNames[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
+                text->SetScale(g_screenScaleX, g_screenScaleY);
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            g_game->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
     int ret = 1;
-    if (exitFlag || DAT_0057b9f4) {
+    if (exitFlag || GetQuitRequested()) {
         ret = -1;
         m_game->Play(2);
     }
@@ -975,10 +923,30 @@ int StageScreen::Layout()
 #include <vector>
 #include <windows.h>
 #include <mmsystem.h>
-extern ConfigKey DAT_004f60d0[];   // carmenu.ini key table (16 keys)
-extern DWORD (__stdcall *DAT_0059b2f8)(void);
-extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
-extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
+ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
+    { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
+    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+};
+static const float kPhotoX = 552.0f;   // 0x004e1488
+static const float kPhotoY = 146.0f;   // 0x004e148c
+static const float kBookX = 541.0f;   // 0x004e1490
+static const float kBookY = 413.0f;   // 0x004e1494
+static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
+static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
@@ -996,178 +964,38 @@ public:
 #endif
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class C_String {
-public:
-    C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~C_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140 (std::_Construct, out of line in the original)
+// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
+// 2026-12-24 (iteration 336): StageInsert / LLVec (unused) are retired. Previous lines: commit f36ec135.
 
-// VC6 std::vector<int>::insert(iterator P, size_type M, const int& X) with the unreachable arms folded away.
-struct LLVec : StageIntVec { unsigned int SizeCall(); }; // 0x414460 out of line
-static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const int& X)
-{
-    if ((unsigned int)(v->end - v->last) < M) {
-        int* f0 = v->first;
-        unsigned int n = v->Size() + (M < v->Size() ? v->Size() : M);
-        int* s = v->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = f0; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        StageConstruct(q, X);
-        ++q;
-        v->Ucopy(P, v->last, q);
-        v->Destroy(v->first, v->last);
-        StageFree(v->first);
-        int* e = s + n;
-        v->last = s + v->SizeCall() + M;
-        v->end = e;
-        v->first = s;
-    } else if ((unsigned int)(v->last - P) < M) {
-        v->Ucopy(P, v->last, P + M);
-        v->Ufill(v->last, M - (v->last - P), &X);
-        for (int* p = P; p != v->last; ++p)
-            *p = X;
-        v->last += M;
-    } else {
-        v->Ucopy(v->last - M, v->last, v->last);
-        int* d = v->last;
-        for (int* f = v->last - M; P != f; )
-            *--d = *--f;
-        for (int* p = P; p != P + M; ++p)
-            *p = X;
-        v->last += M;
-    }
-}
-
-#define C_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
-    } while (0)
+#include "hit_rects.h"
 
 // The vector view that matched the twin TrackSelectMenu::BuildRects 0x4451c0 (tools/twins.py): seven out-of-line
 // push_back calls, the eighth expanded.
-struct C_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define C_ADDR(rect, ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBack(rect); \
-    } while (0)
+// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x422fc0
 // original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: PushBack for sites 1-7, PushBackExpanded for the
 // 8th, three rect locals.
 // History: analysis/history/unk_420490.md
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void StageScreen::LoadLayout()
 {
     Config config;
-    UIRect* ra;
-    UIRect* rb;
-    UIRect* rc;
-    config.Define(DAT_004f60d0, 0x10);
-    C_String path("data/menu/carmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    C_ADDR(ra, "CarSelectionText_UpperLeft", "CarSelectionText_LowerRight");
-    C_ADDR(ra, "TransmissionSelectionText_UpperLeft", "TransmissionSelectionText_LowerRight");
-    C_ADDR(ra, "ContinueText_UpperLeft", "ContinueText_LowerRight");
-    C_ADDR(ra, "BackText_UpperLeft", "BackText_LowerRight");
-    C_ADDR(rb, "CarSelectionArrow1_UpperLeft", "CarSelectionArrow1_LowerRight");
-    C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
-    C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
-    ra = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
-    ((C_RectVector*)&m_items)->PushBackExpanded(ra);
+    UIRect* rect;
+    UIRect* arrow1;
+    UIRect* arrow2;
+    config.Define(g_carMenuKeys, 0x10);
+    std::string filename("data/menu/carmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "CarSelectionText");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionText");
+    ADD_HIT_RECT(rect, m_items, "ContinueText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(arrow1, m_items, "CarSelectionArrow1");
+    ADD_HIT_RECT(arrow2, m_items, "CarSelectionArrow2");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionArrow1");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionArrow2");
 }
 
 // A colour built from four float channels (each converted to a byte), with an empty destructor.
@@ -1195,53 +1023,55 @@ struct FColor {
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with unk_4303e0; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/unk_420490.md
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (812 of 836 bytes, 323 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void StageScreen::DrawPhoto(StageEntry* e, int flag)
 {
     Vec2 pos[4];
     Vec2 uv[4];
     int ic, id; float x, y, c, d;
     if (flag) {
-        float fade = ((float)timeGetTime() - ((float)unk244 + DAT_004e14a8)) / DAT_004e14a4;
+        float fade = ((float)timeGetTime() - ((float)photoFadeStart + kPhotoFadeDelay)) / kPhotoFadeTime;
         if (fade > 1.0f) {
             fade = 1.0f;
-        } else if (fade < DAT_004e134c) {
+        } else if (fade < 0.0f) {
             fade = 0.0f;
         }
         FColor color(fade);
         // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
-        DAT_0056b0ac->vf35(e->h0);
-        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
-        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
-        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
+        g_renderDevice->SetMaterial(e->h0);
+        pos[0].x = x = kPhotoX * g_screenScaleX;
+        pos[0].y = y = kPhotoY * g_screenScaleY;
+        c = (kPhotoX + 417.0f) * g_screenScaleX;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
+        d = (kPhotoY + 256.0f) * g_screenScaleY;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     } else {
         FColor color;
         // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
-        DAT_0056b0ac->vf35(carNo);
-        pos[0].x = x = DAT_004e1488 * DAT_0056aea8;
-        pos[0].y = y = DAT_004e148c * DAT_0056aeac;
-        c = (DAT_004e1488 + 417.0f) * DAT_0056aea8;
+        g_renderDevice->SetMaterial(carNo);
+        pos[0].x = x = kPhotoX * g_screenScaleX;
+        pos[0].y = y = kPhotoY * g_screenScaleY;
+        c = (kPhotoX + 417.0f) * g_screenScaleX;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + 256.0f) * DAT_0056aeac;
+        d = (kPhotoY + 256.0f) * g_screenScaleY;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     }
 }
 
@@ -1250,28 +1080,33 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
 // The widths/heights are float literals (pooled constants shared with unk_4303e0); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/unk_420490.md
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (442 of 454 bytes, 137 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void StageScreen::DrawBook(StageEntry* e, int flag)
 {
     Vec2 pos[4];
     Vec2 uv[4];
     FColor color;
     // 2026-12-20 (iteration 278): the RenderDevice (RaceDeviceSlots retired) (previous line `RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;`: commit d3332be).
-    RenderDevice* dev = DAT_0056b0ac;
+    RenderDevice* dev = g_renderDevice;
     // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
-    if (flag) dev->vf35(e->h1); else dev->vf35(carBookNo);
+    if (flag) dev->SetMaterial(e->h1); else dev->SetMaterial(carBookNo);
     float x, y;
-    pos[0].x = x = DAT_004e1490 * DAT_0056aea8;
-    pos[0].y = y = DAT_004e1494 * DAT_0056aeac;
-    float c = (DAT_004e1490 + 512.0f) * DAT_0056aea8;
+    pos[0].x = x = kBookX * g_screenScaleX;
+    pos[0].y = y = kBookY * g_screenScaleY;
+    float c = (kBookX + 512.0f) * g_screenScaleX;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;
     pos[1].y = y;
-    float d = (DAT_004e1494 + 256.0f) * DAT_0056aeac;
+    float d = (kBookY + 256.0f) * g_screenScaleY;
     int id = *(int*)&d;
     pos[2].y = d; *(int*)&pos[3].y = id;
     pos[3].x = x;
     uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): StageScreen::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

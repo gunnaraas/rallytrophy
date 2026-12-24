@@ -62,7 +62,7 @@ struct ColModel {
     ColLocal* centers;           // 0x1c local tri centres
 #endif
     Vec3* centers;               // 0x1c local tri centres
-    TriNode* root;               // 0x20
+    BoundsTree* root;            // 0x20
     int pad24;
     ColModel(void* mesh, int x);                      // 0x419f30
     ColModel(void* mesh, int a, int b);               // 0x41a890
@@ -73,8 +73,7 @@ struct ColModel {
     void ComputeSel();           // 0x41b590
     void BuildTree(int minTris); // 0x41b730
 };
-// TriNode allocated with its 0x4186b0 constructor (the shared TriNode has no real ctor).
-struct ColNode : TriNode { ColNode(); };
+// 2026-12-24 (iteration 340): ColNode was the BoundsTree. Previous lines: commit a8c87605.
 
 
 // 2026-12-15 (iteration 218): ColOwner (pad[0x124] + ColMeshList meshes at 0x124, At 0x4a6800) is the ModelObject (include/model_object.h): the collision part. Old text:

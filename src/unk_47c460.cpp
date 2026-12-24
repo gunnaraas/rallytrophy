@@ -21,18 +21,13 @@ static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
 // original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
-extern const float DAT_004e22c0; // pooled 1.0f (the damping base)
-extern const float DAT_004e22b8;
-extern const float DAT_004e22bc;
-extern float DAT_00561ec0[1024 * 2];
-extern float DAT_00561bb8[]; // uv tables
-extern float DAT_00561b98[];
-extern float DAT_00561cb8[];
+static const float kDampingBase = 1.0f;   // 0x004e22c0
+#include "unk_478be0.h"           // EffectTables
 
 // FUNCTION: RALLYTROPHY 0x47c460
 CarParticles::CarParticles()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
@@ -85,6 +80,7 @@ inline bool FloatBelow(const float& a, const float& b)
 }
 
 // a = b + a, b * a per component (the operand order the original compiled).
+// 2026-12-24 (iteration 337): only Update's position step still needs it (`position += velocity * dt` there swaps one add); the other four sums are Vec3::operator+=. Previous lines: commit f36ec135.
 inline void AddTo(Vec3& a, const Vec3& b)
 {
     a.x = b.x + a.x;
@@ -92,12 +88,6 @@ inline void AddTo(Vec3& a, const Vec3& b)
     a.z = b.z + a.z;
 }
 
-inline void Scale(Vec3& a, float k)
-{
-    a.x = k * a.x;
-    a.y = k * a.y;
-    a.z = k * a.z;
-}
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -242,7 +232,7 @@ static const float D_k256 = 256.0f, D_lo0 = 1.0f, D_hi0 = 5.0f, D_lo1 = 5.0f, D_
 // Ages, moves and recycles the particles; keeps their bounding box.
 void CarParticles::Update(float dt)
 {
-    float damping = (float)pow(DAT_004e22c0, dt);
+    float damping = (float)pow(kDampingBase, dt);
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
@@ -279,12 +269,13 @@ void CarParticles::Update(float dt)
             }
             p->next = particles;
             particles = p;
-            Scale(p->velocity, damping);
+            // 2026-12-24 (iteration 337): Vec3::operator*=; the free helper Scale is gone. Previous lines: commit f36ec135.
+            p->velocity *= damping;
             p->velocity.y = dt * p->gravity + p->velocity.y;
             p->rotation = dt * p->spin + p->rotation;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -370,10 +361,10 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (DAT_00561ec0[idx * 2] * p->size);
-            a += *up * (DAT_00561ec0[idx * 2 + 1] * p->size);
-            b = *right * -(DAT_00561ec0[idx * 2 + 1] * p->size);
-            b += *up * (DAT_00561ec0[idx * 2] * p->size);
+            a = *right * (EffectTables::sinCos[idx].x * p->size);
+            a += *up * (EffectTables::sinCos[idx].y * p->size);
+            b = *right * -(EffectTables::sinCos[idx].y * p->size);
+            b += *up * (EffectTables::sinCos[idx].x * p->size);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -405,17 +396,17 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
             float u0, v0, cell;
             int row = p->frame >> 4;
             if (row < 9) {
-                u0 = DAT_00561bb8[col * 2];
+                u0 = EffectTables::uv4x4b[col].x;
                 cell = 0.03125f;
-                v0 = DAT_00561bb8[col * 2 + 1];
+                v0 = EffectTables::uv4x4b[col].y;
             } else {
                 col = p->frame & 3;
-                u0 = DAT_00561b98[col * 2];
-                v0 = DAT_00561b98[col * 2 + 1];
+                u0 = EffectTables::uv2x2a[col].x;
+                v0 = EffectTables::uv2x2a[col].y;
                 cell = 0.0625f;
             }
-            v[0].u = v[3].u = u0 + DAT_00561cb8[row * 2];
-            v[0].v = v[1].v = v0 + DAT_00561cb8[row * 2 + 1];
+            v[0].u = v[3].u = u0 + EffectTables::uv8x8[row].x;
+            v[0].v = v[1].v = v0 + EffectTables::uv8x8[row].y;
             v[1].u = v[2].u = v[3].u + cell;
             v[2].v = v[3].v = v[1].v + cell;
             device->DrawQuad(v, texture, depth);
@@ -435,7 +426,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     static float kSlip2 = 1.0f / (SLIP2_A_HI - SLIP2_A_LO);
     float t;
     float chance = 0.0f;
-    t = fabsf(s_wheel->slipA);
+    t = fabsf(s_wheel->lonSlipVelocity);
     if (t < SLIP_A_HI) {
         if (t > SLIP_A_LO) {
             chance = (t - SLIP_A_LO) * SCALE_A * kSlip;
@@ -445,7 +436,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
             if (t > SPEED_A_LO) {
                 chance += (t - SPEED_A_LO) * SCALE_A * kSpeed;
             }
-            t = fabsf(s_wheel->slipB);
+            t = fabsf(s_wheel->latSlipVelocity);
             if (t < SLIP2_A_HI) {
                 if (t > SLIP2_A_LO) {
                     chance += (t - SLIP2_A_LO) * SCALE_A * kSlip2;
@@ -463,11 +454,11 @@ Particle* CarParticles::SpawnCoreA(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     float h = s_wheel->tireRadius;
     local.y -= h;
@@ -486,10 +477,10 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     rand();
-    float lon = s_wheel->slipA;
+    float lon = s_wheel->lonSlipVelocity;
     p->velocity -= BODY_FORWARD * lon * 0.2f * r1;
-    float lat = s_wheel->slipB;
-    AddTo(p->velocity, BODY_RIGHT * lat * 0.3f * r2);
+    float lat = s_wheel->latSlipVelocity;
+    p->velocity += BODY_RIGHT * lat * 0.3f * r2;
     p->velocity.y += 2.5f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
@@ -590,7 +581,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
     static float kSpeed = 1.0f / (SPEED_B_HI - SPEED_B_LO);
     static float kSlip2 = 1.0f / (SLIP2_B_HI - SLIP2_B_LO);
     int chance = 0;
-    float slip = (float)fabs(s_wheel->slipA);
+    float slip = (float)fabs(s_wheel->lonSlipVelocity);
     if (slip < SLIP_B_HI) {
         if (slip > SLIP_B_LO) {
             slip = (slip - SLIP_B_LO) * kSlip * 256.0f;
@@ -604,7 +595,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
                 float t = (speed - SPEED_B_LO) * kSpeed * 256.0f;
                 chance += FloatToInt(t);
             }
-            float lat = fabsf(s_wheel->slipB);
+            float lat = fabsf(s_wheel->latSlipVelocity);
             if (lat < SLIP2_B_HI) {
                 if (lat > SLIP2_B_LO) {
                     float t = (lat - SLIP2_B_LO) * kSlip2 * 256.0f;
@@ -620,11 +611,11 @@ Particle* CarParticles::SpawnCoreB(float rate)
     if ((rand() & 0xff) >= chance) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     float h = s_wheel->TireRadius();
     local.y -= h;
@@ -635,16 +626,15 @@ Particle* CarParticles::SpawnCoreB(float rate)
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
     Vec3 v = s_body->vel * 0.9f;
-    AddTo(v, s_body->PointVel(p->position) * 0.9f);
-    p->velocity.x = v.x;
-    p->velocity.y = v.y;
-    p->velocity.z = v.z;
-    float lon = s_wheel->slipA;
-    // fakematch: 2026-12-20 (iteration 281): the body's forward / right rows read as s_body->local.Row(2) / Row(0) (were s_body->Forward() /
+    // 2026-12-24 (iteration 337): whole-vector operators. Previous lines: commit f36ec135.
+    v += s_body->PointVel(p->position) * 0.9f;
+    p->velocity = v;
+    float lon = s_wheel->lonSlipVelocity;
+    // fakematch (resolved 2026-12-24: with the velocity copied as a whole vector the accessors are exact): 2026-12-20 (iteration 281): the body's forward / right rows read as s_body->local.Row(2) / Row(0) (were s_body->Forward() /
     // Right(), commit 6c4453f): since CarBody::Right / Forward return local.Row(n) the extra inline level flips the x add of the `+=` (4 bytes).
-    p->velocity -= s_body->local.Row(2) * lon * 0.1f;
-    float lat = s_wheel->slipB;
-    p->velocity += s_body->local.Row(0) * lat * 0.1f;
+    p->velocity -= s_body->Forward() * lon * 0.1f;
+    float lat = s_wheel->latSlipVelocity;
+    p->velocity += s_body->Right() * lat * 0.1f;
     p->velocity.y = p->velocity.y + 1.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
     Vec3 jit;
@@ -667,10 +657,10 @@ void CarParticles::Kind6(float scale, float age)
         p->frame = (rand() & 0xf) | 0x60;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
@@ -691,10 +681,10 @@ void CarParticles::Kind7(float scale, float age)
         p->frame = (rand() & 0xf) | 0x70;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
@@ -715,10 +705,10 @@ void CarParticles::Kind8(float scale, float age)
         p->frame = (rand() & 0xf) | 0x80;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
@@ -742,7 +732,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     static float kSlip2 = 1.0f / (SLIP2_C_HI - SLIP2_C_LO);
     float v;
     float chance = 0.0f;
-    v = fabsf(s_wheel->slipA);
+    v = fabsf(s_wheel->lonSlipVelocity);
     if (v < SLIP_C_HI) {
         if (v > SLIP_C_LO) {
             chance = (v - SLIP_C_LO) * SCALE_C * kSlip;
@@ -752,7 +742,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
             if (v > SPEED_C_LO) {
                 chance += (v - SPEED_C_LO) * SCALE_C * kSpeed;
             }
-            v = fabsf(s_wheel->slipB);
+            v = fabsf(s_wheel->latSlipVelocity);
             if (v < SLIP2_C_HI) {
                 if (v > SLIP2_C_LO) {
                     chance += (v - SLIP2_C_LO) * SCALE_C * kSlip2;
@@ -770,12 +760,12 @@ Particle* CarParticles::SpawnCoreC(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     Vec3 local = s_wheel->position;
     float h = s_wheel->tireRadius;
     local.y -= h;
@@ -800,18 +790,18 @@ Particle* CarParticles::SpawnCoreC(float rate)
     } else if (*(int*)&push > 0x3f800000) {
         push = 1.0f;
     }
-    float lon = s_wheel->slipA;
+    float lon = s_wheel->lonSlipVelocity;
     p->velocity -= BODY_FORWARD * lon * 0.15f * r1;
     float side = 0.0f;
     int kind = s_wheel->side;
     if (!(kind == 1 || kind == 2)) {
-        if (s_wheel->slipB < 0.0f) { side = s_wheel->slipB; side *= r2; side *= 0.15f; }
-    } else if (s_wheel->slipB > 0.0f) {
-        side = s_wheel->slipB; side *= r2; side *= 0.15f;
+        if (s_wheel->latSlipVelocity < 0.0f) { side = s_wheel->latSlipVelocity; side *= r2; side *= 0.15f; }
+    } else if (s_wheel->latSlipVelocity > 0.0f) {
+        side = s_wheel->latSlipVelocity; side *= r2; side *= 0.15f;
     }
-    p->velocity.y = p->velocity.y; // fakematch: no-op store; breaks the x87 operand-order tie of the next line (fld [esi+0x1c] first), see NOTES iteration 179
+    // 2026-12-24 (iteration 337): the no-op store `p->velocity.y = p->velocity.y;` (fakematch of iteration 179) is gone; not needed any more. Previous lines: commit f36ec135.
     p->velocity += BODY_RIGHT * side;
-    p->velocity.y = (fabsf(s_wheel->slipB) * 0.2f + push * 4.0f) * r3 + p->velocity.y + 3.0f;
+    p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.2f + push * 4.0f) * r3 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578125e-5f;
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578125e-5f;
     Vec3 jit;
@@ -855,7 +845,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     static float inv2 = 1.0f / (D_hi2 - D_lo2);
     float v;
     float chance = 0;
-    v = fabsf(s_wheel->slipA);
+    v = fabsf(s_wheel->lonSlipVelocity);
     if (v < D_hi0) {
         if (v > D_lo0) {
             chance = (v - D_lo0) * D_k256 * inv0;
@@ -865,7 +855,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
             if (v > D_lo1) {
                 chance += (v - D_lo1) * D_k256 * inv1;
             }
-            v = fabsf(s_wheel->slipB);
+            v = fabsf(s_wheel->latSlipVelocity);
             if (v < D_hi2) {
                 if (v > D_lo2) {
                     chance += (v - D_lo2) * D_k256 * inv2;
@@ -883,11 +873,11 @@ Particle* CarParticles::SpawnCoreD(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
@@ -916,20 +906,20 @@ Particle* CarParticles::SpawnCoreD(float rate)
     } else if (*(int*)&f > 0x3f800000) {
         f = 1.0f;
     }
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.1f;
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f * r2;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.1f;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f * r2;
     float lat = 0;
     if (!(s_wheel->side == 1 || s_wheel->side == 2)) {
-        if (s_wheel->slipB < 0) {
-            lat = s_wheel->SlipB() * r3 * 0.15f;
+        if (s_wheel->latSlipVelocity < 0) {
+            lat = s_wheel->LatSlipVelocity() * r3 * 0.15f;
         }
     } else {
-        if (s_wheel->slipB > 0) {
-            lat = s_wheel->SlipB() * r3 * 0.15f;
+        if (s_wheel->latSlipVelocity > 0) {
+            lat = s_wheel->LatSlipVelocity() * r3 * 0.15f;
         }
     }
-    AddTo(p->velocity, s_body->Right() * lat);
-    p->velocity.y = (fabsf(s_wheel->slipB) * 0.05f + f * 1.5f) * r4 + p->velocity.y + 2.0f;
+    p->velocity += s_body->Right() * lat;
+    p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.05f + f * 1.5f) * r4 + p->velocity.y + 2.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
     Vec3 jit;
@@ -976,7 +966,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     static float inv1 = 1.0f / (E_hi1 - E_lo1);
     static float inv2 = 1.0f / (E_hi2 - E_lo2);
     float chance = 0;
-    v = fabsf(s_wheel->slipA);
+    v = fabsf(s_wheel->lonSlipVelocity);
     if (v < E_hi0) {
         if (v > E_lo0) {
             chance = (v - E_lo0) * E_k256 * inv0;
@@ -986,7 +976,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
             if (v > E_lo1) {
                 chance += (v - E_lo1) * E_k256 * inv1;
             }
-            v = fabsf(s_wheel->slipB);
+            v = fabsf(s_wheel->latSlipVelocity);
             if (v < E_hi2) {
                 if (v > E_lo2) {
                     chance += (v - E_lo2) * E_k256 * inv2;
@@ -1004,11 +994,11 @@ Particle* CarParticles::SpawnCoreE(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
@@ -1031,21 +1021,21 @@ Particle* CarParticles::SpawnCoreE(float rate)
     } else if (*(int*)&f > 0x3f800000) {
         f = 1.0f;
     }
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f * r2;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f * r2;
     float lat = 0;
     if (!(s_wheel->side == 1 || s_wheel->side == 2)) {
-        if (s_wheel->slipB < 0) {
-            lat = s_wheel->SlipB() * r3 * 0.2f;
+        if (s_wheel->latSlipVelocity < 0) {
+            lat = s_wheel->LatSlipVelocity() * r3 * 0.2f;
         }
         lat = lat - f;
     } else {
-        if (s_wheel->slipB > 0) {
-            lat = s_wheel->SlipB() * r3 * 0.2f;
+        if (s_wheel->latSlipVelocity > 0) {
+            lat = s_wheel->LatSlipVelocity() * r3 * 0.2f;
         }
         lat = f + lat;
     }
-    AddTo(p->velocity, s_body->Right() * lat);
-    p->velocity.y = (fabsf(s_wheel->slipB) * 0.2f + f * 4.0f) * r4 + p->velocity.y + 3.0f;
+    p->velocity += s_body->Right() * lat;
+    p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.2f + f * 4.0f) * r4 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);
     Vec3 jit;
@@ -1077,9 +1067,9 @@ void CarParticles::Kind11(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47ef50
-// SYMBOL: _$E28
+// SYMBOL: _$E34
 typedef void Generated_47ef50();
 
 // FUNCTION: RALLYTROPHY 0x47ef70
-// SYMBOL: _$E27
+// SYMBOL: _$E33
 typedef void Generated_47ef70();

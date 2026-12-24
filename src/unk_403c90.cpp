@@ -15,8 +15,7 @@
 
 template class std::basic_string<char>;
 
-extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
-extern int DAT_0050132c, DAT_00501464, DAT_00501458, DAT_00501468, DAT_0050145c;
+void* __cdecl operator new(unsigned int bytes);
 #include "loading_replay.h"
 // 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
 // RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
@@ -59,13 +58,13 @@ static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 #if 0
 static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
 {
-    dst = (BYTE*)PoolAlloc(n * 4);
+    dst = (BYTE*)operator new(n * 4);
     f->Read(dst, n * 4);
 }
 #endif
 static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 {
-    dst = (float*)PoolAlloc(n * 4);
+    dst = (float*)operator new(n * 4);
     f->Read(dst, n * 4);
 }
 #if 0
@@ -81,13 +80,12 @@ public:
 #endif
     void ReadArray(BYTE*& dst, int n)                 // allocate n ints and read them
     {
-        dst = (BYTE*)PoolAlloc(n * 4);
+        dst = (BYTE*)operator new(n * 4);
         Read(dst, n * 4);
     }
     BYTE data[0x4078];
 };
 #endif
-extern bool FileExists(const char* path);             // 0x4a6050
 
 // One car's record in the replay file (0x1d4 bytes).
 struct CarRecord {
@@ -167,14 +165,8 @@ typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }
 // 2026-12-16 (iteration 247): the replay's accessors of the car (the retired views' Body() / Track() / Log(), inline sites the original spends here)
-// fakematch: 2026-12-23 (iteration 322): one-use accessor, an inline site that Load needs to be exact.
-// 2026-12-16 (iteration 247 merge): these three inline helpers stand in for the retired views' accessors (ReplayCar/CarBody); ReplayFiles::Load (NONMATCHING) needs their inline call sites (direct member access: 1117/27 -> 1155/708). Re-examine when Load is worked on; if it goes exact, tag them `// fakematch:`.
-static inline Car* PlayerCar(Player* p) { return p->car; }
-// 2026-12-23 (iteration 322): with std::string one accessor is enough (any one of the three); ReplaySnapshot and Recorder are retired.
-
-// fakematch: 2026-12-23 (iteration 322): one-use setter of the race mode's two replay header values; it gives the original's extra scratch pick before the car
-// loop, so the Read `lea` takes ecx and `mov esi,eax` sinks to the call.  Previous lines: commit 0ef44b3d.
-static inline void SetReplayValues(RaceMode* race, int rally, int value) { race->unk28 = rally; race->unk2c = value; }
+// 2026-12-24 (iteration 340): the two helpers tagged fakematch here (PlayerCar, SetReplayValues) were the real accessors: Player::GetCar and
+// RaceMode::SetStage, which SaveGame::LoadSlot needs too. Previous lines: commit 1a8123d8.
 
 // 2026-12-23 (iteration 322): EXACT. The scratch rotor was at eax at the first Read `lea` (original: ecx). SetReplayValues() for the two stores through
 // DAT_00501450 and the `int t2c` temp, plus CarRecord::A2c(). Then ReplayPath retired: `std::string name` with `+=` is exact, and of the three car
@@ -192,7 +184,7 @@ bool ReplayFiles::Load(int index)
     name += num;
     name += ".dat";
     File* f;
-    if (!FileExists(name.c_str())) return false;
+    if (!File::Exists(name.c_str())) return false;
     {
         f = new File(name.c_str(), 0x81);
         int magic2, magic1;
@@ -204,13 +196,13 @@ bool ReplayFiles::Load(int index)
         }
         {
             f->Read(this, 0x70);
-            int t6e = unk6e;
-            DAT_0050132c = difficulty;
-            DAT_00501464 = unk30;
-            DAT_00501468 = unk34;
-            DAT_00501458 = t6e;
-            DAT_0050145c = unk6c;
-            SetReplayValues(DAT_00501450, rally, value);
+            int t6e = arcadeMode;
+            g_options.difficulty = difficulty;
+            g_race.gameMode = gameMode;
+            g_race.lapCount = lapCount;
+            g_race.arcadeMode = t6e;
+            g_race.damageEnabled = damageEnabled;
+            g_race.netRace->SetStage(rally, stage);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
             NetRace* race = DAT_00501450;
@@ -256,7 +248,7 @@ bool ReplayFiles::Load(int index)
             }
             race->FUN_0048f600(f);
 #endif
-            RaceMode* race = DAT_00501450;
+            RaceMode* race = g_race.netRace;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
                 // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy" (SaveGame passes an ini path, src/unk_44d260.cpp).
@@ -265,22 +257,22 @@ bool ReplayFiles::Load(int index)
                 int j;
                 f->Read(&rec, 0x1d4);
                 car->SetName(rec.r.name);
-                car->unk20 = rec.r.a20;
-                car->unk1a20 = rec.r.A2c();
+                car->nationality = rec.r.a20;
+                car->maxSpeed = rec.r.A2c();
                 for (j = 0; j < 90; j++)
                     car->splitTimes[j + 1] = rec.r.blk[j];
-                car->unk24 = rec.r.a24;
+                car->automaticGears = rec.r.a24;
                 car->carModel = rec.r.a28;
                 for (j = 0; j < 10; j++)
                     car->results[j] = rec.r.blk2[j];
                 car->resultCount = rec.r.a1c0;
-                car->unk1a58 = rec.r.a1c4;
+                car->stagePlace = rec.r.a1c4;
                 car->bestLapTime = rec.r.id;
                 car->startSlot = rec.r.a1cc;
                 car->CreateCar();
                 race->AddPlayer(car);
-                Car* body = PlayerCar(car);
-                CarSnapshot* g = &body->snapshot[2];
+                Car* body = car->GetCar();
+                CarSnapshot* g = body->GetSnapshot(2);
                 g->Clear();
                 f->Read(g, 0x8c);
                 if (g->size[0]) {
@@ -306,156 +298,10 @@ bool ReplayFiles::Load(int index)
     }
 }
 
-#define H6AT(type, base, off) (*(type*)((char*)(base) + (off)))
+// 2026-12-24 (iteration 341): the replay writer uses the real RaceMode, Player, Car and CarSnapshot (include/unk_481390.h, unk_45e480.h, unk_46bb90.h);
+// NetRace, Player, Car and H6Snapshot were views of them. Previous lines: commit 14e29c31.
 
-// 2026-12-15 (iteration 221): the stage of the race mode is the Stage (include/stage.h); this TU cannot include it (unk_481390.h clashes with the
-// local mirrors), so only the declaration of the real method 0x416e70 is repeated; it was S10Stage::Save (S10Stage view retired).
-#if 0 // 2026-12-16 (iteration 247): the TU includes stage.h (the real Stage::Save)
-class Stage { public: void Save(File* f); };   // 0x416e70
-#endif
-
-// Current race mode DAT_00501450 (RaceMode in unk_481390.h): players vector at +8/+0xc, local player +0x24, stage +0x30.
-struct H6Race {
-    char pad0[8];
-    int* first;                        // 0x08
-    int* last;                         // 0x0c
-    char pad10[0x14];
-    class H6Player* player;            // 0x24
-    int unk28;                         // 0x28
-    int unk2c;                         // 0x2c
-#if 0   // 2026-12-15 (iteration 221): the Stage; old line:
-    S10Stage* stage;                   // 0x30
-#endif
-    Stage* stage;                      // 0x30
-};
-// The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
-struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
-    BYTE unk0[0x74];
-    int size[3];                       // 0x74: byte sizes of the three deformation buffers
-    void* buffer[3];                   // 0x80
-};
-struct H6Car {
-    BYTE unk0[0x1bed0];
-#if 0 // 2026-12-16 (iteration 247): RecList is RecPool (include/unk_401000.h)
-    RecList recorder;                  // 0x1bed0
-#endif
-    RecPool recorder;                  // 0x1bed0
-    BYTE unk1befc[0x1c75c - 0x1befc];
-    H6Snapshot snapshot;               // 0x1c75c
-};
-class H6Player {
-public:
-    char name[0x20];                   // 0x00
-    int unk20;                         // 0x20
-    int unk24;                         // 0x24
-    H6Car* car;                        // 0x28
-    int unk2c;                         // 0x2c
-    BYTE unk30[0x1888 - 0x30];
-    int block[0x5a];                   // 0x1888
-    BYTE unk19f0[0x1a14 - 0x19f0];
-    int unk1a14;                       // 0x1a14
-    BYTE unk1a18[0x1a20 - 0x1a18];
-    float unk1a20;                     // 0x1a20
-    BYTE unk1a24[4];
-    int tail[10];                      // 0x1a28
-    int unk1a50;                       // 0x1a50
-    BYTE unk1a54[4];
-    int unk1a58;                       // 0x1a58
-    BYTE unk1a5c[0x1a6c - 0x1a5c];
-    int unk1a6c;                       // 0x1a6c
-};
-extern H6Race* DAT_00501450_;
-extern int DAT_0050132c, DAT_00501454, DAT_00501458, DAT_0050145c, DAT_00501464, DAT_00501468;
-extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
-
-// std::string seen through its layout; each site is pinned to the expansion depth the compiler used there.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct H6Str {
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void Tidy(bool built);                              // 0x402700
-    void AssignCall(const char* s, unsigned int n);     // 0x404ba0
-    bool Grow(unsigned int n, bool trim);               // 0x402980
-    void Eos(unsigned int n);                           // 0x402960
-    static void Xlen();                                 // 0x4bd00b
-    H6Str(const char* s, char mode, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        if (mode == 'B')
-            AssignB(s);
-        else
-            AssignC(s);
-    }
-    H6Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        ptr = 0;
-        len = 0;
-        res = 0;
-        AssignCall(s, strlen(s));
-    }
-    ~H6Str() { Free(); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free()
-    {
-        if (ptr != 0) {
-            if (Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-                --Refcnt(ptr);
-            } else {
-                alloc.deallocate(ptr - 1, res + 2);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    __forceinline void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    void AppendC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-};
+// 2026-12-24 (iteration 340): H6Str (a std::string stand-in) is retired: SaveChamp uses std::string. Previous lines: commit 1a8123d8.
 
 // 2026-12-23 (iteration 322): real std::string, exact. Previous lines: commit 0ef44b3d.
 // FUNCTION: RALLYTROPHY 0x404100
@@ -465,42 +311,42 @@ struct H6Str {
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
-    H6Player* player = DAT_00501450_->player;
+    Player* player = g_race.netRace->m_localPlayer;
     if (player == 0)
         return false;
     char num[2];
     std::string s("savegame/replay");
-    FUN_004c1902(index, num, 10);
+    itoa(index, num, 10);
     s += num;
     s += ".dat";
     return Write(s.c_str(), label);
 }
 
 // 2026-12-23 (iteration 322): H6Str stays here only: plain std::string (also with `+=`, `=` init, direct return) gives 201 diff lines.
+// 2026-12-24 (iteration 340): real std::string, exact, once the rally and stage are read through accessors (two more inline call sites in the budget).
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
-    H6Race* race = DAT_00501450_;
-    H6Player* pl = DAT_00501450_->player;
+    NetRace* race = g_race.netRace;
+    Player* pl = g_race.netRace->m_localPlayer;
     if (pl == 0)
         return false;
-    H6Str s("savegame/champ", 'B');
+    std::string s("savegame/champ");
     char num[8];
-    FUN_004c1902(race->unk28, num, 10);
-    s.AppendD(num);
-    s.AppendD("_");
-    FUN_004c1902(race->unk2c, num, 10);
-    s.AppendC(num);
-    s.AppendC(".dat");
-    bool r = Write(s.c_str(), "autosave");
-    return r;
+    itoa(race->GetRally(), num, 10);
+    s += num;
+    s += "_";
+    itoa(race->GetStage(), num, 10);
+    s += num;
+    s += ".dat";
+    return Write(s.c_str(), "autosave");
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
-    H6Player* player = DAT_00501450_->player;
+    Player* player = g_race.netRace->m_localPlayer;
     if (player == 0)
         return false;
     File* f = new File(filename, 0x82);
@@ -510,54 +356,41 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    rally = DAT_00501450_->unk28;
-    value = DAT_00501450_->unk2c;
-    difficulty = DAT_0050132c;
-    unk30 = DAT_00501464;
-    unk34 = DAT_00501468;
-    unk6c = DAT_0050145c != 0;
+    rally = g_race.netRace->m_rally;
+    stage = g_race.netRace->m_stageNumber;
+    difficulty = g_options.difficulty;
+    gameMode = g_race.gameMode;
+    lapCount = g_race.lapCount;
+    damageEnabled = g_race.damageEnabled != 0;
     GetSystemTime(&date);
-    strcpy(driver, DAT_00501450_->player->name);
-    carClass = player->unk2c;
-    if (DAT_00501454 != 0)
-        unk6d = 1;
-    if (DAT_00501458 != 0)
-        unk6e = 1;
+    strcpy(driver, g_race.netRace->m_localPlayer->name);
+    carModel = player->carModel;
+    if (g_race.networkGame != 0)
+        networkGame = 1;
+    if (g_race.arcadeMode != 0)
+        arcadeMode = 1;
     empty = 0;
-    if (unk6d != 0 || unk6e != 0) {
-        int n;
-        if (DAT_00501450_->first == 0)
-            n = 0;
-        else
-            n = DAT_00501450_->last - DAT_00501450_->first;
-        otherPlayers = n - 1;
+    if (networkGame != 0 || arcadeMode != 0) {
+        otherPlayers = g_race.netRace->m_players.size() - 1;
     }
     f->Write(this, 0x70);
-    H6Player* local = DAT_00501450_->player;
+    Player* local = g_race.netRace->m_localPlayer;
     WriteState(local, f);
     if (otherPlayers != 0) {
-        for (int i = 0;; i++) {
-            int n;
-            if (DAT_00501450_->first == 0)
-                n = 0;
-            else
-                n = DAT_00501450_->last - DAT_00501450_->first;
-            if (i >= n)
-                break;
-            // shortcut: volatile read keeps the original's second load of the vector start
-            H6Player* p = (H6Player*)(*(int* volatile*)&DAT_00501450_->first)[i];
+        for (int i = 0; i < (int)g_race.netRace->m_players.size(); i++) {
+            Player* p = g_race.netRace->m_players[i];
             if (p != local)
                 WriteState(p, f);
         }
     }
-    DAT_00501450_->stage->Save(f);
+    g_race.netRace->m_stage->Save(f);
     f->Close();
     delete f;
     return true;
 }
 
 // FUNCTION: RALLYTROPHY 0x4047c0
-void ReplayFiles::WriteState(H6Player* p, File* f)
+void ReplayFiles::WriteState(Player* p, File* f)
 {
     // The 0x1d4-byte per-player block, in the order the original fills it.
     struct {
@@ -569,22 +402,23 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         int tail[10];                  // player +0x1a28
         int e, g, h, i;                // player +0x1a50, +0x1a58, +0x1a14, +0x1a6c
     } rec;
-    strcpy(rec.name, (char*)p);
-    rec.a = p->unk20;
-    rec.b = p->unk24;
-    rec.c = p->unk2c;
-    memcpy(rec.tail, p->tail, 0x28);
-    rec.e = p->unk1a50;
-    memcpy(rec.block, p->block, 0x168);
+    strcpy(rec.name, p->name);
+    rec.a = p->nationality;
+    rec.b = p->automaticGears;
+    rec.c = p->carModel;
+    memcpy(rec.tail, p->results, 0x28);
+    rec.e = p->resultCount;
+    memcpy(rec.block, &p->splitTimes[1], 0x168);
     // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
-    rec.d = H6AT(float, p, 0x1a20);  // fakematch: raw cast is what makes VC6 emit the original fld (member form gives mov); 2026-12-15 *(float*)&p->unk1a20 also loses the match
-    rec.g = p->unk1a58;
-    rec.h = p->unk1a14;
-    rec.i = p->unk1a6c;
+    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
+    rec.d = (p->maxSpeed);
+    rec.g = p->stagePlace;
+    rec.h = p->bestLapTime;
+    rec.i = p->startSlot;
     rec.size = 0x1d4;
     f->Write(&rec, 0x1d4);
-    H6Car* car = p->car;
-    H6Snapshot* sub = &car->snapshot;
+    Car* car = p->car;
+    CarSnapshot* sub = &car->snapshot[0];
     f->Write(sub, 0x8c);
     if (sub->size[0] != 0)
         f->Write(sub->buffer[0], sub->size[0] << 2);
@@ -605,7 +439,7 @@ char ReplayFiles::Load(int index, ReplayRecord* record)
     record->empty = 1;
     std::string s("savegame/replay");
     char num[2];
-    FUN_004c1902(index, num, 10);
+    itoa(index, num, 10);
     s += num;
     s += ".dat";
     if (File::Exists(s.c_str())) {

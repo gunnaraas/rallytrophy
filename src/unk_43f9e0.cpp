@@ -5,6 +5,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43f9e0.h"
@@ -23,7 +24,37 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
+
+ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
+    { "UnitsText_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsText_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarText_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarText_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeText_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeText_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesText_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "UnitsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "UnitsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "UnitsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "GhostCarArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "GhostCarArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "WildlifeArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "WildlifeArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "PaceNotesArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "PaceNotesArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
 
@@ -37,93 +68,16 @@ static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: 
 // 2026-12-15 (iteration 203): B3_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
-#pragma comment(linker, "/alternatename:??0B3_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired B3_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0B3_Rect@@QAE@UB3_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct B3_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void DestroyInline(UIRect** from, UIRect** finish)
-    {
-        for (; from != finish; ++from)
-            alloc.destroy(from);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            CopyInline(pos, last, out + 1);
-            DestroyInline(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + Size() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@B3_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@B3_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@B3_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@B3_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@B3_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@B3_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char B3_RectVectorLayoutCheck[sizeof(B3_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define B3_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
-    } while (0)
+// 2026-12-24 (iteration 336): B3_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
+#include "hit_rects.h"
+#include "mouse_cursor.h"
 
-#define B3_ADD_LAST(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((B3_RectVector*)&m_items)->PushBackExpanded(rect); \
-    } while (0)
 
 // Retain the existing inline-budget balance for the matching first twelve blocks;
 // the final insertion's helper boundaries are controlled explicitly above.
-static inline int B3_Nop(int a) { return a + 1; }
 
 // FUNCTION: RALLYTROPHY 0x43f9e0
 RaceOptionsMenu::RaceOptionsMenu()
@@ -150,23 +104,17 @@ static const float B1_titleY = 142.0f;  // 0x4e1830
 static const float B1_listX = 520.0f;   // 0x4e1828
 static float B1_backY = 610.0f;        // 0x4e1838
 
-static inline void SetRaceOptionPos(MenuLabel& item, float x, float y)
-{
-    *(volatile int*)&item.unk20 = -1;
-    item.SetX(x);
-    item.SetY(y);
-}
-
 // FUNCTION: RALLYTROPHY 0x43fba0
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
 // A volatile sentinel store preserves the target order before the x-coordinate load.
+// 2026-12-24 (iteration 341): MenuLabel::SetPos (was a file-local copy with that volatile store). Previous lines: commit a8c87605.
 void RaceOptionsMenu::Setup(MenuGame* game)
 {
     if (m_state) {
         return;
     }
-    float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float xs = g_renderDevice->GetWidth() * 0.0009765625f;
+    float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x46);
     textScaleX = xs * 32.0f;
     unk40 = -1;
@@ -184,7 +132,7 @@ void RaceOptionsMenu::Setup(MenuGame* game)
     float x = B1_textX * xs;
     float step = B1_step * ys;
     for (int i = 0; i < 5; i++) {
-        SetRaceOptionPos(items[i], x, y);
+        items[i].SetPos(x, y);
         y += step;
     }
     Begin(game);
@@ -223,12 +171,12 @@ int RaceOptionsMenu::Run(MenuGame* game, NetRace* net_)
 int RaceOptionsMenu::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -239,25 +187,25 @@ int RaceOptionsMenu::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 5; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 4) {
                 done = 1;
             } else {
@@ -266,10 +214,10 @@ int RaceOptionsMenu::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -289,20 +237,20 @@ int RaceOptionsMenu::Frame()
         }
         for (int i = 0; i < 5; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[7]->Contains(mouse)) {
@@ -323,69 +271,69 @@ int RaceOptionsMenu::Frame()
         if (dir != 0 && (unsigned)m_selected <= 3) {
             switch (m_selected) {
             case 0:
-                Toggle(&DAT_00501300[0], dir);
+                Toggle(&g_options.imperialUnits, dir);
                 break;
             case 1:
-                Toggle(&DAT_00501304, dir);
+                Toggle(&g_options.ghostCarEnabled, dir);
                 break;
             case 2:
-                Toggle(&DAT_00501300[7], dir);
+                Toggle(&g_options.wildlifeEnabled, dir);
                 break;
             case 3:
-                Toggle(&DAT_00501478, dir);
+                Toggle(&g_assists.paceNotesEnabled, dir);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B1_titleX * DAT_0056aea8, B1_titleY * DAT_0056aeac, GetText(0x3b), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, B1_titleX * g_screenScaleX, B1_titleY * g_screenScaleY, GetText(0x3b), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = B1_listX * DAT_0056aea8;
+                pos.x = B1_listX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, units, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501300[0], 0, 1);
+                    DrawToggle(text, units, pos.x, pos.y, B2_COLW * sx, selected, g_options.imperialUnits, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501304, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostCarEnabled, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501300[7], 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.wildlifeEnabled, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501478, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_assists.paceNotesEnabled, 0, 1);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -396,33 +344,36 @@ int RaceOptionsMenu::Frame()
 // Exact 2722-byte match / 138 relocations. Final insertion uses inline size and pointer destruction.
 // Local comparison and operand audit: docs/analysis/race-options-layout.md.
 // original: FUN_00440890 (thiscall; RaceOptionsMenu layout loader)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void RaceOptionsMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f8f58, 0x1a);
-    PinnedString path("data/extras/racemenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    B3_ADD("UnitsText_UpperLeft", "UnitsText_LowerRight");
-    B3_ADD("GhostCarText_UpperLeft", "GhostCarText_LowerRight");
-    B3_ADD("WildlifeText_UpperLeft", "WildlifeText_LowerRight");
-    B3_ADD("PaceNotesText_UpperLeft", "PaceNotesText_LowerRight");
-    B3_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    B3_ADD("UnitsArrow1_UpperLeft", "UnitsArrow1_LowerRight");
-    B3_ADD("UnitsArrow2_UpperLeft", "UnitsArrow2_LowerRight");
-    B3_ADD("GhostCarArrow1_UpperLeft", "GhostCarArrow1_LowerRight");
-    B3_ADD("GhostCarArrow2_UpperLeft", "GhostCarArrow2_LowerRight");
-    B3_ADD("WildlifeArrow1_UpperLeft", "WildlifeArrow1_LowerRight");
-    B3_ADD("WildlifeArrow2_UpperLeft", "WildlifeArrow2_LowerRight");
-    B3_ADD("PaceNotesArrow1_UpperLeft", "PaceNotesArrow1_LowerRight");
-    B3_Nop(1);
-    B3_ADD_LAST("PaceNotesArrow2_UpperLeft", "PaceNotesArrow2_LowerRight");
+    config.Define(g_raceMenuKeys, 0x1a);
+    std::string filename("data/extras/racemenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "UnitsText");
+    ADD_HIT_RECT(rect, m_items, "GhostCarText");
+    ADD_HIT_RECT(rect, m_items, "WildlifeText");
+    ADD_HIT_RECT(rect, m_items, "PaceNotesText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(rect, m_items, "UnitsArrow1");
+    ADD_HIT_RECT(rect, m_items, "UnitsArrow2");
+    ADD_HIT_RECT(rect, m_items, "GhostCarArrow1");
+    ADD_HIT_RECT(rect, m_items, "GhostCarArrow2");
+    ADD_HIT_RECT(rect, m_items, "WildlifeArrow1");
+    ADD_HIT_RECT(rect, m_items, "WildlifeArrow2");
+    ADD_HIT_RECT(rect, m_items, "PaceNotesArrow1");
+    ADD_HIT_RECT(rect, m_items, "PaceNotesArrow2");
 }
 
 // FUNCTION: RALLYTROPHY 0x441340
-// SYMBOL: _$E23
+// SYMBOL: _$E34
 typedef void Generated_441340();
 
 // FUNCTION: RALLYTROPHY 0x441360
-// SYMBOL: _$E22
+// SYMBOL: _$E33
 typedef void Generated_441360();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

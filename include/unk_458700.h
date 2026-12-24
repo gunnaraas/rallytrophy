@@ -13,6 +13,13 @@ class ForceEffect;
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); forward declaration and CarInput::device renamed (previous text: commit 403cd46).
 class ControllerInput;
 
+struct InputExponents { // input.ini
+    float steering;            // 0x00
+    float throttle;            // 0x04
+    float brake;               // 0x08
+};
+extern InputExponents g_inputExponents;  // 0x501488
+
 class CarInput {
 public:
     CarInput(HWND window, void* unused); // 0x458700 (ret 8)
@@ -30,10 +37,10 @@ public:
     void SetBrakeDigital(int pressed);    // 0x458a10: brake (digital)
     void SetHandbrake(int pressed);    // 0x458a30: handbrake
     void SetReverse(int pressed);    // 0x458a40
-    void FUN_00458a50();               // 0x458a50: one-shot flag 0x28
+    void RequestPause();               // 0x458a50: one-shot flag 0x28
     void RequestCameraChange();               // 0x458a60: camera button
     void ToggleMirror();               // 0x458a70: toggles DAT_00501308 (mirror)
-    void FUN_00458a90();               // 0x458a90: toggles DAT_0050130c
+    void ToggleNameTags();               // 0x458a90: toggles DAT_0050130c
     void ToggleGauges();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
     void RequestReset();               // 0x458ab0: reset button
     void StepFollowedPlayer(int step);       // 0x458ac0: +1 / -1
@@ -41,7 +48,7 @@ public:
     void Update(Car* car, int dt, int flag); // 0x458b30
     void ShiftGears(Car* car, float dt); // 0x4590d0: gear shifts of the human path
     void ApplyGearRequests(Car* car, float dt); // 0x4591c0: gear shifts requested by the replay
-    int unk0;                          // 0x00: 1 after the constructor; gates the gear-shift path in FUN_00458b30
+    int automaticGears;                // 0x00: 1 after the constructor; gates the gear-shift path in FUN_00458b30
     int steerAnalog;                   // 0x04: 1 = analog (SetSteering), 0 = digital
     int throttleAnalog;                // 0x08
     int brakeAnalog;                   // 0x0c
@@ -50,11 +57,12 @@ public:
     int steerLeft;                     // 0x18
     int steerRight;                    // 0x1c
     int handbrakeDigital;              // 0x20
-    int button24;                      // 0x24: second button
-    int button28;                      // 0x28: one-shot
+    int reverseDigital;                // 0x24: second button
+    int pauseButton;                   // 0x28: one-shot
     int cameraButton;                  // 0x2c
     int resetButton;                   // 0x30
     int gearRequest;                   // 0x34: -10 = none
+    // 2026-12-24 (iteration 342): the digital left / right step: it also goes to ShiftBy as the gear step.
     int step;                          // 0x38: followed-player step requested this frame
     float unk3c;                       // 0x3c: 1.0
     float throttle;                    // 0x40

@@ -6,12 +6,10 @@
 #include <math.h>
 #include <string.h>
 
-extern float DAT_004e134c;
-extern float DAT_004e1348;
 
 // FUNCTION: RALLYTROPHY 0x4ba440
 // Three empty-destructor members (header) reproduce the original EH state 3 after the base constructor.
-ShadowObject::ShadowObject()
+Light::Light()
 {
     type = 2;
     kind = 0;
@@ -19,23 +17,23 @@ ShadowObject::ShadowObject()
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba4a0
-void ShadowObject::Reset()
+void Light::Reset()
 {
     id = 1;
     color.x = 1.0f;
     color.y = 1.0f;
     color.z = 1.0f;
-    color134 = 1.0f;
-    f138[0] = 0; f138[1] = 0; f138[2] = 0; f138[3] = 0;
-    f148[0] = 0; f148[1] = 0; f148[2] = 0; f148[3] = 0;
-    f158 = 1000.0f;
-    f15c = 1.0f;
-    f160 = 0;
-    f164 = 1.0f;
-    f168 = 0;
-    f16c = 3.1415927f;
-    f170 = 3.1415927f;
-    f174 = 1.0f;
+    colorAlpha = 1.0f;
+    specular[0] = 0; specular[1] = 0; specular[2] = 0; specular[3] = 0;
+    ambient[0] = 0; ambient[1] = 0; ambient[2] = 0; ambient[3] = 0;
+    range = 1000.0f;
+    falloff = 1.0f;
+    attenuation0 = 0;
+    attenuation1 = 1.0f;
+    attenuation2 = 0;
+    theta = 3.1415927f;
+    phi = 3.1415927f;
+    intensity = 1.0f;
     float* w = world.m;
     w[3] = 0; w[2] = 0; w[1] = 0;
     w[7] = 0; w[6] = 0; w[4] = 0;
@@ -45,13 +43,13 @@ void ShadowObject::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba580
-ShadowObjectB::ShadowObjectB()
+DirectionalLight::DirectionalLight()
 {
     kind = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba5a0
-ShadowCaster::ShadowCaster()
+SpotLight::SpotLight()
 {
     kind = 2;
 }

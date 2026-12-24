@@ -18,6 +18,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
@@ -31,64 +32,64 @@ typedef char AssertCarGameTorque[offsetof(Game, torqueMultiplier) == 0x13948c ? 
 
 // Keys of the car engine ini (0x4fdf30, 58 entries).
 ConfigKey DrivetrainKeys[58] = {
-    { "InertiaEngine", 2 },
-    { "InertiaDriveShaft", 2 },
-    { "EngineFriction", 2 },
-    { "DifferentialBias", 2 },
-    { "DifferentialLock", 2 },
-    { "ClutchReleaseTime", 2 },
-    { "GearShiftTime", 2 },
-    { "ClutchEngageTime", 2 },
-    { "NumGears", 1 },
-    { "GearRRatio", 4 },
-    { "GearRInertia", 2 },
-    { "Gear1Ratio", 4 },
-    { "Gear1Inertia", 2 },
-    { "Gear2Ratio", 4 },
-    { "Gear2Inertia", 2 },
-    { "Gear3Ratio", 4 },
-    { "Gear3Inertia", 2 },
-    { "Gear4Ratio", 4 },
-    { "Gear4Inertia", 2 },
-    { "Gear5Ratio", 4 },
-    { "Gear5Inertia", 2 },
-    { "Gear6Ratio", 4 },
-    { "Gear6Inertia", 2 },
-    { "EndRatio", 2 },
-    { "Gear1ShiftUp", 2 },
-    { "Gear2ShiftUp", 2 },
-    { "Gear3ShiftUp", 2 },
-    { "Gear4ShiftUp", 2 },
-    { "Gear5ShiftUp", 2 },
-    { "Gear2ShiftDown", 2 },
-    { "Gear3ShiftDown", 2 },
-    { "Gear4ShiftDown", 2 },
-    { "Gear5ShiftDown", 2 },
-    { "Gear6ShiftDown", 2 },
-    { "IdleRpm", 2 },
-    { "TorqueMax", 2 },
-    { "TorqueCurveParams", 1 },
-    { "Torque00", 3 },
-    { "Torque01", 3 },
-    { "Torque02", 3 },
-    { "Torque03", 3 },
-    { "Torque04", 3 },
-    { "Torque05", 3 },
-    { "Torque06", 3 },
-    { "Torque07", 3 },
-    { "Torque08", 3 },
-    { "Torque09", 3 },
-    { "Torque10", 3 },
-    { "Torque11", 3 },
-    { "Torque12", 3 },
-    { "Torque13", 3 },
-    { "Torque14", 3 },
-    { "Torque15", 3 },
-    { "Torque16", 3 },
-    { "Torque17", 3 },
-    { "Torque18", 3 },
-    { "Torque19", 3 },
-    { "ExhaustPeakRpm", 2 },
+    { "InertiaEngine", CONFIG_FLOAT },
+    { "InertiaDriveShaft", CONFIG_FLOAT },
+    { "EngineFriction", CONFIG_FLOAT },
+    { "DifferentialBias", CONFIG_FLOAT },
+    { "DifferentialLock", CONFIG_FLOAT },
+    { "ClutchReleaseTime", CONFIG_FLOAT },
+    { "GearShiftTime", CONFIG_FLOAT },
+    { "ClutchEngageTime", CONFIG_FLOAT },
+    { "NumGears", CONFIG_INT },
+    { "GearRRatio", CONFIG_VECTOR3 },
+    { "GearRInertia", CONFIG_FLOAT },
+    { "Gear1Ratio", CONFIG_VECTOR3 },
+    { "Gear1Inertia", CONFIG_FLOAT },
+    { "Gear2Ratio", CONFIG_VECTOR3 },
+    { "Gear2Inertia", CONFIG_FLOAT },
+    { "Gear3Ratio", CONFIG_VECTOR3 },
+    { "Gear3Inertia", CONFIG_FLOAT },
+    { "Gear4Ratio", CONFIG_VECTOR3 },
+    { "Gear4Inertia", CONFIG_FLOAT },
+    { "Gear5Ratio", CONFIG_VECTOR3 },
+    { "Gear5Inertia", CONFIG_FLOAT },
+    { "Gear6Ratio", CONFIG_VECTOR3 },
+    { "Gear6Inertia", CONFIG_FLOAT },
+    { "EndRatio", CONFIG_FLOAT },
+    { "Gear1ShiftUp", CONFIG_FLOAT },
+    { "Gear2ShiftUp", CONFIG_FLOAT },
+    { "Gear3ShiftUp", CONFIG_FLOAT },
+    { "Gear4ShiftUp", CONFIG_FLOAT },
+    { "Gear5ShiftUp", CONFIG_FLOAT },
+    { "Gear2ShiftDown", CONFIG_FLOAT },
+    { "Gear3ShiftDown", CONFIG_FLOAT },
+    { "Gear4ShiftDown", CONFIG_FLOAT },
+    { "Gear5ShiftDown", CONFIG_FLOAT },
+    { "Gear6ShiftDown", CONFIG_FLOAT },
+    { "IdleRpm", CONFIG_FLOAT },
+    { "TorqueMax", CONFIG_FLOAT },
+    { "TorqueCurveParams", CONFIG_INT },
+    { "Torque00", CONFIG_VECTOR2 },
+    { "Torque01", CONFIG_VECTOR2 },
+    { "Torque02", CONFIG_VECTOR2 },
+    { "Torque03", CONFIG_VECTOR2 },
+    { "Torque04", CONFIG_VECTOR2 },
+    { "Torque05", CONFIG_VECTOR2 },
+    { "Torque06", CONFIG_VECTOR2 },
+    { "Torque07", CONFIG_VECTOR2 },
+    { "Torque08", CONFIG_VECTOR2 },
+    { "Torque09", CONFIG_VECTOR2 },
+    { "Torque10", CONFIG_VECTOR2 },
+    { "Torque11", CONFIG_VECTOR2 },
+    { "Torque12", CONFIG_VECTOR2 },
+    { "Torque13", CONFIG_VECTOR2 },
+    { "Torque14", CONFIG_VECTOR2 },
+    { "Torque15", CONFIG_VECTOR2 },
+    { "Torque16", CONFIG_VECTOR2 },
+    { "Torque17", CONFIG_VECTOR2 },
+    { "Torque18", CONFIG_VECTOR2 },
+    { "Torque19", CONFIG_VECTOR2 },
+    { "ExhaustPeakRpm", CONFIG_FLOAT },
 };
 
 // The writable key buffer of the Torque00..Torque19 loop (0x4fe100).
@@ -162,7 +163,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     endRatio = config.GetFloat("EndRatio");
     gearing = -1;
     idleRpm = config.GetFloat("IdleRpm");
-    float powerScale = DAT_0056b0c8->torqueMultiplier;
+    float powerScale = g_game->torqueMultiplier;
     torqueMax = config.GetFloat("TorqueMax") * powerScale;
     curvePoints = config.GetInt("TorqueCurveParams");
     engineFriction = config.GetFloat("EngineFriction");
@@ -212,9 +213,7 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-extern "C" float fun_004a7f30();
-extern float DAT_004e13c4;
-extern float DAT_004e1348;
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // original: FUN_0046ae70
 // Vec3Slot built from its three values. The original constructed the spline parameter in one step:
@@ -372,7 +371,7 @@ void Drivetrain::SetThrottle(float v)
 void Drivetrain::ShiftBy(int delta)
 {
     int top = numGears;
-    if (car->shiftLimit >= 0.9f)
+    if (car->gearboxDamage >= 0.9f)
         top--;
     int g;
     switch (shiftState) {
@@ -413,7 +412,7 @@ void Drivetrain::ShiftTo(int g)
 {
     if (g < -1 || g > numGears || g == targetGear)
         return;
-    if (g == numGears && car->shiftLimit >= 0.9f)
+    if (g == numGears && car->gearboxDamage >= 0.9f)
         return;
     targetGear = g;
     if (shiftState != 0) {
@@ -504,7 +503,7 @@ void Drivetrain::Update(int driveType, float dt)
             }
             break;
         case 2:
-            if ((car->shiftLimit * 2.25f + 1.0f) * gearShiftTime <= t) {
+            if ((car->gearboxDamage * 2.25f + 1.0f) * gearShiftTime <= t) {
                 gear = targetGear;
                 throttleEff = 0;
                 clutch = 0;

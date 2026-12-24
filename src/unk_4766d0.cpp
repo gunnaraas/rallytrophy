@@ -10,9 +10,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-extern float DAT_004e1348;
-extern "C" void fun_004c1404();
-extern "C" void fun_004c1998();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
 // references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
@@ -45,7 +43,7 @@ WindowRain::WindowRain(int count)
     mesh = m;
     m->vertices = new EffectVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->unk24 = 0;
+    mesh->lightMask = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
     mesh->owner = this;
@@ -75,15 +73,15 @@ WindowRain::WindowRain(int count)
         SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
         vx++;
     }
-    Sprite::SetColor(sprite.unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     viewCount = 0;
-    sprite.unk98 = 0xd;
-    sprite.unk9c = 2;
-    sprite.unk18 = 5;
-    sprite.unk1c = 6;
-    Sprite::SetColor(sprite.unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-    sprite.unk24 = 4;
-    unk8 = 0;
+    sprite.materialSources = 0xd;
+    sprite.flags = 2;
+    sprite.srcBlend = 5;
+    sprite.destBlend = 6;
+    Sprite::SetColor(sprite.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+    sprite.alphaOp = 4;
+    id = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x476a70
@@ -113,10 +111,8 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 }
 
 // FUNCTION: RALLYTROPHY 0x477080
-void WindowRain::vf6(RenderDevice* device, Camera* camera, int unused)
-{
-    Render(device, camera);
-}
+// SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
+typedef void Generated_477080();
 
 // Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
 static __forceinline void SetVec(Vec3* v, float x, float y, float z)
@@ -134,47 +130,31 @@ static __forceinline void SetVec(Vec3* v, float x, float y, float z)
 void WindowRain::Init(RainScene* scene)
 {
     int i = 0;
-    SceneObject* obj;
+    ModelObject* obj;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
             return;
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = obj->name ? obj->name : NullStr::Get();
+            const char* name = obj->name.ptr ? obj->name.ptr : NullStr::Get();
             if (_stricmp(name, "rain_window") == 0) {
                 break;
             }
         }
         ++i;
     }
-    int a = obj->posX;
-    int c = obj->posZ;
-    memcpy(matrix, obj->matrix, sizeof(matrix));
-    int b = obj->posY;
-    posY = b;
-    posX = a;
-    posZ = c;
-    WindowMeshData* md = obj->source.GetMeshData(0);
+    local = obj->local;
+    position = obj->position;
+    MeshNode* md = obj->meshes.At(0);
     if (md == 0) {
         return;
     }
-    int n = md->vertexCount;
+    int n = md->extraCount;
     if (n <= 0 || viewCount == 0) {
         return;
     }
-    bounds.w[0] = md->bounds.w[0];
-    bounds.w[1] = md->bounds.w[1];
-    bounds.w[2] = md->bounds.w[2];
-    bounds.w[3] = md->bounds.w[3];
-    bounds.w[4] = md->bounds.w[4];
-    bounds.w[5] = md->bounds.w[5];
-    bounds.w[6] = md->bounds.w[6];
-    bounds.w[7] = md->bounds.w[7];
-    bounds.w[8] = md->bounds.w[8];
-    bounds.w[9] = md->bounds.w[9];
-    bounds.w[10] = md->bounds.w[10];
-    flags = md->flags;
+    boundsA = md->bounds;
     spotCount = n;
     spots = new RainSpot[n];
     float r1 = viewSize.x * viewSize.x;
@@ -186,7 +166,7 @@ void WindowRain::Init(RainScene* scene)
     int j;
     for (j = 0; j < n; j++) {
         RainSpot* s = &spots[j];
-        const Vec3& v = md->vertices[j];
+        const Vec3& v = md->extra[j];
         Vec3* w = &s->world;
         w->x = v.x;
         w->y = v.y;
@@ -239,7 +219,7 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
         do {
             float age;
             d->age = (age = step + d->age);
-            bool recycle = age >= DAT_004e1348;
+            bool recycle = age >= 1.0f;
             if (!recycle) {
                 RainSpot* sp = d->spot;
                 recycle = (sp->angleA >= xMin && sp->angleA <= xMax)

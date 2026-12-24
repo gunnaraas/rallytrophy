@@ -2,6 +2,7 @@
 // This part of the file holds the path tracking and small helpers; see
 // analysis/range-49b630.md for the function map.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -9,6 +10,8 @@
 #include <math.h>
 #include "unk_414330.h"
 #include "scene_object.h"
+#include "config_type.h"
+#include "game_options.h"
 
 // 2026-12-23 (iteration 316): the player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
 // GetAiPath(); it stands here because any new declaration in include/unk_481390.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
@@ -24,36 +27,51 @@ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 #endif
 
-extern int DAT_0050132c;               // difficulty class
-extern float DAT_004e1348;
-extern float DAT_004e1700, DAT_004e2674, DAT_004e164c, DAT_004e134c, DAT_004e27bc, DAT_004e1330, DAT_004e138c, DAT_004e139c;
-extern int DAT_00500db8[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0)
-extern float DAT_00500d00;             // 1.43
-extern float DAT_00500cfc;             // 1.25
-extern float DAT_00500d20;             // 0.2
-extern float DAT_00501518;             // stuck times in seconds (0x501518..0x501528)
-extern float DAT_0050151c;
-extern float DAT_00501520;
-extern float DAT_00501524;
-extern float DAT_00501528;
-extern ConfigKey DAT_00500d38[];       // 8 keys of data/extras/ai_<n>.ini
-extern float DAT_00500cf8, DAT_00500d04, DAT_00500d10, DAT_00500d14, DAT_00500d18, DAT_00500d1c;
-extern float DAT_00500d78[][3];        // skill multipliers per difficulty
+extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
+extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
+extern float g_aiPathStep;             // 1.25 [0x500cfc]
+extern float g_aiNoviceThrottleCut;             // 0.2 [0x500d20]
+extern float g_resetTimeAir;             // stuck times in seconds (0x501518..0x501528)
+extern float g_resetTimeJam;  // 0x50151c
+extern float g_resetTimeOutOfTrack;  // 0x501520
+extern float g_resetTimeIllegal1;  // 0x501524
+extern float g_resetTimeIllegal2;  // 0x501528
+float g_aiOversteeringStrength = 0.8f;  // 0x500cf8
+float g_aiPathStep = 1.25f;  // 0x500cfc
+float g_aiLookAheadTime = 1.43f;  // 0x500d00: seconds
+float g_aiBrakingHardness = 1.0f;  // 0x500d04
+float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08; an unused 15.0f follows
+float g_aiSlowDownHardness = 8.0f;  // 0x500d10
+float g_aiSlowDownStart = 3.0f;  // 0x500d14
+float g_aiBrakingStart = 4.0f;  // 0x500d18
+float g_aiBrakingEnd = 6.0f;  // 0x500d1c
+float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20; five unused floats follow (0.08, 0.1, 0.15, 32, 16)
+ConfigKey g_aiKeys[8] = {   // 0x500d38
+    { "DriverName", CONFIG_STRING },
+    { "DriverNationality", CONFIG_INT },
+    { "BrakingStart", CONFIG_FLOAT },
+    { "BrakingEnd", CONFIG_FLOAT },
+    { "BrakingHardness", CONFIG_FLOAT },
+    { "OversteeringStrength", CONFIG_FLOAT },
+    { "SlowDownStart", CONFIG_FLOAT },
+    { "SlowDownHardness", CONFIG_FLOAT },
+};
+float g_aiSkillMultipliers[5][3] = {   // 0x500d78
+    {1.0f, 0.0f, 1.0f},
+    {1.0f, 0.0f, 1.0f},
+    {1.0f, 0.0f, 1.0f},
+    {1.5f, 1.0f, 1.5f},
+    {1.0f, 0.0f, 1.0f},
+};
+int g_aiWanderAmplitudes[3][6] = {   // 0x500db8: per enum Difficulty, per cent
+    {90, 20, 90, 20, 5000, 10000},
+    {25, 10, 25, 5, 8000, 14000},
+    {15, 10, 15, 10, 10000, 20000},
+};
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
-void FUN_004b3dd0(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
-extern "C" void fun_00491e10();
-extern "C" void fun_0049fe70();
-extern "C" void fun_0049d720();
-#pragma comment(linker, "/alternatename:_fun_00491e10=?GetAiPath@Player@@QAEPAVAiPath@@XZ")
-#pragma comment(linker, "/alternatename:_fun_0049fe70=?At@AiPath@@QAEPAVAiSegment@@H@Z")
-#pragma comment(linker, "/alternatename:_fun_0049d720=?FUN_0049d720@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
-extern "C" void fun_00414330();
-extern "C" void fun_004b3dd0();
-#pragma comment(linker, "/alternatename:_fun_00414330=?Sub@S414Vec3@@QBEXPAMPBM@Z")
-#pragma comment(linker, "/alternatename:_fun_004b3dd0=?FUN_004b3dd0@@YAXPBVVec3@@00PAV1@@Z")
-extern "C" void fun_00419f00();
+void ClosestPointOnSegment(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 extern "C" void __ftol();
-#pragma comment(linker, "/alternatename:_fun_00419f00=??HVec3@@QBE?AV0@ABV0@@Z")
 // FUNCTION: RALLYTROPHY 0x49b8e0
 AIDriver::AIDriver(Player* owner)
 {
@@ -75,17 +93,18 @@ AIDriver::~AIDriver()
 }
 
 // FUNCTION: RALLYTROPHY 0x49ba70
+// 2026-12-24 (iteration 341): plain float zeros. Previous lines: commit a8c87605.
 // Reset: clears the state of the driver between races.
 void AIDriver::Reset()
 {
-    unk558 = 0;
+    avoidSide = 0;
     scanIndex = 0;
     stuckState = 0;
     stuckTime = 0;
     stuckCooldown = 0;
     leftEdgeDist = 0;
     rightEdgeDist = 0;
-    unk78 = 0;
+    racingLineOffset = 0;
     unk84 = 0;
     unk174 = 0;
     unk0 = 0;
@@ -94,11 +113,11 @@ void AIDriver::Reset()
     unkfc = 0;
     unk164 = 8;
     unk10c = 1;
-    unk16c = 0;
-    *(int*)&unk14c.x = 0;
-    *(int*)&unk140.x = 0;
-    *(int*)&unk14c.z = 0;
-    *(int*)&unk140.z = 0;
+    offTrack = 0;
+    pathPointAhead.x = 0;
+    pathPoint.x = 0;
+    pathPointAhead.z = 0;
+    pathPoint.z = 0;
     // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
@@ -106,47 +125,49 @@ void AIDriver::Reset()
     unk168 = 0;
     listeners.resize(0);
     unk108 = 0;
-    unk88 = -1000.0f;
-    unk114 = 1;
-    unk128 = unk130 = unk124 = unk12c = 1.0f;
+    startOffset = -1000.0f;
+    inStartPhase = 1;
+    throttleWander = throttleWanderTarget = steerWander = steerWanderTarget = 1.0f;
 }
 
 // Helper keeps these three stores at their source position (flat stores sink above the zero stores).
-static __forceinline void StoreTuning345(float* t) { t[3] = DAT_00500cf8; t[4] = DAT_00500d10; t[5] = DAT_00500d14; }
+static __forceinline void StoreTuning345(float* t) { t[3] = g_aiOversteeringStrength; t[4] = g_aiSlowDownHardness; t[5] = g_aiSlowDownStart; }
 #pragma auto_inline(off)
+static __forceinline void SetZero(float& f) { f = 0; }
 // FUNCTION: RALLYTROPHY 0x49bb80
+// 2026-12-24 (iteration 341): the path points are cleared through a float helper. Previous lines: commit a8c87605.
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
 // The tuning[3..5] stores are wrapped in forceinline StoreTuning345 placed after unk168 (the helper pins the store
 // group).
 // History: analysis/history/unk_49b8e0.md
 void AIDriver::Init()
 {
-    tuning[0] = DAT_00500d1c;
-    tuning[1] = DAT_00500d04;
-    tuning[2] = DAT_00500d18;
-    unk558 = 0;
+    tuning[0] = g_aiBrakingEnd;
+    tuning[1] = g_aiBrakingHardness;
+    tuning[2] = g_aiBrakingStart;
+    avoidSide = 0;
     scanIndex = 0;
     stuckState = 0;
     stuckTime = 0;
     stuckCooldown = 0;
     leftEdgeDist = 0;
     rightEdgeDist = 0;
-    unk78 = 0;
+    racingLineOffset = 0;
     unk84 = 0;
-    unk110 = 0;
+    avoidSteer = 0;
     unk174 = 0;
     unk0 = 0;
     unk178 = 0;
-    unkb0 = 0;
+    lastAvoidSteer = 0;
     unkf4 = 0;
     unkfc = 0;
     unk164 = 8;
     unk10c = 1;
-    unk16c = 0;
-    *(int*)&unk14c.x = 0;
-    *(int*)&unk140.x = 0;
-    *(int*)&unk14c.z = 0;
-    *(int*)&unk140.z = 0;
+    offTrack = 0;
+    SetZero(pathPointAhead.x);
+    SetZero(pathPoint.x);
+    SetZero(pathPointAhead.z);
+    SetZero(pathPoint.z);
     // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
@@ -154,7 +175,7 @@ void AIDriver::Init()
     unk168 = 0;
     StoreTuning345(tuning);
     Config config;
-    config.Define(DAT_00500d38, 8);
+    config.Define(g_aiKeys, 8);
     char number[32];
     int id = player->carModel;
     _itoa(id, number, 10);
@@ -168,11 +189,11 @@ void AIDriver::Init()
     tuning[3] += config.GetFloat("OversteeringStrength");
     tuning[4] += config.GetFloat("SlowDownHardness");
     tuning[5] += config.GetFloat("SlowDownStart");
-    unk128 = unk130 = unk124 = unk12c = 1.0f;
-    unk88 = -1000.0f;
-    unk114 = 1;
+    throttleWander = throttleWanderTarget = steerWander = steerWanderTarget = 1.0f;
+    startOffset = -1000.0f;
+    inStartPhase = 1;
     unk108 = 0;
-    unk170 = 1;
+    limitLookAhead = 1;
 }
 #pragma auto_inline(on)
 
@@ -180,13 +201,13 @@ void AIDriver::Init()
 // Per-tick clear of the accumulators.
 void AIDriver::ClearTick()
 {
-    unk568 = 0;
+    forwardSpeed = 0;
     unk564 = 0;
     unk100 = 0;
     unk98 = 0;
-    unk9c = 0;
+    overtakeFactor = 0;
     unk94 = 0;
-    unka0 = 0;
+    predictedOvershoot = 0;
     brake = 0;
     unk10c = 0;
     int n = unk108 - 1;
@@ -199,10 +220,8 @@ void AIDriver::ClearTick()
 // Normalize(Vec3Slot& v)`.
 static __forceinline void Normalize(Vec3& v)
 {
-    float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
+    // 2026-12-24 (iteration 337): Vec3::operator*= and Length(). Previous lines: commit f36ec135.
+    v *= 1.0f / v.Length();
 }
 
 // FUNCTION: RALLYTROPHY 0x49bfa0
@@ -231,12 +250,12 @@ void AIDriver::Update(float dt, int local)
     UpdateForward();
     if (!local) {
         UpdateWander();
-        if (unk114) {
-            int time = DAT_00501450->m_time;
+        if (inStartPhase) {
+            int time = g_race.netRace->m_time;
             if (time > 10000) {
-                unk114 = 0;
+                inStartPhase = 0;
             } else {
-                unk11c = time * 0.0001f;
+                startBlend = time * 0.0001f;
             }
         }
         float steer = ComputeSteer();
@@ -244,7 +263,7 @@ void AIDriver::Update(float dt, int local)
         UpdateTractionLimits();
         // 2026-12-18 (iteration 271): FUN_0049e3d0 is UpdatePredictedTarget (previous line `FUN_0049e3d0();`: commit da8e196).
         UpdatePredictedTarget();
-        FUN_0049d060();
+        UpdatePedals();
         SetCarSteering(steer);
         SetCarPedals();
         UpdateStuck();
@@ -264,7 +283,6 @@ float AIDriver::ComputeSteer()
 
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
 // The look-ahead distance used to turn a length into a spline step (1.25 in the data section).
-extern float DAT_00500cfc;
 
 // unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
 // 2026-12-21 (iteration 284): a free helper on the real Vec3Slot replaces the AiSpline view (a derived struct reached through
@@ -329,8 +347,8 @@ float AIDriver::UpdatePathTarget()
 {
     AiVec3 nearest;
     segmentPos = 0;
-    unk14c.y = 0;
-    unk140.y = 0;
+    pathPointAhead.y = 0;
+    pathPoint.y = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
     AiSegment* seg = path->At(SegmentIndex(player));
@@ -352,7 +370,7 @@ float AIDriver::UpdatePathTarget()
     // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
     // lines (commit f1e7bcc): `FUN_004b3dd0(POS, (Vec3*)seg->a, &A, &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[0]), &B,
     // &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[1]), &C, &nearest);`.
-    FUN_004b3dd0(POS, &seg->a->position, &A, &nearest);
+    ClosestPointOnSegment(POS, &seg->a->position, &A, &nearest);
     A = nearest - *POS;
     A.y = 0.0f;
     AiVec3 B;
@@ -360,7 +378,7 @@ float AIDriver::UpdatePathTarget()
     B.z = seg->control[1].z - seg->control[0].z;
     B.y = 0.0f;
     float len1 = B.Length();
-    FUN_004b3dd0(POS, &seg->control[0], &B, &nearest);
+    ClosestPointOnSegment(POS, &seg->control[0], &B, &nearest);
     B = nearest - *POS;
     B.y = 0.0f;
     AiVec3 C;
@@ -368,7 +386,7 @@ float AIDriver::UpdatePathTarget()
     C.z = seg->b->position.z - seg->control[1].z;
     C.y = 0.0f;
     float len2 = C.Length();
-    FUN_004b3dd0(POS, &seg->control[1], &C, &nearest);
+    ClosestPointOnSegment(POS, &seg->control[1], &C, &nearest);
     C = nearest - *POS;
     C.y = 0.0f;
     AiVec3 D;
@@ -389,9 +407,9 @@ float AIDriver::UpdatePathTarget()
     // 2026-12-23 (iteration 318): C.Length() too, the shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
     if (A.Length() < B.Length() && A.Length() < C.Length()) {
         // Nearest to the first edge (node a to the first corner point).
-        unkc0 = 0;
-        float inv0 = DAT_00500cfc / len0;
-        float inv1 = DAT_00500cfc / len1;
+        splinePhase = 0;
+        float inv0 = g_aiPathStep / len0;
+        float inv1 = g_aiPathStep / len1;
         A += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `A -= *(Vec3*)seg->a;`.
@@ -407,36 +425,36 @@ float AIDriver::UpdatePathTarget()
         // 2026-12-23 (iteration 318): nearest = ... instead of SubV (`nearest` is an AiVec3 for the grouped length, as `n` in UpdatePredictedTarget).
         nearest = seg->control[0] - seg->a->position;
         float t = A.Length() / nearest.LengthXZYGrouped();
-        unkc4 = (int)t;
+        splineParam = (int)t;
         // 2026-12-23 (iteration 318): sum, then `/= total`, in all three arms, as unk2c in UpdatePredictedTarget: the quotient of a parenthesised sum
         // leaves one x87 copy too many in the scheduling window, and here the statement gives the symbol numbers the SetSpline products need.
         segmentPos = t * len0;
         segmentPos /= total;
-        SetSpline(unk134, t);
-        pathOffset = unk134.Spline(prev->offsetControl1, seg->a->offset, seg->offsetControl0, seg->offsetControl1);
-        unk140.x = unk134.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
-        unk140.z = unk134.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
+        SetSpline(splineParams, t);
+        pathOffset = splineParams.Spline(prev->offsetControl1, seg->a->offset, seg->offsetControl0, seg->offsetControl1);
+        pathPoint.x = splineParams.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
+        pathPoint.z = splineParams.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
         float t2 = t + inv0;
         if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
-            unk14c.z = unk134.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
+            SetSpline(splineParams, t2);
+            pathPointAhead.x = splineParams.Spline(prev->control[1].x, seg->a->position.x, seg->control[0].x, seg->control[1].x);
+            pathPointAhead.z = splineParams.Spline(prev->control[1].z, seg->a->position.z, seg->control[0].z, seg->control[1].z);
         } else {
             // 2026-12-23 (iteration 318): the last factor inside the SetSpline call, in all three arms: its parameter is then the value on the x87 stack.
             t2 = (t2 - 1.0f) * len0;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t2 * inv1);
-            unk14c.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
-            unk14c.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
+            SetSpline(splineParams, t2 * inv1);
+            pathPointAhead.x = splineParams.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
+            pathPointAhead.z = splineParams.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         }
     } else if (B.Length() < C.Length()) {
         // Nearest to the middle edge.
-        unkc0 = 1;
-        float inv1 = DAT_00500cfc / len1;
-        float inv2 = DAT_00500cfc / len2;
+        splinePhase = 1;
+        float inv1 = g_aiPathStep / len1;
+        float inv2 = g_aiPathStep / len2;
         B += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `B -= *(Vec3*)(&seg->control[0]);`.
@@ -444,11 +462,11 @@ float AIDriver::UpdatePathTarget()
         B.y = 0.0f;
         nearest = seg->control[1] - seg->control[0];
         float t = B.Length() / nearest.LengthXZYGrouped();
-        unkc4 = (int)t;
+        splineParam = (int)t;
         segmentPos = t * len1 + len0;
         segmentPos /= total;
-        SetSpline(unk134, t);
-        pathOffset = unk134.Spline(seg->a->offset, seg->offsetControl0, seg->offsetControl1, seg->b->offset);
+        SetSpline(splineParams, t);
+        pathOffset = splineParams.Spline(seg->a->offset, seg->offsetControl0, seg->offsetControl1, seg->b->offset);
         // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
         // f1e7bcc): `unk140.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk140.z =
         // unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);`, `unk14c.x = unk134.Spline(seg->a->x,
@@ -461,28 +479,28 @@ float AIDriver::UpdatePathTarget()
         // unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);`, `unk14c.x =
         // unk134.Spline(seg->control[1].x, seg->b->x, next->control[0].x, next->control[1].x);`, `unk14c.z =
         // unk134.Spline(seg->control[1].z, seg->b->z, next->control[0].z, next->control[1].z);`.
-        unk140.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
-        unk140.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
+        pathPoint.x = splineParams.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
+        pathPoint.z = splineParams.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         float t2 = t + inv1;
         if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
-            unk14c.z = unk134.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
+            SetSpline(splineParams, t2);
+            pathPointAhead.x = splineParams.Spline(seg->a->position.x, seg->control[0].x, seg->control[1].x, seg->b->position.x);
+            pathPointAhead.z = splineParams.Spline(seg->a->position.z, seg->control[0].z, seg->control[1].z, seg->b->position.z);
         } else {
             t2 = (t2 - 1.0f) * len1;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t2 * inv2);
-            unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
-            unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
+            SetSpline(splineParams, t2 * inv2);
+            pathPointAhead.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
+            pathPointAhead.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         }
     } else {
         // Nearest to the last edge (second corner point to node b).
-        unkc0 = 2;
-        float inv2 = DAT_00500cfc / len2;
-        float inv3 = DAT_00500cfc / len3;
+        splinePhase = 2;
+        float inv2 = g_aiPathStep / len2;
+        float inv3 = g_aiPathStep / len3;
         C += *POS;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // line (commit f1e7bcc): `C -= *(Vec3*)(&seg->control[1]);`.
@@ -490,41 +508,41 @@ float AIDriver::UpdatePathTarget()
         C.y = 0.0f;
         nearest = seg->b->position - seg->control[1];
         float t = C.Length() / nearest.LengthXZYGrouped();
-        unkc4 = (int)t;
+        splineParam = (int)t;
         segmentPos = t * len2 + len1 + len0;
         segmentPos /= total;
-        SetSpline(unk134, t);
-        pathOffset = unk134.Spline(seg->offsetControl0, seg->offsetControl1, seg->b->offset, next->offsetControl0);
-        unk140.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
-        unk140.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
+        SetSpline(splineParams, t);
+        pathOffset = splineParams.Spline(seg->offsetControl0, seg->offsetControl1, seg->b->offset, next->offsetControl0);
+        pathPoint.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
+        pathPoint.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         float t2 = t + inv2;
         if (t2 <= 1.0f) {
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t2);`.
-            SetSpline(unk134, t2);
-            unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
-            unk14c.z = unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
+            SetSpline(splineParams, t2);
+            pathPointAhead.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->b->position.x, next->control[0].x);
+            pathPointAhead.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->b->position.z, next->control[0].z);
         } else {
             t2 = (t2 - 1.0f) * len2;
             // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
             // `((AiSpline*)&unk134)->Set(t3);`.
-            SetSpline(unk134, t2 * inv3);
-            unk14c.x = unk134.Spline(seg->control[1].x, seg->b->position.x, next->control[0].x, next->control[1].x);
-            unk14c.z = unk134.Spline(seg->control[1].z, seg->b->position.z, next->control[0].z, next->control[1].z);
+            SetSpline(splineParams, t2 * inv3);
+            pathPointAhead.x = splineParams.Spline(seg->control[1].x, seg->b->position.x, next->control[0].x, next->control[1].x);
+            pathPointAhead.z = splineParams.Spline(seg->control[1].z, seg->b->position.z, next->control[0].z, next->control[1].z);
         }
     }
 
     // Direction from the target point to the look-ahead point, and the track width at the car.
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk54,
     // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
-    SetV(unk54, unk14c - unk140);
+    SetV(pathDirection, pathPointAhead - pathPoint);
     // 2026-12-20 (iteration 283): w and unk20 stored from the one x87 value (`fst unk20; fstp w`, the original's two fst stores; the
     // separate `unk20 = w;` was an int copy through eax) and n declared before flat: n is the original's EH state 5 (its slot, esp+0x18,
     // is the one the edge offsets use), flat state 6. Previous lines (commit 6fad110): `float w = (DAT_004e1348 - segmentPos) *
     // seg->a->width + seg->b->width * segmentPos;`, `unk20 = w;`, `ScenePoint flat;`, `ScenePoint n;`.
     // 2026-12-23 (iteration 318): the width is read back from unk20 at every use (no local w): this gives the scale its own slot, as in the original. The
     // fakematch: the parentheses around the two products only add the one entry the scheduling window was short of. Previous lines: commit 66df2da8.
-    unk20 = ((1.0f - segmentPos) * seg->a->width) + (seg->b->width * segmentPos);
+    trackHalfWidth = ((1.0f - segmentPos) * seg->a->width) + (seg->b->width * segmentPos);
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint n;` / `ScenePoint
     // flat;`.
     AiVec3 n;
@@ -533,33 +551,33 @@ float AIDriver::UpdatePathTarget()
     flat.y = 0;
 
     // Distances from the car to the two edges of the track at the target point.
-    n.x = -unk54.z;
+    n.x = -pathDirection.z;
     n.y = 0;
-    n.z = unk54.x;
+    n.z = pathDirection.x;
     n *= 1.0f / n.Length();
-    n *= unk20;
-    n += unk140;
+    n *= trackHalfWidth;
+    n += pathPoint;
     // 2026-12-20 (iteration 283): the whole-vector subtract (flat.y is 0, so y - 0 folds; exact for every y). The original stores x,
     // keeps y + unk140.y on the x87 stack for the length and reloads x, as this gives; the two component lines kept x on the stack.
     // Previous lines (commit 6fad110), here and at d2: `n.x -= flat.x;`, `n.z -= flat.z;`.
     n -= flat;
     float d1 = n.LengthXZYGrouped();
     leftEdgeDist = d1;
-    n.x = unk54.z;
+    n.x = pathDirection.z;
     n.y = 0;
-    n.z = -unk54.x;
+    n.z = -pathDirection.x;
     n *= 1.0f / n.Length();
-    n *= unk20;
-    n += unk140;
+    n *= trackHalfWidth;
+    n += pathPoint;
     // 2026-12-20 (iteration 283): as at d1 (previous lines `n.x -= flat.x;`, `n.z -= flat.z;`: commit 6fad110).
     n -= flat;
     float d2 = n.LengthXZYGrouped();
     rightEdgeDist = d2;
-    float w2 = unk20 + unk20;
+    float w2 = trackHalfWidth + trackHalfWidth;
     if (d2 > w2 || d1 > w2) {
-        unk16c = 1;
+        offTrack = 1;
     } else {
-        unk16c = 0;
+        offTrack = 0;
     }
     if (d2 > w2) {
         leftEdgeDist = -d1;
@@ -568,31 +586,31 @@ float AIDriver::UpdatePathTarget()
     }
 
     // Unit sideways vector; the result is the (negated) heading component along it.
-    n.x = unk54.z;
+    n.x = pathDirection.z;
     n.y = 0;
-    n.z = -unk54.x;
-    unk3c.y = 0;
+    n.z = -pathDirection.x;
+    racingLinePoint.y = 0;
     n *= 1.0f / n.Length();
     // original keeps the n.y (= 0) term
     float result = -(n.y * forward.y + n.z * forward.z + n.x * forward.x);
-    unk78 = pathOffset;
-    unk3c.x = n.x * unk78 + unk140.x;
-    unk3c.z = n.z * unk78 + unk140.z;
+    racingLineOffset = pathOffset;
+    racingLinePoint.x = n.x * racingLineOffset + pathPoint.x;
+    racingLinePoint.z = n.z * racingLineOffset + pathPoint.z;
 
     // 2026-12-23 (iteration 318): fakematch: n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
     // a separate object would need a ninth state), as UpdatePredictedTarget does with its n. Previous lines: commit 66df2da8.
-    n = unk3c - *POS;
+    n = racingLinePoint - *POS;
     n.y = 0;
     // 2026-12-20 (iteration 283): Q is a copy of unk3c (the original's int copy from the &unk3c register), and its length below is
     // Q.Length(): VC6 re-associates Vec3::Length to (y*y + z*z) + x*x here and holds y, z on the x87 stack (`fld z; fld y; fld st(0)
     // ...; fstp st(2)`), the original's tree and code (the same idiom as FUN_0049d060's exact vel.Length()). Previous line (commit
     // 6fad110): `Vec3 Q(unk3c.x, unk3c.y, unk3c.z);`.
     // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `Vec3 Q = *(Vec3*)&unk3c;`.
-    Vec3 Q = unk3c;
+    Vec3 Q = racingLinePoint;
     
     // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `if (lp != DAT_004e134c && ((Vec3*)&unk3c)->Length() !=
     // DAT_004e134c) {`.
-    if (n.Length() != 0.0f && unk3c.Length() != 0.0f) {
+    if (n.Length() != 0.0f && racingLinePoint.Length() != 0.0f) {
         n *= 1.0f / n.Length();
         // original recomputes |Q| here as (y*y + z*z) + x*x
         // 2026-12-20 (iteration 283): Q.Length() (see Q above). Previous lines (commit 6fad110): `float qs = Q.y * Q.y + Q.z * Q.z;`,
@@ -607,21 +625,21 @@ float AIDriver::UpdatePathTarget()
         unk30 = 0;
     }
 
-    if (unk88 == -1000.0f) {
+    if (startOffset == -1000.0f) {
         // 2026-12-20 (iteration 283): diff initialised from the operator (the result is built in diff itself, as in the original: its
         // `mov [diff.y],0` after the call is kept; through SubV the copy and the y store were dropped: -11 bytes). The (const PV&)
         // spelling is FUN_0049d060's (0x49d060, exact) `PV diff = (const PV&)(...) - (const PV&)(...)`. Previous lines (commit
         // 6fad110): `PV diff;`, `SubV(&unk3c, POS, &diff);`.
         // 2026-12-21 (iteration 284): diff is a Vec3 built by the operator from the Vec3 members (identical bytes and EH data: the
         // result is built in diff itself as before). Previous line (commit f1e7bcc): `PV diff = (const PV&)unk3c - (const PV&)*POS;`.
-        Vec3 diff = unk3c - *POS;
+        Vec3 diff = racingLinePoint - *POS;
         diff.y = 0;
         // 2026-12-23 (iteration 318): unk88 stored in both arms: three paths then end in `return result`, which gives result the reference count its slot needs.
         float v = (rand() % 3000) * 0.00033333333f + 2.0f;
         if (leftEdgeDist < rightEdgeDist) {
-            unk88 = -v;
+            startOffset = -v;
         } else {
-            unk88 = v;
+            startOffset = v;
         }
     }
     return result;
@@ -661,10 +679,11 @@ static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
 // FUNCTION: RALLYTROPHY 0x49d060
+// 2026-12-24 (iteration 341): AiSegment::curve is a float. Previous lines: commit a8c87605.
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
 // throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049d060()
+void AIDriver::UpdatePedals()
 {
     AiPath* path = player->GetAiPath();
     int idx = SegmentIndex(player);
@@ -680,18 +699,18 @@ void AIDriver::FUN_0049d060()
     // 2026-12-21 (iteration 284): diff is a Vec3 (exact, EH data identical: ehcheck; the result is built in diff itself, so the PV
     // twin was not needed here). Previous line (commit f1e7bcc): `PV diff = (const PV&)(car->body->position + unkd4) - (const
     // PV&)(car->body->position + vel);`.
-    Vec3 diff = (car->body->position + unkd4) - (car->body->position + vel);
+    Vec3 diff = (car->body->position + toPathPoint) - (car->body->position + vel);
     double dz = diff.z;
     diff.y = 0;
     float sq = dz * dz;
-    unka0 = (float)sqrt(sq + diff.x * diff.x) - unk24 + skill[0];
+    predictedOvershoot = (float)sqrt(sq + diff.x * diff.x) - predictedHalfWidth + skill[0];
     float limit = skill[1] + tuning[5];
-    if (unka0 < limit) {
-        unka0 = limit;
+    if (predictedOvershoot < limit) {
+        predictedOvershoot = limit;
     }
     if (seg->unk8 && car->body->vel.Length() > 5.0f) {
-        throttle = 1.2f / ((unka0 - limit) * tuning[4] + 1.0f) * unk128;
-        int ia = (int)unka0;
+        throttle = 1.2f / ((predictedOvershoot - limit) * tuning[4] + 1.0f) * throttleWander;
+        int ia = (int)predictedOvershoot;
         if ((float)ia < tuning[2]) {
             ia = (int)tuning[2];
         }
@@ -705,22 +724,22 @@ void AIDriver::FUN_0049d060()
         throttle = 1.0f;
         brake = 0;
     }
-    throttle = (1.0f - unkb4) * throttle;
-    if (throttle == 0.0f && unkb4 == 1.0f) {
+    throttle = (1.0f - wheelSpin) * throttle;
+    if (throttle == 0.0f && wheelSpin == 1.0f) {
         throttle = 0.1f;
     }
-    if (unkb8 > 0.0f) {
+    if (wheelLock > 0.0f) {
         if (brake > 0.0f) {
-            brake = brake / (1.0f + unkb8);
+            brake = brake / (1.0f + wheelLock);
         }
-        throttle = 0.5f * unkb8 + throttle;
+        throttle = 0.5f * wheelLock + throttle;
     }
-    if (unk9c > 0.0f) {
-        throttle = throttle / unk9c;
+    if (overtakeFactor > 0.0f) {
+        throttle = throttle / overtakeFactor;
     }
     // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `AiSegment* last = (AiSegment*)unk17c;`: commit da8e196).
     AiSegment* last = lookAheadSegment;
-    float curve = *(float*)&last->unk14;
+    float curve = last->curve;
     if (curve < 0.0f) {
         curve = -curve;
     }
@@ -745,8 +764,8 @@ void AIDriver::FUN_0049d060()
             }
         }
     }
-    if (DAT_0050132c == 0) {
-        float cap = 1.0f - DAT_00500d20;
+    if (g_options.difficulty == DIFFICULTY_NOVICE) {
+        float cap = 1.0f - g_aiNoviceThrottleCut;
         if (cap < throttle) {
             throttle = cap;
         }
@@ -814,7 +833,7 @@ void AIDriver::FindNearestSegment(int full)
             if (index >= path->m_segments.size()) {
                 index -= path->m_segments.size();
             }
-            float d = FUN_0049d720(&pos, path->At(index));
+            float d = DistanceToSegment(&pos, path->At(index));
             if (d < best) {
                 best = d;
                 bestIndex = index;
@@ -824,12 +843,12 @@ void AIDriver::FindNearestSegment(int full)
         if (previous < 0) {
             previous += path->m_segments.size();
         }
-        if (FUN_0049d720(&pos, path->At(previous)) < best) {
+        if (DistanceToSegment(&pos, path->At(previous)) < best) {
             bestIndex = previous;
         }
     } else {
         for (unsigned i = 0; i < player->GetAiPath()->m_segments.size(); i++) {
-            float d = FUN_0049d720(&pos, player->GetAiPath()->m_segments[i]);
+            float d = DistanceToSegment(&pos, player->GetAiPath()->m_segments[i]);
             if (d < best) {
                 best = d;
                 bestIndex = i;
@@ -846,7 +865,7 @@ void AIDriver::FindNearestSegment(int full)
 // 0x414330, Vec3 the inline Length() whose sqrt is recomputed per use); the original probably had one class. Not steering.
 // Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
 // History: analysis/history/unk_49b8e0.md
-float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
+float AIDriver::DistanceToSegment(Vec3* point, AiSegment* seg)
 {
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
     // nearest;`.
@@ -859,17 +878,17 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir,
     // (Vec3*)&nearest);`, `dir = *(ScenePoint*)point - nearest;`.
     dir = seg->control[0] - seg->a->position;
-    FUN_004b3dd0(point, &seg->a->position, &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->a->position, &dir, &nearest);
     dir = *point - nearest;
     float best = dir.Length();
     dir = seg->control[1] - seg->control[0];
-    FUN_004b3dd0(point, &seg->control[0], &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->control[0], &dir, &nearest);
     dir = *point - nearest;
     if (dir.Length() < best) {
         best = dir.Length();
     }
     dir = seg->b->position - seg->control[1];
-    FUN_004b3dd0(point, &seg->control[1], &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->control[1], &dir, &nearest);
     dir = *point - nearest;
     if (dir.Length() < best) {
         best = dir.Length();
@@ -880,7 +899,7 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
 // FUNCTION: RALLYTROPHY 0x49d950
 float AIDriver::ProportionalSteer(float unused)
 {
-    return (skill[2] + tuning[3]) * (unk110 - steerOffset) * unk124;
+    return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
 }
 
 __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
@@ -889,7 +908,6 @@ __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z;
 __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
 #endif
 
-extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-20 (iteration 281): UpdateLookAheadTarget's vector helpers. LenZXY is the length in this code's term order ((z*z + x*x) +
 // y*y, the original's loads and association at all four of its sites: dir, dir2, lateral, sideways; a zero y is folded at the last
 // two). Called again at every use of a piece's length (t, f1, u2), VC6 forms ONE sqrt (a CSE), stores it once (the original's
@@ -928,8 +946,8 @@ float AIDriver::UpdateLookAheadTarget()
     Vec3 toTarget;
     Vec3 lateral;
     Vec3 side;
-    unk14c.y = 0;
-    unk140.y = 0;
+    pathPointAhead.y = 0;
+    pathPoint.y = 0;
     Vec2 pts[5];
     float w[4];
     segmentPos = 0;
@@ -951,19 +969,19 @@ float AIDriver::UpdateLookAheadTarget()
     float look = 5.0f;
 // 2026-12-18 (iteration 271): the length written out (the original's z, y, x load order; the inline Vec3::Length gives x, z, y): 1318 -> 1312.
 // Previous condition `vel2.Length() > DAT_004e134c` (commit da8e196).
-    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > DAT_004e134c) {
-        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
-        if (look < DAT_004e1700) {
+    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > 0.0f) {
+        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * g_aiLookAheadTime + 1.0f;
+        if (look < 5.0f) {
             look = 5.0f;
         }
     }
-    if (unk170 != 0) {
-        if (look > DAT_004e27c0) {
+    if (limitLookAhead != 0) {
+        if (look > 36.0f) {
             look = 36.0f;
         }
     }
     int index = SegmentIndex(owner);
-    int phase = unkc0;
+    int phase = splinePhase;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
     // dir2;`.
     Vec3 dir;
@@ -991,7 +1009,7 @@ float AIDriver::UpdateLookAheadTarget()
     dir2.y = 0;
     int k1 = index + 1;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
-    float acc = (DAT_004e1348 - (float)unkc4) * ls0;
+    float acc = (1.0f - (float)splineParam) * ls0;
     // 2026-12-20 (iteration 281): the loop as the original's control flow shows it: the header test is not copied to the bottom
     // (it is a bool-valued condition, which VC6 does not rotate; every plain `acc < look` header was rotated, 12+ spellings in the
     // attempt lines) and the bottom has its own test that jumps back to the header (`fst acc; fcomp look; jne header`). Previous
@@ -1039,7 +1057,7 @@ float AIDriver::UpdateLookAheadTarget()
     // `float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;`, `double sl = sqrt(slq);`,
     // `float segLen = (float)sl;`, `float t = (float)((sl - (acc - look)) / sl);`.
     float t = (LenZXY(dir) - (acc - look)) / LenZXY(dir);
-    if (t == DAT_004e134c) {
+    if (t == 0.0f) {
         t = 0.0f;
     }
     switch (phase) {
@@ -1086,9 +1104,9 @@ float AIDriver::UpdateLookAheadTarget()
     }
     // 2026-12-20 (iteration 281): LenZXY. Previous lines (commit 6c4453f): `float f1 = (float)(DAT_00500cfc / sl);`,
     // `float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;`, `float len2 = (float)sqrt(l2q);`.
-    float f1 = DAT_00500cfc / LenZXY(dir);
+    float f1 = g_aiPathStep / LenZXY(dir);
     float len2 = LenZXY(dir2);
-    float f2 = DAT_00500cfc / len2;
+    float f2 = g_aiPathStep / len2;
 #if 0 // 2026-12-18 (iteration 271): the PathSpline view of unk134 is retired (unk134 is a Vec3Slot, whose Spline is 0x4a7f30: x, y, z = t, t^2, t^3). Old lines:
     unk134.x = t;
     PathSpline* spline = (PathSpline*)&unk134;
@@ -1113,20 +1131,20 @@ float AIDriver::UpdateLookAheadTarget()
         unk14c.z = spline->Eval(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
 #endif
-    unk134.x = t;
-    Vec3Slot* spline = &unk134;        // the original keeps &unk134 in a register for the stores and the Spline calls
+    splineParams.x = t;
+    Vec3Slot* spline = &splineParams;        // the original keeps &unk134 in a register for the stores and the Spline calls
     spline->y = t * t;
     spline->z = t * t * t;
     pathWidth = spline->Spline(w[0], w[1], w[2], w[3]);
-    unk140.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
-    unk140.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
+    pathPoint.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
+    pathPoint.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     float u = t + f1;
     if (u <= 1.0f) {
         spline->x = u;
         spline->y = u * u;
         spline->z = u * u * u;
-        unk14c.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
-        unk14c.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
+        pathPointAhead.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
+        pathPointAhead.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
         // 2026-12-20 (iteration 281): behaviour fix: VC6 re-associated the unparenthesised product to ((u - 1) * f2) * segLen (hidden
         // by the masked tools: the slots of segLen / f2 swap with it); the original multiplies ((u - 1) * length) * f2 (x87check
@@ -1142,22 +1160,22 @@ float AIDriver::UpdateLookAheadTarget()
         spline->x = u2;
         spline->y = u2 * u2;
         spline->z = u2 * u2 * u2;
-        unk14c.x = spline->Spline(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
-        unk14c.z = spline->Spline(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
+        pathPointAhead.x = spline->Spline(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
+        pathPointAhead.z = spline->Spline(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
-    unk24 = seg->a->width;
-    unkec = seg->unk14;
+    predictedHalfWidth = seg->a->width;
+    curve = seg->curve;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
     // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
-    SetV(unk60, unk14c - unk140);
+    SetV(targetDirection, pathPointAhead - pathPoint);
     // perpendicular of the path direction, normalised in the plane
     // 2026-12-20 (iteration 283): the two y zeros written before lateral.x / z, so the lateral.z store is followed directly by its read
     // in the length: VC6 then keeps the value (`fst lateral.z; fmul lateral.z`, the original's) where it stored and reloaded it (fstp +
     // fld, the +7 bytes). Previous order (commit 6fad110): `lateral.x = unk60.z;`, `lateral.z = -unk60.x;`, `lateral.y = 0;`, `unk48.y = 0;`.
     lateral.y = 0;
-    unk48.y = 0;
-    lateral.x = unk60.z;
-    lateral.z = -unk60.x;
+    steerTarget.y = 0;
+    lateral.x = targetDirection.z;
+    lateral.z = -targetDirection.x;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
     float len1 = (float)sqrt(lateral.z * lateral.z + lateral.x * lateral.x);
 #endif
@@ -1168,20 +1186,21 @@ float AIDriver::UpdateLookAheadTarget()
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
     float m;
-    if (unk114 != 0) {
-        m = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
-        unk48.x = m * lateral.x + unk140.x;
+    if (inStartPhase != 0) {
+        m = (1.0f - startBlend) * startOffset + pathWidth * startBlend;
+        steerTarget.x = m * lateral.x + pathPoint.x;
     } else {
-        // fakematch: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
+        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member itself, in parentheses (redundant parentheses keep the value's own x87 copy, as the inline result did). Previous lines: commit 4b5812f9.
+        // Was: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
         // VC6 puts a named local before a memory operand whatever the sort key says and would load lateral.x first; an inline function's result is
         // a value, so pathWidth stays first, as in the original. Previous lines: commit 43e1adac.
-        unk48.x = PathWidth(this) * lateral.x + unk140.x;
-        m = PathWidth(this);
+        steerTarget.x = (pathWidth) * lateral.x + pathPoint.x;
+        m = pathWidth;
     }
-    unk48.z = m * lateral.z + unk140.z;
+    steerTarget.z = m * lateral.z + pathPoint.z;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
     // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
-    CopyXZ(toTarget, unk48);
+    CopyXZ(toTarget, steerTarget);
     SubXZ(toTarget, car->body->position);
     float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
     toTarget.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
@@ -1199,15 +1218,14 @@ float AIDriver::UpdateLookAheadTarget()
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.
-    SetV(unkc8, unk3c - PlayerCar(player)->body->position);
-    unkc8.y = 0;
-    SetV(unkd4, unk140 - PlayerCar(player)->body->position);
-    unkd4.y = 0;
+    SetV(toRacingLine, racingLinePoint - PlayerCar(player)->body->position);
+    toRacingLine.y = 0;
+    SetV(toPathPoint, pathPoint - PlayerCar(player)->body->position);
+    toPathPoint.y = 0;
     return 0.0f;
 }
 
 
-extern float DAT_00500d08;
 
 __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
@@ -1262,7 +1280,7 @@ float AIDriver::UpdatePredictedTarget()
     p = body->vel;
     p.y = 0;
     float speed = HorizontalLength(p);
-    if (speed > DAT_00500d08) {
+    if (speed > g_aiMaxPredictionSpeed) {
 #if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
       // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
       // The scaled p.y (0) is still stored as in the original. Old lines (commit b6b52a8):
@@ -1278,11 +1296,11 @@ float AIDriver::UpdatePredictedTarget()
 #endif
         float k;
         // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
-        p[0] *= (k = DAT_00500d08 / speed);
+        p[0] *= (k = g_aiMaxPredictionSpeed / speed);
         p[1] = p[1] * k;
         p[2] = p[2] * k;
     }
-    p = car->body->position + p * DAT_00500d00;
+    p = car->body->position + p * g_aiLookAheadTime;
     p.y = 0;
 
     // Advance while the next segment is closer than the current one.
@@ -1290,8 +1308,8 @@ float AIDriver::UpdatePredictedTarget()
     float dCur;
     float dNext;
     do {
-        dCur = FUN_0049d720(&p, cur);
-        dNext = FUN_0049d720(&p, next);
+        dCur = DistanceToSegment(&p, cur);
+        dNext = DistanceToSegment(&p, next);
         if (dCur > dNext) {
             prev = cur;
             cur = next;
@@ -1314,7 +1332,7 @@ float AIDriver::UpdatePredictedTarget()
     v0.z = u0->z - cur->a->position.z;
     v0.y = 0.0f;
     float len0 = v0.Length();
-    FUN_004b3dd0(&p, &cur->a->position, &v0, &n);
+    ClosestPointOnSegment(&p, &cur->a->position, &v0, &n);
     // 2026-12-23 (iteration 317): Vec3::operator- and Vec3::Length() for v0, v1, v2 and the gap (y is 0). Previous lines: commit ee7ce195.
     v0 = n - p;
     v0.y = 0.0f;
@@ -1323,7 +1341,7 @@ float AIDriver::UpdatePredictedTarget()
     v1.z = u1->z - u0->z;
     v1.y = 0.0f;
     float len1 = v1.Length();
-    FUN_004b3dd0(&p, u0, &v1, &n);
+    ClosestPointOnSegment(&p, u0, &v1, &n);
     v1 = n - p;
     v1.y = 0.0f;
     AiVec3 v2;
@@ -1334,7 +1352,7 @@ float AIDriver::UpdatePredictedTarget()
     v2.z = cur->b->position.z - u1->z;
     v2.y = 0.0f;
     float len2 = v2.Length();
-    FUN_004b3dd0(&p, u1, &v2, &n);
+    ClosestPointOnSegment(&p, u1, &v2, &n);
     v2 = n - p;
     v2.y = 0.0f;
 
@@ -1346,136 +1364,136 @@ float AIDriver::UpdatePredictedTarget()
     float lenGap = gap.Length();
     // 2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and t2 at function scope: the shared-expression numbers of the
     // squares below decide which operand loads first, and they need these counts (NOTES). Previous lines: commit ee7ce195.
-    float total = len2 + len1;
-    total += len0;
+    // 2026-12-24 (iteration 338): the sum is one statement again; the scopes of spline and t2 stay. Previous lines: commit 4b5812f9.
+    float total = len0 + (len2 + len1);
     Vec3Slot* spline;
     float t2;
 
     if (v0.Length() < v1.Length() && v0.Length() < v2.Length()) {
         // Nearest to the first piece.
-        float step0 = DAT_00500cfc / len0;
-        float step1 = DAT_00500cfc / len1;
+        float step0 = g_aiPathStep / len0;
+        float step1 = g_aiPathStep / len1;
         v0 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v0 -= *(ScenePoint*)cur->a;`, `n = *(ScenePoint*)u0 - *(ScenePoint*)cur->a;`.
         v0 -= cur->a->position;
         v0.y = 0.0f;
         n = *u0 - cur->a->position;
-        spline = &unk134;
+        spline = &splineParams;
         float t = v0.Length();
         t /= n.LengthXZYGrouped();
-        unk2c = t * len0 / total;
+        predictedSegmentPos = t * len0 / total;
         SetSpline(*spline, t);
         pathWidth = spline->Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
-        unk140.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
-        unk140.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
+        pathPoint.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
+        pathPoint.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
         t2 = t + step0;
         if (t2 <= 1.0f) {
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
-            unk14c.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
+            pathPointAhead.x = spline->Spline(prev->control[1].x, cur->a->position.x, u0->x, u1->x);
+            pathPointAhead.z = spline->Spline(prev->control[1].z, cur->a->position.z, u0->z, u1->z);
         } else {
             t2 = (t2 - 1.0f) * len0; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step1;
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-            unk14c.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+            pathPointAhead.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+            pathPointAhead.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
         }
     } else if (v2.Length() > v1.Length()) {
         // Nearest to the middle piece.
-        float step1 = DAT_00500cfc / len1;
-        float step2 = DAT_00500cfc / len2;
+        float step1 = g_aiPathStep / len1;
+        float step2 = g_aiPathStep / len2;
         v1 += p;
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v1 -= *(ScenePoint*)u0;`, `n = *(ScenePoint*)u1 - *(ScenePoint*)u0;`.
         v1 -= *u0;
         v1.y = 0.0f;
         n = *u1 - *u0;
-        spline = &unk134;
+        spline = &splineParams;
         float t = v1.Length();
         t /= n.LengthXZYGrouped();
-        unk2c = t * len1 + len0;
-        unk2c /= total;
+        predictedSegmentPos = t * len1 + len0;
+        predictedSegmentPos /= total;
         SetSpline(*spline, t);
         pathWidth = spline->Spline(cur->a->offset, cur->offsetControl0, cur->offsetControl1, cur->b->offset);
-        unk140.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-        unk140.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+        pathPoint.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+        pathPoint.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
         t2 = t + step1;
         if (t2 <= 1.0f) {
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
-            unk14c.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
+            pathPointAhead.x = spline->Spline(cur->a->position.x, u0->x, u1->x, cur->b->position.x);
+            pathPointAhead.z = spline->Spline(cur->a->position.z, u0->z, u1->z, cur->b->position.z);
         } else {
             t2 = (t2 - 1.0f) * len1; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * step2;
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-            unk14c.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+            pathPointAhead.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+            pathPointAhead.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
         }
     } else {
         // Nearest to the last piece.
-        float step2 = DAT_00500cfc / len2;
-        float stepGap = DAT_00500cfc / lenGap;
+        float step2 = g_aiPathStep / len2;
+        float stepGap = g_aiPathStep / lenGap;
         v2 += p; // v2.y is 0: the original copies p.y here; v2.y is reset below
         // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
         // lines (commit f1e7bcc): `v2 -= *(ScenePoint*)u1;`, `n = *(ScenePoint*)cur->b - *(ScenePoint*)u1;`.
         v2 -= *u1;
         v2.y = 0.0f;
         n = cur->b->position - *u1;
-        spline = &unk134;
+        spline = &splineParams;
         float t = v2.Length();
         t /= n.LengthXZYGrouped();
-        unk2c = t * len2 + len1 + len0;
-        unk2c /= total;
+        predictedSegmentPos = t * len2 + len1 + len0;
+        predictedSegmentPos /= total;
         SetSpline(*spline, t);
         pathWidth = spline->Spline(cur->offsetControl0, cur->offsetControl1, cur->b->offset, next->offsetControl0);
-        unk140.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-        unk140.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+        pathPoint.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+        pathPoint.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
         t2 = t + step2;
         if (t2 <= 1.0f) {
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
-            unk14c.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
+            pathPointAhead.x = spline->Spline(u0->x, u1->x, cur->b->position.x, next->control[0].x);
+            pathPointAhead.z = spline->Spline(u0->z, u1->z, cur->b->position.z, next->control[0].z);
         } else {
             t2 = (t2 - 1.0f) * len2; // original chains ((t2-1)*len)*step through one temp
             t2 = t2 * stepGap;
             SetSpline(*spline, t2);
-            unk14c.x = spline->Spline(u1->x, cur->b->position.x, next->control[0].x, next->control[1].x);
-            unk14c.z = spline->Spline(u1->z, cur->b->position.z, next->control[0].z, next->control[1].z);
-        unk14c.y = 0.0f;
+            pathPointAhead.x = spline->Spline(u1->x, cur->b->position.x, next->control[0].x, next->control[1].x);
+            pathPointAhead.z = spline->Spline(u1->z, cur->b->position.z, next->control[0].z, next->control[1].z);
+        pathPointAhead.y = 0.0f;
         }
     }
 
     // Blend the node values and take the line direction.
     // 2026-12-23 (iteration 317): fakematch: the blend in statements through a local (operand order). Previous line: commit ee7ce195.
-    float w = 1.0f - unk2c;
+    float w = 1.0f - predictedSegmentPos;
     w *= cur->a->width;
-    w += cur->b->width * unk2c;
-    unk24 = w;
-    unkec = cur->unk14;
+    w += cur->b->width * predictedSegmentPos;
+    predictedHalfWidth = w;
+    curve = cur->curve;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
     // *(Vec3*)&unk14c - *(Vec3*)&unk140);`.
-    SetV(unk60, unk14c - unk140);
-    side.x = unk60.z;
-    side.z = -unk60.x;
+    SetV(targetDirection, pathPointAhead - pathPoint);
+    side.x = targetDirection.z;
+    side.z = -targetDirection.x;
     side.y = 0;
-    unk48.y = 0;
+    steerTarget.y = 0;
     float inv = 1.0f / side.Length();
     side.x = side.x * inv;
     side.z = side.z * inv;
-    if (unk114) {
-        double width = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
-        unk48.x = side.x * width + unk140.x;
-        unk48.z = side.z * width + unk140.z;
+    if (inStartPhase) {
+        double width = (1.0f - startBlend) * startOffset + pathWidth * startBlend;
+        steerTarget.x = side.x * width + pathPoint.x;
+        steerTarget.z = side.z * width + pathPoint.z;
     } else {
         // 2026-12-23 (iteration 317): PathWidth(this) as in the exact UpdateLookAheadTarget. Previous lines: commit ee7ce195.
-        unk48.x = PathWidth(this) * side.x + unk140.x;
-        unk48.z = PathWidth(this) * side.z + unk140.z;
+        steerTarget.x = PathWidth(this) * side.x + pathPoint.x;
+        steerTarget.z = PathWidth(this) * side.z + pathPoint.z;
     }
 
     // Steering offset: the target's side of the car's heading.
     // 2026-12-21 (iteration 284): unk48 is a Vec3. Previous line (commit f1e7bcc): `n = *(ScenePoint*)&unk48;`.
-    n = unk48;
+    n = steerTarget;
     n -= car->body->position;
     // 2026-12-20 (iteration 283): n.y = 0 after the swap (the original's store sits between the z subtract and the px store either
     // way); written before it, VC6 kept the scaled n.z on the x87 stack for the steerOffset dot, the original stores and reloads it.
@@ -1484,11 +1502,8 @@ float AIDriver::UpdatePredictedTarget()
     n.x = n.z;
     n.z = -px;
     n.y = 0;
-    float lenN = n.Length();
-    float kN = 1.0f / lenN;
-    n[0] *= kN;
-    n[1] *= kN; // n.y is 0; scaling it anyway is what keeps the original's n.y * forward.y term below
-    n[2] *= kN;
+    // 2026-12-24 (iteration 337): the plain normalise (n.y is 0; scaling it keeps the original's n.y * forward.y term below). Previous lines: commit f36ec135.
+    n *= 1.0f / n.Length();
     // 2026-12-20 (iteration 283): parenthesised: VC6 had re-associated the sum to (z + x) + y; the original adds (y + z) + x (x87check
     // --sym --resolve --locals: 1 regrouped -> 0 differing events; the y term is 0 * forward.y, so only signed zeros could differ).
     // Previous line (commit 6fad110): `steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;`.
@@ -1499,10 +1514,10 @@ float AIDriver::UpdatePredictedTarget()
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(Vec3*)&unk3c - player->car->body->position);` / `((Vec3*)&unkc8)->y = 0;` / `SetV(unkd4, *(Vec3*)&unk140 -
     // player->car->body->position);`.
-    SetV(unkc8, unk3c - player->car->body->position);
-    unkc8.y = 0;
-    SetV(unkd4, unk140 - player->car->body->position);
-    unkd4.y = 0;
+    SetV(toRacingLine, racingLinePoint - player->car->body->position);
+    toRacingLine.y = 0;
+    SetV(toPathPoint, pathPoint - player->car->body->position);
+    toPathPoint.y = 0;
     return 0.0f;
 }
 #undef u0
@@ -1524,9 +1539,8 @@ struct AiVelocity {
     AiVelocity(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
     float Length() const
     {
-        // 2026-12-23 (iteration 333): fakematch: the sum in a local (see CanOvertake).
-        float squared = x * x + y * y + z * z;
-        return (float)sqrt(squared);
+        // fakematch (resolved 2026-12-24, iteration 338): the sum in a local was sqrtf's own float parameter (see CanOvertake). Previous lines: commit 4b5812f9.
+        return sqrtf(x * x + y * y + z * z);
     }
     float x, y, z;
 };
@@ -1560,7 +1574,7 @@ int AIDriver::CanOvertake(Player* other)
     double dz2 = (double)offset.z * offset.z;
     float distance = (float)sqrt(dz2 + offset.x * offset.x);
     float closeness = 15.0f - distance;
-    if (closeness < DAT_004e1348) {
+    if (closeness < 1.0f) {
         closeness = 1.0f;
     }
 #if 0 // 2026-12-22 (iteration 295): a.z named before a.y (operand-order rule: q1's a.y * a.y, now the newer leaf, is loaded first as in
@@ -1589,7 +1603,7 @@ int AIDriver::CanOvertake(Player* other)
         result = 1;
     }
     float factor = 0.0f;
-    if (speed1 > 5.0f || (speed1 > 2.0f && unk114 == 1) || other->local) {
+    if (speed1 > 5.0f || (speed1 > 2.0f && inStartPhase == 1) || other->local) {
         if (ratio >= 1.0f) {
             factor = (ratio * closeness + 1.0f) * 2.0f;
         }
@@ -1597,7 +1611,7 @@ int AIDriver::CanOvertake(Player* other)
     if (result) {
         factor *= 1.25f;
     }
-    unk9c = factor;
+    overtakeFactor = factor;
     return result;
 }
 
@@ -1612,7 +1626,7 @@ void AIDriver::UpdateTractionLimits()
     for (int i = 0; i < 4; i++) {
         Wheel* wheel = &car->wheel[i];
         if (wheel->touching && wheel->active) {
-            float v = car->wheel[i].value;
+            float v = car->wheel[i].lonSlipRatio;
             count++;
             sum += v;
             if (v > max) {
@@ -1624,28 +1638,28 @@ void AIDriver::UpdateTractionLimits()
         }
     }
     if (count == 0) {
-        unkb4 = 0;
+        wheelSpin = 0;
         return;
     }
     if (max > 0.2f) {
-        unkb4 = max - 0.2f;
+        wheelSpin = max - 0.2f;
     } else {
-        unkb4 = 0;
+        wheelSpin = 0;
     }
-    if (unkb4 < 0.0f) {
-        unkb4 = 0;
-    } else if (unkb4 > 1.0f) {
-        unkb4 = 1.0f;
+    if (wheelSpin < 0.0f) {
+        wheelSpin = 0;
+    } else if (wheelSpin > 1.0f) {
+        wheelSpin = 1.0f;
     }
     if (min < -0.2f && !(min < -1.0f)) {
-        unkb8 = -(min + 0.2f);
+        wheelLock = -(min + 0.2f);
     } else {
-        unkb8 = 0;
+        wheelLock = 0;
     }
-    if (unkb8 < 0.0f) {
-        unkb8 = 0;
-    } else if (unkb8 > 1.0f) {
-        unkb8 = 1.0f;
+    if (wheelLock < 0.0f) {
+        wheelLock = 0;
+    } else if (wheelLock > 1.0f) {
+        wheelLock = 1.0f;
     }
 }
 
@@ -1668,7 +1682,7 @@ void AIDriver::UpdateStuckState(float dt)
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = ((CarSub*)car->stageRef.stage)->surface[surface];
+                int grip = car->stageRef.stage->reset[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {
@@ -1699,11 +1713,11 @@ void AIDriver::UpdateStuckState(float dt)
                 return;
             }
         }
-        if (stuckState == 1 && DAT_00501518 * 1000.0f < stuckTime
-            || stuckState == 2 && DAT_0050151c * 1000.0f < stuckTime
-            || stuckState == 3 && DAT_00501520 * 1000.0f < stuckTime
-            || (float)stuckState == 4000.0f && (stuckTime > DAT_00501524 || rough != 0 && stuckTime > DAT_00501528)) {
-            DAT_00501450->Slot13(player);
+        if (stuckState == 1 && g_resetTimeAir * 1000.0f < stuckTime
+            || stuckState == 2 && g_resetTimeJam * 1000.0f < stuckTime
+            || stuckState == 3 && g_resetTimeOutOfTrack * 1000.0f < stuckTime
+            || (float)stuckState == 4000.0f && (stuckTime > g_resetTimeIllegal1 || rough != 0 && stuckTime > g_resetTimeIllegal2)) {
+            g_race.netRace->RespawnPlayer(player);
             stuckCooldown = 1000.0f;
         }
     }
@@ -1711,32 +1725,32 @@ void AIDriver::UpdateStuckState(float dt)
 
 // FUNCTION: RALLYTROPHY 0x49f790
 // SetSkill: copies the three skill multipliers of a difficulty.
-void AIDriver::SetSkill(int stage)
+void AIDriver::SetSkill(int rally)
 {
-    skill[0] = DAT_00500d78[stage][0];
-    skill[1] = DAT_00500d78[stage][1];
-    skill[2] = DAT_00500d78[stage][2];
+    skill[0] = g_aiSkillMultipliers[rally][0];
+    skill[1] = g_aiSkillMultipliers[rally][1];
+    skill[2] = g_aiSkillMultipliers[rally][2];
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0
 void AIDriver::UpdateWander()
 {
-    int difficulty = DAT_0050132c;
-    if (unk124 == unk12c) {
-        int n = DAT_00500db8[difficulty][0];
-        unk12c = (rand() % (2 * n) - n) * 0.01f + 1.0f;
-    } else if (unk12c > unk124) {
-        unk124 += 0.0001f;
+    int difficulty = g_options.difficulty;
+    if (steerWander == steerWanderTarget) {
+        int n = g_aiWanderAmplitudes[difficulty][0];
+        steerWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
+    } else if (steerWanderTarget > steerWander) {
+        steerWander += 0.0001f;
     } else {
-        unk124 -= 0.0001f;
+        steerWander -= 0.0001f;
     }
-    if (unk128 == unk130) {
-        int n = DAT_00500db8[difficulty][2];
-        unk130 = (rand() % (2 * n) - n) * 0.01f + 1.0f;
-    } else if (unk130 > unk128) {
-        unk128 += 0.0001f;
+    if (throttleWander == throttleWanderTarget) {
+        int n = g_aiWanderAmplitudes[difficulty][2];
+        throttleWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
+    } else if (throttleWanderTarget > throttleWander) {
+        throttleWander += 0.0001f;
     } else {
-        unk128 -= 0.0001f;
+        throttleWander -= 0.0001f;
     }
 }
 

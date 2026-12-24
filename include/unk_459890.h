@@ -71,7 +71,7 @@ struct DmgLight {
 struct DmgWheel {
     BYTE unk0[0x2a0];
     float brakeDamage;                 // 0x2a0 (Car+0x2c8): brake damage
-    float steer;                       // 0x2a4 (Car+0x2cc): steering damage
+    float steerDamage;                 // 0x2a4 (Car+0x2cc): steering damage
     BYTE unk2a8[0x330 - 0x2a8];
 };
 struct DmgSpring {
@@ -116,7 +116,7 @@ struct CarDamageView {
 #endif
     BYTE unk1f68[0x1bcf0 - 0x1f68];
     DmgLamp lamp[4];                   // 0x1bcf0
-    DmgMarker* marker;                 // 0x1bd30
+    DmgMarker* windowsMaterial;        // 0x1bd30
     BYTE unk1bd34[0x1bd40 - 0x1bd34];
 #if 0 // 2026-12-15 (iteration 217): Car::lightFrontLeft.. / glow (RebuildLights)
     DmgLight lightFrontLeft[3];        // 0x1bd40
@@ -129,8 +129,8 @@ struct CarDamageView {
 #endif
     BYTE unk1bd40[0x1bebc - 0x1bd40];
     BYTE unk1bebc[0x1c730 - 0x1bebc];
-    int hitA;                      // 0x1c730
-    int hitB;                      // 0x1c734
+    int trunkLoose;                // 0x1c730
+    int hoodLoose;                 // 0x1c734
 #if 0 // 2026-12-15 (iteration 214): Car::noFrontLight now
     int noFrontLight;                  // 0x1c738
 #endif

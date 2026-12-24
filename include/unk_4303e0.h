@@ -82,7 +82,7 @@ struct MusicSet {
     int current;                       // 0x04: next track
     const char* tracks[2];             // 0x08
 };
-extern MusicSet DAT_004f7ae8[4];       // 0x4f7ae8: sets 0..3 (the set index is Game::musicSet)
+extern MusicSet g_musicSets[14];      // 0x4f7ae8: the set index is Game::musicSet; 4..8 rally, 9..13 ambience
 
 class Game {
 public:
@@ -105,19 +105,19 @@ public:
     void DrawLongLine(float x, float y); // 0x4359f0
     void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60
     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
-    void FUN_00437cc0(float x, float y, float size); // 0x437cc0
+    void DrawBarStep(float x, float y, float size); // 0x437cc0
     void DrawConfirmBackground();               // 0x436ed0: background/overlay draw helper
     int ConfirmDialog(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
-    int FUN_00437770(int unused);      // 0x437770: second confirmation dialog (same body, other title)
+    int FrameConfirmDialog(int unused);      // 0x437770: second confirmation dialog (same body, other title)
 
     void DrawLineBox(float x, float y);
     void DrawLineLoadSave(float x, float y);
-    void FUN_004360c0(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
+    void DrawFlag(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
     void DrawMainMenu(int noPresent);
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-    int FUN_00436250(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
-    void FUN_00437e20(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
+    int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
+    void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
     int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
     // 2026-12-18 (iteration 269): FUN_00433bc0 is RunArcade, the main menu's arcade entry (src/unk_4303e0.cpp, evidence at the definition). Old line:
 #if 0
@@ -168,6 +168,7 @@ public:
     ReplayMenu replays;                // 0x29e4 (0x07)
     // 2026-12-15 (iteration 206): was `GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)`
     SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
+    SaveGame* GetSave() { return save; } // 2026-12-24 (iteration 340): SlotMenu::Frame reads it through this call (before the argument)
     // 2026-12-15 (iteration 206): was `GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)`
     ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
@@ -181,6 +182,7 @@ public:
     int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
     RaceSession session;               // 0x139080 (0x0d)
     // 2026-12-15 (iteration 235): the five fonts were declared TextRenderer* (the same class; include/glyph_font.h).
+    WrappedGlyphFont* GetBigText() const { return bigText; }
     WrappedGlyphFont* bigText;         // 0x1390b8
     // 2026-12-15 (iteration 241): was `WrappedGlyphFont* text1390bc;      // 0x1390bc` (the views GameView / MenuGame name it rankText).
     WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text (mpFont16)
@@ -228,7 +230,7 @@ public:
     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
     float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
     SfxRecord sfx[32];                 // 0x139490 (0x18)
-    int unk139890;                     // 0x139890
+    int videoFinished;                 // 0x139890
 };
 
 #endif

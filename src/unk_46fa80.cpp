@@ -49,23 +49,23 @@ WaterAnimator::~WaterAnimator()
 
 // original: FUN_0046fc10
 static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
-struct ClockI { BYTE pad[0x24]; int time; };
 // FUNCTION: RALLYTROPHY 0x46fc10
+// 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.
 // Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
 // masked into its own int; `saved[i]` is indexed and v stepped in the for increment; uv2 assigned field by field
 // (CopyV2).
 // History: analysis/history/unk_46fa80.md
 void WaterAnimator::Update()
 {
-    int now = ((ClockI*)DAT_0056b0ac)->time;
-    *(int*)&stamp = now;
-    float t = (float)(DAT_0056b0d0 & 0xffff);
+    int now = g_renderDevice->frame;
+    stamp = now;
+    float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
     Texture* tex = owner->textures[frame];
     // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&mesh->material->unk04 = tex;`: commit d3332be).
     mesh->material->texture2 = tex;
-    Vec2 d1 = (velocity1 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
-    Vec2 d2 = (velocity2 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
+    Vec2 d1 = (velocity1 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
+    Vec2 d2 = (velocity2 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
     EffectVertex* v = mesh->vertices;
     int n = mesh->vertexCount;
     for (int i = 0; i < n; i++, v++) {

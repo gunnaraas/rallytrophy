@@ -73,4 +73,4 @@ public:
     GlyphTail tail;             // 0x148; allocated size is 0x150
 };
 #endif
-int FUN_004ad1d0(float*, float*, float*, float*, float*, float*);
+int BoxesOverlap(float*, float*, float*, float*, float*, float*);

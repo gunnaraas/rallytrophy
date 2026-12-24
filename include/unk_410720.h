@@ -2,10 +2,10 @@
 #ifndef UNK_410720_H
 #define UNK_410720_H
 struct EffectUV { float x, y; };
-extern EffectUV DAT_00508438, DAT_00508430, DAT_00508428, DAT_00508420;  // waterfall layers: scale1, scale2, speed1, speed2
-extern EffectUV DAT_00508418, DAT_00508410;  // river1 scale, speed
-extern EffectUV DAT_00508408, DAT_00508400;  // river2 scale, speed
-extern EffectUV DAT_005083f8, DAT_005083f0, DAT_005083e8;  // water scale, speed1, speed2
-extern float DAT_005083e0;                   // water animation rate
-extern char DAT_004f3ba0[];                  // "data/global/effects/water_loop1000.tga" (digits patched in place)
+extern EffectUV g_waterfallScale1, g_waterfallScale2, g_waterfallSpeed1, g_waterfallSpeed2;  // waterfall layers: scale1, scale2, speed1, speed2 [0x508438, 0x508430, 0x508428, 0x508420]
+extern EffectUV g_river1Scale, g_river1Speed;  // river1 scale, speed [0x508418, 0x508410]
+extern EffectUV g_river2Scale, g_river2Speed;  // river2 scale, speed [0x508408, 0x508400]
+extern EffectUV g_waterScale, g_waterSpeed1, g_waterSpeed2;  // water scale, speed1, speed2 [0x5083f8, 0x5083f0, 0x5083e8]
+extern float g_waterAnimationRate;                   // water animation rate [0x5083e0]
+extern char g_waterLoopPath[];                  // "data/global/effects/water_loop1000.tga" (digits patched in place) [0x4f3ba0]
 #endif

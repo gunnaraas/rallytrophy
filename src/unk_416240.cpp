@@ -32,7 +32,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
     ~NpfRec();             // 0x40b480
 };
 #endif
-typedef char NpfRec_size_check[sizeof(NpfRec) == 0x2c ? 1 : -1];
+// 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
 struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
     std::string name;
     float height;          // +0x10
@@ -40,8 +40,7 @@ struct SfxRec {            // sound table entry (stride 0x20) in the Game object
     float nearDist;        // +0x18
     float farDist;         // +0x1c
 };
-extern int DAT_0050143c;
-extern char DAT_00508440[];   // _itoa scratch buffer
+extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
 // first appends out of line, then appends expanded around _Grow (0x402980) / _Eos (0x402960) calls, and the
@@ -51,9 +50,9 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
 
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
-static inline T_56b0b0* Snd() { return DAT_0056b0b0; }   // the sound system, at every use in LoadSoundFiles
+static inline T_56b0b0* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 // fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
-static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)DAT_0056b0c8 + 0x139490))[i]; }
+static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))[i]; }
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
@@ -92,7 +91,7 @@ void Stage::LoadSoundFiles()
     std::string path = name;
     do {
         path += "data/stage";
-        _itoa(stageCount, num, 10);
+        _itoa(stageNumber, num, 10);
         path += num;
         path += ".npf";
         if (File::Exists(path.c_str())) {
@@ -105,26 +104,26 @@ void Stage::LoadSoundFiles()
                 int count;
                 f.Read(&count, 4);
                 npfCount = count;
-                NpfRec* recs = new NpfRec[count];
+                SurfaceZone* recs = new SurfaceZone[count];
                 npfRecs = recs;
                 for (int i = 0; i < count; i++) {
-                    NpfRec* r = recs + i;
+                    SurfaceZone* r = recs + i;
                     for (int j = 0; j < 4; j++) {
                         int tmp;
                         f.Read(&tmp, 4);
-                        r->id[j] = (char)tmp;
+                        r->sound[j] = (char)tmp;
                         if (tmp != -1)
                             Snd()->LoadSpeech(tmp);
                     }
-                    f.Read(r->pointA, 0xc);
-                    f.Read(r->pointB, 0xc);
+                    f.Read(&r->position, 0xc);
+                    f.Read(&r->direction, 0xc);
                 }
             }
             f.Close();
         }
         path = name;
         path += "data/stage";
-        _itoa(stageCount, num, 10);
+        _itoa(stageNumber, num, 10);
         path += num;
         path += ".spf";
         DEBUG_LOG("load soundfile %s", path.c_str());
@@ -149,7 +148,7 @@ void Stage::LoadSoundFiles()
                 src[i].is3D = true;
                 src[i].loop = true;
                 src[i].SetSample(Snd()->LoadSample(path.c_str()));
-                src[i].SetVolume(r->volume * DAT_0050143c / 100);
+                src[i].SetVolume(r->volume * g_volumes.effects / 100);
                 src[i].SetRange(r->nearDist, r->farDist);
                 pos.y = pos.y + r->height;
                 src[i].SetPosition(&pos);
@@ -167,20 +166,20 @@ void Stage::LoadSoundFiles()
 // History: analysis/history/unk_416240.md
 // 2026-12-15 (iteration 221): was S10Stage::FindZone (S10CellSub zones, soundPointCount); the object is the Stage, the cell an StCell whose
 // vector<int> lists.e (cell + 0x4c) holds the zone pointers, and the 0x24cc word is Stage::signCount.
-S10Zone* Stage::FindZone(float* p)
+SurfaceZone* Stage::FindZone(float* p)
 {
-    S10Zone* found = 0;
+    SurfaceZone* found = 0;
     TimedLists* lists = &Cell(p)->lists;
     if (npfCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
         float best = 1000000.0f;
         for (int i = 0; i < (int)lists->e.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};
-            const float* c = ((S10Zone*)lists->e[i])->pos;
+            const float* c = &((SurfaceZone*)lists->e[i])->position.x;
             float dx = q[0] - c[0];
             float dz = q[2] - c[2];
             float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = (S10Zone*)lists->e[i];
+                found = (SurfaceZone*)lists->e[i];
                 best = d2;
             }
         }
@@ -189,71 +188,24 @@ S10Zone* Stage::FindZone(float* p)
 }
 
 // FUNCTION: RALLYTROPHY 0x416a40
-// SYMBOL: ?insert@?$vector@US10Elem@@V?$allocator@US10Elem@@@std@@@std@@QAEXPAUS10Elem@@IABU3@@Z
+// SYMBOL: ?insert@?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAEXPAUTrackPoint@@IABU3@@Z
 // std::vector<S10Elem>::insert(iterator, size_type, const S10Elem&): the real VC6 template instance (the hand-written
 // S10Vec::Insert copy of it never matched). The element is a 16-float block with an element-wise copy constructor,
 // then a float and an int, with an out-of-line destructor. The float matters: VC6 hoists the int out of the fill
 // loop but re-reads the float each iteration, as the original does.
+// 2026-12-24 (iteration 343): the element is TrackPoint (include/unk_414750.h); S10Elem, S10Mat, S10Rec, S10Copy and the pointer that forced the
+// instance (an initialiser the original does not have) are gone. Previous lines: commit 34835ac4.
 typedef void Inst_416a40();
 
-struct S10Raw { int d[16]; int a; int b; };
-
 // FUNCTION: RALLYTROPHY 0x416d40
+// SYMBOL: ?_Construct@std@@YAXPAUTrackPoint@@ABU2@@Z
 // Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
-void __cdecl S10Copy(S10Rec* a, const S10Rec* b)
+typedef void Inst_416d40();
+
+// Forces the instance into this object (Stage::AddPoint in src/unk_414870.cpp is what calls it); nothing calls this function.
+#pragma inline_depth(0)
+void UseTrackPointInsert(std::vector<TrackPoint>& points, const TrackPoint& point)
 {
-    if (a) {
-        a->d[0] = b->d[0];
-        a->d[1] = b->d[1];
-        a->d[2] = b->d[2];
-        a->d[3] = b->d[3];
-        a->d[4] = b->d[4];
-        a->d[5] = b->d[5];
-        a->d[6] = b->d[6];
-        a->d[7] = b->d[7];
-        a->d[8] = b->d[8];
-        a->d[9] = b->d[9];
-        a->d[10] = b->d[10];
-        a->d[11] = b->d[11];
-        a->d[12] = b->d[12];
-        a->d[13] = b->d[13];
-        a->d[14] = b->d[14];
-        a->d[15] = b->d[15];
-        int t = b->d[17];
-        a->d[16] = b->d[16];
-        a->d[17] = t;
-    }
+    points.insert(points.end(), 1, point);
 }
-struct S10Mat {
-    float f[16];
-    S10Mat() {}
-    S10Mat& operator=(const S10Mat& o) { memcpy(this, &o, sizeof(*this)); return *this; }
-    S10Mat(const S10Mat& o)
-    {
-        f[0] = o.f[0];
-        f[1] = o.f[1];
-        f[2] = o.f[2];
-        f[3] = o.f[3];
-        f[4] = o.f[4];
-        f[5] = o.f[5];
-        f[6] = o.f[6];
-        f[7] = o.f[7];
-        f[8] = o.f[8];
-        f[9] = o.f[9];
-        f[10] = o.f[10];
-        f[11] = o.f[11];
-        f[12] = o.f[12];
-        f[13] = o.f[13];
-        f[14] = o.f[14];
-        f[15] = o.f[15];
-    }
-};
-struct S10Elem {
-    S10Mat m;
-    float a;
-    int b;
-    ~S10Elem();
-};
-typedef std::vector<S10Elem> S10ElemVec;
-typedef void (S10ElemVec::*S10ElemInsert)(S10Elem*, unsigned int, const S10Elem&);
-S10ElemInsert g_s10ElemInsert_416a40 = &S10ElemVec::insert; // the address-of forces the out-of-line instance
+#pragma inline_depth()

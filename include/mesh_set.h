@@ -23,6 +23,7 @@ public:
     ~MeshSet();                        // 0x401c30 (out-of-line, non-virtual)
     void Interp(float t);              // 0x4021b0
     void Load(class ModelFile* file);  // 0x401cf0: the frameNN parts of a loaded model (include/unk_4af950.h)
+    ModelObject* GetOwner() const { return owner; } // 2026-12-24 (iteration 340): an inline site of the originals' string budgets
     int loop;                          // 0x00
     int frames;                        // 0x04
     int count;                         // 0x08
@@ -39,6 +40,6 @@ public:
 #if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
     MeshPoint tint;                      // 0x14
 #endif
-    Vec3 tint;                         // 0x14
+    Vec3 position;                     // 0x14
 };
 #endif

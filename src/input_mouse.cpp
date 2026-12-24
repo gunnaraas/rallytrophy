@@ -3,18 +3,16 @@
 // ctype<wchar_t>::id initialiser pair at 0x4b6d90; the keyboard code (0x4b6dc0..0x4b7490, pair at 0x4b7460) is the next TU (input.cpp).
 // Merging by interleave was wrong: the _$E stubs sit after this TU's pair, not between its functions.
 #include "rallytrophy.h"
-#include "vec2.h"
+#include "mouse_cursor.h"
 
-float DAT_0057ba00;
-float DAT_0057ba04;
-HHOOK DAT_0057ba08;
-int DAT_0057ba0c;
-int DAT_0057ba10;
-int DAT_0057ba14;
-int DAT_0057ba18;
-int DAT_0057ba1c;
-int DAT_0057ba20;
-int DAT_0057ba24;
+HHOOK g_mouseHook;  // 0x57ba08
+int g_mouseHookUsers;  // 0x57ba0c
+int g_leftButtonDown;  // 0x57ba10
+int g_leftButtonReleased;  // 0x57ba14
+int g_rightButtonDown;  // 0x57ba18
+int g_rightButtonReleased;  // 0x57ba1c
+int g_leftButtonPressed;  // 0x57ba20
+int g_rightButtonPressed;  // 0x57ba24
 
 extern LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data);
 
@@ -48,9 +46,8 @@ MousePosition MouseInput::cursor;
 // with `static int` / `static float[2]` / `static Vec2` probes: winmain.cpp's _$E18.. become _$E19..), so the shared header
 // would renumber the static-initialiser symbols of every TU (487 `// SYMBOL: _$E` anchors in 98 files) and it flips the
 // LoadConfig 0x411600 / SaveGame::LoadSlot 0x44d6a0 reactors. MouseInput::GetPosition 0x4243c0 returns the same 0x57ba00.
-struct MouseState {
-    static Vec2 cursor;                // 0x57ba00: MouseInput's cursor
-};
+// 2026-12-24 (iteration 343): the holder is in include/mouse_cursor.h and is the only storage: the hook and the menus had g_mouseX / g_mouseY.
+// Previous lines: commit 34835ac4.
 Vec2 MouseState::cursor(0, 0);
 
 // FUNCTION: RALLYTROPHY 0x4b6ac0
@@ -58,25 +55,26 @@ Vec2 MouseState::cursor(0, 0);
 // 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (previous line `T_56b0c0::T_56b0c0()`: commit 495f1c4).
 MouseInput::MouseInput()
 {
-    if (DAT_0057ba0c < 1) {
+    if (g_mouseHookUsers < 1) {
         DWORD threadId = GetCurrentThreadId();
-        DAT_0057ba08 = SetWindowsHookExA(
+        g_mouseHook = SetWindowsHookExA(
             WH_MOUSE, MouseHookProc, 0, threadId);
-        if (!DAT_0057ba08) {
-            throw assertion_error("Unable to hook mouse");
+        if (!g_mouseHook) {
+            // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was assertion_error. Previous lines: commit acb60c81.
+            throw std::runtime_error("Unable to hook mouse");
         }
     }
-    DAT_0057ba0c++;
+    g_mouseHookUsers++;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6bf0
 // 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (previous line `T_56b0c0::~T_56b0c0()`: commit 495f1c4).
 MouseInput::~MouseInput()
 {
-    DAT_0057ba0c--;
-    if (DAT_0057ba0c == 0) {
-        UnhookWindowsHookEx(DAT_0057ba08);
-        DAT_0057ba08 = 0;
+    g_mouseHookUsers--;
+    if (g_mouseHookUsers == 0) {
+        UnhookWindowsHookEx(g_mouseHook);
+        g_mouseHook = 0;
     }
 }
 
@@ -86,39 +84,39 @@ MouseInput::~MouseInput()
 LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 {
     if (code < 0) {
-        return CallNextHookEx(DAT_0057ba08, code, message, data);
+        return CallNextHookEx(g_mouseHook, code, message, data);
     }
 
-    DAT_0057ba14 = 0;
-    DAT_0057ba1c = 0;
+    g_leftButtonReleased = 0;
+    g_rightButtonReleased = 0;
     int* point = (int*)data;
     switch (message) {
     case 0x200:
-        DAT_0057ba00 = (float)point[0];
-        DAT_0057ba04 = (float)point[1];
+        MouseState::cursor.x = (float)point[0];
+        MouseState::cursor.y = (float)point[1];
         break;
     case 0x201:
-        DAT_0057ba10 = 1;
-        DAT_0057ba20 = 1;
+        g_leftButtonDown = 1;
+        g_leftButtonPressed = 1;
         break;
     case 0x202:
-        if (DAT_0057ba10 == 1) {
-            DAT_0057ba14 = 1;
+        if (g_leftButtonDown == 1) {
+            g_leftButtonReleased = 1;
         }
-        DAT_0057ba10 = 0;
+        g_leftButtonDown = 0;
         break;
     case 0x204:
-        DAT_0057ba18 = 1;
-        DAT_0057ba24 = 1;
+        g_rightButtonDown = 1;
+        g_rightButtonPressed = 1;
         break;
     case 0x205:
-        if (DAT_0057ba18 == 1) {
-            DAT_0057ba1c = 1;
+        if (g_rightButtonDown == 1) {
+            g_rightButtonReleased = 1;
         }
-        DAT_0057ba18 = 0;
+        g_rightButtonDown = 0;
         break;
     }
-    return CallNextHookEx(DAT_0057ba08, code, message, data);
+    return CallNextHookEx(g_mouseHook, code, message, data);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6d00

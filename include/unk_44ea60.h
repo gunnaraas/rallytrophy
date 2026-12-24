@@ -8,14 +8,19 @@
 struct SlotRecord {
     char name[0x20];                   // 0x00: slot name (edited text is copied here)
     int kind;                          // 0x20: 0 = unused, 1 = full record, other = short record
-    int index;                         // 0x24: text index (+0xb4) / game table index
-    int value;                         // 0x28
-    int pad2c;                         // 0x2c
+    int rally;                         // 0x24: text index (+0xb4) / game table index
+    int stage;                         // 0x28
+    int difficulty;                    // 0x2c
     SYSTEMTIME when;                   // 0x30: date and time shown in the last row
-    int count1;                        // 0x40
-    int count2;                        // 0x44
+    int place;                         // 0x40
+    int rank;                          // 0x44
     char text[0x20];                   // 0x48: pre-built value text (the first player's name in a slot file header)
     int remaining;                     // 0x68: players that are not in the first group (slot file header)
+    // 2026-12-24 (iteration 340): accessors; the DrawField functions need their inline call sites for the original's std::string calls.
+    int GetRally() const { return rally; }
+    int GetStage() const { return stage; }
+    int GetPlace() const { return place; }
+    int GetRank() const { return rank; }
 };
 
 // The profile manager at Game+0x2dcc (module 0x44e3e0).

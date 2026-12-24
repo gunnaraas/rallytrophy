@@ -93,7 +93,7 @@ void Texture::Init(const char* fileName)
     flags = 0;
     uploaded = 0;
     unk50 = 1;
-    unk14 = 0;
+    id = 0;
     unk20 = 0;
     device = 0;
     image = 0;
@@ -174,10 +174,10 @@ void Texture::EnableAlpha()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8490
-void Texture::SetState(int a, int b, int c)
+void Texture::CopyFrom(Texture* source, int x, int y)
 {
     if (device)
-        device->textures->SetState(this, a, b, c);
+        device->textures->CopyFrom(this, source, x, y);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a84c0

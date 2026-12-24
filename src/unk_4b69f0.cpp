@@ -2,33 +2,30 @@
 #include "unk_4b2530.h"
 #include <math.h>
 #include <string.h>
-#include "unk_468c40.h"
 #include "unk_41c390.h"
 #include "unk_40c280.h"
-extern int DAT_0050243c;
-extern MSG DAT_0057b9d8;
-extern BOOL (WINAPI *DAT_004e1198)(LPMSG,HWND,UINT,UINT,UINT);
-extern LRESULT (WINAPI *DAT_004e1194)(const MSG*);
-extern BOOL (WINAPI *DAT_004e1190)(const MSG*);
-extern void (__cdecl *DAT_0059b2f8)();
+int g_messageLoopRunning = 1;  // 0x50243c
+MSG g_message;  // 0x57b9d8
+char g_quitRequested;  // 0x57b9f4
 // FUNCTION: RALLYTROPHY 0x4b69f0
+// 2026-12-24 (iteration 341): the argument is the RenderDevice (m_active, was a raw offset). Previous lines: commit a8c87605.
 int __cdecl PumpMessages(int wait)
 {
-    if(!DAT_0050243c)return 0;
-    BOOL (WINAPI *peek)(LPMSG,HWND,UINT,UINT,UINT)=DAT_004e1198;
-    BOOL (WINAPI *translate)(const MSG*)=DAT_004e1190;
-    LRESULT (WINAPI *dispatch)(const MSG*)=DAT_004e1194;
+    if(!g_messageLoopRunning)return 0;
+    BOOL (WINAPI *peek)(LPMSG,HWND,UINT,UINT,UINT)=PeekMessageA;
+    BOOL (WINAPI *translate)(const MSG*)=TranslateMessage;
+    LRESULT (WINAPI *dispatch)(const MSG*)=DispatchMessageA;
     int waiting=wait!=0;
     int r;
-    while((r=peek(&DAT_0057b9d8,0,0,0,1))==1 || waiting) {
+    while((r=peek(&g_message,0,0,0,1))==1 || waiting) {
         if(r) {
-            if(DAT_0057b9d8.message==0x12) {DAT_0050243c=0;DAT_0057b9f4=1;break;}
-            translate(&DAT_0057b9d8);dispatch(&DAT_0057b9d8);
+            if(g_message.message==0x12) {g_messageLoopRunning=0;g_quitRequested=1;break;}
+            translate(&g_message);dispatch(&g_message);
         } else if(waiting) {
-            if(*(char*)(wait+0x28))break;
-            DAT_0059b2f8();
+            if(((RenderDevice*)wait)->m_active)break;
+            WaitMessage();
         }
     }
-    return DAT_0050243c;
+    return g_messageLoopRunning;
 }
 

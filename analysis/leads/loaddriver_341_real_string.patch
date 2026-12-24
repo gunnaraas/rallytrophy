@@ -1,0 +1,136 @@
+--- a/src/unk_452b20.cpp
++++ b/src/unk_452b20.cpp
+@@ -1330,8 +1330,8 @@
+     BYTE unk2020[0x2028 - 0x2020];
+     ModelObject* coDriverBody;         // 0x2028
+     ModelObject* coDriverHead;         // 0x202c
+-    float coBodyPos[3];                // 0x2030
+-    float coHeadPos[3];                // 0x203c
++    Vec3 coBodyPos;                // 0x2030
++    Vec3 coHeadPos;                // 0x203c
+     BYTE unk2048[0x2080 - 0x2048];
+ #if 0 // 2026-12-15 (iteration 239): MeshSet (LoadDriverMeshSet retired)
+     LoadDriverMeshSet* armLeftLo;      // 0x2080
+@@ -1348,8 +1348,8 @@
+     MeshSet* transLo;        // 0x2090
+     MeshSet* transHi;        // 0x2094
+     BYTE unk2098[0x20c4 - 0x2098];
+-    float driverBodyPos[3];            // 0x20c4
+-    float driverHeadPos[3];            // 0x20d0
++    Vec3 driverBodyPos;            // 0x20c4
++    Vec3 driverHeadPos;            // 0x20d0
+ };
+ 
+ 
+@@ -1417,6 +1417,7 @@
+     }
+ };
+ 
++static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+ // FUNCTION: RALLYTROPHY 0x455070
+ // Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
+ // transmission models.
+@@ -1427,19 +1428,15 @@
+ {
+     LoadDriverView* c = (LoadDriverView*)this;
+     int i;
+-    LDStd path;
++    std::string path;
+     {
+-        float* v = c->driverBodyPos;
+-        v[0] = v[1] = v[2] = 0;
+-        v = c->driverHeadPos;
+-        v[0] = v[1] = v[2] = 0;
+-        v = c->coBodyPos;
+-        v[0] = v[1] = v[2] = 0;
+-        v = c->coHeadPos;
+-        v[0] = v[1] = v[2] = 0;
+-    }
+-    path.AssignA(dir);
+-    path.AppendOut("driver.bmf", strlen("driver.bmf"));
++        SetZero(c->driverBodyPos);
++        SetZero(c->driverHeadPos);
++        SetZero(c->coBodyPos);
++        SetZero(c->coHeadPos);
++    }
++    path = dir;
++    path += "driver.bmf";
+     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
+     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
+ #if 0
+@@ -1459,22 +1456,18 @@
+         if (!_stricmp(name, "driver_body")) {
+             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
+             c->driverBody = o;
+-            c->driverBodyPos[0] = o->position.x;
+-            c->driverBodyPos[1] = o->position.y;
+-            c->driverBodyPos[2] = o->position.z;
++            c->driverBodyPos = o->position;
+         } else if (!_stricmp(name, "driver_head")) {
+             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
+             c->driverHead = o;
+-            c->driverHeadPos[0] = o->position.x;
+-            c->driverHeadPos[1] = o->position.y;
+-            c->driverHeadPos[2] = o->position.z;
++            c->driverHeadPos = o->position;
+         }
+     }
+     for (i = 0; i < (int)driver.objects.size(); i++) {
+         delete driver.objects[i];
+     }
+-    path.AssignA(dir);
+-    path.AppendOut("co_driver.bmf", strlen("co_driver.bmf"));
++    path = dir;
++    path += "co_driver.bmf";
+     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
+     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
+ #if 0
+@@ -1493,16 +1486,12 @@
+         if (!_stricmp(name, "co_driver_body")) {
+             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
+             c->coDriverBody = o;
+-            c->coBodyPos[0] = o->position.x;
+-            c->coBodyPos[1] = o->position.y;
+-            c->coBodyPos[2] = o->position.z;
++            c->coBodyPos = o->position;
+             o->AttachTo(c->body);
+         } else if (!_stricmp(name, "co_driver_head")) {
+             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
+             c->coDriverHead = o;
+-            c->coHeadPos[0] = o->position.x;
+-            c->coHeadPos[1] = o->position.y;
+-            c->coHeadPos[2] = o->position.z;
++            c->coHeadPos = o->position;
+             o->AttachTo(c->body);
+         }
+     }
+@@ -1525,23 +1514,22 @@
+             delete file.objects[i];                                                                  \
+         }                                                                                            \
+     }
+-#define ASSIGN(s, d) s.AssignA(d)
+-#define APPEND(s, f) s.AppendOut(f, strlen(f))
++#define ASSIGN(s, d) s = d
++#define APPEND(s, f) s += f
+     LOADDRIVER_OPTIONAL("arm_left_lo.bmf", armLeftLo)
+ #undef ASSIGN
+ #undef APPEND
+-#define ASSIGN(s, d) s.AssignStd(d)
+-#define APPEND(s, f) s.AppendStd(f)
++#define ASSIGN(s, d) s = d
++#define APPEND(s, f) s += f
+     LOADDRIVER_OPTIONAL("arm_left_hi.bmf", armLeftHi)
+     LOADDRIVER_OPTIONAL("arm_right_lo.bmf", armRightLo)
+ #undef APPEND
+-#define APPEND(s, f) s.AppendStd(f)
++#define APPEND(s, f) s += f
+     LOADDRIVER_OPTIONAL("arm_right_hi.bmf", armRightHi)
+     LOADDRIVER_OPTIONAL("transmission_lo.bmf", transLo)
+ #undef ASSIGN
+-#define ASSIGN(s, d) s.AssignC(d)
++#define ASSIGN(s, d) s = d
+     LOADDRIVER_OPTIONAL("transmission_hi.bmf", transHi)
+-    Bal(1); Bal(1); Bal(1); Bal(1); 
+ }
+ 
+ // ---- J: wiper and rain loaders ----

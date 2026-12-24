@@ -12,11 +12,7 @@
 // 2026-12-14 (iteration 189): the definition moved to stage_animator.h (one class; ShadowInterface and StageAnimatorBase were its other names).
 #include "stage_animator.h"
 
-// The global clock (DAT_0056b0ac); only the time stamp is read.
-struct StageClock {
-    BYTE unk0[0x24];
-    float time;                        // 0x24
-};
+// 2026-12-24 (iteration 341): StageClock was the RenderDevice (frame at +0x24). Previous lines: commit 14e29c31.
 
 class TexScroller : public StageAnimator {
 public:

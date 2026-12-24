@@ -1,5 +1,6 @@
 // Race session (in-race game loop object, 0x491fb0-0x4952af): the small
 // functions. Types are in include/unk_481390.h.
+#include "color_f.h"
 #include "nullstr.h"
 #include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
 #include <string>
@@ -12,7 +13,6 @@
 #include "unk_44ea60.h"
 #include "unk_44d260.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
 #include "unk_404100.h"
-#include "stage_record.h"
 // 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
@@ -24,29 +24,35 @@
 #include "unk_441370.h"
 #include "unk_4303e0.h"
 #include "debug_log.h"
+#include "unk_4563e0.h"                 // CameraTable::presets
+#include "config_type.h"
+#include "game_options.h"
+#include "game_state.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-extern ConfigKey DAT_004ffab0[];       // data/settings/video.ini keys
+int g_nextScreenshot = 1;  // 0x4ffaac
+ConfigKey g_videoKeys[1] = {   // 0x4ffab0
+    { "VideoOutFps", CONFIG_INT },
+};
+int g_cameraViews[6] = {8, 6, 7, 0, 1, 2};  // 0x4ffab8: camera view per GameOptions::selectedCamera
 void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
-extern float DAT_00508d94, DAT_00508d98, DAT_00508d9c;
-extern float DAT_00508db4, DAT_00508db8, DAT_00508dbc;
 
 // FUNCTION: RALLYTROPHY 0x491fb0
 RaceSession::RaceSession()
 {
-    m_unk34 = 0;
+    m_input = 0;
     LoadCameraPresets();
     m_countdown = 0;
     m_fps = 25;
     m_unk2c = 1;
     m_unk28 = 0;
-    m_unk20 = 0;
+    m_videoOut = 0;
     m_followed = 0;
     Config config;
-    config.Define(DAT_004ffab0, 1);
+    config.Define(g_videoKeys, 1);
     config.Load("data/settings/video.ini", true, false, 0);
     m_fps = config.GetInt("VideoOutFps");
     config.Close();
@@ -66,21 +72,21 @@ void RaceSession::CreateCountdown()
     if (!m_countdown) {
         m_countdown = new Sprite("CountDown");
         m_countdown->texture = new Texture("Data/Global/Overlay/CountDown.tga", 0x840, 1);
-        m_countdown->texture->Upload(DAT_0056b0ac);
-        m_countdown->unk9c = 2;
-        m_countdown->unk98 = 15;
-        m_countdown->unk18 = 5;
-        m_countdown->unk1c = 6;
-        m_countdown->unk60[0] = 1.0f;
-        m_countdown->unk60[1] = 1.0f;
-        m_countdown->unk60[2] = 1.0f;
-        m_countdown->unk60[3] = 1.0f;
-        m_countdown->unk20 = 2;
-        m_countdown->unk40[0] = 1.0f;
-        m_countdown->unk40[1] = 1.0f;
-        m_countdown->unk40[2] = 1.0f;
-        m_countdown->unk40[3] = 1.0f;
-        m_countdown->unk24 = 4;
+        m_countdown->texture->Upload(g_renderDevice);
+        m_countdown->flags = 2;
+        m_countdown->materialSources = 15;
+        m_countdown->srcBlend = 5;
+        m_countdown->destBlend = 6;
+        m_countdown->emissive[0] = 1.0f;
+        m_countdown->emissive[1] = 1.0f;
+        m_countdown->emissive[2] = 1.0f;
+        m_countdown->emissive[3] = 1.0f;
+        m_countdown->colorOp = 2;
+        m_countdown->diffuse[0] = 1.0f;
+        m_countdown->diffuse[1] = 1.0f;
+        m_countdown->diffuse[2] = 1.0f;
+        m_countdown->diffuse[3] = 1.0f;
+        m_countdown->alphaOp = 4;
     }
 }
 
@@ -97,27 +103,13 @@ void RaceSession::DestroyCountdown()
 // 2026-12-22 (iteration 314): definitions put in address order (Run, RunAttract, RaceLoop, RecordStageProgress,
 // HandleCameraKeys, UpdateViewport, PickBestPlayer, DrawCountdown), the order of the original source.
 
-extern BYTE DAT_0057ba58[];            // camera key states (0x57ba58-0x57ba61)
-extern int DAT_00501328;               // selected camera
-extern BYTE DAT_00501470;              // demo/attract flag
 
 // A std::string whose append(s, n) the original calls out of line (0x403ba0) at every site.
-class TitleString : public std::string {
-public:
-    TitleString() {}
-    void AppendN(const char* s, size_t n);
-    TitleString& operator+=(const char* s)
-    {
-        AppendN(s, strlen(s));
-        return *this;
-    }
-};
-#pragma auto_inline(off)
-void TitleString::AppendN(const char* s, size_t n)
-{
-    append(s, n);
-}
-#pragma auto_inline(on)
+// 2026-12-24 (iteration 340): Run 0x4921d0 and RunAttract 0x492e40 with std::string (ReplayName too) are 4238 / 3171 and 2890 / 2050 bytes: every
+// append is expanded, so many inline sites are missing in both; not found.
+// 2026-12-24 (iteration 343): found: TitleString and ReplayName are gone, both functions are exact with std::string. Measured with tools/c2trace (inlsim.py): Run needs
+// 19 to 24 inline sites after the second title, RunAttract 3 or more between its two loading texts; the accessors of game_state.h, LoadScreen, Player, RaceMode and
+// Camera are those sites (inferred; their names are ours). Previous lines: commit 34835ac4.
 
 // 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
 inline void SceneName::Assign(const char* text)
@@ -130,50 +122,9 @@ inline void SceneName::Assign(const char* text)
 }
 
 
-// A std::string (VC6 layout) whose _Tidy, _Grow and _Eos the original calls out of line
-// (0x402700, 0x402980, 0x402960) while assign/append are expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class ReplayName {
-public:
-    ReplayName(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~ReplayName() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
 
-extern int DAT_00565508, DAT_005654fc, DAT_00565500;
-extern float DAT_005012f8;
-void FUN_004701b0(void* a);            // cdecl
+extern int g_gameOverVariant, g_finalStageOfRally, g_lastLocalPlayer;  // 0x565508 [0x5654fc, 0x565500]
+void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
 // (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
 #if 0
@@ -207,24 +158,25 @@ struct GameCacheView {
 // History: analysis/history/unk_491fb0.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    int pad[4]; // fakematch: 16-byte frame block for the unused CarInput argument; with the sizes below it gives the original slot order
+    // fakematch (resolved 2026-12-24, iteration 340): the frame has 16 bytes whose address goes to CarInput and nothing else uses; RunAttract has the same block. Previous lines: commit 2e8ec187.
+    int inputArgument[4];
     int result;
-    m_unk30 = demo;
-    DAT_00565508 = 0;
+    m_demo = demo;
+    g_gameOverVariant = 0;
     result = 1;
-    m_unk19 = a;
-    m_unk1a = b;
+    m_lastStage = a;
+    m_lastRally = b;
     LoadScreen* label = new LoadScreen;
-    TitleString text;
-    TitleString title;
-    char number[5]; // fakematch: declared size sets the slot weight (refs / size), which orders the frame like the original
-    int rally = mode->unk28;
+    std::string text;
+    std::string title;
+    char number[5]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; RunAttract is exact with the same size
+    int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!DAT_00501458) {
+    if (!IsArcadeMode()) {
         title += GetText(0x1a);
         title += " ";
-        int stageNumber = mode->unk2c;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
@@ -232,69 +184,71 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += " ";
         title += GetText(0x1b);
         title += " ";
-        int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[rally].best, number, 10);
+        int stageNumber = mode->GetStage();
+        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
     text = title;
     text += GetText(0x136);
-    WrappedGlyphFont* font = DAT_0056b0c8->text;
-    label->mode = 0;
-    label->font = font;
+    WrappedGlyphFont* font = g_game->text;
+    label->SetMode(0);
+    label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->offset = 0.0f;
-    label->scale = 0.5f;
+    label->SetOffset(0.0f);
+    label->SetScale(0.5f);
     label->Draw(0.0f);
-    DAT_0056b0c8->SwitchMusic(3, 0);
+    g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
     DrawContext* helper = new DrawContext;
-    m_unk0c = helper;
+    m_drawContext = helper;
     view->name.Assign("Car camera");
-    float cameraDistance = DAT_005012f8;
-    view->farPlane = cameraDistance;
-    view->nearPlane = 0.2f;
-    view->fov = 1.3508849f;
+    float cameraDistance = g_renderOptions.drawDistance;
+    view->SetFarPlane(cameraDistance);
+    view->SetNearPlane(0.2f);
+    view->SetFov(1.3508849f);
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
-    mode->unk38 = (int)helper;
+    mode->m_drawContext = (int)helper;
     DEBUG_LOG("load track");
-    mode->CreateStage((int)label, DAT_00501458);
+    mode->CreateStage((int)label, g_race.arcadeMode);
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
 #if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
 #endif
-    FUN_004701b0(&stage->scene.ambientColor);
+    BuildColourLuts(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
-    TextureCacheState* tasks[8]; // fakematch: only 3 used; the original's shared tasks/name slot is 32 bytes
+    TextureCacheState* tasks[8]; // fakematch (resolved 2026-12-24, iteration 340): only 3 used, but both Run and RunAttract have 32 bytes for it
 #if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
 #endif
     tasks[0] = &stage->texCache;
-    tasks[1] = &DAT_0056b0c8->textures1;
-    tasks[2] = &DAT_0056b0c8->textures2;
+    tasks[1] = &g_game->textures1;
+    tasks[2] = &g_game->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
     }
     text = title;
     text += GetText(0x138);
-    label->mode = 50;
+    label->SetMode(50);
     label->SetText(text.c_str());
 #if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
 #endif
-    label->scale = label->offset = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+    // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
+    label->SetOffset(0.5f);
+    label->SetScale(0.5f);
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
-            task->Step(DAT_0056b0ac);
+            task->Step(g_renderDevice);
             label->Draw((float)done / all);
             done++;
         }
@@ -302,32 +256,32 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     delete label;
     CreateCountdown();
-    mode->ReloadModels((int)DAT_0056b0ac);
-    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
-    if (DAT_0056b0b0) {
+    mode->ReloadModels((int)g_renderDevice);
+    g_game->models.Reload(g_renderDevice); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
+    if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
-            DAT_0056b0b0->LoadSpeech(i);
+            g_soundSystem->LoadSpeech(i);
         }
     }
     m_mode = mode;
-    DAT_005654fc = 0;
-    DAT_00565500 = 0;
-    m_unk34 = new CarInput(DAT_0056b0cc, pad);
-    m_unk34->StopEffects();
-    if (m_unk30) {
+    g_finalStageOfRally = 0;
+    g_lastLocalPlayer = 0;
+    m_input = new CarInput(g_gameWindow, inputArgument);
+    m_input->StopEffects();
+    if (m_demo) {
         Player* player = mode->m_localPlayers[0];
-        player->active = 1;
-        mode->m_localPlayer = player;
-        Car* car = player->car;
+        player->SetActive(1);
+        mode->SetLocalPlayer(player);
+        Car* car = player->GetCar();
         m_car = car;
-        DAT_0056b0c8->SwitchMusic(1, 1);
+        g_game->SwitchMusic(1, 1);
         {
-        ReplayName name;
-        char digits[32]; // fakematch: 32 bytes puts digits at the original's slot (-60)
-        _itoa(m_unk30, digits, 10);
-        name.Assign("data/replay/demomode");
-        name.Append(digits);
-        name.Append(".rep");
+        std::string name;
+        char digits[32]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; the original's frame has 32 bytes here
+        _itoa(m_demo, digits, 10);
+        name = "data/replay/demomode";
+        name += digits;
+        name += ".rep";
         car->LoadReplay(name.c_str());
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
         FUN_00493650(1);
@@ -335,36 +289,36 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         RaceLoop(1);
         }
     } else {
-        int step = mode->unk28;
-        if (DAT_00501458) {
+        int step = mode->GetRally();
+        if (IsArcadeMode()) {
             step += 8;
         } else {
             step += 3;
         }
-        if (DAT_00501464 >= 2) {
+        if (GetGameMode() >= MODE_SINGLE_STAGE) {
             int again = 1;
             do {
-                if (DAT_00501464 != 3) {
-                    mode->Slot8();
+                if (GetGameMode() != MODE_TIME_TRIAL) {
+                    mode->SimulateStageTimes();
                 }
                 for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
-                    mode->m_localPlayers[i]->active = 0;
+                    mode->m_localPlayers[i]->SetActive(0);
                     mode->m_localPlayers[i]->ResetStageTimes();
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
-                    if (idx + 1 == (int)mode->m_localPlayers.size() && DAT_00501464 == 2) {
-                        DAT_00565500 = 1;
+                    if (idx + 1 == (int)mode->m_localPlayers.size() && GetGameMode() == MODE_SINGLE_STAGE) {
+                        g_lastLocalPlayer = 1;
                     } else {
-                        DAT_00565500 = 0;
+                        g_lastLocalPlayer = 0;
                     }
                     Player* p = mode->m_localPlayers[idx];
-                    Car* car = p->car;
-                    p->active = 1;
-                    mode->m_localPlayer = p;
+                    Car* car = p->GetCar();
+                    p->SetActive(1);
+                    mode->SetLocalPlayer(p);
                     m_car = car;
                     car->RepairAll();
-                    mode->Slot10(0, 0);
-                    DAT_0056b0c8->SwitchMusic(step, 1);
+                    mode->SaveSnapshots(0, 0);
+                    g_game->SwitchMusic(step, 1);
                     DEBUG_LOG("enter loop");
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                     int r = FUN_00493650(0);
@@ -373,18 +327,18 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->SendState(3);
                     again = 0;
                     if (r > 0) {
-                        mode->Slot10(1, 0);
+                        mode->SaveSnapshots(1, 0);
                         DEBUG_LOG("update records");
                         mode->SubmitRecords(0);
                         m_car->RepairAll();
                         DEBUG_LOG("set replay music");
-                        DAT_0056b0c8->SwitchMusic(1, 1);
+                        g_game->SwitchMusic(1, 1);
                         DEBUG_LOG("enter loop");
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                         r = FUN_00493650(1);
 #endif
                         r = RaceLoop(1);
-                        p->active = 0;
+                        p->SetActive(0);
                     }
                     if (r == -1) {
                         again = 1;
@@ -400,48 +354,48 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         multiDone:
             result = -2;
         } else {
-            mode->Slot8();
+            mode->SimulateStageTimes();
             for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
-                mode->m_localPlayers[i]->active = 0;
+                mode->m_localPlayers[i]->SetActive(0);
                 mode->m_localPlayers[i]->ResetStageTimes();
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    int value = mode->unk248; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
-                    DAT_005654fc = value;
-                    DAT_00565500 = 1;
+                    int value = mode->m_finalStage; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
+                    g_finalStageOfRally = value;
+                    g_lastLocalPlayer = 1;
                 } else {
-                    DAT_005654fc = 0;
-                    DAT_00565500 = 0;
+                    g_finalStageOfRally = 0;
+                    g_lastLocalPlayer = 0;
                 }
                 Player* p = mode->m_localPlayers[idx];
-                Car* car = p->car;
+                Car* car = p->GetCar();
                 m_car = car;
-                p->active = 1;
-                mode->m_localPlayer = p;
-                mode->Slot10(0, 0);
-                DAT_0056b0c8->SwitchMusic(step, 1);
+                p->SetActive(1);
+                mode->SetLocalPlayer(p);
+                mode->SaveSnapshots(0, 0);
+                g_game->SwitchMusic(step, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                 int r = FUN_00493650(0);
 #endif
                 int r = RaceLoop(0);
                 mode->SendState(3);
                 if (r > 0) {
-                    mode->Slot10(1, 0);
-                    if (DAT_00501472) {
-                        DAT_0056b0c8->replayStore->SaveChamp();
-                        DAT_0056b0c8->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
+                    mode->SaveSnapshots(1, 0);
+                    if (g_race.relayRace) {
+                        g_game->replayStore->SaveChamp();
+                        g_game->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();
-                    m_car->FUN_0048e660();
-                    mode->Slot11(0, 0);
-                    DAT_0056b0c8->SwitchMusic(1, 1);
+                    m_car->EmptyStub();
+                    mode->RestoreSnapshots(0, 0);
+                    g_game->SwitchMusic(1, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
                     result = FUN_00493650(1);
 #endif
                     result = RaceLoop(1);
-                    p->active = 0;
+                    p->SetActive(0);
                 } else {
                     result = r;
                 }
@@ -452,27 +406,27 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
-    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
-    if (DAT_0056b0b0) {
+    g_game->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
+    if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
-            DAT_0056b0b0->ReleaseSpeech(i);
+            g_soundSystem->ReleaseSpeech(i);
         }
     }
     {
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
-        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
-        DAT_0056b0ac->vf24(1);
+        g_renderDevice->Clear(CLEAR_COLOR);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
-        DAT_0056b0ac->Present();
+        g_renderDevice->Present();
     }
-    delete m_unk34;
-    m_unk34 = 0;
+    delete m_input;
+    m_input = 0;
     mode->DeleteStage();
     m_stage = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     delete m_view;
-    delete m_unk0c;
+    delete m_drawContext;
     return result;
 }
 
@@ -483,24 +437,24 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 // History: analysis/history/unk_491fb0.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
-    int pad[8];   // fakematch: frame filler; &pad[4] is the original's unused CarInput argument slot
-    int block[4]; // fakematch: the load-task array lives in this function-scope slot in the original
-    DAT_00501470 = 1;
-    m_unk30 = 0;
-    DAT_00565508 = 0;
-    m_unk19 = 0;
-    m_unk1a = 0;
+    // fakematch (resolved 2026-12-24, iteration 340): the filler and the function-scope block are gone: the same 16-byte argument and tasks[8] as in Run. Previous lines: commit 2e8ec187.
+    int inputArgument[4];
+    g_race.demoMode = 1;
+    m_demo = 0;
+    g_gameOverVariant = 0;
+    m_lastStage = 0;
+    m_lastRally = 0;
     LoadScreen* label = new LoadScreen;
-    TitleString text;
-    TitleString title;
-    char number[8];
-    int rally = mode->unk28;
+    std::string text;
+    std::string title;
+    char number[5];
+    int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!DAT_00501458) {
+    if (!IsArcadeMode()) {
         title += GetText(0x1a);
         title += " ";
-        int stageNumber = mode->unk2c;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
@@ -508,55 +462,55 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += " ";
         title += GetText(0x1b);
         title += " ";
-        int stageNumber = mode->unk2c;
-        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[rally].best, number, 10);
+        int stageNumber = mode->GetStage();
+        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
     text = title;
     text += GetText(0x136);
-    WrappedGlyphFont* font = DAT_0056b0c8->text;
-    label->mode = 0;
-    label->font = font;
+    WrappedGlyphFont* font = g_game->text;
+    label->SetMode(0);
+    label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->offset = 0.0f;
-    label->scale = 0.5f;
+    label->SetOffset(0.0f);
+    label->SetScale(0.5f);
     label->Draw(0.0f);
-    DAT_0056b0c8->SwitchMusic(3, 0);
+    g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
     m_view = view;
     DrawContext* helper = new DrawContext;
-    m_unk0c = helper;
+    m_drawContext = helper;
     view->name.Assign("Car camera");
-    view->nearPlane = 0.2f;
-    float cameraDistance = DAT_005012f8;
-    view->farPlane = cameraDistance;
-    view->fov = 1.3508849f;
+    view->SetNearPlane(0.2f);
+    float cameraDistance = g_renderOptions.drawDistance;
+    view->SetFarPlane(cameraDistance);
+    view->SetFov(1.3508849f);
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
-    mode->unk38 = (int)helper;
-    mode->CreateStage((int)label, DAT_00501458);
+    mode->m_drawContext = (int)helper;
+    mode->CreateStage((int)label, g_race.arcadeMode);
     Stage* stage = mode->m_stage;
     m_stage = stage;
 #if 0 // 2026-12-16 (iteration 247): the full Stage
     FUN_004701b0(&stage->unk1c4);
 #endif
-    FUN_004701b0(&stage->scene.ambientColor);
+    BuildColourLuts(&stage->scene.ambientColor);
     {
-    TextureCacheState** tasks = (TextureCacheState**)block;
+    TextureCacheState* tasks[8];
 #if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
     tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
 #endif
     tasks[0] = &stage->texCache;
-    tasks[1] = &DAT_0056b0c8->textures1;
-    tasks[2] = &DAT_0056b0c8->textures2;
+    tasks[1] = &g_game->textures1;
+    tasks[2] = &g_game->textures2;
     int total = 0;
     for (int i = 0; i < 3; i++) {
         total += tasks[i]->Count();
     }
     text = title;
-    static_cast<std::string&>(text) += GetText(0x138);
-    label->mode = 50;
+    text += GetText(0x138);
+    label->SetMode(50);
     label->SetText(text.c_str());
     label->scale = label->offset = 0.5f;
     int done = 1;
@@ -564,7 +518,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         TextureCacheState* task = tasks[t];
         for (int i = 0; i < task->Count(); i++) {
             float all = (float)total;
-            task->Step(DAT_0056b0ac);
+            task->Step(g_renderDevice);
             label->Draw((float)done / all);
             done++;
         }
@@ -572,65 +526,62 @@ int RaceSession::RunAttract(RaceMode* mode)
     }
     delete label;
     CreateCountdown();
-    mode->ReloadModels((int)DAT_0056b0ac);
-    DAT_0056b0c8->models.Reload(DAT_0056b0ac); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
-    if (DAT_0056b0b0) {
+    mode->ReloadModels((int)g_renderDevice);
+    g_game->models.Reload(g_renderDevice); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
+    if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
-            DAT_0056b0b0->LoadSpeech(i);
+            g_soundSystem->LoadSpeech(i);
         }
     }
     m_mode = mode;
-    DAT_005654fc = 0;
-    DAT_00565500 = 0;
-    m_unk34 = new CarInput(DAT_0056b0cc, &pad[4]);
-    m_unk34->StopEffects();
-    int step = mode->unk28 + 8;
-    if (!DAT_00501458) {
-        step = mode->unk28 + 3;
+    g_finalStageOfRally = 0;
+    g_lastLocalPlayer = 0;
+    m_input = new CarInput(g_gameWindow, inputArgument);
+    m_input->StopEffects();
+    int step = mode->GetRally() + 8;
+    if (!IsArcadeMode()) {
+        step = mode->GetRally() + 3;
     }
     Player* player = mode->m_localPlayers[0];
-    player->active = 1;
-    mode->m_localPlayer = player;
-    Car* car = player->car;
+    player->SetActive(1);
+    mode->SetLocalPlayer(player);
+    Car* car = player->GetCar();
     m_car = car;
-    DAT_00565500 = 0;
-    mode->Slot10(0, 0);
-    DAT_0056b0c8->SwitchMusic(step, 1);
+    g_lastLocalPlayer = 0;
+    mode->SaveSnapshots(0, 0);
+    g_game->SwitchMusic(step, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
     FUN_00493650(1);
 #endif
     RaceLoop(1);
-    DAT_0056b0c8->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
-    if (DAT_0056b0b0) {
+    g_game->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
+    if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
-            DAT_0056b0b0->ReleaseSpeech(i);
+            g_soundSystem->ReleaseSpeech(i);
         }
     }
     {
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
-        DAT_0056b0ac->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
-        DAT_0056b0ac->vf24(1);
+        g_renderDevice->Clear(CLEAR_COLOR);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
-        DAT_0056b0ac->Present();
+        g_renderDevice->Present();
     }
-    delete m_unk34;
-    m_unk34 = 0;
+    delete m_input;
+    m_input = 0;
     mode->DeleteStage();
     m_stage = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     delete m_view;
-    delete m_unk0c;
-    DAT_00501470 = 0;
+    delete m_drawContext;
+    g_race.demoMode = 0;
     return 1;
 }
 
 // The 4x4 identity matrix the session passes to the car placement (0x45cc30);
 // built inline, with an empty destructor (EH state 0 of the loop).
-struct IdentityMatrix {
-    ~IdentityMatrix() {}
-    float m[16];
-};
+// 2026-12-24 (iteration 340): IdentityMatrix was the SceneTransform (include/scene_object.h). Previous lines: commit a8c87605.
 
 // 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera). Old text:
 #if 0
@@ -644,7 +595,7 @@ struct VirtualObject {
 
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
-void FUN_0048e660_plain();
+void EmptyFunction();
 // 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there). Old text:
 #if 0
 class DebugOverlay {
@@ -654,7 +605,7 @@ public:
 };
 #endif
 #include "unk_402d70.h"
-extern DebugOverlay DAT_0056aeb0;
+extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
 // Sets the viewport clear/fog colour from a view (inlined at both draw passes).
 // 2026-12-19 (iteration 275): on the RenderDevice (slot 51 = the view's SetClear). Old text:
@@ -664,9 +615,9 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
     device->SetClear(z, 1.0f, x, y, 1);
 }
 #endif
-inline void SetViewColor(RenderDevice* device, float z, float x, float y)
+inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 {
-    device->vf51(z, 1.0f, x, y, 1);
+    device->SetPerspective(z, 1.0f, x, y, 1);
 }
 
 #if 0 // 2026-12-19 (iteration 276): no user left (every DEVICE call goes through the RenderDevice DAT_0056b0ac). Old line:
@@ -680,19 +631,13 @@ inline void SetViewColor(RenderDevice* device, float z, float x, float y)
 inline int RaceTime(RaceMode* mode) { return mode->m_time; }
 inline int IsFrozen(RaceMode* mode) { return mode->frozen; }
 inline Player* LocalPlayer(RaceMode* mode) { return mode->m_localPlayer; }
-inline int IsRunEnded(RaceMode* mode) { return mode->unk54; }       // set when the car is out or the player was too far behind
-inline void EndRun(RaceMode* mode) { mode->unk54 = 1; }
+inline int IsRunEnded(RaceMode* mode) { return mode->m_runEnded; }       // set when the car is out or the player was too far behind
+inline void EndRun(RaceMode* mode) { mode->m_runEnded = 1; }
 inline Car* CarOf(Player* player) { return player->car; }
-inline int GearMode(Player* player) { return player->unk24; }       // goes to CarInput::unk0, which gates the gear-shift path
-inline int HasFinished(Player* player) { return player->unk30; }    // starts the stage's end (record, end speech, timer)
+inline int GearMode(Player* player) { return player->automaticGears; }       // goes to CarInput::unk0, which gates the gear-shift path
+inline int HasFinished(Player* player) { return player->finished; }    // starts the stage's end (record, end speech, timer)
 
-// A float triple as the vector it is: ambient colour and fog range are copied with Vec3::operator=.
-// fakematch: 2026-12-23 (iteration 320) the cast stays only until DrawContext 0x178 / 0x188 and StageScene::fog / ambientColor are Vec3 in
-// the headers (the float-row AsVec3 of src/unk_464ab0.cpp was retired in iteration 282 the same way, by typing the rows).
-static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
-// fakematch: 2026-12-23 (iteration 320) one use: the colour's class assignment (the original's schedule has the alias edges of an operator=
-// through a reference). Header wish: DrawContext 0x174 and StageScene::fogColor as one colour class with a user-written operator=.
-inline int& SetFogColor(int& to, const SceneDt4& from) { to = from.v; return to; }
+// 2026-12-24 (iteration 341): AsVec3 and SetFogColor (both fakematch) are retired: DrawContext and StageScene hold Color and Vec3 members. Previous lines: commit 14e29c31.
 
 // FUNCTION: RALLYTROPHY 0x493650
 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call) (previous line `int RaceSession::FUN_00493650(int demo)`: commit bf7c959).
@@ -718,58 +663,51 @@ int RaceSession::RaceLoop(int demo)
     int wait = 0;
     ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
     Car* car = m_car;
-    DAT_00508db4 = car->interiorLoc.x;
-    DAT_00508db8 = car->interiorLoc.y;
-    DAT_00508dbc = car->interiorLoc.z;
-    DAT_00508d94 = car->bumperLoc.x;
-    DAT_00508d98 = car->bumperLoc.y;
+    CameraTable::presets[8].position.x = car->interiorLoc.x;
+    CameraTable::presets[8].position.y = car->interiorLoc.y;
+    CameraTable::presets[8].position.z = car->interiorLoc.z;
+    CameraTable::presets[7].position.x = car->bumperLoc.x;
+    CameraTable::presets[7].position.y = car->bumperLoc.y;
     camera->target = 0;
     camera->localPlayer = 1;
-    DAT_00508d9c = car->bumperLoc.z;
-    camera->FUN_00458150(&car->hoodLoc);
-    IdentityMatrix world;
-    world.m[1] = world.m[2] = world.m[3] = 0.0f;
-    world.m[4] = world.m[6] = world.m[7] = 0.0f;
-    world.m[8] = world.m[9] = world.m[11] = 0.0f;
-    world.m[12] = world.m[13] = world.m[14] = 0.0f;
-    world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
-    car->FUN_0048e660();
-#if 0 // 2026-12-19 (iteration 273): world is the IdentityMatrix already (identity cast dropped). Old line:
-    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
-#endif
-    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), &world);
+    CameraTable::presets[7].position.z = car->bumperLoc.z;
+    camera->SetInCarCamera(&car->hoodLoc);
+    SceneTransform world;
+    world.SetIdentity();
+    car->EmptyStub();
+    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), world);
 
-    m_unk18 = 0;
+    m_paused = 0;
     m_followed = 0;
-    m_unk1b = 0;
+    m_raceOver = 0;
     int view;
     if (demo) {
         view = -1;
     } else {
-        view = DAT_004ffab8[DAT_00501328];
+        view = g_cameraViews[g_options.selectedCamera];
     }
     UpdateViewport(1);
     m_view->SelectView(view);
     m_view->PlaceCamera();
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(1, 2);`: commit 495f1c4).
-    DAT_0056b0ac->SetRenderState(1, 2);
+    g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);`: commit 495f1c4).
-    SetViewColor(DAT_0056b0ac, m_view->fov, m_view->nearPlane, m_view->farPlane);
+    SetViewPerspective(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot41(5, 0.04f, 0.49f);`: commit 495f1c4).
-    DAT_0056b0ac->vf41(5, 0.04f, 0.49f);
+    g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
-    DAT_0056b0ac->SetRenderState(5, 1);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
-    DAT_0056b0ac->vf42(4);
+    g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot23(1.0f);`: commit 495f1c4).
-    DAT_0056b0ac->vf23(1.0f);
+    g_renderDevice->SetClearDepth(1.0f);
 
     int ringIndex = 0;
     float ring[8];
     memset(ring, 0, sizeof(ring));
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     Player* local = LocalPlayer(m_mode);
-    m_unk34->unk0 = GearMode(local);
+    m_input->automaticGears = GearMode(local);
     int phase = 0;
     DWORD accum = 0;
     int timer = 0xdac;
@@ -780,27 +718,27 @@ int RaceSession::RaceLoop(int demo)
         state = 2;
         first = 1;
         startPending = 1;
-        DAT_0050146c = 1;
-        m_mode->unk23c = -1;
+        g_race.replaySpeed = 1;
+        m_mode->m_replayCommand = -1;
     } else {
         state = 7;
         first = 1;
-        m_unk18 = 0;
+        m_paused = 0;
         startPending = 1;
-        DAT_0050146c = 0;
+        g_race.replaySpeed = 0;
     }
     Timer clock;
     clock.Reset();
-    if (DAT_00501454 && !DAT_00501470) {
-        m_unk18 = 0;
+    if (g_race.networkGame && !g_race.demoMode) {
+        m_paused = 0;
     }
     m_mode->StartSounds();
     m_stage->PlayAll();
     int speech = 0;
     quit = 0;
-    m_mode->Slot4(demo);
+    m_mode->PlaceAtStart(demo);
     m_view->SelectView(view);
-    m_unk34->ClearOneShots();
+    m_input->ClearOneShots();
     int awards;
     int soundTimer = 0;
     int resumed = 1;
@@ -813,26 +751,26 @@ int RaceSession::RaceLoop(int demo)
             }
             if (resumed) {
                 resumed = 0;
-                DAT_0056b0bc->ClearKeys();
-                DAT_0057ba20 = 0;
-                DAT_0057ba24 = 0;
+                g_keyboardInput->ClearKeys();
+                g_leftButtonPressed = 0;
+                g_rightButtonPressed = 0;
             }
             if (startPending) {
                 m_mode->Reset(demo);
                 startPending = 0;
             }
-            DAT_0056b0c8->Update();      // 2026-12-15 (iteration 241): was FUN_00432c00 (GameView)
-            if (!DAT_0056b0ac->m_active) {
-                m_unk18 = 1;
-                DAT_0056b0b0->SetVolume(0);
-                m_unk34->StopEffects();
-                DAT_0056b0b0->Update();
+            g_game->Update();      // 2026-12-15 (iteration 241): was FUN_00432c00 (GameView)
+            if (!g_renderDevice->m_active) {
+                m_paused = 1;
+                g_soundSystem->SetVolume(0);
+                m_input->StopEffects();
+                g_soundSystem->Update();
                 if (state == 0) {
                     state = 1;
                     first = 1;
                 }
-                if (!DAT_00501454 || DAT_00501470) {
-                    wait = (int)DAT_0056b0ac;
+                if (!g_race.networkGame || g_race.demoMode) {
+                    wait = (int)g_renderDevice;
                     continue;
                 }
             }
@@ -846,41 +784,41 @@ int RaceSession::RaceLoop(int demo)
             if (view != -1 && demo) {
                 switch (view) {
                 case 0:
-                    m_mode->Slot11(0, 0);
+                    m_mode->RestoreSnapshots(0, 0);
                     m_mode->Reset(demo);
                     m_view->PlaceCamera();
                 case 1:
-                    DAT_0050146c = 1;
+                    g_race.replaySpeed = 1;
                     break;
                 case 2:
-                    DAT_0050146c = 2;
+                    g_race.replaySpeed = 2;
                     break;
                 case 3:
-                    DAT_0050146c = 3;
+                    g_race.replaySpeed = 3;
                     break;
                 case 4:
-                    DAT_0050146c = 4;
+                    g_race.replaySpeed = 4;
                     break;
                 }
                 view = -1;
             }
-            if (DAT_0057ba28[VK_ESCAPE] && !state) {
+            if (g_keyPressed[VK_ESCAPE] && !state) {
                 state = 1;
                 first = 1;
-                m_unk18 = 1;
-                DAT_0056b0b0->SetVolume(0);
-                m_unk34->StopEffects();
+                m_paused = 1;
+                g_soundSystem->SetVolume(0);
+                m_input->StopEffects();
             }
             if (!speech && m_mode->running && !demo) {
                 speech = 1;
-                DAT_0056b0b0->QueueSpeech(0x20, 0, 0);
+                g_soundSystem->QueueSpeech(0x20, 0, 0);
             }
             if (!demo) {
-                int v = m_mode->unk7ac;
+                int v = m_mode->m_localRank;
                 if (lastSpeed != v) {
                     lastSpeed = v;
                     if (v == 1) {
-                        DAT_0056b0b0->QueueSpeech(0x42, 1, 0);
+                        g_soundSystem->QueueSpeech(0x42, 1, 0);
                     }
                 }
             }
@@ -889,10 +827,10 @@ int RaceSession::RaceLoop(int demo)
             }
             clock.Update();
             DWORD elapsed = clock.m_delta;
-            if (m_unk20) {
+            if (m_videoOut) {
                 elapsed = 1000 / m_fps;
             }
-            DWORD chunk = DAT_0050146c == 3 ? 16 : 4;
+            DWORD chunk = g_race.replaySpeed == 3 ? 16 : 4;
             DWORD total = accum + elapsed;
             if (total < chunk) {
                 accum = total;
@@ -901,57 +839,57 @@ int RaceSession::RaceLoop(int demo)
             accum = total % chunk;
             total -= accum;
             int dt = total;
-            if (DAT_0050146c == 3) {
+            if (g_race.replaySpeed == 3) {
                 total >>= 2;
                 dt = total;
-            } else if (DAT_0050146c == 4) {
+            } else if (g_race.replaySpeed == 4) {
                 total <<= 2;
                 dt = total;
             }
-            DAT_0056b0d0 += dt;
+            g_raceLoopTime += dt;
             float dtSec = (float)total * 0.001f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
                 if (RaceTime(m_mode) + dt >= m_car->recorder.lastTime) {
-                    if (m_unk30) {
+                    if (m_demo) {
                         phase = 2;
                     } else {
-                        m_mode->Slot11(0, 0);
+                        m_mode->RestoreSnapshots(0, 0);
                         m_mode->Reset(demo);
                         m_view->PlaceCamera();
                     }
                 }
             }
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
-            DAT_0056b0ac->SetRenderState(0xd, 0);
+            g_renderDevice->SetRenderState(RS_FOG, 0);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot24(2);`: commit 495f1c4).
-            DAT_0056b0ac->vf24(2);
+            g_renderDevice->Clear(CLEAR_DEPTH);
             if (state != 0xb) {
                 HandleCameraKeys(m_view, demo);
             }
             if (!demo) {
-                CarInput* input = m_unk34;
-                if (input->cameraButton && !DAT_00565504) {
-                    if (++DAT_00501328 > 5) {
-                        DAT_00501328 = 0;
+                CarInput* input = m_input;
+                if (input->cameraButton && !g_cameraKeyLocked) {
+                    if (++g_options.selectedCamera > 5) {
+                        g_options.selectedCamera = 0;
                     }
-                    m_view->SelectView(DAT_004ffab8[DAT_00501328]);
+                    m_view->SelectView(g_cameraViews[g_options.selectedCamera]);
                 }
                 if (input->resetButton && m_mode->running && RaceTime(m_mode) >= 1000) {
                     CarBody* body = car->body;
                     if (body->vel.x * body->vel.x + body->vel.y * body->vel.y + body->vel.z * body->vel.z <= 1.0f) {
-                        m_mode->Slot13(local);
+                        m_mode->RespawnPlayer(local);
                     }
                 }
             }
             ring[ringIndex++] = (float)elapsed * 0.001f;
             ringIndex %= 8;
-            if (!m_unk18) {
-                CarInput* input = m_unk34;
+            if (!m_paused) {
+                CarInput* input = m_input;
                 input->ClearOneShots();
                 if (!demo) {
                     RaceMode* mode = m_mode;
-                    m_unk34->Update(car, dt, IsFrozen(mode));
+                    m_input->Update(car, dt, IsFrozen(mode));
                     if (IsRunEnded(mode)) {
                         car->throttle = 0;
                     }
@@ -959,23 +897,23 @@ int RaceSession::RaceLoop(int demo)
                     input->UpdateDemo();
                 }
             }
-            if (!m_unk18 || DAT_00501454) {
-                if (DAT_0050146c != 2) {
+            if (!m_paused || g_race.networkGame) {
+                if (g_race.replaySpeed != 2) {
                     m_mode->Update(dt);
                 }
             }
             ViewManager* v = m_view;
-            v->Slot1(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
+            v->UpdateWorldTransforms(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
             v->UpdateBasis();
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
-            SetViewColor(DAT_0056b0ac, v->fov, v->nearPlane, v->farPlane);
+            SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
-            DAT_0056b0ac->vf48(v->world.m, 1);
-            DrawContext* ctx = m_unk0c;
+            g_renderDevice->SetCameraMatrix(v->world.m, 1);
+            DrawContext* ctx = m_drawContext;
             ctx->ClearViews();
-            FUN_0048e660_plain();
+            EmptyFunction();
             Stage* stage = m_stage;
-            DAT_00581de4 = ctx;
+            g_drawContext = ctx;
             stage->CollectVisible(v, ctx);
             // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members; old lines:
 #if 0
@@ -989,10 +927,10 @@ int RaceSession::RaceLoop(int demo)
             ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
 #endif
             // 2026-12-23 (iteration 320): whole assignments (previous lines, member by member: commit ec81b350)
-            AsVec3(&ctx->unk188) = AsVec3(&stage->scene.ambientColor.x);
-            SetFogColor(ctx->unk174, stage->scene.fogColor);
-            AsVec3(&ctx->unk178) = AsVec3(&stage->scene.fog.x);
-            ctx->unk184 = DAT_00501434 ? stage->scene.fogMode : 0;
+            ctx->ambient = stage->scene.ambientColor;
+            ctx->fogColor = stage->scene.fogColor;
+            ctx->fog = stage->scene.fog;
+            ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
             // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
             ctx->roots.Add(v);
             RaceMode* mode = m_mode;
@@ -1001,9 +939,9 @@ int RaceSession::RaceLoop(int demo)
             mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
 #endif
             mode->DrawSetup(ctx, v);
-            ctx->Slot1(v);
+            ctx->UpdateWorldTransforms(v);
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b7c80(DEVICE, v);`: commit bed2c18).
-            ctx->FUN_004b7c80(DAT_0056b0ac, v);
+            ctx->CullViews(g_renderDevice, v);
             car->SetupMirrorCamera(v);
             // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
@@ -1011,13 +949,13 @@ int RaceSession::RaceLoop(int demo)
 #endif
             mode->DrawCars(ctx, v, dt);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `if (DEVICE->BeginScene()) {`: commit 495f1c4).
-            if (DAT_0056b0ac->BeginScene()) {
+            if (g_renderDevice->BeginScene()) {
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
-                DAT_0056b0ac->vf48(v->world.m, 1);
+                g_renderDevice->SetCameraMatrix(v->world.m, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
-                SetViewColor(DAT_0056b0ac, v->fov, v->nearPlane, v->farPlane);
+                SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
-                m_stage->RenderSky(DAT_0056b0ac, v);
+                m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
                 // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
 #if 0
@@ -1029,7 +967,7 @@ int RaceSession::RaceLoop(int demo)
 #endif
                 mode->DrawShadows(ctx, v);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
-                ctx->FUN_004b8160(DAT_0056b0ac, v);
+                ctx->DrawViews(g_renderDevice, v);
                 // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
                 mode->DrawLights((int)ctx, (int)v);
@@ -1037,42 +975,42 @@ int RaceSession::RaceLoop(int demo)
                 mode->DrawLights(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot44(1);`: commit 495f1c4).
-                DAT_0056b0ac->vf44(1);
+                g_renderDevice->ResetWorldMatrix(1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
-                DAT_0056b0ac->vf32(3);
+                g_renderDevice->Flush(3);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);`: commit bed2c18).
-                m_stage->UpdateWeather(DAT_0056b0ac, v, ctx, dtSec);
+                m_stage->UpdateWeather(g_renderDevice, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
-                DAT_0056b0ac->SetRenderState(5, 1);
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
-                DAT_0056b0ac->vf42(4);
+                g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
-                ctx->FUN_004b82f0(DAT_0056b0ac, v);
+                ctx->BeginQueue(g_renderDevice, v);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
-                DAT_0056b0ac->vf32(3);
+                g_renderDevice->Flush(3);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
-                DAT_0056b0ac->SetRenderState(5, 0);
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(8);`: commit 495f1c4).
-                DAT_0056b0ac->vf42(8);
+                g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
-                DAT_0056b0ac->SetRenderState(0xd, 0);
+                g_renderDevice->SetRenderState(RS_FOG, 0);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateSky(DEVICE, v, ctx, dtSec);`: commit bed2c18).
-                m_stage->UpdateSky(DAT_0056b0ac, v, ctx, dtSec);
+                m_stage->UpdateSky(g_renderDevice, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
-                DAT_0056b0ac->vf32(3);
-                if (!demo && !m_unk1b) {
+                g_renderDevice->Flush(3);
+                if (!demo && !m_raceOver) {
                     car->DrawMirror(dtSec);
                     car->DrawGauges();
                     car->FlushMessageQueue();
-                    if (car->ringMonotonic) {
-                        mode->FUN_00486f80();
+                    if (car->wrongWay) {
+                        mode->DrawWrongWay();
                     }
                     mode->DrawCarMessage();
                 }
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
-                DAT_0056b0ac->vf32(3);
+                g_renderDevice->Flush(3);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot38(0);`: commit 495f1c4).
-                DAT_0056b0ac->vf38(0);
+                g_renderDevice->EnableLights(0);
                 float sum = 0.0f;
                 for (int i = 0; i < 8; i++) {
                     sum += ring[i];
@@ -1082,59 +1020,59 @@ int RaceSession::RaceLoop(int demo)
                     DrawCountdown(mode);
                 }
                 int fpsInt = FloatToInt(fps);
-                WrappedGlyphFont* text = DAT_0056b0c8->text;
+                WrappedGlyphFont* text = g_game->text;
                 text->color.value = 0xffffffff;
-                if (!m_unk30 && !demo && !m_unk1b) {
+                if (!m_demo && !demo && !m_raceOver) {
                     m_mode->Draw();
                     m_mode->Slot16();
                     m_mode->DrawOverlay();
                 }
-                DAT_0056aeb0.FUN_0048e660();
-                DAT_0056aeb0.FUN_004031e0(text, 0, 0);
-                DAT_0056aeb0.FUN_0048e660();
+                g_debugOverlay.EmptyStub();
+                g_debugOverlay.DrawDebugText(text, 0, 0);
+                g_debugOverlay.EmptyStub();
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot4();`: commit 495f1c4).
-                DAT_0056b0ac->vf04();
+                g_renderDevice->vf04();
                 if (state) {
                     switch (state) {
                     case 7:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
                         if (m_mode->WaitingScreen(first) == 1) {
                             state = 0;
-                            m_unk34->ClearOneShots();
-                            m_unk18 = 0;
+                            m_input->ClearOneShots();
+                            m_paused = 0;
                         }
                         first = 0;
                         break;
                     case 2: {
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
                         RaceMode* m = m_mode;
-                        m_unk18 = 0;
+                        m_paused = 0;
                         int r = m->ReplayBar(first);
-                        int command = m->unk23c;
-                        m->unk23c = -1;
+                        int command = m->m_replayCommand;
+                        m->m_replayCommand = -1;
                         if (command != -1) {
                             view = command;
                         }
                         if (r == 1) {
-                            if (DAT_00501470) {
-                                m_unk34->ClearOneShots();
-                                m_unk18 = 0;
+                            if (g_race.demoMode) {
+                                m_input->ClearOneShots();
+                                m_paused = 0;
                                 state = 0;
                                 quit = 1;
                                 result = 1;
                                 break;
                             }
                             state = 9;
-                            if (!DAT_00501454 && !DAT_00501464 && DAT_00565500 && DAT_005654fc) {
+                            if (!g_race.networkGame && !g_race.gameMode && g_lastLocalPlayer && g_finalStageOfRally) {
                                 first = 0;
                                 awards = 0;
                                 int bestPlace = 1000;
                                 int bestRank = 1000;
-                                if (DAT_00501458) {
+                                if (g_race.arcadeMode) {
                                     Player* p = m->m_localPlayers[0];
                                     if (p->place < bestPlace) {
                                         bestPlace = p->place;
@@ -1142,17 +1080,17 @@ int RaceSession::RaceLoop(int demo)
                                     if (p->rank < bestRank) {
                                         bestRank = p->rank;
                                     }
-                                    if (bestPlace > 3 && DAT_00501480) {
-                                        DAT_00565508 = 1;
+                                    if (bestPlace > 3 && g_assists.qualifyRequired) {
+                                        g_gameOverVariant = 1;
                                         state = 10;
                                         awards = 0;
                                     } else {
-                                        if (m_unk1a) {
-                                            first = DAT_0056b0c8->UnlockCarsForRank(bestRank, p);
+                                        if (m_lastRally) {
+                                            first = g_game->UnlockCarsForRank(bestRank, p);
                                             if (bestRank == 1) {
                                                 awards = 1;
                                             } else {
-                                                switch (DAT_0050132c) {
+                                                switch (g_options.difficulty) {
                                                 case 1:
                                                     if (bestRank <= 2) {
                                                         awards = 2;
@@ -1189,8 +1127,8 @@ int RaceSession::RaceLoop(int demo)
                                         if (p->rank < bestRank) {
                                             bestRank = p->rank;
                                         }
-                                        if (m_unk1a) {
-                                            first |= DAT_0056b0c8->UnlockCarsForRankEach(p->rank, p);
+                                        if (m_lastRally) {
+                                            first |= g_game->UnlockCarsForRankEach(p->rank, p);
                                         }
                                     }
                                     if (first & 1) {
@@ -1199,11 +1137,11 @@ int RaceSession::RaceLoop(int demo)
                                     if (first & 2) {
                                         awards |= 0x40;
                                     }
-                                    if (m_unk1a) {
+                                    if (m_lastRally) {
                                         if (bestRank == 1) {
                                             awards |= 1;
                                         } else {
-                                            switch (DAT_0050132c) {
+                                            switch (g_options.difficulty) {
                                             case 1:
                                                 if (bestRank <= 3) {
                                                     awards |= 4;
@@ -1224,8 +1162,8 @@ int RaceSession::RaceLoop(int demo)
                                             awards |= 8;
                                         }
                                     }
-                                    if (bestPlace > 6 && DAT_00501480) {
-                                        DAT_00565508 = 2;
+                                    if (bestPlace > 6 && g_assists.qualifyRequired) {
+                                        g_gameOverVariant = 2;
                                         state = 10;
                                         awards = 0;
                                     }
@@ -1238,7 +1176,7 @@ int RaceSession::RaceLoop(int demo)
                             view = -1;
                         } else if (r == -1) {
                             view = -1;
-                            if (!DAT_00501470) {
+                            if (!g_race.demoMode) {
                                 state = 0xb;
                                 first = 1;
                             } else {
@@ -1250,10 +1188,10 @@ int RaceSession::RaceLoop(int demo)
                         break;
                     }
                     case 11:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->NameMenu(first) == 1) {
                             state = 2;
                             first = 1;
@@ -1262,12 +1200,12 @@ int RaceSession::RaceLoop(int demo)
                         }
                         break;
                     case 3:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->RallySummary(first) == 1) {
-                            if (DAT_00501464 == 3) {
+                            if (g_race.gameMode == MODE_TIME_TRIAL) {
                                 quit = 1;
                                 result = 1;
                                 state = 0;
@@ -1280,12 +1218,12 @@ int RaceSession::RaceLoop(int demo)
                         }
                         break;
                     case 4:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->DrawStageResults(first) == 1) {
-                            if (DAT_00565500) {
+                            if (g_lastLocalPlayer) {
                                 state = 5;
                                 first = 1;
                             } else {
@@ -1299,12 +1237,12 @@ int RaceSession::RaceLoop(int demo)
                         }
                         break;
                     case 5:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->DrawTotalResults(first) == 1) {
-                            if (DAT_005654fc) {
+                            if (g_finalStageOfRally) {
                                 state = 6;
                                 first = 1;
                             } else {
@@ -1318,10 +1256,10 @@ int RaceSession::RaceLoop(int demo)
                         }
                         break;
                     case 6:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->PointsScreen(first) == 1) {
                             quit = 1;
                             result = 1;
@@ -1332,13 +1270,13 @@ int RaceSession::RaceLoop(int demo)
                         break;
                     case 1: {
                         if (demo) {
-                            m_unk18 = 0;
+                            m_paused = 0;
                         }
                         int r = m_mode->InGameMenu(first);
                         switch (r) {
                         case 1:
-                            m_unk34->ClearOneShots();
-                            m_unk18 = 0;
+                            m_input->ClearOneShots();
+                            m_paused = 0;
                             state = 0;
                             if (demo) {
                                 quit = 1;
@@ -1355,21 +1293,21 @@ int RaceSession::RaceLoop(int demo)
                             break;
                         }
                         if (r != 0) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                            g_soundSystem->SetVolume(0x7f);
                         }
                         first = 0;
                         break;
                     }
                     case 9: {
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
-                        int r = m_mode->PauseMenu(first, DAT_00565500);
+                        m_paused = 0;
+                        int r = m_mode->PauseMenu(first, g_lastLocalPlayer);
                         switch (r) {
                         case 1:
-                            m_unk34->ClearOneShots();
-                            m_unk18 = 0;
+                            m_input->ClearOneShots();
+                            m_paused = 0;
                             state = 0;
                             if (demo) {
                                 quit = 1;
@@ -1386,16 +1324,16 @@ int RaceSession::RaceLoop(int demo)
                             break;
                         }
                         if (r != 0) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                            g_soundSystem->SetVolume(0x7f);
                         }
                         first = 0;
                         break;
                     }
                     case 8:
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
-                        m_unk18 = 0;
+                        m_paused = 0;
                         if (m_mode->AwardsScreen(first, (BYTE)awards) == 1) {
                             state = 9;
                             first = 1;
@@ -1404,12 +1342,12 @@ int RaceSession::RaceLoop(int demo)
                         }
                         break;
                     case 10: {
-                        if (DAT_0056b0ac->m_active) {
-                            DAT_0056b0b0->SetVolume(0x7f);
+                        if (g_renderDevice->m_active) {
+                            g_soundSystem->SetVolume(0x7f);
                         }
                         RaceMode* m = m_mode;
-                        m_unk18 = 0;
-                        if (m->FUN_0048cca0(first, DAT_00565508) == 1) {
+                        m_paused = 0;
+                        if (m->DrawGameOver(first, g_gameOverVariant) == 1) {
                             state = 9;
                             first = 1;
                             EndRun(m);
@@ -1421,52 +1359,52 @@ int RaceSession::RaceLoop(int demo)
                     }
                 }
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->EndScene();`: commit 495f1c4).
-                DAT_0056b0ac->EndScene();
-                if (DAT_0057ba28[VK_F12]) {
+                g_renderDevice->EndScene();
+                if (g_keyPressed[VK_F12]) {
                     // 2026-12-15 (iteration 245): SessionObject is VidImage (frame, image and the new were SessionObject).
                     // 2026-12-19 (iteration 275): the RenderDevice (previous line `VidImage* frame = DEVICE->GrabFrame();`: commit 495f1c4).
-                    VidImage* frame = DAT_0056b0ac->GrabFrame();
+                    VidImage* frame = g_renderDevice->GrabFrame();
                     if (frame) {
                         char name[0x100];
-                        sprintf(name, "ScreenShots/rally_%i.tga", DAT_004ffaac);
+                        sprintf(name, "ScreenShots/rally_%i.tga", g_nextScreenshot);
                         VidImage* image = new VidImage(frame, 0);
                         if (image->Save(name)) {
-                            DAT_004ffaac++;
+                            g_nextScreenshot++;
                         }
                         delete image;
                         // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->ReleaseFrame();`: commit 495f1c4).
-                        DAT_0056b0ac->ReleaseFrame();
+                        g_renderDevice->ReleaseFrame();
                     }
                 }
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Present();`: commit 495f1c4).
-                DAT_0056b0ac->Present();
+                g_renderDevice->Present();
             }
-            if (DAT_0056b0b0) {
+            if (g_soundSystem) {
                 soundTimer -= dt;
                 if (soundTimer <= 0) {
                     soundTimer = 64 - (-soundTimer) % 64;
                     ViewManager* listener = m_view;
-                    DAT_0056b0b0->SetListener(*(Matrix*)listener->world.m);
-                    DAT_0056b0b0->SetListenerPosition(*(Vector3*)&listener->position);
-                    DAT_0056b0b0->Update();
+                    g_soundSystem->SetListener(*(Matrix*)listener->world.m);
+                    g_soundSystem->SetListenerPosition(*(Vector3*)&listener->position);
+                    g_soundSystem->Update();
                 }
             }
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             if (!demo) {
                 if (phase == 0) {
                     if (HasFinished(local)) {
                         timer = 0xdac;
                         RecordStageProgress();
-                        m_mode->Slot6();
+                        m_mode->FinishRace();
                         int speechId;
                         int splitTime = local->splitTimes[10];
                         phase = 1;
 #if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
 #endif
-                        Vec3* limits = &m_stage->vec24d8;   // 2026-12-23 (iteration 323): was StVec3*
+                        Vec3* limits = &m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
@@ -1480,11 +1418,11 @@ int RaceSession::RaceLoop(int demo)
                                 }
                             }
                         }
-                        if (DAT_0050147c) {
-                            DAT_0056b0b0->QueueSpeech(speechId, 1, 0);
+                        if (g_assists.speechEnabled) {
+                            g_soundSystem->QueueSpeech(speechId, 1, 0);
                         }
                     }
-                    if (CarOf(local)->finished) {
+                    if (CarOf(local)->wrecked) {
                         timer = 0x1388;
                         phase = 1;
                         EndRun(m_mode);
@@ -1492,29 +1430,29 @@ int RaceSession::RaceLoop(int demo)
                 } else if (phase == 1) {
                     timer -= dt;
                     if (timer < 0) {
-                        if (!m_unk1b) {
+                        if (!m_raceOver) {
                             RaceMode* m = m_mode;
                             m->SendState(3);
-                            m_unk1b = 1;
+                            m_raceOver = 1;
                             if (IsRunEnded(m)) {
                                 state = 10;
-                                DAT_00565508 = 0;
+                                g_gameOverVariant = 0;
                             } else {
                                 m->SubmitRecords(1);
-                                state = (DAT_00501458 != 0) + 3;
+                                state = (g_race.arcadeMode != 0) + 3;
                             }
                             first = 1;
-                            if (!m->Slot7()) {
+                            if (!m->HasAllResults()) {
                                 PickBestPlayer();
                                 m_view->SelectView(-1);
                                 m_view->PlaceCamera();
                             }
-                        } else if (DAT_00501454) {
-                            LocalPlayer(m_mode)->SetRetired(1, RaceTime(m_mode));
+                        } else if (g_race.networkGame) {
+                            LocalPlayer(m_mode)->SetGhosted(1, RaceTime(m_mode));
                         }
                         RaceMode* m = m_mode;
                         timer = -1;
-                        if (m->Slot7() || IsRunEnded(m)) {
+                        if (m->HasAllResults() || IsRunEnded(m)) {
                             m->StopRecorders();
                         }
                     }
@@ -1522,12 +1460,12 @@ int RaceSession::RaceLoop(int demo)
             }
         }
     }
-    m_unk34->StopEffects();
+    m_input->StopEffects();
     m_mode->StopSounds();
     m_stage->StopAll();
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->StopSpeech();
-        DAT_0056b0b0->Update();
+    if (g_soundSystem) {
+        g_soundSystem->StopSpeech();
+        g_soundSystem->Update();
     }
     return result;
 }
@@ -1548,23 +1486,23 @@ int RaceSession::RaceLoop(int demo)
 // FUNCTION: RALLYTROPHY 0x494c80
 void RaceSession::RecordStageProgress()
 {
-    if (!DAT_00501454) {
-        int stage = m_mode->unk28;
-        int progress = m_mode->unk2c;
-        if (DAT_00501458) {
-            if (stage > DAT_00501498[1]) {
-                DAT_00501498[1] = stage;
+    if (!g_race.networkGame) {
+        int stage = m_mode->m_rally;
+        int progress = m_mode->m_stageNumber;
+        if (g_race.arcadeMode) {
+            if (stage > g_unlocks.arcadeRallies) {
+                g_unlocks.arcadeRallies = stage;
             }
-            int delta = progress - ((StageRecordGameView*)DAT_0056b0c8)->records[stage].best;
-            if (delta > DAT_00501498[stage + 6]) {
-                DAT_00501498[stage + 6] = delta;
+            int delta = progress - g_game->trackSelect.rally[stage - 1].firstArcade;
+            if (delta > g_unlocks.arcadeStages[stage - 1]) {
+                g_unlocks.arcadeStages[stage - 1] = delta;
             }
         } else {
-            if (stage > DAT_00501498[0]) {
-                DAT_00501498[0] = stage;
+            if (stage > g_unlocks.rallies) {
+                g_unlocks.rallies = stage;
             }
-            if (progress > DAT_00501498[stage + 1]) {
-                DAT_00501498[stage + 1] = progress;
+            if (progress > g_unlocks.stages[stage - 1]) {
+                g_unlocks.stages[stage - 1] = progress;
             }
         }
     }
@@ -1573,40 +1511,40 @@ void RaceSession::RecordStageProgress()
 // FUNCTION: RALLYTROPHY 0x494d00
 void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 {
-    int allowed = (!flag && !m_unk1b) ? 0 : 1;
-    if (DAT_0057ba58[1]) {
+    int allowed = (!flag && !m_raceOver) ? 0 : 1;
+    if (g_keyPressed['1']) {
         int select = 8;
         if (!view->localPlayer) {
             select = 7;
         }
         m_view->SelectView(select);
-        DAT_00501328 = 0;
-    } else if (DAT_0057ba58[2]) {
+        g_options.selectedCamera = 0;
+    } else if (g_keyPressed['2']) {
         m_view->SelectView(6);
-        DAT_00501328 = 1;
-    } else if (DAT_0057ba58[3]) {
+        g_options.selectedCamera = 1;
+    } else if (g_keyPressed['3']) {
         m_view->SelectView(7);
-        DAT_00501328 = 2;
-    } else if (DAT_0057ba58[4]) {
+        g_options.selectedCamera = 2;
+    } else if (g_keyPressed['4']) {
         m_view->SelectView(0);
-        DAT_00501328 = 3;
-    } else if (DAT_0057ba58[5]) {
+        g_options.selectedCamera = 3;
+    } else if (g_keyPressed['5']) {
         m_view->SelectView(1);
-        DAT_00501328 = 4;
-    } else if (DAT_0057ba58[6]) {
+        g_options.selectedCamera = 4;
+    } else if (g_keyPressed['6']) {
         m_view->SelectView(2);
-        DAT_00501328 = 5;
-    } else if (DAT_0057ba58[7] && allowed) {
+        g_options.selectedCamera = 5;
+    } else if (g_keyPressed['7'] && allowed) {
         m_view->SelectView(3);
-    } else if (DAT_0057ba58[8] && allowed) {
+    } else if (g_keyPressed['8'] && allowed) {
         m_view->SelectView(4);
-    } else if (DAT_0057ba58[9] && allowed) {
+    } else if (g_keyPressed['9'] && allowed) {
         m_view->SelectView(5);
-    } else if (DAT_0057ba58[0] && allowed) {
+    } else if (g_keyPressed['0'] && allowed) {
         m_view->SelectView(-1);
     }
-    if (m_unk1b || (flag && (DAT_00501454 || DAT_00501458)) || DAT_00501470) {
-        int step = m_unk34->step;
+    if (m_raceOver || (flag && (g_race.networkGame || g_race.arcadeMode)) || g_race.demoMode) {
+        int step = m_input->step;
         if (step) {
             m_followed += step;
             int count = m_mode->m_players.size();
@@ -1658,13 +1596,13 @@ void RaceSession::UpdateViewport(int keep)
         Car* car = player->car;
         ViewManager* view = m_view;
         view->localPlayer = player->local != 0;
-        DAT_00508db4 = car->interiorLoc.x;
-        DAT_00508db8 = car->interiorLoc.y;
-        DAT_00508dbc = car->interiorLoc.z;
-        DAT_00508d94 = car->bumperLoc.x;
-        DAT_00508d98 = car->bumperLoc.y;
-        DAT_00508d9c = car->bumperLoc.z;
-        view->FUN_00458150(&car->hoodLoc);
+        CameraTable::presets[8].position.x = car->interiorLoc.x;
+        CameraTable::presets[8].position.y = car->interiorLoc.y;
+        CameraTable::presets[8].position.z = car->interiorLoc.z;
+        CameraTable::presets[7].position.x = car->bumperLoc.x;
+        CameraTable::presets[7].position.y = car->bumperLoc.y;
+        CameraTable::presets[7].position.z = car->bumperLoc.z;
+        view->SetInCarCamera(&car->hoodLoc);
         view->SetTarget(car, m_stage);
         view->PlaceCamera();
     }
@@ -1679,7 +1617,7 @@ void RaceSession::PickBestPlayer()
         int best = 1000;
         for (int i = 0; i < (int)mode->m_players.size(); i++) {
             Player* player = mode->m_players[i];
-            if (!player->local && player->active && !player->unk30 && player->splitsPassed < best) {
+            if (!player->local && player->active && !player->finished && player->splitsPassed < best) {
                 best = player->splitsPassed;
                 m_followed = i;
             }
@@ -1725,19 +1663,19 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             position[1].x = position[2].x = g + 544.0f;
             position[2].y = position[3].y = h + 416.0f;
             for (int i = 0; i < 4; i++) {
-                position[i].x *= DAT_0056aea8;
-                position[i].y *= DAT_0056aeac;
+                position[i].x *= g_screenScaleX;
+                position[i].y *= g_screenScaleY;
             }
-            m_countdown->unk40[3] = t;
+            m_countdown->diffuse[3] = t;
             Color color;
             color.value = 0xffffffff;
             float scaled = t * 255.5f;
             int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);`: commit f85f30c).
-            DAT_0056b0ac->vf35(m_countdown);
+            g_renderDevice->SetMaterial(m_countdown);
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
-            DAT_0056b0ac->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
+            g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
         }
     }
 }
@@ -1747,9 +1685,17 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 // that includes the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4952b0
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_4952b0();
 
 // FUNCTION: RALLYTROPHY 0x4952d0
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_4952d0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void DebugOverlay::EmptyStub() {}
+
+int g_finalStageOfRally;  // 0x5654fc
+int g_lastLocalPlayer;  // 0x565500
+int g_cameraKeyLocked;  // 0x565504
+int g_gameOverVariant;  // 0x565508

@@ -9,10 +9,7 @@
 #include "unk_401000.h"
 #include "unk_4654f0.h"
 
-extern float DAT_004e1330;
-extern float DAT_004e1334;
-extern float DAT_004e1338;
-extern float DAT_004e133c;
+static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
 
 static __forceinline int RoundF(float v)
 {
@@ -62,7 +59,7 @@ void RecPool::Stop()
 // FUNCTION: RALLYTROPHY 0x401610
 float __cdecl Lerp8(float t, BYTE a, BYTE b)
 {
-    return (b * DAT_004e1334 - a * DAT_004e1334) * t + a * DAT_004e1334;
+    return (b * (1.0f / 255.0f) - a * (1.0f / 255.0f)) * t + a * (1.0f / 255.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x401650
@@ -102,14 +99,13 @@ RecSlot* RecPool::Alloc()
     return s;
 }
 
-extern float DAT_004e1338;
 
 // A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
 struct RecSample {
     CarStateData state;                // 0x00
-    BYTE unk50;                        // 0x57: Player::unk50
-    int flagTime;                      // 0x58: Player::flagTime
+    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
+    int ghostTime;                     // 0x58: Player::flagTime
 };
 #pragma pack(pop)
 
@@ -139,10 +135,10 @@ void RecPool::Push(Car* car, int clock)
             RecSlot* s = Alloc();
             car->GetState((CarState*)s);
             RecSample* rs = (RecSample*)s;
-            rs->flagTime = player->flagTime;
+            rs->ghostTime = player->ghostTime;
             rs->state.time = clock;
-            int seen = player->unk50;          // read whole: the original loads the dword, stores the low byte
-            rs->unk50 = (BYTE)seen;
+            int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
+            rs->remoteMask = (BYTE)seen;
             Insert(s);
             lastTime = clock;
             count++;
@@ -161,26 +157,26 @@ void RecPool::Push(Car* car, int clock)
     CarStateView* v = (CarStateView*)car;
     if (((RecSample*)cur)->state.time == clock) {
         car->SetState((PlayerSample*)a);
-        int tm = a->flagTime;
-        if ((float)(clock - tm) < DAT_004e133c)
-            player->SetRetired(1, tm);
+        int tm = a->ghostTime;
+        if ((float)(clock - tm) < 5000.0f)
+            player->SetGhosted(1, tm);
     } else if (nx != 0) {
         RecSample* b = (RecSample*)nx;
         float t = (float)(clock - a->state.time);
         t /= b->state.time - a->state.time;
-        float s0 = (float)(a->state.steer - 0x80) * DAT_004e1338;
-        float s1 = (float)(b->state.steer - 0x80) * DAT_004e1338;
+        float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
+        float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
         float steer = (s1 - s0) * t + s0;
         SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
         SetControl(v->handbrake, Lerp8(t, a->state.brake, b->state.brake));
         v->steerAnalog = steer;
         v->analog = 1;
-        SetControl(v->damageOut, Lerp8(t, a->state.damage, b->state.damage));
-        SetControl(v->clutch, Lerp8(t, a->state.handbrake, b->state.handbrake));
-        int tm = a->flagTime;
-        if ((float)(clock - tm) < DAT_004e133c)
-            player->SetRetired(1, tm);
+        SetControl(v->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
+        SetControl(v->clutch, Lerp8(t, a->state.clutch, b->state.clutch));
+        int tm = a->ghostTime;
+        if ((float)(clock - tm) < 5000.0f)
+            player->SetGhosted(1, tm);
     } else {
         cur = 0;
     }
@@ -199,7 +195,6 @@ void RecPool::Push(Car* car, int clock)
 #include <string.h>
 #include "unk_401cf0.h"
 #include "debug_log.h"
-bool FileExists(const char* name); /* file exists */
 
 // FUNCTION: RALLYTROPHY 0x4018f0
 // SYMBOL: ?Insert@RecPool@@QAEXPAURecSlot@@@Z
@@ -291,7 +286,7 @@ BOOL RecPool::WriteTo(File* f)
 #if 0
 BOOL RecList::Load(const char* name)
 {
-    if (!FileExists(name))
+    if (!File::Exists(name))
         return FALSE;
     File f;
     if (!f.Open(name, 0x81))
@@ -303,7 +298,7 @@ BOOL RecList::Load(const char* name)
 #endif
 BOOL RecPool::Load(const char* name)
 {
-    if (!FileExists(name))
+    if (!File::Exists(name))
         return FALSE;
     File f;
     if (!f.Open(name, 0x81))

@@ -5,7 +5,7 @@
 #define UNK_445E80_H
 
 class Car;
-extern ConfigKey DAT_004f9d68[];      // info.ini keys (66 entries)
+extern ConfigKey g_rallyInfoKeys[];      // info.ini keys (66 entries) [0x4f9d68]
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"

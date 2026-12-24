@@ -37,13 +37,14 @@ public:
     void HostSendSettings();           // 0x485400: host: publish the session description, send the settings
     void SetSessionDesc(DWORD maxPlayers); // 0x485540
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
-    void FUN_0048e660();           // 0x48e660 (another module)
+    void EmptyStub();           // 0x48e660 (another module)
+    IDirectPlay8Peer* GetPeer() const { return m_peer; }
 
     IDirectPlay8Peer* m_peer;                  // 0x000
     IDirectPlay8LobbiedApplication* m_lobby;   // 0x004
     DWORD m_lobbyConnection;                   // 0x008
     DWORD m_asyncOperation;                    // 0x00c
-    LONG unk10;                                // 0x010: set when the session settings must be resent
+    LONG settingsChanged;                      // 0x010: set when the session settings must be resent
     int m_lobbied;                             // 0x014
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c
@@ -60,16 +61,12 @@ public:
     int m_ghostMode;                           // 0x480: mirrors DAT_00501314 (+ghostmode 1)
     int m_damage;                              // 0x484: mirrors DAT_00501318 (+damage 0 turns it off)
     int m_cars;                                // 0x488: mirrors DAT_00501320 (novice, intermediate, expert, all)
-    int m_option4;                             // 0x48c: mirrors DAT_00501324
+    int m_kickoutTime;                         // 0x48c: mirrors DAT_00501324
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-extern NetSession* DAT_00565368;  // the networking object
-extern int DAT_00501314;        // game options shared with the session (see m_ghostMode..)
-extern int DAT_00501318;
-extern int DAT_00501320;
-extern int DAT_00501324;
-extern const DWORD DAT_004e24c4; // 0x10002: connect data (checked by the host's INDICATE_CONNECT)
+extern NetSession* g_callbackSession;  // the networking object [0x565368]
+extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
 
 // DPN_PLAYER_INFO.
 struct PlayerInfo {
@@ -88,7 +85,7 @@ struct SessionSettings {
     int ghostMode;
     int damage;
     int cars;
-    int option4;
+    int kickoutTime;
 };
 
 // Message type 2: the host's session settings (0x16 bytes, packed).
@@ -165,14 +162,14 @@ struct ProviderCaps {
     DWORD systemBufferSize;
 };
 
-extern const GUID DAT_004e27d0; // IID_IDirectPlay8LobbiedApplication
-extern const GUID DAT_004e27e0; // CLSID_DirectPlay8LobbiedApplication
-extern const GUID DAT_004e27f0; // CLSID_DP8SP_TCPIP
-extern const GUID DAT_004e2820; // IID_IDirectPlay8Address
-extern const GUID DAT_004e2830; // CLSID_DirectPlay8Address
-extern const GUID DAT_004e2800; // IID_IDirectPlay8Peer
-extern const GUID DAT_004e2810; // CLSID_DirectPlay8Peer
-extern GUID DAT_00564758;       // the chosen service provider
+extern const GUID IID_IDirectPlay8LobbiedApplication; // IID_IDirectPlay8LobbiedApplication [0x4e27d0]
+extern const GUID CLSID_DirectPlay8LobbiedApplication; // CLSID_DirectPlay8LobbiedApplication [0x4e27e0]
+extern const GUID CLSID_DP8SP_TCPIP; // CLSID_DP8SP_TCPIP [0x4e27f0]
+extern const GUID IID_IDirectPlay8Address; // IID_IDirectPlay8Address [0x4e2820]
+extern const GUID CLSID_DirectPlay8Address; // CLSID_DirectPlay8Address [0x4e2830]
+extern const GUID IID_IDirectPlay8Peer; // IID_IDirectPlay8Peer [0x4e2800]
+extern const GUID CLSID_DirectPlay8Peer; // CLSID_DirectPlay8Peer [0x4e2810]
+extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
 
 // DPN_BUFFER_DESC.
 struct BufferDesc {
@@ -180,13 +177,13 @@ struct BufferDesc {
     void* data;
 };
 
-extern const GUID DAT_005012d0; // the game's application GUID
+extern GUID g_applicationGuid; // the game's application GUID [0x5012d0]
 
 struct RallyEntry {
     const char* name;
     DWORD info[4]; // copied to T_56b0b8::m_rallyInfo
 };
-extern RallyEntry DAT_004fe7c0[54];
-extern char DAT_00564f68[]; // "+connect" argument scratch buffer
+extern RallyEntry g_rallyTable[54];  // 0x4fe7c0
+extern char g_connectArgument[]; // "+connect" argument scratch buffer [0x564f68]
 
 #endif

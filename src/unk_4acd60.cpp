@@ -7,9 +7,7 @@
 #include "unk_481390.h"
 #include "rallytrophy.h"
 
-extern unsigned short DAT_00577bcc[];
-extern float DAT_004e134c;
-extern float DAT_004e138c;
+extern unsigned short g_wrappedText[];  // 0x577bcc
 
 struct QuadPoints {
     HudPoint positions[2];
@@ -21,7 +19,7 @@ struct QuadPoints {
     ~QuadPoints() {}
 };
 
-extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
+extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
@@ -77,7 +75,7 @@ static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m,
 // from the x sum. Declared together, both markers come first, so the x sum outranks the y load and the B stores mix with the A.z add.
 // Previous lines: commit f290d75b.
 // History: analysis/history/unk_4acd60.md
-int FUN_004ad1d0(float* boxA, float* boxB, float* matrixA, float* matrixB,
+int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
                  float* positionA, float* positionB)
 {
     Vec3 worldA;
@@ -122,12 +120,12 @@ int FUN_004ad1d0(float* boxA, float* boxB, float* matrixA, float* matrixB,
         centerB.x += boxB[3];
         centerB.y += boxB[4];
         centerB.z += boxB[5];
-        centerA.x *= DAT_004e138c;
-        centerA.y *= DAT_004e138c;
-        centerA.z *= DAT_004e138c;
-        centerB.x *= DAT_004e138c;
-        centerB.y *= DAT_004e138c;
-        centerB.z *= DAT_004e138c;
+        centerA.x *= 0.5f;
+        centerA.y *= 0.5f;
+        centerA.z *= 0.5f;
+        centerB.x *= 0.5f;
+        centerB.y *= 0.5f;
+        centerB.z *= 0.5f;
         {
             BoxWorldPoint(&worldA, &centerA.x, matrixA, positionA);
             BoxWorldPoint(&worldB, &centerB.x, matrixB, positionB);

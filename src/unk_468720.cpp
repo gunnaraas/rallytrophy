@@ -1,6 +1,7 @@
 // Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, checkpoint and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -10,23 +11,23 @@
 #include <math.h>
 
 // FUNCTION: RALLYTROPHY 0x468720
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::DetectStuck(float dt)
 {
-    RaceCar* v = (RaceCar*)this;
     int touching = 0;
     int lt5 = 0;
     int lt15 = 0;
     int ground = 0;
     int soft = 0;
     for (int i = 0; i < 4; i++) {
-        if (v->wheels[i].active) {
+        if (wheel[i].active) {
             touching++;
-            int s = v->wheelSurface[i];
+            int s = wheelSurface[i];
             if (s < 5)
                 lt5++;
             if (s < 15)
                 lt15++;
-            int c = ((CarSub*)v->stage)->surface[s];
+            int c = stageRef.stage->reset[s];
             if (c) {
                 ground++;
                 if (c > 1)
@@ -35,107 +36,105 @@ void Car::DetectStuck(float dt)
         }
     }
     if (ground > 0) {
-        v->stuckState = 4;
-    } else if (touching == 0 && v->airborne == 0) {
-        v->stuckState = 1;
+        stuckState = 4;
+    } else if (touching == 0 && airborne == 0) {
+        stuckState = 1;
     } else {
-        Vec3* vel = &v->body->velocity;
-        if (vel->x * vel->x + vel->y * vel->y + vel->z * vel->z < 1.0f) {
-            if (v->airborne && lt15 < 4) {
-                v->stuckState = 2;
+        if (body->vel.SquaredLength() < 1.0f) {
+            if (airborne && lt15 < 4) {
+                stuckState = 2;
             } else if (lt5 < 4) {
-                v->stuckState = 3;
+                stuckState = 3;
             } else {
                 goto check;
             }
         } else {
-            v->stuckState = 0;
-            v->stuckTime = 0;
+            stuckState = 0;
+            stuckTime = 0;
             return;
         }
     }
-    v->stuckTime = dt + v->stuckTime;
+    stuckTime = dt + stuckTime;
 check:
-    int st = v->stuckState;
-    if ((st == 1 && v->stuckTime > DAT_00501518) || (st == 2 && v->stuckTime > DAT_0050151c)
-        || (st == 3 && v->stuckTime > DAT_00501520)
-        || (st == 4 && (v->stuckTime > DAT_00501524 || (soft && v->stuckTime > DAT_00501528))))
-        DAT_00501450->Slot13((Player*)v->player);
+    if ((stuckState == 1 && stuckTime > g_resetTimeAir) || (stuckState == 2 && stuckTime > g_resetTimeJam)
+        || (stuckState == 3 && stuckTime > g_resetTimeOutOfTrack)
+        || (stuckState == 4 && (stuckTime > g_resetTimeIllegal1 || (soft && stuckTime > g_resetTimeIllegal2))))
+        g_race.netRace->RespawnPlayer(player);
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::RespawnAtCheckpoint(int mode)
 {
-    RaceCar* v = (RaceCar*)this;
     Checkpoint* cp;
     if (mode < 0) {
-        int index = v->checkpoint - mode;
+        int index = checkpoint - mode;
         if (index < 0)
             index = 0;
-        cp = ((Stage*)v->stage)->GetCheckpoint(index);
+        cp = stageRef.stage->GetCheckpoint(index);
         if (!cp)
-            cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
+            cp = stageRef.stage->NearestCheckpoint(&body->position, mode);
     } else {
-        cp = ((Stage*)v->stage)->GetCheckpoint(v->checkpoint);
+        cp = stageRef.stage->GetCheckpoint(checkpoint);
         if (!cp)
-            cp = ((Stage*)v->stage)->NearestCheckpoint(&v->body->position, mode);
+            cp = stageRef.stage->NearestCheckpoint(&body->position, mode);
     }
-    PlaceAt((StartPosition*)&cp->position, cp);
-    if (v->view)
-        v->view->PlaceCamera();
-    v->respawnCount++;
+    PlaceAt(cp->position, cp->Transform());
+    if (camera)
+        camera->PlaceCamera();
+    respawnCount++;
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
-void Car::RespawnAtIndex(int lap)
+void Car::RespawnAtIndex(int checkpoint)
 {
-    Checkpoint* cp = stageRef.stage->GetCheckpoint(lap);
-    PlaceAt((StartPosition*)&cp->position, cp);
+    Checkpoint* cp = stageRef.stage->GetCheckpoint(checkpoint);
+    PlaceAt(cp->position, cp->Transform());
 }
 
 // FUNCTION: RALLYTROPHY 0x4689b0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateCheckpoints(int ms)
 {
-    RaceCar* v = (RaceCar*)this;
-    int sections = v->stage->sections;
-    int total = DAT_00501468 * sections;
-    int passed = v->passed;
-    if (passed < total) {
-        RaceCheckpoint* cp = &v->stage->checkpoints[passed % sections];
-        Vec3 d = v->body->position;
-        d -= cp->centre;
-        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radiusSq) {
-            Vec3 r = v->body->position;
-            r -= cp->origin;
-            float a = r.x * cp->normalA.x + r.y * cp->normalA.y + r.z * cp->normalA.z;
+    int sections = stageRef.stage->splitsPerLap;
+    int total = g_race.lapCount * sections;
+    int gate = passed;
+    if (gate < total) {
+        PlaceRec* cp = &stageRef.stage->splits[gate % sections];
+        Vec3 d = body->position;
+        d -= cp->pos;
+        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radius2) {
+            Vec3 r = body->position;
+            r -= cp->start;
+            float a = r.x * cp->dir.x + r.y * cp->dir.y + r.z * cp->dir.z;
             if (a >= 0 && a <= cp->length) {
-                float b = d.x * cp->normalB.x + d.y * cp->normalB.y + d.z * cp->normalB.z;
+                float b = d.x * cp->side.x + d.y * cp->side.y + d.z * cp->side.z;
                 if (b >= 0 && b <= 5.0f) {
-                    v->passed++;
-                    if (v->player) {
+                    passed++;
+                    if (player) {
                         float speed = (float)sqrt(speedSq) * 3.6f;
-                        float oldMax = v->player->maxSpeed;
+                        float oldMax = player->maxSpeed;
                         if (speed > oldMax)
-                            v->player->maxSpeed = speed;
-                        int t = ms + v->raceTime;
+                            player->maxSpeed = speed;
+                        int t = ms + raceTime;
                         t -= t % 10;
-                        if (v->passed > v->player->last) {
-                            if (v->passed % sections == 0) {
-                                int n = v->player->sections;
+                        if (passed > player->splitsPassed) {
+                            if (passed % sections == 0) {
+                                int n = player->laps;
                                 int e = t;
                                 if (n > 0)
-                                    e = t - v->player->times[n * sections];
-                                v->player->sectionTimes[n] = e;
-                                v->player->sections++;
+                                    e = t - player->splitTimes[n * sections];
+                                player->lapTimes[n] = e;
+                                player->laps++;
                             }
-                            v->player->times[v->passed] = t;
-                            v->player->last = v->passed;
+                            player->splitTimes[passed] = t;
+                            player->splitsPassed = passed;
                         }
-                        if (v->passed >= total) {
-                            int n = v->stage->stageCount;
-                            v->player->finished = 1;
-                            v->player->stageTimes[n] = t;
-                            v->player->stagesDone = n;
+                        if (passed >= total) {
+                            int n = stageRef.stage->stageNumber;
+                            player->finished = 1;
+                            player->results[n - 1] = t;
+                            player->resultCount = n;
                         }
                     }
                 }

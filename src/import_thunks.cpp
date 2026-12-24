@@ -7,7 +7,8 @@ __declspec(naked)
 // PE observation: jump through the DirectInput8Create import address at 0x4e100c.
 // asm-kept: linker-generated import thunk, not compiled from source.
 // FUNCTION: RALLYTROPHY 0x4a4b06
-void FUN_004a4b06()
+// original: FUN_004a4b06
+void DirectInput8CreateThunk()
 {
     __asm {
         _emit 0ffh

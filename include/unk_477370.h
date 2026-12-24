@@ -16,6 +16,7 @@ public:
 #endif
     void Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body); // 0x477b60
     virtual void Render(RenderDevice* device, Camera* camera); // 0x477690
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void SpawnCore(float scale, float age); // 0x477b90
 };
 

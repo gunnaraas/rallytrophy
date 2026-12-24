@@ -15,7 +15,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded)
     void ApplyDetailSettings(int arg);        // 0x42a210: apply the detail settings (reached through MenuManager 0x43cb50)
     int Run(MenuGame* game, NetRace* net); // 0x42a2c0
     int Frame();                       // 0x42a330
@@ -36,7 +36,7 @@ public:
     MenuLabel values3c8[3];            // 0x3c8: texts 2, 4, 6
     MenuLabel values434[3];            // 0x434: texts 2, 0x58, 0x5a
     NetRace* net;                      // 0x4a0: network session (set by Run)
-    int unk4a4;                        // 0x4a4: 2 if DAT_005012e8, else 1 if DAT_005012ec, else 0 (set by Run)
+    int maxReflections;                // 0x4a4: 2 if DAT_005012e8, else 1 if DAT_005012ec, else 0 (set by Run)
 };
 
 #endif

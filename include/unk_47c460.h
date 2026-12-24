@@ -21,6 +21,7 @@ struct Particle {
     float rotation;                    // 0x28: index 0..1023 into the sin/cos table
     float spin;                        // 0x2c: rotation change per second
     float size;                        // 0x30
+    // 2026-12-24 (iteration 342): one member, two uses: added to velocity.y in src/unk_47c460.cpp and src/unk_47b4c0.cpp, growth of size per second in src/unk_477370.cpp, src/unk_478020.cpp and src/unk_479170.cpp (smoke).
     float gravity;                     // 0x34: added to velocity.y per second (CarEmitterB: size growth per second)
     DWORD color;                       // 0x38: ARGB copied from the emitter
     float alphaScale;                  // 0x3c: factor on the fade alpha (CarEmitterB, CarEmitterC)
@@ -37,7 +38,7 @@ public:
     Particle* head;                    // 0x00
     std::vector<Particle*> blocks;     // 0x04 (allocator byte), first 0x08, last 0x0c, end 0x10
 };
-extern ParticlePool DAT_0056ae90;
+extern ParticlePool g_particlePool;  // 0x56ae90
 
 // Sprite vertex (0x2c bytes); arrays of it go through the EH vector
 // constructor iterator (empty ctor folds to 0x490ad0, empty dtor to 0x402c90).
@@ -202,6 +203,7 @@ public:
 #endif
     void Spawn(int type, float a, float b, Wheel* wheel, CarBody* body); // 0x47c790
     virtual void Render(RenderDevice* device, Camera* camera); // 0x47c8a0
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
     Particle* SpawnCoreA(float rate);  // 0x47cd60
     Particle* SpawnCoreB(float rate);  // 0x47d500

@@ -7,25 +7,39 @@
 #include <string.h>
 // Archive-index cache supporting File's archive-backed lookup.
 
-extern char DAT_005070b0[];                // empty name of a fresh cache
-extern unsigned int DAT_004e2ce4;          // filebuf::openprot
-extern unsigned int DAT_00501d10[256];     // XOR key table
-extern const char DAT_00502134[];          // zlib version string
+extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
-static char g_openPath[0x200];   // 0x56baa4: scratch path of File::OpenArchiveEntry
+static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
+char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
+// XOR key of the archive's directory.
+unsigned int g_archiveXorTable[256] = {   // 0x501d10
+    139, 194, 105, 128, 70, 66, 24, 37, 128, 93, 170, 2, 109, 73, 17, 148,
+    168, 1, 231, 88, 203, 141, 166, 48, 62, 131, 27, 9, 76, 206, 24, 187,
+    124, 174, 106, 48, 30, 0, 10, 201, 36, 192, 152, 253, 51, 204, 4, 68,
+    250, 234, 143, 51, 195, 13, 242, 232, 71, 212, 220, 168, 199, 84, 162, 199,
+    88, 23, 50, 200, 127, 100, 74, 198, 253, 193, 231, 19, 236, 183, 255, 30,
+    11, 213, 114, 154, 87, 248, 63, 220, 219, 201, 243, 133, 200, 134, 104, 98,
+    200, 6, 171, 144, 144, 247, 62, 228, 180, 107, 128, 137, 192, 147, 105, 235,
+    132, 201, 122, 212, 175, 212, 244, 213, 160, 104, 73, 232, 120, 237, 208, 83,
+    116, 129, 188, 208, 122, 64, 79, 234, 241, 195, 75, 170, 214, 230, 170, 115,
+    12, 207, 142, 43, 244, 44, 123, 155, 62, 187, 196, 25, 255, 16, 67, 100,
+    3, 147, 77, 207, 100, 200, 229, 162, 91, 211, 48, 189, 87, 59, 42, 126,
+    76, 238, 150, 229, 78, 133, 59, 246, 94, 202, 77, 95, 132, 119, 42, 91,
+    30, 65, 71, 214, 119, 21, 105, 210, 155, 162, 24, 9, 106, 23, 80, 212,
+    236, 46, 123, 75, 228, 105, 156, 174, 168, 155, 205, 4, 47, 171, 235, 1,
+    108, 149, 144, 45, 218, 177, 65, 67, 89, 56, 233, 215, 56, 4, 134, 60,
+    147, 151, 35, 165, 223, 95, 6, 138, 195, 57, 42, 78, 41, 51, 240, 30,
+};
+unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;
 // Buffered disk/archive file access.
 // 2026-12-14: one TU with the former file_archive.cpp and file_reset.cpp: File (0x4a4d40..), the archive cache
 // (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
-extern unsigned int DAT_004e2ce4; // filebuf::openprot
-extern unsigned int DAT_0056bbb8; // length of the archive signature
-extern unsigned int DAT_00501d10[256]; // XOR key table
-extern char DAT_00501ce4[];            // archive signature
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
 // Exact VC6 reset helper kept out of file.cpp so its caller retains the original EH model.
@@ -34,7 +48,7 @@ extern "C" int inflateEnd(FileZStream* state);
 // original: FUN_004a4b10
 FileArchiveCache::FileArchiveCache()
 {
-    m_name = DAT_005070b0;
+    m_name = "";
     m_entryCount = 0;
     m_entries = 0;
 }
@@ -46,16 +60,24 @@ FileArchiveCache::~FileArchiveCache()
     delete[] m_entries;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a4c60
+// FUNCTION: RALLYTROPHY 0x4a4c20
+// SYMBOL: _$E35
+typedef void Generated_4a4c20();
+
+// FUNCTION: RALLYTROPHY 0x4a4c30
 // SYMBOL: _$E34
+typedef void Generated_4a4c30();
+
+// FUNCTION: RALLYTROPHY 0x4a4c60
+// SYMBOL: _$E37
 void Generated_4a4c60();
 
 // FUNCTION: RALLYTROPHY 0x4a4c80
-// SYMBOL: _$E36
+// SYMBOL: _$E39
 void Generated_4a4c80();
 
 // FUNCTION: RALLYTROPHY 0x4a4c90
-// SYMBOL: _$E35
+// SYMBOL: _$E38
 // Generated vector destructor thunk; the vector must stay file-static (external linkage adds a dead stack slot).
 // History: analysis/history/file_archive.md
 void Generated_4a4c90();
@@ -127,7 +149,7 @@ bool File::Open(const char* name, int mode)
     }
     m_encrypted = false;
     if (!OpenArchiveEntry(name, mode, 0)) {
-        m_stream = new fstream(name, mode, DAT_004e2ce4);
+        m_stream = new fstream(name, mode, filebuf::openprot);
         if (m_stream == 0 || m_stream->fail()) {
             Close();
             throw file_error(name, "Cannot open file");
@@ -143,8 +165,8 @@ bool File::Open(const char* name, int mode)
     }
     m_encrypted = true;
     char signature[0x100];
-    Read(signature, DAT_0056bbb8);
-    if (memcmp(signature, DAT_00501ce4, DAT_0056bbb8) != 0) {
+    Read(signature, g_archiveSignatureLength);
+    if (memcmp(signature, g_archiveSignature, g_archiveSignatureLength) != 0) {
         throw file_error(name, "Invalid file");
     }
     return true;
@@ -188,7 +210,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
             if (index == -1) {
                 struct _stat info;
                 if (_stat(g_openPath, &info) == 0) {
-                    fstream* stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+                    fstream* stream = new fstream(g_openPath, 0x81, filebuf::openprot);
                     m_stream = stream;
                     if (stream->fail()) {
                         stream->close();
@@ -203,7 +225,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         int total = cache->m_entryCount * sizeof(ArchiveEntry);
                         unsigned char* bytes = (unsigned char*)cache->m_entries;
                         for (int i = 0; i < total; i++) {
-                            bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                            bytes[i] ^= (unsigned char)g_archiveXorTable[i & 0xff];
                         }
                         index = g_archiveCaches.size();
                         g_archiveCaches.insert(g_archiveCaches.end(), cache);
@@ -215,7 +237,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                     }
                 }
             } else if (!probe) {
-                m_stream = new fstream(g_openPath, 0x81, DAT_004e2ce4);
+                m_stream = new fstream(g_openPath, 0x81, filebuf::openprot);
             }
             if (index != -1) {
                 FileArchiveCache* cache = g_archiveCaches[index];
@@ -226,12 +248,14 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         break;
                     }
                 }
+                // fakematch (resolved 2026-12-24, iteration 340): a probe returns here, the open goes on below (no `else`). Previous lines: commit 2e8ec187.
                 if (probe) {
                     if (entry) {
                         result = 1;
                     }
-                    return result; // fakematch: redundant exit inside ebx's live region makes VC6 save ebx in the prologue
-                } else if (entry) {
+                    return result;
+                }
+                if (entry) {
                     m_size = entry->size;
                     m_archiveOffset = entry->offset;
                     m_compressed = entry->compressed > 0;
@@ -245,7 +269,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         m_zstream.avail_in = 0;
                         m_zstream.avail_out = 0;
                         m_zextra = 0;
-                        inflateInit_(&m_zstream, DAT_00502134, sizeof(FileZStream));
+                        inflateInit_(&m_zstream, "1.1.3", sizeof(FileZStream));
                     }
                 } else {
                     m_stream->close();
@@ -293,7 +317,7 @@ int ArchiveHasEntry(const char* name)
         if (index == -1) {
             struct _stat info;
             if (_stat(g_lookupPath, &info) == 0) {
-                fstream* stream = new fstream(g_lookupPath, 0x81, DAT_004e2ce4);
+                fstream* stream = new fstream(g_lookupPath, 0x81, filebuf::openprot);
                 if (stream->fail()) {
                     stream->close();
                     delete stream;
@@ -306,7 +330,7 @@ int ArchiveHasEntry(const char* name)
                     int total = cache->m_entryCount * sizeof(ArchiveEntry);
                     unsigned char* bytes = (unsigned char*)cache->m_entries;
                     for (int i = 0; i < total; i++) {
-                        bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                        bytes[i] ^= (unsigned char)g_archiveXorTable[i & 0xff];
                     }
                     index = g_archiveCaches.size();
                     g_archiveCaches.insert(g_archiveCaches.end(), cache);
@@ -443,7 +467,7 @@ int File::AtEnd()
     }
     int pos = m_position + (m_cursor - m_windowSize);
     if (m_encrypted) {
-        pos -= DAT_0056bbb8;
+        pos -= g_archiveSignatureLength;
     }
     return (unsigned int)pos >= (unsigned int)m_size;
 }
@@ -467,7 +491,7 @@ int File::Tell()
     }
     int pos = m_cursor - m_windowSize + m_position;
     if (m_encrypted) {
-        pos -= DAT_0056bbb8;
+        pos -= g_archiveSignatureLength;
     }
     return pos;
 }
@@ -530,7 +554,7 @@ void File::Refill()
         if (m_encrypted) {
             for (int i = 0; i < m_windowSize; i++) {
                 unsigned char c = buf[i];
-                buf[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
+                buf[i] = c ^ (unsigned char)g_archiveXorTable[(start + i) & 0xff];
             }
         }
         return;
@@ -551,7 +575,7 @@ void File::Refill()
             unsigned char* pk = m_packed;
             for (int i = 0; i < count; i++) {
                 unsigned char c = pk[i];
-                pk[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
+                pk[i] = c ^ (unsigned char)g_archiveXorTable[(start + i) & 0xff];
             }
         }
     }

@@ -9,15 +9,12 @@
 #include "unk_403270.h"
 #include "unk_4018f0.h"
 
-extern int __cdecl atexit(void (__cdecl *callback)(void));
-extern float DAT_005070d8, DAT_005070dc;
+#include "vec2.h"
 extern const char* GetText(int index);   // text by index
-extern char DAT_005070b8[];                   // scratch buffer filled by _itoa
-extern float DAT_005070d8, DAT_005070dc;
-extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
+char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 
 class Game; // the one definition is include/unk_4303e0.h
-extern Game* DAT_0056b0c8;
+extern Game* g_game;  // 0x56b0c8
 // 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
 // include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
 // unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
@@ -29,7 +26,6 @@ public:
 };
 #endif
 
-extern void* __cdecl PoolAlloc(unsigned int bytes);   // 0x4c1276 (operator new)
 static __forceinline int RoundF(float v)
 {
     int r;
@@ -38,19 +34,26 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x403230
-void InitDat5070d8()
-{
-    DAT_005070d8 = 32.0f;
-    DAT_005070dc = 600.0f;
-}
+// 2026-12-24: the _$E block is the initialiser of this global (ctor thunk 0x403230, atexit registration 0x403250, empty
+// destructor 0x403260, wrapper 0x403220); the hand-written InitDat5070d8 / Register403260 are gone.
+// Previous lines: commit 0d22901a.
+static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
-void __cdecl Noop403260();
+// FUNCTION: RALLYTROPHY 0x403220
+// SYMBOL: _$E21
+void Anchor403220();
+
+// FUNCTION: RALLYTROPHY 0x403230
+// SYMBOL: _$E18
+void Anchor403230();
+
 // FUNCTION: RALLYTROPHY 0x403250
-void Register403260()
-{
-    atexit(Noop403260);
-}
+// SYMBOL: _$E20
+void Anchor403250();
+
+// FUNCTION: RALLYTROPHY 0x403260
+// SYMBOL: _$E19
+void Anchor403260();
 
 template class std::basic_string<char>;
 #include "loading_replay.h"
@@ -76,7 +79,7 @@ LoadScreen::LoadScreen()
     back = 0;
     quad = 0;
     lastDraw = 0;
-    lastLevel = 0;
+    lastSendTime = 0;
     text = GetText(0x136);
     font = 0;
     offset = 0;
@@ -91,51 +94,46 @@ LoadScreen::~LoadScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x4033f0
-// colorA[3] stored through volatile pins "pop edi" after the colorA stores, before wrapV.
+// 2026-12-24 (iteration 341): the quad's own members and Sprite::SetColor (was a volatile store). Previous lines: commit a8c87605.
+// 2026-12-24 (iteration 340): real std::string; the colours through Sprite::SetColor (the volatile store: commit 14e29c31).
 void LoadScreen::Init(int level)
 {
-    _itoa(level, DAT_005070b8, 10);
-    PathText path;
-    path.AssignGrow("data/menu/LoadingT");
-    path.AppendCall(DAT_005070b8);
-    path.AppendCall(".tga");
-    back = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
-    path.AssignInline("data/menu/LoadingT");
-    path.AppendInline(DAT_005070b8);
-    path.AppendInline("C.tga");
-    front = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
+    _itoa(level, g_loadLevelText, 10);
+    std::string path;
+    path = "data/menu/LoadingT";
+    path += g_loadLevelText;
+    path += ".tga";
+    back = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
+    path = "data/menu/LoadingT";
+    path += g_loadLevelText;
+    path += "C.tga";
+    front = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
     front->SetBlend(5, 6);
-    quad = new SpriteA;
-    quad->res = new Res403("data/menu/loadpattern.tga", 0x841, 1);
-    quad->res->Load(DAT_0056b0ac);
-    SpriteA* q = quad;
-    q->f9c = 2;
-    q->blendSrc = 5;
-    q->blendDst = 6;
-    q->wrapU = 2;
-    q->colorA[0] = 1.0f;
-    q->colorA[1] = 1.0f;
-    q->colorA[2] = 1.0f;
-    *(volatile float*)&q->colorA[3] = 1.0f;
-    q->wrapV = 2;
-    q->colorB[0] = 1.0f;
-    q->colorB[1] = 1.0f;
-    q->colorB[2] = 1.0f;
-    q->colorB[3] = 1.0f;
+    // 2026-12-24 (iteration 336): the real Sprite and Texture. Previous lines (views SpriteA / Res403): commit f36ec135.
+    quad = new Sprite;
+    quad->texture = new Texture("data/menu/loadpattern.tga", 0x841, 1);
+    quad->texture->Upload(g_renderDevice);
+    quad->flags = 2;
+    quad->srcBlend = 5;
+    quad->destBlend = 6;
+    quad->colorOp = 2;
+    Sprite::SetColor(quad->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    quad->alphaOp = 2;
+    Sprite::SetColor(quad->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x403770
 void LoadScreen::Cleanup()
 {
-    SpriteB* b = back;
+    LoadingScreen* b = back;
     if (b)
         delete b;
-    SpriteB* f = front;
+    LoadingScreen* f = front;
     if (f)
         delete f;
-    SpriteA* q = quad;
+    Sprite* q = quad;
     if (q) {
-        delete q->res;
+        delete q->texture;
         q = quad;
         delete q;
     }
@@ -159,19 +157,15 @@ struct Col403 {                                      // packed ARGB colour with 
 };
 #endif
 
-struct Pt403 {
-    float x, y;
-    Pt403();
-    ~Pt403();
-};
+// 2026-12-24 (iteration 343): Pt403, with its own out-of-line empty constructor and destructor, was Vec2. Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {
-    int now = DAT_0059b2f8();
+    int now = timeGetTime();
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
-        if ((unsigned)(now - lastLevel) > 0x96) {
-            if (DAT_00501454) {
+        if ((unsigned)(now - lastSendTime) > 0x96) {
+            if (g_race.networkGame) {
                 int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
                 if (v < 0)
                     v = 0;
@@ -180,22 +174,22 @@ void LoadScreen::Draw(float t)
 #if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
-                DAT_00501450->m_localPlayer->unk17ec = v;
-                DAT_00501450->SendByte((BYTE)v);
+                g_race.netRace->m_localPlayer->loadProgress = v;
+                g_race.netRace->SendByte((BYTE)v);
             }
-            lastLevel = now;
+            lastSendTime = now;
         }
 #if 0 // 2026-12-15 (iteration 244): GameView retired (Game::Update)
         ((GameView*)DAT_0056b0c8)->FUN_00432c00();
 #endif
-        DAT_0056b0c8->Update();
+        g_game->Update();
         lastDraw = now;
-        if ((char)DAT_0056b0ac->m_active) {
-            Pt403 pos[4];
-            Pt403 uv[4];
+        if ((char)g_renderDevice->m_active) {
+            Vec2 pos[4];
+            Vec2 uv[4];
             Color white(0xffffffff);
-            float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-            float sy = DAT_0056b0ac->GetHeight() * 0.0013020833721384406f;
+            float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+            float sy = g_renderDevice->GetHeight() * 0.0013020833721384406f;
             uv[2].x = t;
             uv[1].x = t;
             pos[0].x = 0;
@@ -215,26 +209,24 @@ void LoadScreen::Draw(float t)
                 pos[i].x *= sx;
                 pos[i].y *= sy;
             }
-            if (DAT_0056b0ac->BeginScene()) {
-                DAT_0056b0ac->SetRenderState(5, 0);
-                DAT_0056b0ac->vf42(8);
-                DAT_0056b0ac->vf38(0);
-                back->Draw(DAT_0056b0ac, 0);
+            if (g_renderDevice->BeginScene()) {
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+                g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
+                g_renderDevice->EnableLights(0);
+                back->Draw(g_renderDevice, 0);
                 ((float*)front)[0xf] = t * scale + offset;
-                front->Draw(DAT_0056b0ac, 0);
-                DAT_0056b0ac->vf35((Sprite*)quad);
+                front->Draw(g_renderDevice, 0);
+                g_renderDevice->SetMaterial(quad);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad(pos, uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
-                // fakematch: 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
+                // fakematch (resolved 2026-12-24, iteration 338: with SetScale no local is needed. Previous lines: commit 4b5812f9): 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).
-                WrappedGlyphFont* tr = font;
-                tr->color.value = white.value;
-                tr->scaleX = sx;
-                tr->scaleY = sy;
-                tr->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+                font->color = white;
+                font->SetScale(sx, sy);
+                font->Print(g_renderDevice, g_loadTextPosition.x * sx, g_loadTextPosition.y * sy, text.c_str(), 0, 1.0f, 1.0f);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
         }
     }

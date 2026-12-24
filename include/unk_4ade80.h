@@ -2,23 +2,15 @@
 #define UNK_4ADE80_H
 #include "unk_45e480.h"
 #include "unk_401cf0.h"
-class CacheMeshList : public MSMeshes {
-public:
-    int Count(); // 0x4a6840
-};
+// 2026-12-24 (iteration 336): CacheMeshList / CacheModelView were the ModelObject and its MeshList. Previous lines: commit f36ec135.
+#include "model_object.h"
+#include "model_triangle_cache.h"
 // Material fields the cache reads when grouping meshes.
 struct CacheMaterial {
     int unk00;
     int textured;                // 0x04: non-zero sets bit 1 of the group key
     BYTE unk08[0x9c - 8];
     unsigned renderFlags;        // 0x9c: bits 0x180 set bit 0 of the group key
-};
-// Typed view of a ModelObject as the cache reads it.
-struct CacheModelView {
-    int unk00;
-    int state;                   // 0x04: 1 = preload its meshes
-    BYTE unk08[0x124 - 8];
-    CacheMeshList meshes;  // 0x124
 };
 // Typed view of one mesh entry held by the cache (an MSSub).
 struct CacheMesh {
@@ -31,11 +23,6 @@ struct CacheMesh {
 };
 // 2026-12-15 (iteration 239): ModelCacheState moved to include/model_cache.h (with its comment line).
 #include "model_cache.h"
-class CacheInsertList : public List<void*> {
-public:
-    void InsertAfter(Node* previous, void* mesh); // 0x4aed60
-    void Reset(); // 0x4aecb0
-};
 class CacheBatch : public std::vector<void*> {
 public:
     ~CacheBatch(); // 0x401bb0
@@ -99,82 +86,5 @@ public:
         m_count--;
     }
 };
-class CacheBufferDevice {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    virtual void slot22();
-    virtual void slot23();
-    virtual void slot24();
-    virtual void slot25();
-    virtual void slot26();
-    virtual void slot27();
-    virtual void slot28();
-    virtual void slot29();
-    virtual void slot30();
-    virtual void slot31();
-    virtual void slot32();
-    virtual void slot33();
-    virtual void slot34();
-    virtual void slot35();
-    virtual void slot36();
-    virtual void slot37();
-    virtual void slot38();
-    virtual void slot39();
-    virtual void slot40();
-    virtual void slot41();
-    virtual void slot42();
-    virtual void slot43();
-    virtual void slot44();
-    virtual void slot45();
-    virtual void slot46();
-    virtual void slot47();
-    virtual void slot48();
-    virtual void slot49();
-    virtual void slot50();
-    virtual void slot51();
-    virtual void slot52();
-    virtual void slot53();
-    virtual void slot54();
-    virtual void slot55();
-    virtual void slot56();
-    virtual void slot57();
-    virtual void slot58();
-    virtual void slot59();
-    virtual void slot60();
-    virtual void slot61();
-    virtual void slot62();
-    virtual void slot63();
-    virtual void slot64();
-    virtual void slot65();
-    virtual void slot66();
-    virtual void slot67();
-    virtual void slot68();
-    virtual void slot69();
-    virtual void slot70();
-    virtual void slot71();
-    virtual void ReleaseVertices(void* buffer);
-    virtual void slot73();
-    virtual void ReleaseIndices(void* buffer);
-};
+// 2026-12-24 (iteration 341): CacheBufferDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
 #endif

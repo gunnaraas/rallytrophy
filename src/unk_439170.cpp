@@ -3,6 +3,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "unk_439170.h"
 #include <string.h>
@@ -22,7 +23,6 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 
-extern "C" void __fastcall FUN_00485400(void* host); // T_56b0b8::FUN_00485400 (thiscall)
 
 // ---- from group draft Z3 ----
 static const float B2_titleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
@@ -36,6 +36,7 @@ static const float B2_COLW = 400.0f;     // 0x4e171c
 
 
 #include "hud_pair.h"
+#include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct NR_Point {
     NR_Point() {}
@@ -51,19 +52,8 @@ public:
     float fields[5];
 };
 #endif
-struct NR_Vec {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value);
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-};
 #pragma comment(linker, "/alternatename:??0NR_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0NR_Rect@@QAE@UNR_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-#pragma comment(linker, "/alternatename:?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-typedef char NR_VectorLayoutCheck[sizeof(NR_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 static float NR_Y = 262.0f;
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 static float NR_X = 54.0f;
@@ -86,29 +76,7 @@ MenuScreenA48::~MenuScreenA48()
 }
 
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct NS_String {
-    int alloc;
-    char* ptr;
-    unsigned int len, res;
-    void AssignCall(const char* s, unsigned int n); // 0x404ba0
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n); // 0x402960
-    void AssignA(const char* s) { AssignCall(s, strlen(s)); }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?AssignCall@NS_String@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
-#pragma comment(linker, "/alternatename:?Grow@NS_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@NS_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#define NS_TEXT(text) (*(NS_String*)&(text))
+// 2026-12-24 (iteration 340): NS_String (a std::string stand-in) is retired: std::string with MenuLabel::SetX/SetY gives the same code. Previous lines: commit 1a8123d8.
 // NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
 // NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
 // NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
@@ -120,32 +88,32 @@ static float NS_BackY = 610.0f;
 void MenuScreenA48::Setup(MenuGame* game)
 {
     if (m_state) return;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    NS_TEXT(items[0].text).AssignA(GetText(0x119));
-    NS_TEXT(items[1].text).AssignA(GetText(0x11a));
-    NS_TEXT(items[2].text).AssignA(GetText(0x11c));
-    NS_TEXT(items[3].text).AssignA(GetText(0x11b));
-    NS_TEXT(items[4].text).AssignB(GetText(0x18));
-    NS_TEXT(onOff[0].text).AssignB(GetText(2));
-    NS_TEXT(onOff[1].text).AssignB(GetText(1));
-    NS_TEXT(four[0].text).AssignB(GetText(9));
-    NS_TEXT(four[1].text).AssignB(GetText(10));
-    NS_TEXT(four[2].text).AssignB(GetText(11));
-    NS_TEXT(four[3].text).AssignB(GetText(0x26));
-    NS_TEXT(seven[0].text).AssignB(GetText(0x28));
-    NS_TEXT(seven[1].text).AssignB("0.5s");
-    NS_TEXT(seven[2].text).AssignB("1.0s");
-    NS_TEXT(seven[3].text).AssignB("1.5s");
-    NS_TEXT(seven[4].text).AssignB("2.0s");
-    NS_TEXT(seven[5].text).AssignB("2.5s");
-    NS_TEXT(seven[6].text).AssignB("3.0s");
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    items[0].text = GetText(0x119);
+    items[1].text = GetText(0x11a);
+    items[2].text = GetText(0x11c);
+    items[3].text = GetText(0x11b);
+    items[4].text = GetText(0x18);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    four[0].text = GetText(9);
+    four[1].text = GetText(10);
+    four[2].text = GetText(11);
+    four[3].text = GetText(0x26);
+    seven[0].text = GetText(0x28);
+    seven[1].text = "0.5s";
+    seven[2].text = "1.0s";
+    seven[3].text = "1.5s";
+    seven[4].text = "2.0s";
+    seven[5].text = "2.5s";
+    seven[6].text = "3.0s";
     float y = NR_Y * sy;
     float x = NR_X * sx;
     float step = NR_Step * sy;
     for (int i = 0; i < 5; ++i) {
         items[i].unk20 = -1;
-        items[i].x = x;
+        items[i].SetX(x);
         items[i].y = y;
         y += step;
     }
@@ -163,7 +131,7 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
     do {
         result = Frame();
     } while (result != -1);
-    if (DAT_00501454 && DAT_0056b0b8) FUN_00485400(DAT_0056b0b8);
+    if (g_race.networkGame && g_netSession) g_netSession->HostSendSettings();
     return -1;
 }
 
@@ -176,12 +144,12 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
 int MenuScreenA48::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -192,25 +160,25 @@ int MenuScreenA48::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 5; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 4) {
                 done = 1;
             } else {
@@ -220,10 +188,10 @@ int MenuScreenA48::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -243,20 +211,20 @@ int MenuScreenA48::Frame()
         }
         for (int i = 0; i < 5; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[6]->Contains(mouse)) {
@@ -270,69 +238,69 @@ int MenuScreenA48::Frame()
         if (dir != 0 && (unsigned)m_selected <= 3) {
             switch (m_selected) {
             case 0:
-                Toggle(&DAT_00501318, dir);
+                Toggle(&g_options.damageEffects, dir);
                 break;
             case 1:
-                Toggle(&DAT_00501314, dir);
+                Toggle(&g_options.ghostMode, dir);
                 break;
             case 2:
-                AdjustValue(&DAT_00501320, dir, 0, 3);
+                AdjustValue(&g_options.availableCars, dir, 0, 3);
                 break;
             case 3:
-                AdjustValue(&DAT_00501324, dir, 0, 6);
+                AdjustValue(&g_options.kickoutTime, dir, 0, 6);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B2_titleX * DAT_0056aea8, B2_titleY * DAT_0056aeac, GetText(0x3f), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, B2_titleX * g_screenScaleX, B2_titleY * g_screenScaleY, GetText(0x3f), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = B2_listX * DAT_0056aea8;
+                pos.x = B2_listX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501318, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.damageEffects, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501314, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostMode, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501320, 0, 3);
+                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, g_options.availableCars, 0, 3);
                     break;
                 case 3:
-                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501324, 0, 6);
+                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, g_options.kickoutTime, 0, 6);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -344,7 +312,7 @@ int MenuScreenA48::Frame()
 // Evidence: docs/analysis/network-options-rects.md.
 void MenuScreenA48::BuildRects()
 {
-    Pair top, bottom;
+    Vec2 top, bottom;
     float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
@@ -352,33 +320,46 @@ void MenuScreenA48::BuildRects()
         bottom.x = NR_X + 960.0f;
         top.y = y + (float)i * NR_Step;
         bottom.y = y + (float)(i + 1) * NR_Step;
-        r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-        ((NR_Vec*)&m_items)->PushBack(r);
+        r = new UIRect(top, bottom);
+        m_items.push_back(r);
     }
     top.x = NR_X;
     top.y = 607.0f;
     bottom.x = NR_X + 420.0f;
     bottom.y = NR_Step * 607.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    r = new UIRect(top, bottom);
+    m_items.push_back(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    r = new UIRect(top, bottom);
+    m_items.push_back(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    r = new UIRect(top, bottom);
+    m_items.push_back(r);
 }
 
 // FUNCTION: RALLYTROPHY 0x43a360
-// SYMBOL: _$E23
+// SYMBOL: _$E34
 typedef void Generated_43a360();
 
 // FUNCTION: RALLYTROPHY 0x43a380
-// SYMBOL: _$E22
+// SYMBOL: _$E33
 typedef void Generated_43a380();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): MenuScreenA48::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void MenuScreenA48::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

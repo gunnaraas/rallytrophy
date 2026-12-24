@@ -62,7 +62,7 @@ TextureList::Node* TextureCacheState::Find(const char* name)
     TextureList::Node* node = textures.m_head;
     for (;;) {
         if (!node) return 0;
-        if (_stricmp(name, TextureName(&node->data->name)) == 0) break;
+        if (_stricmp(name, node->data->name.Get()) == 0) break;
         node = node->next;
     }
     return node;
@@ -98,11 +98,11 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
     TextureList::Node* node = Find(name);
     if (node) {
         Texture* texture = node->data;
-        TextureAddRef(texture);
+        texture->AddRef();
         return texture;
     }
     Texture* texture = new Texture(name, flags | loadFlags, 1);
-    if (deferred) TextureDefer(texture);
+    if (deferred) texture->EnableAlpha();
     AppendTexture(&textures, texture);
     return texture;
 }

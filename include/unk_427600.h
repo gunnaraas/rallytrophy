@@ -6,8 +6,7 @@
 #ifndef UNK_427600_H
 #define UNK_427600_H
 
-extern int DAT_00501330;               // read by Run: index into DAT_004f6af8 when DAT_00501458
-extern int DAT_004f6af8[];             // per-index value Run stores into DAT_00501468
+extern int g_arcadeLapCounts[];             // per-index value Run stores into DAT_00501468 [0x4f6af8]
 
 class GameScreen11A4 : public MenuScreen {
 public:
@@ -18,7 +17,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     int Run(MenuGame* game);           // 0x427b40
     int Frame();                       // 0x427c10
     void LoadLayout();                 // 0x4286d0: data/menu/gamesettingsmenu.ini hit rectangles
@@ -26,7 +25,7 @@ public:
     MenuLabel values6[6];              // 0x20: "1".."6"
     MenuLabel values3[3];              // 0xf8: "3", "6", "9"
     MenuLabel texts[3];                // 0x164: language texts 9, 10, 11
-    int unk1d0;                        // 0x1d0: 1, or 2 once the one-shot flag 0x5014c9 / 0x5014c8 is set
+    int maxDifficulty;                 // 0x1d0: 1, or 2 once the one-shot flag 0x5014c9 / 0x5014c8 is set
 };
 
 #endif

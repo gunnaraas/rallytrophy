@@ -109,6 +109,10 @@ Tools (from the workspace):
 - `python3 -I tools/insdiff.py --norm src/<file>.cpp 0xADDR`: aligned instruction diff. Start here.
 - `tools/sizegap.py`, `tools/slotmap.py`, `tools/calls.py`, `tools/ehmap.py`, `tools/try_variants.py`
   (set `RT_TRY_DIR` to a new empty subfolder of the workspace: the tool wipes that directory), `tools/idiom.py`: see tools/README.md.
+- `tools/x87check.py --exact` (2026-12-24): after a full `match.py`, run
+  `for i in 0 1 2 3 4 5 6 7; do echo $i; done | xargs -P4 -I{} sh -c 'python3 -I tools/x87check.py --exact --part {}/8 > build/x87-{}.log'; cat build/x87-?.log`
+  (about 2 minutes). Every part must end in a SUMMARY with skipped 0 and findings 0: a finding is a wrong or swapped
+  float global / literal in an exact function, which `match.py` cannot see.
 - `python3 -I tools/x87check.py --sym --resolve src/<file>.cpp:0xADDR` (2026-12-20): differing float expression trees with
   globals named by address; any `(a + (b + c))` vs `(b + (a + c))` pair is a behaviour difference to fix (explicit
   parentheses), and must stay fixed after every edit of the function (VC6 re-associates sums of one function together).

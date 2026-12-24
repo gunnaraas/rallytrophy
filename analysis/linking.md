@@ -1,0 +1,147 @@
+# Linking the whole program
+
+State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
+`match.py`); `--list PART|all` prints what is behind each number. **The linked file must not be shared (it holds the game's data).** It was
+first started on 2026-12-24: see "Running the linked program".
+
+It links: exit 0 without `/FORCE`, no unresolved and no duplicate symbols, with 78 stand-ins (68 other names of our own functions,
+7 names whose original address holds a merged body, 3 `int 3` stubs for zlib). The list is `build/link/stubs.txt`.
+
+## Settings of the original
+
+| Setting | Value | From |
+|---|---|---|
+| Linker | 6.0, build 8447 | PE and Rich header |
+| Base, subsystem, versions | 0x400000, Windows GUI, OS 4.0, subsystem 4.0 | PE header |
+| Alignment | sections 0x1000, file 0x1000 (LINK 6's default `/OPT:WIN98`) | PE header |
+| Stack, heap | 1 MB reserved, 4 KB committed, each (defaults) | PE header |
+| Relocations | kept: `/FIXED:NO` | flag and `.reloc` |
+| `/OPT:REF,ICF`, no incremental link | identical functions share an address, no padding thunks | code |
+| Entry point | `WinMainCRTStartup` of LIBCMT; the header's entry belongs to the SecuROM sections | NOTES.md |
+| Sections of the linker | .text, .rdata, .data, .rsrc, .reloc (`.cms_t`, `.cms_d`, `.idata` were added later) | section table |
+| C and C++ runtime | static, multithreaded: LIBCPMT, LIBCIMT, LIBCMT | below |
+
+Eleven header fields of our link are equal to the original's; stack, heap and base are passed on, the others follow from the linker and options.
+
+**Library order**, from the linker's own import table and the order of the code: units up to 0x4a4b00, then binkw32, mss32, dinput8 (their
+call thunks at 0x4a4b00 and 0x4a4b06 stand between two units), units from 0x4a4b10 on (`file.cpp` ...; inference: a shared library
+or a second group of files), winmm, kernel32, user32, gdi32, advapi32, shell32, ole32, LIBCPMT, LIBCIMT, LIBCMT, wsock32, zlib. With this order
+the 11 DLLs come out in the original's order. One import is missing in ours: `GetSystemTimeAsFileTime`; no direct reference to it is visible in the original.
+
+**Runtime.** Compared by their bytes outside the encrypted range 0x4c0000..0x4c4fff, 57 functions of LIBCMT are in the original in the form only LIBCMT has, against 2 for LIBC (short
+functions that both can explain); LIBCPMT 44 to 0, LIBCIMT 18 to 0. Our link takes 195 members of these libraries; 145 were located in the
+original (by signature or by our calls), 127 of them in the same order, and the size differs by 156 bytes of 75 KB. The other 50 are mostly in
+the encrypted range, where nothing can be compared. No runtime function is also defined by an object of ours (no LNK4006, no LNK2005).
+`match.py` compiles without `/MT`, so the objects ask for LIBC; the link overrides that.
+
+**Resources.** 9 entries, taken from the user's own exe into `build/link/rsrc.res` and passed through CVTRES: equal after the link.
+
+**zlib.** The code at 0x4cf7b0..0x4d3daf is inflate 1.1.3 (version string at 0x4e36b9). It is the only library without a source or `.lib` here.
+2026-12-24: it has one now: `third_party/zlib-1.1.3` compiled with `/Od` is byte-exact, and linked as `zlib.lib` it has the original size (17920) and order.
+
+## Comparison
+
+`units`: objects in the order of the original's units. `ordered`: the same objects, every function put in the original's order by `/ORDER`.
+
+| | original | units | ordered |
+|---|---:|---:|---:|
+| .text, the game's own code (bytes) | 770048 | 775228 | 775228 |
+| .text, runtime and import thunks | 75696 | 75540 | 75540 |
+| .text, zlib (2026-12-24: 17920 in all columns) | 17920 | 0 | 0 |
+| .text, exception funclets | 49756 | 49840 | 49840 |
+| .rdata | 65854 | 64761 | 64761 |
+| .data, initialized part | 86191 | 82068 | 82068 |
+| .rsrc | 20288 | 20288 | 20288 |
+| address fields filled in by the linker | 26312 | 26078 | 26078 |
+| functions of the list in the image | 2110 | 2084 | 2084 |
+| at their original address | 2110 | 12 | 25 |
+| in the original's order | 2110 | 1874 | 2080 |
+| places where the distance changes | 0 | 342 | 35 |
+| first address that differs | - | 0x4013c0 | 0x4027d0 |
+| static initializers | 265 | 277 | |
+| aligned with the original, in its order | 265 | 263 | |
+
+Few functions are at their address because one difference moves everything behind it. The number to watch is "places where the distance
+changes": **35 in the ordered link, +3968 and -768 bytes in 770 KB.** Of the 26 functions not in the image, `/OPT:REF` dropped them
+because nothing refers to that name; for 18 another name of the same body is there, 8 bodies are absent.
+
+Static data has no names in the map file, so the data order is measured on public variables only.
+
+## What the link shows that the function comparison cannot
+
+1. **LINK 6 merges inline and out-of-line functions separately.** In our image none of the 2403 bodies holds both sorts (the tool
+   asserts it). So one address in the original means one sort. 16 bodies are double in ours because we have some of their names
+   inline and some out of line: 30 empty functions defined out of line share 0x402c90 with 102 inline ones; `SceneNode::Render`
+   (0x4b3000), `RaceMode::SendState` (0x4890b0) and 0x495640 are the original's out-of-line copies of `ret 8`, `ret 4` and `ret`. This is
+   evidence for where a function was defined, for every trivial function (`--list folds`).
+2. **The game throws only `std::runtime_error`.** The one `logic_error` throw record in the original belongs to LIBCPMT (its copy constructor is 0x4bd14c). The members at 0x402750,
+   0x4027b0, 0x4027f0 and 0x408ba0 are `runtime_error`'s; `UseLogicError` (unk_4024f0.cpp) and `ConstructLogicError` (config.cpp) name them
+   wrongly, which gives second copies. Still thrown as another type: 3 `logic_error` in unk_409690.cpp, `ColLogicError` in unk_419f00.cpp.
+3. **The mouse cursor has two storages** (behaviour bug): 0x57ba00 is `g_mouseX` (written by the mouse hook, read by the menus) and
+   `MouseState::cursor` (written by SetPosition), both in input_mouse.cpp. The two other split items are constants and harmless.
+4. **unk_4856e0.cpp sees `std::string`'s private members as public**, so `_Grow`, `_Copy`, `_Split` get other names and second copies.
+5. **One function is missing from our lists: 0x4b8580** (14 bytes: `operator delete` of the first member), called only by four unwind
+   funclets (0x4df7b1..0x4df7db, members at +0x124, +0x138, +0x14c, +0x160). It is the 16 bytes behind 0x4b8340 in the ordered link. `linkcheck.py` cannot
+   find it because it looks at pointers, not at jumps.
+6. **The unit list adds up.** The Rich header counts 157 C++ and 4 C objects of the game's compiler; we have 171 and 3. Merging the units
+   that share an initializer segment (13 fewer: 4024f0 into 401c10; 411170, 414330, 414750 into 40c790; 414fe0, 416240 into 414870;
+   416f30 into 416e70; 4ade80, 4ae4b0 into 4ade40; 4b2530 into 4af230; 4b3050 into scene_object; 4b83a0 into 4b8b10; 4b9d30 into 4b9b20), nonport as C, winmain_init and
+   import_thunks as no units, and the two missing units (guards at 0x40c4f0 and 0x4a4ab0) gives exactly 157 and 4. An inference, but each step has its own evidence.
+
+## Running the linked program
+
+`tools/playtest.py` starts an executable under Wine on an Xvfb display of its own, without sound, with a time limit; it takes screenshots, sends keys
+and clicks, lists the opened files, and compares them with another run. Prepare once: a COPY of the Wine prefix (never the compiler's), and two copies of
+the installed game with patch 1.01 unpacked over them, with DXVK's 32-bit d3d8.dll and d3d9.dll beside the exe: one with the 1.01 no-CD executable, one
+with build/link/RallyTrophy.exe (link.py writes it read-only: `chmod 755` the copy). The zip spells `DEVICE/`: put its bbdx8.dll into the existing `Device/`.
+
+    tools/playtest.py ref/RallyTrophy.exe  --prefix P --out out/ref  --do wait:8,shot:a -- setup
+    tools/playtest.py ours/RallyTrophy.exe --prefix P --out out/ours --do wait:8,shot:a --compare out/ref/files.txt -- setup
+
+State of 2026-12-24 (commit 964b1563, no source change needed so far). Each line was run with both executables; the files opened and their order are the same,
+and every screenshot is equal in all pixels:
+
+| Run | Reaches | Result |
+|---|---|---|
+| normal start | product key dialog | same; Cancel ends both with -1 |
+| `setup` | setup dialog: languages, sound providers, renderer plugin, adapter, modes | same |
+| `setup`, Advanced, three options changed, OK | writes data/device.cfg, exit 0 | same, device.cfg equal byte for byte |
+| `setup` again | reads device.cfg back | same |
+
+This covers the runtime's start, all static constructors, the archive reader, Miles' provider list, the renderer plugin, the settings file and the normal end.
+**Not covered: everything behind the product key** (game window, menus, races). The game keeps the key in data/options.cfg of its own folder, not in the
+registry or the prefix, so a new copy of the game asks for it. The owner has to type it once, or supply their own options.cfg; no test may
+type, make up or bypass it. With that file in both folders the comparison can go on, and the split mouse cursor will matter then.
+
+## What remains for a program that could run
+
+1. ~~zlib 1.1.3 (inflate part)~~ Done 2026-12-24: `third_party/zlib-1.1.3`, `tools/zlibcheck.py`.
+2. One storage for the mouse cursor (point 3 above).
+3. The 75 names that need an alias: give the declarations the real class or signature. Until then the link needs `stubs.obj`.
+4. The 4 throws of another type (point 2).
+5. The generated data object (278 names) works but is the game's own data; a build from source alone needs those definitions.
+6. ~~A first start under observation.~~ Started 2026-12-24, as far as the product key dialog. Before that: 6841 addresses in 2063 functions were followed through the image and are consistent; that check executed nothing, and
+   the 2 inexact functions, the other functions and pointers inside data were not covered.
+
+## What remains for a byte-identical program
+
+1. The unit list (point 6 above), then the order of definitions inside the units: 164 out-of-line functions and 46 inline or template ones
+   are out of the original's order (`--list units`); most are in RaceMode, NetRace, Player, Game, StageScreen and ModelObject.
+2. The 35 places of the ordered link: inline or not (16 bodies), exception names, std::string access, and stand-ins for bodies
+   the original has under another name, and 0x4b8580 (0x409690, 0x4096e0, 0x409700, 0x409720 are probably `ConfigValue<>`'s destructors, which we have as separate functions of the same four sizes; 0x40eb80, 0x4143e0, 0x414420).
+3. The 2 inexact functions.
+4. ~~zlib with the original's compiler options~~ (done 2026-12-24: `/Od`, linked as a library: 28 functions exact, same size and order), and the SDK import libraries of the original (16 objects by a newer implib: they decide the order inside the import tables).
+5. All data in source, in the original's order, with the unused tables (0x500e9c..0x5012d0).
+6. The time stamp, and the sections SecuROM added: the comparison target is the linker's output, which only the protected file is left of; 20 KB of its .text are stored encrypted and its import calls redirected.
+
+## Update 2026-12-24 (iteration 343)
+
+Points 2 to 5 above are done: `runtime_error` everywhere, one `MouseState::cursor` (include/mouse_cursor.h), no `#define private public`, and 0x4b8580 is
+`Array<SceneNode*>`'s destructor (10 bytes, emitted by unk_4b7a40.cpp). Ordered link: **7 places, +16 / -144 bytes** (was 31, +3888 / -752); 2096 of 2111 functions
+placed, 2095 in order; initialisers 274 against 265.
+
+- Most second copies were stand-ins with an out-of-line body beside the real inline or template one. With the real class the call or expansion follows from the
+  number of inline call sites (accessors) in the caller: NetRace, StageSign::Step and RainEffect::Update are exact with plain `std::vector`.
+- An address of a function (qsort) that is `inline` and defined after its use gives an inline-kind body in place: 0x482850 beside 0x485ad0.
+- Left: the guards 0x40c4f0 and 0x4a4ab0 of two units we lack, the import thunk 0x4a4b06, the empty 0x495640 that the original does not fold with 0x48e660
+  (`static` does not separate them), and the order of 0x403c90 (out-of-line empty constructors) against 0x490ad0 (inline ones).

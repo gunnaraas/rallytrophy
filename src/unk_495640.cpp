@@ -5,16 +5,17 @@
 // (sites listed in analysis/NOTES.md, iteration 268).
 #include "unk_495640.h"
 #include "rallytrophy.h"
+#include "texture.h"
 #include "dinput8.h"
+#include "config_type.h"
 #include <math.h>
 #include <iostream.h>
 
-extern char DAT_005070b0[];
 
 
-std::vector<Vector3> DAT_00569e48; // element type unknown: has an empty destructor; Vector3 reproduces the code
-AxisCalibration DAT_00569e30[3];
-AxisCalibration DAT_00569e18[3];
+std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
+AxisCalibration g_axisRanges[3];  // 0x569e30
+AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
 
 // Compiler-generated $E initialisers (construct, then atexit the destructor) of the three globals above.
 
@@ -66,16 +67,78 @@ void Anchor4953e0();
 // SYMBOL: _$E37
 void Anchor4953f0();
 
-extern ConfigKey DAT_00500130[]; // input.ini keys
-extern int DAT_00569e64;          // devices collected by CollectDevice
-extern int DAT_00569e60;          // unmapped candidates seen by MapDevice
-extern IDirectInputDevice8A* DAT_00569d90[]; // their devices
-extern DeviceInstance DAT_00565510[];        // and their instance data
-extern int DAT_00569e68;          // player being enumerated
-extern int DAT_00569e10;          // a device was mapped for this player
-extern char DAT_00569e6c[];       // appended after each player name (empty)
-extern const GUID DAT_004e2920;   // IID_IDirectInput8A
-extern const GUID DAT_005012d0;   // the game's action-map GUID
+InputAction g_inputActions[37] = {   // 0x4ffb68
+    { 1, 0x01008a01 },
+    { 2, 0x01039202 },
+    { 3, 0x01041203 },
+    { 8, 0x01004c04 },
+    { 9, 0x01000c02 },
+    { 10, 0x01000c01 },
+    { 11, 0x01014a04 },
+    { 13, 0x010004fd },
+    { 12, 0x01001c03 },
+    { 15, 0x01004408 },
+    { 14, 0x010044fc },
+    { 16, 0x01004407 },
+    { 6, 0x810004cb },
+    { 7, 0x810004cd },
+    { 4, 0x810004c8 },
+    { 5, 0x810004d0 },
+    { 8, 0x81000439 },
+    { 9, 0x8100042c },
+    { 10, 0x8100041e },
+    { 12, 0x8100042e },
+    { 14, 0x81000401 },
+    { 15, 0x8100041d },
+    { 13, 0x81000413 },
+    { 16, 0x81000432 },
+    { 17, 0x81000431 },
+    { 18, 0x81000422 },
+    { 19, 0x81000402 },
+    { 20, 0x81000403 },
+    { 21, 0x81000404 },
+    { 22, 0x81000405 },
+    { 23, 0x81000406 },
+    { 24, 0x81000407 },
+    { 25, 0x81000408 },
+    { 26, 0x81000409 },
+    { 27, 0x8100040a },
+    { 28, 0x8100040b },
+    { 29, 0x8100040f },
+};
+ConfigKey g_inputKeys[14] = {   // 0x500130
+    { "BufferSize", CONFIG_INT },
+    { "ForceDigitalSteering", CONFIG_INT },
+    { "AxisMinValue", CONFIG_INT },
+    { "AxisMaxValue", CONFIG_INT },
+    { "OverrideRanges", CONFIG_INT },
+    { "AnalogXAxisRange", CONFIG_VECTOR2 },
+    { "AnalogYAxisRange", CONFIG_VECTOR2 },
+    { "AnalogZAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRXAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRYAxisRange", CONFIG_VECTOR2 },
+    { "AnalogRZAxisRange", CONFIG_VECTOR2 },
+    { "SteeringExponent", CONFIG_FLOAT },
+    { "ThrottleExponent", CONFIG_FLOAT },
+    { "BrakeExponent", CONFIG_FLOAT },
+};
+int g_inputBufferSize = 8;   // 0x5001a0
+int g_axisMinValue = -1000;   // 0x5001a4
+int g_axisMaxValue = 1000;   // 0x5001a8
+DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
+IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
+int g_deviceMapped;  // 0x569e10: a device was mapped for this player
+bool g_inputIniLoaded;  // 0x569e58
+bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
+bool g_forceDigitalSteering;  // 0x569e5a: input.ini
+bool g_overrideRanges;  // 0x569e5b: input.ini
+IDirectInput8A* g_directInput;  // 0x569e5c
+int g_candidateCount;  // 0x569e60: unmapped candidates seen by MapDevice
+int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
+int g_enumeratedPlayer;  // 0x569e68: player being enumerated
+char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
+extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
+extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
 
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
@@ -86,7 +149,6 @@ void TraceAxisGuid(const GUID* type)
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
 // otherwise the matching input.ini axis range. Evidence:
 // ev_825188dc1a8a079e74990b56fb8aad7b0c8a9d2859529c45eb9182ca2c534d25.
-extern float DAT_004e1348;
 static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 // FUNCTION: RALLYTROPHY 0x495410
 // One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
@@ -95,7 +157,7 @@ static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted)
 {
     bool ok = false;
-    if (!DAT_00569e5b) {
+    if (!g_overrideRanges) {
         PropertyRange range;
         range.min = 0;
         range.max = 0;
@@ -111,10 +173,10 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 *min = (float)range.min;
                 *scale = (float)(range.max - range.min);
             }
-            if (fabsf(*scale) < DAT_004e1348) {
+            if (fabsf(*scale) < 1.0f) {
                 *scale = 1.0f;
             } else {
-                *scale = DAT_004e1348 / *scale;
+                *scale = 1.0f / *scale;
             }
             ok = true;
         }
@@ -126,25 +188,25 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
             TraceAxisGuid(&info.type);
             int i = -1;
             int j = -1;
-            if (!memcmp(&info.type, &DAT_004e2910, sizeof(GUID))) {
+            if (!memcmp(&info.type, &GUID_XAxis, sizeof(GUID))) {
                 i = 0;
-            } else if (!memcmp(&info.type, &DAT_004e2900, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_YAxis, sizeof(GUID))) {
                 i = 1;
-            } else if (!memcmp(&info.type, &DAT_004e28f0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_ZAxis, sizeof(GUID))) {
                 i = 2;
-            } else if (!memcmp(&info.type, &DAT_004e28e0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RxAxis, sizeof(GUID))) {
                 j = 0;
-            } else if (!memcmp(&info.type, &DAT_004e28d0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RyAxis, sizeof(GUID))) {
                 j = 1;
-            } else if (!memcmp(&info.type, &DAT_004e28c0, sizeof(GUID))) {
+            } else if (!memcmp(&info.type, &GUID_RzAxis, sizeof(GUID))) {
                 j = 2;
             }
             if (i >= 0) {
-                *min = DAT_00569e30[i].min;
-                *scale = DAT_00569e30[i].scale;
+                *min = g_axisRanges[i].min;
+                *scale = g_axisRanges[i].scale;
             } else if (j >= 0) {
-                *min = DAT_00569e18[j].min;
-                *scale = DAT_00569e18[j].scale;
+                *min = g_rotationAxisRanges[j].min;
+                *scale = g_rotationAxisRanges[j].scale;
             } else {
                 return false;
             }
@@ -168,51 +230,51 @@ ControllerInput::ControllerInput(HWND window, int players)
 // Reads data/settings/input.ini once.
 void ControllerInput::LoadSettings()
 {
-    if (!DAT_00569e58) {
+    if (!g_inputIniLoaded) {
         Config config;
-        config.Define(DAT_00500130, 14);
+        config.Define(g_inputKeys, 14);
         config.Load("data/settings/input.ini", true, false, 0);
-        DAT_005001a0 = config.GetInt("BufferSize");
-        if (DAT_005001a0 > 32) {
-            DAT_005001a0 = 32;
+        g_inputBufferSize = config.GetInt("BufferSize");
+        if (g_inputBufferSize > 32) {
+            g_inputBufferSize = 32;
         }
-        DAT_00569e5a = config.GetInt("ForceDigitalSteering") != 0;
-        DAT_00569e5b = config.GetInt("OverrideRanges") != 0;
-        DAT_005001a4 = config.GetInt("AxisMinValue");
-        DAT_005001a8 = config.GetInt("AxisMaxValue");
+        g_forceDigitalSteering = config.GetInt("ForceDigitalSteering") != 0;
+        g_overrideRanges = config.GetInt("OverrideRanges") != 0;
+        g_axisMinValue = config.GetInt("AxisMinValue");
+        g_axisMaxValue = config.GetInt("AxisMaxValue");
         ConfigVector2 range;
         range = config.GetVector2("AnalogXAxisRange");
-        DAT_00569e30[0].min = range.values[0];
-        DAT_00569e30[0].scale = range.values[1] - range.values[0];
+        g_axisRanges[0].min = range.values[0];
+        g_axisRanges[0].scale = range.values[1] - range.values[0];
         range = config.GetVector2("AnalogYAxisRange");
-        DAT_00569e30[1].min = range.values[0];
-        DAT_00569e30[1].scale = range.values[1] - range.values[0];
+        g_axisRanges[1].min = range.values[0];
+        g_axisRanges[1].scale = range.values[1] - range.values[0];
         range = config.GetVector2("AnalogZAxisRange");
-        DAT_00569e30[2].min = range.values[0];
-        DAT_00569e30[2].scale = range.values[1] - range.values[0];
+        g_axisRanges[2].min = range.values[0];
+        g_axisRanges[2].scale = range.values[1] - range.values[0];
         range = config.GetVector2("AnalogRXAxisRange");
-        DAT_00569e18[0].min = range.values[0];
-        DAT_00569e18[0].scale = range.values[1] - range.values[0];
+        g_rotationAxisRanges[0].min = range.values[0];
+        g_rotationAxisRanges[0].scale = range.values[1] - range.values[0];
         range = config.GetVector2("AnalogRYAxisRange");
-        DAT_00569e18[1].min = range.values[0];
-        DAT_00569e18[1].scale = range.values[1] - range.values[0];
+        g_rotationAxisRanges[1].min = range.values[0];
+        g_rotationAxisRanges[1].scale = range.values[1] - range.values[0];
         range = config.GetVector2("AnalogRZAxisRange");
-        DAT_00569e18[2].min = range.values[0];
-        DAT_00569e18[2].scale = range.values[1] - range.values[0];
+        g_rotationAxisRanges[2].min = range.values[0];
+        g_rotationAxisRanges[2].scale = range.values[1] - range.values[0];
         for (int i = 0; i < 3; i++) {
-            if (fabsf(DAT_00569e30[i].scale) <= 1.0f) {
-                DAT_00569e30[i].scale = 1.0f;
+            if (fabsf(g_axisRanges[i].scale) <= 1.0f) {
+                g_axisRanges[i].scale = 1.0f;
             }
-            DAT_00569e30[i].scale = 1.0f / DAT_00569e30[i].scale;
-            if (fabsf(DAT_00569e18[i].scale) <= 1.0f) {
-                DAT_00569e18[i].scale = 1.0f;
+            g_axisRanges[i].scale = 1.0f / g_axisRanges[i].scale;
+            if (fabsf(g_rotationAxisRanges[i].scale) <= 1.0f) {
+                g_rotationAxisRanges[i].scale = 1.0f;
             }
-            DAT_00569e18[i].scale = 1.0f / DAT_00569e18[i].scale;
+            g_rotationAxisRanges[i].scale = 1.0f / g_rotationAxisRanges[i].scale;
         }
-        DAT_00501488 = config.GetFloat("SteeringExponent");
-        DAT_0050148c = config.GetFloat("ThrottleExponent");
-        DAT_00501490 = config.GetFloat("BrakeExponent");
-        DAT_00569e58 = true;
+        g_inputExponents.steering = config.GetFloat("SteeringExponent");
+        g_inputExponents.throttle = config.GetFloat("ThrottleExponent");
+        g_inputExponents.brake = config.GetFloat("BrakeExponent");
+        g_inputIniLoaded = true;
     }
 }
 
@@ -221,10 +283,10 @@ ControllerInput::~ControllerInput()
 {
     delete[] m_players;
     ReleaseDevices(1);
-    if (DAT_00569e5c) {
-        DAT_00569e5c->Release();
+    if (g_directInput) {
+        g_directInput->Release();
     }
-    DAT_00569e5c = 0;
+    g_directInput = 0;
     operator delete(m_names);
 }
 
@@ -250,7 +312,7 @@ int ControllerInput::Init(int unused, int players)
     }
     m_players = new PlayerDevices[m_playerCount];
     std::string names;
-    names = DAT_005070b0;
+    names = "";
     char number[32];
     int total = 0;
     int i;
@@ -261,7 +323,7 @@ int ControllerInput::Init(int unused, int players)
         total += strlen(GetText(0x94));
         names += " ";
         names += number;
-        names += DAT_00569e6c;
+        names += g_playerNameSuffix;
         total += 3;
     }
     std::string scratch;
@@ -273,33 +335,33 @@ int ControllerInput::Init(int unused, int players)
         m_cursor += strlen(m_cursor) + 1;
     }
     m_cursor = m_names;
-    int result = DirectInput8Create(GetModuleHandleA(0), 0x800, DAT_004e2920, (void**)&DAT_00569e5c, 0);
+    int result = DirectInput8Create(GetModuleHandleA(0), 0x800, IID_IDirectInput8A, (void**)&g_directInput, 0);
     if (result < 0) {
         return result;
     }
     memset(&m_actionFormat, 0, sizeof(m_actionFormat));
-    m_actionFormat.actionMap = DAT_005012d0;
+    m_actionFormat.actionMap = g_applicationGuid;
     m_actionFormat.size = sizeof(ActionFormat);
     m_actionFormat.actionSize = sizeof(InputAction);
     m_actionFormat.dataSize = 0x94;
     m_actionFormat.actionCount = 37;
     m_actionFormat.genre = 0x1000000;
-    m_actionFormat.actions = DAT_004ffb68;
-    m_actionFormat.axisMin = DAT_005001a4;
-    m_actionFormat.axisMax = DAT_005001a8;
-    m_actionFormat.bufferSize = DAT_005001a0;
+    m_actionFormat.actions = g_inputActions;
+    m_actionFormat.axisMin = g_axisMinValue;
+    m_actionFormat.axisMax = g_axisMaxValue;
+    m_actionFormat.bufferSize = g_inputBufferSize;
     *(DWORD*)m_actionFormat.actionMapName = *(const DWORD*)GetText(0x3e);
-    DAT_00569e10 = 0;
+    g_deviceMapped = 0;
     for (i = 0; i < m_playerCount; i++) {
-        DAT_00569e68 = i;
+        g_enumeratedPlayer = i;
         m_retry = 0;
-        result = DAT_00569e5c->EnumDevicesBySemantics(m_cursor, &m_actionFormat, MapDevice, this, 0x1010);
+        result = g_directInput->EnumDevicesBySemantics(m_cursor, &m_actionFormat, MapDevice, this, 0x1010);
         if (result < 0) {
             return result;
         }
         if (m_retry == 1) {
             ReleaseDevices(0);
-            result = DAT_00569e5c->EnumDevicesBySemantics(m_cursor, &m_actionFormat, MapDevice, this, 0x1000);
+            result = g_directInput->EnumDevicesBySemantics(m_cursor, &m_actionFormat, MapDevice, this, 0x1000);
             if (result < 0) {
                 return result;
             }
@@ -315,36 +377,36 @@ int ControllerInput::Init(int unused, int players)
 // a blank name and flag 0x10.
 void ControllerInput::SetupActionNames()
 {
-    DAT_004ffb68[0].name = GetText(0xa3);
-    DAT_004ffb68[1].name = GetText(0xa4);
-    DAT_004ffb68[2].name = GetText(0xa5);
-    DAT_004ffb68[3].name = GetText(0xa6);
-    DAT_004ffb68[4].name = GetText(0xa7);
-    DAT_004ffb68[5].name = GetText(0xa8);
-    DAT_004ffb68[6].name = GetText(0xa9);
-    DAT_004ffb68[7].name = GetText(0xad);
-    DAT_004ffb68[8].name = GetText(0xac);
-    DAT_004ffb68[9].name = GetText(0xaf);
-    DAT_004ffb68[10].name = GetText(0xae);
-    DAT_004ffb68[11].name = GetText(0xb0);
-    DAT_004ffb68[12].name = GetText(0xaa);
-    DAT_004ffb68[13].name = GetText(0xab);
-    DAT_004ffb68[14].name = GetText(0xa4);
-    DAT_004ffb68[15].name = GetText(0xa5);
-    DAT_004ffb68[16].name = GetText(0xa6);
-    DAT_004ffb68[17].name = GetText(0xa7);
-    DAT_004ffb68[18].name = GetText(0xa8);
-    DAT_004ffb68[19].name = GetText(0xac);
-    DAT_004ffb68[20].name = GetText(0xae);
-    DAT_004ffb68[20].flags = 0x10;
-    DAT_004ffb68[21].name = GetText(0xaf);
-    DAT_004ffb68[22].name = GetText(0xad);
-    DAT_004ffb68[23].name = GetText(0xb0);
-    DAT_004ffb68[24].name = GetText(0x168);
-    DAT_004ffb68[25].name = GetText(0x169);
+    g_inputActions[0].name = GetText(0xa3);
+    g_inputActions[1].name = GetText(0xa4);
+    g_inputActions[2].name = GetText(0xa5);
+    g_inputActions[3].name = GetText(0xa6);
+    g_inputActions[4].name = GetText(0xa7);
+    g_inputActions[5].name = GetText(0xa8);
+    g_inputActions[6].name = GetText(0xa9);
+    g_inputActions[7].name = GetText(0xad);
+    g_inputActions[8].name = GetText(0xac);
+    g_inputActions[9].name = GetText(0xaf);
+    g_inputActions[10].name = GetText(0xae);
+    g_inputActions[11].name = GetText(0xb0);
+    g_inputActions[12].name = GetText(0xaa);
+    g_inputActions[13].name = GetText(0xab);
+    g_inputActions[14].name = GetText(0xa4);
+    g_inputActions[15].name = GetText(0xa5);
+    g_inputActions[16].name = GetText(0xa6);
+    g_inputActions[17].name = GetText(0xa7);
+    g_inputActions[18].name = GetText(0xa8);
+    g_inputActions[19].name = GetText(0xac);
+    g_inputActions[20].name = GetText(0xae);
+    g_inputActions[20].flags = 0x10;
+    g_inputActions[21].name = GetText(0xaf);
+    g_inputActions[22].name = GetText(0xad);
+    g_inputActions[23].name = GetText(0xb0);
+    g_inputActions[24].name = GetText(0x168);
+    g_inputActions[25].name = GetText(0x169);
     for (int i = 26; i < 37; i++) {
-        DAT_004ffb68[i].name = " ";
-        DAT_004ffb68[i].flags = 0x10;
+        g_inputActions[i].name = " ";
+        g_inputActions[i].flags = 0x10;
     }
 }
 
@@ -407,7 +469,7 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
         } else {
             level = 5;
         }
-        if (device->SetCooperativeLevel(DAT_0056b0cc, level) < 0) {
+        if (device->SetCooperativeLevel(g_gameWindow, level) < 0) {
             return TRUE;
         }
         if (!self->m_retry) {
@@ -418,50 +480,50 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
         if (device->SetActionMap(format, self->m_cursor, 0) < 0) {
             return TRUE;
         }
-        self->AddDevice(instance, device, DAT_00569e68);
-        DAT_00569e10 = 1;
+        self->AddDevice(instance, device, g_enumeratedPlayer);
+        g_deviceMapped = 1;
     } else if (flags & 0x21) {
-        DAT_00569d90[DAT_00569e60] = device;
-        DAT_00565510[DAT_00569e60++] = *instance;
+        g_candidateDevices[g_candidateCount] = device;
+        g_candidateInstances[g_candidateCount++] = *instance;
         device->AddRef();
     }
     if (remaining == 0) {
         int i;
-        if (DAT_00569e10 != 1) {
-            for (i = 0; i < DAT_00569e60; i++) {
-                if (DAT_00569d90[i]) {
+        if (g_deviceMapped != 1) {
+            for (i = 0; i < g_candidateCount; i++) {
+                if (g_candidateDevices[i]) {
                     DWORD level;
-                    DWORD type = DAT_00565510[i].devType;
+                    DWORD type = g_candidateInstances[i].devType;
                     if ((char)type == 0x13 || (char)type == 0x12) {
                         level = 6;
                     } else {
                         level = 5;
                     }
-                    if (DAT_00569d90[i]->SetCooperativeLevel(DAT_0056b0cc, level) >= 0) {
+                    if (g_candidateDevices[i]->SetCooperativeLevel(g_gameWindow, level) >= 0) {
                         if (!self->m_retry) {
-                            DAT_00569d90[i]->BuildActionMap(format, self->m_cursor, 0);
+                            g_candidateDevices[i]->BuildActionMap(format, self->m_cursor, 0);
                         } else {
-                            DAT_00569d90[i]->BuildActionMap(format, self->m_cursor, 4);
+                            g_candidateDevices[i]->BuildActionMap(format, self->m_cursor, 4);
                         }
-                        if (DAT_00569d90[i]->SetActionMap(format, self->m_cursor, 0) >= 0) {
-                            self->AddDevice(&DAT_00565510[i], DAT_00569d90[i], DAT_00569e68);
+                        if (g_candidateDevices[i]->SetActionMap(format, self->m_cursor, 0) >= 0) {
+                            self->AddDevice(&g_candidateInstances[i], g_candidateDevices[i], g_enumeratedPlayer);
                             break;
                         }
                     }
                 }
             }
-            DAT_00569e10 = 1;
-            for (i = 0; i < DAT_00569e60; i++) {
-                if (DAT_00569d90[i]) {
-                    DAT_00569d90[i]->Release();
+            g_deviceMapped = 1;
+            for (i = 0; i < g_candidateCount; i++) {
+                if (g_candidateDevices[i]) {
+                    g_candidateDevices[i]->Release();
                 }
             }
-            DAT_00569e60 = 0;
+            g_candidateCount = 0;
             return TRUE;
         }
-        for (i = 0; i < DAT_00569e60; i++) {
-            if (DAT_00569d90[i]) {
-                DAT_00569d90[i]->Release();
+        for (i = 0; i < g_candidateCount; i++) {
+            if (g_candidateDevices[i]) {
+                g_candidateDevices[i]->Release();
             }
         }
     }
@@ -474,10 +536,10 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
 static BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
                                     DWORD remaining, void* context)
 {
-    ((IDirectInputDevice8A**)context)[DAT_00569e64++] = device;
+    ((IDirectInputDevice8A**)context)[g_deviceCount++] = device;
     device->AddRef();
     if (remaining == 0) {
-        DAT_00569e64 = 0;
+        g_deviceCount = 0;
     }
     return TRUE;
 }
@@ -490,7 +552,7 @@ void ControllerInput::EnumerateDevices()
     ReleaseDevices(0);
     IDirectInputDevice8A* devices[32];
     memset(devices, 0, sizeof(devices));
-    DAT_00569e5c->EnumDevicesBySemantics(0, &m_actionFormat, CollectDevice, devices, 0);
+    g_directInput->EnumDevicesBySemantics(0, &m_actionFormat, CollectDevice, devices, 0);
     PropertyString property;
     property.size = sizeof(PropertyString);
     property.headerSize = 0x10;
@@ -512,7 +574,7 @@ void ControllerInput::EnumerateDevices()
             } else {
                 level = 5;
             }
-            if (devices[i]->SetCooperativeLevel(DAT_0056b0cc, level) < 0) {
+            if (devices[i]->SetCooperativeLevel(g_gameWindow, level) < 0) {
                 cerr << "WARNING! Failed setting cooperativelevel" << endl;
             }
             devices[i]->BuildActionMap(&m_actionFormat, name, 0);
@@ -540,29 +602,29 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
     unsigned* types = (unsigned*)context;
     switch ((BYTE)info->type) {
     case 4:
-        if (memcmp(&info->guid, &DAT_004e2840, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Friction, sizeof(GUID)) == 0) {
             *types |= 4;
             return TRUE;
         }
-        if (memcmp(&info->guid, &DAT_004e2850, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Spring, sizeof(GUID)) == 0) {
             *types |= 8;
             return TRUE;
         }
         break;
     case 3:
-        if (memcmp(&info->guid, &DAT_004e2880, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Triangle, sizeof(GUID)) == 0) {
             *types |= 2;
         }
-        if (memcmp(&info->guid, &DAT_004e2890, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Sine, sizeof(GUID)) == 0) {
             *types |= 0x20;
         }
-        if (memcmp(&info->guid, &DAT_004e28a0, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_Square, sizeof(GUID)) == 0) {
             *types |= 0x40;
         }
-        if (memcmp(&info->guid, &DAT_004e2870, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_SawtoothUp, sizeof(GUID)) == 0) {
             *types |= 0x80;
         }
-        if (memcmp(&info->guid, &DAT_004e2860, sizeof(GUID)) == 0) {
+        if (memcmp(&info->guid, &GUID_SawtoothDown, sizeof(GUID)) == 0) {
             *types |= 0x100;
             return TRUE;
         }
@@ -595,7 +657,7 @@ void ControllerInput::CreateEffects()
             property.how = 0;
             property.data = 0;
             device->GetProperty(MAKEDIPROP(9), &property); // DIPROP_AUTOCENTER
-            if (property.data == 1 && DAT_00501408) {
+            if (property.data == 1 && g_forceOptions.enabled) {
                 property.data = 0;
                 device->SetProperty(MAKEDIPROP(9), &property);
             }
@@ -631,7 +693,7 @@ int ControllerInput::Poll(Controls* controls, int player)
         DeviceInstance info;
         info.size = sizeof(DeviceInstance);
         device->GetDeviceInfo(&info);
-        DWORD count = DAT_005001a0;
+        DWORD count = g_inputBufferSize;
         ObjectData data[32];
         if (device->GetDeviceData(sizeof(ObjectData), data, &count, 0) < 0) {
             continue;
@@ -648,18 +710,18 @@ int ControllerInput::Poll(Controls* controls, int player)
                     float* scale = &input->ranges[2].scale;
                     float* min = &input->ranges[2].min;
                     if (!GetAxisRange(device, od->offset, min, scale, false)) {
-                        *min = DAT_00569e30[0].min;
-                        *scale = DAT_00569e30[0].scale;
+                        *min = g_axisRanges[0].min;
+                        *scale = g_axisRanges[0].scale;
                     }
                     input->calibrated |= 4;
                 }
                 float x = (float)value;
                 x = (x - input->ranges[2].min) * input->ranges[2].scale;
                 x = x + x - 1.0f;
-                if (DAT_00569e5a) {
+                if (g_forceDigitalSteering) {
                     DigitalSteering(x, controls);
                 } else {
-                    float steering = powf(fabsf(x), DAT_00501488);
+                    float steering = powf(fabsf(x), g_inputExponents.steering);
                     if (*(unsigned*)&x & 0x80000000) {
                         steering = -steering;
                     }
@@ -672,12 +734,12 @@ int ControllerInput::Poll(Controls* controls, int player)
                     float* scale = &input->ranges[0].scale;
                     float* min = &input->ranges[0].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
-                        *min = DAT_00569e30[2].min;
-                        *scale = DAT_00569e30[2].scale;
+                        *min = g_axisRanges[2].min;
+                        *scale = g_axisRanges[2].scale;
                     }
                     input->calibrated |= 1;
                 }
-                controls->SetThrottle(powf(fabsf((value - input->ranges[0].min) * input->ranges[0].scale), DAT_0050148c));
+                controls->SetThrottle(powf(fabsf((value - input->ranges[0].min) * input->ranges[0].scale), g_inputExponents.throttle));
                 continue;
             }
             case 3: {
@@ -685,12 +747,12 @@ int ControllerInput::Poll(Controls* controls, int player)
                     float* scale = &input->ranges[1].scale;
                     float* min = &input->ranges[1].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
-                        *min = DAT_00569e30[1].min;
-                        *scale = DAT_00569e30[1].scale;
+                        *min = g_axisRanges[1].min;
+                        *scale = g_axisRanges[1].scale;
                     }
                     input->calibrated |= 2;
                 }
-                controls->SetBrake(powf(fabsf((value - input->ranges[1].min) * input->ranges[1].scale), DAT_00501490));
+                controls->SetBrake(powf(fabsf((value - input->ranges[1].min) * input->ranges[1].scale), g_inputExponents.brake));
                 break;
             }
             case 11: {
@@ -698,8 +760,8 @@ int ControllerInput::Poll(Controls* controls, int player)
                     float* scale = &input->ranges[3].scale;
                     float* min = &input->ranges[3].min;
                     if (!GetAxisRange(device, od->offset, min, scale, true)) {
-                        *min = DAT_00569e30[1].min;
-                        *scale = DAT_00569e30[1].scale;
+                        *min = g_axisRanges[1].min;
+                        *scale = g_axisRanges[1].scale;
                     }
                     input->calibrated |= 8;
                 }
@@ -708,10 +770,10 @@ int ControllerInput::Poll(Controls* controls, int player)
                 x = x + x - 1.0f;
                 if (*(unsigned*)&x & 0x80000000) {
                     controls->SetThrottle(0.0f);
-                    controls->SetBrake(powf(fabsf(x), DAT_00501490));
+                    controls->SetBrake(powf(fabsf(x), g_inputExponents.brake));
                 } else {
                     controls->SetBrake(0.0f);
-                    controls->SetThrottle(powf(fabsf(x), DAT_0050148c));
+                    controls->SetThrottle(powf(fabsf(x), g_inputExponents.throttle));
                 }
                 break;
             }
@@ -745,7 +807,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 break;
             case 14:
                 if (pressed) {
-                    controls->FUN_00458a50();
+                    controls->RequestPause();
                 }
                 break;
             case 16:
@@ -765,7 +827,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 break;
             case 17:
                 if (pressed) {
-                    controls->FUN_00458a90();
+                    controls->ToggleNameTags();
                 }
                 break;
             case 18:
@@ -800,7 +862,7 @@ void ControllerInput::DigitalSteering(float steering, Controls* controls)
 void ControllerInput::Refresh()
 {
     EnumerateDevices();
-    if (DAT_00501408) {
+    if (g_forceOptions.enabled) {
         CreateEffects();
     }
     for (unsigned i = 0; i < m_devices.size(); i++) {
@@ -854,7 +916,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         LONG magnitude = 0;
         params.typeParamsSize = sizeof(magnitude);
         params.typeParams = &magnitude;
-        if (device->CreateEffect(DAT_004e28b0, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_ConstantForce, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -867,7 +929,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2880, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Triangle, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -882,7 +944,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         condition.positiveSaturation = 10000;
         params.typeParamsSize = sizeof(condition);
         params.typeParams = &condition;
-        if (device->CreateEffect(DAT_004e2840, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Friction, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -897,7 +959,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         condition.negativeSaturation = 10000;
         params.typeParamsSize = sizeof(condition);
         params.typeParams = &condition;
-        if (device->CreateEffect(DAT_004e2850, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Spring, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -910,7 +972,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2890, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Sine, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -923,7 +985,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e28a0, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_Square, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -936,7 +998,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2870, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_SawtoothUp, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -949,7 +1011,7 @@ IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
         periodic.period = 0;
         params.typeParamsSize = sizeof(periodic);
         params.typeParams = &periodic;
-        if (device->CreateEffect(DAT_004e2860, &params, &effect, 0) < 0) {
+        if (device->CreateEffect(GUID_SawtoothDown, &params, &effect, 0) < 0) {
             return 0;
         }
         break;
@@ -1179,46 +1241,7 @@ void ForceEffect::SetParameters(int a, int b, int c)
 }
 
 
-// Render-device slots used by the configure UI (module-local view of the
-// renderer plugin's interface; rallytrophy.h's RenderDevice declares these
-// slots without parameters).
-#define SLOTS(a, b) virtual void slot##a##_##b();
-class ConfigImage {
-public:
-    virtual ~ConfigImage();
-};
-class Bitmap {
-public:
-    Bitmap(const char* name); // 0x4a7fd0
-    char data[0x68];
-};
-class ImageLoader {
-public:
-    SLOTS(0, 0) SLOTS(0, 1) SLOTS(0, 2) SLOTS(0, 3) SLOTS(0, 4) SLOTS(0, 5) SLOTS(0, 6) SLOTS(0, 7)
-    virtual ConfigImage* Load(Bitmap* bitmap, int format, int width, int height, int flags); // 0x20
-    SLOTS(1, 9) SLOTS(1, 10) SLOTS(1, 11) SLOTS(1, 12) SLOTS(1, 13) SLOTS(1, 14) SLOTS(1, 15)
-    virtual void* GetSurface(ConfigImage* image); // 0x40
-};
-class RenderDeviceSlots {
-public:
-    SLOTS(0, 0) SLOTS(0, 1) SLOTS(0, 2) SLOTS(0, 3) SLOTS(0, 4) SLOTS(0, 5) SLOTS(0, 6) SLOTS(0, 7)
-    SLOTS(0, 8) SLOTS(0, 9) SLOTS(0, 10) SLOTS(0, 11) SLOTS(0, 12)
-    virtual void Present(); // 0x34
-    SLOTS(1, 14) SLOTS(1, 15) SLOTS(1, 16) SLOTS(1, 17) SLOTS(1, 18) SLOTS(1, 19)
-    virtual void SetPaused(int paused); // 0x50
-    SLOTS(2, 21) SLOTS(2, 22) SLOTS(2, 23) SLOTS(2, 24) SLOTS(2, 25) SLOTS(2, 26) SLOTS(2, 27) SLOTS(2, 28)
-    SLOTS(2, 29) SLOTS(2, 30) SLOTS(2, 31) SLOTS(2, 32) SLOTS(2, 33) SLOTS(2, 34) SLOTS(2, 35) SLOTS(2, 36)
-    SLOTS(2, 37) SLOTS(2, 38) SLOTS(2, 39) SLOTS(2, 40) SLOTS(2, 41) SLOTS(2, 42) SLOTS(2, 43) SLOTS(2, 44)
-    SLOTS(2, 45) SLOTS(2, 46) SLOTS(2, 47) SLOTS(2, 48) SLOTS(2, 49) SLOTS(2, 50) SLOTS(2, 51) SLOTS(2, 52)
-    SLOTS(2, 53) SLOTS(2, 54) SLOTS(2, 55) SLOTS(2, 56) SLOTS(2, 57) SLOTS(2, 58) SLOTS(2, 59) SLOTS(2, 60)
-    SLOTS(2, 61) SLOTS(2, 62) SLOTS(2, 63) SLOTS(2, 64) SLOTS(2, 65) SLOTS(2, 66) SLOTS(2, 67) SLOTS(2, 68)
-    SLOTS(2, 69)
-    virtual void DrawImage(ConfigImage* image); // 0x118
-    char unk04[0x20 - 0x04];
-    ImageLoader* m_loader; // 0x20
-};
-#undef SLOTS
-extern bool DAT_00569e59; // configure UI drawn by the game (windowed)
+// 2026-12-24 (iteration 341): RenderDeviceSlots, ImageLoader and ConfigImage were the RenderDevice, its VidDevice and the Texture. Previous lines: commit 14e29c31.
 
 // FUNCTION: RALLYTROPHY 0x497d80
 // Shows DirectInput's device configuration UI, then rebuilds the device
@@ -1226,17 +1249,17 @@ extern bool DAT_00569e59; // configure UI drawn by the game (windowed)
 // DAT_00569e59 is set; otherwise rendering is paused meanwhile.
 void ControllerInput::ConfigureDevices()
 {
-    ConfigImage* image = 0;
+    Texture* image = 0;
     void* target = 0;
-    if (DAT_00569e59) {
-        Bitmap* bitmap = new Bitmap("config");
-        ImageLoader* loader = ((RenderDeviceSlots*)DAT_0056b0ac)->m_loader;
-        image = loader->Load(bitmap, -3, 640, 480, 7);
+    if (g_configureUiInGame) {
+        Texture* bitmap = new Texture("config");
+        VidDevice* textures = g_renderDevice->textures;
+        image = textures->MakeSurface(bitmap, -3, 640, 480, 7);
         if (image) {
-            target = loader->GetSurface(image);
+            target = textures->GetSurface(image);
         }
     } else {
-        ((RenderDeviceSlots*)DAT_0056b0ac)->SetPaused(1);
+        g_renderDevice->SetPaused(1);
         PumpMessages(0);
     }
     m_configImage = image;
@@ -1252,18 +1275,18 @@ void ControllerInput::ConfigureDevices()
     for (unsigned i = 0; i < m_devices.size(); i++) {
         m_devices[i].device->Unacquire();
     }
-    if (DAT_00569e59) {
-        DAT_00569e5c->ConfigureDevices(ConfigureCallback, &params, 1, this);
+    if (g_configureUiInGame) {
+        g_directInput->ConfigureDevices(ConfigureCallback, &params, 1, this);
     } else {
-        DAT_00569e5c->ConfigureDevices(0, &params, 1, 0);
+        g_directInput->ConfigureDevices(0, &params, 1, 0);
     }
     if (image) {
         delete image;
     }
     EnumerateDevices();
     CreateEffects();
-    if (!DAT_00569e59) {
-        ((RenderDeviceSlots*)DAT_0056b0ac)->SetPaused(0);
+    if (!g_configureUiInGame) {
+        g_renderDevice->SetPaused(0);
         PumpMessages(0);
     }
 }
@@ -1280,8 +1303,8 @@ static BOOL __stdcall ConfigureCallback(void* surface, void* context)
 void ControllerInput::DrawConfigImage()
 {
     if (m_configImage) {
-        ((RenderDeviceSlots*)DAT_0056b0ac)->DrawImage(m_configImage);
-        ((RenderDeviceSlots*)DAT_0056b0ac)->Present();
+        g_renderDevice->DrawImage(m_configImage);
+        g_renderDevice->Present();
     }
 }
 
@@ -1309,6 +1332,11 @@ typedef void Generated_496fa0();
 // flush(ostream&) from iostream.h
 typedef void Generated_4970e0();
 
+// FUNCTION: RALLYTROPHY 0x497f80
+// SYMBOL: ??1?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAE@XZ
+// std::vector<InputDevice>::~vector (called from the unwind funclets of ControllerInput's ctor / dtor)
+typedef void Generated_497f80();
+
 // FUNCTION: RALLYTROPHY 0x497fb0
 // SYMBOL: ?size@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QBEIXZ
 // std::vector<InputDevice>::size (from Init's resize(0))
@@ -1318,3 +1346,20 @@ typedef void Generated_497fb0();
 // SYMBOL: ?erase@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEPAUInputDevice@@PAU3@0@Z
 // std::vector<InputDevice>::erase(first, last) (from Init's resize(0))
 typedef void Generated_4982c0();
+
+// The names and values of the DirectX 8 SDK (see the end of unk_4843e0.cpp).
+const GUID GUID_Friction = {0x13541c2a, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2840
+const GUID GUID_Spring = {0x13541c27, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2850
+const GUID GUID_SawtoothDown = {0x13541c26, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2860
+const GUID GUID_SawtoothUp = {0x13541c25, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2870
+const GUID GUID_Triangle = {0x13541c24, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2880
+const GUID GUID_Sine = {0x13541c23, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2890
+const GUID GUID_Square = {0x13541c22, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28a0
+const GUID GUID_ConstantForce = {0x13541c20, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28b0
+const GUID GUID_RzAxis = {0xa36d02e3, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28c0
+const GUID GUID_RyAxis = {0xa36d02f5, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28d0
+const GUID GUID_RxAxis = {0xa36d02f4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28e0
+const GUID GUID_ZAxis = {0xa36d02e2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28f0
+const GUID GUID_YAxis = {0xa36d02e1, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2900
+const GUID GUID_XAxis = {0xa36d02e0, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2910
+const GUID IID_IDirectInput8A = {0xbf798030, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};  // 0x4e2920

@@ -18,41 +18,39 @@ static ParticleBody* s_body; // 0x561b60
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
-extern float DAT_00561ec0[]; // (cos, sin) pairs
-extern float DAT_00561b78[];
-extern float DAT_00561c38[];
+#include "unk_478be0.h"           // EffectTables
 
 static const float kAtlasStep = 0.125f;  // 0x4e2094
 static const float kDampBase = 0.35f;    // 0x4e2098
 static const float kFadeAt = 0.4f;       // 0x4e209c
 
-static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 static float s_fadeIn = 1.0f / kFadeAt;           // 0x561b5c
+static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x477370
-// SYMBOL: _$E22
+// SYMBOL: _$E25
 typedef void Generated_477370();
 
 // FUNCTION: RALLYTROPHY 0x477380
-// SYMBOL: _$E21
+// SYMBOL: _$E24
 typedef void Generated_477380();
 
 // FUNCTION: RALLYTROPHY 0x4773a0
-// SYMBOL: _$E19
+// SYMBOL: _$E28
 typedef void Generated_4773a0();
 
 // FUNCTION: RALLYTROPHY 0x4773b0
-// SYMBOL: _$E18
+// SYMBOL: _$E27
 typedef void Generated_4773b0();
 
 // FUNCTION: RALLYTROPHY 0x4773d0
 WheelSpray::WheelSpray()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
@@ -121,8 +119,8 @@ void WheelSpray::Update(float dt)
             p->next = particles;
             particles = p;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -167,10 +165,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * DAT_00561ec0[idx * 2]);
-            a += *up * (p->size * DAT_00561ec0[idx * 2 + 1]);
-            b = *right * -(p->size * DAT_00561ec0[idx * 2 + 1]);
-            b += *up * (p->size * DAT_00561ec0[idx * 2]);
+            a = *right * (p->size * EffectTables::sinCos[idx].x);
+            a += *up * (p->size * EffectTables::sinCos[idx].y);
+            b = *right * -(p->size * EffectTables::sinCos[idx].y);
+            b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -200,8 +198,8 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             v[3].color = p->color;
             int col = p->frame & 3;
             int row = p->frame >> 4;
-            v[0].u = v[3].u = DAT_00561b78[col * 2] + DAT_00561c38[row * 2];
-            v[0].v = v[1].v = DAT_00561b78[col * 2 + 1] + DAT_00561c38[row * 2 + 1];
+            v[0].u = v[3].u = EffectTables::uv2x2b[col].x + EffectTables::uv4x4a[row].x;
+            v[0].v = v[1].v = EffectTables::uv2x2b[col].y + EffectTables::uv4x4a[row].y;
             double atlasU = kAtlasStep;
             atlasU += v[3].u;
             v[1].u = v[2].u = (float)atlasU;
@@ -300,7 +298,7 @@ void WheelSpray::SpawnCore(float scale, float age)
         } else {
             a = (t - kSpeedLo) * kMax * kInvSpeed;
         }
-        t = (float)fabs(s_wheel->slipB);
+        t = (float)fabs(s_wheel->latSlipVelocity);
         if (t > kLatLo) {
             if (t > kLatHi) {
                 b = kMax;
@@ -308,7 +306,7 @@ void WheelSpray::SpawnCore(float scale, float age)
                 b = (t - kLatLo) * kMax * kInvLat;
             }
         }
-        t = (float)fabs(s_wheel->slipA);
+        t = (float)fabs(s_wheel->lonSlipVelocity);
         if (t > kLongLo) {
             if (t > kLongHi) {
                 c = kMax;
@@ -324,11 +322,11 @@ void WheelSpray::SpawnCore(float scale, float age)
         }
         float r = (float)(rand() & 0xff) * 0.00390625f;
         if (r < t * 0.5f) {
-            if (!DAT_0056ae90.head) {
-                DAT_0056ae90.Grow();
+            if (!g_particlePool.head) {
+                g_particlePool.Grow();
             }
-            Particle* p = DAT_0056ae90.head;
-            DAT_0056ae90.head = p->next;
+            Particle* p = g_particlePool.head;
+            g_particlePool.head = p->next;
             Vec3 world;
             const Vec3* trans = &s_body->position;
             const float* matrix = s_body->local.m;
@@ -367,9 +365,9 @@ void WheelSpray::SpawnCore(float scale, float age)
 // guard bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x477ff0
-// SYMBOL: _$E30
+// SYMBOL: _$E36
 typedef void Generated_477ff0();
 
 // FUNCTION: RALLYTROPHY 0x478010
-// SYMBOL: _$E29
+// SYMBOL: _$E35
 typedef void Generated_478010();

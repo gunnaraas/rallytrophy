@@ -5,13 +5,24 @@
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "unk_4758b0.h"
+#include "unk_4bb260.h"
 #include <math.h>
 
-extern "C" void* fun_004aef30();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
+#include "texture_cache.h"
+
+// A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
+// initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
+class SkyMatrix : public SceneTransform {
+public:
+    SkyMatrix() {}
+};
+
+#include "unk_4bb260.h"             // TraceRay
 
 // A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
 static SkyMatrix s_skyMatrix;
@@ -68,28 +79,28 @@ Sky::~Sky()
 }
 
 // FUNCTION: RALLYTROPHY 0x475a70
-void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
+void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 {
     scale = scale_;
     base.texture = loader->Load(path, 0x840);
-    base.unk60[0] = 0.0f;
-    base.unk60[1] = 0.0f;
-    base.unk60[2] = 0.0f;
-    base.unk60[3] = 0.0f;
-    base.unk40[0] = 0.0f;
-    base.unk40[1] = 0.0f;
-    base.unk40[2] = 0.0f;
-    base.unk40[3] = 0.0f;
-    base.unk9c = 2;
-    base.unk70[0] = 0.0f;
-    base.unk70[1] = 0.0f;
-    base.unk70[2] = 0.0f;
-    base.unk70[3] = 0.0f;
-    base.unk18 = 5;
-    base.unk1c = 2;
-    base.unk98 = 0xf;
-    base.unk20 = 2;
-    base.unk24 = 1;
+    base.emissive[0] = 0.0f;
+    base.emissive[1] = 0.0f;
+    base.emissive[2] = 0.0f;
+    base.emissive[3] = 0.0f;
+    base.diffuse[0] = 0.0f;
+    base.diffuse[1] = 0.0f;
+    base.diffuse[2] = 0.0f;
+    base.diffuse[3] = 0.0f;
+    base.flags = 2;
+    base.ambient[0] = 0.0f;
+    base.ambient[1] = 0.0f;
+    base.ambient[2] = 0.0f;
+    base.ambient[3] = 0.0f;
+    base.srcBlend = 5;
+    base.destBlend = 2;
+    base.materialSources = 0xf;
+    base.colorOp = 2;
+    base.alphaOp = 1;
     hasBase = 1;
 }
 
@@ -104,30 +115,30 @@ static __forceinline int* SpriteStates(Sprite* s)
 // The five parameters are an indexable SkyParams (operator float*): the pointer-derived store keeps source order
 // and the layerCount reload after it.
 // History: analysis/history/unk_4758b0.md
-void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
+void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
-    layer.unk18 = 5;
-    layer.unk1c = 2;
+    layer.srcBlend = 5;
+    layer.destBlend = 2;
     layer.unk14 = 1;
     layer.unk10 = 0;
-    layer.unk9c = 2;
+    layer.flags = 2;
     layer.texture = loader->Load(path, 0x840);
-    layer.unk60[0] = 0.0f;
-    layer.unk60[1] = 0.0f;
-    layer.unk60[2] = 0.0f;
-    layer.unk60[3] = 0.0f;
-    layer.unk40[0] = 0.0f;
-    layer.unk40[1] = 0.0f;
-    layer.unk40[2] = 0.0f;
-    layer.unk40[3] = 0.0f;
-    layer.unk70[0] = 0.0f;
-    layer.unk70[1] = 0.0f;
-    layer.unk70[2] = 0.0f;
-    layer.unk70[3] = 0.0f;
-    layer.unk98 = 0xf;
-    layer.unk20 = 4;
-    layer.unk24 = 1;
+    layer.emissive[0] = 0.0f;
+    layer.emissive[1] = 0.0f;
+    layer.emissive[2] = 0.0f;
+    layer.emissive[3] = 0.0f;
+    layer.diffuse[0] = 0.0f;
+    layer.diffuse[1] = 0.0f;
+    layer.diffuse[2] = 0.0f;
+    layer.diffuse[3] = 0.0f;
+    layer.ambient[0] = 0.0f;
+    layer.ambient[1] = 0.0f;
+    layer.ambient[2] = 0.0f;
+    layer.ambient[3] = 0.0f;
+    layer.materialSources = 0xf;
+    layer.colorOp = 4;
+    layer.alphaOp = 1;
     SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
     layer.params[SkyParams::Scale] = p0;
     layer.params[SkyParams::AlphaExponent] = p1;
@@ -139,31 +150,29 @@ void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, 
 
 extern const float kHalfPi; // 0x4e1b28
 extern const float kEight; // 0x4e2048 (8.0f)
-extern int DAT_00501428;
-extern int DAT_0050142c;
 
 // FUNCTION: RALLYTROPHY 0x475c00
-void Sky::Render(SkyDevice* device, Camera* camera)
+void Sky::Render(RenderDevice* device, Camera* camera)
 {
     if (!hasBase) {
         return;
     }
     Vec4 clip;
-    device->Slot44(1);
+    device->ResetWorldMatrix(1);
     Vec3 point = direction + camera->world.translation();
-    device->Project(&clip, point);
+    device->ProjectPoint(&clip, point);
     if (clip.z <= 0.0f) {
         return;
     }
-    device->ToScreen(&clip);
-    int iw = device->width;
+    device->ClipToScreen(&clip);
+    int iw = device->m_width;
     float w = (float)iw;
-    int ih = device->height;
+    int ih = device->m_height;
     float h = (float)ih;
     float k = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)DAT_0056b0ac)->GetAspect() * w;
+    float y = g_renderDevice->GetAspect() * w;
     int vx, vy, vw, vh;
-    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     float ar = w / h;
     y = (float)vw / vh / ar * y;
     float hx = k * scale * 0.5f;
@@ -177,7 +186,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     if (right < -10.0f || left > maxX || bottom < -10.0f || top > maxY) {
         return;
     }
-    device->SetTexture(&base);
+    device->SetMaterial(&base);
     Color color(0xffffffff);
     Vec2 quad[4];
     quad[0].x = left;
@@ -226,7 +235,7 @@ static __forceinline float Length3(const Vec3& v)
 // held in a local (56 -> 38 differing lines). Found by trying on top of it: the lead of iteration 257 (v reused for the y half extent) with
 // (float)cos beside sinf; neither gives 0 without the other. Both are tagged fakematch below.
 // History: analysis/history/unk_4758b0.md
-void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
+void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
 {
     int hasLens = camera->hasPrevious;
     float prev = visibility;
@@ -235,14 +244,14 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     if (layerCount == 0) {
         return;
     }
-    device->Slot44(1);
+    device->ResetWorldMatrix(1);
 #if 0 // 2026-12-17 (iteration 257): renamed point -> sun (the projected sun position). VC6 breaks the equal-weight frame tie
       // between this local and d by the names (pos/point/zz/dir keep it swapped, p/sun give the original's slots). Old lines:
     Vec3 point = direction + camera->world.translation();
-    device->Project(&clip, point);
+    device->ProjectPoint(&clip, point);
 #endif
     Vec3 sun = direction + camera->world.translation();
-    device->Project(&clip, sun);
+    device->ProjectPoint(&clip, sun);
     if (clip.z <= 0.0f) {
         return;
     }
@@ -255,10 +264,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     n.z = inv * n.z;
 #endif
     Normalize(n);
-    device->ToScreen(&clip);
-    int iw = device->width;
+    device->ClipToScreen(&clip);
+    int iw = device->m_width;
     float w = (float)iw;
-    int ih = device->height;
+    int ih = device->m_height;
     float h = (float)ih;
     Vec2 half(w * 0.5f, h * 0.5f);
     Vec2 corner;
@@ -291,9 +300,9 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         return;
     }
     float g = 1.0f - a;
-    device->Slot38(0);
+    device->EnableLights(0);
     prev = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)DAT_0056b0ac)->GetAspect() * prev;
+    float y = g_renderDevice->GetAspect() * prev;
 #if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,
       // screenW/screenH, portW/portH, cx/cy, w0/h0 keep the two slots swapped; wide/high give the original's). Old lines:
     int vx, vy, vw, vh;
@@ -302,7 +311,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     y = (float)vw / vh / ar * y;
 #endif
     int vx, vy, wide, high;
-    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &wide, &high);
+    g_renderDevice->GetViewport(&vx, &vy, &wide, &high);
     float ar = w / h;
     y = (float)wide / high / ar * y;
     float px = clip.x / w;
@@ -310,7 +319,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     float phase = (px + py) * 3.1415927f;
     Vec2 quad[4];
     int last = layerCount - 1;
-    if (!(DAT_00501428 && DAT_0050142c) && last > 1) {
+    if (!(g_detail.effects && g_detail.reflections) && last > 1) {
         last = 1;
     }
     Color color;
@@ -357,7 +366,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         quad[1] = P + A - B;
         quad[2] = P + A + B;
         quad[3] = P - A + B;
-        device->SetTexture(l);
+        device->SetMaterial(l);
         device->DrawRect(quad, color, 1.0f, 1.0f);
     }
 }
@@ -371,3 +380,7 @@ typedef void Generated_476460();
 // FUNCTION: RALLYTROPHY 0x476480
 // SYMBOL: _$E27
 typedef void Generated_476480();
+
+// Behind their use, as the other constants of this kind (kTwoPi, unk_478be0.cpp).
+extern const float kHalfPi = 1.5707964f;  // 0x4e1b28
+extern const float kEight = 8.0f;  // 0x4e2048

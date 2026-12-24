@@ -153,22 +153,19 @@ public:
     int m_retry;                          // 0x178
     int unk17c;                           // 0x17c
     int unk180;                           // 0x180
-    class ConfigImage* m_configImage;     // 0x184: shown behind the DirectInput configure UI
+    class Texture* m_configImage;         // 0x184: shown behind the DirectInput configure UI
 };
 
-extern IDirectInput8A* DAT_00569e5c;  // DirectInput object
-extern InputAction DAT_004ffb68[37];  // action map table
-extern bool DAT_00569e58;             // input.ini loaded
-extern bool DAT_00569e5a;             // ForceDigitalSteering
-extern bool DAT_00569e5b;             // OverrideRanges
-extern int DAT_005001a0;              // BufferSize (at most 32)
-extern int DAT_005001a4;              // AxisMinValue
-extern int DAT_005001a8;              // AxisMaxValue
-extern AxisCalibration DAT_00569e18[3];     // AnalogRX/RY/RZAxisRange
-extern AxisCalibration DAT_00569e30[3];     // AnalogX/Y/ZAxisRange
-extern float DAT_00501488;            // SteeringExponent
-extern float DAT_0050148c;            // ThrottleExponent
-extern float DAT_00501490;            // BrakeExponent
+extern IDirectInput8A* g_directInput;  // DirectInput object [0x569e5c]
+extern InputAction g_inputActions[37];  // action map table [0x4ffb68]
+extern bool g_inputIniLoaded;             // input.ini loaded [0x569e58]
+extern bool g_forceDigitalSteering;             // ForceDigitalSteering [0x569e5a]
+extern bool g_overrideRanges;             // OverrideRanges [0x569e5b]
+extern int g_inputBufferSize;              // BufferSize (at most 32) [0x5001a0]
+extern int g_axisMinValue;              // AxisMinValue [0x5001a4]
+extern int g_axisMaxValue;              // AxisMaxValue [0x5001a8]
+extern AxisCalibration g_rotationAxisRanges[3];     // AnalogRX/RY/RZAxisRange [0x569e18]
+extern AxisCalibration g_axisRanges[3];     // AnalogX/Y/ZAxisRange [0x569e30]
 
 
 #endif

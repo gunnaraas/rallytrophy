@@ -2,7 +2,6 @@
 // 2026-12-14 (TU merge): unk_419f30.cpp (ColModel ctor 0x419f30) and unk_41a890.cpp (ctor 0x41a890) merged in. Evidence: both sit between this file's 0x419f00 and 0x41b190 in the original's address order (interleave); no mutable object is shared. The two ColModel ctors now need `// SYMBOL:` markers; the duplicate V3D/LV/LT/LL definitions were dropped. Bytes identical (ColModel 0x419f30 still 2380 bytes / 761 differing).
 // 2026-12-14 (TU split, iteration 172): the tail 0x41b7f0..0x41b990 (ColHolder, ColPtr) is a different TU (pair 0x41b7c0 ends this one at 0x41b730): moved to unk_41b7f0.cpp. The interleave above (0x419f30/0x41a890 between this file's functions) is within one segment and still holds.
 #include <string>
-#include "xstring_rep.h"         // 2026-12-17 (iteration 261): CStr's shared std::string part
 #include "unk_419f00.h"
 #include <math.h>
 // Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
@@ -14,54 +13,11 @@
 // Collision model built from an axis-aligned box (0x41a890).
 #include "unk_41a890.h"
 
-extern "C" void fun_004bd000(void* p);
-extern float DAT_004e1348;
 struct ColSrc { int f[11]; char flag; };
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-17 (iteration 261): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, the shared
-// XStringRep's TidyIn): the empty one never freed the "missing collision model" temporary of the throw. Old lines:
-#if 0
-struct CStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-#endif
-struct ColString : XStringRep {
-    bool Grow(unsigned int n, bool trim);
-    void Eos(unsigned int n);
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
-    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
-#endif
-    ColString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
-        ptr = 0; len = 0; res = 0;
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
-    }
-#if 0 // 2026-12-17 (iteration 261): BEHAVIOUR FIX (above). Old line:
-    ~CStr() {}
-#endif
-    ~ColString() { TidyIn(true); }
-};
-#pragma comment(linker, "/alternatename:?Grow@ColString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@ColString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct ErrStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    void Assign(const ColString& x, unsigned int pos, unsigned int n);
-    ErrStr(const ColString& x) : alloc(x.alloc) { ptr = 0; len = 0; res = 0; Assign(x, 0, std::string::npos); }
-    ~ErrStr();
-};
-#pragma comment(linker, "/alternatename:?Assign@ErrStr@@QAEXABUColString@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
-class ColLogicError : public std::exception {
-public:
-    ColLogicError(const ColString& s) : std::exception(""), str(s) {}
-    virtual ~ColLogicError();
-    ErrStr str;
-};
-
-extern "C" void fun_004bd000(void* p);
-extern float DAT_004e134c, DAT_004e1348;
-extern int DAT_00508504, DAT_00508508, DAT_0050850c;
+// 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
+int g_colModelVertexCount;  // 0x508504
+int g_colModelTriangleCount;  // 0x508508
+int g_colModelIntCount;  // 0x50850c
 
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {
@@ -103,7 +59,6 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
             TR.e[K] = id; }
 #endif
 
-extern float DAT_004e1348, DAT_004e138c;
 struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; // operator- is 0x414330
 // Triangle layout inside ColModel::tris: vertex pointers at 0x28, edge-int pointers at 0x34.
 struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
@@ -157,10 +112,10 @@ ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
     int z = 0;
-    root = (TriNode*)z;
+    root = (BoundsTree*)z;
     int srcT;
     if (mesh->nVerts == 0 || (srcT = mesh->nTris) == 0) {
-        throw ColLogicError(ColString("missing collision model"));
+        throw std::runtime_error(std::string("missing collision model"));
     }
 #define VM mesh
     pad24 = 1;
@@ -186,14 +141,14 @@ ColModel::ColModel(void* meshp, int)
             Vec3 d = *p2;
             Vec3* p1 = &vb[ia];
             d -= *p1;
-            if (EdgeLengthSq(d) > DAT_004e134c) {
+            if (EdgeLengthSq(d) > 0.0f) {
                 Vec3* p3 = &vb[ic];
                 d = *p3;
                 d -= *p2;
-                if (EdgeLengthSq(d) > DAT_004e134c) {
+                if (EdgeLengthSq(d) > 0.0f) {
                     d = *p1;
                     d -= *p3;
-                    if (EdgeLengthSq(d) > DAT_004e134c) {
+                    if (EdgeLengthSq(d) > 0.0f) {
                         nTris++;
                         triOk[i] = 1;
                         remap[tp->a] = 1;
@@ -303,7 +258,7 @@ ColModel::ColModel(void* meshp, int)
         Vec3* pa = &VP(&vv[a]);
         ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
-        if (tris[i].radius == DAT_004e134c) {
+        if (tris[i].radius == 0.0f) {
             tris[i].id = 0x13;
             pad24 = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
@@ -333,8 +288,12 @@ ColModel::ColModel(void* meshp, int)
             TR.n[1] = kk * TR.n[1];
             TR.n[2] = kk * TR.n[2];
 #endif
-            ColVec& m = tris[i].n;
-            m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+            // 2026-12-24 (iteration 341): the normal scaled by element, without ColVec::operator*=: one inline site less, which the real std::string
+            // of the throw above needs. Previous lines: commit 14e29c31.
+            float k = 1.0f / (float)sqrt(tris[i].n.z * tris[i].n.z + tris[i].n.y * tris[i].n.y + tris[i].n.x * tris[i].n.x);
+            tris[i].n.x = k * tris[i].n.x;
+            tris[i].n.y = k * tris[i].n.y;
+            tris[i].n.z = k * tris[i].n.z;
         }
         // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
         // vertex before the normal: 761 -> 645 differing). Old lines:
@@ -371,9 +330,9 @@ ColModel::ColModel(void* meshp, int)
     delete table;
     delete remap;
     ClearInts();
-    DAT_00508504 += nVerts;
-    DAT_00508508 += nTris;
-    DAT_0050850c += nInts;
+    g_colModelVertexCount += nVerts;
+    g_colModelTriangleCount += nTris;
+    g_colModelIntCount += nInts;
     ComputeSel();
 }
 
@@ -503,7 +462,7 @@ ColModel::ColModel(void* mesh, int a, int b)
         vf[10] = vf[0xe] = vf[0x12] = vf[0x16] = p[1];
         vf[0xb] = vf[0xf] = p[5];
         vf[0x13] = vf[0x17] = p[2];
-        float m = p[2]; m += p[5]; m *= DAT_004e138c;
+        float m = p[2]; m += p[5]; m *= 0.5f;
         vf[7] = m;
         vf[3] = m;
         for (int i = 0; i < 6; i++) {
@@ -570,7 +529,7 @@ ColModel::ColModel(void* mesh, int a, int b)
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         ColVec& m = tris[i].n;
-        m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+        m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
@@ -589,10 +548,7 @@ ColModel::~ColModel()
     if (tris) delete[] tris;
     delete[] ints;
     if (centers) delete[] centers;
-    if (root) {
-        root->Dtor();
-        fun_004bd000(root);
-    }
+    delete root;
 }
 
 // FUNCTION: RALLYTROPHY 0x41b250
@@ -709,7 +665,7 @@ void ColModel::Transform(float* m, float* t)
         {
             float c = q->z, b = q->y, a = q->x;
             float len = (float)sqrt(a * a + b * b + c * c);
-            *q *= DAT_004e1348 / len;
+            *q *= 1.0f / len;
         }
         tr->d = tr->n.Dot(*(ColVec*)&tr->v[0]->x);
         ColTransform(tr->c, &c->x, M);
@@ -769,16 +725,15 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
+// fakematch: 2026-12-24 (iteration 341): ColModel and TriMesh are two declarations of one layout; the cast stays until they are one class.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {
-        root = new ColNode;
+        root = new BoundsTree;
         if (!root->Build((TriMesh*)this)) {
-            if (root) {
-                root->Dtor();
-                fun_004bd000(root);
-            }
+            delete root;
             root = 0;
         }
     }
 }
+

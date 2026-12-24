@@ -4,27 +4,18 @@
 #include <string>
 #include "rallytrophy.h"
 
-// A VC6 std::string whose helpers stay out of line (names: max_size, _Xlen, _Copy, _Eos, _Tidy).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct PlaceStr {
-    BYTE alloc;
-    char* ptr;                         // +0x04
-    unsigned int len;                  // +0x08
-    unsigned int res;                  // +0x0c
-    unsigned int MaxSize();            // 0x402aa0
-    static void Xlen();                       // 0x4bd00b
-    void Copy(unsigned int n);         // 0x402ab0
-    void Eos(unsigned int n);          // 0x402960
-    void Tidy(char built);             // 0x402700
-    // non-const operator[] on the 6th character: split a shared buffer, then freeze it
-    const char* Chars6();
-};
+// 2026-12-24 (iteration 340): the name is a std::string (its stand-in PlaceStr: commit 14e29c31).
 
-// Placement object: floats at 0x14.., name string (VC6 layout) at 0x114.
+// Placement object: the scene node of the stage model as the two placement methods read it.
+// 2026-12-24 (iteration 340): position, matrix and bounds were `float f[0x114 / 4]` (commit 14e29c31).
 struct PlaceObj {
-    float f[0x114 / 4];
-    PlaceStr name;                     // 0x114
+    BYTE unk0[0x14];
+    Vec3 position;                     // 0x14
+    float matrix[32];                  // 0x20: the first of the node's matrices
+    Vec3 boundsMin;                    // 0xa0
+    Vec3 boundsMax;                    // 0xac
+    BYTE unkb8[0x114 - 0xb8];
+    std::string name;                  // 0x114
 };
 
 // 2026-12-15 (iteration 237): AmbientSound moved to include/stage.h (Stage::ambient; its pad word at 0x70 is the event's sample), and the

@@ -10,6 +10,10 @@ public:
     Color() {}
     Color(DWORD argb) { value = argb; }
     ~Color() {}
+    // 2026-12-24 (iteration 340): Game::ConfirmExit needs these inline sites (its string calls follow from them).
+    Color& operator=(DWORD argb) { value = argb; return *this; }
+    // 2026-12-24 (iteration 341): user-written copy assignment: RaceSession::RaceLoop copies the fog colour through a reference (schedule).
+    Color& operator=(const Color& other) { value = other.value; return *this; }
     // 2026-12-15 (iteration 238): from GlyphColor (the font's colour, include/glyph_font.h): the font's own quads read the colour
     // through it (PrintWide 0x4a97f0 keeps 9 differing bytes with it, 35 with `color.value`).
     operator unsigned() const { return value; }

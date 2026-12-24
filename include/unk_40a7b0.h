@@ -38,7 +38,7 @@ struct U40A7B0Target {
 class CarBody;
 class RaceMode;
 class Stage;
-struct U40Empty { ~U40Empty() {} };
+// 2026-12-24 (iteration 339): U40Empty, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-15 (iteration 219, EH findings B): the owner's pos/mat are ScenePoint / SceneTransform: the original's unwind states 0/1
 // destroy the members at this+0 and this+0xc with empty destructors (folded to 0x402c90). The old declarations:
 #if 0
@@ -96,24 +96,7 @@ struct StageSign {
     void SetRace(RaceMode* race, Stage* stage); // original: FUN_0040a830
     void Step(int dt);           // original: FUN_0040a850 (was U40A850Prop::Fn)
 };
-struct U40B4Elem4 { int v; U40B4Elem4(); ~U40B4Elem4(); };
-struct U40B4Elem8 { int v[2]; U40B4Elem8(); ~U40B4Elem8(); };
-struct U40B480 {
-    char slot[4];
-    // 2026-12-15 (iteration 219): the original's states 0/1 destroy empty-destructor members at this+0x14 and this+0x20 (12 bytes apart).
-#if 0
-    U40Empty m_unw;
-    U40Empty m_unw2;
-#endif
-    int unk04, unk08, unk0c, unk10;   // 0x04 (was `char pad4[0x14 - 4];`)
-    ScenePoint m_unw;            // 0x14
-    ScenePoint m_unw2;           // 0x20
-    ~U40B480(); // original: FUN_0040b480
-};
-struct U40B4E0 {
-    U40B4Elem4 e4[4];  // v = -1 after ctor
-    U40B4Elem8 e8[16];
-    U40B4E0();  // original: FUN_0040b4e0
-    void Init(); // original: FUN_0040b560
-};
+// 2026-12-24 (iteration 336): U40B480 is SurfaceZone (include/surface_zone.h). Previous lines: commit f36ec135.
+#include "surface_zone.h"
+// 2026-12-24 (iteration 336): U40B4E0 was the TrailQueue (include/unk_40b560.h). Previous lines: commit f36ec135.
 #endif

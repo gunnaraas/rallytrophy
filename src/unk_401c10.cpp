@@ -14,7 +14,6 @@
 #include "unk_401cf0.h"
 #include "model_triangle_cache.h"
 #include "debug_log.h"
-bool FileExists(const char* name); /* file exists */
 
 // Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
@@ -90,7 +89,7 @@ void MeshSet::Load(ModelFile* file)
         MeshNode* sl = first->meshes.At(0);
 #endif
         owner = new ModelObject(Part(file, 0));
-        tint = owner->position;
+        position = owner->position;
         MeshNode* node = FirstMeshNode(owner);
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
@@ -130,7 +129,8 @@ void MeshSet::Load(ModelFile* file)
                     msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
-                    throw std::logic_error(msg);
+                    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+                    throw std::runtime_error(msg);
                 }
                 node = FirstMeshNode(p);
                 MeshElem* d = el;
@@ -157,8 +157,7 @@ void MeshSet::Load(ModelFile* file)
 }
 
 
-extern int DAT_00573bc0[];
-extern float DAT_004e1348, DAT_004e134c;
+extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 static __forceinline int RoundF(float v)
 {
@@ -175,9 +174,9 @@ void MeshSet::Interp(float t)
 {
     if (owner == 0)
         return;
-    ((int*)owner)[5] = ((int*)&tint)[0];
-    ((int*)owner)[6] = ((int*)&tint)[1];
-    ((int*)owner)[7] = ((int*)&tint)[2];
+    ((int*)owner)[5] = ((int*)&position)[0];
+    ((int*)owner)[6] = ((int*)&position)[1];
+    ((int*)owner)[7] = ((int*)&position)[2];
     if (*(int*)&t < 0)
         t = 0.0f;
     else if (*(int*)&t > 0x3f800000)
@@ -198,7 +197,7 @@ void MeshSet::Interp(float t)
         x = frames * t;
         idx = RoundF((float)floor(x));
         if (idx == frames) {
-            f = DAT_004e134c;
+            f = 0.0f;
             idx = 0;
         } else {
             f = (float)(x - floor(x));
@@ -218,7 +217,7 @@ void MeshSet::Interp(float t)
         nxt2 = frames - 1; // the last frame doubles as the clamp limit
         if (idx >= nxt2) {
             idx = frames - 2;
-            f = DAT_004e1348;
+            f = 1.0f;
         }
         if (idx < 1)
             prev = 0;
@@ -277,9 +276,9 @@ void MeshSet::Interp(float t)
         d[5] = sp.Spline(q0.z, q1.z, q2.z, q3.z);
         float* e2 = e->dst; float q = e2[5]*e2[5] + e2[4]*e2[4] + e2[3]*e2[3];
         int bits = *(int*)&q;
-        int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
+        int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
         r &= 0x7fffffff;
         float inv = *(float*)&r;
-        e2[3] *= inv; e2[4] *= inv; e2[5] *= inv;
+        *(Vec3*)&e2[3] *= inv; // 2026-12-24 (iteration 338): the normal scaled as a Vec3
     }
 }

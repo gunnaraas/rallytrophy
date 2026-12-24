@@ -135,3 +135,6 @@ MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
         found = found->next;
     return found;
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+MeshList::MeshList() : head(0) {}

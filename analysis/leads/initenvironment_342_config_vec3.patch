@@ -1,0 +1,267 @@
+diff -ru a/include/rallytrophy.h b/include/rallytrophy.h
+--- a/include/rallytrophy.h	2026-12-24 15:30:40.289408065 -0600
++++ b/include/rallytrophy.h	2026-12-24 15:30:40.317160505 -0600
+@@ -14,6 +14,7 @@
+ #include <vector>
+ #include <stdexcept>
+ #include <string>
++#include "vec3.h"
+ 
+ /* Globals */
+ extern char g_installPath[0x400]; /* game install directory */  // 0x56b300
+@@ -771,7 +772,7 @@
+ 
+ // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
+ struct ConfigVector2 { ~ConfigVector2() {} float values[2]; };
+-struct ConfigVector3 { ~ConfigVector3() {} float values[3]; };
++typedef Vec3 ConfigVector3;
+ // 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
+ struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
+ 
+diff -ru a/include/unk_40c830.h b/include/unk_40c830.h
+--- a/include/unk_40c830.h	2026-12-24 15:30:40.290456935 -0600
++++ b/include/unk_40c830.h	2026-12-24 15:30:40.352636118 -0600
+@@ -103,12 +103,6 @@
+ class StageScene {
+ public:
+     ~StageScene() {}                       // inlined into Stage::~Stage; the out-of-line copy is 0x40eb80 (StageSceneOut, unk_40c790.cpp)
+-    // 2026-12-24 (iteration 340): inline getters, inferred from the inline budget of Stage::InitEnvironment 0x4137c0: the original spends two call sites (one before
+-    // the strings, one at the particle colour) that plain member reads do not have; without them the destructor of the "CarBodyEnv" temporary is expanded,
+-    // in the original it is a call. The third, GetWeatherEffect, is a guess that gives the body size both builds need. The names are ours.
+-    int HasLensFlare() const { return lensFlare; }
+-    int GetWeatherEffect() const { return weatherEffect; }
+-    const SceneColor& GetParticleColor() const { return particleColor; }
+ #if 0 // 2026-12-16 (iteration 247): named after StageConfigLoader's ini keys (include/unk_411600.h: Stage + 0x1a0..0x1d0); RaceSession::FUN_00493650 copies them to the draw context
+     BYTE pad0[8];
+     SceneDt4 m08;                          // 0x08
+diff -ru a/include/unk_465e90.h b/include/unk_465e90.h
+--- a/include/unk_465e90.h	2026-12-24 15:30:40.292591206 -0600
++++ b/include/unk_465e90.h	2026-12-24 15:30:40.320227476 -0600
+@@ -24,9 +24,9 @@
+ struct TyreF3 {
+     TyreF3& operator=(const ConfigVector3& o)
+     {
+-        v[0] = o.values[0];
+-        v[1] = o.values[1];
+-        v[2] = o.values[2];
++        v[0] = o.x;
++        v[1] = o.y;
++        v[2] = o.z;
+         return *this;
+     }
+     union {
+diff -ru a/include/unk_4666a0.h b/include/unk_4666a0.h
+--- a/include/unk_4666a0.h	2026-12-24 15:30:40.292625906 -0600
++++ b/include/unk_4666a0.h	2026-12-24 15:30:40.320259386 -0600
+@@ -10,9 +10,9 @@
+ // A configuration vector as a point.
+ inline void SetVector(Vec3& vector, const ConfigVector3& value)
+ {
+-    vector.x = value.values[0];
+-    vector.y = value.values[1];
+-    vector.z = value.values[2];
++    vector.x = value.x;
++    vector.y = value.y;
++    vector.z = value.z;
+ }
+ 
+ // 2026-12-24 (iteration 340): Car::InitSounds uses std::string (the stand-ins TmpString and NameString: commit 14e29c31).
+diff -ru a/src/config.cpp b/src/config.cpp
+--- a/src/config.cpp	2026-12-24 15:30:40.279459541 -0600
++++ b/src/config.cpp	2026-12-24 15:30:40.302265070 -0600
+@@ -225,15 +225,15 @@
+     if (!ReadWord(word)) {
+         throw file_error(m_filename, "missing Vector3 value\n");
+     }
+-    entry->m_value.values[0] = (float)atof(word);
++    entry->m_value.x = (float)atof(word);
+     if (!ReadWord(word)) {
+         throw file_error(m_filename, "missing Vector3 value\n");
+     }
+-    entry->m_value.values[1] = (float)atof(word);
++    entry->m_value.y = (float)atof(word);
+     if (!ReadWord(word)) {
+         throw file_error(m_filename, "missing Vector3 value\n");
+     }
+-    entry->m_value.values[2] = (float)atof(word);
++    entry->m_value.z = (float)atof(word);
+ }
+ 
+ // FUNCTION: RALLYTROPHY 0x4067e0
+diff -ru a/src/unk_40c790.cpp b/src/unk_40c790.cpp
+--- a/src/unk_40c790.cpp	2026-12-24 15:30:40.280701522 -0600
++++ b/src/unk_40c790.cpp	2026-12-24 15:30:40.315539085 -0600
+@@ -1811,7 +1811,7 @@
+     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
+ #endif
+     // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
+-    if (scene.HasLensFlare()) {
++    if (scene.lensFlare) {
+         char mapKey[10] = "Ring00Map";
+         char sizeKey[20] = "Ring00SizeSharpness";
+         char locKey[18] = "Ring00ScaleLocRot";
+@@ -1848,14 +1848,13 @@
+             layer += config.GetString(mapKey);
+             const ConfigVector2& s2 = config.GetVector2(sizeKey);
+             ConfigVector2 size = { s2.values[0], s2.values[1] };
+-            const ConfigVector3& l3 = config.GetVector3(locKey);
+-            ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
++            Vec3 loc = config.GetVector3(locKey);
+             // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
+             // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
+-            this->sky->AddLayer(layer.c_str(), &texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
++            this->sky->AddLayer(layer.c_str(), &texCache, size.values[0], size.values[1], loc.x, loc.y, loc.z);
+         }
+     }
+-    if (scene.GetWeatherEffect() != WEATHER_NONE) switch (scene.GetWeatherEffect()) {
++    if (scene.weatherEffect != WEATHER_NONE) switch (scene.weatherEffect) {
+     case WEATHER_RAIN:
+         obj6b0 = new RainEffect(&texCache, 0x400, 0x200);
+         break;
+@@ -1900,7 +1899,7 @@
+     carEnvTex = texCache.Load(env.c_str(), 0x40);
+     env = name;
+     env += "textures/particles.tga";
+-    SceneColor rc = scene.GetParticleColor();
++    SceneColor rc = scene.particleColor;
+     sprite9dc = new Sprite;
+     sprite9dc->texture = texCache.Load(env.c_str(), 0x40);
+     sprite9dc->materialSources = 0xd;
+diff -ru a/src/unk_411170.cpp b/src/unk_411170.cpp
+--- a/src/unk_411170.cpp	2026-12-24 15:30:40.280837192 -0600
++++ b/src/unk_411170.cpp	2026-12-24 15:30:40.303430530 -0600
+@@ -242,7 +242,7 @@
+ }
+ 
+ // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
+-static inline void Copy3(float* d, const ConfigVector3& c) { d[0] = c.values[0]; d[1] = c.values[1]; d[2] = c.values[2]; }
++static inline void Copy3(float* d, const ConfigVector3& c) { d[0] = c.x; d[1] = c.y; d[2] = c.z; }
+ static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
+ // Member copies of config vectors as ints (the original moves them through integer registers).
+ #define CP2(m, e) { r_ = (const int*)&(e); ((int*)&(m))[0] = r_[0]; ((int*)&(m))[1] = r_[1]; }
+@@ -394,9 +394,9 @@
+     scene.fog.z = cfg.GetFloat("FogDensity");
+     fog = cfg.GetVector3("FogColor");
+     scene.fogColor.a = 0;
+-    scene.fogColor.r = (char)RoundF(fog.values[0]);
+-    scene.fogColor.g = (char)RoundF(fog.values[1]);
+-    scene.fogColor.b = (char)RoundF(fog.values[2]);
++    scene.fogColor.r = (char)RoundF(fog.x);
++    scene.fogColor.g = (char)RoundF(fog.y);
++    scene.fogColor.b = (char)RoundF(fog.z);
+     scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
+     CP3(scene.skidMarkColor, cfg.GetVector3("SkidMarkColor"));
+     scene.skidMarkColor.x *= 0.003921569f;
+@@ -694,16 +694,16 @@
+             v = cfg.GetVector3("CPUFTCSplit0");
+             switch (level) {
+             case DIFFICULTY_NOVICE:
+-                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
+-                aiTimeSpread[i] = RoundF(v.values[0] * g_cpuGapsNovice * 1000.0f);
++                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
++                aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
+                 break;
+             case DIFFICULTY_EXPERT:
+-                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
+-                aiTimeSpread[i] = RoundF(v.values[2] * g_cpuGapsExpert * 1000.0f);
++                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
++                aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
+                 break;
+             default:
+-                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
+-                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
++                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
++                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                 break;
+             }
+         }
+@@ -719,16 +719,16 @@
+             v = cfg.GetVector3("CPUSplit0");
+             switch (level) {
+             case DIFFICULTY_NOVICE:
+-                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
+-                { float time = v.values[0]; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
++                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
++                { float time = v.x; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                 break;
+             case DIFFICULTY_EXPERT:
+-                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
+-                { float time = v.values[2]; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
++                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
++                { float time = v.z; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                 break;
+             default:
+-                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
+-                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
++                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
++                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                 break;
+             }
+         }
+diff -ru a/src/unk_45e480.cpp b/src/unk_45e480.cpp
+--- a/src/unk_45e480.cpp	2026-12-24 15:30:40.283451473 -0600
++++ b/src/unk_45e480.cpp	2026-12-24 15:30:40.307388341 -0600
+@@ -1485,16 +1485,16 @@
+ 
+ inline void Copy3(Vec3& dst, const ConfigVector3& c)
+ {
+-    dst.x = c.values[0];
+-    dst.y = c.values[1];
+-    dst.z = c.values[2];
++    dst.x = c.x;
++    dst.y = c.y;
++    dst.z = c.z;
+ }
+ 
+ inline void Copy3(RawVec3& dst, const ConfigVector3& c)
+ {
+-    dst.x = c.values[0];
+-    dst.y = c.values[1];
+-    dst.z = c.values[2];
++    dst.x = c.x;
++    dst.y = c.y;
++    dst.z = c.z;
+ }
+ 
+ inline void Copy2(float* dst, const ConfigVector2& c)
+@@ -1768,7 +1768,7 @@
+ // 2026-12-24 (iteration 340): the message is a std::string and the records are filled through TyreF2 / TyreF3::operator= (the stand-ins
+ // PathString and TmpString, the byte cursor and the discarded TireInlineBalance calls: commit 14e29c31).
+ // original: FUN_004634e0
+-static inline void SetTyre3(TyreF3& d, const ConfigVector3& c) { d.v[0] = c.values[0]; d.v[1] = c.values[1]; d.v[2] = c.values[2]; }
++static inline void SetTyre3(TyreF3& d, const ConfigVector3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
+ static inline void SetTyre2(TyreF2& d, const ConfigVector2& c) { d.v[0] = c.values[0]; d.v[1] = c.values[1]; }
+ // FUNCTION: RALLYTROPHY 0x4634e0
+ // 2026-12-24 (iteration 341): the surface records are TyreSurface, copied as vectors (was a float cursor with raw offsets). Previous lines: commit a8c87605.
+diff -ru a/src/unk_4666a0.cpp b/src/unk_4666a0.cpp
+--- a/src/unk_4666a0.cpp	2026-12-24 15:30:40.283719793 -0600
++++ b/src/unk_4666a0.cpp	2026-12-24 15:30:40.307629032 -0600
+@@ -46,9 +46,9 @@
+ 
+ static inline void SetSoundRange(SoundRange& range, const ConfigVector3& value)
+ {
+-    range.low = value.values[0];
+-    range.rateDivisor = value.values[1];
+-    range.high = value.values[2];
++    range.low = value.x;
++    range.rateDivisor = value.y;
++    range.high = value.z;
+ }
+ 
+ 
+diff -ru a/src/unk_46a8a0.cpp b/src/unk_46a8a0.cpp
+--- a/src/unk_46a8a0.cpp	2026-12-24 15:30:40.283903813 -0600
++++ b/src/unk_46a8a0.cpp	2026-12-24 15:30:40.307884482 -0600
+@@ -109,9 +109,9 @@
+ 
+ inline void SetRatio(Vec3* dst, const ConfigVector3& v)
+ {
+-    dst->x = v.values[0];
+-    dst->y = v.values[1];
+-    dst->z = v.values[2];
++    dst->x = v.x;
++    dst->y = v.y;
++    dst->z = v.z;
+ }
+ 
+ // FUNCTION: RALLYTROPHY 0x46a920

@@ -22,7 +22,6 @@
 #include "debug_log.h"
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
-extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
 // 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
 // MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList. Old text:
 #if 0
@@ -166,22 +165,22 @@ static inline void InvertRigid(float* m)
 // above the removed lines are kept. Previous lines: commit 73a3db46.
 // The records at Car+0x1c914 (declared as EmptyBlock<0x28> in the header).
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
-inline float Steer(const Wheel& w) { return w.steer; }
+inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
-inline void SetSteerDamage(Wheel& w, float f) { w.steer = f; }
+inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
 inline HitRec* Records(Car* c) { return (HitRec*)c->contacts; }
 // original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The record vectors are assigned through the inline component-wise operator= (DmgVec3, unk_459890.h).
 // History: analysis/history/unk_459890.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
-    CarDamageView* v = (CarDamageView*)this;
-    if (v->contactCount < 0x100) {
-        v->contacts[v->contactCount].strength = strength;
-        v->contacts[v->contactCount].a = *a;
-        v->contacts[v->contactCount++].b = *b;
+    if (contactCount < 0x100) {
+        ((DmgContact&)contacts[contactCount]).strength = strength;
+        ((DmgContact&)contacts[contactCount]).a = *a;
+        ((DmgContact&)contacts[contactCount++]).b = *b;
     }
 }
 
@@ -202,7 +201,7 @@ void Car::ProcessContacts()
     if (contactCount == 0) {
         return;
     }
-    if (DAT_0050145c == 0 || (replayMode != 2 && player->unk30 != 0)) {
+    if (g_race.damageEnabled == 0 || (replayMode != 2 && player->finished != 0)) {
         contactCount = 0;
         return;
     }
@@ -272,11 +271,11 @@ void Car::ProcessContacts()
         mesh->Push(&r->pos.x, fx, fy, fz);
         damageBody += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
-            damageZone1 += fx * 0.01f;
+            damageGearbox += fx * 0.01f;
         }
     }
     Clamp01(damageBody);
-    Clamp01(damageZone1);
+    Clamp01(damageGearbox);
 
     // dents in the trunk and hood parts, in their own frame
 #if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
@@ -376,7 +375,7 @@ void Car::ProcessContacts()
         if (Brake(wheel[w]) < 1.0f) {
             float a = Brake(wheel[w]) + extra;
             HitVec wp(wheel[w].position);
-            float b = Steer(wheel[w]);
+            float b = SteerDamage(wheel[w]);
             for (i6 = 0; i6 < contactCount; i6++) {
                 HitRec* r = &Records(this)[i6];
                 HitVec d = wp - r->pos;
@@ -407,12 +406,12 @@ void Car::ProcessContacts()
     }
 
     // front zone
-    if (damageZone2 < 1.0f) {
+    if (damageEngine < 1.0f) {
         HitVec p;
         p.x = body->boundsA.c.x;
         p.y = 0.0f;
         p.z = body->boundsA.b.z - 0.25f;
-        float acc = damageZone2;
+        float acc = damageEngine;
         for (i7 = 0; i7 < contactCount; i7++) {
             HitRec* r = &Records(this)[i7];
             HitVec d = p - r->pos;
@@ -432,12 +431,12 @@ void Car::ProcessContacts()
                 }
             }
         }
-        damageZone2 = acc;
-        Clamp01(damageZone2);
+        damageEngine = acc;
+        Clamp01(damageEngine);
     }
     // rear zone
-    if (damageZone3 < 1.0f) {
-        float acc = damageZone3;
+    if (damageDriveshaft < 1.0f) {
+        float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
             HitRec* r = &Records(this)[i8];
             const HitVec& p = r->pos;
@@ -459,8 +458,8 @@ void Car::ProcessContacts()
                 }
             }
         }
-        damageZone3 = acc;
-        Clamp01(damageZone3);
+        damageDriveshaft = acc;
+        Clamp01(damageDriveshaft);
     }
     ApplyWheel(0);
     ApplyWheel(1);
@@ -497,16 +496,16 @@ void Car::ProcessContacts()
         }
         if (s > 25.0f) {
             if (rand() & 1) {
-                hitB = 1;
+                hoodLoose = 1;
             } else {
-                hitA = 1;
+                trunkLoose = 1;
             }
         } else if (s > 15.0f) {
             if (s * Records(this)[i9].dir.z < -15.0f) {
-                hitB = 1;
+                hoodLoose = 1;
             }
             if (s * Records(this)[i9].dir.z > 15.0f) {
-                hitA = 1;
+                trunkLoose = 1;
             }
         }
     }
@@ -531,8 +530,8 @@ void Car::ProcessContacts()
                 windowBreaks++;
             }
             *t = value;
-            if (marker) {
-                marker->unk38 = 0x11;
+            if (windowsMaterial) {
+                windowsMaterial->effect = 0x11;
             }
         }
     }
@@ -571,37 +570,37 @@ void Car::ProcessContacts()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a7a0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ApplyWheel(int n)
 {
-    CarDamageView* v = (CarDamageView*)this;
     float base, b, c;
     if (n < 2) {
-        base = v->frontConst[v->setup];
-        b = v->frontBump[v->setup];
-        c = v->frontRebound[v->setup];
+        base = frontConst[setup[2]];
+        b = frontBump[setup[2]];
+        c = frontRebound[setup[2]];
     } else {
-        base = v->rearConst[v->setup];
-        b = v->rearBump[v->setup];
-        c = v->rearRebound[v->setup];
+        base = rearConst[setup[2]];
+        b = rearBump[setup[2]];
+        c = rearRebound[setup[2]];
     }
     float d = wheelDamage[n];
-    v->spring[n].a = (1.0f - d * 0.45f) * base;
+    spring[n].springConst = (1.0f - d * 0.45f) * base;
     float k = 1.0f - d * 0.96f;
-    v->spring[n].b = k * b;
-    v->spring[n].c = k * c;
+    spring[n].bump = k * b;
+    spring[n].rebound = k * c;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a850
 void Car::RepairAll()
 {
     RepairBody();
-    ResetZone1();
-    ResetZone2();
-    ResetZone3();
+    RepairGearbox();
+    RepairEngine();
+    RepairDriveshaft();
     ResetBrakeDamage();
     ResetWheelDamage();
     ResetSteeringDamage();
-    finished = 0;
+    wrecked = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
@@ -618,8 +617,8 @@ void Car::RepairBody()
     if (lamp0.target) {
         *lamp0.target = lamp0.off;
     }
-    if (marker) {
-        marker->unk38 = 0;
+    if (windowsMaterial) {
+        windowsMaterial->effect = 0;
     }
     if (lamp1.target) {
         *lamp1.target = lamp1.off;
@@ -634,8 +633,8 @@ void Car::RepairBody()
     lamp1.state = 0;
     lamp2.state = 0;
     lamp3.state = 0;
-    hitA = 0;
-    hitB = 0;
+    trunkLoose = 0;
+    hoodLoose = 0;
     damageLatch[0] = 0;
     RebuildLights();
 }
@@ -648,7 +647,8 @@ void Car::RebuildLights()
     MeshNode* mesh = body->meshes.At(0);
     // fakematch: 2026-12-15 (iteration 217): the original re-reads Car::body for every AttachTo call; VC6 keeps the plain member in a register
     // across the calls, so they read it through a volatile reference (the old CarDamageView's `bodyV` union member did the same).
-    CarBody* volatile& attachBody = body;
+    // fakematch (resolved 2026-12-24, iteration 340): a plain reference to Car::body is enough, the volatile is gone. Previous line: commit 2e8ec187.
+    CarBody* const& attachBody = body;
     noFrontLight = 0;
     ModelObject** g = &glow[5];
     LightRec* l = lightFrontLeft;
@@ -714,43 +714,43 @@ void Car::RebuildLights()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x45ab30
-void Car::ResetZone1()
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
+void Car::RepairGearbox()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone1 = 0;
+    damageGearbox = 0;
     damageLatch[1] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab40
-void Car::ResetZone2()
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
+void Car::RepairEngine()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone2 = 0;
+    damageEngine = 0;
     damageLatch[2] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab50
-void Car::ResetZone3()
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
+void Car::RepairDriveshaft()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone3 = 0;
+    damageDriveshaft = 0;
     damageLatch[3] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab60
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetBrakeDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].brakeDamage = 0;
+        wheel[i].brakeDamage = 0;
     }
     damageLatch[4] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetWheelDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
         wheelDamage[i] = 0;
         ApplyWheel(i);
@@ -759,22 +759,22 @@ void Car::ResetWheelDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45abc0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetSteeringDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].steer = 0;
+        wheel[i].steerDamage = 0;
     }
     damageLatch[6] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetBrakeDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].brakeDamage;
+        sum += wheel[i].brakeDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;
@@ -788,9 +788,9 @@ float Car::GetBrakeDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45ac40
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetWheelDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
         sum += wheelDamage[i];
@@ -807,12 +807,12 @@ float Car::GetWheelDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45ac90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetSteeringDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].steer;
+        sum += wheel[i].steerDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

@@ -1,6 +1,11 @@
 // Timer, string conversion and registry helpers (0x4b7390-0x4b777f).
 #include "rallytrophy.h"
 
+LARGE_INTEGER Timer::s_frequency;  // 0x57bc70
+BOOL Timer::s_hasPerfCounter;  // 0x57bc78
+UINT Timer::s_period;  // 0x57bc7c
+int Timer::s_refCount;  // 0x57bc80
+
 // 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 moved to input.cpp (the key-state TU: the deque COMDATs 0x4b73c0..0x4b7490 and the
 // hook 0x4b6f90 use the same state); the rest of this file (Timer, strings, registry from 0x4b7520) is another TU.
 

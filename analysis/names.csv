@@ -1,0 +1,100 @@
+old,new,kind,evidence
+DAT_004e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address; include/nullstr.h)
+DAT_004e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
+DAT_004e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
+DAT_004e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
+DAT_004e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, indexed by g_kickoutTime 1..6 (500..3000); [0] belongs to the data before"
+DAT_004e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
+DAT_004e27d0,IID_IDirectPlay8LobbiedApplication,GUID,"{819074A3-016C-11D3-AE14-006097B01411}, the DirectX 8 SDK name"
+DAT_004e27e0,CLSID_DirectPlay8LobbiedApplication,GUID,"{667955AD-6B3B-43CA-B949-BC69B5BAFF7F}, the DirectX 8 SDK name"
+DAT_004e27f0,CLSID_DP8SP_TCPIP,GUID,"{EBFE7BA0-628D-11D2-AE0F-006097B01411}, the DirectX 8 SDK name"
+DAT_004e2800,IID_IDirectPlay8Peer,GUID,"{5102DACF-241B-11D3-AEA7-006097B01411}, the DirectX 8 SDK name"
+DAT_004e2810,CLSID_DirectPlay8Peer,GUID,"{286F484D-375E-4458-A272-B138E2F80A6A}, the DirectX 8 SDK name"
+DAT_004e2820,IID_IDirectPlay8Address,GUID,"{83783300-4063-4C8A-9DB3-82830A7FEB31}, the DirectX 8 SDK name"
+DAT_004e2830,CLSID_DirectPlay8Address,GUID,"{934A9523-A3CA-4BC5-ADA0-D6D95D979421}, the DirectX 8 SDK name"
+DAT_004e2840,GUID_Friction,GUID,"{13541C2A-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e2850,GUID_Spring,GUID,"{13541C27-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e2860,GUID_SawtoothDown,GUID,"{13541C26-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e2870,GUID_SawtoothUp,GUID,"{13541C25-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e2880,GUID_Triangle,GUID,"{13541C24-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e2890,GUID_Sine,GUID,"{13541C23-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e28a0,GUID_Square,GUID,"{13541C22-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e28b0,GUID_ConstantForce,GUID,"{13541C20-8E33-11D0-9AD0-00A0C9A06E35}, the DirectX 8 SDK name"
+DAT_004e28c0,GUID_RzAxis,GUID,"{A36D02E3-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e28d0,GUID_RyAxis,GUID,"{A36D02F5-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e28e0,GUID_RxAxis,GUID,"{A36D02F4-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e28f0,GUID_ZAxis,GUID,"{A36D02E2-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e2900,GUID_YAxis,GUID,"{A36D02E1-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e2910,GUID_XAxis,GUID,"{A36D02E0-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
+DAT_004e2920,IID_IDirectInput8A,GUID,"{BF798030-483A-4DA2-AA99-5D64ED369700}, the DirectX 8 SDK name; passed to DirectInput8Create"
+DAT_004e29b8,g_triangleEpsilonBits,int,the bits of 1e-6f: plane distances below it count as 0 in Tri3::Overlap
+DAT_004e2ce4,g_openProtection,unsigned int,"0644 octal, third argument of every fstream constructor: the CRT's filebuf::openprot"
+DAT_004f2ffc,g_paceNoteGap,float,16: gap between two pace note icons (icon step = gap * scale + icon width)
+DAT_004f7550,g_carByRankingFilter,int[],car class filter 1..22 of the high scores -> car index: the values of g_carOrder (0x4f6150); [0] belongs to the data before
+DAT_004ff130,g_stageCarShadows,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's ShadowCaster
+DAT_00500cfc,g_aiPathStep,float,1.25: distance along the path from pathPoint to pathPointAhead (1.25 / segment length)
+DAT_00500d00,g_aiLookAheadTime,float,"1.43 s: the predicted position is position + velocity * 1.43, the look-ahead distance speed * 1.43 + 1"
+DAT_00500d08,g_aiMaxPredictionSpeed,float,15: cap of the horizontal speed used for the predicted position
+DAT_00500d20,g_aiNoviceThrottleCut,float,0.2: the AI's throttle is at most 1 - 0.2 at difficulty Novice
+DAT_005012f0,g_loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
+DAT_00501460,g_ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown"
+DAT_005024f0,g_nullText,char[],"the text ""NULL"" that CStr::Get returns for no string"
+DAT_00508460,g_loadSpanNodes,LoadSpan,bar span 0.9..1.0 of the loop over StageGrid::nodes
+DAT_00508468,g_loadSpanGridObjects,LoadSpan,bar span 0.8..0.9 of the loop over StageGrid::objs
+DAT_00508470,g_loadSpanColParts,LoadSpan,bar span 0.5..0.8 of the loop over the collision parts
+DAT_00508478,g_loadSpanColModels,LoadSpan,bar span 0.2..0.5 of the loop that builds the collision models from colBlocks
+DAT_00508bdc,g_startDemo,int,"nonzero: result 6 of the main menu starts RunDemo instead of quitting; only ever set to 0, the idle timer is compiled out"
+DAT_00565448,g_fullScreenSize,ScreenPoint,"(1024, 768), the virtual screen size; not used by any code. Purpose a guess from the value"
+DAT_00565450,g_fullScreenPos,ScreenPoint,"(0, 0), pair of the size (1024, 768); not used by any code. Purpose a guess from the value"
+DAT_005654f0,g_unusedScreenPos,ScreenPoint,"(768, 96); only its initialiser refers to it"
+DAT_005654fc,g_finalStageOfRally,int,RaceMode::m_finalStage at the last local player: the points screen follows the total results
+DAT_00565500,g_lastLocalPlayer,int,1 while the last local player drives: the total results follow the stage results; PauseMenu's noRestart
+DAT_00565504,g_cameraKeyLocked,int,"nonzero: RaceLoop ignores the camera key; read there only, never written"
+DAT_00569e48,g_unusedVector,std::vector,only its initialiser and destructor refer to it
+DAT_0056b0f0,g_frameLimitOvershoot,int,"microseconds the last Sleep of LimitFrameRate took too long, taken off the next debt"
+DAT_00581e20,g_traceCoverage,float,"sum of the sampled opacities along the ray, 1 = blocked; TraceRay returns it"
+DAT_00581e28,g_traceMode,int,"switch in TraceNodeSweep: 0 nearest hit, 1 nearest hit with the alpha bit set, 2 sum of the opacities"
+SessionDAT_00581de4,g_sessionDrawContext,macro,name that hides g_drawContext of unk_481390.h in three files; not a symbol of the game
+FUN_004031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
+FUN_00403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
+FUN_00458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
+FUN_00458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
+FUN_0048e660,"Car::EmptyStub, DebugOverlay::EmptyStub, G7_Session::EmptyStub, NetSession::EmptyStub, SaveGame::EmptyStub",function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+FUN_0048e660_plain,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
+FUN_00490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
+FUN_004a4b06,DirectInput8CreateThunk,function,jmp through the import address of DirectInput8Create
+ShadowObject,Light,class,sure: read by ReadLight 0x4b1640 and handed to device->SetLight; the members are a D3DLIGHT8
+ShadowObjectB,DirectionalLight,class,"sure: kind 1; the stage's sun is one, its direction is used and no range"
+ShadowCaster,SpotLight,class,"sure: kind 2, with Theta and Phi; the car's ""drive light"" is one"
+ShadowArr4,LightColor4,class,sure: type of the light's specular and ambient colours
+SpecialsMask,LightMask,function,"sure: one bit per light of DrawContext::lights that reaches the node, for EnableLights"
+W4_Shadow,W4_DriveLight,class,sure: view of the drive light (its position)
+g_playerIcons,g_playerNationalities,int[6],sure: config key Nationality; copied from and to Player::nationality
+g_carClassRemap,g_nationalityRemap,int[],sure: both users store the result in ScoreRecord::nationality
+g_stageCarShadows,g_stageDriveLights,int[],sure: BuildVisibleParts hides the car's drive light where it is 0
+CarIcon,Nationality,function,sure: returns player->nationality
+Option4,KickoutTime,function,sure: returns the session's kickout time
+SetViewColor,SetViewPerspective,function,"sure: calls SetPerspective(fov, near, far)"
+Func414480,StringNullstr,function,sure: returns the address of the static zero byte: std::string::_Nullstr()
+Noop403130,DestroyTrivialRange,function,"sure: std::_Destroy(first, last) of a vector with plain elements: empty"
+g_opponentCarClasses,g_opponentCarModels,int[][5],sure: the values 1..21 go to Player::carModel (SetCarModel)
+g_carClasses,g_carDetailLevels,CarDetailLevel[],"sure: indexed by Car::detailLevel (0..3 the detail setting, 4 the ghost car), not by a class of cars"
+CarClassRow,CarDetailLevel,class,"sure: one row per detail level: texture detail, low-detail parts, interior, shadow size"
+StageProp,AnimalPath,class,"sure: a segment that the stage's animal walks (Stage::animalPaths), no prop"
+SetBlend,SetEffect,function,sure: writes Sprite::effect (src/unk_45e480.cpp)
+SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/unk_465e90.cpp)
+nightCar,fullEffects,local,"sure: set when effectDetail is 2; picks the effects 0x13..0x17, nothing about the night (src/unk_45e480.cpp)"
+Steer,SteerDamage,function,sure: returns the wheel's steerDamage (src/unk_459890.cpp)
+carClass,carModel,local,sure: goes to Player::carModel (src/unk_4303e0.cpp)
+carValue,automaticGears,local,sure: goes to Player::automaticGears (src/unk_4303e0.cpp)
+stiffLon,stiffCamber,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+stiffLat,stiffLon,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLat,stiffLat,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLat2,frictionLat,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLon,frictionLon,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+drag,downForce,local,"sure: the first acts at CenterOfDownForce along the body's down axis, the second at AeroDragLoc against the velocity (void Car::PhysicsStep(float dt))"
+down,dragForce,local,"sure: the first acts at CenterOfDownForce along the body's down axis, the second at AeroDragLoc against the velocity (void Car::PhysicsStep(float dt))"
+retire,ghost,local,"sure: stored in Player::ghosted (void Player::SetGhosted(int retire, int time))"
+stage,rally,local,sure: the caller passes the rally number - 1 (void AIDriver::SetSkill(int stage))
+lap,checkpoint,local,sure: goes to Stage::GetCheckpoint (void Car::RespawnAtIndex(int lap))
+"EmptyCall::Run, VidEmpty::Empty",BinkVideo::EmptyStub,function,sure: 0x48e660 called on the BinkVideo object

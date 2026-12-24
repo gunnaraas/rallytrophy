@@ -69,16 +69,21 @@ public:
                    const unsigned short* text, int flags, float sx, float sy); // 0x4a97f0
     // From TextRenderer: the setters its callers use.
     void SetScaleX(float x) { scaleX = x; }
+    // 2026-12-24 (iteration 340): inline call sites that TrackSelectMenu::Run needs (include/input_state.h); the names are ours.
+    void SetScaleY(float y) { scaleY = y; }
+    float GetScaleX() const { return scaleX; }
+    float GetScaleY() const { return scaleY; }
     void SetScale(float x, float y)
     {
         scaleX = x;
         scaleY = y;
     }
-    void SetColor(ColorArg color);     // 0x4243b0: stores the argb at +0x120 (ret 4)
+    void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120 (ret 4); never expanded (by-value class argument)
     // The plain-dword overload, folded with the one above (identical code): TrackSelectMenu::DrawDetails / DrawDescription push the
     // colour word to 0x4243b0 while the other callers build the ColorArg in the argument slot (iteration 235; it was declared on the
     // TF_Text / TSG_Font views of src/unk_441370.cpp).
-    void SetColor(DWORD argb);         // 0x4243b0
+    // 2026-12-24 (iteration 343): that one takes a Color and is an inline member too: the linker folds inline functions only with each other, and the original has one copy.
+    void SetColor(Color c) { color.value = c.value; }
     // Inline colour setter taking a Color temporary; the menu frames' title blocks need this form (0x43cc50).
     void SetColorObj(const Color& c) { color.value = c.value; }
     // 2026-12-15 (iteration 238): GlyphColor is Color; old text:

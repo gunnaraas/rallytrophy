@@ -26,39 +26,15 @@ struct RallyInfo {
     std::string recordTime[12];        // 0x368
     std::string recordSpeed[12];       // 0x428
     std::string recordTopSpeed[12];    // 0x4e8
-    BYTE carClass[12];                   // 0x5a8: per-stage record car class (LoadRallyData)
+    BYTE recordCarModel[12];             // 0x5a8: per-stage record car class (LoadRallyData)
     Sprite* photo;                     // 0x5b4: Sprite+0 InfoPhotoWire.tga, Sprite+4 InfoPhotoFull.tga
     Sprite* stageInfo[12];             // 0x5b8: StageInfo<k+1>.tga
 };
 
-// A std::string (same layout) whose constructor stays out of line (_Tidy, 0x402700) and whose destructor is expanded
-// inline: the first string of the TrackSelectMenu constructor is built that way (VC6 inline budget). str() gives the
-// ordinary std::string view for the other methods.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class TS_Str {
-public:
-    TS_Str(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~TS_Str()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    std::string& str() { return *(std::string*)this; }
-    void Tidy(bool built);             // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
 
-extern ConfigKey DAT_004f92c8[];       // info.ini keys (66 entries, Setup)
+#include "menu_point.h"
+
+extern ConfigKey g_trackInfoKeys[];       // info.ini keys (66 entries, Setup) [0x4f92c8]
 
 class TrackSelectMenu : public MenuScreen {
 public:
@@ -69,11 +45,20 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void LoadRallyData();              // 0x442b20
     int GetRallyCount();               // 0x443580
     int GetStageCount(int rally);      // 0x443620
     int GetArcadeStageCount(int rally); // 0x4436b0
+    // 2026-12-24 (iteration 340): the "per-stage records" at Game+0x3680 (stride 0x5e8, index from 1) are this field of rally[n - 1].
+    int GetFirstArcadeStage(int n) { return rally[n - 1].firstArcade; }
+    int GetNumExpert(int n) { return rally[n - 1].numExpert; }
+    int GetNumArcade(int n) { return rally[n - 1].numArcade; }
+    // 2026-12-24 (iteration 340): the stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
+    std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
+    std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
+    std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
+    int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
     int Open(MenuGame* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40
@@ -91,11 +76,11 @@ public:
     void DeleteItemRects();               // 0x438d00
 #endif
 
-    TS_Str title;                      // 0x20 (use title.str() for std::string methods): text 0x101 "Select Track"
-    int unk30;                         // 0x30
-    int unk34;                         // 0x34
-    float textScaleX;                  // 0x38: screen width / 1024 * 32
-    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    std::string title;                 // 0x20: text 0x101 "Select Track"
+    // 2026-12-24 (iteration 340): points, see MenuPoint.
+    // Previous lines (`int unk30, unk34; float textScaleX, textScaleY;`): commit 1a8123d8.
+    MenuPoint unk30;                      // 0x30
+    MenuPoint textScale;                  // 0x38: screen width / 1024 * 32, height / 768 * 16
     int selection;                      // 0x40: -1 after Setup (guess: highlighted item)
     std::string continueText;                 // 0x44: text 0x17 "Continue"
     std::string backText;                 // 0x54: text 0x18 "Back"

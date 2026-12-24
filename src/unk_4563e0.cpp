@@ -16,6 +16,7 @@
 #include "unk_46a8a0.h"
 #include "unk_465e90.h"
 #include "unk_4563e0.h"
+#include "config_type.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,14 +26,9 @@
 // The nine camera presets (static array with an empty constructor and destructor).
 CameraPreset CameraTable::presets[9];
 
-// An empty static object: the constructor and the destructor are empty functions (0x456460, 0x456480).
-struct CameraEmpty {
-    CameraEmpty() {}
-    ~CameraEmpty() {}
-};
-CameraEmpty g_cameraEmpty;
-
-CameraOffset DAT_00508c98;
+// The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
+// 2026-12-24 (iteration 338): was a CameraOffset struct beside an invented empty object (CameraEmpty). Previous lines: commit 4b5812f9.
+Vec3 g_inCarCameraLookAt;  // 0x508c98
 
 // ---- G1 helpers ----
 
@@ -168,9 +164,9 @@ ViewManager::ViewManager()
     prevZone = 0;
     zoneCount = 0;
     ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
-    DAT_00508c98.x = 0.0f;
-    DAT_00508c98.y = -0.1f;
-    DAT_00508c98.z = 10.0f;
+    g_inCarCameraLookAt.x = 0.0f;
+    g_inCarCameraLookAt.y = -0.1f;
+    g_inCarCameraLookAt.z = 10.0f;
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
@@ -202,7 +198,7 @@ void ViewManager::SetTarget(Car* car, Stage* s)
 void ViewManager::PlaceCamera()
 {
     CarBody* body = target->body;
-    FUN_004578c0((float*)&eye, (float*)&look);
+    GetPresetPosition((float*)&eye, (float*)&look);
     Vec3* pos = &body->position;
     G1_Set(smoothEye, eye - *pos);
     G1_Set(smoothLook, look - *pos);
@@ -251,7 +247,7 @@ void ViewManager::UpdateFollowCamera(float dt)
     CarBody* body = target->body;
     if (!autoZone || !zone) {
         Vec3 e, l;
-        FUN_004578c0((float*)&e, (float*)&l);
+        GetPresetPosition((float*)&e, (float*)&l);
         float stiffness = CameraTable::presets[view].stiffness;
         dt = (float)pow(stiffness, dt);
         dt = 1.0f - dt;
@@ -661,9 +657,9 @@ void ViewManager::UpdatePose(float dt)
     float* pos = &position.x;
     // 2026-12-17 (iteration 255): stored x, y, z (was x, z, y: `previousPosition[0] = pos[0]; previousPosition[2] = pos[2];
     // previousPosition[1] = pos[1];`). The scheduler then loads pos.y early and stores z first, as the original.
-    previousPosition[0] = pos[0];
-    previousPosition[1] = pos[1];
-    previousPosition[2] = pos[2];
+    previousPosition.x = pos[0];
+    previousPosition.y = pos[1];
+    previousPosition.z = pos[2];
     memcpy(previous.m, matrix, sizeof(local.m));
     if (reset) {
         hasPrevious = 0;
@@ -826,7 +822,7 @@ void ViewManager::UpdatePose(float dt)
         if (view == 8) {
             // Cockpit view: the head moves with the car's acceleration.
             CarBody* body = target->body;
-            Vec3 p = *(Vec3*)&CameraTable::presets[8].position;
+            Vec3 p = CameraTable::presets[8].position;
             p.x -= target->vec20b8.x * 0.024f;
             p.y -= target->vec20b8.y * 0.027f;
             p.z -= target->vec20b8.z * 0.024f;
@@ -880,7 +876,7 @@ void ViewManager::UpdatePose(float dt)
         if (view == 7) {
             // Mounted camera 2: fixed offset from the car.
             CarBody* body = target->body;
-            G2_P3 q = *(G2_P3*)CameraTable::presets[7].position;
+            Vec3 q = CameraTable::presets[7].position;
             const float* trans = &body->position.x;
             const float* mtx = body->local.m;
             const float* point = (const float*)&q;
@@ -1005,42 +1001,42 @@ struct G3Vec3 {
 };
 // Keys of camera.txt (0x4fa8f0, 9 cameras x 4 keys).
 ConfigKey G3CameraKeys[36] = {
-    { "Camera1LookAt", 4 },
-    { "Camera1Position", 4 },
-    { "Camera1Stiffness", 2 },
-    { "Camera1Fov", 2 },
-    { "Camera2LookAt", 4 },
-    { "Camera2Position", 4 },
-    { "Camera2Stiffness", 2 },
-    { "Camera2Fov", 2 },
-    { "Camera3LookAt", 4 },
-    { "Camera3Position", 4 },
-    { "Camera3Stiffness", 2 },
-    { "Camera3Fov", 2 },
-    { "Camera4LookAt", 4 },
-    { "Camera4Position", 4 },
-    { "Camera4Stiffness", 2 },
-    { "Camera4Fov", 2 },
-    { "Camera5LookAt", 4 },
-    { "Camera5Position", 4 },
-    { "Camera5Stiffness", 2 },
-    { "Camera5Fov", 2 },
-    { "Camera6LookAt", 4 },
-    { "Camera6Position", 4 },
-    { "Camera6Stiffness", 2 },
-    { "Camera6Fov", 2 },
-    { "Camera7LookAt", 4 },
-    { "Camera7Position", 4 },
-    { "Camera7Stiffness", 2 },
-    { "Camera7Fov", 2 },
-    { "Camera8LookAt", 4 },
-    { "Camera8Position", 4 },
-    { "Camera8Stiffness", 2 },
-    { "Camera8Fov", 2 },
-    { "Camera9LookAt", 4 },
-    { "Camera9Position", 4 },
-    { "Camera9Stiffness", 2 },
-    { "Camera9Fov", 2 },
+    { "Camera1LookAt", CONFIG_VECTOR3 },
+    { "Camera1Position", CONFIG_VECTOR3 },
+    { "Camera1Stiffness", CONFIG_FLOAT },
+    { "Camera1Fov", CONFIG_FLOAT },
+    { "Camera2LookAt", CONFIG_VECTOR3 },
+    { "Camera2Position", CONFIG_VECTOR3 },
+    { "Camera2Stiffness", CONFIG_FLOAT },
+    { "Camera2Fov", CONFIG_FLOAT },
+    { "Camera3LookAt", CONFIG_VECTOR3 },
+    { "Camera3Position", CONFIG_VECTOR3 },
+    { "Camera3Stiffness", CONFIG_FLOAT },
+    { "Camera3Fov", CONFIG_FLOAT },
+    { "Camera4LookAt", CONFIG_VECTOR3 },
+    { "Camera4Position", CONFIG_VECTOR3 },
+    { "Camera4Stiffness", CONFIG_FLOAT },
+    { "Camera4Fov", CONFIG_FLOAT },
+    { "Camera5LookAt", CONFIG_VECTOR3 },
+    { "Camera5Position", CONFIG_VECTOR3 },
+    { "Camera5Stiffness", CONFIG_FLOAT },
+    { "Camera5Fov", CONFIG_FLOAT },
+    { "Camera6LookAt", CONFIG_VECTOR3 },
+    { "Camera6Position", CONFIG_VECTOR3 },
+    { "Camera6Stiffness", CONFIG_FLOAT },
+    { "Camera6Fov", CONFIG_FLOAT },
+    { "Camera7LookAt", CONFIG_VECTOR3 },
+    { "Camera7Position", CONFIG_VECTOR3 },
+    { "Camera7Stiffness", CONFIG_FLOAT },
+    { "Camera7Fov", CONFIG_FLOAT },
+    { "Camera8LookAt", CONFIG_VECTOR3 },
+    { "Camera8Position", CONFIG_VECTOR3 },
+    { "Camera8Stiffness", CONFIG_FLOAT },
+    { "Camera8Fov", CONFIG_FLOAT },
+    { "Camera9LookAt", CONFIG_VECTOR3 },
+    { "Camera9Position", CONFIG_VECTOR3 },
+    { "Camera9Stiffness", CONFIG_FLOAT },
+    { "Camera9Fov", CONFIG_FLOAT },
 };
 
 // The Car body as the camera reads it (Car+0x24): position at +0x14, matrix rows at +0x20 (stride 0x10),
@@ -1119,7 +1115,7 @@ struct G3CameraView {
 // Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
 // and the first product of look[2] in a named temporary.
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_004578c0(float* eye, float* look)
+void ViewManager::GetPresetPosition(float* eye, float* look)
 {
     // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
     G3CameraCar* car;
@@ -1142,13 +1138,13 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
         {
             const float* trans = body->pos;
             const float* matrix = body->row0;
-            const float* point = CameraTable::presets[6].lookAt;
+            const float* point = &CameraTable::presets[6].lookAt.x;
             G3_TRANSFORM(point, matrix, eye, trans);
         }
         eye = (float*)body->pos;
         {
             const float* matrix = body->row0;
-            const float* point = CameraTable::presets[v->view].position;
+            const float* point = &CameraTable::presets[v->view].position.x;
             G3_TRANSFORM(point, matrix, look, eye);
         }
         return;
@@ -1177,83 +1173,46 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
     right[2] = -fwd[0];
     right[0] = fwd[2];
 #define P CameraTable::presets[v->view]
-    eye[0] = right[0] * P.lookAt[0] + fwd[0] * P.lookAt[2] + body->pos[0];
-    eye[1] = P.lookAt[1] + body->pos[1];
-    eye[2] = right[2] * P.lookAt[0] + P.lookAt[2] * fwd[2] + body->pos[2];
-    look[0] = fwd[0] * P.position[2] + right[0] * P.position[0] + body->pos[0];
-    look[1] = P.position[1] + body->pos[1];
-    float fz = fwd[2] * P.position[2];
-    look[2] = fz + right[2] * P.position[0] + body->pos[2];
+    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->pos[0];
+    eye[1] = P.lookAt.y + body->pos[1];
+    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->pos[2];
+    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->pos[0];
+    look[1] = P.position.y + body->pos[1];
+    float fz = fwd[2] * P.position.z;
+    look[2] = fz + right[2] * P.position.x + body->pos[2];
 #undef P
 }
 
-// The message text of a temporary string (the original tests the pointer after loading the empty literal).
-static inline int G3InlineBalance(int a) { return a + 1; }
-static inline const char* G3TextOf(const TmpString& s)
-{
-    const char* text = NullStr::Get();
-    if (s.ptr) text = s.ptr;
-    return text;
-}
-
-#pragma comment(linker, "/alternatename:?Tidy@PathString@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@PathString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@PathString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#pragma comment(linker, "/alternatename:?Tidy@TmpString@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?MissingText@@YA?AVTmpString@@ABVPathString@@PBD@Z=??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@PBD@Z")
-
 // FUNCTION: RALLYTROPHY 0x457b10
-// The discarded G3InlineBalance calls before the macro (14) spend the inliner budget so the runtime_error copy keeps
-// its out-of-line _Tidy/assign calls (same trick as Car::LoadTiresIni); fewer than ~13 leave the copy inlined.
+// 2026-12-24 (iteration 340): std::string, and SetVector (include/unk_4666a0.h) for the 18 vectors: the inline sites that 14 discarded
+// G3InlineBalance calls stood for (with the stand-ins PathString and TmpString: commit 14e29c31).
 // original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
 void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);
     if (!config.Load("data/settings/camera.txt", true, false, 0)) {
-        throw std::runtime_error(AsString(
-            PathString(G3TextOf(MissingText(PathString("Missing variables in file: "), "data/settings/camera.txt")))));
+        throw std::runtime_error((std::string("Missing variables in file: ") + "data/settings/camera.txt").c_str());
     }
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-#define G3_LOAD(n) \
+// Reads one camera's four settings.
+#define LOAD_CAMERA(n) \
     do { \
-        CameraPreset* p_ = &CameraTable::presets[n - 1]; \
-        const ConfigVector3& a_ = config.GetVector3("Camera" #n "LookAt"); \
-        p_->lookAt[0] = a_.values[0]; \
-        p_->lookAt[1] = a_.values[1]; \
-        p_->lookAt[2] = a_.values[2]; \
-        const ConfigVector3& b_ = config.GetVector3("Camera" #n "Position"); \
-        p_->position[0] = b_.values[0]; \
-        p_->position[1] = b_.values[1]; \
-        p_->position[2] = b_.values[2]; \
-        p_->stiffness = config.GetFloat("Camera" #n "Stiffness"); \
-        p_->fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
+        CameraPreset& preset = CameraTable::presets[n - 1]; \
+        SetVector(preset.lookAt, config.GetVector3("Camera" #n "LookAt")); \
+        SetVector(preset.position, config.GetVector3("Camera" #n "Position")); \
+        preset.stiffness = config.GetFloat("Camera" #n "Stiffness"); \
+        preset.fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
     } while (0)
-    G3_LOAD(1);
-    G3_LOAD(2);
-    G3_LOAD(3);
-    G3_LOAD(4);
-    G3_LOAD(5);
-    G3_LOAD(6);
-    G3_LOAD(7);
-    G3_LOAD(8);
-    G3_LOAD(9);
-    DAT_00508c98.x = CameraTable::presets[6].lookAt[0];
-    DAT_00508c98.y = CameraTable::presets[6].lookAt[1];
-    DAT_00508c98.z = CameraTable::presets[6].lookAt[2];
+    LOAD_CAMERA(1);
+    LOAD_CAMERA(2);
+    LOAD_CAMERA(3);
+    LOAD_CAMERA(4);
+    LOAD_CAMERA(5);
+    LOAD_CAMERA(6);
+    LOAD_CAMERA(7);
+    LOAD_CAMERA(8);
+    LOAD_CAMERA(9);
+    g_inCarCameraLookAt = CameraTable::presets[6].lookAt;
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
@@ -1265,20 +1224,15 @@ void LoadCameraPresets()
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_00458150(void* viewport)
+void ViewManager::SetInCarCamera(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
-    CameraPreset& p = CameraTable::presets[6];
-    p.lookAt[0] = pos->x;
-    p.position[0] = pos->x;
-    p.position[1] = pos->y;
-    p.position[2] = pos->z;
-    p.lookAt[1] = pos->y;
-    p.lookAt[2] = pos->z;
-    // fakematch: x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
-    p.lookAt[0] = CameraTable::presets[6].lookAt[0] + DAT_00508c98.x;
-    p.lookAt[1] = p.lookAt[1] + DAT_00508c98.y;
-    p.lookAt[2] = p.lookAt[2] + DAT_00508c98.z;
+    // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
+    // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h (done in iteration 338). Previous lines: commit f36ec135.
+    CameraTable::presets[6].position = *pos;
+    CameraTable::presets[6].lookAt = *pos;
+    // fakematch (resolved 2026-12-24): x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
+    CameraTable::presets[6].lookAt += g_inCarCameraLookAt;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

@@ -7,10 +7,6 @@
 #include "unk_401000.h"
 #include "unk_4654f0.h"
 
-extern float DAT_004e1330;
-extern float DAT_004e1334;
-extern float DAT_004e1338;
-extern float DAT_004e133c;
 
 static __forceinline int RoundF(float v)
 {
@@ -22,7 +18,7 @@ static __forceinline int RoundF(float v)
 
 // Formats value as a one-decimal fixed-point string ("123.4"), leading zeros of the first two digits suppressed.
 // FUNCTION: RALLYTROPHY 0x401000
-void __cdecl TD_FloatToText_(char* out, float value)
+void __cdecl FormatOneDecimal(char* out, float value)
 {
     int n = 0;
     bool started = false;

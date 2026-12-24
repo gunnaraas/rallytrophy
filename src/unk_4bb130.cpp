@@ -6,7 +6,8 @@
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x4bb130
+// 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.
 StageAnimator::StageAnimator()
 {
-    *(int*)&stamp = -1;
+    stamp = -1;
 }

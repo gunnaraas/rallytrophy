@@ -21,10 +21,6 @@ public:
 
 // Default player names: six 30-byte slots (0x501338) and the icon index of each (0x5013ec); the row count (0x501334,
 // initially 1) and the career flag (0x501458).
-extern char DAT_00501338[6][30];
-extern int DAT_005013ec[6];
-extern int DAT_00501334;
-extern int DAT_00501458;
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
@@ -48,7 +44,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     int Open(MenuGame* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70
@@ -69,17 +65,21 @@ public:
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
+    // 2026-12-24 (iteration 340): accessors; the string operations of Run need their inline call sites (see include/input_state.h).
+    const std::string& GetName(int row) const { return name[row]; }
+    int GetNationality(int row) const { return nationality[row]; }
 
     MenuLabel labels[8];               // 0x20: [0..5] "Player n:", [6] Continue (text 0x17), [7] Back (text 0x18)
     MenuLabel positions[6];            // 0x140: only x/y written by the constructor
-    int icon[6];                       // 0x218: copy of the global 0x5013ec
-    int editing[6];                    // 0x230: set to 1 by Run
+    int nationality[6];                // 0x218: copy of the global 0x5013ec
+    // 2026-12-24 (iteration 342): 1 while the row still holds the name it opened with: the first edit empties it.
+    int clearOnEdit[6];                // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
     int rowCount;                      // 0x948: = DAT_00501334
 #if 0 // 2026-12-19 (iteration 273): Game::flags is a Sprite* (Setup copies it here and into every cell). Old line:
     void* iconTexture;                 // 0x94c: = game + 0x1390f8
 #endif
-    Sprite* iconTexture;               // 0x94c: = game + 0x1390f8
+    Sprite* flagsTexture;              // 0x94c: = game + 0x1390f8
     Sprite* plate;                     // 0x950: data/menu/linename.tga
     DWORD blinkTick;                   // 0x954
     int blinkOn;                       // 0x958

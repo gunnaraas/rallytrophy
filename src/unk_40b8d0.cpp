@@ -9,41 +9,12 @@
 #include "hud_layout.h"
 #include "unk_40b560.h"
 #include "unk_40c280.h"
+#include "draw_context.h"
+#include "unk_414750.h"
 
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140 (std::_Construct, out of line in the original)
+struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 / 0x40c470 / 0x40c4a0  // 2026-12-24 (iteration 342): from include/unk_40c280.h, only this file uses it
 
-// VC6 std::vector<int>::insert(iterator P, size_type M, const int& X) with the unreachable arms folded away.
-static __forceinline void StageInsert(StageIntVec* v, int* P, unsigned int M, const int& X)
-{
-    if ((unsigned int)(v->end - v->last) < M) {
-        unsigned int n = v->Size() + (M < v->Size() ? v->Size() : M);
-        int* s = v->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = v->first; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        v->Ufill(q, M, &X);
-        v->Ucopy(P, v->last, q + M);
-        v->Destroy(v->first, v->last);
-        StageFree(v->first);
-        v->end = s + n;
-        v->last = s + v->Size() + M;
-        v->first = s;
-    } else if ((unsigned int)(v->last - P) < M) {
-        v->Ucopy(P, v->last, P + M);
-        v->Ufill(v->last, M - (v->last - P), &X);
-        for (int* p = P; p != v->last; ++p)
-            *p = X;
-        v->last += M;
-    } else {
-        v->Ucopy(v->last - M, v->last, v->last);
-        int* d = v->last;
-        for (int* f = v->last - M; P != f; )
-            *--d = *--f;
-        for (int* p = P; p != P + M; ++p)
-            *p = X;
-        v->last += M;
-    }
-}
+// 2026-12-24 (iteration 336): StageInsert was the std::vector<int>::push_back. Previous lines: commit f36ec135.
 
 
 // FUNCTION: RALLYTROPHY 0x40b8d0
@@ -56,26 +27,21 @@ TimedLists::~TimedLists()
 {
 }
 
-// Entry payload: the handle at +4 is what Collect appends.
-struct TimedItem {
-    int unk0;
-    int handle; // +0x4
-};
-
-static __forceinline void AddHandles(std::vector<TimedEntry>& v, GrowArray* out)
+// 2026-12-24 (iteration 341): the entries are the cell's StageBase objects (Stage::FillCells) and their nodes go to the draw context's roots; TimedItem and
+// GrowArray were views of the two. Previous lines: commit 14e29c31.
+static __forceinline void AddHandles(std::vector<TimedEntry>& v, DrawContext* out)
 {
-    for (std::vector<TimedEntry>::iterator it = v.begin(); it != v.end(); ++it)
-        out->Add(((TimedItem*)it->ptr)->handle);
+    for (std::vector<TimedEntry>::iterator it = v.begin(); it != v.end(); ++it) {
+        SceneNode* node = ((StageBase*)it->ptr)->node;
+        out->roots.Add(node);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x40b9b0
-// History: second loop's slots drifted (9 bytes) with a pointer param; a reference local `o` for the second loop matches.
-void TimedLists::Collect(GrowArray* out)
+void TimedLists::Collect(DrawContext* out)
 {
     AddHandles(b, out);
-    GrowArray& o = *out;
-    for (std::vector<TimedEntry>::iterator it = a.begin(); it != a.end(); ++it)
-        o.Add(((TimedItem*)it->ptr)->handle);
+    AddHandles(a, out);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bb40
@@ -110,10 +76,9 @@ void TimedLists::PushD(int v)
 
 
 // FUNCTION: RALLYTROPHY 0x40c280
-void StageVecs5::InsertBack5(int x)
+void TimedLists::PushE(int v)
 {
-    StageIntVec* v = &v4;
-    StageInsert(v, v->last, 1, x);
+    e.push_back(v);
 }
 
 // FUNCTION: RALLYTROPHY 0x40c430

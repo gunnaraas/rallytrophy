@@ -5,8 +5,10 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
+#include "hit_rects.h"
 #include "unk_4266c0.h"
 #include <vector>
 #include <math.h>
@@ -24,13 +26,12 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
-extern int DAT_00501458;
 
 
 // ---- from group draft H1b ----
-extern int DAT_00501458;               // race option: nonzero hides item 3 and draws text 0x33 instead of 0x32
-extern int DAT_004f6998[5];            // text ids of the five items (0x35 .. 0x38, 0x18)
+int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the five items (0x35 .. 0x38, 0x18) [0x4f6998]
 
 // ---- Group H1b ----
 // Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).
@@ -47,75 +48,23 @@ static float H1b_backY = 610.0f;       // 0x4e153c
 
 // 2026-12-15 (iteration 203): H1c_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:??0H1c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired H1c_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0H1c_Rect@@QAE@UH1c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 
-struct H1c_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = SizeCall() + (1 < Size() ? SizeCall() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = Ucopy(first, pos, storage);
-            Ufill(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@H1c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@H1c_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@H1c_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@H1c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@H1c_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@H1c_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char H1c_RectVectorLayoutCheck[sizeof(H1c_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
+// 2026-12-24 (iteration 336): H1c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 
-extern ConfigKey DAT_004f69b0[];
+ConfigKey g_gameMenuKeys[10] = {   // 0x4f69b0
+    { "ChampionshipText_UpperLeft", CONFIG_VECTOR2 },
+    { "ChampionshipText_LowerRight", CONFIG_VECTOR2 },
+    { "SingleRaceText_UpperLeft", CONFIG_VECTOR2 },
+    { "SingleRaceText_LowerRight", CONFIG_VECTOR2 },
+    { "SingleStageText_UpperLeft", CONFIG_VECTOR2 },
+    { "SingleStageText_LowerRight", CONFIG_VECTOR2 },
+    { "TimeTrialText_UpperLeft", CONFIG_VECTOR2 },
+    { "TimeTrialText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+};
 
 // FUNCTION: RALLYTROPHY 0x4266c0
 GameScreen2DD4::GameScreen2DD4()
@@ -148,7 +97,7 @@ void GameScreen2DD4::Setup(MenuGame* game)
 int GameScreen2DD4::Run(MenuGame* game)
 {
     Setup(game);
-    if (DAT_00501458 && m_selected == 3) {
+    if (g_race.arcadeMode && m_selected == 3) {
         m_selected = 2;
     }
     return Frame();
@@ -164,12 +113,12 @@ int GameScreen2DD4::Run(MenuGame* game)
 int GameScreen2DD4::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -180,34 +129,34 @@ int GameScreen2DD4::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 0) {
+            if (m_items[0]->Contains(*g_mouseInput->GetPosition()) && m_selected != 0) {
                 m_selected = 0;
                 m_game->Play(0);
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 1) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && m_selected != 1) {
                 m_selected = 1;
                 m_game->Play(0);
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
+            if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
                 m_game->Play(0);
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 4) {
                 done = 1;
             } else {
@@ -217,10 +166,10 @@ int GameScreen2DD4::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -231,7 +180,7 @@ int GameScreen2DD4::Frame()
             } else if (m_selected > 4) {
                 m_selected = 0;
             }
-            if (m_selected == 3 && DAT_00501458) {
+            if (m_selected == 3 && g_race.arcadeMode) {
                 m_selected = dir > 0 ? 4 : 2;
             }
             int cx = (int)(m_items[m_selected]->GetTopLeft().x +
@@ -241,58 +190,58 @@ int GameScreen2DD4::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 0) {
+        if (m_items[0]->Contains(*g_mouseInput->GetPosition()) && m_selected != 0) {
             m_selected = 0;
             m_game->Play(0);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 1) {
+        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && m_selected != 1) {
             m_selected = 1;
             m_game->Play(0);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
+        if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
-        if (DAT_00501458 == 0) {
+        if (g_race.arcadeMode == 0) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
+            if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
                 m_game->Play(0);
             }
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 4) {
+        if (m_items[4]->Contains(*g_mouseInput->GetPosition()) && m_selected != 4) {
             m_selected = 4;
             m_game->Play(0);
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[2]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[3]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
@@ -300,46 +249,46 @@ int GameScreen2DD4::Frame()
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            if (DAT_00501458 == 0) {
-                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, GetText(0x32), 0, 1.0f, 1.0f);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            if (g_race.arcadeMode == 0) {
+                text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x32), 0, 1.0f, 1.0f);
             } else {
-                text->Print(DAT_0056b0ac, H1b_titleX * DAT_0056aea8, H1b_titleY * DAT_0056aeac, GetText(0x33), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x33), 0, 1.0f, 1.0f);
             }
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             float y = H1b_firstY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 5; i++) {
-                if (DAT_00501458 == 0 || i != 3) {
+                if (g_race.arcadeMode == 0 || i != 3) {
                     int selected = (i == m_selected);
                     Color col;
-                    col.value = selected ? DAT_00508c0c : DAT_00508c04;
+                    col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     if (i == 4) {
                         y = H1b_backY * sy;
                     }
                     text->color.value = col.value;
-                    text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6998[i]), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, GetText(g_gameMenuTextIds[i]), 0, 1.0f, 1.0f);
                     y += H1b_step * sy;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, DAT_00501458 ? 3 : 4, 1, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, g_race.arcadeMode ? 3 : 4, 1, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -349,35 +298,38 @@ int GameScreen2DD4::Frame()
 /* FUNCTION: RALLYTROPHY 0x4270c0 */
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
 // Local comparison and call audit: docs/analysis/game-mode-layout.md.
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void GameScreen2DD4::LoadLayout()
 {
     Config config;
-    config.Define(DAT_004f69b0, 10);
-    PinnedString filename("data/menu/gamemodemenu.ini");
-    config.Load(filename.c_str(), 1, 0, 0);
-
     UIRect* rect;
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("ChampionshipText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("ChampionshipText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleRaceText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("SingleRaceText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleStageText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("SingleStageText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TimeTrialText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("TimeTrialText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("BackText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("BackText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBackExpanded(rect);
+    config.Define(g_gameMenuKeys, 10);
+    std::string filename("data/menu/gamemodemenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "ChampionshipText");
+    ADD_HIT_RECT(rect, m_items, "SingleRaceText");
+    ADD_HIT_RECT(rect, m_items, "SingleStageText");
+    ADD_HIT_RECT(rect, m_items, "TimeTrialText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
 }
 
 // FUNCTION: RALLYTROPHY 0x4275d0
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_4275d0();
 
 // FUNCTION: RALLYTROPHY 0x4275f0
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_4275f0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void GameScreen2DD4::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

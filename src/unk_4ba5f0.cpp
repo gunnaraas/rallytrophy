@@ -7,16 +7,14 @@
 #include <string.h>
 
 #include "unk_4ba440_x87.h"
-extern float DAT_004e134c;
-extern float DAT_004e1348;
 
 // FUNCTION: RALLYTROPHY 0x4ba5f0
-ShadowObject::~ShadowObject()
+Light::~Light()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba600
-// SYMBOL: ??_GShadowObject@@UAEPAXI@Z
+// SYMBOL: ??_GLight@@UAEPAXI@Z
 typedef void Generated_4ba600();
 
 // original: 0x4ba620 etc. follow
@@ -72,9 +70,9 @@ void ViewFrustum::Init(RenderDevice* device)
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;
         T->d = q;
-        if (T->normal.x < DAT_004e134c) idx[i] = 0; else idx[i] = 3;
-        if (T->normal.y < DAT_004e134c) idx[i+6] = 1; else idx[i+6] = 4;
-        if (T->normal.z < DAT_004e134c) idx[i+12] = 2; else idx[i+12] = 5;
+        if (T->normal.x < 0.0f) idx[i] = 0; else idx[i] = 3;
+        if (T->normal.y < 0.0f) idx[i+6] = 1; else idx[i+6] = 4;
+        if (T->normal.z < 0.0f) idx[i+12] = 2; else idx[i+12] = 5;
     }
     farD = -planes[1].d;
     nearD = planes[0].d;
@@ -167,15 +165,18 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
         return 1;
     }
     if (b->flags & 2) {
-        volatile float* vb = (volatile float*)bf;
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
         const int* e = &idx[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &tplanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
-            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
-            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            ScenePoint corner;
+            corner.x = bf[e[-6]];
+            corner.y = bf[e[0]];
+            corner.z = bf[e[6]];
+            float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
             if (Negative(v))
                 return 0;
         }
@@ -198,10 +199,13 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
         const int* e = &idx[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &tplanes[0].normal.y;
-        volatile float* vb = (volatile float*)bf;
         for (; i < 6; i++, e++, p += 4) {
-            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
-            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            ScenePoint corner;
+            corner.x = bf[e[-6]];
+            corner.y = bf[e[0]];
+            corner.z = bf[e[6]];
+            float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
             if (*(unsigned*)&v & 0x80000000)
                 return 0;
         }

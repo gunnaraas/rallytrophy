@@ -2,7 +2,9 @@
 // race-mode class for a normal race. It derives from RaceMode (base ctor
 // 0x485bb0, dtor 0x485da0) like the network race mode.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
 #include <math.h>
@@ -28,10 +30,10 @@ public:
 // FUNCTION: RALLYTROPHY 0x4807d0
 SingleRace::SingleRace()
 {
-    unk7a8 = 0;
-    unk844 = 0;
+    m_splitsShown = 0;
+    tyreDynamics = 0;
     warmupTicks = 0;
-    DAT_00501450 = (NetRace*)this; // the global is typed for NetRace in this header
+    g_race.netRace = (NetRace*)this; // the global is typed for NetRace in this header
 }
 
 // FUNCTION: RALLYTROPHY 0x480820
@@ -42,10 +44,10 @@ SingleRace::~SingleRace()
 // FUNCTION: RALLYTROPHY 0x480830
 // Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its
 // start slot, makes every AI driver listen to the other players and finally sets the stage's lap count.
-void SingleRace::Slot4(int mode)
+void SingleRace::PlaceAtStart(int mode)  // 0x10
 {
     unsigned int i, j, k;
-    unk7a8 = 0;
+    m_splitsShown = 0;
     warmupTicks = 0;
     m_time = -3000;
     intro = 1;
@@ -56,12 +58,12 @@ void SingleRace::Slot4(int mode)
         m_players[i]->ai->Reset();
     }
     if (!mode) {
-        unk44 = 0;
+        startReady = 0;
     }
     for (i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->EmptyStub();
+        car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->segmentIndex = -1;
         m_players[i]->ResetRaceState();
@@ -78,7 +80,7 @@ void SingleRace::Slot4(int mode)
     }
     m_stage->SyncElements();
     for (k = 0; k < m_players.size(); k++) {
-        m_players[k]->car->LoadTyreDynamics(unk844);
+        m_players[k]->car->LoadTyreDynamics(tyreDynamics);
         m_players[k]->ai->SetSkill(m_stage->trackNumber - 1);
     }
 }
@@ -87,7 +89,7 @@ void SingleRace::Slot4(int mode)
 // FUNCTION: RALLYTROPHY 0x4809d0
 void SingleRace::Reset(int mode)
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     warmupTicks = 0;
     m_time = -3000;
     intro = 1;
@@ -97,7 +99,7 @@ void SingleRace::Reset(int mode)
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->ClearRetired();
+        m_players[i]->ClearGhosted();
         car->SetReplayMode(state);
         car->ClearPartPositions();
     }
@@ -111,9 +113,9 @@ void SingleRace::Reset(int mode)
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
-    ResetFlaggedPlayers();
+    ClearGhostedPlayers();
     warmupTicks++;
-    if (warmupTicks >= 10 && unk44) {
+    if (warmupTicks >= 10 && startReady) {
         running = 1;
     }
     int time = m_time;
@@ -131,7 +133,7 @@ void SingleRace::Update(int dt)
             }
             if (!held) {
                 int skip = frozen;
-                if (m_players[i]->unk30) {
+                if (m_players[i]->finished) {
                     skip = 1;
                 }
                 if (car) {
@@ -163,10 +165,10 @@ void SingleRace::Update(int dt)
             car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->flagged) {
+            if (!m_players[i]->ghosted) {
                 Car* car = m_players[i]->car;
                 for (j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->flagged) {
+                    if (!m_players[j]->ghosted) {
                         car->CollideWithCar(m_players[j]->car);
                     }
                 }
@@ -182,8 +184,8 @@ void SingleRace::Update(int dt)
         for (i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
             player->car->EndFrame();
-            if (player->unk30 && player != m_localPlayer) {
-                player->SetRetired(1, m_time);
+            if (player->finished && player != m_localPlayer) {
+                player->SetGhosted(1, m_time);
             }
         }
     }
@@ -202,7 +204,7 @@ void SingleRace::Update(int dt)
 // Has an __asm block (ebp frame); `before += progress` at the end of each of the three branches; restored 1.00
 // debug-log calls are byte-neutral.
 // History: analysis/history/unk_4807d0.md
-void SingleRace::Slot6()
+void SingleRace::FinishRace()  // 0x18
 {
     unsigned int i;
     DEBUG_LOG("finish race");
@@ -213,13 +215,13 @@ void SingleRace::Slot6()
     }
     int last = count - 1;
     float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
-    int rally = DAT_00501468;
+    int rally = g_race.lapCount;
     float total = closing + stage->GetCheckpoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        int finished = player->unk30;
+        int finished = player->finished;
         if (finished || player->roundState != 1) {
             continue;
         }
@@ -279,10 +281,10 @@ void SingleRace::Slot6()
         DEBUG_LOG("driven dist: %f", before);
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
-        ((int*)&player->stageTimes)[stage->stageCount] = rounded;
-        player->laps = DAT_00501468;
-        player->resultCount = stage->stageCount;
-        player->unk30 = 1;
+        ((int*)&player->stageTimes)[stage->stageNumber] = rounded;
+        player->laps = g_race.lapCount;
+        player->resultCount = stage->stageNumber;
+        player->finished = 1;
     }
     DEBUG_LOG("finish done");
 }
@@ -303,16 +305,16 @@ void SingleRace::Draw()
 // FUNCTION: RALLYTROPHY 0x481160
 // Finishes a player who has not finished yet: marks the finish time and sends the car back to the checkpoint
 // three before its current one (wrapping). Returns 1 when the player was handled.
-int SingleRace::Slot13(Player* player)
+int SingleRace::RespawnPlayer(Player* player)  // 0x34
 {
     int result = 0;
-    if (!player->unk30) {
+    if (!player->finished) {
         Car* car = player->car;
         int lap = car->checkpoint - 3;
         if (lap < 0) {
             lap += m_stage->checkpointCount;
         }
-        player->SetRetired(1, m_time);
+        player->SetGhosted(1, m_time);
         car->RespawnAtIndex(lap);
         result = 1;
     }
@@ -321,9 +323,9 @@ int SingleRace::Slot13(Player* player)
 
 // FUNCTION: RALLYTROPHY 0x4811b0
 // Stores unk844, which Slot4 later passes to every car (FUN_00465e90).
-void SingleRace::SetUnk844(int value)
+void SingleRace::SetTyreDynamics(int value)
 {
-    unk844 = value;
+    tyreDynamics = value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4811c0
@@ -372,9 +374,9 @@ typedef void Generated_480800();
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x481360
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_481360();
 
 // FUNCTION: RALLYTROPHY 0x481380
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_481380();

@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_43f9e0.h"
@@ -24,6 +25,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
@@ -36,9 +38,8 @@ static float M1_backY = 610.0f;          // 0x4e17c4
 // ---- from group draft Y2 ----
 // 2026-12-15 (iteration 203): M2_Screen2 / M2_Screen5 are gone: MenuScreen2A8::Run / MenuScreenA48::Run.
 // class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
-class M2_Screen4 { public: int Run(MenuGame*, NetRace*); };
 // class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
-extern "C" int __stdcall FUN_0042a210(int);
+// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 
 // ---- from group draft Y3 ----
@@ -53,53 +54,24 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class M4_String {
-public:
-    M4_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    M4_String(const char* s) : alloc(std::allocator<char>())
-    {
-        Tidy(false);
-        Assign(s);
-    }
-    ~M4_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);               // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);            // 0x402960
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
+// 2026-12-24 (iteration 336): M4_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
+
+ConfigKey g_optionsMenuKeys[12] = {   // 0x4f8da0
+    { "RaceText_UpperLeft", CONFIG_VECTOR2 },
+    { "RaceText_LowerRight", CONFIG_VECTOR2 },
+    { "GraphicsText_UpperLeft", CONFIG_VECTOR2 },
+    { "GraphicsText_LowerRight", CONFIG_VECTOR2 },
+    { "SoundAndMusicText_UpperLeft", CONFIG_VECTOR2 },
+    { "SoundAndMusicText_LowerRight", CONFIG_VECTOR2 },
+    { "ControlsText_UpperLeft", CONFIG_VECTOR2 },
+    { "ControlsText_LowerRight", CONFIG_VECTOR2 },
+    { "MultiplayerText_UpperLeft", CONFIG_VECTOR2 },
+    { "MultiplayerText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
 };
 
-extern ConfigKey DAT_004f8da0[];
-
-#define M4_ADD(upper, lower) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(upper), \
-                                    *(const HudPoint*)&config.GetVector2(lower)); \
-        std::vector<UIRect*>& v = m_items; \
-        v.insert(v.end(), rect); \
-    } while (0)
+#include "hit_rects.h"
 
 // FUNCTION: RALLYTROPHY 0x43c590
 MenuManager::MenuManager()
@@ -127,8 +99,8 @@ void MenuManager::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float xs = g_renderDevice->GetWidth() * 0.0009765625f;
+    float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x3a);
     textScaleX = xs * 32.0f;
     unk40 = -1;
@@ -194,7 +166,8 @@ int MenuManager::Run(MenuGame* game, NetRace* session)
         case 1: raceOptions.Run(m_game, net); break;
         case 2: screen2a8.Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
-        case 4: ((M2_Screen4*)&screen8dc)->Run(m_game, net); break;
+        // 2026-12-24 (iteration 336): M2_Screen4::Run was MenuScreen8DC::Reset. Previous lines: commit f36ec135.
+        case 4: screen8dc.Reset(m_game, net); break;
         case 5: screena48.Run(m_game, net); break;
         }
     }
@@ -210,12 +183,12 @@ struct M3_Sc { float x, y; M3_Sc() {} ~M3_Sc() {} };
 int MenuManager::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -226,25 +199,25 @@ int MenuManager::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 6; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN] || DAT_0057ba20) {
+        if (g_keyPressed[VK_RETURN] || g_leftButtonPressed) {
             if (m_selected == 5) {
                 done = 1;
             } else {
@@ -254,10 +227,10 @@ int MenuManager::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -277,7 +250,7 @@ int MenuManager::Frame()
         }
         for (int i = 0; i < 6; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition()) != 0) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition()) != 0) {
                 m_selected = i;
                 m_game->Play(0);
             }
@@ -285,36 +258,36 @@ int MenuManager::Frame()
         MenuGame* game = m_game;
         HudPoint scale = *game->GetScale();
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, M3_titleX * DAT_0056aea8, M3_titleY * DAT_0056aeac, GetText(0x2c), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, M3_titleX * g_screenScaleX, M3_titleY * g_screenScaleY, GetText(0x2c), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
                 Color col;
                 M3_Sc one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -324,25 +297,29 @@ int MenuManager::Frame()
 // 2026-12-14 (iteration 190, relocset): the config path was the raw address (const char*)0x4f8efc; it is the pooled string literal "data/menu/optionsmenu.ini" (the original relocates there).
 // FUNCTION: RALLYTROPHY 0x43d1b0
 // Config-driven creation of the six top-level menu hit rectangles.
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuManager::BuildRects()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f8da0, 12);
-    M4_String path("data/menu/optionsmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    M4_ADD("RaceText_UpperLeft", "RaceText_LowerRight");
-    M4_ADD("GraphicsText_UpperLeft", "GraphicsText_LowerRight");
-    M4_ADD("SoundAndMusicText_UpperLeft", "SoundAndMusicText_LowerRight");
-    M4_ADD("ControlsText_UpperLeft", "ControlsText_LowerRight");
-    M4_ADD("MultiplayerText_UpperLeft", "MultiplayerText_LowerRight");
-    M4_ADD("BackText_UpperLeft", "BackText_LowerRight");
+    config.Define(g_optionsMenuKeys, 12);
+    std::string filename("data/menu/optionsmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "RaceText");
+    ADD_HIT_RECT(rect, m_items, "GraphicsText");
+    ADD_HIT_RECT(rect, m_items, "SoundAndMusicText");
+    ADD_HIT_RECT(rect, m_items, "ControlsText");
+    ADD_HIT_RECT(rect, m_items, "MultiplayerText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
 }
 
 // FUNCTION: RALLYTROPHY 0x43d740
-// SYMBOL: _$E23
+// SYMBOL: _$E33
 typedef void Generated_43d740();
 
 // FUNCTION: RALLYTROPHY 0x43d760
-// SYMBOL: _$E22
+// SYMBOL: _$E32
 typedef void Generated_43d760();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

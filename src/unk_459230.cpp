@@ -1,13 +1,14 @@
 // Car environment-map draw (0x459230-0x45988f, stub 0x459860). Map: analysis/range-4563e0.md section 4.
 #include <string>
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_464ab0.h"
 #include "unk_459230.h"
 
-void FUN_0048e660_plain();          // the folded empty function 0x48e660
+void EmptyFunction();          // the folded empty function 0x48e660
 
 // The draw context of the six-face render, a file-scope static with an empty destructor.
 static DrawContext s_context;       // 0x508dc8
@@ -76,20 +77,20 @@ typedef void Generated_459250();
 typedef void Generated_459260();
 
 // FUNCTION: RALLYTROPHY 0x459270
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read). Old line:
 #if 0
 void Car::Draw459270(ViewManager* view, DrawContext* context)
 #endif
 void Car::Draw459270(Camera* view, DrawContext* context)
 {
-    EnvCar* car = (EnvCar*)this;
-    if (!car->target) {
+    if (!cubeMap) {
         return;
     }
-    EnvDevice* device = (EnvDevice*)DAT_0056b0ac;
+    RenderDevice* device = g_renderDevice;
     int vx, vy, vw, vh;
     device->GetViewport(&vx, &vy, &vw, &vh);
-    ((EnvDevice*)DAT_0056b0ac)->BeginFrame();
+    g_renderDevice->PushRenderTarget();
     // 2026-12-15 (iteration 236): lv was a MirrorView and the view an EnvCamera: both are the Camera (local at 0x20, world at 0x60);
     // the composition 0x4b55e0 is SceneTransform::Multiply (was LightViewEnv::Concat) and b is a SceneTransform (was EnvBuf).
     Camera lv;
@@ -99,16 +100,12 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     lv.farPlane = 50.0f;
     lv.local = *frameSrc;
     lv.world = view->world;
-    EnvBody* body = *(EnvBody* volatile*)&car->body;
+    // 2026-12-24 (iteration 341): the point is the middle of the body's box, and the volatile read of the body is gone. Previous lines: commit 14e29c31.
     Vec3 p;
-    p.x = body->center.x;
-    p.y = body->center.y;
-    p.z = body->center.z;
-    p.x += body->boxBx;
-    const float* trans = body->pos;
-    const float* mat = body->rows;
-    p.y += mat[0x24];
-    p.z += mat[0x25];
+    p = body->boundsA.a;
+    p += body->boundsA.b;
+    const float* trans = &body->position.x;
+    const float* mat = body->local.m;
     const float* in = (const float*)&p;
     float* out = &lv.position.x;
     p.x *= 0.5f;
@@ -116,41 +113,38 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     p.z *= 0.5f;
     ENV_TRANSFORM();
     s_context.ClearViews();
-    FUN_0048e660_plain();
-    Stage* stage = car->stage;
+    EmptyFunction();
+    Stage* stage = stageRef.stage;
     stage->CollectVisible(&lv, &s_context);
-    MirrorContext* ctx = (MirrorContext*)&s_context;
-    MirrorStage* ms = (MirrorStage*)stage;
-    ctx->unk188 = ms->unk1c4;
-    ctx->unk18c = ms->unk1c8;
-    ctx->unk190 = ms->unk1cc;
+    DrawContext* ctx = &s_context;
+    ctx->ambient = stage->scene.ambientColor;
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
 #endif
-    s_context.Slot1(0);
-    int oldTarget = ((EnvDevice*)DAT_0056b0ac)->GetRenderState(0xb);
+    s_context.UpdateWorldTransforms(0);
+    int oldTarget = g_renderDevice->GetRenderState(RS_NO_BLENDING);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
-    DAT_0056b0ac->SetRenderState(0xb, 1);
+    g_renderDevice->SetRenderState(RS_NO_BLENDING, 1);
     int count = 1;
     unsigned start = 0;
-    int frame = car->frame;
+    int frame = cubeMapDraws;
     if (frame > 0) {
         count = 2;
         if (frame & 1) {
             start = 1;
         }
     }
-    car->frame = frame + 1;
-    EnvTarget* target = car->target;
-    if (target->cursor == 0) {
-        target->cursor = 1;
+    cubeMapDraws = frame + 1;
+    Texture* target = cubeMap;
+    if (target->unk50 == 0) {
+        target->unk50 = 1;
         start = 0;
         count = 1;
     }
     for (unsigned face = start; face < 6; face += count) {
-        ((EnvDevice*)DAT_0056b0ac)->BeginFace(car->target, face, 1, 1);
+        g_renderDevice->SetRenderTarget(cubeMap, face, 1, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
-        DAT_0056b0ac->vf24(2);
+        g_renderDevice->Clear(CLEAR_DEPTH);
         Vec3 fwd, up;
         switch (face) {
         case 0:
@@ -230,25 +224,25 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         lv.local.Multiply(&b);
         lv.world = lv.local;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).
-        DAT_0056b0ac->vf48(lv.world.m, 1);
+        g_renderDevice->SetCameraMatrix(lv.world.m, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);`: commit f85f30c).
-        DAT_0056b0ac->vf51(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
+        g_renderDevice->SetPerspective(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);`: commit f85f30c).
-        DAT_0056b0ac->SetRenderState(0xd, 0);
+        g_renderDevice->SetRenderState(RS_FOG, 0);
         // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-        s_context.FUN_004b7c80(DAT_0056b0ac, &lv);
-        if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
+        s_context.CullViews(g_renderDevice, &lv);
+        if (g_renderDevice->BeginScene()) {
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-            stage->RenderSky(DAT_0056b0ac, &lv);
+            stage->RenderSky(g_renderDevice, &lv);
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-            s_context.FUN_004b8160(DAT_0056b0ac, &lv);
-            ((EnvDevice*)DAT_0056b0ac)->EndScene();
+            s_context.DrawViews(g_renderDevice, &lv);
+            g_renderDevice->EndScene();
         }
     }
-    ((EnvDevice*)DAT_0056b0ac)->EndFrame();
+    g_renderDevice->PopRenderTarget();
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);`: commit f85f30c).
-    DAT_0056b0ac->SetRenderState(0xb, oldTarget);
-    ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
+    g_renderDevice->SetRenderState(RS_NO_BLENDING, oldTarget);
+    g_renderDevice->SetViewport(vx, vy, vw, vh);
     // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view). Old line:
 #if 0
     ((EnvContext*)context)->FUN_004b8340();
@@ -265,3 +259,6 @@ typedef void Generated_459860();
 // FUNCTION: RALLYTROPHY 0x459880
 // SYMBOL: _$E27
 typedef void Generated_459880();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void EmptyFunction() {}

@@ -21,8 +21,7 @@
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "unk_45e480.h"              // Car (2026-12-15, iteration 244: the player's car; its body is CarBody)
 
-extern int DAT_00501454, DAT_00501458, DAT_0050131c;
-extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
+char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
 // 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader
 // (include/unk_401cf0.h), PropVirt a SceneNode, StageCheckpointLookup::Nearest Stage::NearestCheckpoint, MeshContainer::At MeshList::At (include/mesh_list.h).
 #if 0
@@ -56,13 +55,12 @@ struct StageCheckpointLookup { void* Nearest(const float* pos, int flag); };    
 struct MeshContainer { unsigned char* At(int i); };                                    // 0x4a6800 (thiscall, ret 4)
 
 #endif
-extern int DAT_004f6048;
-extern float DAT_004e138c;
+extern int g_minSplitTriangles;  // 0x4f6048
 
 // 2026-12-23 (iteration 319): Reserve(vector<void*>&, n) retired (its one use is groundTrace.hits.reserve). Previous line: commit 73a3db46.
 
-extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
-extern float DAT_004e13f4, DAT_004e13f8, DAT_004e138c;
+static const float kBoundsHeight = 25.0f;   // 0x004e13f4
+static const float kGroundProbe = 10.0f;   // 0x004e13f8
 
 static __forceinline int RoundF(float v)
 {
@@ -234,6 +232,7 @@ struct AnimTraceView {
     AnimTrace trace;                                    // 0x13b8
 };
 #endif
+// fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
 struct AnimTraceView {
     BYTE pad0[0x13b8];
     TriCollector trace;                                 // 0x13b8
@@ -261,14 +260,8 @@ struct AnimTraceView {
 #if 0 // 2026-12-15 (iteration 228): Checkpoint (include/unk_481390.h)
 struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 #endif
-extern float DAT_004e138c;                                                    // 0.5f
 
-static inline void Scale(Vec3& v, float k)
-{
-    v.x = k * v.x;
-    v.y = k * v.y;
-    v.z = k * v.z;
-}
+// 2026-12-24 (iteration 337): the free helper Scale is gone: its four uses are Vec3::operator*=. Previous lines: commit f36ec135.
 
 // fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the file block stay calls only with one more inline site behind them (inlsim.py: 834 nodes
 // without it, 889 with it; the function has 879).
@@ -287,10 +280,10 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 void Stage::Load()
 {
     owned13a4 = 0;
-    if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
+    if (!g_race.networkGame && !g_race.arcadeMode && g_options.wildlifeEnabled) {
         std::string path = name;
         path += "data/stage";
-        path += _itoa(stageCount, DAT_005084f4, 10);
+        path += _itoa(stageNumber, g_propStageNumberText, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;
@@ -303,21 +296,21 @@ void Stage::Load()
                 int count;
                 f.Read(&count, 4);
                 for (int i = 0; i < count; i++) {
-                    StageProp prop;                       // two 12-byte reads: segment start and end
+                    AnimalPath prop;                       // two 12-byte reads: segment start and end
                     f.Read(&prop, 0xc);
                     f.Read(&prop.b, 0xc);
                     ScenePoint mid = prop.a;
                     mid += prop.b;
-                    Scale(mid, 0.5f);
+                    mid *= 0.5f;
                     Checkpoint* cp = NearestCheckpoint(&mid, 0);
                     if (cp) {
                         float dx = prop.b.x - prop.a.x;
                         float dz = prop.b.z - prop.a.z;
                         prop.checkpoint = cp->index;
-                        prop.flag = 1;
+                        prop.available = 1;
                         dx = (float)sqrt(dz * dz + dx * dx);
                         prop.length = dx;
-                        recs13a8.push_back(prop);
+                        animalPaths.push_back(prop);
                     } else {
                         DEBUG_LOG("cannot find nearest resetpoint for animal path %i", i);
                     }
@@ -349,29 +342,31 @@ void Stage::Load()
 }
 
 
+// Zeroes a vector.
+static inline void Clear(Vec3& v)
+{
+    v.x = v.y = v.z = 0.0f;
+}
+
 // FUNCTION: RALLYTROPHY 0x417430
 // The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
 // the ptrs load.
 // History: analysis/history/unk_416f30.md
 void Stage::Reset()
 {
-    // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
-    // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
-    ScenePoint& c = vec1378;
-    c.y = 0;
+    // 2026-12-24 (iteration 338): the centre cleared as a whole vector at its place; the 3-float view (fakematch) is resolved. Previous lines: commit 4b5812f9.
     // 2026-12-18 (iteration 271): Stage's animal members named (previous lines `unk136c = -1;` / `unk1370 = 0;` / `unk1374 = 0;` / `unk139c = 0;`: commit da8e196).
     animalRecord = -1;
     animalTime = 0;
     animalActive = 0;
-    c.z = 0;
-    c.x = 0;
+    Clear(vec1378);
     animalDistance = 0;
     // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
     // 2026-12-23 (iteration 323): through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original. Previous line: commit 1a3dffb7.
     groundTrace.Reserve(256);
-    saveHead2 = 0;
-    for (unsigned i = 0; i < recs13a8.size(); i++)
-        recs13a8[i].flag = 1;
+    animalLogCursor = 0;
+    for (unsigned i = 0; i < animalPaths.size(); i++)
+        animalPaths[i].available = 1;
 }
 
 static __forceinline float Length3(const Vec3& v)
@@ -394,7 +389,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
 #endif
     Car* car = player->car;
     unsigned int idx = 0xffffffff;
-    StageProp* r;
+    AnimalPath* r;
     float rate;
     float f4;
     float f5;
@@ -403,16 +398,16 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
         unsigned int i = 0;
         int local30 = 0;
         if (GetReplayMode() == 2) {
-            if (saveHead <= 0) goto tail;
-            if (!(saveHead2 < saveHead)) saveHead2 = 0;
-            int k = saveHead2;
-            int tk = saveBlock[2 * k + 1];
+            if (animalLogCount <= 0) goto tail;
+            if (!(animalLogCursor < animalLogCount)) animalLogCursor = 0;
+            int k = animalLogCursor;
+            int tk = animalLog[2 * k + 1];
             if (time + dt <= tk) goto tail;
-            idx = saveBlock[2 * k];
-            StageProp* r0 = &recs13a8[idx];
-            if (r0->flag == 0) goto tail;
+            idx = animalLog[2 * k];
+            AnimalPath* r0 = &animalPaths[idx];
+            if (r0->available == 0) goto tail;
             local30 = (time - tk) + dt;
-            saveHead2 = k + 1;
+            animalLogCursor = k + 1;
         } else {
 #if 0 // 2026-12-15 (iteration 244): Car::body
             CarBody* body = *(CarBody**)(car + 0x24);
@@ -421,14 +416,14 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             AVec pp;
             pp.x = body->position.x; pp.y = body->position.y; pp.z = body->position.z;
             float r2 = scene.animalActivateDistance * scene.animalActivateDistance;
-            float best = r2; best *= DAT_004e1330;
+            float best = r2; best *= 10.0f;
             float dd = scene.animalActivateDistance - scene.animalScareDistance;
             float inner = dd * dd;
-            for (; i < recs13a8.size(); i++) {
+            for (; i < animalPaths.size(); i++) {
                 // 2026-12-22 (iteration 311): the record reference is taken before the flag test (the original reads the flag, then forms &p).
                 // Previous lines: commit 80d23ce6.
-                StageProp& p = recs13a8[i];
-                if (p.flag != 0) {
+                AnimalPath& p = animalPaths[i];
+                if (p.available != 0) {
                     AVec q;
                     q.x = p.a.x; q.y = p.a.y; q.z = p.a.z;
                     float dx = q.x - pp.x;
@@ -441,8 +436,8 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
                 }
             }
         }        if (idx != 0xffffffff) {
-            r = &recs13a8[idx];
-            r->flag = 0;
+            r = &animalPaths[idx];
+            r->available = 0;
             if (GetReplayMode() != 2) {
                 int lim = RoundF(scene.animalPropability * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
@@ -473,15 +468,15 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
-            Scale(animalDir, DAT_004e1348 / Length3(animalDir));
+            animalDir *= 1.0f / Length3(animalDir);
             // 2026-12-23 (iteration 315): the up axis is a temporary, as the operands of X87Cross in src/unk_419f00.cpp: a named local can be reached through r for VC6, so its
             // three stores held back the load of r->a.x. Previous lines (a float up[3] local): commit c9eaac7c.
             X87Cross(&animalSide.x, &((const Vec3&)Vec3(0.0f, 1.0f, 0.0f)).x, &animalDir.x);
             if (GetReplayMode() == 1) {
-                int n = saveHead;
-                saveBlock[2 * n] = idx;
-                saveBlock[2 * n + 1] = time;
-                saveHead = n + 1;
+                int n = animalLogCount;
+                animalLog[2 * n] = idx;
+                animalLog[2 * n + 1] = time;
+                animalLogCount = n + 1;
             }
         }
     }
@@ -505,13 +500,13 @@ tail:
             } else {
                 f4 = f4 - scene.animalScareDistance;
                 f4 = f4 / scene.animalScareDistance;
-                rate = (DAT_004e1348 - f4) * scene.animalSpeed[1];
+                rate = (1.0f - f4) * scene.animalSpeed[1];
                 rate += f4 * scene.animalSpeed[0];
             }
         }
-        f5 = (float)dt * DAT_004e1400;
+        f5 = (float)dt * 0.001f;
         // 2026-12-22 (iteration 311): the record is taken before the time step (the original's ebx / edi use). Previous lines: commit 80d23ce6.
-        r = &recs13a8[cur];
+        r = &animalPaths[cur];
         animalTime = animalTime + dt;
 #if 0 // 2026-12-15 (iteration 244): float words (1548 -> 1547 differing: one POS += operand order now the original's). Old lines:
         SV->w13a0.f += (f5 * SV->phaseScale * rate) / SV->speedA;
@@ -534,19 +529,19 @@ tail:
         f5 = f5 / r->length;
         vec1378 = r->b;
         vec1378 -= r->a;
-        Scale(vec1378, f5);
+        vec1378 *= f5;
         vec1378 += r->a;
 
         Vec3 lo;
         Vec3 hi;
         lo = vec1378;
         hi = vec1378;
-        lo.x -= DAT_004e13dc;
-        lo.y -= DAT_004e13f4 + DAT_004e13f4;
-        lo.z -= DAT_004e13dc;
-        hi.x += DAT_004e13dc;
-        hi.y += DAT_004e13f4 + DAT_004e13f4;
-        hi.z += DAT_004e13dc;
+        lo.x -= 3.0f;
+        lo.y -= kBoundsHeight + kBoundsHeight;
+        lo.z -= 3.0f;
+        hi.x += 3.0f;
+        hi.y += kBoundsHeight + kBoundsHeight;
+        hi.z += 3.0f;
         // 2026-12-19 (iteration 275): the SceneSphere (centre + radius). Old lines:
 #if 0
         AnimSphere sph;                // x y z radius
@@ -559,7 +554,7 @@ tail:
         sph.center.x = vec1378.x;
         sph.center.y = vec1378.y;
         sph.center.z = vec1378.z;
-        sph.radius = DAT_004e13f4 + DAT_004e13f4;
+        sph.radius = kBoundsHeight + kBoundsHeight;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
@@ -588,8 +583,8 @@ tail:
         Vec3 b;
         a = vec1378;
         b = vec1378;
-        a.y += DAT_004e13f8;
-        b.y += DAT_004e13f8;
+        a.y += kGroundProbe;
+        b.y += kGroundProbe;
         a += animalDir * obj->boundsA.b.z;
         b += animalDir * obj->boundsA.a.z;
         Vec3 frontNormal;
@@ -598,7 +593,7 @@ tail:
 #if 0 // 2026-12-15 (iteration 243): renamed ray (n1 / n2 are frontNormal / backNormal: the name breaks the slot-order tie). Old line:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
 #endif
-        Vec3 ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
+        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0); float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);`: commit f85f30c).
         float h1 = trace->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
         float h2 = trace->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
@@ -607,7 +602,7 @@ tail:
 #endif
         owned13a4->Interp(animalPhase);
 
-        if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
+        if (h1 < 1.0f && h2 < 1.0f) {
             // 2026-12-22 (iteration 312): the matrix rows are SceneTransform::Row(n) at every use (as iteration 311's "rows are read by reference"). Previous lines: commit 8b843699.
             obj->local.Row(2) = frontNormal;
             obj->local.Row(2) -= backNormal;
@@ -618,14 +613,14 @@ tail:
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            Scale(obj->local.Row(2), DAT_004e1348 / Length3(obj->local.Row(2)));
+            obj->local.Row(2) *= 1.0f / Length3(obj->local.Row(2));
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = vec1378;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
 #endif
-            obj->position.y = (frontNormal.y + backNormal.y) * DAT_004e138c;
+            obj->position.y = (frontNormal.y + backNormal.y) * 0.5f;
             return;
         }
         obj->local.Row(2) = animalDir;
@@ -661,21 +656,20 @@ int Stage::NearSphere(const float* p, float r)
 // StageProp::operator= copies a/b singly instead of calling ScenePoint::operator= twice per site. The call
 // pattern and all 818 bytes then match; the dtor call resolves to the folded empty function 0x402c90.
 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
-// SYMBOL: ?insert@?$vector@UStageProp@@V?$allocator@UStageProp@@@std@@@std@@QAEXPAUStageProp@@IABU3@@Z
+// SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/unk_416f30.md
-typedef void (std::vector<StageProp>::*PropInsert)(StageProp*, unsigned int, const StageProp&);
+typedef void Generated_417ee0();
 
 
 
 // FUNCTION: RALLYTROPHY 0x418220
-// SYMBOL: ?_Construct@std@@YAXPAUStageProp@@ABU2@@Z
+// SYMBOL: ?_Construct@std@@YAXPAUAnimalPath@@ABU2@@Z
 // Placement copy through the implicit copy constructor (real template instance, or hand copy under `if (dst)`).
 // History: analysis/history/unk_416f30.md
 typedef void Generated_418220();
 
 // FUNCTION: RALLYTROPHY 0x418270
-// SYMBOL: ??4StageProp@@QAEAAU0@ABU0@@Z
+// SYMBOL: ??4AnimalPath@@QAEAAU0@ABU0@@Z
 // StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
 // History: analysis/history/unk_416f30.md
 typedef void Generated_418270();
-PropInsert g_propInsert_417ee0 = &std::vector<StageProp>::insert; // the address-of forces the out-of-line instance

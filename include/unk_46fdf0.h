@@ -36,7 +36,12 @@ typedef struct ShadowPlane ClipPlane;
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
-extern float DAT_00561af8, DAT_00561afc, DAT_00561b00, DAT_00561b04;
+struct ShadowLight {
+    ShadowLight() {}
+    ~ShadowLight() {}
+    float r, g, b, average;
+};
+extern ShadowLight g_shadowLight;      // 0x561af8
 extern BYTE g_shadowLutR[256];         // 0x5619f8
 extern BYTE g_shadowLutG[256];         // 0x5618f8
 extern BYTE g_shadowLutB[256];         // 0x5617f8
@@ -47,128 +52,18 @@ Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointe
 #endif
 
 // A clear colour passed by value to the renderer (empty ctor/dtor: gives its users an EH state).
-class ShadowColor {
-public:
-    ShadowColor() {}
-    ShadowColor(float x_, float y_, float z_, float w_) { x = x_; y = y_; z = z_; w = w_; }
-    ~ShadowColor() {}
-    float x, y, z, w;
-};
+// 2026-12-24 (iteration 341): ShadowColor is ColorF. Previous lines: commit 14e29c31.
+#include "color_f.h"
 
 struct ShadowMesh;
-// The renderer plugin's slots the shadow uses (module-local view of DAT_0056b0ac).
-#define SHADOW_SLOT(n) virtual void Slot##n();
-class ShadowDevice {
-public:
-    SHADOW_SLOT(0)
-    SHADOW_SLOT(1)
-    SHADOW_SLOT(2)
-    SHADOW_SLOT(3)
-    SHADOW_SLOT(4)
-    SHADOW_SLOT(5)
-    SHADOW_SLOT(6)
-    SHADOW_SLOT(7)
-    SHADOW_SLOT(8)
-    SHADOW_SLOT(9)
-    SHADOW_SLOT(10)
-    SHADOW_SLOT(11)
-    SHADOW_SLOT(12)
-    SHADOW_SLOT(13)
-    virtual void SetViewport(int x, int y, int w, int h);        // 0x38
-    virtual void GetViewport(int* x, int* y, int* w, int* h);    // 0x3c
-    SHADOW_SLOT(16)
-    SHADOW_SLOT(17)
-    SHADOW_SLOT(18)
-    SHADOW_SLOT(19)
-    SHADOW_SLOT(20)
-    SHADOW_SLOT(21)
-    virtual void Clear(ShadowColor color);                       // 0x58
-    SHADOW_SLOT(23)
-    virtual void Slot24(int value);                              // 0x60
-    SHADOW_SLOT(25)
-    SHADOW_SLOT(26)
-    virtual int BeginScene();                                    // 0x6c
-    virtual void EndScene();                                     // 0x70
-    virtual void Slot29();                                       // 0x74
-    virtual void Slot30();                                       // 0x78: leave the render target
-    virtual void SetRenderTarget(Texture* texture, int a, int b, int c); // 0x7c
-    SHADOW_SLOT(32)
-    virtual void SetRenderState(int state, int value);           // 0x84
-    SHADOW_SLOT(34)
-    virtual void SetMaterial(Sprite* material);                  // 0x8c
-    SHADOW_SLOT(36)
-    virtual void Slot37();                                       // 0x94
-    virtual void Slot38(int value);                              // 0x98
-    SHADOW_SLOT(39)
-    SHADOW_SLOT(40)
-    SHADOW_SLOT(41)
-    virtual void Slot42(int value);                              // 0xa8
-    SHADOW_SLOT(43)
-    SHADOW_SLOT(44)
-    SHADOW_SLOT(45)
-    virtual void SetWorldMatrix(const float* m, int flag);       // 0xb8
-    SHADOW_SLOT(47)
-    virtual void SetViewMatrix(const float* m, int flag);        // 0xc0
-    SHADOW_SLOT(49)
-    virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
-    SHADOW_SLOT(51)
-    SHADOW_SLOT(52)
-    SHADOW_SLOT(53)
-    SHADOW_SLOT(54)
-    SHADOW_SLOT(55)
-    SHADOW_SLOT(56)
-    SHADOW_SLOT(57)
-    SHADOW_SLOT(58)
-    SHADOW_SLOT(59)
-    SHADOW_SLOT(60)
-    SHADOW_SLOT(61)
-    SHADOW_SLOT(62)
-    SHADOW_SLOT(63)
-    // 2026-12-15 (iteration 226): the parameter is the caster's MeshChunk (MeshChunk is the old ShadowMesh); old line:
-#if 0
-    virtual void DrawMesh(ShadowMesh* mesh);                     // 0x100
-#endif
-    virtual void DrawMesh(MeshChunk* mesh);                      // 0x100
-};
-#undef SHADOW_SLOT
+// 2026-12-24 (iteration 341): ShadowDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
 
-// The factory the engine hands to Create (Engine+0x20); the slots allocate texture storage.
-class ShadowFactory {
-public:
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual int GetFormat(int a, int b);                         // 0x08
-    virtual void AdjustSize(int* w, int* h, int flag);           // 0x0c: round the size up to what the device supports
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual int CreateRenderTarget(Texture* texture, int w, int h, int flag); // 0x18
-    virtual int CreateTexture(Texture* texture, int format, int w, int h, int flags); // 0x1c
-    virtual Texture* CreateSystemTexture(Texture* texture, int format, int w, int h, int flags); // 0x20
-};
-
-// The engine argument of Create: only the factory is read.
-class ShadowEngine {
-public:
-    BYTE unk0[0x20];
-    ShadowFactory* factory;            // 0x20
-};
+// 2026-12-24 (iteration 341): ShadowEngine / ShadowFactory were the RenderDevice and its VidDevice (include/texture.h). Previous lines: commit 14e29c31.
 
 // The locked pixels of the system-memory texture (4a84c0).
-struct ShadowSurface {
-    int size;                          // 0x00: edge length in pixels
-    int width;                         // 0x04
-    int pitch;                         // 0x08: bytes per row (the texture is square: the clear covers pitch * width bytes)
-    BYTE unkc[0x18 - 0xc];
-    BYTE* bits;                        // 0x18: first scanline
-};
 
 // View of the 0x68-byte texture object for its non-virtual methods.
-class ShadowTexture {
-public:
-    ShadowSurface* Lock();             // 0x4a84c0
-    void Unlock();                     // 0x4a8500
-    void CopyFrom(ShadowTexture* source, int x, int y); // 0x4a8490
-};
+// 2026-12-24 (iteration 336): ShadowTexture was the Texture, its locked pixels the VidImage. Previous lines: commit f36ec135.
 
 // The render target texture's first fields (0x18 and 0x1c are non-zero once the target exists).
 class ShadowTarget {
@@ -179,7 +74,7 @@ public:
 };
 
 // A vertex of a shadow caster mesh (0x2c bytes) and of the projected shadow mesh built from it.
-struct ShadowVertex {
+struct CasterVertex {
     float x, y, z;                     // 0x00
     float nx, ny, nz;                  // 0x0c: normal (input); the projection pushes the position out along it
     BYTE colour[4];                    // 0x18: input colour bytes, mapped through the colour LUTs on output
@@ -211,7 +106,7 @@ struct ShadowMeshInfo {
 };
 struct ShadowMesh {
     ShadowMeshInfo* info;              // 0x00
-    ShadowVertex* vertices;            // 0x04
+    CasterVertex* vertices;            // 0x04
     WORD* indices;                     // 0x08: 3 WORDs per triangle
     WORD vertexCount;                  // 0x0c
     WORD faceCount;                    // 0x0e: triangles
@@ -280,49 +175,48 @@ struct ShadowMeshNodeRaw {
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).
-extern Vec3 DAT_00509500;              // clip plane 0 normal, distance at 0x50950c
-extern float DAT_0050950c;
-extern Vec3 DAT_00509510;              // clip plane 1, distance at 0x50951c
-extern float DAT_0050951c;
-extern Vec3 DAT_00509520;              // clip plane 2, distance at 0x50952c
-extern float DAT_0050952c;
-extern Vec3 DAT_00509540;
-extern Vec3 DAT_00509550;
-extern Vec3 DAT_00509560;
-extern Vec3 DAT_00509570;
-extern Vec3 DAT_005096a0, DAT_005096b0;
-extern SceneTransform DAT_005095c0;
-extern SceneTransform DAT_00509600;
-extern SceneTransform DAT_00509640;
-extern SceneTransform DAT_00509680;
-extern float DAT_005096d4;
-extern float DAT_005096d8;
-extern float DAT_005096dc, DAT_005096e0;
-extern int DAT_005012e4;                // nonzero: the device can render into textures
+extern Vec3 g_shadowAxisY;  // 0x509560
+extern Vec3 g_shadowAxisX;  // 0x509570
+// A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
+class ShadowMat : public SceneTransform {
+public:
+    ShadowMat() {}
+    void operator=(const SceneTransform& other) { SceneTransform::operator=(other); }
+    ~ShadowMat() {}
+};
+
+extern ShadowMat g_shadowCarWorld;  // 0x5095c0
+extern ShadowMat g_shadowObjectToLight;  // 0x509600
+extern ShadowMat g_shadowViewInverse;  // 0x509640
+extern ShadowMat g_shadowView;  // 0x509680
+extern float g_shadowScaleY;  // 0x5096d4
+extern float g_shadowScaleX;  // 0x5096d8
+extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
 
 // The same memory as the structured views ProjectMeshes uses.
+// 2026-12-24 (iteration 340): one storage: g_shadowPlane0..2Normal / Dist were g_shadowPlanes[0..2], and g_shadowSphere was the two variables g_shadowRadius
+// and g_shadowCentre (previous declarations: commit 14e29c31).
 struct ShadowPlane {
     ShadowPlane() {}                   // empty ctor/dtor like ClipPlane (iteration 188: one object, one name)
     ~ShadowPlane() {}
-    float nx, ny, nz, d;
+    Vec3 normal;
+    float dist;                        // a point is outside where point * normal - dist > 0
 };
-struct ShadowAxes {                    // 0x509540
-    float vx, vy, vz;                  // 0x509540: texture v axis
+struct ShadowAxes {                    // 0x509540: the shadow texture's axes in world space, one texture per unit
+    MatrixRow v;                       // 0x509540
     float unk0c;
-    float ux, uy, uz;                  // 0x509550: texture u axis
-};
-struct ShadowSphere {                  // 0x5096e4
-    float radius;
-    Vec3 centre;                       // 0x5096e8
+    MatrixRow u;                       // 0x509550
+    float unk1c;
 };
 extern ShadowPlane g_shadowPlanes[3];  // 0x509500
 extern ShadowAxes g_shadowAxes;        // 0x509540
 extern int g_shadowVertexBase;         // 0x5096c0: next output vertex index
-extern ShadowVertex* g_shadowVertexOut; // 0x5096c4
+extern CasterVertex* g_shadowVertexOut; // 0x5096c4
 extern WORD* g_shadowIndexOut;         // 0x5096c8
 extern int g_shadowVertexCount;        // 0x5096cc
 extern int g_shadowTriangleCount;      // 0x5096d0
-extern ShadowSphere g_shadowSphere;    // 0x5096e4
+extern float g_shadowRadius;           // 0x5096e4: bounding sphere of the lead object
+extern Vec3 g_shadowCentre;            // 0x5096e8
 extern WORD g_shadowRemap[0x4000];     // 0x5596f8
 
 // Scan-converter state (file statics 0x5094d0-0x50953c; written by the software back end).
@@ -333,9 +227,7 @@ extern int g_pitch;                    // 0x509538
 extern BYTE* g_scanline;               // 0x50953c
 
 // Shadow transform statics used by the rasteriser.
-extern SceneTransform DAT_00509580;
-extern Vec3 g_lightDir;                // 0x5095a0
-extern Vec3 g_origin;                  // 0x5095b0
+extern ShadowMat g_shadowLightToObject;  // 0x509580
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0x0c is SceneNode::flags,
@@ -347,7 +239,7 @@ class ParallelShadow : public SceneNode {
 public:
     ParallelShadow();                  // 0x4703c0
     virtual ~ParallelShadow();         // 0x470560 (scalar deleting dtor 0x470540)
-    void Create(ShadowEngine* engine, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
+    void Create(RenderDevice* device, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4708e0 (slot 5)
     // 2026-12-19 (iteration 272): the fourth parameter is the lead caster (Car::DrawCar passes the car body or its caster copy; Prepare
     // hands it on to RenderToTexture / RasteriseSoftware as their lead), not a camera. Old line:
@@ -383,13 +275,13 @@ public:
 #endif
     ModelObject* casters[4];           // 0x124
     Sprite spriteA;                    // 0x134: the shadow texture ("ParallelShadow") as a material
-    ShadowSurface* surface;            // 0x208: locked system texture (software back end)
+    VidImage* surface;            // 0x208: locked system texture (software back end)
     Texture* sysTexture;               // 0x20c: system-memory texture ("sys")
 #if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     ViewMat lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
 #endif
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
-    Mesh* mesh;                        // 0x250
+    DynamicMesh* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
     Sprite spriteB;                    // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
     BYTE is32bit;                      // 0x32c: the software path writes 32-bit pixels (formats 4 and 7)

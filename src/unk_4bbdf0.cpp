@@ -189,3 +189,6 @@ void RenderPluginLoader::UnloadPlugins()
         node = next;
     }
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+List<RenderDevice*>* RenderPluginLoader::GetDevices() { return &m_devices; }

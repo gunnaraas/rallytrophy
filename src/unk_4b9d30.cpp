@@ -6,13 +6,6 @@
 #include "vec3.h"
 #include "vec2.h"
 
-extern float DAT_004e1398;
-extern float DAT_004e1348;
-extern float DAT_004e1be8;
-extern float DAT_004e138c;
-extern float DAT_004e1e88;
-extern double DAT_004e2a20;
-extern double DAT_004e2a18;
 
 // 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945):
 #if 0
@@ -169,6 +162,35 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // setter that writes z first breaks forward's length (90 raw lines). A named Vec3 or const reference for w - cam->position gets a slot of its own (frame + 8):
 // ruled out. No text that spells the three invProd sums alike in the body itself fits (72 texts, 32 starts in 6 blocks, 64 next blocks, by the key rule).
 // Lead, not merged: analysis/leads/shadowupdate_334_inverse_helper.patch.
+// 2026-12-24 (iteration 335, body unchanged, 16). FOUND: the inverse's translation is one inline level deeper: SetInverse(out, m) = SetInverseOf + SetTranslation(out, m)
+// with one Dot(m.position, row) in x, y, z order on MatrixRow. With it all nine sums of invBody, invCam and invProd are right WITHOUT dummies (one level: invProd's
+// first sum was right in none of 300 dummy counts); `q = clip` and clip.m[] without the cl pointer belong to that form. Lead A,
+// analysis/leads/shadowupdate_335_A_one_inverse_nested.patch: only the three invAxes sums are left, x87check 0 of 26; not kept: Row(i) and member assignments are mixed by score.
+// Left, traced, in invAxes only: right needs its x term first and z before y; up and forward need y, z, x. A chained `axes.m[4] = axes.m[6] = 0.0f` names up's z
+// first and makes up's sum right, but moves the sums before it. Length() as a member of MatrixRow (no y / z locals, x * x + y * y + z * z) gives side's and up's lengths
+// with one text (lead C); in dir its x is numbered too high. A free Length with z, y doubles makes up's and forward's sums right, not three length orders (lead B).
+// 2026-12-24 (iteration 336, body unchanged, 16; 143 compiles). LEAD D, not merged (71 bytes, x87check: 1 regrouped, the forward length): lead A with one inline member
+// MatrixRow::Normalize() { len = (float)sqrt(x * x + y * y + z * z); k = 1.0f / len; *this *= k; } for all three rows, no y / z / k locals here. Traced: k is numbered before
+// the x of `right` (first used inside the helper) but after the x of `forward` and `up` (assigned before it): this gives the original's x / k factor orders from one text.
+// Rows as Vec3& (Row(i), accessors) or through a float* do not hold y and z on the x87 stack as the original does: ruled out. Left, computed: (1) forward's y and z
+// temporaries need numbers <= 1023 and right's >= 1024, now 1054 / 1056 and 1083 / 1085: 33 to 59 numbers fewer before them; (2) up.x and forward.x need numbers of the body's
+// own symbols (below 203, now 585 / 581), their y and z the late ones; (3) own symbols + 6 (mod 8), the two of (2) included. With (2) and (3) met by a diagnostic all twelve
+// inverse sums are right and only forward's length order is left. No source for (1) to (3) found. The DAT_ constants as literals (1.0 / 3.1415927f for the last): same bytes.
+// 2026-12-24 (iteration 338, body unchanged, 16; about 230 compiles). LEAD E, not merged: lead D with two more row members, prod.position.Clear() and axes.up.Set(0, 1, 0), instead of
+// `= Vec3(x, y, z)`. Traced (with Set for both): condition (1) of iteration 336 is met, forward's y / z temporaries are 1014 / 1016 and right's 1035 / 1037, so forward's length is summed as in
+// the original; the six body / cam sums are right without dummies. Left: the term order of invProd.m[14], invAxes.m[13] and invAxes.m[14] (y, z, x wanted, the x term comes first).
+// Condition (2) stands: up.x and forward.x below about 205, position.x and right.x late. No source found.
+// 2026-12-24 (iteration 338, follow-up on lead E, code unchanged). The symbol numbers are replayed exactly from a trace (temporaries and own / field symbols take
+// blocks of 32 from one counter, freed numbers are reused last in first out). No single insertion or removal at any place makes invProd.m[14] right together with the
+// other two invProd sums. Computed: invProd needs 2 * number(position.x) + number(up.x) < 2048 <= 2 * number(position.x) + number(forward.x): position.x at 648 to 650 where up.x is
+// 747 and forward.x 752 (it is 391). invAxes needs forward's and up's y / z below about 648, z before y, while right's stay above. The scaling loads y and z before k, so they are
+// numbered after k: rows named in the body itself are ruled out. CORRECTION to iteration 336: up.x and forward.x with own numbers do not make the invAxes sums right on lead E.
+// 2026-12-24 (iteration 342): 16 bytes, code unchanged; the vertex has Vec3 members (same bytes). Traced on lead E: numbers are given in three passes: (1) inlining: x of every row used directly;
+// (2) forward substitution: y / z of prod.right and of the axes rows (a 12-byte row reference in statement order, a 4-byte `this` at the inverse sums, z before y); (3) the shared-expression pass: the
+// rest. CORRECTION to iteration 338: the shared-expression temporaries lie in between, so a block opened in pass (3) starts at 1408 or 1440, not at 768. With 16 more own symbols (diagnosis only) the
+// block ends between forward.y and forward.x of prod and all nine sums of invBody, invCam and invProd are right on lead E; only axes' up and forward are left. Their sums need y / z keys above x: own
+// numbers, z before y, for both rows (`axes.up.x = axes.up.z = 0.0f; axes.up.y = 1.0f;` gives up's), while right keeps its numbers from the helpers. No natural text found that names forward's z first.
+// invBody and invProd are never read, so the original had code here that VC6 removed as dead; such code would give the missing numbers (a guess).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -192,7 +214,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     ScenePoint w;
     float x = cam->world.m[8];
     float z = cam->world.m[10];
-    if (x * x + z * z < DAT_004e1398) {
+    if (x * x + z * z < 0.001f) {
         x = cam->world.m[4];
         z = cam->world.m[6];
     }
@@ -203,7 +225,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
       // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 #endif
-    float uOffset = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
+    float uOffset = (float)((atan2(z, x) + 3.1415927f) * (1.0 / 3.1415927f));
 
     X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
@@ -223,21 +245,21 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
 #endif
     double dy = axes.m[9], dz = axes.m[10];
-    double dk = DAT_004e1348 / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
+    double dk = 1.0f / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
     axes.m[8] = (float)dk * axes.m[8];
     axes.m[9] = axes.m[9] * dk;
     axes.m[10] = axes.m[10] * dk;
     axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
     X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
     double az = axes.m[2], ay = axes.m[1];
-    double ak = DAT_004e1348 / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
+    double ak = 1.0f / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
     axes.m[0] = axes.m[0] * ak;
     axes.m[1] = axes.m[1] * ak;
     axes.m[2] = axes.m[2] * ak;
     X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
     axes.Row(3) = cam->position;
     double uy = axes.m[5], uz = axes.m[6];
-    double uk = DAT_004e1348 / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+    double uk = 1.0f / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
     axes.m[4] = (float)uk * axes.m[4];
     axes.m[5] = axes.m[5] * uk;
     axes.m[6] = axes.m[6] * uk;
@@ -247,31 +269,31 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
     clip.Multiply(&body->world, &invAxes);
 
-    float k = DAT_004e1be8 / radius;
+    float k = 0.3f / radius;
     for (int j = 0; j < 16; j++)
         q.m[j] = clip.m[j];
     float* cl = clip.m;
     unsigned i = 0;
     std::vector<ShadowMesh*>::iterator it = meshes.begin();
-    cl[0] = cl[0] * k * DAT_004e138c;
+    cl[0] = cl[0] * k * 0.5f;
     cl[1] = cl[1] * k;
-    cl[4] = cl[4] * k * DAT_004e138c;
+    cl[4] = cl[4] * k * 0.5f;
     cl[5] = cl[5] * k;
-    cl[8] = cl[8] * k * DAT_004e138c;
+    cl[8] = cl[8] * k * 0.5f;
     cl[9] = cl[9] * k;
-    cl[12] = cl[12] * k * DAT_004e138c;
+    cl[12] = cl[12] * k * 0.5f;
     cl[13] = cl[13] * k;
-    q.m[0] = q.m[0] * DAT_004e1e88;
-    q.m[1] = q.m[1] * DAT_004e1be8;
-    q.m[4] = q.m[4] * DAT_004e1e88;
-    q.m[5] = q.m[5] * DAT_004e1be8;
-    q.m[8] = q.m[8] * DAT_004e1e88;
-    q.m[9] = q.m[9] * DAT_004e1be8;
+    q.m[0] = q.m[0] * 0.15f;
+    q.m[1] = q.m[1] * 0.3f;
+    q.m[4] = q.m[4] * 0.15f;
+    q.m[5] = q.m[5] * 0.3f;
+    q.m[8] = q.m[8] * 0.15f;
+    q.m[9] = q.m[9] * 0.3f;
 #if 0 // 2026-12-22 (iteration 293): uOffset (see above). Old line:
     float f4 = cl[12] + ang;
 #endif
     uOffset += cl[12];
-    float f8 = DAT_004e138c - cl[13];
+    float f8 = 0.5f - cl[13];
     for (; i < (unsigned)meshes.size(); i++, it++) {
         ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;
@@ -285,9 +307,9 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
 #endif
             // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
             // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).
-            Vec2 a((cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0], (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0]);
-            Vec2 b(q.m[0] * v->normal[0] + q.m[8] * v->normal[2] + q.m[4] * v->normal[1],
-                   q.m[1] * v->normal[0] + q.m[9] * v->normal[2] + q.m[5] * v->normal[1]);
+            Vec2 a((cl[8] * v->position.z + cl[4] * v->position.y) + cl[0] * v->position.x, (cl[9] * v->position.z + cl[5] * v->position.y) + cl[1] * v->position.x);
+            Vec2 b(q.m[0] * v->normal.x + q.m[8] * v->normal.z + q.m[4] * v->normal.y,
+                   q.m[1] * v->normal.x + q.m[9] * v->normal.z + q.m[5] * v->normal.y);
             v->u = a.x + b.x + uOffset; v->v = f8 - a.y - b.y;
             v++;
         }

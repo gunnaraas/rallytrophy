@@ -12,11 +12,12 @@
 #include "unk_46a8a0.h"
 #include <math.h>
 
-extern float DAT_004e13e0;             // 1000000.0f
-extern float DAT_004e1bac, DAT_004e1bb0, DAT_004e1bb4, DAT_004e1bb8, DAT_004e1bbc, DAT_004e1bc0; // input ramp rates
-extern int DAT_00501308;               // mirror enabled
-extern int DAT_0050130c;
-extern int DAT_00501310;               // HUD gauges enabled
+static const float kThrottleRise = 4.0f;   // 0x004e1bac
+static const float kThrottleFall = 10.0f;   // 0x004e1bb0
+static const float kBrakeRise = 5.0f;   // 0x004e1bb4
+static const float kBrakeFall = 5.0f;   // 0x004e1bb8
+static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
+static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
 
 // FUNCTION: RALLYTROPHY 0x458700
 CarInput::CarInput(HWND window, void* unused)
@@ -29,22 +30,22 @@ CarInput::CarInput(HWND window, void* unused)
     timerA = 0;
     timerB = -50;
     device = 0;
-    unk0 = 1;
+    automaticGears = 1;
     effect6c = 0;
     effect70 = 0;
     effect74 = 0;
     effect78 = 0;
-    if (DAT_0056b0b4) {
-        DAT_0056b0b4->Refresh();
-        if (DAT_00501408) {
-            int saturation = 10000 - DAT_00501410 * 70;
-            DAT_0056b0b4->SetForceGain(0x400, DAT_0050140c * 100);
-            DAT_0056b0b4->SetSaturation(saturation);
-            DAT_0056b0b4->SetDeadZone(DAT_00501414 * 25);
-            effect70 = DAT_0056b0b4->CreateEffect(0x400, 4, 1);
-            effect6c = DAT_0056b0b4->CreateEffect(0x400, 8, 1);
-            effect74 = DAT_0056b0b4->CreateEffect(0x400, 0x40, 1);
-            effect78 = DAT_0056b0b4->CreateEffect(0x400, 0x40, 1);
+    if (g_controllerInput) {
+        g_controllerInput->Refresh();
+        if (g_forceOptions.enabled) {
+            int saturation = 10000 - g_forceOptions.sensitivity * 70;
+            g_controllerInput->SetForceGain(0x400, g_forceOptions.level * 100);
+            g_controllerInput->SetSaturation(saturation);
+            g_controllerInput->SetDeadZone(g_forceOptions.deadZone * 25);
+            effect70 = g_controllerInput->CreateEffect(0x400, 4, 1);
+            effect6c = g_controllerInput->CreateEffect(0x400, 8, 1);
+            effect74 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
+            effect78 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
         }
     }
     Reset();
@@ -65,8 +66,8 @@ CarInput::~CarInput()
     if (effect78) {
         effect78->Stop();
     }
-    if (DAT_0056b0b4) {
-        DAT_0056b0b4->Unacquire();
+    if (g_controllerInput) {
+        g_controllerInput->Unacquire();
     }
     if (device) {
         delete device;
@@ -81,7 +82,7 @@ void CarInput::Reset()
     steerAnalog = 0;
     throttleAnalog = 0;
     brakeAnalog = 0;
-    button24 = 0;
+    reverseDigital = 0;
     steerRight = 0;
     steerLeft = 0;
     handbrakeDigital = 0;
@@ -122,7 +123,7 @@ void CarInput::StopEffects()
 // FUNCTION: RALLYTROPHY 0x458940
 void CarInput::ClearOneShots()
 {
-    button28 = 0;
+    pauseButton = 0;
     cameraButton = 0;
     resetButton = 0;
 }
@@ -185,13 +186,14 @@ void CarInput::SetHandbrake(int pressed)
 // FUNCTION: RALLYTROPHY 0x458a40
 void CarInput::SetReverse(int pressed)
 {
-    button24 = pressed;
+    reverseDigital = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a50
-void CarInput::FUN_00458a50()
+// original: FUN_00458a50
+void CarInput::RequestPause()
 {
-    button28 = 1;
+    pauseButton = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a60
@@ -203,19 +205,20 @@ void CarInput::RequestCameraChange()
 // FUNCTION: RALLYTROPHY 0x458a70
 void CarInput::ToggleMirror()
 {
-    DAT_00501308 = !DAT_00501308;
+    g_options.mirrorEnabled = !g_options.mirrorEnabled;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a90
-void CarInput::FUN_00458a90()
+// original: FUN_00458a90
+void CarInput::ToggleNameTags()
 {
-    DAT_0050130c ^= 1;
+    g_options.nameTagsEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458aa0
 void CarInput::ToggleGauges()
 {
-    DAT_00501310 ^= 1;
+    g_options.gaugesEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458ab0
@@ -236,7 +239,7 @@ void CarInput::UpdateDemo()
 {
     step = 0;
     gearRequest = -10;
-    if (DAT_0056b0b4 && DAT_0056b0b4->Poll(this, 1)) {
+    if (g_controllerInput && g_controllerInput->Poll(this, 1)) {
         if (effect70) {
             effect70->Start();
         }
@@ -342,7 +345,7 @@ Car* car = carPtr;
     }
     step = 0;
     gearRequest = -10;
-    if (DAT_0056b0b4) {
+    if (g_controllerInput) {
         bool fireA = false;
         bool fireB = false;
         timerA -= dtMs;
@@ -356,8 +359,8 @@ Car* car = carPtr;
             timerB = 100 - -timerB % 100;
         }
         if (fireA || fireB) {
-            float load = (car->wheel[1].unk310 + car->wheel[0].unk310) * 0.3f;
-            load = (car->wheel[3].unk310 + car->wheel[2].unk310) * 0.2f + load;
+            float load = (car->wheel[1].ffCentering + car->wheel[0].ffCentering) * 0.3f;
+            load = (car->wheel[3].ffCentering + car->wheel[2].ffCentering) * 0.2f + load;
             int w = FloatToInt(load * 10000.0f);
             if (w > 10000) {
                 w = 10000;
@@ -380,7 +383,7 @@ Car* car = carPtr;
             if (d < 0) {
                 torque = -torque;
             }
-            int t = FloatToInt(torque + (car->wheel[1].steer - car->wheel[0].steer) * 5000.0f);
+            int t = FloatToInt(torque + (car->wheel[1].steerDamage - car->wheel[0].steerDamage) * 5000.0f);
             if (t < -10000) {
                 t = -10000;
             } else if (t > 10000) {
@@ -393,7 +396,7 @@ Car* car = carPtr;
             if (fireB && effect70) {
                 effect70->SetParameters(w, w, 0);
             }
-            float suspension = (car->wheel[1].unk314 + car->wheel[0].unk314) * 0.5f;
+            float suspension = (car->wheel[1].ffFriction + car->wheel[0].ffFriction) * 0.5f;
             float speed = car->body->vel.Length();
             float level;
             if (speed < 5.0f) {
@@ -421,7 +424,7 @@ Car* car = carPtr;
             int p2 = period;
             if (feedback > 0.001f) {
                 float f1 = feedback * 25000.0f;
-                float f2 = (feedback * 0.1f + 0.1) * DAT_004e13e0;
+                float f2 = (float)(feedback * 0.1f + 0.1) * 1000000.0f;
                 if (f1 > 10000.0f) {
                     f1 = 10000.0f;
                 }
@@ -438,7 +441,7 @@ Car* car = carPtr;
                 effect78->SetParameters(rumble, period * 2, 0);
             }
         }
-        if (DAT_0056b0b4->Poll(this, 1)) {
+        if (g_controllerInput->Poll(this, 1)) {
             if (effect70) {
                 effect70->Start();
             }
@@ -455,22 +458,22 @@ Car* car = carPtr;
     }
     if (!throttleAnalog) {
         if (throttleDigital) {
-            throttle = DAT_004e1bac * dt + throttle;
+            throttle = kThrottleRise * dt + throttle;
         } else {
-            throttle = throttle - DAT_004e1bb0 * dt;
+            throttle = throttle - kThrottleFall * dt;
         }
     }
     if (!brakeAnalog) {
         if (brakeDigital) {
-            brake = DAT_004e1bb4 * dt + brake;
+            brake = kBrakeRise * dt + brake;
         } else {
-            brake = brake - DAT_004e1bb8 * dt;
+            brake = brake - kBrakeFall * dt;
         }
     }
     if (handbrakeDigital) {
-        handbrake = DAT_004e1bbc * dt + handbrake;
+        handbrake = kHandbrakeRise * dt + handbrake;
     } else {
-        handbrake = handbrake - DAT_004e1bc0 * dt;
+        handbrake = handbrake - kHandbrakeFall * dt;
     }
     if (BITS(throttle) < 0) {
         throttle = 0;
@@ -507,7 +510,7 @@ Car* car = carPtr;
     car->SetBrake(brake);
     car->handbrake = hb;
     if (flag == 0) {
-        if (unk0) {
+        if (automaticGears) {
             ShiftGears(carPtr, dt);
         } else {
             ApplyGearRequests(carPtr, dt);
@@ -526,7 +529,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
 {
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
-    if (button24) {
+    if (reverseDigital) {
         const ScenePoint& velocity = carPtr->body->vel;
         if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
             carPtr->drivetrain.ShiftTo(-1);
@@ -534,7 +537,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
             shiftTimerDown = 0;
         }
     }
-    if (!button24) {
+    if (!reverseDigital) {
         int wanted = carPtr->drivetrain.gear;
         int gear = carPtr->drivetrain.SelectGear();
         if (gear != wanted) {

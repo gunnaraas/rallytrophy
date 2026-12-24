@@ -6,6 +6,7 @@
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
+#include "text_colors.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
 #include "unk_4295c0.h"
@@ -25,6 +26,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "config_type.h"
 
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
@@ -32,13 +34,7 @@
 struct H3a_Point {
     float x, y;
 };
-class H3a_Rect {
-public:
-    void SetTopLeft(H3a_Point p);       // 0x4295c0
-    void SetBottomRight(H3a_Point p);   // 0x4295d0
-    float left, top, right, bottom;
-    int enabled;
-};
+// 2026-12-24 (iteration 336): H3a_Rect was the UIRect (include/unk_450ee0.h). Previous lines: commit f36ec135.
 
 
 // ---- from group draft H3b ----
@@ -49,158 +45,81 @@ public:
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 203): H3c_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:??0H3c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired H3c_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0H3c_Rect@@QAE@UH3c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct H3c_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-    UIRect** CopyDeep(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            alloc.construct(out, *from);
-        return out;
-    }
-    void FillDeep(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            alloc.construct(out, value);
-    }
-    void DestroyInline(UIRect** from, UIRect** finish)
-    {
-        for (; from != finish; ++from)
-            alloc.destroy(from);
-    }
+// 2026-12-24 (iteration 336): H3c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // Keep the range operation separate, as std::fill is in the original header.
-    static void AssignRange(UIRect** from, UIRect** finish, UIRect* const& value)
-    {
-        for (; from != finish; ++from)
-            *from = value;
-    }
-    void PushBackFinal(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyDeep(first, pos, storage);
-            FillDeep(out, 1, value);
-            CopyInline(pos, last, out + 1);
-            DestroyInline(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + Size() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            CopyDeep(pos, last, pos + 1);
-            FillInline(last, 1 - (last - pos), value);
-            AssignRange(pos, last, value);
-            last += 1;
-        } else {
-            CopyInline(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            AssignRange(pos, pos + 1, value);
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@H3c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@H3c_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@H3c_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@H3c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@H3c_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@H3c_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char H3c_RectVectorLayoutCheck[sizeof(H3c_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 
-extern ConfigKey DAT_004f6e18[];
+ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
+    { "ViewDistanceText_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceText_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingText_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingText_LowerRight", CONFIG_VECTOR2 },
+    { "FogText_UpperLeft", CONFIG_VECTOR2 },
+    { "FogText_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsText_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsText_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailText_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ViewDistanceArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "TrackDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "TrackDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "AlphaBlendingArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "FogArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "FogArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "FogArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "FogArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ReflectionsArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ReflectionsArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "EffectDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "EffectDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "ShadowDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "OpponentDetailArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 
 // Inline-budget ballast (as B3_Nop in unk_43f9e0.cpp): VC6 spends its inline budget from the last call site
 // backwards, so these shift which push_back sites expand and how deeply.
-static inline int H3c_Nop(int a) { return a + 1; }
-#define H3c_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), \
-                                     *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
-    } while (0)
+#include "hit_rects.h"
+#include "mouse_cursor.h"
 
-#define H3c_ADD_PENULTIMATE(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
-    } while (0)
 
-#define H3c_ADD_FINAL(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
-    } while (0)
 
 // FUNCTION: RALLYTROPHY 0x4295c0
-void H3a_Rect::SetTopLeft(H3a_Point p)
+void UIRect::SetTopLeft(HudPoint p)
 {
     left = p.x;
     top = p.y;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295d0
-void H3a_Rect::SetBottomRight(H3a_Point p)
+void UIRect::SetBottomRight(HudPoint p)
 {
     right = p.x;
     bottom = p.y;
@@ -236,8 +155,8 @@ void MenuScreen2A8::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float xs = g_renderDevice->GetWidth() * 0.0009765625f;
+    float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x4d);
     textScaleX = xs * 32.0f;
     unk40 = -1;
@@ -287,14 +206,10 @@ void MenuScreen2A8::Setup(MenuGame* game)
     LoadLayout();
 }
 
-extern int DAT_005012e4;               // nonzero: the device can render into textures
-extern int DAT_005012f0;
-extern int DAT_005012f4;               // render state 0xb (set when detail [6] is off)
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-extern float DAT_004e15a8;   // 54.0f
-extern float DAT_004e15ac;   // 142.0f
-extern float DAT_004e15a0;   // 520.0f
-extern float DAT_005012f8;             // draw distance
+static const float kListX = 520.0f;   // 0x004e15a0
+static const float kTitleX = 54.0f;   // 0x004e15a8
+static const float kTitleY = 142.0f;   // 0x004e15ac
 
 // original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
@@ -307,21 +222,21 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
     // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
     // 2026-12-23 (iteration 332): if / else. Previous line (commit b86f1ed4): `DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1;`.
-    if (*DAT_0056b0ac->GetCaps() & 4) { // bit 2: render-to-texture support
-        DAT_005012e4 = 1;
+    if (*g_renderDevice->GetCaps() & 4) { // bit 2: render-to-texture support
+        g_renderOptions.renderToTexture = 1;
     } else {
-        DAT_005012e4 = 0;
+        g_renderOptions.renderToTexture = 0;
     }
-    DAT_005012f4 = DAT_00501418[6] == 0;
-    DAT_0056b0ac->SetRenderState(0xb, DAT_005012f4);
-    DAT_005012f0 = 0;
-    float distance = DAT_00501418[0] * 0.01f;
-    DAT_005012f8 = distance * 400.0f + 100.0f;
-    if (!DAT_005012ec && DAT_00501418[5] >= 1) {
-        DAT_00501418[5] = 0;
+    g_renderOptions.alphaBlendingOff = g_detail.alphaBlending == 0;
+    g_renderDevice->SetRenderState(RS_NO_BLENDING, g_renderOptions.alphaBlendingOff);
+    g_renderOptions.loadCarEnvMaps = 0;
+    float distance = g_detail.viewDistance * 0.01f;
+    g_renderOptions.drawDistance = distance * 400.0f + 100.0f;
+    if (!g_renderOptions.standardReflections && g_detail.reflections >= 1) {
+        g_detail.reflections = 0;
     }
-    if (!DAT_005012e8 && DAT_00501418[5] >= 2) {
-        DAT_00501418[5] = 0;
+    if (!g_renderOptions.cubeReflections && g_detail.reflections >= 2) {
+        g_detail.reflections = 0;
     }
 }
 
@@ -330,12 +245,12 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
-    if (DAT_005012e8) {
-        unk4a4 = 2;
-    } else if (DAT_005012ec) {
-        unk4a4 = 1;
+    if (g_renderOptions.cubeReflections) {
+        maxReflections = 2;
+    } else if (g_renderOptions.standardReflections) {
+        maxReflections = 1;
     } else {
-        unk4a4 = 0;
+        maxReflections = 0;
     }
     int r;
     do {
@@ -359,12 +274,12 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 int MenuScreen2A8::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -375,25 +290,25 @@ int MenuScreen2A8::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 9; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 8) {
                 done = 1;
             } else {
@@ -403,10 +318,10 @@ int MenuScreen2A8::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -426,20 +341,20 @@ int MenuScreen2A8::Frame()
         }
         for (int i = 0; i < 9; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = MouseState::cursor;
             if (m_items[9]->Contains(mouse)) {
                 dir--;
             }
@@ -496,41 +411,41 @@ int MenuScreen2A8::Frame()
         if (dir != 0 && (unsigned)m_selected <= 7) {
             switch (m_selected) {
             case 0:
-                AdjustVolume(&DAT_00501418[0], dir * 10);
+                AdjustVolume(&g_detail.viewDistance, dir * 10);
                 break;
             case 1:
-                AdjustValue(&DAT_00501418[1], dir, 0, 3);
+                AdjustValue(&g_detail.track, dir, 0, 3);
                 break;
             case 7:
-                AdjustValue(&DAT_00501418[2], dir, 0, 4);
+                AdjustValue(&g_detail.opponents, dir, 0, 4);
                 break;
             case 6:
-                AdjustValue(&DAT_00501418[3], dir, 0, 4);
+                AdjustValue(&g_detail.player, dir, 0, 4);
                 break;
             case 5:
-                AdjustValue(&DAT_00501418[4], dir, 0, 2);
+                AdjustValue(&g_detail.effects, dir, 0, 2);
                 break;
             case 2:
-                Toggle(&DAT_00501418[6], dir);
+                Toggle(&g_detail.alphaBlending, dir);
                 break;
             case 3:
-                Toggle(&DAT_00501418[7], dir);
+                Toggle(&g_detail.fog, dir);
                 break;
             case 4:
-                AdjustValue(&DAT_00501418[5], dir, 0, unk4a4);
+                AdjustValue(&g_detail.reflections, dir, 0, maxReflections);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, GetText(0x3c), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(TextColors::title.value));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
@@ -538,52 +453,52 @@ int MenuScreen2A8::Frame()
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 LoopSclQ sc;
-                if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
-                else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
+                if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
+                else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
-                pos.x = DAT_004e15a0 * DAT_0056aea8;
+                pos.x = kListX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawSlider(pos.x, pos.y, DAT_00501418[0], m_selected == 0);
+                    DrawSlider(pos.x, pos.y, g_detail.viewDistance, m_selected == 0);
                     break;
                 case 1:
-                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, DAT_00501418[1], 0, 3);
+                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, g_detail.track, 0, 3);
                     break;
                 case 7:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, DAT_00501418[2], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, g_detail.opponents, 0, 4);
                     break;
                 case 6:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, DAT_00501418[3], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, g_detail.player, 0, 4);
                     break;
                 case 5:
-                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, DAT_00501418[4], 0, 2);
+                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, g_detail.effects, 0, 2);
                     break;
                 case 2:
-                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, DAT_00501418[6], 0, 1);
+                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, g_detail.alphaBlending, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, DAT_00501418[7], 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detail.fog, 0, 1);
                     break;
                 case 4:
-                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, DAT_00501418[5], 0, unk4a4);
+                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detail.reflections, 0, maxReflections);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -594,46 +509,58 @@ int MenuScreen2A8::Frame()
 // Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
 // Local comparison and call audit: docs/analysis/graphics-menu-layout.md.
 // original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuScreen2A8::LoadLayout()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f6e18, 0x32);
-    PinnedString path("data/menu/graphicsmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    H3c_ADD("ViewDistanceText_UpperLeft", "ViewDistanceText_LowerRight");
-    H3c_ADD("TrackDetailText_UpperLeft", "TrackDetailText_LowerRight");
-    H3c_ADD("AlphaBlendingText_UpperLeft", "AlphaBlendingText_LowerRight");
-    H3c_ADD("FogText_UpperLeft", "FogText_LowerRight");
-    H3c_ADD("ReflectionsText_UpperLeft", "ReflectionsText_LowerRight");
-    H3c_ADD("EffectDetailText_UpperLeft", "EffectDetailText_LowerRight");
-    H3c_ADD("ShadowDetailText_UpperLeft", "ShadowDetailText_LowerRight");
-    H3c_ADD("OpponentDetailText_UpperLeft", "OpponentDetailText_LowerRight");
-    H3c_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    H3c_ADD("ViewDistanceArrow1_UpperLeft", "ViewDistanceArrow1_LowerRight");
-    H3c_ADD("ViewDistanceArrow2_UpperLeft", "ViewDistanceArrow2_LowerRight");
-    H3c_ADD("TrackDetailArrow1_UpperLeft", "TrackDetailArrow1_LowerRight");
-    H3c_ADD("TrackDetailArrow2_UpperLeft", "TrackDetailArrow2_LowerRight");
-    H3c_ADD("AlphaBlendingArrow1_UpperLeft", "AlphaBlendingArrow1_LowerRight");
-    H3c_ADD("AlphaBlendingArrow2_UpperLeft", "AlphaBlendingArrow2_LowerRight");
-    H3c_ADD("FogArrow1_UpperLeft", "FogArrow1_LowerRight");
-    H3c_ADD("FogArrow2_UpperLeft", "FogArrow2_LowerRight");
-    H3c_ADD("ReflectionsArrow1_UpperLeft", "ReflectionsArrow1_LowerRight");
-    H3c_ADD("ReflectionsArrow2_UpperLeft", "ReflectionsArrow2_LowerRight");
-    H3c_ADD("EffectDetailArrow1_UpperLeft", "EffectDetailArrow1_LowerRight");
-    H3c_ADD("EffectDetailArrow2_UpperLeft", "EffectDetailArrow2_LowerRight");
-    H3c_ADD("ShadowDetailArrow1_UpperLeft", "ShadowDetailArrow1_LowerRight");
-    H3c_Nop(1);
-    H3c_ADD("ShadowDetailArrow2_UpperLeft", "ShadowDetailArrow2_LowerRight");
-    H3c_Nop(1);
-    H3c_ADD_PENULTIMATE("OpponentDetailArrow1_UpperLeft", "OpponentDetailArrow1_LowerRight");
-    H3c_ADD_FINAL("OpponentDetailArrow2_UpperLeft", "OpponentDetailArrow2_LowerRight");
+    config.Define(g_graphicsMenuKeys, 0x32);
+    std::string filename("data/menu/graphicsmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceText");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailText");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingText");
+    ADD_HIT_RECT(rect, m_items, "FogText");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsText");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailText");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailText");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceArrow1");
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceArrow2");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingArrow1");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingArrow2");
+    ADD_HIT_RECT(rect, m_items, "FogArrow1");
+    ADD_HIT_RECT(rect, m_items, "FogArrow2");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsArrow1");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsArrow2");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailArrow2");
 }
 
 // FUNCTION: RALLYTROPHY 0x42c280
-// SYMBOL: _$E23
+// SYMBOL: _$E34
 typedef void Generated_42c280();
 
 // FUNCTION: RALLYTROPHY 0x42c2a0
-// SYMBOL: _$E22
+// SYMBOL: _$E33
 typedef void Generated_42c2a0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void MenuScreen2A8::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

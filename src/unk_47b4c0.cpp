@@ -4,19 +4,15 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_478be0.h"           // EffectTables
 #include "unk_47b4c0.h"
 #include "scene_object.h"
 #include "x87_xform.h"
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
-extern float DAT_004e225c, DAT_004e1348, DAT_004e134c, DAT_004e13ec, DAT_004e1ec8, DAT_004e228c, DAT_004e1eb8, DAT_004e1eac;
-extern "C" void fun_00478960();
-extern "C" void fun_004c1998();
-extern "C" void fun_0040b0c0();
-#pragma comment(linker, "/alternatename:_fun_00478960=?Grow@ParticlePool@@QAEXXZ")
-#pragma comment(linker, "/alternatename:_fun_004c1998=_rand")
-#pragma comment(linker, "/alternatename:_fun_0040b0c0=??DVec3@@QBE?AV0@M@Z")
+static const float kSpriteCell = 0.03125f;   // 0x004e225c
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -26,7 +22,7 @@ extern "C" void fun_0040b0c0();
 CarEmitterC::CarEmitterC()
 {
     budget = 0.0f;
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
@@ -94,8 +90,8 @@ void CarEmitterC::Update(float dt)
             particles = p;
             p->velocity.y = g + p->velocity.y;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -137,8 +133,6 @@ inline void Set(Vec3& a, const Vec3& b)
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
 
-extern float DAT_00561bb8[]; // sprite atlas tables
-extern float DAT_00561d78[];
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
@@ -171,7 +165,7 @@ struct LensMat : SceneTransform {
 static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(camera->previousPosition);
+    lens.SetPos(&camera->previousPosition.x);
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
     const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
@@ -205,7 +199,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     EffectVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
-    v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
+    v[0].u = v[3].u = EffectTables::uv8x8[24].x + EffectTables::uv4x4b[0].x;
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -218,9 +212,9 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[3].normal.x = 0;
     v[3].normal.y = 0;
     v[3].normal.z = 0;
-    v[0].v = v[1].v = DAT_00561d78[1] + DAT_00561bb8[1];
-    v[1].u = v[2].u = v[3].u + DAT_004e225c;
-    v[2].v = v[3].v = v[1].v + DAT_004e225c;
+    v[0].v = v[1].v = EffectTables::uv8x8[24].y + EffectTables::uv4x4b[0].y;
+    v[1].u = v[2].u = v[3].u + kSpriteCell;
+    v[2].v = v[3].v = v[1].v + kSpriteCell;
     const float* view = (const float*)device->GetViewMatrix();
     const float* viewB = device->GetMatrixB();
     SceneTransform cam;
@@ -240,12 +234,10 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         depth = view[2] * p->position.x + depth;
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
-            const ScenePoint* pos = (const ScenePoint*)&p->position; // fakematch: ScenePoint view of the position, so pc is copied with operator=
+            // 2026-12-24 (iteration 337): the position is read as the Vec3 it is, the corners are whole-vector sums: exact only together (two fakematches resolved). Previous lines: commit f36ec135.
             ScenePoint w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
-            pt.x = pos->x;
-            pt.y = pos->y;
-            pt.z = pos->z;
+            pt = p->position;
             pt -= (*(const ScenePoint*)&p->velocity) * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
@@ -257,12 +249,8 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             ScenePoint ra, rb;
             float len2 = dy * dy + dx * dx;
             if (len2 < 0.0001f) {
-                ra.x = right->x;
-                ra.y = right->y;
-                ra.z = right->z;
-                rb.x = up->x;
-                rb.y = up->y;
-                rb.z = up->z;
+                ra = *right;
+                rb = *up;
             } else {
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
@@ -272,32 +260,24 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             ScenePoint pc, q;
-            pc = *pos;
+            pc = p->position;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             ScenePoint t1 = rb * size;
             ScenePoint t2 = ra * size;
             ScenePoint e, f;
-            e.x = t2.x + t1.x;
-            e.y = t2.y + t1.y;
-            e.z = t2.z + t1.z;
-            f.x = t2.x - t1.x;
-            f.y = t2.y - t1.y;
-            f.z = t2.z - t1.z;
-            v[0].position.x = q.x - e.x;
-            v[0].position.y = q.y - e.y;
-            v[0].position.z = q.z - e.z;
-            v[1].position.x = q.x - f.x;
-            v[1].position.y = q.y - f.y;
-            v[1].position.z = q.z - f.z;
-            v[2].position.x = e.x; // fakematch: accumulated x sums load e.x / f.x first
-            v[2].position.x += pc.x;
-            v[2].position.y = e.y + pc.y;
-            v[2].position.z = e.z + pc.z;
-            v[3].position.x = f.x;
-            v[3].position.x += pc.x;
-            v[3].position.y = f.y + pc.y;
-            v[3].position.z = f.z + pc.z;
+            e = t2;
+            e += t1;
+            f = t2;
+            f -= t1;
+            v[0].position = q;
+            v[0].position -= e;
+            v[1].position = q;
+            v[1].position -= f;
+            v[2].position = e;
+            v[2].position += pc;
+            v[3].position = f;
+            v[3].position += pc;
             v[0].color = p->color;
             v[1].color = p->color;
             ((BYTE*)&v[0].color)[3] = ((BYTE*)&p->color)[3] >> 1;
@@ -388,11 +368,11 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
         return;
     }
     budget -= cost;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     p->age = age;
     p->lifetime = 1.0f;
     Set(p->position, origin);
@@ -416,9 +396,9 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c3a0
-// SYMBOL: _$E23
+// SYMBOL: _$E29
 typedef void Generated_47c3a0();
 
 // FUNCTION: RALLYTROPHY 0x47c3c0
-// SYMBOL: _$E22
+// SYMBOL: _$E28
 typedef void Generated_47c3c0();

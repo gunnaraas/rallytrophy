@@ -38,20 +38,20 @@ struct ViewVector {
 
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
+// 2026-12-24 (iteration 341): the world matrix by name (was `this` as a float array). Previous lines: commit a8c87605.
 // original: FUN_004b78f0
 void Camera::UpdateBasis()
 {
-    const float* source = (const float*)this;
     ViewVector& forward = *(ViewVector*)&basis.m[8];
     ViewVector& up = *(ViewVector*)&basis.m[4];
-    basis.m[8] = -source[0x80 / 4];
-    basis.m[10] = -source[0x88 / 4];
+    basis.m[8] = -world.m[8];
+    basis.m[10] = -world.m[10];
     up.Set(0, 1, 0);
     basis.m[9] = 0;
     if (forward.SquaredLength() < 0.001f) {
-        basis.m[8] = -source[0x70 / 4];
+        basis.m[8] = -world.m[4];
         basis.m[9] = 0;
-        basis.m[10] = -source[0x78 / 4];
+        basis.m[10] = -world.m[6];
     }
     const float* cb = &forward.x;
     const float* ca = &up.x;

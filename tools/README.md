@@ -25,6 +25,13 @@ They expect locally supplied game files and toolchain components; see
   definite finding. NONMATCHING functions pair fields through runs of equal bytes; the rest are skipped.
   Commutative swaps (`fld a; fmul b` vs `fld b; fmul a`) show up too: same result, other operand order.
 - [`phantoms.py`](phantoms.py): phantom-declaration audit (a member declared on a class the original defines it on another class). Text evidence from address comments in include/ and src/, object evidence from reloccheck's resolution of undefined `?Name@Class@@` call targets; writes `analysis/phantom-findings.txt`, exit 1 on definite findings. `phantoms.py [--quiet] [--no-objs] [--no-write]`; run `match.py` first for the object evidence.
+- [`linkcheck.py`](linkcheck.py): whole-program link audit over all objects in build/obj (run `match.py` first; about 10 s): undefined symbols by group with original addresses, duplicates, inline copies that differ, data contents, vtable slots, original code no list covers, and the C++ initializer table against our objects. `--list GROUP[,GROUP]|all` prints members; `--with-data` counts what is left with the output of `mkdata.py` and `mkimplib.py`; `--link DIR` does that and runs LINK.EXE with /FORCE and a map file (the resulting `*.image` holds the game's data: never run it, delete it afterwards).
+- [`link.py`](link.py): links the whole program with the VC6 linker into `build/link/RallyTrophy.exe` (all objects, `mkdata.py`'s data, the import libraries, the resources from your own exe; never run it or commit it)
+  and compares it with the original: header settings, imports, section sizes, functions at their address, function and initializer order, variables with two storages. `build/link/stubs.txt` lists every
+  stand-in for a name without a definition (`alias`, `folded`, `break` = int 3). A second image with the functions in the original's order shows what would still differ if the order were right.
+  Run `match.py` first; about 25 s; `--list PART|all` prints the members. Results and the to-do list: [`analysis/linking.md`](../analysis/linking.md).
+- [`mkdata.py`](mkdata.py): writes `build/gamedata.obj`, a COFF object with every global our objects use and no source defines: the original's bytes (from your own `orig/RallyTrophy.exe`; never commit it), pointers as relocations to our symbols. Reports variables that exist twice in our objects (`split`) and pointers without a symbol. `--list` prints every item with address, size and users.
+- [`mkimplib.py`](mkimplib.py): writes `build/implib/*.def` and `*.lib` for the DLLs the toolchain has no import library for (mss32, binkw32, dinput8), from the import names in the original.
 - [`relocset.py`](relocset.py): the order-insensitive companion for NONMATCHING code, where `reloccheck.py`
   skips unpaired fields. Compares the multiset of resolved relocation targets of a function with the
   original's (strings and floats by content, calls and globals by address, imports by API) and prints what
@@ -61,7 +68,17 @@ They expect locally supplied game files and toolchain components; see
   original contains inlined x87 `__asm` helpers the build lacks.
 - [`numdiff.py`](numdiff.py): list instruction pairs of NONMATCHING functions that differ only in one number;
   finds wrong field offsets, struct sizes and constants in the source (many hits are only a different pointer anchor).
-- [`x87check.py`](x87check.py): list x87 arithmetic chunks that differ between
+- [`formats/check.py`](formats/check.py): readers for every file format, checked against all real game files; see
+  [`docs/formats`](../docs/formats/README.md).
+- [`playtest.py`](playtest.py): starts a game executable on an invisible display with a time limit, takes screenshots and
+  compares the files it opens with those of the original. Never types a product key.
+- [`zlibcheck.py`](zlibcheck.py): compiles `third_party/zlib-1.1.3` (`/Od`) into `build/zlib/zlib.lib` and compares its
+  code, jump tables and data with the original (2 s; all 28 functions exact). `link.py` runs it.
+- [`x87check.py`](x87check.py): `--exact [--part I/N]` checks every byte-exact function
+  for wrong or swapped float globals and literals, which `match.py` masks (x87 operands
+  resolved, plus the symbolic comparison); ends with a SUMMARY line of functions checked,
+  skipped (with the reason) and with findings; 8 parts, 4 at a time, take about 2 minutes.
+  Without it, for NONMATCHING work: list x87 arithmetic chunks that differ between
   the original and the build (real operands), to spot wrong sum order, dropped
   terms or wrong fields; `--all --quiet` summarises every NONMATCHING function.
   `--sym` evaluates the x87 stack symbolically and prints only float stores,

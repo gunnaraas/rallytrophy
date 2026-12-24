@@ -20,7 +20,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);
 #endif
-    virtual void Draw(int unused);
+    virtual void Draw(int unused) {}
 #if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
     void SetValue120(int v);           // 0x4243b0
 #endif
@@ -28,7 +28,10 @@ public:
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20
-    int unk30[5];                      // 0x30
+    int unk30[2];                      // 0x30
+    float textScaleX;                  // 0x38: screen width / 1024 * 32 (as MenuManager)
+    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    int unk40;                         // 0x40: -1 after Setup
     MenuLabel two[2];                  // 0x44
     MenuLabel six[6];                  // 0x8c
     int unk164;                        // 0x164
@@ -43,7 +46,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
 // 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
 // screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:

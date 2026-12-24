@@ -4,6 +4,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_45dac0.h"
+#include "unk_4b3470.h"
 
 // 2026-12-15 (iteration 211): the SunCar view is gone, Car::body is the CarBody (world matrix at +0x60, boxC at +0xb8).
 #if 0
@@ -14,10 +15,6 @@ struct SunCar {
 };
 #endif
 
-bool PointInTriangle(const Vec3* point, const SunTri* tri, const SunVertex* a, const SunVertex* b,
-                     const SunVertex* c); // 0x4b3ee0
-void BarycentricWeights(const SunVertex* a, const SunVertex* b, const SunVertex* c, const Vec3* point,
-                        Vec3* weights); // 0x4b3470
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -141,21 +138,21 @@ float Car::SunFactor(DrawContext* context)
             float eps = 0.00001f;
             const SunTri* list = tri; // read by index; tri walks alongside for nx and the call
             for (int j = 0; j != n; j++, tri++, idx += 3) {
-                if (*(int*)&list[j].ny >= *(int*)&eps) {
+                if (*(int*)&list[j].normal.y >= *(int*)&eps) {
                     if (SphereHit(&list[j].cx, list[j].radius, p)) {
-                        float h = p.z * list[j].nz;
-                        h += p.y * list[j].ny;
-                        h += p.x * tri->nx;
+                        float h = p.z * list[j].normal.z;
+                        h += p.y * list[j].normal.y;
+                        h += p.x * tri->normal.x;
                         h = h - list[j].d;
                         if (!(*(unsigned*)&h & 0x80000000)) {
-                            float t = h / list[j].ny;
+                            float t = h / list[j].normal.y;
                             if (!(t > best)) {
                                 Vec3 cand(p);
                                 cand.y -= t;
                                 const SunVertex* c = &verts[idx[2]];
                                 const SunVertex* b = &verts[idx[1]];
                                 const SunVertex* a = &verts[idx[0]];
-                                if (PointInTriangle(&cand, tri, a, b, c)) {
+                                if (PointInTriangle(&cand, &tri->normal, &a->position, &b->position, &c->position)) {
                                     best = t;
                                     hitTri = tri;
                                     hitA = a;
@@ -181,7 +178,7 @@ float Car::SunFactor(DrawContext* context)
     }
     if (hitTri) {
         Vec3 w;
-        BarycentricWeights(hitA, hitB, hitC, &hit, &w);
+        BarycentricWeights(&hitA->position, &hitB->position, &hitC->position, &hit, &w);
         return (hitA->shade * w.x + hitB->shade * w.y + hitC->shade * w.z) * (1.0f / 255.0f);
     }
     return 1.0f;

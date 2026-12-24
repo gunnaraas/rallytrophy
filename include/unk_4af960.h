@@ -6,15 +6,8 @@
 #include "scene_object.h"
 #include "unk_481390.h"
 
-struct BmfMeshes {
-    void Insert(SceneEntry*, float); // 0x4a66e0
-    int a, b;
-};
-class BmfObject : public SceneNode {
-public:
-    BmfObject(); // 0x4a6890
-    BmfMeshes meshes;
-};
+// 2026-12-24 (iteration 336): BmfObject was the ModelObject, BmfMeshes its MeshList. Previous lines: commit f36ec135.
+#include "model_object.h"
 // 2026-12-15 (iteration 228): BmfTextures is TextureCacheState (include/texture_cache.h; src/unk_4aed60.cpp defines 0x4aee00..0x4af030); old text:
 #if 0
 class BmfTextures {
@@ -24,26 +17,8 @@ public:
 };
 #endif
 #include "texture_cache.h"
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class BmfPath : public std::string {
-public:
-    void Prefix(unsigned int pos, const std::string&, unsigned int start, unsigned int n); // 0x4b26f0
-};
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct BmfString : public ModelRecordString {
-    BmfString() {}
-    BmfString(const char* s) { AssignText(s, strlen(s)); }
-    BmfString(const std::string& s) { Assign(s, 0, std::string::npos); }
-    void AssignText(const char*, unsigned int); // 0x404ba0
-    void Append(unsigned int, char); // 0x408d10
-    std::string& Str() { return *(std::string*)this; }
-};
-class BmfPointerVector : public std::vector<void*> {
-public:
-    void Insert(iterator, unsigned int, void* const&); // 0x4bc680
-};
+// 2026-12-24 (iteration 340): BmfPath and BmfString are std::string (commit 14e29c31).
+// 2026-12-24 (iteration 336): BmfPointerVector was the std::vector<void*>. Previous lines: commit f36ec135.
 // 2026-12-17 (iteration 262): BmfTag retired: ModelFile::ModelFile and ModelFile::ReadMesh copy the chunk as a real ModelNamedValue
 // (include/unk_4af230.h) and test tag.name (were BmfTag compared through a cast to std::string); bytes unchanged. Old text:
 #if 0

@@ -12329,3 +12329,332 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   AddLayer), not the sprites. 24 forms, none better (digits written out at each key: same 12 raw lines, numbers 101 / 100 / 95).
 - Merge review (grid of 303 forms, all combinations of dropping our locals `glow`, `map`, `sk`, `t` / `o`, `glowSize`, the member / local `sky`, copy-constructed `layer`, whole vectors): the first ones are neutral alone and give 72 raw lines
   in pairs, the others are worse alone. None under 12. The locals of the ring loop are not the cause.
+
+## Iteration 335, second part (RainEffect::Update exact) (2026-12-24)
+
+- RainEffect::Update 0x473470: 36 -> EXACT, no steering. RULE (traced, c2 0x1070cff9 / 0x107081d7): the hidden `this` of an inlined member function carries the object's address typed as its FIRST FIELD
+  (4 bytes for Vec3), a `Vec3&` argument carries it typed as the whole object (12 bytes). `address + 4` becomes a field symbol in the first round only below that size. So a free helper `Scale(Vec3&, k)`
+  numbers y and z early, a member `v *= k` numbers them after the shared-expression pass. The operand order of products and sums on y / z therefore tells whether the original used a member or a free helper.
+  A wrong order on y / z only (x right) is the sign of a free helper of OURS standing in for a member, or the reverse.
+- New in include/vec3.h: `Vec3& operator*=(float)`. +4 symbols: FUN_004a2440 flipped (exact only at +0..+2 or +22 and more here). Paid by removing the unused struct CullSphere (include/unk_46e880.h; its class
+  is SceneBounds since iteration 215). Not usable as payment: the unused forward declaration `struct RotMatrix;` and GetRefreshCount (LoadConfig flips), both refresh getters (SnowFall flips).
+- ViewObject::previousPosition is a Vec3 (was float[3]); all users exact, the cast in RainEffect::Update is gone.
+- The three rebuild agents were cut off by a restart; the exact form was recovered from the saved transcript.
+- Checks: 2082 / 3, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 3, ehcheck 2, phantoms 401.
+
+## Iteration 336, first part (StageSign::Step exact) (2026-12-24)
+
+- StageSign::Step 0x40a850: 18 -> EXACT, one tagged fakematch (`float rq = s.x * s.x;` as a step of its own). (1) `dir *= 1.0f / dir.Length()` as the member operator: raw diff 10 -> 2 lines (found by compiling,
+  the numbers were not traced again). (2) `fstp [g.y]` before the load of force.x (traced, replayed): `Vec3 g(0.0f, c->Mass() * -14.715f, 0.0f)` puts g's EH mark between that store and the load, AND the 81-entry
+  scheduling window has to end right after the load. CORRECTION to iteration 332: the EH mark was ruled out there, but only at other window positions. Lesson: a scheduling idea is void only when tested
+  together with the window position it needs.
+- The free Scale helper of src/unk_40a640.cpp is gone; s, distSq, b and the final tests are whole-vector or one-expression forms. They count together (single ones changed back are not exact).
+- Leads step_331_one_swap.patch and step_334_plain_forms.patch are obsolete (kept for the record), as is raineffect_332_32bytes.patch.
+- CarBody::Respond, unwind state 17: LEAD analysis/leads/respond_335_four_helpers.patch: the slot is the original's, one swap left in loop 1 (the y product before the x product). In Respond the free Scale is right
+  (member `*=` for av, vel, F: 34 lines each). Collide / CollideWith share no force code with it; ResolveContacts is the sibling (follow-up running).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 401.
+- Respond follow-up (40 variants): the helpers tested in ResolveContacts. ClampAbove(float& v, float low), one call per float: 0 lines there; Invert(Vec3&): 0 with ClampAbove (4 alone); both fit, not proved.
+  ScaleBySign (5 signatures, 4 to 208 lines) and ClampAway (its constants differ between the two functions) are NOT the original's: respond_335_four_helpers.patch is numbering evidence only. Best supported lead:
+  analysis/leads/respond_335_shared_helpers.patch (GripForce, ClampAbove, Invert; slot -304, ResolveContacts exact, 12 diff lines left: the n.x order in `depth` and `q.x`, the force.x add). Missing: one symbol
+  fewer between loop 1 and `depth` without dropping a named scalar (dropping `eps` gives the numbers but slot -300).
+
+## Iteration 336, third part (InitEnvironment: natural source, condition computed) (2026-12-24)
+
+- Stage::InitEnvironment 0x4137c0: 6 bytes, unchanged, but eight invented locals are gone (sky, t, o, glow, map, msg, pp, sk). Correction to 335: the grid of 303 found "neutral alone, 72 lines in pairs" because the
+  inline budget (2 x body size, share = what is left / sites left) was used up exactly at `env += num`; the digits written straight into the keys add the 19 nodes that all the natural forms together need (1945 of 1943 to 1973).
+  Lesson: when natural forms fail only in pairs, compute the body size with inlsim.py before calling them wrong.
+- Condition (traced, replayed, confirmed by a diagnostic): -1 / 0xb / 1 are the 4th to 6th of the seven web numbers freed by the second region split; a batch pops in descending order, so no change of numbers helps. The
+  original needs 0xb on the LOWEST: `rings` must have no register web (live in memory) and the web of 10 must reuse a low number (23). The second holds now, the first does not. No natural construct for it is known:
+  inlined int& / int*, const int&, array of one, long, declared outside, while / break: still a web; volatile 94 lines; GetInt in the condition 530.
+- Ruled out: colour members (108 raw lines), blend pair (374), colour class (1016), digit helper (108), glow helper (20 to 80), particle helper (32 to 128), npos spellings (24, 790).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; the object checks unchanged.
+
+## Iteration 336, fourth part (ShadowUpdater::Update: nested inverse helper) (2026-12-24)
+
+- ShadowUpdater::Update 0x4b9d30: 16 bytes, code unchanged. FOUND: the inverse's translation is one inline level deeper, SetInverse(out, m) = SetInverseOf + SetTranslation(out, m) with one Dot in x, y, z order. All nine sums of
+  invBody / invCam / invProd are then right without dummy symbols (with one level invProd's first sum was wrong at all of 300 dummy counts). Lead: analysis/leads/shadowupdate_335_A_one_inverse_nested.patch (x87check 0 of 26, 38 bytes);
+  only the three invAxes sums are left: `right` needs x, z, y, `up` and `forward` y, z, x.
+- Leads B and C (one Length helper; Length() as a MatrixRow member) change the rounding of the lengths and are numbering evidence only. C gives side's and up's length order from one text, so our `double` y / z locals are suspect.
+- Ruled out: Dot as a member or with the row first, sums on m[] in the helper, the whole frame in one SetLookAt helper (36 bytes short).
+- Next: the three normalizations in the exact spelling of StageSign::Step (`dir *= 1.0f / dir.Length()` on a Vec3), on lead A.
+
+## Iteration 337, first part (CreateTextRenderers: cause known, text not recoverable) (2026-12-24)
+
+- Game::CreateTextRenderers 0x430cf0: code exact, unwind table 5 states against 11. The 1.00 build (0x42ee90) has the same code and FIVE states with our shape, so the six extra states came with 1.01. They have no cleanup, parent
+  -1, and stand after the five live ones: six `new` expressions that can never run (compiled: exact code and the original's table with six of them after the block, in any never-true form). Their class and text are not in
+  the exe (no cleanup entry; a literal used only in dead code is not written to the object). CLOSED: not landed, because any text would be invented. Corrects iteration 231 ("no extra font name in the exe" proves nothing).
+- Ruled out as live causes: Color by value / reference / temporary, classes with empty destructors, null delete, early return, unused std::string in `if (0)`, inline font helper, empty try (code grows).
+- METHOD: compare the unwind table and the code with the 1.00 build before looking for a cause: it dates the difference.
+
+## Iteration 337, second part (ShadowUpdater::Update: one Normalize member) (2026-12-24)
+
+- 16 bytes, code unchanged. FOUND (traced): the three normalizations fit ONE inline member for all rows, `MatrixRow::Normalize() { len = (float)sqrt(x*x + y*y + z*z); k = 1.0f / len; *this *= k; }`, without our `double` locals. k is
+  numbered before right.x (first used in the helper) and after forward.x / up.x (assigned earlier), which gives the original's x / k factor orders. Lead: analysis/leads/shadowupdate_336_D_member_normalize.patch (71 bytes, 46 raw
+  lines, reads like source; forward's length still rounds as (z+x)+y against (z+y)+x, so not merged).
+- Left, computed on lead D: (1) forward's y / z temporaries need numbers <= 1023 and right's >= 1024 (now 1054 / 1056, 1083 / 1085): 33 to 59 numbers fewer before them; (2) forward.x and up.x need low numbers of the body's own symbols
+  (below about 203, now 581 / 585), y and z late; (3) +6 own symbols (mod 8). (2) and (3) met by an illegal diagnostic: all twelve inverse sums right.
+- Ruled out: rows as Vec3& (y and z leave the x87 stack), Step's nested spelling (inline budget), free Normalize, SetRow, reference locals; the cross product with named rows (&axes.up.x), m + 4 or MatrixRow& (same code as &axes.m[4]).
+- Idea in work: the inverse helper runs three times before forward, so a form of it that is 11 to 19 numbers cheaper per call meets (1).
+
+## Iteration 337, third part (1.00 as a witness; Respond; steering removed) (2026-12-24)
+
+- CarBody::Respond: new text with fewer invented locals (GripForce, ClampAbove and Invert shared with ResolveContacts, `limit` as one ?:, 0.001f literals, `fv *= ct->f`): exact in 1.01, and with an int triangle id exact against
+  1.00 (0x41d420) too. unused3's slot -328 -> -300 (original -304): 4 bytes of named locals are missing before it. The 1.00 unwind table is the same as 1.01's. ScaleBySign and ClampAway stay refused.
+- Stage::InitEnvironment: 1.00 is 0x411f00 (v100.py misses it). Same registers there, so the cause is older than 1.01. FILTER: with these 55 inline sites the original's body has 1943 to 1946 nodes (1.00 calls _Eos at the first
+  env append, 1.01 does not). Only three source differences between the builds.
+- ShadowUpdater::Update: 1.00 (0x4b5400) has the same operand orders in all lengths, scalings and inverse sums although the code after them differs. Lead E, analysis/leads/shadowupdate_338_E_row_members.patch: 21 bytes, 26 raw
+  lines, x87check 0 of 26, one natural text without steering (MatrixRow::Set, Clear, Normalize, operator*=); condition (1) of the second part is met. NOT merged: the four members flip LoadConfig (6 bytes, symbol count).
+  Left: invProd.m[14], invAxes.m[13], invAxes.m[14] need y, z, x. Component-wise forms of the position, zero row and up (60 mixes) are worse (30 to 68 lines).
+- STEERING: 10 fakematch tags resolved with natural code (live tags 188 -> 178) and seven file-local scale helpers replaced by Vec3::operator*=: FUN_0041c540, SpawnCoreB, CarParticles (no-op store), CarEmitterC::Render (2),
+  MeshModel::Refresh (volatile), ViewManager::FUN_00458150, ApplySuspensionForces, SkidMarks::AddSegment, H_Normalize. Whole-vector forms count together: change all vector statements of a block before judging one.
+- match.py masks the operands of globals: a variant that swaps globals counts only after reloccheck (FUN_00458150 member by member passes match and fails there).
+- Nearly natural, left as they are: Stage::AddPoint 4 bytes, CarLight::Render 2, Collide's ScaleEdge 6, ProjectMeshes without `face` 6, Prepare 2 to 14, MeshSet::Interp 3, UpdatePredictedTarget 4, TraceNodeSweep 4
+  (lead tracenodesweep_337_whole_vectors.patch).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 400.
+
+## Iteration 338, first part (Respond complete) (2026-12-24)
+
+- CarBody::Respond 0x41ef60: unwind table equal now (unused3 at -304), code exact in 1.01 and 1.00. The missing local is a named value of loop 2: `float grip = SurfaceValue(...) * 9.81f;`. Which value had the name is a guess (the
+  friction before `* 9.81f` or the elasticity before `imp *` give the same). ehcheck 2 -> 1; the last one is CreateTextRenderers (closed, iteration 337). The leads respond_*.patch are obsolete.
+- Stage::InitEnvironment, CORRECTION to 336: "`rings` lives in memory" is not the original's cause (there it shares [esp+0x38] with the throw's temporary; every form that keeps it in memory moves the frame: 94 to 602 lines).
+  Condition recounted: the third region split leaves seven web numbers and -1 / 0xb / 1 take the 4th to 6th; the original needs 0xb on the last one: two numbers fewer, or two more pieces taken before -1. 33 forms with equal
+  code all keep seven and three. Open lead: the web of &texCache shared by SetBase and AddLayer is one of the seven; no form found that unshares it.
+
+## Iteration 338, second part (ShadowUpdater::Update parked) (2026-12-24)
+
+- 16 bytes in the source, lead E 21; no gain from 163 more compiles. The symbol numbers of the function replay exactly from one trace (scripts: analysis/leads/shadowupdate_338_model/, paths need fixing): own / field symbols and
+  temporaries take blocks of 32 from one counter, freed numbers are reused last in, first out. On lead E no single shift (up to 96 symbols at any point, or any one removal) makes the three open sums right; the two lengths fix the
+  block count. Needed: position.x of prod at 648 to 650 (it is 391), up's and forward's y / z below about 648 with z before y, right's above. The rows are not named in the body (the scaling loads y and z before k).
+- CORRECTION to iteration 337, second part: condition (2) (own numbers for up.x and forward.x) does not make the invAxes sums right on lead E.
+- PARKED until there is a new structural idea.
+
+## Iteration 338, third part (the first whole-program link audit) (2026-12-24)
+
+- CORRECTION OF THE TOTAL: functions.csv / functions_extra.csv miss real code, so "of 2085" is too low. Checked in the exe (real prologues, not listed, pointer references): 0x4208c0 (1250 bytes, StageScreen::Setup), 0x424590 (909,
+  MenuScreen8DC::Setup), 0x4301b0 (504, GameScreen24FC::Draw), 0x4a6e50 (642), 0x4a70e0 (129), 0x4a7170 (604; ModelObject's vtable slots 3, 4, 6), 0x4bcd50 (295, qsort comparator); 0x497f80 (41, no reference found); stubs 0x403260,
+  0x4205d0, 0x4aac00, 0x4b5410. Sizes as reported by the audit.
+- New tool: tools/linkcheck.py (10 s, run match.py first): undefined and duplicate symbols by group, vtable slots, data contents, code outside the lists, C++ initializer order. Baseline: 1220 undefined (517 data, 401 alias, 118 import,
+  86 folded, 64 library, 20 + 3 library problems, 7 without a body, 4 unknown), 1 duplicate, 24 wrong vtable slots in 12 vtables, 13 untracked pieces, 12 initializers missing.
+- WRONG VTABLES: ModelObject and CarBody inherit SceneNode's functions where the original overrides them (Draw, SetBaked, CheckTriangles, UpdateBoundsFromMesh are declared non-virtual); nine effect classes lack slot 6 (0x477080); EffectBase
+  has a virtual the original has not; RaceMode::Reset / Slot4 / Update are pure in the original.
+- WRONG EXCEPTION TYPE, fixed at 26 throws: the original throws std::runtime_error, ours threw logic_error / assertion_error. match.py could not see it (relocation). Left: ColLogicError (4).
+- /alternatename directives are ignored by the VC6 linker (LNK4044). The original links LIBCMT (/MT); with /MT 2070 of 2083 still match (LoadConfig and 12 $E stubs differ).
+- Link order = address order. Missing initializers: 0x403220, 0x4205a0, 0x427600, 0x43a390, 0x4a4c20, 0x4a7ee0, 0x4aabc0, 0x4b5350.
+
+## Iteration 338, fourth part (steering round two; the parentheses lever) (2026-12-24)
+
+- 19 steered forms replaced; 12 with natural code (CarLight::Render, SetMaterialMode, SoundSource::Reset, Stage::Reset, ExhaustSmoke, T_56b0b0::Update, LoadScreen::Draw, DrawVideo, AiVelocity::Length, Tri3::Overlap ...); 7 with a
+  simpler form that still steers through redundant parentheses and keeps a fakematch tag (Collide's ScaleEdge, StageSign::Step, PhysicsStep's LengthSq, UpdateSounds, UpdateLookAheadTarget, WriteState, FUN_004a0420).
+  The agent counted 178 -> 159 by its own filter, all 19 as resolved.
+- LEVER (found by trial, not traced): redundant parentheses around a float operand, or sqrtf / fabsf's own float parameter, give the value its own x87 copy like a named temp. Integers do not react. HYPOTHESIS: the original had macros
+  (`#define SQR(x) ((x) * (x))`, a parenthesised dot product), which would give such parentheses naturally at every use. Worth testing on the open functions: one macro for all uses, not parentheses at single spots.
+- CameraPreset::lookAt / position and DAT_00508c98 are Vec3, three casts gone, no initializer added.
+- Leads: loadtyredynamics_338_whole_vectors.patch, barycentricweights_338_no_reads.patch, caremitterc_render_338_dotxzy.patch.
+
+## Iteration 338, fifth part (451 names) (2026-12-24)
+
+- 407 globals and 44 functions named by evidence (5868 uses): analysis/globals.csv has address, name, type and evidence. Most used: g_renderDevice (1008), g_screenScaleX / Y, g_game, g_mouseInput, g_soundSystem, g_keyPressed.
+  Only code changed; comments keep the old names, the declarations carry the address.
+- Tools: reloccheck.embedded_address reads globals.csv (also for relocset, ehcheck, insdiff, x87check, linkcheck). A swapped pair of globals in RunConfirmDialog is still reported (2 definite), as are two swapped addresses in the csv (175).
+  A NEW GLOBAL NAME NEEDS A ROW in globals.csv, otherwise the relocation check loses its address.
+- Merging a workspace made before this commit: run the rename script on the base copy and on the workspace first, then merge.
+- Left: 34 data names with weak evidence, 30 functions (empty, folded, thunks). 108 read-only constants (439 uses) are plain literals and still DAT_004e....
+- C_Profile::SaveSlot (src/unk_44ea60.cpp) is SaveGame::SaveSlot: a wrong-class method that phantoms.py misses (no address on the line).
+
+## Iteration 339, first part (the macro hypothesis is wrong; what parentheses do) (2026-12-24)
+
+- RULE (traced, list at c2 0x1070592f): c1xx emits a unary node (op 0x162) for a parenthesised float expression only if an operator is left inside: a product, a sum, a field address `pointer + offset`. Nothing for (x) on a local or
+  parameter, (p->x) at offset 0, or a constant field of a frame local. No instruction comes from it; it costs one temporary number, and a parenthesised memory operand gets depth 1, so it sorts before a plain one. If only y and z
+  are marked, the x term goes last. `(a).x` marks nothing, so a usual DOT3 macro adds only its outer pair.
+- CONTRADICTED: macros with parenthesised arguments (SQR, DOT3, LENGTH, SCALE) as the original's text. ShadowUpdater::Update: 625,680 simulated cases on leads E and A never leave fewer than 3 of 12 sums wrong; built forms 36 to 512
+  lines against 22 / 26. AddPoint, BarycentricWeights, ProjectMeshes, Prepare: no uniform form fits. Its inverse needs a real inline function with reference parameters.
+- CarEmitterC::Render: `DotXZY(a, b) = (a.x * b.x + a.z * b.z) + a.y * b.y` (ParallelShadow's text) for the three-step helper: 12 -> 8 lines, lead caremitterc_render_339_dotxzy_expr.patch.
+- The model scripts must skip symbol kinds 7 and 8 (doubles have a class of their own): auto.py corrected.
+
+## Iteration 339, second part (methods on the wrong class: 400 -> 211) (2026-12-24)
+
+- 189 definite phantoms fewer (400 -> 211 on the merged state), 161 undefined symbols fewer (1218 -> 1057; aliases 401 -> 259), about 1800 lines fewer. Stand-in views replaced by the real classes: Texture, Sprite, Stage, SampleHolder, std::string, std::vector,
+  UIRect, TimedLists, DynamicMesh, MeshModel, CStr. New headers: cstr.h, file_cipher.h, hit_rects.h, surface_zone.h. Base of the work: commit f36ec135.
+- LEVER: plain push_back or resize(0) on the real vector often matches where an expanded insert was written by hand. MeshModel::operator= also needed `!= 0` tests and no chunk local.
+- Symbol-count reactors flipped between the groups and were settled by retiring three classes without users: Coord (FUN_004a2440, LoadSlot), StModelFile (LoadConfig), WorldMatrix (SnowFall).
+- New tags: LAYOUT_POINT in hit_rects.h, a `name` local in 0x434e00.
+- Real type tried, bytes differ (undone): TextureLoader (InitEnvironment 6 -> 737), C_Item (0x424960), PtrVec (Car::Car, 61 bytes short), BlkVec (ReadBlock), CacheBatch, DrawVec, CreditVector, H4c_Vec, TSE_View, H2c_* (0x4286d0),
+  ModelBufferVector in UploadVertices, MeshChunkVec::Ins (0x4a6ac0, 3 bytes). About 55 string stand-ins tried directly: 3 converted, most others change size or need conversion by hand.
+- Open: MeshChunk -> DynamicMesh (2), StageGrid::Cell (1). The Release rows are folded bodies with correct declarations; SunMeshList is a documented fakematch.
+
+## Iteration 339, third part (the missing functions, literals, a link with real data) (2026-12-24)
+
+- THE TOTAL IS NOW 2099 (was 2085): 9 functions the lists had missed and 5 initialiser entries, all exact. 0x4bcd50 DrawCompare, 0x497f80 vector<InputDevice> destructor, 0x4301b0 GameScreen24FC::Draw, 0x424590 MenuScreen8DC::Setup,
+  0x4208c0 StageScreen::Setup, and the destructors of four static objects (0x403260, 0x4205d0, 0x4aac00, 0x4b5410). STILL MISSING: ModelObject 0x4a6e50, 0x4a70e0, 0x4a7170 (being written); linkcheck lists 5 untracked pieces.
+- Static data members: VC6 guards the destructor of a static data MEMBER only; a guarded initialiser is evidence for one (FontPen::end 0x579bd0, BasisMatrix::identity 0x57b980).
+- 240 of 242 placeholder float names became literals (163) or static const (77). MEASURED: the original's linker pools float literals across objects (335 of 361 values have one address); a second address for a value means a named
+  constant. (reloccheck.py's comment "no pooling" is wrong.) As literals such constants give other code or swapped operands that match.py masks. Left: AIDriver::ObstacleSideDistance, TraceNodeSweep (one each).
+- tools/mkdata.py writes build/gamedata.obj from the user's own exe (never commit it); tools/mkimplib.py writes import libraries for mss32, binkw32, dinput8. linkcheck.py --with-data: 355 names left (261 alias, 70 folded, 21 library,
+  3 unknown). With aliases generated for these the audit's link failed on 12 names, 7 of which are written now.
+- 22 tables defined in source; hidden imports have their API names (the SecuROM slot DAT_0059b2f8 is several APIs); bumper and interior camera globals are CameraTable::presets[7] and [8].position.
+- LEFT for a running image: 14 variables with two storages (unk_46fdf0's shadow planes and matrices, unk_4b7a40's draw queue members), 23 vtable slots, 8 missing and 19 extra initialisers, ignored /alternatename, no resources. Unclaimed data
+  0x500e9c..0x5012d0: a pace-note table.
+- SetupDlgProc (0x4a2440) flipped after the merge and was settled by moving GetDefaultPoint and AnsiToWide into unk_481390.h; it was exact at +2 to +46 symbols except 9, 29, 34. Parameter names in member declarations do not count there.
+- phantoms 211 -> 214: StrT::assign, InlStr::Grow, InlStr::Eos (stand-ins StageScreen::Setup needs; with four real std::string members Setup is exact but Layout 0x421fa0 is not). To be removed with the string work.
+
+## Iteration 339, fourth part (ModelObject complete, every vtable right) (2026-12-24)
+
+- THE TOTAL IS NOW 2102: 0x4a6e50 (642), 0x4a70e0 (129) and 0x4a7170 (604), ModelObject's vtable slots 3, 4 and 6, written and exact (two fakematch tags). Exact: 2100. linkcheck: 2 untracked pieces left.
+- WRONG VTABLE SLOTS 24 -> 0. ModelObject's and CarBody's overrides are virtual; nine effect classes override slot 6 (Draw calls Render); EffectBase::Clear is gone; RaceMode Update / Slot4 / Reset are pure. After the merge WindowRain::Draw
+  had the old parameter types and so was a new slot 9 instead of the override: a signature that differs from the base is silent in C++, linkcheck's vtable section is the check for it.
+- Symbol-count ties, settled by real changes: StageConfigLoader::LoadConfig by retiring seven classes nobody used (AnimVec, SVirtual, StVirt, U40Empty, NodeTag, NodeTag0, SpriteBase); SetupDlgProc by naming the 16 controls of the dialog
+  in an enum (each enumerator is a symbol; #define is not).
+- New tool: tools/unused.py [src/FILE] lists classes, methods and externs in include/ that no code uses. Left: Elem16A, Elem16B, VidPoly, SceneDt, FlareString, FlareStringInl, Raw3, EnvVec, EnvBlock.
+- How to measure a tie: compile copies with k = 1..63 extra `extern int` after the last #include and note which k are exact; then look for a real change of that size.
+
+## Iteration 339, fifth part (the tables in source; names for config types, difficulty and game mode) (2026-12-24)
+
+- 24 ConfigKey tables (about 1000 entries) and 12 other tables and scalar groups are defined in source, checked against the exe (bytes and strings). MusicSet has 14 sets, not 4 (4..8 rally, 9..13 ambience). The checksum arrays of the car, engine and tyre
+  ini files start one entry later than thought (0x4fb134, 0x4fb18c, 0x4fb1e4; [22] each, index b - 1). Undefined data 388 -> 342.
+- 0x500e9c..0x5012d0 (pace notes: wav, text, number; starts with "data/global/editor/notes.tga") has no reader in the program: left over from the editor. Not defined.
+- include/config_type.h (ConfigType, from Config::Define and Load) and include/game_options.h (Difficulty, GameMode, from the menu texts): numbers replaced in 25 and 15 files, headers of their own because of the symbol-count ties.
+  unk_411170.cpp includes config_type.h only before its tables at the end of the file (LoadConfig's tie: exact with this order, SceneDt retired and game_options.h at the top).
+
+## Iteration 340, first part (why the string stand-ins existed; 13 functions with real std::string) (2026-12-24)
+
+- CAUSE: our source lacked small inline accessors. Every inline call is a site in VC6's inline budget; without them the budget reaches further into the std::string operations than in the original, and the hand-made stand-ins hid that. Plain std::string
+  plus accessors (Player::GetPlace / SetPlace ..., Color::operator=, SlotRecord getters) gives the original's calls. That the accessors existed is inferred from the budget; their names are ours.
+- Converted, exact: ReplayFiles::SaveChamp, SaveGame::SaveSlot / LoadSlot / GetSlotInfo (30 Bal() calls gone), the DrawField of three menus, TrackSelectMenu's constructor and Setup, Game::ConfirmExit and ConfirmDialog (two), MenuScreenA48::Setup, LoadRallyData
+  except its last three string operations (tagged). MenuPoint (unk_441370.h) is inferred from the constructor's budget.
+- phantoms 214 -> 168, undefined 886 -> 836 (302 with the generated data).
+- Left, tried: LoadRallyData 2 bytes (order of two terminator stores); TrackSelectMenu::Run needs 9 to 21 more sites after its last string use; PlayerNameMenu::Run about 20; GameScreen1E9C::Setup 535 bytes.
+- Left, not tried: stand-ins in unk_44ea60, 445e80, 427600, 42c2b0, 452b20, 45e480, 414fe0, 420490, 4856e0, 491fb0, 4741a0, 4af230, 4af960, 465e90, 4666a0, 4b7a40, 409690, config.cpp, loading_replay.h; then the vectors.
+- Game+0x3680 (the "per-stage records") is rally[n - 1].firstArcade: the views of include/stage_record.h can be retired.
+- include/net_messages.h: the race messages moved out of unk_481390.h (only two files use them). This also settled the symbol-count ties of SnowFall::SnowFall and Car::Car; LoadConfig is exact with config_type.h at the top again.
+- include/unk_4ade80.h, unk_4ae4b0.h and unk_4b7a40.h each hold a partial copy of the render device's vtable under another name (Slot...): they should become RenderDevice (rallytrophy.h).
+
+## Iteration 340, second part (link blockers; 283 class members named) (2026-12-24)
+
+- THE TOTAL IS NOW 2110: 8 initialiser entries added and exact (0x427600, 0x427610, 0x43a390, 0x43a3a0, 0x4a4c20, 0x4a4c30, 0x4a7ee0, 0x4a7ef0). Exact: 2108.
+- BEHAVIOUR BUGS FIXED that no byte check shows: FastMathTables was never constructed; g_edgePairs was constructed twice; DrawViews cleared separate copies of the draw queue's lists; the archive signature's length was never set.
+- BEHAVIOUR BUGS OPEN: Prepare writes g_shadowPlane0..2 and ProjectMeshes reads g_shadowPlanes, two storages for one array (lead prepare_340_one_plane_array.patch: Prepare then differs in one operand order); g_shadowSphere is really two variables
+  (lead shadow_340_centre_radius_split.patch, 1 byte); ColLogicError (4 throws in unk_409690 and unk_419f00) should be std::runtime_error.
+- Link: undefined 836 -> 728, 230 with the generated data (213 alias, 11 folded, 3 unknown, 3 zlib), no duplicates. Initialisers: 3 missing (ctype guards of units we lack) and 14 extra (11 guards of our unit splits, 3 instantiation pointers).
+- 283 members in 50 classes named by evidence: analysis/fields.csv. The renderer's names come from bbdx8.dll (1.00), whose vtable was aligned with the game's slots: each slot is named after the Direct3D 8 call it makes. RenderDevice::Clear(color) only stored
+  the colour and is SetClearColor now; the old vf24 is the real Clear. FB3_Career::stageTime holds Player::maxSpeed (a wrong name, not changed).
+- 1008 placeholder places are left, 727 of the 818 members occur only in their declaration.
+- Merging a workspace made before this commit: apply the member names to its base and to the workspace first (fields.py, kept in the session's scratch folder; it needs libclang).
+
+## Iteration 340, third part (steering round three) (2026-12-24)
+
+- Live fakematch tags 310 -> 292 by the agent's filter (all of src and include; 91 of them std::string stand-ins, 13 symbol-count tags of unk_411600.h); list with addresses: analysis/leads/steering_tags_340.txt (state of commit 2e8ec187 plus this round).
+- Replaced, exact: NameMenu (six discarded size() calls stood for the inline helpers PrintRightAligned, ClearInput, StartTextInput), Config::ParseString (resize(0)), RaceSession::Run and RunAttract (fillers are arrays: inputArgument[4], tasks[8], number[5]),
+  PhysicsStep (six unused locals gone), ReleaseSample (List::Remove), 0x443790, RebuildLights, PointsScreen; volatiles without a tag removed in ten files.
+- LEVERS: `T* const& x = member;` often replaces a volatile re-read; resize(0) calls erase out of line and may replace the C_ERASE / EraseCall stand-ins.
+- Stays, best plain form in bytes: UpdateWheelContact 13, 0x41ca70 6, SegmentInfo::Update 1, 0x4021b0 3, 0x4a3a00 3, AvoidObstacles 6, 0x433bc0 8, ModelObject::Draw 5, Respond's four-term sum 20, 0x49c130 14, CityLight 10, DrawRepair 17.
+- Ugly without a tag, open: SceneNode::SceneNode 0x4b2830 (raw offsets through volatile pointers), five particle spawners in unk_479170, volatiles in unk_4ba5f0, 4563e0, 452530, 45ad10, 43f9e0, 403230.
+
+## Iteration 340, fourth part (the shadow planes have one storage) (2026-12-24)
+
+- BEHAVIOUR BUG FIXED: ParallelShadow::Prepare writes and ProjectMeshes reads one g_shadowPlanes[3] now (they were two storages); g_shadowRadius (0x5096e4) and g_shadowCentre (0x5096e8) are two variables. Both functions exact; Prepare holds one
+  steered name (`right`) instead of six. mkdata finds no split variable any more.
+- Cause (traced): only the third light test needed help, the light row must be numbered after the caster's row; parameter numbers come from a last-in first-out free list. Lead: with one plain Dot() (x, y, z) everywhere VC6 itself gives the original's
+  orders in the light tests and in plane 0; planes 1 and 2 are left (12 lines; needs number(c.x) + 2 * number(plane 0 normal.x) = 2046 or 2047, is 2012): prepare_340_uniform_dot.patch, a diff between two scratch texts.
+- x87check.py stops with a KeyError on many functions (also these two): to be repaired.
+
+## Iteration 341, first part (x87check works again) (2026-12-24)
+
+- tools/x87check.py had skipped EVERY exact function with a KeyError (it took function sizes from the NONMATCHING table only). Repaired: sizes from triage.original_size, long integer expressions kept as digests (md5_transform hung), literals compared by value.
+  New: --exact [--part I/N], --check SRC:ADDR. All 2108 exact functions checked, 0 skipped, 0 findings: no swapped or wrong float global or literal in x87 code (517 functions have such code).
+- Proved by seven deliberate swaps, three of which match.py calls MATCH (two globals, a commuted operand, two literals). Limits: floats moved by integer instructions are not compared (reloccheck covers their relocations); the symbolic walk is unreliable in 256
+  functions, the operand comparison does not need it.
+
+## Iteration 341, second part (four workspaces merged: real types, raw offsets, strings, aliases) (2026-12-24)
+
+- Exact 2108 / 2110, unchanged. phantoms 163 -> 71 definite, 56 -> 35 suspect; undefined 720 -> 566, left with the generated data 229 -> 78 (alias 212 -> 68, folded 11 -> 7, unknown 3 -> 0). x87check --exact: 2108 checked, 0 findings.
+- Stage::InitEnvironment (still 6 bytes): TextureLoader is TextureCacheState (alias and header retired), StSceneState / FlareRect / Live() gone, weather values named (StageWeather). The real types need 1943 to 1973 inline nodes, two getters give them. The 6 bytes
+  (0xb / 1 registers) are unexplained: seven web numbers freed, three pieces before -1, in every equal-code form.
+- Untagged ugly code in src: volatile 43 -> 28, raw offsets 89 -> 9, `this` casts 108 -> 27, float values moved through int pointers 59 -> 25 lines. SaveGame::body has named members (SaveBody). CarState's "damage" byte is the gear-change progress.
+- std::string / std::vector in about 25 more functions (Frame 0x44ea60, NameMenu, DrawStageResults, InitSounds, LoadTyreDynamics, the model file reader ...). Real strings made earlier helpers redundant: NameMenu is exact with plain statements, without PrintRightAligned,
+  ClearInput and StartTextInput (part 3 of 340 had taken them for the original's helpers).
+- Declarations that named no real function: 60 aliases gone; wrong types found: 0x4b3ee0 returns bool, Car::PlaceAt takes (const Vec3&, const SceneTransform&), S414List had its two counts swapped, the sound initialiser returns int. src/sound.h was a second copy of include/sound.h: deleted.
+- ModelFile::ModelFile: file.Tell() instead of a free Tell(File*) is exact when the message is a temporary std::string in the throw, as in its siblings.
+- LoadConfig tie settled by names: StageSurface (215 indices R0..S4), the sizes of the two key tables, the digit places of the split keys (their definitions, 0x4f3bc8 / 0x4f3bd8, were missing). TOOL NOTE: shift.sh inserts after the LAST #include; with an include
+  below the function it measures declarations AFTER the function, which is a different window.
+- Leads: loadconfig_341_real_string.patch (all calls right, 3 bytes, the tie), loaddriver_341_real_string.patch (10 bytes, operand order in five appends), snowfall_340_loop_in_constructor.patch.
+
+## Iteration 342, first part (the last FUN_ / DAT_ names in live code) (2026-12-24)
+
+- Live placeholder names 83 -> 3 (64 renamed, 17 unused declarations removed, one was the compiler's initialiser of g_unusedPoint): analysis/names.csv with the evidence. The three left are written and never read: DAT_005012e0 (bit 3 of the second GetCaps word),
+  DAT_0057b970 (1 in BuildFromPoints), DAT_00581e24 (0 in TraceRay). The other ~500 FUN_ / DAT_ names occur only in comments. Guesses of purpose are marked in the csv: g_loadCarEnvMaps, DrawDebugText, g_fullScreenPos, g_fullScreenSize.
+- Existing names that are WRONG or vague (open): Car::damaged 0x1eb8 is the transparent ghost-car mode; RaceMode::GetStageValue tells whether cars have a shadow on the stage; CarInput button24 / button28 are reverse / pause; the empty calls on the BinkVideo should be
+  its member; g_carByRankingFilter, g_kickoutLimits and g_stageCarShadows start before their real table (first entry at +4, +4 and +11 ints). 18 fun_004xxxxx names of alternatename stand-ins are left.
+- Dead in the original: g_startDemo and g_loadCarEnvMaps are only ever 0, button28 (Escape) is never read.
+
+## Iteration 342, second part (one RenderDevice, one DrawContext, one Stage, one Car) (2026-12-24)
+
+- 15 copies of the render device's vtable are RenderDevice now; DrawContext has its own header (draw_context.h) in place of SessionDrawContextView, MirrorContext and SkyWorld; StageWiring, MirrorStage, W6_Stage, StageConfigLoader are Stage (LoadConfig is a Stage method: about 40 words
+  typed only for the symbol count went away); H6*, CarSnapView, StageCarView, CarModelView, RaceCar, H_Car, F/J_CarView are Car / Player / RaceMode. unk_411600.h, unk_4137c0.h, unk_468c40.h and text_device.h are deleted. 951 lines added, 2868 removed.
+- BEHAVIOUR BUGS FIXED: the four throws of ColLogicError are std::runtime_error (an outer catch of runtime_error would have missed them); g_adapterEntries (0x56b968) had two storages.
+- Slot types proved by the callers: GetAspect returns float, SetClearColor(ColorF), Clear(int), SetFog(int, Color*, ...), SetLight(SceneNode*, int), DrawImage(Texture*), the buffer slots take ModelUploadBuffer*.
+- Exact 2108 / 2110; phantoms 71 / 31; undefined 555, 70 with the generated data (alias 60, folded 7, zlib 3); x87check 0 findings. Steered: LoadConfig (order of four of six gap products), SlotMenu::Frame (`m_active == 0` instead of `!`).
+- Left: G_Car (UpdateSpringPoints, 28 bytes of operand order), F2_CarView, LoadDriverView, CarIniView, W4 / W6 / W7_Car, G1 / G2_Car, M2_Car, IC_Car, AnimStageView; MeshChunk and DynamicMesh are one class under two names.
+- MERGE LESSON: a workspace must be merged with ITS OWN base commit. With a newer one the three-way merge silently reverts what main gained in between (caught by the agent before anything was committed; the committed merges were checked: nothing lost).
+
+## Iteration 342, third part (THE PROGRAM LINKS) (2026-12-24)
+
+- tools/link.py (22 s after match.py) links all objects, the generated data and the import libraries with LINK 6.0 into build/link/RallyTrophy.exe: no /FORCE, nothing unresolved, nothing double; 11 of 11 header fields, the DLL order and the resources equal the original's. Never run.
+  70 names are stand-ins of the link (60 alias, 7 folded, 3 zlib that break): build/link/stubs.txt. Settings, tables and the way to a byte-identical file: analysis/linking.md. build/link holds game data and is not tracked.
+- Functions placed 2085 of 2110; in the original's order with /ORDER 2082, and then only 31 places change the distance to the original (+3888 / -752 bytes).
+- BEHAVIOUR BUG (open): the mouse cursor 0x57ba00 has two storages, g_mouseX / g_mouseY (hook, menus) and MouseState::cursor (SetPosition).
+- MISSING FUNCTION: 0x4b8580 (14 bytes, called by four unwind funclets 0x4df7b1..0x4df7db): the total will be 2111.
+- LINK 6 never folds an inline / template body with an out-of-line one: this tells how the original defined its trivial functions (16 bodies are double in ours). The Rich header says 157 C++ and 4 C objects; we have 171 and 3.
+- unk_4856e0.cpp sees std::string's private members as public: second copies of _Grow, _Copy, _Split.
+
+## Iteration 342, fourth part (ShadowUpdater::Update, parked again at 16 bytes) (2026-12-24)
+
+- CORRECTION to the iteration 338 number model: symbol numbers of row fields are given in three passes (inlining, forward substitution, shared expressions); the temporaries of the third lie in between, so its first block starts at 1408 or 1440, not 768. With it, and
+  16 more own symbols (diagnosis only), all nine sums of invBody, invCam and invProd come out right on lead E; the up and forward sums of invAxes are left: they need y / z keys numbered before x, z before y. No natural text found.
+- Guess at the cause: invBody and invProd are computed and never read, so the original had code here that VC6 removed as dead; it cannot be read from the binary. Do not retry without evidence of that code. A new form can be judged with one traced compile and s5.py.
+- Leads: shadowupdate_342_E_refreshed.patch (21 bytes, natural text), shadowupdate_342_model/ (scripts; paths need fixing), shadowupdate_342_model_auto.patch.
+
+## Iteration 342, fifth part (zlib 1.1.3 is byte-exact) (2026-12-24)
+
+- The game's inflate code (0x4cf7b0..0x4d3da3) is zlib 1.1.3 compiled with /Od, no optimisation: from the unmodified official source (third_party/zlib-1.1.3, download approved by the user) all 28 functions are exact, with their jump tables and data (tools/zlibcheck.py).
+  Linked as a library it has the original's size and member order: inflate, infblock, adler32, zutil, infcodes, inftrees, infutil, inffast. These functions are not in the total of 2110: they are library code.
+- link.py: 67 stand-ins left (60 alias, 7 folded), none that breaks.
+
+## Iteration 342, sixth part (the linked program starts) (2026-12-24)
+
+- First start of build/link/RallyTrophy.exe, on an invisible display (tools/playtest.py): no crash, no source change needed. As far as the product key dialog, and through the whole `setup` mode, it opens the same files in the same order as the
+  original (17 to 59 files), all screenshots are equal in every pixel and the written device.cfg is equal byte for byte. analysis/linking.md, "Running the linked program".
+- Not covered: everything behind the product key (window, menus, races). The key is in data/options.cfg of the game folder; only the owner may type it.
+
+## Iteration 342, seventh part (existing names that were wrong) (2026-12-24)
+
+- 7,688 member and method names compared by tool with what the code does (ini keys, D3D structures, copies between fields, debug texts), candidates read by hand: about 200 declarations corrected in 96 files, all evidence in names.csv / fields.csv. The largest:
+  the car's "shadow" is its drive light (ShadowObject -> Light, DirectionalLight, SpotLight), "retired" / "flagged" players are ghosts, "damaged" is the ghost look, damage zones are gearbox / engine / driveshaft, distanceDriven is distanceToFinish, `finished` is `wrecked`,
+  drag and downforce were swapped, clutch and handbrake of CarStateData too, `noTracks` and `noLod` meant the opposite, g_carClasses is the table of detail levels, StageProp is an AnimalPath.
+- Bug of the ORIGINAL (kept, exact): the replay / ghost interpolation (src/unk_401270.cpp) sets the hand brake from state.brake instead of the stored hand brake byte.
+- Stage::trackLength was declared int but holds a float's bits: now a float, the int cast and the view W4_StageLength are gone, same bytes (iteration 342, eighth part).
+- Left open: Particle::gravity (two meanings), Wheel::params, CarBody::depth, WheelTyreSurface p18 / p24.
+
+## Iteration 342, ninth part (all data has a definition in source) (2026-12-24)
+
+- The 277 globals that only build/gamedata.obj supplied are defined in src/, with real types and values: 202 definitions, the others became members, array elements or literals. The option scalars are nine structs (RenderOptions, GameOptions, ForceOptions, DetailOptions, SoundVolumes,
+  RaceSetup, AssistOptions, InputExponents, UnlockState): zeros inside .data and 8-byte gaps show aggregates. g_keyPressedX is g_keyPressed[VK_X]; the text colours are static members of TextColors; four arrays had a base address that was too low; kTwoPi and kInv1024 had each other's address.
+  Three names of unk_43a390.cpp stay aliases (menu colours: `.value` puts LobbyScreen::Draw over the inline limit).
+- Symbol-count ties settled by cleanup: g_championshipPoints is no longer declared in a shared header, the dead StageIntVec is retired, StagePair moved to its only user.
+- The player nationalities (0x5013ec) are GameOptions::playerNationalities: they were a second storage beside g_options in the linked program (found by mkdata's `split`).
+- Unused data of the original, not defined: 0x500e9c..0x5012d0 (looks like tables of a pace-note editor), 0x500d0c, 0x500d24, 0x4ff06c, 0x5014f0 (four picture names, then 1.2, 1.0, 0.9), 0x564768 (2048 bytes).
+- Stage::InitEnvironment: still 6 bytes. The bytes are register colouring; with Config::GetVector3 returning Vec3 the three getters HasLensFlare, GetWeatherEffect and GetParticleColor are not needed (lead initenvironment_342_config_vec3.patch: three other functions flip).
+
+## Iteration 342, tenth part (file formats) (2026-12-24)
+
+- docs/formats and tools/formats: every format the game reads or writes, from the source, with readers that parse all 3017 data files of the disc and patch 1.01 (461 MB of archives, 1.4 GB unpacked) without an unexplained byte. Not proved on real files: replays, ghosts, saves, high scores, options.cfg.
+- It lists original bugs and the wrong types or names found in our source: Checkpoint::unk3c is a float, CarSnapshot::size counts floats, MsgChatLine / MsgName are the product key challenge, SurfaceZone is a pace note, SaveBody::kind / unk8c, Sprite::unkb8 / unkbc, AiSegment::unk8, swapped comments of aeroDragLoc / downForceCenter (to do).
+
+## Iteration 342, eleventh part (one cursor, the missing function, folds and distances) (2026-12-24)
+
+- Behaviour bug of OURS fixed: the mouse cursor (0x57ba00) had two storages in the linked program (g_mouseX / g_mouseY and MouseState::cursor); now one static Vec2 MouseState::cursor (include/mouse_cursor.h), used by the hook, SetPosition and all menus.
+- The function missing from every list, 0x4b8580, is Array<SceneNode*>::~Array (10 bytes, unwinding of DrawContext's constructor): total 2111, 2109 exact.
+- Folds that the original has and we had not: 24 -> 2. They came from stand-ins beside the real body: Pair / Pt403 -> Vec2, A_Rect -> UIRect, NamedHolder / NamedDerived -> ConfigEntry / ConfigValue<string>, StageSceneOut -> StageScene, S10* -> TrackPoint, PlayerVector / IntVector / CollTriVector and
+  their helpers -> std::vector, LapString / PathString / TitleString / ReplayName -> std::string; `#define private public` is gone. Inferred accessors (names ours) in include/game_state.h, Player, NetRace, CarBody, TrackQuery, NetSession give the original's inline / call choices.
+- link.py, ordered: 31 -> 7 places where a distance changes (+16 / -144 bytes); 2096 of 2111 functions placed, 2095 in order; game code 771852 bytes (original 770048).
+- Dead after the merge, removed: StMsg (string stand-in of unk_414330) and A_Rect of hud_pair.h; that settled LoadConfig and SetupDlgProc.
+- Left: 0x495640 (an empty function) folds in ours and not in the original; the guards 0x40c4f0 and 0x4a4ab0 belong to units we lack; Checkpoint / TrackPoint as the type of NearestCheckpoint's static `def` emits a constructor the original lacks.

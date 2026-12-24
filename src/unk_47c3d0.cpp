@@ -7,8 +7,8 @@
 
 static const float kFadeFraction = 0.3f; // 0x4e2298
 
-float DAT_00563f5c = 1.0f / kFadeFraction;
-float DAT_00563f58 = 1.0f / (1.0f - kFadeFraction);
+float g_inverseFadeFraction = 1.0f / kFadeFraction;  // 0x563f5c
+float g_inverseFadeRemainder = 1.0f / (1.0f - kFadeFraction);  // 0x563f58
 
 // Compiler-generated: the dynamic initialiser wrapper and body of each float.
 

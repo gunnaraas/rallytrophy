@@ -5,9 +5,7 @@
 #include "unk_450ee0.h"
 #include "hud_pair.h"
 
-extern float DAT_004e1350;
-extern float DAT_004e16d4;
-extern HudPoint DAT_00579bd0;          // 0x579bd0: shared default point (x at +0, y at +4)
+#include "font_pen.h"
 
 // FUNCTION: RALLYTROPHY 0x439080
 // original: FUN_00439080
@@ -16,7 +14,7 @@ extern HudPoint DAT_00579bd0;          // 0x579bd0: shared default point (x at +
 // Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
 HudPoint GetDefaultPoint()
 {
-    return DAT_00579bd0;
+    return FontPen::end;
 }
 
 // The standalone copy of UIRect's constructor (callers elsewhere inline it from include/unk_450ee0.h), defined on a
@@ -35,7 +33,10 @@ struct A_Rect {
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
 // 2026-12-19 (iteration 275): HudPoint is a typedef of Vec2, so the parameter mangles as Vec2 (the line above is the old symbol):
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VVec2@@@Z
-A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
+// 2026-12-24 (iteration 343): the class's own constructor, out of line as its place between the functions of this file says; the layout twin A_Rect beside an inline
+// constructor in unk_450ee0.h made two copies of it (tools/link.py --list folds). Previous lines: commit 34835ac4.
+// SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
+UIRect::UIRect(HudPoint topLeft, HudPoint bottomRight)
 {
     left = topLeft.x;
     top = topLeft.y;
@@ -47,17 +48,17 @@ A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
 // FUNCTION: RALLYTROPHY 0x4390d0
 int UIRect::Contains(HudPoint point)
 {
-    point.x *= DAT_004e1350 / (float)DAT_0056b0ac->m_width;
-    point.y *= DAT_004e16d4 / (float)DAT_0056b0ac->m_height;
+    point.x *= 1024.0f / (float)g_renderDevice->m_width;
+    point.y *= 768.0f / (float)g_renderDevice->m_height;
     if (point.x <= left || point.y <= top || point.x >= right || point.y >= bottom)
         return 0;
     return 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x439140
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_439140();
 
 // FUNCTION: RALLYTROPHY 0x439160
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_439160();

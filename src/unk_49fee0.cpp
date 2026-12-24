@@ -5,15 +5,13 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "scene_object.h"
+#include "game_options.h"
 #include <math.h>
 
-extern int DAT_0050132c;               // difficulty class
-extern float DAT_00500e98;             // base avoidance distance
-extern float DAT_004e134c;
-extern float DAT_004e1348;
+float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
+extern const float g_floatOne;  // 0x4e1348
 extern "C" void* dat_004de1d8;
-extern "C" void fun_0049ffa0();
-extern "C" void fun_004a0420();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 // 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
 // through the indexed `ob->corners[n].x` (no Pod ints, no corner pointer): VC6 copies the floats with mov and builds
 // the original's .y-based induction pointer ((3n + 0x18) * 4) itself; (2) the transform loop as a plain
@@ -46,16 +44,16 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 // History: analysis/history/unk_49fee0.md
 void AIDriver::CheckObstacles()
 {
-    unkb0 = unk110;
+    lastAvoidSteer = avoidSteer;
     Car* car = player->car;
     CarBody* body = car->body;
-    unk110 = 0;
+    avoidSteer = 0;
     Vec3 v(body->vel);
     v.y = 0;
-    if (v.Length() > DAT_004e134c) {
+    if (v.Length() > 0.0f) {
         ScanObstacles();
         if (obstacleCount)
-            FUN_004a0420();
+            AvoidObstacles();
         else
             unk164 = 0;
     }
@@ -140,7 +138,7 @@ void AIDriver::ScanObstacles()
     ownFwd.x = own->local.m[8];
     ownFwd.z = own->local.m[10];
     ownFwd.y = own->local.m[9];
-    unkbc = 0;
+    obstacleAhead = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3
         // dir(*(Vec3*)&forward);`.
@@ -177,7 +175,7 @@ void AIDriver::ScanObstacles()
         }
 #endif
         float ownSpeed = ForwardSpeed(ownFwd, ownCar->body);
-        unk568 = ownSpeed;
+        forwardSpeed = ownSpeed;
 #if 0 // 2026-12-19 (iteration 277): ForwardSpeed() call. Old text (commit f85f30c):
         float otherSpeed = 0;
         if (ocb->vel.x * ocb->vel.x + ocb->vel.y * ocb->vel.y + ocb->vel.z * ocb->vel.z > 0.0f) {
@@ -196,18 +194,18 @@ void AIDriver::ScanObstacles()
                 // 2026-12-23 (iteration 333): every store through obstacles[i], the vectors as whole assignments. Previous lines: commit 4063a3db.
                 // fakematch: the local `body` beside ocb (a register web of its own in this block).
                 CarBody* body = oc->body;
-                unkbc = 1;
+                obstacleAhead = 1;
                 obstacles[i].valid = 1;
-                obstacles[i].unk0 = body->position;
-                obstacles[i].unk0.y = 0;
+                obstacles[i].position = body->position;
+                obstacles[i].position.y = 0;
                 obstacles[i].leftDone = 0;
                 obstacles[i].rightDone = 0;
                 obstacles[i].side = 0;
                 BuildObstacleCorners(&obstacles[i], body);
-                obstacles[i].unk4c.x = body->local.m[8];
-                obstacles[i].unk4c.z = body->local.m[10];
-                obstacles[i].unk4c.y = body->local.m[9];
-                obstacles[i].unk40 = body->vel;
+                obstacles[i].forward.x = body->local.m[8];
+                obstacles[i].forward.z = body->local.m[10];
+                obstacles[i].forward.y = body->local.m[9];
+                obstacles[i].velocity = body->vel;
                 obstacleCount++;
             } else {
                 obstacles[i].valid = 0;
@@ -224,17 +222,17 @@ void AIDriver::ScanObstacles()
 // reproduces it. fakematch: those two locals.
 static inline void ScaleVec(Vec3& v, float k)
 {
-    float y = v.y, z = v.z; // fakematch: operand order of the y/z products
-    v.x = v.x * k;
-    v.y = y * k;
-    v.z = z * k;
+    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy. Previous lines: commit 4b5812f9.
+    v.x = (v.x) * k;
+    v.y = (v.y) * k;
+    v.z = (v.z) * k;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0420
 // `float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
 // Function-scope RotMatrix (empty dtor, EH state 0) re-initialised by the out-of-line 0x4b5760; `up` is block-local.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_004a0420()
+void AIDriver::AvoidObstacles()
 {
     float best = 0.0f;
     float leftSum = 0.0f;
@@ -256,7 +254,7 @@ void AIDriver::FUN_004a0420()
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
-    Vec3 axis(unkd4);
+    Vec3 axis(toPathPoint);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
     q = axis.y * axis.y + q;
@@ -264,9 +262,9 @@ void AIDriver::FUN_004a0420()
     ScaleVec(axis, 1.0f / len2);
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid) {
-            Vec3 t(unkd4);
+            Vec3 t(toPathPoint);
             t.y = 0.0f;
-            float r = FUN_004a0e60(&obstacles[i], &t);
+            float r = ObstacleDistance(&obstacles[i], &t);
             if (r != -1.0f) {
                 if (best < r) {
                     best = r;
@@ -285,9 +283,9 @@ void AIDriver::FUN_004a0420()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            Vec3 rs = obstacles[i].unk0 - car->body->position;
-            p.z = -unkd4.x;
-            p.x = unkd4.z;
+            Vec3 rs = obstacles[i].position - car->body->position;
+            p.z = -toPathPoint.x;
+            p.x = toPathPoint.z;
             rs.y = 0.0f;
             p.y = 0.0f;
             float d = rs.z * p.z;
@@ -300,14 +298,14 @@ void AIDriver::FUN_004a0420()
         }
     }
 
-    dir.x = unkd4.x;
-    dir.z = unkd4.z;
+    dir.x = toPathPoint.x;
+    dir.z = toPathPoint.z;
     dir.y = 0.0f;
     do {
         float f;
         again = 0;
         int idx = scanIndex;
-        leftSum += FUN_004a1050(&obstacles[idx], &dir, 1);
+        leftSum += ObstacleSideDistance(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -318,7 +316,7 @@ void AIDriver::FUN_004a0420()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.FromAxisAngle(up, -leftSum);
             }
-            dir = unkd4 * rot; // 0x4b5850
+            dir = toPathPoint * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -327,7 +325,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
-                f = FUN_004a0e60(o, &dir);
+                f = ObstacleDistance(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -369,13 +367,13 @@ void AIDriver::FUN_004a0420()
         }
     } while (again);
 
-    dir.x = unkd4.x;
-    dir.z = unkd4.z;
+    dir.x = toPathPoint.x;
+    dir.z = toPathPoint.z;
     dir.y = 0.0f;
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[scanIndex], &dir, 0);
+        rightSum += ObstacleSideDistance(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
@@ -386,7 +384,7 @@ void AIDriver::FUN_004a0420()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.FromAxisAngle(up, rightSum);
             }
-            dir = unkd4 * rot; // 0x4b5850
+            dir = toPathPoint * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -395,7 +393,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
-                f = FUN_004a0e60(o, &dir);
+                f = ObstacleDistance(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -442,38 +440,38 @@ void AIDriver::FUN_004a0420()
     double right = dotV2;
     right += dotA2;
     if (right < dotA1 + dotV1) {
-        unk110 = dotA2;
-        unk558 = 2;
+        avoidSteer = dotA2;
+        avoidSide = 2;
         if (dotA2 < 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
-            unk110 = 0.0f;
+            avoidSteer = 0.0f;
         }
     } else {
-        unk110 = -dotA1;
-        unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
-            unk110 = 0.0f;
+        avoidSteer = -dotA1;
+        avoidSide = 1;
+        if (avoidSteer > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
+            avoidSteer = 0.0f;
         }
     }
-    float limit = DAT_00500e98;
-    if (DAT_0050132c == 0) {
-        limit = DAT_00500e98 + 0.15f;
-    } else if (DAT_0050132c == 1) {
-        limit = DAT_00500e98 + 0.03f;
+    float limit = g_aiAvoidDistance;
+    if (g_options.difficulty == DIFFICULTY_NOVICE) {
+        limit = g_aiAvoidDistance + 0.15f;
+    } else if (g_options.difficulty == DIFFICULTY_INTERMEDIATE) {
+        limit = g_aiAvoidDistance + 0.03f;
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
-    if (limit < unk110) {
+    if (limit < avoidSteer) {
         if (!CanOvertake(listeners[scanIndex])) {
-            unk110 = 0.1f;
+            avoidSteer = 0.1f;
         } else if (!listeners[scanIndex]->local) {
-            unk110 = 0.1f;
+            avoidSteer = 0.1f;
         }
-    } else if (unk110 < -limit) {
+    } else if (avoidSteer < -limit) {
         if (!CanOvertake(listeners[scanIndex]) || !listeners[scanIndex]->local) {
-            unk110 = -0.1f;
+            avoidSteer = -0.1f;
         }
     }
     if (car->body->vel.Length() < 1.0f) {
-        unk110 = 0.0f;
+        avoidSteer = 0.0f;
     }
 }
 
@@ -492,7 +490,7 @@ static inline void NormalizeXZ(Vec3* v)
 // y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
 // 2026-12-15 (iteration 243): `own` is the real CarBody (vel.z / vel.x, position): still exact.
 // History: analysis/history/unk_49fee0.md
-float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
+float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 {
     // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
@@ -528,7 +526,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
     if ((hi > 1.2f && lo > 1.2f) || (hi < -1.2f && lo < -1.2f)) {
         return -1.0f;
     }
-    Vec3 d = ob->unk0 - own->position;
+    Vec3 d = ob->position - own->position;
     d.y = 0;
     return (float)sqrt(d.x * d.x + d.z * d.z);
 }
@@ -583,7 +581,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // posCar`.
 // 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/unk_49fee0.md
-float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
+float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
 {
     // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
@@ -654,7 +652,7 @@ float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
     f.y = dir->y;
     f.z = dir->z;
     double ls = sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
-    float inv2 = (float)(DAT_004e1348 / ls);
+    float inv2 = (float)(g_floatOne / ls);
     float x = f.x, y = f.y, z = f.z;
     f.x = inv2 * x;
     f.y = inv2 * y;
@@ -708,3 +706,6 @@ typedef void Generated_4a14b0();
 // FUNCTION: RALLYTROPHY 0x4a14d0
 // SYMBOL: _$E22
 typedef void Generated_4a14d0();
+
+// Behind its use: visible before it, VC6 takes the value and orders the division differently.
+extern const float g_floatOne = 1.0f;  // 0x4e1348

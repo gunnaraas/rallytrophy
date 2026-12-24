@@ -4,7 +4,7 @@
 #include <vector>
 #include "scene_object.h"
 
-struct TVert { int pad; float x, y, z; };
+struct TVert { int pad; Vec3 position; }; // 2026-12-24 (iteration 340): was three floats
 // 2026-12-15 (iteration 233): Tri and CTri (include/unk_41ca70.h) are one triangle record; Tri now has CTri's fields (c / n / d / e).
 // Old text:
 #if 0
@@ -30,26 +30,45 @@ struct Tri {                     // collision triangle, 0x40 bytes
     TVert* v[3];                 // 0x28
     int* e[3];                   // 0x34 shared edge cells (generation marks)
     // 2026-12-23 (iteration 324): the triangle's lowest / highest coordinate on an axis (0 x, 1 y, 2 z), through the vertex numbers packed in sel.
-    float Low(int axis) const { return (&v[(sel >> (axis * 4)) & 3]->x)[axis]; }
-    float High(int axis) const { return (&v[(sel >> (axis * 4 + 2)) & 3]->x)[axis]; }
+    float Low(int axis) const { return v[(sel >> (axis * 4)) & 3]->position[axis]; }
+    float High(int axis) const { return v[(sel >> (axis * 4 + 2)) & 3]->position[axis]; }
 };
 struct TriMesh;
-struct TriNode {                 // BVH node
-    float mn[3], mx[3];
-    TriNode* child;              // 0x18
-    TriNode* sibling;            // 0x1c
-    int count;                   // 0x20
-    short* idx;                  // 0x24
-    void Init();                 // 0x4182e0
-    void Free();                 // 0x418300
-    void FitAll(TriMesh* m);     // 0x418570 (calls Fit2 0x418430 per node)
-    void Fit2(TriMesh* m);       // 0x418430
-    void FitBox(TriMesh* m);     // 0x4185b0
-    TriNode* Ctor();             // 0x4186b0
-    void Dtor();                 // 0x4186c0
-    bool Build(TriMesh* m); // 0x4186e0
+// 2026-12-24 (iteration 340): TriNode was a second view of BoundsNode (child = left, sibling = right, Init / Free / Fit2 = constructor / destructor / Split) and of the tree
+// class derived from it (Ctor, Dtor, Build). Previous lines: commit a8c87605.
+// 2026-12-15 (iteration 219, EH findings B): BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1
+// the one at this+0xc, i.e. the box corners min / max (ScenePoint, empty destructor; the dtor's own cast `*(const ScenePoint*)max` shows the type).
+// The old class head and corner declarations:
+#if 0
+class BoundsNode : NodeTag {                         // 0x28 bytes: min/max box, two children, triangle index list
+#endif
+class BoundsNode {                         // 0x28 bytes: min/max box, two children, triangle index list
+public:
+    BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
+    ~BoundsNode();                         // 0x418300 (frees both children)
+    int PartitionAxis(int axis, const TriMesh* mesh); // 0x418370
+    bool Split(const TriMesh* mesh);               // 0x418430
+#if 0
+    float min[3];
+    float max[3];
+#endif
+    ScenePoint min;
+    ScenePoint max;
+    void FitAll(const TriMesh* mesh);      // 0x418570 (boxes and splits the whole subtree)
+    void FitBox(const TriMesh* mesh);      // 0x4185b0
+    BoundsNode* left;                      // 0x18
+    BoundsNode* right;                     // 0x1c
+    int count;                             // 0x20
+    short* indices;                        // 0x24
 };
-struct TriMesh { int pad0; int count; char pad[0x10]; Tri* tris; char pad2[4]; TriNode* root; };
+// The tree of one mesh: the root owns the index list, the nodes below point into it.
+class BoundsTree : public BoundsNode {
+public:
+    BoundsTree();                          // 0x4186b0
+    ~BoundsTree();                         // 0x4186c0
+    bool Build(const TriMesh* mesh);       // 0x4186e0: false when the mesh has too few triangles to split
+};
+struct TriMesh { int pad0; int count; char pad[0x10]; Tri* tris; char pad2[4]; BoundsTree* root; };
 
 // 2026-12-15 (iteration 233): the one 0x34-byte sweep / collision query class: SweepQuery (include/unk_418b90.h, Cast 0x418b90),
 // CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer) and the file-local W6_Query / G2_Trace were views of it.
@@ -87,7 +106,7 @@ struct TriCollector {
     float Cast(float r, float* org, float* dir, float* outPt, float* outN); // 0x418b90 (was SweepQuery::Cast)
     // 2026-12-23 (iteration 324): one axis of the box test of Gather.
     bool Overlaps(const Tri* t, int axis) { return !(t->High(axis) < mn[axis]) && t->Low(axis) <= mx[axis]; }
-    void Walk(TriNode* n);       // 0x418760
+    void Walk(BoundsNode* n);      // 0x418760
 #if 0 // 2026-12-19 (iteration 275): the insert is TriVector::Insert (called on hits, at offset 0 of the collector). Old line:
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
 #endif

@@ -4,6 +4,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_478be0.h"           // EffectTables
 #include "unk_46c2c0.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
 #include "unk_479170.h"
 #include <math.h>
@@ -18,14 +19,7 @@ static ParticleBody* s_body; // 0x563f3c
 static Wheel* s_wheel;   // 0x563f40
 static CarBody* s_body; // 0x563f3c
 
-struct SinCos { float cos, sin; };
-extern SinCos DAT_00561ec0[1024]; // cos at +0, sin at +4
-extern float DAT_00561bb8[];
-extern float DAT_00561b98[];
-extern float DAT_00561b78[];
-extern const float DAT_004e2178[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125
-extern float DAT_00561cb8[];
-extern float DAT_00561ca0[];
+extern const float g_particleCellSizes[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125 [0x4e2178]
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
 static const float DAMP_BASE[5] = { 0.5f, 0.5f, 0.35f, 0.5f, 0.3f }; // 0x4e2150
@@ -38,7 +32,7 @@ static float s_fadeIn[5];  // 0x563f28: 1 / FADE_AT
 // FUNCTION: RALLYTROPHY 0x479170
 CarEmitterB::CarEmitterB()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
     if (!s_tablesReady) {
         s_tablesReady = 1;
@@ -121,8 +115,8 @@ void CarEmitterB::Update(float dt)
             particles = p;
             p->age += dt + dt;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -194,12 +188,12 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * DAT_00561ec0[idx].cos);
+            a = *right * (p->size * EffectTables::sinCos[idx].x);
             float sineSizeA = p->size;
-            a += *up * (sineSizeA * DAT_00561ec0[idx].sin);
+            a += *up * (sineSizeA * EffectTables::sinCos[idx].y);
             float sineSizeB = p->size;
-            b = *right * -(sineSizeB * DAT_00561ec0[idx].sin);
-            b += *up * (p->size * DAT_00561ec0[idx].cos);
+            b = *right * -(sineSizeB * EffectTables::sinCos[idx].y);
+            b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -230,15 +224,15 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
             int col = p->frame & 3;
             int row = p->frame >> 4;
             if (row == 0x13 || row == 0x15) {
-                v[0].u = v[3].u = DAT_00561ca0[0] + DAT_00561b78[col * 2];
-                v[0].v = v[1].v = DAT_00561ca0[1] + DAT_00561b78[col * 2 + 1];
+                v[0].u = v[3].u = EffectTables::uv4x4a[13].x + EffectTables::uv2x2b[col].x;
+                v[0].v = v[1].v = EffectTables::uv4x4a[13].y + EffectTables::uv2x2b[col].y;
             } else {
-                v[0].u = v[3].u = DAT_00561b98[col * 2] + DAT_00561cb8[row * 2];
-                v[0].v = v[1].v = DAT_00561b98[col * 2 + 1] + DAT_00561cb8[row * 2 + 1];
+                v[0].u = v[3].u = EffectTables::uv2x2a[col].x + EffectTables::uv8x8[row].x;
+                v[0].v = v[1].v = EffectTables::uv2x2a[col].y + EffectTables::uv8x8[row].y;
             }
             
-            v[1].u = v[2].u = v[3].u + DAT_004e2178[row - 0x11];
-            v[2].v = v[3].v = v[1].v + DAT_004e2178[row - 0x11];
+            v[1].u = v[2].u = v[3].u + g_particleCellSizes[row - 0x11];
+            v[2].v = v[3].v = v[1].v + g_particleCellSizes[row - 0x11];
             device->DrawQuad(v, texture, depth);
         }
     }
@@ -306,7 +300,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     int n1 = 0;
     int n2 = 0;
     int n3 = 0;
-    float sv = (float)fabs(s_wheel->slipA);
+    float sv = (float)fabs(s_wheel->lonSlipVelocity);
     if (sv < C1_SLIP_HI) {
         if (sv > C1_SLIP_LO) {
             n1 = FloatToInt((sv - C1_SLIP_LO) * kSlip * 256.0f);
@@ -322,7 +316,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     } else {
         n2 = 256;
     }
-    sv = (float)fabs(s_wheel->slipB);
+    sv = (float)fabs(s_wheel->latSlipVelocity);
     if (sv < C1_SLIP2_HI) {
         if (sv > C1_SLIP2_LO) {
             n3 = FloatToInt((sv - C1_SLIP2_LO) * kSlip2 * 256.0f);
@@ -350,13 +344,15 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     float alpha = (float)n1 * 0.0017578124534f;
     alpha = (float)r * 0.0020703123882f + alpha;
     alpha = alpha * 0.5f;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = age;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&age;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
@@ -377,7 +373,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     vel->x = v.x;
     vel->y = v.y;
     vel->z = v.z;
-    float sl = s_wheel->slipA;
+    float sl = s_wheel->lonSlipVelocity;
     *vel -= s_body->Forward() * sl * 0.15f;
     float yv = p->velocity.y * 0.5f;
     p->velocity.y = yv;
@@ -432,7 +428,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     static float inv2 = 1.0f / (C2_hi2 - C2_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_wheel->slipA);
+    v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < C2_hi0) {
         if (v > C2_lo0) {
             n0 = FloatToInt((v - C2_lo0) * inv0 * 256.0f);
@@ -448,7 +444,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < C2_hi2) {
         if (v > C2_lo2) {
             n2 = FloatToInt((v - C2_lo2) * inv2 * 256.0f);
@@ -475,13 +471,15 @@ float CarEmitterB::SpawnCore2(float a, float b)
     }
     float mix = n0 * C2_mixA;
     mix = r * C2_mixB + mix;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
@@ -502,7 +500,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_wheel->slipA;
+    float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     float yv = p->velocity.y + 0.1f;
     p->velocity.y = yv;
@@ -537,7 +535,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     static float inv2 = 1.0f / (C3_hi2 - C3_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_wheel->slipA);
+    v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < C3_hi0) {
         if (v > C3_lo0) {
             n0 = FloatToInt((v - C3_lo0) * inv0 * 256.0f);
@@ -553,7 +551,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < C3_hi2) {
         if (v > C3_lo2) {
             n2 = FloatToInt((v - C3_lo2) * inv2 * 256.0f);
@@ -580,13 +578,15 @@ float CarEmitterB::SpawnCore3(float a, float b)
     }
     float mix = n0 * C3_mixA;
     mix = r * C3_mixB + mix;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;
@@ -607,7 +607,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_wheel->slipA;
+    float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     p->velocity.y = p->velocity.y * 0.1f;
     p->velocity.x = (float)((rand() & 0x3fff) - 0x1fff) * C3_jit + p->velocity.x;
@@ -644,7 +644,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     static float inv1 = 1.0f / (F4_hi1 - F4_lo1);
     static float inv2 = 1.0f / (F4_hi2 - F4_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(s_wheel->slipA);
+    float v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < F4_hi0) {
         if (v > F4_lo0) {
             c0 = FloatToInt((v - F4_lo0) * inv0 * 256.0f);
@@ -660,7 +660,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < F4_hi2) {
         if (v > F4_lo2) {
             c2 = FloatToInt((v - F4_lo2) * inv2 * 256.0f);
@@ -686,13 +686,15 @@ float CarEmitterB::SpawnCore4(float a, float b)
     }
     float alpha = c0 * 0.0013476562f;
     alpha = 0.0025390624f * m2 + alpha;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 1.0f;
@@ -714,7 +716,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.05f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
@@ -722,7 +724,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     p->gravity = (float)(rand() & 0x3ff) * 0.00029296876f + 0.6f;
     p->frame = (rand() & 3) | 0x140;
     p->color = 0xffffffff;
-    *(int*)&p->alphaScale = *(int*)&alpha;
+    p->alphaScale = alpha;
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - (float)(rand() & 0x3ff) * 0.001953125f) * (float)total;
     p->position -= p->velocity * a;
@@ -744,7 +746,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     static float inv1 = 1.0f / (F5_hi1 - F5_lo1);
     static float inv2 = 1.0f / (F5_hi2 - F5_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(s_wheel->slipA);
+    float v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < F5_hi0) {
         if (v > F5_lo0) {
             c0 = FloatToInt((v - F5_lo0) * inv0 * 256.0f);
@@ -760,7 +762,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < F5_hi2) {
         if (v > F5_lo2) {
             c2 = FloatToInt((v - F5_lo2) * inv2 * 256.0f);
@@ -786,13 +788,15 @@ float CarEmitterB::SpawnCore5(float a, float b)
     }
     float alpha = c0 * 0.0013476562f;
     alpha = 0.0025390624f * m2 + alpha;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;
@@ -813,7 +817,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.1f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
@@ -821,7 +825,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     p->gravity = (float)(rand() & 0x3ff) * 0.00078125001f + 1.1f;
     p->frame = (rand() & 3) | 0x150;
     p->color = 0xffffffff;
-    *(int*)&p->alphaScale = *(int*)&alpha;
+    p->alphaScale = alpha;
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - (float)(rand() & 0x3ff) * 0.001953125f) * (float)total;
     p->position -= p->velocity * a;
@@ -835,9 +839,11 @@ float CarEmitterB::SpawnCore5(float a, float b)
 // guard bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x47b490
-// SYMBOL: _$E28
+// SYMBOL: _$E34
 typedef void Generated_47b490();
 
 // FUNCTION: RALLYTROPHY 0x47b4b0
-// SYMBOL: _$E27
+// SYMBOL: _$E33
 typedef void Generated_47b4b0();
+
+extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15

@@ -10,12 +10,25 @@
 #include "unk_4666a0.h"
 
 struct TyreF2 {
+    TyreF2& operator=(const ConfigVector2& o)
+    {
+        v[0] = o.values[0];
+        v[1] = o.values[1];
+        return *this;
+    }
     union {
         float v[2];
         int i[2];
     };
 };
 struct TyreF3 {
+    TyreF3& operator=(const ConfigVector3& o)
+    {
+        v[0] = o.values[0];
+        v[1] = o.values[1];
+        v[2] = o.values[2];
+        return *this;
+    }
     union {
         float v[3];
         int i[3];
@@ -38,53 +51,7 @@ struct TyreSurface {
 };
 typedef char TyreSurface_size_check[sizeof(TyreSurface) == 0x40 ? 1 : -1];
 
-// std::string layouts (VC6: allocator byte, pointer, length, reserve) as the tyre loader uses them:
-// the constructor calls the out-of-line _Tidy (0x402700), assignment from a C string is expanded
-// inline around the out-of-line _Grow (0x402980) / _Eos (0x402960), append (0x403ba0) is out of
-// line, and the destructor is expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class PathString {
-public:
-    PathString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    PathString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        Assign(s);
-    }
-    ~PathString() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void Append(const char* s, unsigned int n); // 0x403ba0
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void Add(const char* s) { Append(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-inline const std::string& AsString(const PathString& s) { return *(const std::string*)&s; }
-TmpString MissingText(const PathString& prefix, const char* name); // 0x409130: operator+(string, const char*)
+// 2026-12-24 (iteration 340): the tyre and camera loaders use std::string (the stand-ins PathString, AsString and MissingText: commit 14e29c31).
 
 // Per-wheel setup block of the Car (0x34 bytes; the four end where the drivetrain starts).
 struct CarWheelSetup {
@@ -96,9 +63,9 @@ struct CarWheelSetup {
 // The Car fields of the setup module.
 struct CarSetupView {
     CarSetup setup;                    // 0x00: the five preset numbers
-    float balance;                     // 0x14: SetBalancePreset
-    float steerRange;                  // 0x18: SetSteeringPreset
-    float steerRange2;                 // 0x1c
+    float brakeFrontShare;             // 0x14: SetBalancePreset
+    float lockLeft;                    // 0x18: SetSteeringPreset
+    float lockRight;                   // 0x1c
     BYTE unk20[0xce8 - 0x20];
     CarWheelSetup spring[4];           // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
     Drivetrain drivetrain;             // 0xdb8
@@ -114,7 +81,6 @@ struct CarSetupView {
     BYTE unk123c[0x1500 - 0x123c];
     TyreSurface tyreScale[6];          // 0x1500: per tyre set
     TyreSurface tyreSurface[30];       // 0x1680: loaded surfaces
-    void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
 };
 
 // 2026-12-15 (iteration 211): Car::SetGearingPreset, SetBalancePreset and SetSteeringPreset use Car members (setup[], drivetrain,
