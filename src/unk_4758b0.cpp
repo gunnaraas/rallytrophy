@@ -72,24 +72,24 @@ void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
 {
     scale = scale_;
     base.texture = loader->Load(path, 0x840);
-    base.unk60[0] = 0.0f;
-    base.unk60[1] = 0.0f;
-    base.unk60[2] = 0.0f;
-    base.unk60[3] = 0.0f;
-    base.unk40[0] = 0.0f;
-    base.unk40[1] = 0.0f;
-    base.unk40[2] = 0.0f;
-    base.unk40[3] = 0.0f;
-    base.unk9c = 2;
-    base.unk70[0] = 0.0f;
-    base.unk70[1] = 0.0f;
-    base.unk70[2] = 0.0f;
-    base.unk70[3] = 0.0f;
-    base.unk18 = 5;
-    base.unk1c = 2;
-    base.unk98 = 0xf;
-    base.unk20 = 2;
-    base.unk24 = 1;
+    base.emissive[0] = 0.0f;
+    base.emissive[1] = 0.0f;
+    base.emissive[2] = 0.0f;
+    base.emissive[3] = 0.0f;
+    base.diffuse[0] = 0.0f;
+    base.diffuse[1] = 0.0f;
+    base.diffuse[2] = 0.0f;
+    base.diffuse[3] = 0.0f;
+    base.flags = 2;
+    base.ambient[0] = 0.0f;
+    base.ambient[1] = 0.0f;
+    base.ambient[2] = 0.0f;
+    base.ambient[3] = 0.0f;
+    base.srcBlend = 5;
+    base.destBlend = 2;
+    base.materialSources = 0xf;
+    base.colorOp = 2;
+    base.alphaOp = 1;
     hasBase = 1;
 }
 
@@ -107,27 +107,27 @@ static __forceinline int* SpriteStates(Sprite* s)
 void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
-    layer.unk18 = 5;
-    layer.unk1c = 2;
+    layer.srcBlend = 5;
+    layer.destBlend = 2;
     layer.unk14 = 1;
     layer.unk10 = 0;
-    layer.unk9c = 2;
+    layer.flags = 2;
     layer.texture = loader->Load(path, 0x840);
-    layer.unk60[0] = 0.0f;
-    layer.unk60[1] = 0.0f;
-    layer.unk60[2] = 0.0f;
-    layer.unk60[3] = 0.0f;
-    layer.unk40[0] = 0.0f;
-    layer.unk40[1] = 0.0f;
-    layer.unk40[2] = 0.0f;
-    layer.unk40[3] = 0.0f;
-    layer.unk70[0] = 0.0f;
-    layer.unk70[1] = 0.0f;
-    layer.unk70[2] = 0.0f;
-    layer.unk70[3] = 0.0f;
-    layer.unk98 = 0xf;
-    layer.unk20 = 4;
-    layer.unk24 = 1;
+    layer.emissive[0] = 0.0f;
+    layer.emissive[1] = 0.0f;
+    layer.emissive[2] = 0.0f;
+    layer.emissive[3] = 0.0f;
+    layer.diffuse[0] = 0.0f;
+    layer.diffuse[1] = 0.0f;
+    layer.diffuse[2] = 0.0f;
+    layer.diffuse[3] = 0.0f;
+    layer.ambient[0] = 0.0f;
+    layer.ambient[1] = 0.0f;
+    layer.ambient[2] = 0.0f;
+    layer.ambient[3] = 0.0f;
+    layer.materialSources = 0xf;
+    layer.colorOp = 4;
+    layer.alphaOp = 1;
     SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
     layer.params[SkyParams::Scale] = p0;
     layer.params[SkyParams::AlphaExponent] = p1;
@@ -149,7 +149,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
         return;
     }
     Vec4 clip;
-    device->Slot44(1);
+    device->ResetWorldMatrix(1);
     Vec3 point = direction + camera->world.translation();
     device->Project(&clip, point);
     if (clip.z <= 0.0f) {
@@ -235,7 +235,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     if (layerCount == 0) {
         return;
     }
-    device->Slot44(1);
+    device->ResetWorldMatrix(1);
 #if 0 // 2026-12-17 (iteration 257): renamed point -> sun (the projected sun position). VC6 breaks the equal-weight frame tie
       // between this local and d by the names (pos/point/zz/dir keep it swapped, p/sun give the original's slots). Old lines:
     Vec3 point = direction + camera->world.translation();
@@ -291,7 +291,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
         return;
     }
     float g = 1.0f - a;
-    device->Slot38(0);
+    device->EnableLights(0);
     prev = kHalfPi / (camera->fov) * w;
     float y = ((SkyDevice*)g_renderDevice)->GetAspect() * prev;
 #if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,

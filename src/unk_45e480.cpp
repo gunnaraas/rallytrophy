@@ -360,12 +360,12 @@ static inline void SetFollower(SpringFollower& f, float stiffness, float damping
 }
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
-static inline void SetBlend(Sprite* m, int v) { m->unk38 = v; }
-static inline void SetOpacity(Sprite* m, float v) { m->unk40[3] = v; }
-static inline int& Flags(Sprite* m) { return m->unk9c; }
-static inline void SetAlpha(Sprite* m, int v) { ((Color&)m->unk84).a = v; }
-static inline void SetSource(Sprite* m, int v) { m->unk18 = v; }
-static inline void SetDest(Sprite* m, int v) { m->unk1c = v; }
+static inline void SetBlend(Sprite* m, int v) { m->effect = v; }
+static inline void SetOpacity(Sprite* m, float v) { m->diffuse[3] = v; }
+static inline int& Flags(Sprite* m) { return m->flags; }
+static inline void SetAlpha(Sprite* m, int v) { ((Color&)m->textureFactor).a = v; }
+static inline void SetSource(Sprite* m, int v) { m->srcBlend = v; }
+static inline void SetDest(Sprite* m, int v) { m->destBlend = v; }
 
 // FUNCTION: RALLYTROPHY 0x45e480
 // Sets up a car: default values, the car and part models with their names, springs, lamp and window materials, lights, shadow, textures and the driver.
@@ -882,7 +882,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         wipers->AttachTo(body);
     }
     ResetControls();
-    if (!(flags & 2) && g_renderDevice->vf76(0x12) && slot != 0) {
+    if (!(flags & 2) && g_renderDevice->HasEffect(0x12) && slot != 0) {
         ParallelShadow* ro = new ParallelShadow;
         reflection = (PolyObject*)ro;
         ro->Create((ShadowEngine*)g_renderDevice, row->shadowSize);
@@ -905,7 +905,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     switch (kind) {
     case 2:
         a18 = 5;
-        if (g_renderDevice->vf76(1) && g_renderDevice->vf76(3)) {
+        if (g_renderDevice->HasEffect(1) && g_renderDevice->HasEffect(3)) {
             i54 = 1;
             t1 = 3;
             v14 = 0;
@@ -914,11 +914,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             t1 = 4;
             lampOpacity = alphaA;
         }
-        t2 = g_renderDevice->vf76(0xb) ? 0xb : 0xc;
+        t2 = g_renderDevice->HasEffect(0xb) ? 0xb : 0xc;
         break;
     case 1:
         a18 = 10;
-        if (g_renderDevice->vf76(6) && g_renderDevice->vf76(8)) {
+        if (g_renderDevice->HasEffect(6) && g_renderDevice->HasEffect(8)) {
             i54 = 6;
             t1 = 8;
             v14 = 0;
@@ -927,7 +927,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             t1 = 9;
             lampOpacity = alphaA;
         }
-        t2 = g_renderDevice->vf76(0xd) ? 0xd : 0xe;
+        t2 = g_renderDevice->HasEffect(0xd) ? 0xd : 0xe;
         c1c = 0x100;
         break;
     case 0:
@@ -971,7 +971,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     for (; it.node; it.Advance()) {
         Sprite* m = it.Data();
         if (m->unkb8 != -1) {
-            m->unk98 = 15;
+            m->materialSources = 15;
         }
         if (m->name.size()) {
             if (strstr(m->name.c_str(), "#E")) {
@@ -1082,25 +1082,25 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int lampTex;
             switch (kind) {
             case 0:
-                if (g_renderDevice->vf76(0x13)) {
+                if (g_renderDevice->HasEffect(0x13)) {
                     lampTex = 0x13;
                 } else {
                     continue;
                 }
                 break;
             case 1:
-                if (g_renderDevice->vf76(0x15)) {
+                if (g_renderDevice->HasEffect(0x15)) {
                     lampTex = 0x15;
-                } else if (g_renderDevice->vf76(0x17)) {
+                } else if (g_renderDevice->HasEffect(0x17)) {
                     lampTex = 0x17;
                 } else {
                     continue;
                 }
                 break;
             case 2:
-                if (g_renderDevice->vf76(0x14)) {
+                if (g_renderDevice->HasEffect(0x14)) {
                     lampTex = 0x14;
-                } else if (g_renderDevice->vf76(0x16)) {
+                } else if (g_renderDevice->HasEffect(0x16)) {
                     lampTex = 0x16;
                 } else {
                     continue;
@@ -1158,7 +1158,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
                 path.AppendLate("dirt.tga");
                 dirt = textureCache->Load(path.CStrOut(), 0x40);
             }
-            m->unk08 = (int)dirt;
+            m->texture3 = (int)dirt;
         }
     }
 
@@ -2055,56 +2055,56 @@ void Car::LoadTextures(const std::string& dir)
     a = dir + "FlareFront.tga";
     v->flares[0] = new Sprite;
     v->flares[0]->texture = v->cache->Load(a.c_str(), 0x40);
-    v->flares[0]->unk18 = 2;
-    v->flares[0]->unk1c = 2;
-    v->flares[0]->unk98 = 0xb;
-    v->flares[0]->unk9c = 2;
-    Sprite::SetColor(v->flares[0]->unk60, 0, 0, 0, 0);
+    v->flares[0]->srcBlend = 2;
+    v->flares[0]->destBlend = 2;
+    v->flares[0]->materialSources = 0xb;
+    v->flares[0]->flags = 2;
+    Sprite::SetColor(v->flares[0]->emissive, 0, 0, 0, 0);
     v->flares[0]->unkb8 = -1;
-    Sprite::SetColor(v->flares[0]->unk70, 0, 0, 0, 0);
-    v->flares[0]->unk3c = 1;
+    Sprite::SetColor(v->flares[0]->ambient, 0, 0, 0, 0);
+    v->flares[0]->fogColorMode = 1;
     v->sprites.AddTail(v->flares[0]);
 
     a = dir + "FlareRear.tga";
     v->flares[1] = new Sprite;
     v->flares[1]->texture = v->cache->Load(a.c_str(), 0x40);
-    v->flares[1]->unk18 = 2;
-    v->flares[1]->unk1c = 2;
-    v->flares[1]->unk98 = 0xb;
-    v->flares[1]->unk9c = 2;
-    Sprite::SetColor(v->flares[1]->unk60, 0, 0, 0, 0);
+    v->flares[1]->srcBlend = 2;
+    v->flares[1]->destBlend = 2;
+    v->flares[1]->materialSources = 0xb;
+    v->flares[1]->flags = 2;
+    Sprite::SetColor(v->flares[1]->emissive, 0, 0, 0, 0);
     v->flares[1]->unkb8 = -1;
-    Sprite::SetColor(v->flares[1]->unk70, 0, 0, 0, 0);
-    v->flares[1]->unk3c = 1;
+    Sprite::SetColor(v->flares[1]->ambient, 0, 0, 0, 0);
+    v->flares[1]->fogColorMode = 1;
     v->sprites.AddTail(v->flares[1]);
 
     a = dir + "FlareBrake.tga";
     v->flares[2] = new Sprite;
     { SpriteName* nm = (SpriteName*)&v->flares[2]->name; nm->Assign("flare brake"); }
     v->flares[2]->texture = v->cache->Load(a.c_str(), 0x40);
-    v->flares[2]->unk18 = 2;
-    v->flares[2]->unk1c = 2;
-    Sprite::SetColor(v->flares[2]->unk60, 0, 0, 0, 0);
-    v->flares[2]->unk98 = 0xb;
-    Sprite::SetColor(v->flares[2]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-    v->flares[2]->unk9c = 2;
+    v->flares[2]->srcBlend = 2;
+    v->flares[2]->destBlend = 2;
+    Sprite::SetColor(v->flares[2]->emissive, 0, 0, 0, 0);
+    v->flares[2]->materialSources = 0xb;
+    Sprite::SetColor(v->flares[2]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->flares[2]->flags = 2;
     v->flares[2]->unkb8 = -1;
-    Sprite::SetColor(v->flares[2]->unk70, 0, 0, 0, 0);
-    v->flares[2]->unk3c = 1;
+    Sprite::SetColor(v->flares[2]->ambient, 0, 0, 0, 0);
+    v->flares[2]->fogColorMode = 1;
     v->sprites.AddTail(v->flares[2]);
 
     a = dir + "FlareReverse.tga";
     v->flares[3] = new Sprite;
     v->flares[3]->texture = v->cache->Load(a.c_str(), 0x40);
-    v->flares[3]->unk18 = 2;
-    v->flares[3]->unk1c = 2;
-    Sprite::SetColor(v->flares[3]->unk60, 0, 0, 0, 0);
-    v->flares[3]->unk98 = 0xb;
-    Sprite::SetColor(v->flares[3]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-    v->flares[3]->unk9c = 2;
+    v->flares[3]->srcBlend = 2;
+    v->flares[3]->destBlend = 2;
+    Sprite::SetColor(v->flares[3]->emissive, 0, 0, 0, 0);
+    v->flares[3]->materialSources = 0xb;
+    Sprite::SetColor(v->flares[3]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->flares[3]->flags = 2;
     v->flares[3]->unkb8 = -1;
-    Sprite::SetColor(v->flares[3]->unk70, 0, 0, 0, 0);
-    v->flares[3]->unk3c = 1;
+    Sprite::SetColor(v->flares[3]->ambient, 0, 0, 0, 0);
+    v->flares[3]->fogColorMode = 1;
     v->sprites.AddTail(v->flares[3]);
 
     a = dir + "LightsLit.tga";
@@ -2114,17 +2114,17 @@ void Car::LoadTextures(const std::string& dir)
     v->lightTex[1] = v->cache->Load(a.c_str(), 0x40);
     v->lightSprite = new Sprite;
     v->lightSprite->texture = lit;
-    v->lightSprite->unk18 = 2;
-    v->lightSprite->unk1c = 2;
-    Sprite::SetColor(v->lightSprite->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-    v->lightSprite->unk98 = 0xf;
-    v->lightSprite->unka0 = 0xf;
-    v->lightSprite->unk9c = 2;
-    v->lightSprite->unk3c = -1;
-    Sprite::SetColor(v->lightSprite->unk70, 0, 0, 0, 0);
-    v->lightSprite->unk20 = 4;
-    Sprite::SetColor(v->lightSprite->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-    v->lightSprite->unk24 = 1;
+    v->lightSprite->srcBlend = 2;
+    v->lightSprite->destBlend = 2;
+    Sprite::SetColor(v->lightSprite->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->lightSprite->materialSources = 0xf;
+    v->lightSprite->zBias = 0xf;
+    v->lightSprite->flags = 2;
+    v->lightSprite->fogColorMode = -1;
+    Sprite::SetColor(v->lightSprite->ambient, 0, 0, 0, 0);
+    v->lightSprite->colorOp = 4;
+    Sprite::SetColor(v->lightSprite->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    v->lightSprite->alphaOp = 1;
 
     if (v->flags & 2) {
         return;
@@ -2154,27 +2154,27 @@ void Car::LoadTextures(const std::string& dir)
         b = dir + "OverlayMetersKmh.tga";
         v->meters[0] = new Sprite;
         v->meters[0]->texture = v->cache->Load(b.c_str(), 0x441);
-        v->meters[0]->unk18 = 5;
-        v->meters[0]->unk1c = 6;
-        Sprite::SetColor(v->meters[0]->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-        v->meters[0]->unk20 = 2;
-        Sprite::SetColor(v->meters[0]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-        v->meters[0]->unk24 = 2;
-        v->meters[0]->unk98 = 0xf;
-        v->meters[0]->unk9c = 2;
+        v->meters[0]->srcBlend = 5;
+        v->meters[0]->destBlend = 6;
+        Sprite::SetColor(v->meters[0]->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[0]->colorOp = 2;
+        Sprite::SetColor(v->meters[0]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[0]->alphaOp = 2;
+        v->meters[0]->materialSources = 0xf;
+        v->meters[0]->flags = 2;
         v->sprites.AddTail(v->meters[0]);
 
         b = dir + "OverlayMetersMph.tga";
         v->meters[1] = new Sprite;
         v->meters[1]->texture = v->cache->Load(b.c_str(), 0x441);
-        v->meters[1]->unk18 = 5;
-        v->meters[1]->unk1c = 6;
-        Sprite::SetColor(v->meters[1]->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-        v->meters[1]->unk20 = 2;
-        Sprite::SetColor(v->meters[1]->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-        v->meters[1]->unk24 = 2;
-        v->meters[1]->unk98 = 0xf;
-        v->meters[1]->unk9c = 2;
+        v->meters[1]->srcBlend = 5;
+        v->meters[1]->destBlend = 6;
+        Sprite::SetColor(v->meters[1]->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[1]->colorOp = 2;
+        Sprite::SetColor(v->meters[1]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        v->meters[1]->alphaOp = 2;
+        v->meters[1]->materialSources = 0xf;
+        v->meters[1]->flags = 2;
         v->sprites.AddTail(v->meters[1]);
     }
 
@@ -2250,7 +2250,7 @@ struct StageWiring {
     BYTE unk909[0x9dc - 0x909];
     int unk9dc;                        // 0x9dc
     int* unk9e0;                       // 0x9e0
-    int unk9e4;                        // 0x9e4: object value for the vector at Car+0x1bcd4
+    int carEnvTex;                     // 0x9e4: object value for the vector at Car+0x1bcd4
     void* Func414360();                // 0x414360: returns the second dword of the object at +0x6b0
 };
 struct Int4 {
@@ -2313,7 +2313,7 @@ void Car::AttachStage(Stage* stage, int)
         if (v->kind == 2) {
             value = v->objectValue;
         } else {
-            value = w->unk9e4;
+            value = w->carEnvTex;
         }
         SetObjectField(value);
     }

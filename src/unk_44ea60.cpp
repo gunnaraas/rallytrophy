@@ -315,7 +315,7 @@ int SlotMenu::Frame()
     std::string saved;
     std::string unused;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     clock = timeGetTime();
@@ -686,7 +686,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     pos[1].y = y;
     pos[3].y = pos[2].y = g_screenScaleY * 24.0f + y;
     pos[3].x = x;
-    device->vf35((Sprite*)material);
+    device->SetMaterial((Sprite*)material);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -704,7 +704,7 @@ void SlotMenu::Draw(int skipPresent)
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
-        g_renderDevice->vf38(0);
+        g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScaleX * 2.0f;

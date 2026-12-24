@@ -274,7 +274,7 @@ Vector3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
-struct ModelReadMatrix : Matrix { ModelReadMatrix(); }; // empty out-of-line ctor 0x490ad0
+struct ModelReadMatrix : Matrix { ModelReadMatrix() {} }; // empty out-of-line ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
 Matrix* __cdecl ReadModelMatrix(File* file)
@@ -458,25 +458,25 @@ Sprite* ModelFile::ReadMaterial(File* file)
     Sprite* result = new Sprite;
     result->unk10 = a;
     result->unk14 = b;
-    result->unk18 = c;
-    result->unk1c = d;
+    result->srcBlend = c;
+    result->destBlend = d;
     result->unk0c = e;
-    Set3(&result->unk70[0], c0.x, c0.y, c0.z);
-    result->unk70[3] = 0;
-    Set4(&result->unk40[0], c1.x, c1.y, c1.z, *(float*)&h);
-    Set3(&result->unk60[0], c2.x, c2.y, c2.z);
-    result->unk60[3] = 0;
-    Set3(&result->unk50[0], c3.x, c3.y, c3.z);
-    result->unk50[3] = 0;
-    *(float*)&result->unk80 = power * 100.0f;
+    Set3(&result->ambient[0], c0.x, c0.y, c0.z);
+    result->ambient[3] = 0;
+    Set4(&result->diffuse[0], c1.x, c1.y, c1.z, *(float*)&h);
+    Set3(&result->emissive[0], c2.x, c2.y, c2.z);
+    result->emissive[3] = 0;
+    Set3(&result->specular[0], c3.x, c3.y, c3.z);
+    result->specular[3] = 0;
+    *(float*)&result->power = power * 100.0f;
     if (d != 1) {
-        result->unk24 = 2;
-        result->unk30 = 3;
+        result->alphaOp = 2;
+        result->alphaArg1 = 3;
     }
     result->unkb8 = *(volatile int*)&f;
     result->unkbc = g;
-    if (*(float*)&result->unk80 < 0.99f) result->unk80 = 0;  // unk80 is the power * 100 float (header declares int)
-    result->unk9c = i;
+    if (*(float*)&result->power < 0.99f) result->power = 0;  // unk80 is the power * 100 float (header declares int)
+    result->flags = i;
     result->unkb4 = j;
     result->name = name.c_str();
     if (textures) {
@@ -491,7 +491,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
         }
         if ((g_modelLoadFlags & 1) && texture3 != "") {
             ((InsStr*)&texture3)->InsReal(path.Str());
-            result->unk08 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
+            result->texture3 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
     CarList<Sprite*>::Node* node = materials->m_free;
@@ -546,7 +546,7 @@ static __forceinline void BlkInsert(BlkVec* v, int* P, unsigned int M, const int
         v->Ufill(q, M, &X);
         v->Ucopy(P, v->last, q + M);
         v->Destroy(v->first, v->last);
-        StageFree(v->first);
+        operator delete(v->first);
         v->end = s + n;
         v->last = s + v->SizeCall() + M;
         v->first = s;

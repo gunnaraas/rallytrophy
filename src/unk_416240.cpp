@@ -257,3 +257,6 @@ struct S10Elem {
 typedef std::vector<S10Elem> S10ElemVec;
 typedef void (S10ElemVec::*S10ElemInsert)(S10Elem*, unsigned int, const S10Elem&);
 S10ElemInsert g_s10ElemInsert_416a40 = &S10ElemVec::insert; // the address-of forces the out-of-line instance
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+S10Elem::~S10Elem() {}

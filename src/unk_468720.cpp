@@ -60,7 +60,7 @@ check:
     if ((st == 1 && v->stuckTime > g_resetTimeAir) || (st == 2 && v->stuckTime > g_resetTimeJam)
         || (st == 3 && v->stuckTime > g_resetTimeOutOfTrack)
         || (st == 4 && (v->stuckTime > g_resetTimeIllegal1 || (soft && v->stuckTime > g_resetTimeIllegal2))))
-        g_netRace->Slot13((Player*)v->player);
+        g_netRace->RespawnPlayer((Player*)v->player);
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0

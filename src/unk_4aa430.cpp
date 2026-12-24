@@ -71,22 +71,22 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 {
     VidDevice* textures = device->textures;
     sprite.texture = textures->MakeTextureFromImage(new Texture("font"), image, 0x840, 0);
-    int unk9c = sprite.unk9c;
-    sprite.unk60.v[0] = 0;
-    sprite.unk60.v[1] = 0;
-    sprite.unk60.v[2] = 0;
-    sprite.unk60[3] = 0;
-    sprite.unk70[0] = 0;
-    sprite.unk70[1] = 0;
-    sprite.unk70[2] = 0;
-    sprite.unk70[3] = 0;
+    int flags = sprite.flags;
+    sprite.emissive.v[0] = 0;
+    sprite.emissive.v[1] = 0;
+    sprite.emissive.v[2] = 0;
+    sprite.emissive[3] = 0;
+    sprite.ambient[0] = 0;
+    sprite.ambient[1] = 0;
+    sprite.ambient[2] = 0;
+    sprite.ambient[3] = 0;
     sprite.unk14 = 0;
     sprite.unk10 = 0;
-    sprite.unk98 = 13;
-    sprite.unk18 = 5;
-    sprite.unk1c = 6;
-    sprite.unk9c = unk9c | 2;
-    sprite.unk24 = 4;
+    sprite.materialSources = 13;
+    sprite.srcBlend = 5;
+    sprite.destBlend = 6;
+    sprite.flags = flags | 2;
+    sprite.alphaOp = 4;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a97a0
@@ -127,7 +127,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
         return;
     float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
     float baseY = y;
-    device->vf35(&sprite);
+    device->SetMaterial(&sprite);
     SpriteQuad quad;
     quad.color = color;
     quad.scale = 1.0f;
@@ -165,7 +165,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
                 quad.uv[0].y = glyph->v0;
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
-                device->vf68(&quad);
+                device->DrawSpriteQuad(&quad);
                 pen += ((float)glyph->b + spacing + glyph->w) * scaleX;
                 size.x += ((float)glyph->b + spacing + glyph->w) * scaleX * sx;
             }
@@ -211,9 +211,9 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
     // 2026-12-15 (iteration 238): was `const BYTE* argb = (const BYTE*)&color;` and argb[2] / argb[1] / argb[0] (color is Color).
-    sprite.unk60.v[0] = color.r * (1.0f / 255.0f);
-    sprite.unk60.v[1] = color.g * (1.0f / 255.0f);
-    sprite.unk60.v[2] = color.b * (1.0f / 255.0f);
+    sprite.emissive.v[0] = color.r * (1.0f / 255.0f);
+    sprite.emissive.v[1] = color.g * (1.0f / 255.0f);
+    sprite.emissive.v[2] = color.b * (1.0f / 255.0f);
     EffectVertex v[4];
     v[0].color = color;
     v[1].color = color;
@@ -421,7 +421,7 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
 {
     int n = (int)wcslen(text);
     if (n) {
-        device->vf35(&sprite);
+        device->SetMaterial(&sprite);
         QuadPoints quad; quad.Init(color);
         float line = 0.0f;
         float word = 0.0f;

@@ -121,7 +121,6 @@ inline void Rot(float* o, const float* p, const float* m)
     }
 }
 
-extern HashMap g_edgePairs;  // 0x508510
 // 2026-12-22 (iteration 288): 0x41ba60 is CarBody::PlaneMask (defined below); CollideWith's cells go through VertMask. Old line:
 #if 0
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode

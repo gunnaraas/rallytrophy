@@ -109,4 +109,5 @@ void Anchor4a1800();
 // SYMBOL: _$E29
 void Anchor4a1810();
 
-
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+DebugOverlay::~DebugOverlay() {}

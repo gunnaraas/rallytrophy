@@ -139,7 +139,7 @@ int ReplayMenu::Frame()
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
@@ -344,7 +344,7 @@ void ReplayMenu::DrawField(int k)
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     left = GetText(0xb4 + rec->GetRally());
     left += " ";
-    BYTE flag = rec->unk6e;
+    BYTE flag = rec->arcadeMode;
     if (flag) {
         left += GetText(0x2a);
     } else {
@@ -364,7 +364,7 @@ void ReplayMenu::DrawField(int k)
     left = GetText(0x1a0);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    if (rec->unk6d) {
+    if (rec->networkGame) {
         left = GetText(0x1a2);
     } else {
         left = GetText(0x1a1);
@@ -407,7 +407,7 @@ void ReplayMenu::Draw(int skipPresent)
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
-        g_renderDevice->vf38(0);
+        g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScaleX * 2.0f;

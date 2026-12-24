@@ -34,7 +34,7 @@ public:
     int f20;
     union {
         float f24;                     // zeroed by the constructor as a float
-        int unk24;                     // cleared as an int by the rain constructors
+        int lightMask;                 // cleared as an int by the rain constructors [0x24]
     };
     int f28, f2c, f30, f34;
 };

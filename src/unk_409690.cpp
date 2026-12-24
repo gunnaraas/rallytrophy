@@ -175,12 +175,12 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     }
     for (int i = 0; i < vid()->slotCount; i++) {
         Sprite* s = vid()->slots[i];
-        s->unk9c = 0xe;
-        s->unk98 = 0xf;
-        s->unk60[0] = 1.0f;
-        s->unk60[1] = 1.0f;
-        s->unk60[2] = 1.0f;
-        s->unk60[3] = 1.0f;
+        s->flags = 0xe;
+        s->materialSources = 0xf;
+        s->emissive[0] = 1.0f;
+        s->emissive[1] = 1.0f;
+        s->emissive[2] = 1.0f;
+        s->emissive[3] = 1.0f;
     }
     ((EmptyCall*)this)->Run();
 }
@@ -240,13 +240,13 @@ void BinkVideo::Render(RenderDevice* device)
         uv[0].y = uv[1].y = 0;
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
-        g_renderDevice->vf35(self->slots[0]);
+        g_renderDevice->SetMaterial(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[1]);
+        g_renderDevice->SetMaterial(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
@@ -261,26 +261,26 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
-        g_renderDevice->vf35(self->slots[0]);
+        g_renderDevice->SetMaterial(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[1]);
+        g_renderDevice->SetMaterial(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
-        g_renderDevice->vf35(self->slots[2]);
+        g_renderDevice->SetMaterial(self->slots[2]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[3]);
+        g_renderDevice->SetMaterial(self->slots[3]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
@@ -337,3 +337,6 @@ void __fastcall FillVideoTextures(BinkVideo* v)
     first->unk50 = 1;
 }
 
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void VidEmpty::Empty() {}
+void EmptyCall::Run() {}

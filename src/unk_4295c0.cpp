@@ -248,11 +248,11 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
     net = net_;
     Setup(game);
     if (g_cubeReflections) {
-        unk4a4 = 2;
+        maxReflections = 2;
     } else if (g_standardReflections) {
-        unk4a4 = 1;
+        maxReflections = 1;
     } else {
-        unk4a4 = 0;
+        maxReflections = 0;
     }
     int r;
     do {
@@ -277,7 +277,7 @@ int MenuScreen2A8::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -434,14 +434,14 @@ int MenuScreen2A8::Frame()
                 Toggle(&g_detailSettings[7], dir);
                 break;
             case 4:
-                AdjustValue(&g_detailSettings[5], dir, 0, unk4a4);
+                AdjustValue(&g_detailSettings[5], dir, 0, maxReflections);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -485,7 +485,7 @@ int MenuScreen2A8::Frame()
                     DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detailSettings[7], 0, 1);
                     break;
                 case 4:
-                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detailSettings[5], 0, unk4a4);
+                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detailSettings[5], 0, maxReflections);
                     break;
                 }
             }
@@ -553,3 +553,6 @@ typedef void Generated_42c280();
 // FUNCTION: RALLYTROPHY 0x42c2a0
 // SYMBOL: _$E22
 typedef void Generated_42c2a0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void MenuScreen2A8::Draw(int) {}

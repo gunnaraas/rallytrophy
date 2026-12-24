@@ -33,7 +33,7 @@ CarInput::CarInput(HWND window, void* unused)
     timerA = 0;
     timerB = -50;
     device = 0;
-    unk0 = 1;
+    automaticGears = 1;
     effect6c = 0;
     effect70 = 0;
     effect74 = 0;
@@ -360,8 +360,8 @@ Car* car = carPtr;
             timerB = 100 - -timerB % 100;
         }
         if (fireA || fireB) {
-            float load = (car->wheel[1].unk310 + car->wheel[0].unk310) * 0.3f;
-            load = (car->wheel[3].unk310 + car->wheel[2].unk310) * 0.2f + load;
+            float load = (car->wheel[1].ffCentering + car->wheel[0].ffCentering) * 0.3f;
+            load = (car->wheel[3].ffCentering + car->wheel[2].ffCentering) * 0.2f + load;
             int w = FloatToInt(load * 10000.0f);
             if (w > 10000) {
                 w = 10000;
@@ -397,7 +397,7 @@ Car* car = carPtr;
             if (fireB && effect70) {
                 effect70->SetParameters(w, w, 0);
             }
-            float suspension = (car->wheel[1].unk314 + car->wheel[0].unk314) * 0.5f;
+            float suspension = (car->wheel[1].ffFriction + car->wheel[0].ffFriction) * 0.5f;
             float speed = car->body->vel.Length();
             float level;
             if (speed < 5.0f) {
@@ -511,7 +511,7 @@ Car* car = carPtr;
     car->SetBrake(brake);
     car->handbrake = hb;
     if (flag == 0) {
-        if (unk0) {
+        if (automaticGears) {
             ShiftGears(carPtr, dt);
         } else {
             ApplyGearRequests(carPtr, dt);

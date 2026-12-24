@@ -26,7 +26,6 @@ public:
 };
 #endif
 
-extern void* __cdecl PoolAlloc(unsigned int bytes);   // 0x4c1276 (operator new)
 static __forceinline int RoundF(float v)
 {
     int r;
@@ -114,19 +113,19 @@ void LoadScreen::Init(int level)
     quad->texture = new Texture("data/menu/loadpattern.tga", 0x841, 1);
     quad->texture->Upload(g_renderDevice);
     Sprite* q = quad;
-    q->unk9c = 2;
-    q->unk18 = 5;
-    q->unk1c = 6;
-    q->unk20 = 2;
-    q->unk60[0] = 1.0f;
-    q->unk60[1] = 1.0f;
-    q->unk60[2] = 1.0f;
-    *(volatile float*)&q->unk60[3] = 1.0f;
-    q->unk24 = 2;
-    q->unk40[0] = 1.0f;
-    q->unk40[1] = 1.0f;
-    q->unk40[2] = 1.0f;
-    q->unk40[3] = 1.0f;
+    q->flags = 2;
+    q->srcBlend = 5;
+    q->destBlend = 6;
+    q->colorOp = 2;
+    q->emissive[0] = 1.0f;
+    q->emissive[1] = 1.0f;
+    q->emissive[2] = 1.0f;
+    *(volatile float*)&q->emissive[3] = 1.0f;
+    q->alphaOp = 2;
+    q->diffuse[0] = 1.0f;
+    q->diffuse[1] = 1.0f;
+    q->diffuse[2] = 1.0f;
+    q->diffuse[3] = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x403770
@@ -185,7 +184,7 @@ void LoadScreen::Draw(float t)
 #if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
-                g_netRace->m_localPlayer->unk17ec = v;
+                g_netRace->m_localPlayer->loadProgress = v;
                 g_netRace->SendByte((BYTE)v);
             }
             lastLevel = now;
@@ -222,12 +221,12 @@ void LoadScreen::Draw(float t)
             }
             if (g_renderDevice->BeginScene()) {
                 g_renderDevice->SetRenderState(5, 0);
-                g_renderDevice->vf42(8);
-                g_renderDevice->vf38(0);
+                g_renderDevice->SetDepthFunc(8);
+                g_renderDevice->EnableLights(0);
                 back->Draw(g_renderDevice, 0);
                 ((float*)front)[0xf] = t * scale + offset;
                 front->Draw(g_renderDevice, 0);
-                g_renderDevice->vf35(quad);
+                g_renderDevice->SetMaterial(quad);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
@@ -248,3 +247,6 @@ void LoadScreen::Draw(float t)
 // std::string::append(const char*, size_t)
 typedef void Inst_403ba0();
 
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+Pt403::Pt403() {}
+Pt403::~Pt403() {}

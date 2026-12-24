@@ -13,6 +13,7 @@ public:
     DrawQueue();                                        // 0x4bc970
     void Flush(DrawDevice* device, int flag);           // 0x4bcb50
     void Begin(DrawDevice* device);                     // 0x4bce80
+    void Clear() { a.resize(0); b.resize(0); c.resize(0); }  // inlined in DrawContext::DrawViews
     void Add(MeshChunk* const& chunk);                 // inline in src/model_triangle_cache.cpp (its one user)
     int one;                                            // 0x0
     int unk4[2];

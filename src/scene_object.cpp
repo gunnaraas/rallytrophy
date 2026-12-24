@@ -6,7 +6,7 @@ typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
 extern int g_drawStamp;  // 0x502470
 unsigned short __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
-void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
+void __cdecl SetFpuControlWord(unsigned short word); // original: FUN_004a7d90
 
 // Original string::assign instance at 0x4024f0; keep this call out of line.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -179,17 +179,17 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view);
 
 // FUNCTION: RALLYTROPHY 0x4b2c10
 // original: FUN_004b2c10
-void SceneNode::Slot1(void* view)
+void SceneNode::UpdateWorldTransforms(void* view)  // 0x4
 {
     UpdateSceneWorldTransforms(this, view);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2fc0
 // original: FUN_004b2fc0
-void SceneNode::Slot4(SceneSphere* sphere)
+void SceneNode::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
-        if (child->firstChild) child->Slot4(sphere);
+        if (child->firstChild) child->AppendToSphere(sphere);
     }
 }
 
@@ -202,20 +202,20 @@ void SceneNode::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x4b2d50
 // original: FUN_004b2d50
-void SceneNode::Slot3()
+void SceneNode::UpdateBounds()  // 0xc
 {
     boundsB = boundsA;
     if (firstChild) {
         unsigned short savedWord = SaveSceneControlWord();
         for (SceneNode* node = firstChild; node; node = node->next) {
-            if (node->firstChild) node->Slot3();
+            if (node->firstChild) node->UpdateBounds();
         }
         SceneSphere sphere;
         sphere.ResetPoints();
         sphere.center.x = sphere.center.y = sphere.center.z = 0;
         sphere.radius = 0;
         for (SceneNode* child = firstChild; child; child = child->next) {
-            if (child->firstChild) child->Slot4(&sphere);
+            if (child->firstChild) child->AppendToSphere(&sphere);
             if (child->boundsB.flags & 2) {
                 if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
                 if (child->boundsB.a.y < boundsB.a.y) boundsB.a.y = child->boundsB.a.y;
@@ -227,7 +227,7 @@ void SceneNode::Slot3()
         }
         sphere.Build();
         boundsB.SetSphere(sphere.center, sphere.radius);
-        RestoreSceneControlWord(savedWord);
+        SetFpuControlWord(savedWord);
     }
 }
 
@@ -277,3 +277,7 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
         } while (current);
     }
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void SceneNode::UpdateBoundsFromMesh() {}
+int SceneNode::CheckTriangles() { return 1; }

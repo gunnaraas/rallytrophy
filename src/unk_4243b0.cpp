@@ -46,11 +46,7 @@ void MenuScreen8DC::SetValue120(int v)
 }
 #endif
 
-// FUNCTION: RALLYTROPHY 0x4243b0
-void WrappedGlyphFont::SetColor(ColorArg c)
-{
-    color.value = c.value;
-}
+// 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in unk_4856e0.cpp, which emits it.
 
 // FUNCTION: RALLYTROPHY 0x4243c0
 // 2026-12-19 (iteration 275): MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in
@@ -243,7 +239,7 @@ int MenuScreen8DC::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -368,7 +364,7 @@ int MenuScreen8DC::Frame()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -451,3 +447,7 @@ void MenuScreen8DC::LoadLayout()
     ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow1");
     ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow2");
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void MenuScreen8DC::Draw(int) {}
+void WrappedGlyphFont::SetColor(DWORD argb) { color.value = argb; }

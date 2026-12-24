@@ -228,7 +228,7 @@ public:
     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
     float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
     SfxRecord sfx[32];                 // 0x139490 (0x18)
-    int unk139890;                     // 0x139890
+    int videoFinished;                 // 0x139890
 };
 
 #endif

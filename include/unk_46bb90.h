@@ -137,7 +137,7 @@ struct CarSnapView {
     int values[4];                     // 0x1c73c
     float damage[3];                   // 0x1c74c
     float shiftLimit;                  // 0x1c758
-    float GetUnk1c758() const { return shiftLimit; }
+    float GetShiftLimit() const { return shiftLimit; }
     CarSnapshot snapshot[3];           // 0x1c75c
 };
 

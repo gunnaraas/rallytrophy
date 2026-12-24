@@ -104,7 +104,7 @@ RecSlot* RecPool::Alloc()
 #pragma pack(push, 1)
 struct RecSample {
     CarStateData state;                // 0x00
-    BYTE unk50;                        // 0x57: Player::unk50
+    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
     int flagTime;                      // 0x58: Player::flagTime
 };
 #pragma pack(pop)
@@ -137,8 +137,8 @@ void RecPool::Push(Car* car, int clock)
             RecSample* rs = (RecSample*)s;
             rs->flagTime = player->flagTime;
             rs->state.time = clock;
-            int seen = player->unk50;          // read whole: the original loads the dword, stores the low byte
-            rs->unk50 = (BYTE)seen;
+            int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
+            rs->remoteMask = (BYTE)seen;
             Insert(s);
             lastTime = clock;
             count++;

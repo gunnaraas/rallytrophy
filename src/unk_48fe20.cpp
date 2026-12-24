@@ -55,7 +55,7 @@ void RecordTable::SetDefaults()
                 }
                 for (int e = 0; e < 10; e++) {
                     ScoreRecord* record = (ScoreRecord*)records + ((base + h) * 23 + k) * 10 + e;
-                    char* p = &record->unk1f;
+                    char* p = &record->carModel;
                     memset(record, 0, sizeof(ScoreRecord));
                     strcpy(record->name, g_emptyString);
                     record->date = now;
@@ -70,7 +70,7 @@ void RecordTable::SetDefaults()
                     if (h < 3) {
                         record->time = 0x36ee80;
                     }
-                    record->unk5c = 0.0f;
+                    record->maxSpeed = 0.0f;
                 }
             }
         }
@@ -118,7 +118,7 @@ int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
             break;
         }
     }
-    int car = record->unk1f;
+    int car = record->carModel;
     for (int k = 0; k < 10; k++) {
         if (record->splits[9] < RT_REC(list, car, k)->splits[9]) {
             dirty = 1;
@@ -148,7 +148,7 @@ int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
             break;
         }
     }
-    int car = record->unk1f;
+    int car = record->carModel;
     for (int k = 0; k < 10; k++) {
         if (record->time < RT_REC(list, car, k)->time) {
             dirty = 1;
@@ -177,7 +177,7 @@ int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
             break;
         }
     }
-    int car = record->unk1f;
+    int car = record->carModel;
     for (int k = 0; k < 10; k++) {
         if (record->time < RT_REC(list, car, k)->time) {
             dirty = 1;
@@ -194,7 +194,7 @@ int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 struct OldScoreRecord {
     char name[0x1e];                   // 0x00
     int carClass;                      // 0x20: index into DAT_004ff354
-    char unk24;                        // 0x24: car class
+    char carModel;                     // 0x24: car class
     char pad25[3];
     SYSTEMTIME date;                   // 0x28
     int splits[10];                    // 0x38
@@ -235,7 +235,7 @@ void RecordTable::LoadRecords(const char* file)
                             stream.Read(&skipped, 0x60);
                         } else {
                             stream.Read(RT_REC(base + h, k, e), 0x60);
-                            RT_REC(base + h, k, e)->unk1e = g_carClassRemap[(char)RT_REC(base + h, k, e)->unk1e];
+                            RT_REC(base + h, k, e)->nationality = g_carClassRemap[(char)RT_REC(base + h, k, e)->nationality];
                         }
                     }
                 }
@@ -254,14 +254,14 @@ void RecordTable::LoadRecords(const char* file)
                     if (g == 0 || h < 8) {
                         ScoreRecord record;
                         memcpy(record.name, old.name, 0x1e);
-                        record.unk1e = g_carClassRemap[old.carClass];
-                        record.unk1f = old.unk24;
+                        record.nationality = g_carClassRemap[old.carClass];
+                        record.carModel = old.carModel;
                         record.date = old.date;
                         memcpy(record.splits, old.splits, sizeof(old.splits));
                         record.time = old.time;
-                        record.unk5c = 0.0f;
+                        record.maxSpeed = 0.0f;
                         *RT_REC(base + h + 3, 0, e) = record;
-                        int c = record.unk1f - 1;
+                        int c = record.carModel - 1;
                         int n = counts[c];
                         *RT_REC(base + h + 3, c + 1, n) = record;
                         counts[c]++;
@@ -302,3 +302,6 @@ typedef void Generated_490920();
 // FUNCTION: RALLYTROPHY 0x490940
 // SYMBOL: _$E22
 typedef void Generated_490940();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+RecordTable::~RecordTable() {}

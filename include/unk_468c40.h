@@ -40,21 +40,21 @@ struct ModelMaterial {
     BYTE unk0[0x18];
     int blend18;                       // 0x18
     int blend1c;                       // 0x1c
-    int unk20;                         // 0x20
-    int unk24;                         // 0x24
-    int unk28;                         // 0x28
-    int unk2c;                         // 0x2c
-    int unk30;                         // 0x30
-    int unk34;                         // 0x34
-    int unk38;                         // 0x38
+    int colorOp;                       // 0x20
+    int alphaOp;                       // 0x24
+    int colorArg1;                     // 0x28
+    int colorArg2;                     // 0x2c
+    int alphaArg1;                     // 0x30
+    int alphaArg2;                     // 0x34
+    int effect;                        // 0x38
     BYTE unk3c[4];
     MaterialQuad quad40;               // 0x40: 1.0 1.0 1.0 alpha (+0x4c is the body alpha)
     MaterialQuad quad50;               // 0x50
     MaterialQuad quad60;               // 0x60
     MaterialQuad quad70;               // 0x70
     BYTE unk80[0x98 - 0x80];
-    int unk98;                         // 0x98
-    int unk9c;                         // 0x9c (byte 0x9d bit 6 = alternate blend setup)
+    int materialSources;               // 0x98
+    int flags;                         // 0x9c (byte 0x9d bit 6 = alternate blend setup)
 };
 
 struct ModelNode {

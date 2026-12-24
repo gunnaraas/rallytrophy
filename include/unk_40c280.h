@@ -9,7 +9,6 @@
 
 struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 / 0x40c470 / 0x40c4a0
 
-void __cdecl StageFree(void* p);           // 0x4bd000 (operator delete; not declared throw())
 
 struct StageIntVec {                       // std::vector<int> layout (0x10 bytes)
     std::allocator<int> allocator;
@@ -21,7 +20,7 @@ struct StageIntVec {                       // std::vector<int> layout (0x10 byte
     void Destroy(int* f, int* l);          // 0x403130
     unsigned int Size() const { return first == 0 ? 0 : last - first; }
     StageIntVec(const std::allocator<int>& a = std::allocator<int>()) : allocator(a), first(0), last(0), end(0) {}
-    ~StageIntVec() { StageFree(first); first = 0; last = 0; end = 0; }
+    ~StageIntVec() { operator delete(first); first = 0; last = 0; end = 0; }
 };
 
 // Five vectors at 0x00..0x4f (ctor 0x40b8d0, dtor 0x40b930; both out of line). 0x40c280 is vector::insert(end(), 1, x)

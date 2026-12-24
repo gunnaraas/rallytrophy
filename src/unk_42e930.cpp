@@ -119,7 +119,7 @@ int GameScreen24FC::Frame()
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int clicked = 0;
@@ -390,7 +390,7 @@ void GameScreen24FC::Draw(int skipPresent)
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
-        g_renderDevice->vf38(0);
+        g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScaleX * 2.0f;

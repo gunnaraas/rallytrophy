@@ -214,8 +214,8 @@ void Wheel::Reset()
     normal.z = 0;
     surface = 0;
     unk30c = 0;
-    unk310 = 0;
-    unk314 = 0;
+    ffCentering = 0;
+    ffFriction = 0;
     latSlipState = 0;
     lonSlipState = 0;
     lastLonVel = 0;
@@ -457,15 +457,15 @@ void Wheel::UpdateForces()
         // Weakens the rolling resistance terms for large slip angles.
         float limit = params.x * 1.5707964f;
         if ((float)fabs(alpha) < limit) {
-            unk310 = 1.0f;
+            ffCentering = 1.0f;
         } else {
             float range = 1.5707964f - limit; // computed before the rest of the expression in the original and held to its end
             float u = (float)fabs(latVel) * (((float)fabs(alpha) - limit) / range) / params.y;
             u = u * u;
-            unk310 = 1.0f - u;
+            ffCentering = 1.0f - u;
         }
-        unk310 = (Load() * invFfCenteringLoad) * unk310 * peakLat2;
-        unk314 = friction * invFfFrictionLoad * Load() * peakLon;
+        ffCentering = (Load() * invFfCenteringLoad) * ffCentering * peakLat2;
+        ffFriction = friction * invFfFrictionLoad * Load() * peakLon;
         torqueB.z = (float)fabs(sin(alpha) * latForce) * S->alignScale;
 #if 0 // 2026-12-17 (iteration 257): sign test through FloatBits like the load test (the original's [ebp-0x44] home and `mov eax,edx` copy, now exact). Old line:
         if ((*(int*)&spin & 0x80000000) != 0) {
@@ -539,7 +539,7 @@ void Wheel::UpdateForces()
         WheelAddForceAt(body, F, contact);
         gripForce = Load() * S->grip;
     } else {
-        latSlipState = lonSlipState = unk314 = unk310 = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = gripForce = forceA.x = forceA.y = forceA.z = 0.0f;
+        latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = gripForce = forceA.x = forceA.y = forceA.z = 0.0f;
     }
     // 2026-12-23 (iteration 318): the original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g; was one sum with long literals.
     float momentum = spin * tireMass * tireRadius;

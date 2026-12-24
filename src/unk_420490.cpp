@@ -277,7 +277,7 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 }
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
-extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
+extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
 ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
     { "Name", CONFIG_STRING },
     { "FullName", CONFIG_STRING },
@@ -480,7 +480,7 @@ void StageScreen::LoadCars()
             ini.Define(g_carInfoKeys, 0xb);
             char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
             char buf[256];
-            FUN_004c1902(i + 1, num, 10);
+            _itoa(i + 1, num, 10);
             std::string dir("data/cars/car_");
             dir += num;
             std::string path(dir);
@@ -495,16 +495,16 @@ void StageScreen::LoadCars()
 #define S(f) (*(std::string*)&e->f)
             S(s0) = ini.GetStr("Name");
             S(s1) = ini.GetStr("FullName");
-            FUN_004c1902(ini.Find("Year"), buf, 10);
+            _itoa(ini.Find("Year"), buf, 10);
             S(s2) = buf;
-            FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
+            _itoa(ini.Find("EngineCyl"), buf, 10);
             S(s3) = buf;
             S(s3) += GetText(0x6f);
             S(s3) += " ";
-            FUN_004c1902(ini.Find("EngineCC"), buf, 10);
+            _itoa(ini.Find("EngineCC"), buf, 10);
             S(s3) += buf;
             S(s3) += GetText(0x70);
-            FUN_004c1902(ini.Find("Power"), buf, 10);
+            _itoa(ini.Find("Power"), buf, 10);
             S(s4) = buf;
             S(s4) += " ";
             S(s4) += GetText(0x14);
@@ -513,32 +513,32 @@ void StageScreen::LoadCars()
             } else {
                 S(s5) = GetText(0x6e);
             }
-            FUN_004c1902(ini.Find("Length"), buf, 10);
+            _itoa(ini.Find("Length"), buf, 10);
             S(a) = buf;
             S(a) += " mm";
-            FUN_004c1902(ini.Find("Width"), buf, 10);
+            _itoa(ini.Find("Width"), buf, 10);
             S(b) = buf;
             S(b) += " mm";
-            FUN_004c1902(ini.Find("Height"), buf, 10);
+            _itoa(ini.Find("Height"), buf, 10);
             S(c) = buf;
             S(c) += " mm";
-            FUN_004c1902(ini.Find("Weight"), buf, 10);
+            _itoa(ini.Find("Weight"), buf, 10);
             S(d) = buf;
             S(d) += " Kg";
 #undef S
 #endif
             e->s0 = ini.GetString("Name");
             e->s1 = ini.GetString("FullName");
-            FUN_004c1902(ini.GetInt("Year"), buf, 10);
+            _itoa(ini.GetInt("Year"), buf, 10);
             e->s2 = buf;
-            FUN_004c1902(ini.GetInt("EngineCyl"), buf, 10);
+            _itoa(ini.GetInt("EngineCyl"), buf, 10);
             e->s3 = buf;
             e->s3 += GetText(0x6f);
             e->s3 += " ";
-            FUN_004c1902(ini.GetInt("EngineCC"), buf, 10);
+            _itoa(ini.GetInt("EngineCC"), buf, 10);
             e->s3 += buf;
             e->s3 += GetText(0x70);
-            FUN_004c1902(ini.GetInt("Power"), buf, 10);
+            _itoa(ini.GetInt("Power"), buf, 10);
             e->s4 = buf;
             e->s4 += " ";
             e->s4 += GetText(0x14);
@@ -547,16 +547,16 @@ void StageScreen::LoadCars()
             } else {
                 e->s5 = GetText(0x6e);
             }
-            FUN_004c1902(ini.GetInt("Length"), buf, 10);
+            _itoa(ini.GetInt("Length"), buf, 10);
             e->a = buf;
             e->a += " mm";
-            FUN_004c1902(ini.GetInt("Width"), buf, 10);
+            _itoa(ini.GetInt("Width"), buf, 10);
             e->b = buf;
             e->b += " mm";
-            FUN_004c1902(ini.GetInt("Height"), buf, 10);
+            _itoa(ini.GetInt("Height"), buf, 10);
             e->c = buf;
             e->c += " mm";
-            FUN_004c1902(ini.GetInt("Weight"), buf, 10);
+            _itoa(ini.GetInt("Weight"), buf, 10);
             e->d = buf;
             e->d += " Kg";
             // 2026-12-20 (iteration 278): built through the UiItem view of the Sprite: typed through the Sprite the function is 1 byte
@@ -639,7 +639,7 @@ void StageScreen::RefreshUnits()
         int v;
         Config ini;
         ini.Define(g_carInfoKeys, 0xb);
-        FUN_004c1902(i + 1, num, 10);                         // car number i + 1
+        _itoa(i + 1, num, 10);                         // car number i + 1
         std::string dir("data/cars/car_");
         dir += num;
         std::string path(dir);
@@ -651,7 +651,7 @@ void StageScreen::RefreshUnits()
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.Find(key);                                  \
         if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
-        FUN_004c1902(v, buf, 10);                             \
+        _itoa(v, buf, 10);                             \
         SetText(S(field), buf);                               \
         if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
         else AddText(S(field), GetText(metric)); }
@@ -665,7 +665,7 @@ void StageScreen::RefreshUnits()
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.GetInt(key);                                  \
         if (g_playerProfile[0] != 0) v = (int)((float)v * K);    \
-        FUN_004c1902(v, buf, 10);                             \
+        _itoa(v, buf, 10);                             \
         SetText(e->field, buf);                               \
         if (g_playerProfile[0] != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
         else AddText(e->field, GetText(metric)); }
@@ -706,7 +706,7 @@ int StageScreen::Layout()
     float x;
     int exitFlag = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int done = 0;
@@ -714,7 +714,7 @@ int StageScreen::Layout()
     WrappedGlyphFont* text2 = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
     RefreshUnits();
-    unk244 = timeGetTime();
+    photoFadeStart = timeGetTime();
     int first = 1;
     int avail0 = Fun_004242a0(list[carSel[0]].car);
     int avail = list[carSel[0]].flag;
@@ -822,7 +822,7 @@ int StageScreen::Layout()
             case 0: {
                 int cnt = carSel[1];
                 if (delta + carSel[0] < cnt && delta + carSel[0] >= 0) {
-                    unk244 = timeGetTime();
+                    photoFadeStart = timeGetTime();
                 }
                 AdjustValue(&carSel[0], delta, 0, cnt - 1);
                 avail0 = Fun_004242a0(list[carSel[0]].car);
@@ -846,7 +846,7 @@ int StageScreen::Layout()
             }
         }
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             m_game->Update();
             m_game->DrawVideo(0);
             text->scaleX = g_screenScaleX + g_screenScaleX;
@@ -884,11 +884,11 @@ int StageScreen::Layout()
                     text->Print(g_renderDevice, x, y, strB.ptr ? strB.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
                     x = K350 * sx;
                     char buf[32];
-                    FUN_004c1902(carSel[0] + 1, buf, 10);
+                    _itoa(carSel[0] + 1, buf, 10);
                     s.assign(buf);
                     s0.AppendCopy("/");
                     int cnt = carSel[1];
-                    FUN_004c1902(cnt, buf, 10);
+                    _itoa(cnt, buf, 10);
                     s0.AppendCopy(buf);
                     DrawSelector(text, &s, x, y, K130 * sx, selected, carSel[0], 0, cnt - 1);
                     break;
@@ -1151,7 +1151,7 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
     Vec2 uv[4];
     int ic, id; float x, y, c, d;
     if (flag) {
-        float fade = ((float)timeGetTime() - ((float)unk244 + kPhotoFadeDelay)) / kPhotoFadeTime;
+        float fade = ((float)timeGetTime() - ((float)photoFadeStart + kPhotoFadeDelay)) / kPhotoFadeTime;
         if (fade > 1.0f) {
             fade = 1.0f;
         } else if (fade < 0.0f) {
@@ -1159,7 +1159,7 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         }
         FColor color(fade);
         // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
-        g_renderDevice->vf35(e->h0);
+        g_renderDevice->SetMaterial(e->h0);
         pos[0].x = x = kPhotoX * g_screenScaleX;
         pos[0].y = y = kPhotoY * g_screenScaleY;
         c = (kPhotoX + 417.0f) * g_screenScaleX;
@@ -1177,7 +1177,7 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
     } else {
         FColor color;
         // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
-        g_renderDevice->vf35(carNo);
+        g_renderDevice->SetMaterial(carNo);
         pos[0].x = x = kPhotoX * g_screenScaleX;
         pos[0].y = y = kPhotoY * g_screenScaleY;
         c = (kPhotoX + 417.0f) * g_screenScaleX;
@@ -1208,7 +1208,7 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     // 2026-12-20 (iteration 278): the RenderDevice (RaceDeviceSlots retired) (previous line `RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;`: commit d3332be).
     RenderDevice* dev = g_renderDevice;
     // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
-    if (flag) dev->vf35(e->h1); else dev->vf35(carBookNo);
+    if (flag) dev->SetMaterial(e->h1); else dev->SetMaterial(carBookNo);
     float x, y;
     pos[0].x = x = kBookX * g_screenScaleX;
     pos[0].y = y = kBookY * g_screenScaleY;
@@ -1225,3 +1225,6 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void StageScreen::Draw(int) {}

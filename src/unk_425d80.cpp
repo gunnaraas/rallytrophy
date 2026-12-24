@@ -154,7 +154,7 @@ void __fastcall RunCredits(MenuGame* game)
     int first = 1;
     g_keyboardInput->ClearKeys();
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     ((Game*)game)->SwitchMusic(2, 0);   // 2026-12-15 (iteration 241): interim view cast: MenuGame (game) is a view of the Game; was `(GameView*)`
 #endif

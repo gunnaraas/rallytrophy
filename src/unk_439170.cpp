@@ -155,7 +155,7 @@ int MenuScreenA48::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -264,7 +264,7 @@ int MenuScreenA48::Frame()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -360,3 +360,6 @@ typedef void Generated_43a360();
 // FUNCTION: RALLYTROPHY 0x43a380
 // SYMBOL: _$E22
 typedef void Generated_43a380();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void MenuScreenA48::Draw(int) {}

@@ -53,13 +53,13 @@ public:
     virtual void SetTexture(void* texture); // 0x8c
     SKY_SLOT(36)
     SKY_SLOT(37)
-    virtual void Slot38(int value);    // 0x98
+    virtual void EnableLights(int value); // 0x98
     SKY_SLOT(39)
     SKY_SLOT(40)
     SKY_SLOT(41)
     SKY_SLOT(42)
     SKY_SLOT(43)
-    virtual void Slot44(int value);    // 0xb0
+    virtual void ResetWorldMatrix(int value); // 0xb0
     SKY_SLOT(45)
     SKY_SLOT(46)
     SKY_SLOT(47)
@@ -109,13 +109,11 @@ struct SkyParams {
     float v[5];
 };
 
-// A 4x4 float matrix whose (empty) constructor and destructor live in another translation unit: the
-// file-static instance at 0x561b08 gets thunks that jump to the shared empty functions 0x490ad0 / 0x402c90.
-class SkyMatrix {
+// A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
+// initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
+class SkyMatrix : public SceneTransform {
 public:
-    SkyMatrix();
-    ~SkyMatrix();
-    float m[16];
+    SkyMatrix() {}
 };
 
 // One cloud layer: a Material plus its parameters.

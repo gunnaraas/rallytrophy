@@ -47,7 +47,7 @@ void SoundSource::Reset()
     culled = 0;
     state = 0;
     priorityClass = 0;
-    unk54 = 0;
+    fadeLevel = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b6e0

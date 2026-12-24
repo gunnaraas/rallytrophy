@@ -208,7 +208,6 @@ struct H4D_Str {
     static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
     void Tidy(bool built);             // 0x402700
     bool Grow(unsigned int n, bool trim); // 0x402980
-    static void Xlen();                // 0x4bd00b
     void Assign(const char* s)
     {
         unsigned int n = strlen(s);
@@ -222,7 +221,7 @@ struct H4D_Str {
     {
         unsigned int n = strlen(s);
         if (std::string::npos - len <= n) {
-            Xlen();
+            std::_Xlen();
         }
         if (n > 0) {
             unsigned int total = len + n;
@@ -315,19 +314,19 @@ void GameScreen1E9C::Setup(MenuGame* game)
     box = new Sprite();
     box->texture = new Texture("data/menu/highscorebox.tga", 0x841, 0);
     box->texture->Upload(g_renderDevice);
-    box->unk9c = 2;
-    box->unk98 = 0xf;
-    box->unk60[0] = 1.0f;
-    box->unk60[1] = 1.0f;
-    box->unk60[2] = 1.0f;
-    box->unk60[3] = 1.0f;
-    box->unk18 = 5;
-    box->unk40[0] = 1.0f;
-    box->unk40[1] = 1.0f;
-    box->unk40[2] = 1.0f;
-    box->unk40[3] = 1.0f;
-    box->unk1c = 6;
-    box->unk24 = 2;
+    box->flags = 2;
+    box->materialSources = 0xf;
+    box->emissive[0] = 1.0f;
+    box->emissive[1] = 1.0f;
+    box->emissive[2] = 1.0f;
+    box->emissive[3] = 1.0f;
+    box->srcBlend = 5;
+    box->diffuse[0] = 1.0f;
+    box->diffuse[1] = 1.0f;
+    box->diffuse[2] = 1.0f;
+    box->diffuse[3] = 1.0f;
+    box->destBlend = 6;
+    box->alphaOp = 2;
     flags = m_game->flags;
     for (int i = 0; i < 5; i++) {
         limitA[i] = m_game->trackSelect.rally[i].numExpert;
@@ -369,7 +368,7 @@ int GameScreen1E9C::Frame()
     H4b_String str;
     char buf[32];
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float s = g_renderDevice->GetWidth() * 0.0009765625f;
     g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
@@ -504,7 +503,7 @@ int GameScreen1E9C::Frame()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -699,7 +698,7 @@ void GameScreen1E9C::DrawRanking()
     pos[2].y = pos[3].y = (H4D_Y0 + 512.0f) * g_screenScaleY;
     color.value = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
-    g_renderDevice->vf35(box);
+    g_renderDevice->SetMaterial(box);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     text->color.value = color.value;
@@ -757,7 +756,7 @@ void GameScreen1E9C::DrawRanking()
         x = H4D_COLRANK * g_screenScaleX;
         itoa(i + 1, buf, 10);
         text->Printf(g_renderDevice, x - text->GetWidth(buf, 0) * 0.5f, y, buf);
-        DrawFlag(H4D_COLFLAG * g_screenScaleX, y, (char)rec->unk1e);
+        DrawFlag(H4D_COLFLAG * g_screenScaleX, y, (char)rec->nationality);
         text->SetScaleX(1.0f);
         float w = text->GetWidth(rec->name, 0);
         float k = (H4D_COLCLASS - H4D_COLNAME - 10.0f) / w;
@@ -768,12 +767,12 @@ void GameScreen1E9C::DrawRanking()
         text->Printf(g_renderDevice, H4D_COLNAME * g_screenScaleX, y, rec->name);
         text->SetScaleX(g_screenScaleX);
         x = H4D_COLCLASS * g_screenScaleX;
-        text->Printf(g_renderDevice, x, y, GetText(rec->unk1f + 0x138));
+        text->Printf(g_renderDevice, x, y, GetText(rec->carModel + 0x138));
         x = (H4D_COLTIME + 73.0f) * g_screenScaleX;
         FormatTime((mode != 1 && stage > 3) ? rec->splits[10] : rec->time, timeBuf);
         text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScaleX * 0.5f, y, timeBuf);
         x = (H4D_COLDATE + 64.0f) * g_screenScaleX;
-        GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->unk20, NULL, timeBuf, 0x20);
+        GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->date, NULL, timeBuf, 0x20);
         text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScaleX * 0.5f, y, timeBuf);
         y += H4D_ROWSTEP * g_screenScaleY;
     }
@@ -797,7 +796,7 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
     pos[2].x = pos[1].x = g_screenScaleX * 32.0f + x;
     pos[2].y = pos[3].y = g_screenScaleY * 16.0f + y;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(flags);`: commit f85f30c).
-    g_renderDevice->vf35(flags);
+    g_renderDevice->SetMaterial(flags);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
 }
@@ -809,3 +808,6 @@ typedef void Generated_42e900();
 // FUNCTION: RALLYTROPHY 0x42e920
 // SYMBOL: _$E22
 typedef void Generated_42e920();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void GameScreen1E9C::Draw(int) {}

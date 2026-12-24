@@ -26,27 +26,27 @@ static const float kAtlasStep = 0.125f;  // 0x4e2094
 static const float kDampBase = 0.35f;    // 0x4e2098
 static const float kFadeAt = 0.4f;       // 0x4e209c
 
-static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 static float s_fadeIn = 1.0f / kFadeAt;           // 0x561b5c
+static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x477370
-// SYMBOL: _$E22
+// SYMBOL: _$E19
 typedef void Generated_477370();
 
 // FUNCTION: RALLYTROPHY 0x477380
-// SYMBOL: _$E21
+// SYMBOL: _$E18
 typedef void Generated_477380();
 
 // FUNCTION: RALLYTROPHY 0x4773a0
-// SYMBOL: _$E19
+// SYMBOL: _$E22
 typedef void Generated_4773a0();
 
 // FUNCTION: RALLYTROPHY 0x4773b0
-// SYMBOL: _$E18
+// SYMBOL: _$E21
 typedef void Generated_4773b0();
 
 // FUNCTION: RALLYTROPHY 0x4773d0

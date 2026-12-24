@@ -13,7 +13,6 @@ struct PlaceStr {
     unsigned int len;                  // +0x08
     unsigned int res;                  // +0x0c
     unsigned int MaxSize();            // 0x402aa0
-    static void Xlen();                       // 0x4bd00b
     void Copy(unsigned int n);         // 0x402ab0
     void Eos(unsigned int n);          // 0x402960
     void Tidy(char built);             // 0x402700

@@ -122,41 +122,41 @@ void Player::Init()
     aiTable = 0;
     ai = 0;
     name[0] = 0;
-    unk20 = 0;
+    nationality = 0;
     isHost = 1;
     local = 1;
     active = 1;
-    unk182c = 0;
-    unk1838 = 0;
-    unk1828 = 1;
+    authFlags = 0;
+    challengeEnd = 0;
+    leaveAnnounced = 1;
     roundState = 0;
     id = 0;
     state = 0;
-    unk17ec = 0;
-    unk4c = 0;
+    loadProgress = 0;
+    lagLevel = 0;
     ping = 0;
-    unk50 = 0;
-    unk17e8 = 0;
+    remoteMask = 0;
+    appearanceReceived = 0;
     flagged = 0;
     flagTime = -60000;
     car = 0;
     carModel = 0;
     splitsPassed = 0;
-    unk30 = 0;
-    unk24 = 1;
+    finished = 0;
+    automaticGears = 1;
     samples.Reset();
     strcpy(name, "Player 1");
-    unk1a20 = 0;
+    maxSpeed = 0;
     stageTimes = 0;
-    unk1818 = 10000;
-    unk1814 = 0;
+    minClockOffset = 10000;
+    maxClockOffset = 0;
     hostClockOffset = 0;
     reportedClockOffset = 0;
     ResetRallyProgress();
     ClearChampionship();
     place = 0;
     rank = 0;
-    unk1a64 = 0;
+    savedRank = 0;
     startSlot = 0;
     assignedStartSlot = 0;
     startSlotAssigned = 0;
@@ -226,7 +226,7 @@ Player::Player(PlayerKind kind, int index)
     config.Define(g_cpuKeys, 58);
     config.Load(g_cpuIniPath, true, false, 0);
     strcpy(name, config.GetString("Name"));
-    unk20 = config.GetInt("Nationality");
+    nationality = config.GetInt("Nationality");
     if (DAT_00501460) {
         switch (g_difficulty) {
         case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
@@ -363,15 +363,15 @@ void Player::ResetRaceState()
 {
     Lock();
     splitTimes[0] = 0;
-    unk30 = 0;
+    finished = 0;
     samples.Reset();
     for (int i = 0; i < 8; i++) {
         ring[i] = 0;
     }
-    unk1810 = 0;
+    ringPos = 0;
     hostClockOffset = 0;
-    unk1814 = 0;
-    unk1818 = 0;
+    maxClockOffset = 0;
+    minClockOffset = 0;
     reportedClockOffset = 0;
     Unlock();
     Car* c = car;
@@ -384,8 +384,8 @@ void Player::ResetRaceState()
     c->handbrake = 0;
     c->steerAnalog = 0;
     c->analog = 1;
-    unk50 = 0;
-    unk4c = 0;
+    remoteMask = 0;
+    lagLevel = 0;
     ping = 0;
     flagged = 0;
     flagTime = -60000;
@@ -396,14 +396,14 @@ void Player::ResetStageTimes()
 {
     Lock();
     splitTimes[0] = 0;
-    unk30 = 0;
+    finished = 0;
     splitsPassed = 0;
     laps = 0;
-    unk50 = 0;
-    unk4c = 0;
+    remoteMask = 0;
+    lagLevel = 0;
     ping = 0;
-    unk1a58 = 0;
-    unk1a20 = 0;
+    stagePlace = 0;
+    maxSpeed = 0;
     stageTimes = 0;
     for (int i = 0; i < 9; i++) {
         splitTimes[(0x19f0 - 0x1884) / 4 + i] = 0;
@@ -430,24 +430,24 @@ void Player::ResetRallyProgress()
 // FUNCTION: RALLYTROPHY 0x491410
 void Player::ClearChampionship()
 {
-    unk1a54 = 0;
+    points = 0;
     rank = 0;
-    unk1a68 = 0;
-    unk1a64 = 0;
+    savedPoints = 0;
+    savedRank = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x491430
 void Player::RestoreChampionship()
 {
-    rank = unk1a64;
-    unk1a54 = unk1a68;
+    rank = savedRank;
+    points = savedPoints;
 }
 
 // FUNCTION: RALLYTROPHY 0x491450
 void Player::SaveChampionship()
 {
-    unk1a64 = rank;
-    unk1a68 = unk1a54;
+    savedRank = rank;
+    savedPoints = points;
 }
 
 // FUNCTION: RALLYTROPHY 0x491df0
@@ -565,10 +565,10 @@ int Player::HandleMessage(const void* data, int size)
     case 2: {
         const MsgStage* msg = (const MsgStage*)p;
         Lock();
-        float distance = msg->unk7;
+        float distance = msg->maxSpeed;
         splitTimes[1 + msg->stage] = msg->time;
         splitsPassed = msg->stage + 1;
-        unk1a20 = distance;
+        maxSpeed = distance;
         Stage* stage = g_netRace->m_stage;
         int perSection = stage->sectionCount;
         int total = g_lapCount * perSection;
@@ -582,7 +582,7 @@ int Player::HandleMessage(const void* data, int size)
         }
         if (splitsPassed >= total) {
             int index = stage->stageCount;
-            unk30 = 1;
+            finished = 1;
             (&stageTimes)[index] = msg->time;
             resultCount = index;
         }
@@ -592,11 +592,11 @@ int Player::HandleMessage(const void* data, int size)
     case 3:
         Lock();
         memcpy(appearance, data, sizeof(appearance));
-        unk17e8 = 1;
+        appearanceReceived = 1;
         Unlock();
         return 8;
     case 4:
-        unk17ec = p[2];
+        loadProgress = p[2];
         length = 3;
         break;
     }
@@ -612,11 +612,11 @@ void Player::ApplyReceivedSamples(int time)
     int n = samples.pendingCount;
     memcpy((BYTE*)&samples + 8, (BYTE*)&samples + 0xba4, 0xb80);
     samples.count = n;
-    BYTE appearancePending = unk17e8;
+    BYTE appearancePending = appearanceReceived;
     samples.lastFix = samples.newestFix;
     if (appearancePending && car) {
         Car* c = car;
-        unk17e8 = 0;
+        appearanceReceived = 0;
         c->LoadTyreDynamics(appearance[2]);
         c->SetGearingPreset(appearance[3]);
         c->SetSuspensionPreset(appearance[4]);
@@ -644,24 +644,24 @@ void Player::ApplyReceivedSamples(int time)
     }
     if (latest != samples.time) {
         int delta = time - latest;
-        ring[unk1810] = delta;
-        unk1810 = (unk1810 + 1) & 7;
+        ring[ringPos] = delta;
+        ringPos = (ringPos + 1) & 7;
         hostClockOffset = 0;
         for (int i = 0; i < 8; i++) {
             hostClockOffset += ring[i];
         }
         hostClockOffset = hostClockOffset >> 3;
-        if (delta > unk1814) {
-            unk1814 = delta;
+        if (delta > maxClockOffset) {
+            maxClockOffset = delta;
         }
-        if (delta < unk1818) {
-            unk1818 = delta;
+        if (delta < minClockOffset) {
+            minClockOffset = delta;
         }
     }
     if (best) {
-        int sent = best->unk58;
+        int sent = best->flagTime;
         int age = time - sent;
-        unk50 = best->unk57;
+        remoteMask = best->remoteMask;
         int limit = 60000;
         if (flagged) {
             limit = time - flagTime;
@@ -799,7 +799,7 @@ void Player::InterpolateInput(int t)
 void Player::SimulateStageTimes(Stage* stage)
 {
     int rally = stage->trackNumber;
-    unk30 = 1;
+    finished = 1;
     laps = 1;
     int* base = stage->aiBaseTimes;
     int index = stage->stageCount;

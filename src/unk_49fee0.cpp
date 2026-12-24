@@ -46,10 +46,10 @@ struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
 // History: analysis/history/unk_49fee0.md
 void AIDriver::CheckObstacles()
 {
-    unkb0 = unk110;
+    lastAvoidSteer = avoidSteer;
     Car* car = player->car;
     CarBody* body = car->body;
-    unk110 = 0;
+    avoidSteer = 0;
     Vec3 v(body->vel);
     v.y = 0;
     if (v.Length() > 0.0f) {
@@ -140,7 +140,7 @@ void AIDriver::ScanObstacles()
     ownFwd.x = own->local.m[8];
     ownFwd.z = own->local.m[10];
     ownFwd.y = own->local.m[9];
-    unkbc = 0;
+    obstacleAhead = 0;
     for (unsigned i = 0; i < listeners.size(); i++) {
         // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3
         // dir(*(Vec3*)&forward);`.
@@ -177,7 +177,7 @@ void AIDriver::ScanObstacles()
         }
 #endif
         float ownSpeed = ForwardSpeed(ownFwd, ownCar->body);
-        unk568 = ownSpeed;
+        forwardSpeed = ownSpeed;
 #if 0 // 2026-12-19 (iteration 277): ForwardSpeed() call. Old text (commit f85f30c):
         float otherSpeed = 0;
         if (ocb->vel.x * ocb->vel.x + ocb->vel.y * ocb->vel.y + ocb->vel.z * ocb->vel.z > 0.0f) {
@@ -196,18 +196,18 @@ void AIDriver::ScanObstacles()
                 // 2026-12-23 (iteration 333): every store through obstacles[i], the vectors as whole assignments. Previous lines: commit 4063a3db.
                 // fakematch: the local `body` beside ocb (a register web of its own in this block).
                 CarBody* body = oc->body;
-                unkbc = 1;
+                obstacleAhead = 1;
                 obstacles[i].valid = 1;
-                obstacles[i].unk0 = body->position;
-                obstacles[i].unk0.y = 0;
+                obstacles[i].position = body->position;
+                obstacles[i].position.y = 0;
                 obstacles[i].leftDone = 0;
                 obstacles[i].rightDone = 0;
                 obstacles[i].side = 0;
                 BuildObstacleCorners(&obstacles[i], body);
-                obstacles[i].unk4c.x = body->local.m[8];
-                obstacles[i].unk4c.z = body->local.m[10];
-                obstacles[i].unk4c.y = body->local.m[9];
-                obstacles[i].unk40 = body->vel;
+                obstacles[i].forward.x = body->local.m[8];
+                obstacles[i].forward.z = body->local.m[10];
+                obstacles[i].forward.y = body->local.m[9];
+                obstacles[i].velocity = body->vel;
                 obstacleCount++;
             } else {
                 obstacles[i].valid = 0;
@@ -256,7 +256,7 @@ void AIDriver::AvoidObstacles()
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
-    Vec3 axis(unkd4);
+    Vec3 axis(toPathPoint);
     float q = axis.x * axis.x;
     q = axis.z * axis.z + q;
     q = axis.y * axis.y + q;
@@ -264,7 +264,7 @@ void AIDriver::AvoidObstacles()
     ScaleVec(axis, 1.0f / len2);
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid) {
-            Vec3 t(unkd4);
+            Vec3 t(toPathPoint);
             t.y = 0.0f;
             float r = ObstacleDistance(&obstacles[i], &t);
             if (r != -1.0f) {
@@ -285,9 +285,9 @@ void AIDriver::AvoidObstacles()
     for (i = 0; i < listeners.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
-            Vec3 rs = obstacles[i].unk0 - car->body->position;
-            p.z = -unkd4.x;
-            p.x = unkd4.z;
+            Vec3 rs = obstacles[i].position - car->body->position;
+            p.z = -toPathPoint.x;
+            p.x = toPathPoint.z;
             rs.y = 0.0f;
             p.y = 0.0f;
             float d = rs.z * p.z;
@@ -300,8 +300,8 @@ void AIDriver::AvoidObstacles()
         }
     }
 
-    dir.x = unkd4.x;
-    dir.z = unkd4.z;
+    dir.x = toPathPoint.x;
+    dir.z = toPathPoint.z;
     dir.y = 0.0f;
     do {
         float f;
@@ -318,7 +318,7 @@ void AIDriver::AvoidObstacles()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.FromAxisAngle(up, -leftSum);
             }
-            dir = unkd4 * rot; // 0x4b5850
+            dir = toPathPoint * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -369,8 +369,8 @@ void AIDriver::AvoidObstacles()
         }
     } while (again);
 
-    dir.x = unkd4.x;
-    dir.z = unkd4.z;
+    dir.x = toPathPoint.x;
+    dir.z = toPathPoint.z;
     dir.y = 0.0f;
     do {
         float f;
@@ -386,7 +386,7 @@ void AIDriver::AvoidObstacles()
                 Vec3 up(0.0f, 1.0f, 0.0f);
                 rot.FromAxisAngle(up, rightSum);
             }
-            dir = unkd4 * rot; // 0x4b5850
+            dir = toPathPoint * rot; // 0x4b5850
             dir.y = 0.0f;
         }
         best2 = 1000.0f;
@@ -442,16 +442,16 @@ void AIDriver::AvoidObstacles()
     double right = dotV2;
     right += dotA2;
     if (right < dotA1 + dotV1) {
-        unk110 = dotA2;
-        unk558 = 2;
+        avoidSteer = dotA2;
+        avoidSide = 2;
         if (dotA2 < 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
-            unk110 = 0.0f;
+            avoidSteer = 0.0f;
         }
     } else {
-        unk110 = -dotA1;
-        unk558 = 1;
-        if (unk110 > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
-            unk110 = 0.0f;
+        avoidSteer = -dotA1;
+        avoidSide = 1;
+        if (avoidSteer > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
+            avoidSteer = 0.0f;
         }
     }
     float limit = g_aiAvoidDistance;
@@ -461,19 +461,19 @@ void AIDriver::AvoidObstacles()
         limit = g_aiAvoidDistance + 0.03f;
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
-    if (limit < unk110) {
+    if (limit < avoidSteer) {
         if (!CanOvertake(listeners[scanIndex])) {
-            unk110 = 0.1f;
+            avoidSteer = 0.1f;
         } else if (!listeners[scanIndex]->local) {
-            unk110 = 0.1f;
+            avoidSteer = 0.1f;
         }
-    } else if (unk110 < -limit) {
+    } else if (avoidSteer < -limit) {
         if (!CanOvertake(listeners[scanIndex]) || !listeners[scanIndex]->local) {
-            unk110 = -0.1f;
+            avoidSteer = -0.1f;
         }
     }
     if (car->body->vel.Length() < 1.0f) {
-        unk110 = 0.0f;
+        avoidSteer = 0.0f;
     }
 }
 
@@ -528,7 +528,7 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     if ((hi > 1.2f && lo > 1.2f) || (hi < -1.2f && lo < -1.2f)) {
         return -1.0f;
     }
-    Vec3 d = ob->unk0 - own->position;
+    Vec3 d = ob->position - own->position;
     d.y = 0;
     return (float)sqrt(d.x * d.x + d.z * d.z);
 }

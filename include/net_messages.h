@@ -15,10 +15,10 @@ struct MsgState {                      // 0/0, 10 bytes
 struct MsgPlayerInfo {                 // 0/1, 0x27 bytes
     BYTE type;
     BYTE sub;
-    BYTE unk2c;
-    BYTE unk24;
+    BYTE carModel;  // 0x2c
+    BYTE automaticGears;  // 0x24
     DWORD id;
-    BYTE unk20;
+    BYTE nationality;  // 0x20
     char name[30];
 };
 struct MsgStartTimes {                 // 0/2, 0x27 bytes
@@ -35,20 +35,20 @@ struct MsgStage {                      // 1/2, 11 bytes
         sub = 2;
         stage = stage_;
         time = time_;
-        unk7 = value;
+        maxSpeed = value;
     }
     BYTE type;
     BYTE sub;
     BYTE stage;
     int time;
-    float unk7;
+    float maxSpeed;  // 0x7
 };
 struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extension)
     BYTE type;
     BYTE sub;
     CarState state;
     BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
-    int unk44;                         // 0x5a
+    int flagTime;                      // 0x5a [0x44]
     BYTE extended;                     // 0x5e
     BYTE unk5f;
     CarState2 state2;                  // 0x60

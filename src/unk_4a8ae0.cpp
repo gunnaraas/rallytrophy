@@ -119,12 +119,12 @@ void LoadingScreen::Load(const char* imageName)
             ((BitmapOps*)tile)->Blit(image, 0, 0, x, y, columnWidth, rowHeight);
             Texture* texture = new Texture(imageName);
             tiles[index].texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
-            tiles[index].unk9c = 14;
-            tiles[index].unk98 = 13;
-            Sprite::SetColor(tiles[index].unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(tiles[index].unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(tiles[index].unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            tiles[index].unk24 = 4;
+            tiles[index].flags = 14;
+            tiles[index].materialSources = 13;
+            Sprite::SetColor(tiles[index].emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            tiles[index].alphaOp = 4;
             tileUvEnd[index].x = (float)(columnWidth - 1) / (float)(tile->width - 1);
             tileUvEnd[index].y = (float)(rowHeight - 1) / (float)(tile->height - 1);
             tileStart[index].x = (float)x / (float)image->width;
@@ -144,10 +144,10 @@ void LoadingScreen::Load(const char* imageName)
 void LoadingScreen::SetBlend(int source, int dest)
 {
     for (int i = 0; i < count; i++) {
-        tiles[i].unk18 = source;
-        tiles[i].unk1c = dest;
+        tiles[i].srcBlend = source;
+        tiles[i].destBlend = dest;
         if (dest != 1)
-            tiles[i].unk24 = 4;
+            tiles[i].alphaOp = 4;
     }
 }
 // FUNCTION: RALLYTROPHY 0x4a92c0
@@ -169,14 +169,14 @@ void LoadingScreen::Draw(RenderDevice* screen, int unused)
     float width = corner[1].x - corner[0].x;
     float height = corner[1].y - corner[0].y;
     for (int i = 0; i < count; i++) {
-        screen->vf35(&tiles[i]);
+        screen->SetMaterial(&tiles[i]);
         quad.position[0].x = width * tileStart[i].x + corner[0].x;
         quad.position[0].y = height * tileStart[i].y + corner[0].y;
         quad.position[1].x = width * tileEnd[i].x + corner[0].x;
         quad.position[1].y = height * tileEnd[i].y + corner[0].y;
         quad.uv[1].x = tileUvEnd[i].x;
         quad.uv[1].y = tileUvEnd[i].y;
-        screen->vf68(&quad);
+        screen->DrawSpriteQuad(&quad);
     }
 }
 

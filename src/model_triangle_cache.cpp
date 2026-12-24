@@ -121,13 +121,13 @@ void ModelObject::UpdateBoundsFromMesh()
 // starts as the own bounds and grows by the box of every child in world space; the sphere around it has the box's centre and half diagonal.
 // The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `boundsB = boundsA` stays
 // inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
-void ModelObject::Slot3()
+void ModelObject::UpdateBounds()  // 0xc
 {
     boundsB = boundsA;
     if (firstChild) {
         unsigned short savedWord = SaveSceneControlWord();
         for (SceneNode* node = firstChild; node; node = node->next)
-            node->Slot3();
+            node->UpdateBounds();
         for (SceneNode* child = firstChild; child; child = child->next) {
             if ((child->flags & 4) && (child->boundsB.flags & 2)) {
                 if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
@@ -156,10 +156,10 @@ void ModelObject::Slot3()
 
 // FUNCTION: RALLYTROPHY 0x4a70e0
 // 2026-12-24 (iteration 339): slot 4: hands the children's and the own first mesh's vertices to the sphere's point list.
-void ModelObject::Slot4(SceneSphere* sphere)
+void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
-        if (child->firstChild) child->Slot4(sphere);
+        if (child->firstChild) child->AppendToSphere(sphere);
     }
     MeshNode* mesh = meshes.FindByRadiusSquared(0);
     if (mesh) {
@@ -309,12 +309,12 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
     MeshNode* mesh;
     void* owner;
     if (baked) {
-        device->vf44(1);
+        device->ResetWorldMatrix(1);
         ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
-        device->vf46(world.m, 1);
+        device->SetWorldMatrix(world.m, 1);
         ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
@@ -332,8 +332,8 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
                 chunk->resource->Reload();
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
             if (material->kind1c == 1 && material->kind18 == 2) {
-                device->vf35((Sprite*)material);
-                device->vf64((DynamicMesh*)chunk);
+                device->SetMaterial((Sprite*)material);
+                device->DrawBufferedMesh((DynamicMesh*)chunk);
             } else {
                 device->DrawMesh((DynamicMesh*)chunk, 1);
             }

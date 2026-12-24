@@ -38,7 +38,6 @@ int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text 
 static const float H2b_titleX = 54.0f;   // 0x004e1568
 static const float H2b_titleY = 142.0f;   // 0x004e156c
 static const float H2b_listX = 520.0f;   // 0x004e1578
-extern float DAT_00508bd8;
 
 // 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
 // class H2b_Game {
@@ -51,6 +50,15 @@ static const float H2b_step = 42.0f;         // 0x4e1560
 static const float H2b_backY = 610.0f;       // 0x4e1564
 static const float H2b_toggleW = 64.0f;      // 0x4e1570
 static const float H2b_listW = 350.0f;       // 0x4e1574
+static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the toggles end where the list does
+
+// FUNCTION: RALLYTROPHY 0x427600
+// SYMBOL: _$E19
+typedef void Generated_427600();
+
+// FUNCTION: RALLYTROPHY 0x427610
+// SYMBOL: _$E18
+typedef void Generated_427610();
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
 // 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
@@ -223,12 +231,12 @@ void GameScreen11A4::Release()
 int GameScreen11A4::Run(MenuGame* game)
 {
     Setup(game);
-    unk1d0 = 1;
+    maxDifficulty = 1;
     if ((g_arcadeMode && g_arcadeExpertUnlocked) || (!g_arcadeMode && g_expertUnlocked)) {
-        unk1d0 = 2;
+        maxDifficulty = 2;
     }
-    if (g_difficulty > unk1d0) {
-        g_difficulty = unk1d0;
+    if (g_difficulty > maxDifficulty) {
+        g_difficulty = maxDifficulty;
     }
     if (m_selected == 2 && !g_arcadeMode) {
         m_selected = 1;
@@ -263,7 +271,7 @@ int GameScreen11A4::Frame()
     HudPoint mouse;
     LoadLayout();
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     int clicked = 0;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -412,7 +420,7 @@ int GameScreen11A4::Frame()
                 AdjustValue(&g_arcadeLapsOption, lr, 0, 2);
                 break;
             case 1:
-                AdjustValue(&g_difficulty, lr, 0, unk1d0);
+                AdjustValue(&g_difficulty, lr, 0, maxDifficulty);
                 break;
             case 0:
                 AdjustValue(&g_playerCount, lr, 1, 6);
@@ -422,7 +430,7 @@ int GameScreen11A4::Frame()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -468,7 +476,7 @@ int GameScreen11A4::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
-                pos.x = DAT_00508bd8 * g_screenScaleX;
+                pos.x = H2b_toggleX * g_screenScaleX;
                 pos.y = y;
                 switch (i) {
                 case 2:
@@ -476,7 +484,7 @@ int GameScreen11A4::Frame()
                     break;
                 case 1:
                     pos.x = H2b_listX * g_screenScaleX;
-                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_difficulty, 0, unk1d0);
+                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_difficulty, 0, maxDifficulty);
                     break;
                 case 0:
                     DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, g_playerCount - 1, 0, 5);
@@ -582,9 +590,12 @@ typedef void Generated_4293c0();
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 
 // FUNCTION: RALLYTROPHY 0x429590
-// SYMBOL: _$E23
+// SYMBOL: _$E26
 typedef void Generated_429590();
 
 // FUNCTION: RALLYTROPHY 0x4295b0
-// SYMBOL: _$E22
+// SYMBOL: _$E25
 typedef void Generated_4295b0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void GameScreen11A4::Draw(int) {}

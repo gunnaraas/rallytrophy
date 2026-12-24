@@ -157,7 +157,6 @@ struct TD_Str {
     unsigned int res;
     bool Grow(unsigned int n, bool trim);              // 0x402980
     void Eos(unsigned int n);                         // 0x402960
-    static void Xlen();                                // 0x4bd00b
     void AssignC(const char* s)
     {
         // fakematch: the destination pointer is initialised before the length is taken. VC6 makes the later-defined
@@ -175,7 +174,7 @@ struct TD_Str {
     {
         unsigned int n = strlen(s);
         if (std::string::npos - len <= n) {
-            Xlen();
+            std::_Xlen();
         }
         if (n > 0) {
             unsigned int total = len + n;
@@ -200,7 +199,6 @@ struct TSE_WarpPoint {
     float x, y;
 };
 
-void TSE_Xlen();                        // 0x4bd00b: throws length_error
 
 // A view of std::string whose assign(const char*) is expanded by hand (see C_Str in unk_445e80.cpp): _Grow stays an
 // out-of-line call (0x402980) and the terminator is written inline.
@@ -224,7 +222,7 @@ struct TSE_Str {
     {
         unsigned int n = strlen(s);
         if (std::string::npos - len <= n) {
-            TSE_Xlen();
+            std::_Xlen();
         }
         unsigned int total;
         if (n > 0 && Grow(total = len + n, false)) {
@@ -591,19 +589,19 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 Sprite* sp = info->stageInfo[k];
                 sp->texture = new Texture(full.c_str(), 0x841, 0);
                 sp->texture->Upload(g_renderDevice);
-                sp->unk28 = 3;
-                sp->unk30 = 3;
-                Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-                Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-                Sprite::SetColor(sp->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-                sp->unk9c = 0xe;
-                sp->unk18 = 5;
-                sp->unk1c = 6;
-                sp->unk20 = 2;
-                sp->unk24 = 4;
-                sp->unk34 = 1;
-                sp->unk98 = 0xf;
-                Sprite::SetColor(sp->unk50, 0.0f, 0.0f, 0.0f, 0.0f);
+                sp->colorArg1 = 3;
+                sp->alphaArg1 = 3;
+                Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+                sp->flags = 0xe;
+                sp->srcBlend = 5;
+                sp->destBlend = 6;
+                sp->colorOp = 2;
+                sp->alphaOp = 4;
+                sp->alphaArg2 = 1;
+                sp->materialSources = 0xf;
+                Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
             }
         }
         info->photo = 0;
@@ -618,15 +616,15 @@ void TrackSelectMenu::Setup(MenuGame* game)
             sp->texture2 = new Texture(full.c_str(), 0x841, 0);
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
             sp->texture2->Upload(g_renderDevice);
-            Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(sp->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            sp->unk38 = 0x10;
-            sp->unk9c = 0x3e;
-            sp->unk18 = 5;
-            sp->unk1c = 6;
-            sp->unk98 = 0xf;
-            Sprite::SetColor(sp->unk50, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            sp->effect = 0x10;
+            sp->flags = 0x3e;
+            sp->srcBlend = 5;
+            sp->destBlend = 6;
+            sp->materialSources = 0xf;
+            Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
     if (g_networkGame == 0) {
@@ -634,13 +632,13 @@ void TrackSelectMenu::Setup(MenuGame* game)
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
         sp->texture->Upload(g_renderDevice);
-        Sprite::SetColor(sp->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-        sp->unk9c = 0xe;
-        sp->unk98 = 0xf;
-        Sprite::SetColor(sp->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-        sp->unk18 = 5;
-        sp->unk1c = 6;
-        sp->unk24 = 2;
+        Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        sp->flags = 0xe;
+        sp->materialSources = 0xf;
+        Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        sp->srcBlend = 5;
+        sp->destBlend = 6;
+        sp->alphaOp = 2;
     }
     m_state = 1;
     m_game = game;
@@ -912,7 +910,7 @@ int TrackSelectMenu::Run()
 {
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sy;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -1100,7 +1098,7 @@ int TrackSelectMenu::Run()
             }
         }
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             m_game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -1365,7 +1363,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     else if (a < 0.0f)
         a = 0.0f;
     TF_Color color(1.0f, 1.0f, 1.0f, a);
-    g_renderDevice->vf35(info.photo);
+    g_renderDevice->SetMaterial(info.photo);
     pos[0].x = TF_PHOTOX * g_screenScaleX;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
@@ -1384,7 +1382,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     pos[3].y = (TF_PHOTOY + 256.0f) * g_screenScaleY;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
-    g_renderDevice->vf35(info.stageInfo[curStage]);
+    g_renderDevice->SetMaterial(info.stageInfo[curStage]);
     a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
     if (a > 1.0f)
         a = 1.0f;
@@ -1409,7 +1407,7 @@ void TrackSelectMenu::DrawTrackBook()
     HudPoint pos[4];
     HudPoint uv[4];
     TSB_Color color;
-    g_renderDevice->vf35(trackBook);
+    g_renderDevice->SetMaterial(trackBook);
     pos[0].x = TSB_BookX * g_screenScaleX;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;

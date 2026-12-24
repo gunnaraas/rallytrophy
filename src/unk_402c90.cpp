@@ -17,7 +17,7 @@
 #include <windows.h>
 #include "unk_402d70.h"
 
-extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
+void* __cdecl operator new(unsigned int bytes);
 
 static inline unsigned int Hash(unsigned int k)
 {
@@ -132,7 +132,7 @@ void HashMap::LinkBlock(HashNode* p)
 // FUNCTION: RALLYTROPHY 0x402f30
 void HashMap::Grow()
 {
-    HashNode* blk = (HashNode*)PoolAlloc(0x4000);
+    HashNode* blk = (HashNode*)operator new(0x4000);
     pool.push_back(blk);
     LinkBlock(blk);
 }

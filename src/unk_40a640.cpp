@@ -199,7 +199,7 @@ void StageSign::Step(int dt)
     int hits = 0;
     for (int i = 0; i < (int)race->m_players.Size(); i++) {
         Player* it = PlayerAt(race, i);
-        if (!race->Slot14(it)) continue;
+        if (!race->IsPlayerActive(it)) continue;
         if (PlayerAt(race, i)->roundState == 3) continue;
         if (PlayerAt(race, i)->roundState == 2) continue;
         Car* car = it->car;

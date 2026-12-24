@@ -42,6 +42,16 @@ FastMathTables::FastMathTables()
     }
 }
 
+FastMathTables g_fastMathTables; // 0x56bbbc: builds the three tables before main
+
+// FUNCTION: RALLYTROPHY 0x4a7ee0
+// SYMBOL: _$E19
+typedef void Generated_4a7ee0();
+
+// FUNCTION: RALLYTROPHY 0x4a7ef0
+// SYMBOL: _$E18
+typedef void Generated_4a7ef0();
+
 // x87 control word of the last SaveFpuControlWord() call (set by 0x4a7d30).
 static unsigned int dat_00577bc4;
 static unsigned short dat_00577bc0;

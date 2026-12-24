@@ -44,14 +44,14 @@ DrawContext::DrawContext()
         memcpy(p, "Scene", n);
         p[str->len = n] = 0;
     }
-    unk188.x = 0;
-    unk188.y = 0;
-    unk188.z = 0;
-    unk174.value = 0;
-    unk178.mode = 0;
-    unk178.a = 0;
-    unk178.c = 0;
-    unk178.b = 1.0f;
+    ambient.x = 0;
+    ambient.y = 0;
+    ambient.z = 0;
+    fogColor.value = 0;
+    fog.mode = 0;
+    fog.a = 0;
+    fog.c = 0;
+    fog.b = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7bd0
@@ -181,29 +181,25 @@ void DrawContext::CullViews(RenderDevice* device, int)
 // FUNCTION: RALLYTROPHY 0x4b8160
 void DrawContext::DrawViews(DrawDevice* device, void* view)
 {
-    int zero = 0;
-    DAT_00581db4.Resize0();
-    zero = 0;
-    DAT_00581dc4.Fill(0, &zero);
-    zero = 0;
-    DAT_00581dd4.Fill(0, &zero);
-    g_drawQueue.zero = device->Slot88(0xb);
-    device->Slota0(&unk188);
-    if (unk178.mode) {
-        device->Slot84(0xd, 1);
-        device->Slot90(unk178.mode, &unk174, unk178.a, unk178.b, unk178.c);
+    // 2026-12-24 (iteration 340): the queue's own three lists (previous lines, through stand-ins at 0x581db4 / dc4 / dd4: commit aa0cbe30).
+    g_drawQueue.Clear();
+    g_drawQueue.zero = device->GetRenderState(0xb);
+    device->SetAmbient(&ambient);
+    if (fog.mode) {
+        device->SetRenderState(0xd, 1);
+        device->SetFog(fog.mode, &fogColor, fog.a, fog.b, fog.c);
     } else {
-        device->Slot84(0xd, 0);
+        device->SetRenderState(0xd, 0);
     }
-    device->Slot94();
-    for (int i = 0; i < specials.m_count; i++)
-        device->Slot9c(specials.m_data[i], i);
+    device->DisableLights();
+    for (int i = 0; i < specials.Count(); i++)
+        device->SetLight(specials[i], i);
     device->SetMatrix(1);
-    for (SceneNode** it = solids.m_data; it != solids.m_end; ++it) {
+    for (SceneNode** it = solids.Begin(); it != solids.End(); ++it) {
         if (*it)
             (*it)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
     }
-    for (SceneNode** nit = normals.m_data; nit != normals.m_end; ++nit) {
+    for (SceneNode** nit = normals.Begin(); nit != normals.End(); ++nit) {
         if (*nit)
             (*nit)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
     }
@@ -217,10 +213,10 @@ void DrawContext::BeginQueue(DrawDevice* device, int unused)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8310
-void DrawContext::Slot1(void* view)
+void DrawContext::UpdateWorldTransforms(void* view)  // 0x4
 {
     for (int n = roots.m_count, i = 0; n > 0; n--, i++)
-        roots.m_data[i]->Slot1(view);
+        roots.m_data[i]->UpdateWorldTransforms(view);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8340

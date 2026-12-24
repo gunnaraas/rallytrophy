@@ -16,8 +16,6 @@
 // BoundsNode (0x4182e0..0x418430), split off unk_416f30.cpp.
 extern int g_minSplitTriangles;  // 0x4f6048
 
-extern "C" void* fun_004c1276(int bytes);
-extern "C" void fun_004bd000(void* p);
 extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float* out); // closest point on triangle, returns dist^2
 float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
@@ -179,7 +177,7 @@ TriNode* TriNode::Ctor()
 // FUNCTION: RALLYTROPHY 0x4186c0
 void TriNode::Dtor()
 {
-    fun_004bd000(idx);
+    operator delete(idx);
     Free();
 }
 
@@ -188,7 +186,7 @@ bool TriNode::Build(TriMesh* m)
 {
     int n = m->count;
     count = n;
-    short* p = (short*)fun_004c1276(n * 2);
+    short* p = (short*)operator new(n * 2);
     idx = p;
     int i = 0;
     if (0 < n) {

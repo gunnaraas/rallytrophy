@@ -294,7 +294,7 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -320,7 +320,7 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -386,7 +386,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
 #if 0 // 2026-12-19 (iteration 273): SpriteCell::texture is a Sprite* (include/unk_43d770.h). Old line:
     DAT_0056b0ac->vf35((Sprite*)cell->texture);
 #endif
-    g_renderDevice->vf35(cell->texture);
+    g_renderDevice->SetMaterial(cell->texture);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     x = g_screenScaleX * cell->width + x;
@@ -560,7 +560,7 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;

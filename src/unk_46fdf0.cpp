@@ -13,7 +13,6 @@
 #include "x87_cross.h"
 #include "scene_object.h"
 
-extern "C" void __cdecl fun_004bd000(void*);
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -72,30 +71,35 @@ typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
 // wrapper, the initialiser, the atexit registration and the destructor thunk).
-class EmptyA {
-public:
-    EmptyA() {}
-    ~EmptyA() {}
-};
 
-// A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
-class ShadowMat : public SceneTransform {
-public:
-    ShadowMat();
-    ~ShadowMat();
-};
-
-static EmptyA s_empty1;
-ProjVertex g_proj[0x4000];            // 0x5096f8 (was the file static s_verts; 2026-12-14 iteration 188: one name)
-static EmptyA s_empty3;
-static ShadowMat s_mat0;
-static ShadowMat s_mat1;
-static ShadowMat s_mat2;
-static ShadowMat s_mat3;
-static ShadowMat s_mat4;
-static EmptyA s_empty9;
-static EmptyA s_empty10;
-ShadowPlane g_shadowPlanes[3];        // 0x509500 (was the file static s_planes; 2026-12-14 iteration 188: one name)
+// 2026-12-24 (iteration 340): the shadow pass's statics under their own names, in the order of the initialisers, which is also the order of their
+// addresses from high to low (previous lines, with stand-ins s_mat0..4 and s_empty1..10: commit aa0cbe30).
+ShadowLight g_shadowLight;            // 0x561af8
+BYTE g_shadowLutR[256];               // 0x5619f8
+BYTE g_shadowLutG[256];               // 0x5618f8
+BYTE g_shadowLutB[256];               // 0x5617f8
+WORD g_shadowRemap[0x4000];           // 0x5596f8
+ProjVertex g_proj[0x4000];            // 0x5096f8
+static Vec3 s_sphereCentre;           // OPEN: this initialiser belongs to the centre 0x5096e8 of g_shadowSphere (the original has radius and centre as two
+                                      // variables); written so, Prepare differs in one operand order. The storage of g_shadowSphere is not defined here.
+float g_shadowHalfWidth;              // 0x5096e0
+float g_shadowHalfHeight;             // 0x5096dc
+float g_shadowScaleX;                 // 0x5096d8
+float g_shadowScaleY;                 // 0x5096d4
+int g_shadowTriangleCount;            // 0x5096d0
+int g_shadowVertexCount;              // 0x5096cc
+WORD* g_shadowIndexOut;               // 0x5096c8
+CasterVertex* g_shadowVertexOut;      // 0x5096c4
+int g_shadowVertexBase;               // 0x5096c0
+ShadowMat g_shadowView;               // 0x509680
+ShadowMat g_shadowViewInverse;        // 0x509640
+ShadowMat g_shadowObjectToLight;      // 0x509600
+ShadowMat g_shadowCarWorld;           // 0x5095c0
+ShadowMat g_shadowLightToObject;      // 0x509580
+Vec3 g_shadowAxisX;                   // 0x509570
+Vec3 g_shadowAxisY;                   // 0x509560
+ShadowAxes g_shadowAxes;              // 0x509540
+ShadowPlane g_shadowPlanes[3];        // 0x509500
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21
@@ -306,19 +310,19 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, f
 // History: analysis/history/unk_46fdf0.md
 void BuildColourLuts(const Vec3* light)
 {
-    g_shadowLightR = light->x;
-    g_shadowLightG = light->y;
-    g_shadowLightAverage = (light->y + light->y + light->x) * (1.0f / 3.0f);
-    g_shadowLightB = light->z;
+    g_shadowLight.r = light->x;
+    g_shadowLight.g = light->y;
+    g_shadowLight.average = (light->y + light->y + light->x) * (1.0f / 3.0f);
+    g_shadowLight.b = light->z;
     Vec3 dim;
     float c;
     int i;
     dim.x = light->x * 0.9f;
     dim.y = light->y * 0.9f;
     dim.z = light->z * 0.9f;
-    BuildLut(g_shadowLutR, g_shadowLightR, dim.x, c, i);
-    BuildLut(g_shadowLutG, g_shadowLightG, dim.y, c, i);
-    BuildLut(g_shadowLutB, g_shadowLightB, dim.z, c, i);
+    BuildLut(g_shadowLutR, g_shadowLight.r, dim.x, c, i);
+    BuildLut(g_shadowLutG, g_shadowLight.g, dim.y, c, i);
+    BuildLut(g_shadowLutB, g_shadowLight.b, dim.z, c, i);
 }
 
 // original: FUN_004703c0
@@ -394,36 +398,36 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     int w = size;
     int h = size;
     if (g_renderToTexture) {
-        spriteA.unk18 = 1;
-        spriteA.unk24 = 1;
-        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
-        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
-        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
-        spriteA.unk1c = 3;
-        spriteA.unk20 = 7;
-        spriteA.unk9c = 0xe;
-        spriteA.unka0 = 8;
-        spriteA.unk98 = 0xb;
-        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
-        spriteA.unk3c = 2;
-        spriteA.unk38 = 0;
+        spriteA.srcBlend = 1;
+        spriteA.alphaOp = 1;
+        Sprite::SetColor(spriteA.diffuse, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.emissive, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.ambient, 0, 0, 0, 0);
+        spriteA.destBlend = 3;
+        spriteA.colorOp = 7;
+        spriteA.flags = 0xe;
+        spriteA.zBias = 8;
+        spriteA.materialSources = 0xb;
+        Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
+        spriteA.fogColorMode = 2;
+        spriteA.effect = 0;
         if (factory->CreateRenderTarget(tex, w, h, 0)) {
             ready = 1;
         }
     } else {
-        spriteA.unk18 = 1;
-        spriteA.unk24 = 1;
-        Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
-        Sprite::SetColor(spriteA.unk60, 0, 0, 0, 0);
-        Sprite::SetColor(spriteA.unk70, 0, 0, 0, 0);
-        spriteA.unk1c = 3;
-        spriteA.unk20 = 7;
-        spriteA.unk9c = 0xe;
-        spriteA.unka0 = 8;
-        spriteA.unk98 = 0xb;
-        Sprite::SetColor(spriteA.unk50, 0, 0, 0, 0);
-        spriteA.unk3c = 2;
-        spriteA.unk38 = 0;
+        spriteA.srcBlend = 1;
+        spriteA.alphaOp = 1;
+        Sprite::SetColor(spriteA.diffuse, 0, 0, 0, 1.0f);
+        Sprite::SetColor(spriteA.emissive, 0, 0, 0, 0);
+        Sprite::SetColor(spriteA.ambient, 0, 0, 0, 0);
+        spriteA.destBlend = 3;
+        spriteA.colorOp = 7;
+        spriteA.flags = 0xe;
+        spriteA.zBias = 8;
+        spriteA.materialSources = 0xb;
+        Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
+        spriteA.fogColorMode = 2;
+        spriteA.effect = 0;
         int fmt = factory->GetFormat(2, 2);
         factory->AdjustSize(&w, &h, 0);
         format = fmt;
@@ -446,11 +450,11 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
 void ParallelShadow::Render(RenderDevice* device, Camera* camera)
 {
     if (!(flags & 3) && ready) {
-        device->vf35(mesh->material);
-        mesh->unk24 = 0;
+        device->SetMaterial(mesh->material);
+        mesh->lightMask = 0;
         mesh->owner = 0;
-        device->vf44(1);
-        device->vf64(mesh);
+        device->ResetWorldMatrix(1);
+        device->DrawBufferedMesh(mesh);
     }
 }
 
@@ -666,8 +670,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowScaleX = 0.5f / g_shadowHalfWidth;
         g_shadowScaleY = 0.5f / g_shadowHalfHeight;
         g_shadowAxisY = -LightRow(1);
-        g_shadowAxisXScaled = g_shadowAxisX * g_shadowScaleX;
-        g_shadowAxisYScaled = g_shadowAxisY * g_shadowScaleY;
+        g_shadowAxes.u = g_shadowAxisX * g_shadowScaleX;
+        g_shadowAxes.v = g_shadowAxisY * g_shadowScaleY;
 
         // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*). Old lines:
 #if 0
@@ -759,23 +763,23 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         SetAffineColumn(g_shadowView);
         g_shadowView.position = g_shadowSphere.centre;
         SetInverse(g_shadowViewInverse, g_shadowView);
-        *(Quad4*)spriteB.unk60 = *(Quad4*)&g_shadowLightR;
-        spriteB.unk60[0] *= 0.9f;
-        spriteB.unk40[0] = 0.0f;
-        spriteB.unk40[1] = 0.0f;
-        spriteB.unk40[2] = 0.0f;
-        spriteB.unk40[3] = 0.0f;
-        spriteB.unk60[1] *= 0.9f;
-        spriteB.unk98 = 0xf;
-        spriteB.unk9c = 2;
-        spriteB.unk70[0] = 0.0f;
-        spriteB.unk70[1] = 0.0f;
-        spriteB.unk70[2] = 0.0f;
-        spriteB.unk70[3] = 0.0f;
-        spriteB.unk20 = 3;
-        spriteB.unk60[2] *= 0.9f;
-        spriteB.unk24 = 1;
-        spriteB.unk60[3] *= 0.9f;
+        *(Quad4*)spriteB.emissive = *(Quad4*)&g_shadowLight;
+        spriteB.emissive[0] *= 0.9f;
+        spriteB.diffuse[0] = 0.0f;
+        spriteB.diffuse[1] = 0.0f;
+        spriteB.diffuse[2] = 0.0f;
+        spriteB.diffuse[3] = 0.0f;
+        spriteB.emissive[1] *= 0.9f;
+        spriteB.materialSources = 0xf;
+        spriteB.flags = 2;
+        spriteB.ambient[0] = 0.0f;
+        spriteB.ambient[1] = 0.0f;
+        spriteB.ambient[2] = 0.0f;
+        spriteB.ambient[3] = 0.0f;
+        spriteB.colorOp = 3;
+        spriteB.emissive[2] *= 0.9f;
+        spriteB.alphaOp = 1;
+        spriteB.emissive[3] *= 0.9f;
         if (g_renderToTexture)
             RenderToTexture(lead);
         else
@@ -797,9 +801,9 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
         return;
     }
     memset(s->data, 0xff, s->pitch * s->height);
-    unsigned r = FloatToInt(spriteB.unk60[0] * 255.0f);
-    unsigned g = FloatToInt(spriteB.unk60[1] * 255.0f);
-    unsigned b = FloatToInt(spriteB.unk60[2] * 255.0f);
+    unsigned r = FloatToInt(spriteB.emissive[0] * 255.0f);
+    unsigned g = FloatToInt(spriteB.emissive[1] * 255.0f);
+    unsigned b = FloatToInt(spriteB.emissive[2] * 255.0f);
     if (is32bit) {
         g_fillColor32 = ((r << 8) | g) << 8 | b;
     } else {
@@ -864,18 +868,18 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
     proj.m[10] = 1.0f / 99.0f;
     proj.m[14] = -1.0f / 99.0f;
     proj.m[15] = 1.0f;
-    g_shadowViewPosition -= 10.0f * g_shadowViewForward;
+    g_shadowView.Row(3) -= 10.0f * g_shadowView.Row(2);
     SHADOW_DEVICE->SetRenderState(1, 2);
-    SHADOW_DEVICE->Slot37();
-    SHADOW_DEVICE->Slot38(0);
-    SHADOW_DEVICE->Slot29();
+    SHADOW_DEVICE->DisableLights();
+    SHADOW_DEVICE->EnableLights(0);
+    SHADOW_DEVICE->PushRenderTarget();
     SHADOW_DEVICE->SetRenderTarget(spriteA.texture, 0, 0, 0);
     ShadowColor white(1.0f, 1.0f, 1.0f, 1.0f);
-    SHADOW_DEVICE->Clear(white);
+    SHADOW_DEVICE->SetClearColor(white);
     if (SHADOW_DEVICE->BeginScene()) {
         SHADOW_DEVICE->SetRenderState(5, 0);
-        SHADOW_DEVICE->Slot42(8);
-        SHADOW_DEVICE->Slot24(1);
+        SHADOW_DEVICE->SetDepthFunc(8);
+        SHADOW_DEVICE->Clear(1);
         SHADOW_DEVICE->SetWorldMatrix(g_shadowCarWorld.m, 0);
         SHADOW_DEVICE->SetViewMatrix(g_shadowView.m, 0);
         SHADOW_DEVICE->SetOrtho(proj.m, 1.0f, 1.0f, 100.0f, 1);
@@ -888,10 +892,10 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
         }
         SHADOW_DEVICE->EndScene();
     }
-    SHADOW_DEVICE->Slot30();
+    SHADOW_DEVICE->PopRenderTarget();
     SHADOW_DEVICE->SetViewport(vx, vy, vw, vh);
     SHADOW_DEVICE->SetRenderState(5, 1);
-    SHADOW_DEVICE->Slot42(4);
+    SHADOW_DEVICE->SetDepthFunc(4);
 }
 
 
@@ -912,8 +916,8 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
         g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
         g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
         g_shadowVertexOut->colour[3] = 0;
-        g_shadowVertexOut->u = dd.x * g_shadowAxes.ux + dd.y * g_shadowAxes.uy + dd.z * g_shadowAxes.uz + 0.5f;
-        g_shadowVertexOut->v = dd.x * g_shadowAxes.vx + dd.y * g_shadowAxes.vy + dd.z * g_shadowAxes.vz + 0.5f;
+        g_shadowVertexOut->u = dd.x * g_shadowAxes.u.x + dd.y * g_shadowAxes.u.y + dd.z * g_shadowAxes.u.z + 0.5f;
+        g_shadowVertexOut->v = dd.x * g_shadowAxes.v.x + dd.y * g_shadowAxes.v.y + dd.z * g_shadowAxes.v.z + 0.5f;
         g_shadowVertexCount++;
         g_shadowVertexOut++;
         g_shadowVertexBase++;
@@ -925,7 +929,7 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 // Signed distance of a point from one of the planes that bound the shadow.
 static __forceinline float PlaneDistance(const ShadowPlane& plane, const Vec3& p)
 {
-    return p.x * plane.nx + p.y * plane.ny + p.z * plane.nz - plane.d;
+    return p.x * plane.normal.x + p.y * plane.normal.y + p.z * plane.normal.z - plane.dist;
 }
 
 // FUNCTION: RALLYTROPHY 0x471ab0
@@ -973,8 +977,8 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
             // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
             const TriangleRecord& face = *f;
-            const ShadowSphere& sphere = g_shadowSphere;
             const ShadowPlane* planes = g_shadowPlanes;
+            const ShadowSphere& sphere = g_shadowSphere;
             const Vec3& light = LightRow(2);
             float dn = (face.normal[2] * light.z + face.normal[1] * light.y) + face.normal[0] * light.x;
             if (!(*(unsigned*)&dn & 0x80000000)) {
@@ -1004,7 +1008,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             // 2026-12-23 (iteration 330): the first test is (x + y) + z in the original, the other two (z + y) + x. Previous lines: commit 0acd26a1.
             bool outside = false;
             for (int k = 0; k < 3; k++) {
-                if ((v0->position.x * planes[k].nx + v0->position.y * planes[k].ny) + v0->position.z * planes[k].nz - planes[k].d > 0.0f
+                if ((v0->position.x * planes[k].normal.x + v0->position.y * planes[k].normal.y) + v0->position.z * planes[k].normal.z - planes[k].dist > 0.0f
                     && PlaneDistance(planes[k], v1->position) > 0.0f
                     && PlaneDistance(planes[k], v2->position) > 0.0f) {
                     outside = true;
@@ -1144,7 +1148,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             edge2.y -= v0->y;
             edge2.z -= v0->z;
             X87Cross(&cross.x, &edge1.x, &edge2.x);
-            float ly = g_lightDir.y, lz = g_lightDir.z; float d = cross.x * g_lightDir.x + lz * cross.z + ly * cross.y;
+            float ly = g_shadowLightToObject.forward.y, lz = g_shadowLightToObject.forward.z; float d = cross.x * g_shadowLightToObject.forward.x + lz * cross.z + ly * cross.y;
             if (*(int*)&d > 0) {
                 continue;
             }

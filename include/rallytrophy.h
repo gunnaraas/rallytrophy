@@ -84,7 +84,7 @@ public:
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
 #endif
-    virtual void Clear(class RectArg color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
+    virtual void SetClearColor(class RectArg color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
     // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
     // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
@@ -92,14 +92,14 @@ public:
     virtual void vf23();
     virtual void vf24();
 #endif
-    virtual void vf23(float value); // 0x5c
-    virtual void vf24(int value);   // 0x60
+    virtual void SetClearDepth(float value); // 0x5c
+    virtual void Clear(int value);  // 0x60
     virtual void vf25();
     virtual void vf26();
     virtual int BeginScene(); // 0x6c
     virtual void EndScene(); // 0x70
-    virtual void vf29();
-    virtual void vf30();
+    virtual void PushRenderTarget();  // 0x74
+    virtual void PopRenderTarget();  // 0x78
 #if 0 // 2026-12-19 (iteration 276): slot 31 (0x7c) is the render-target select: the shadow's `SetRenderTarget(spriteA.texture, 0, 0, 0)`
       // (include/unk_46fdf0.h, src/unk_46fdf0.cpp) and the environment map's `BeginFace(car->target, face, 1, 1)` (include/unk_459230.h,
       // src/unk_459230.cpp) call it through device views of DAT_0056b0ac with a texture and three ints. Old line:
@@ -109,10 +109,10 @@ public:
 #if 0 // 2026-12-19 (iteration 275): RaceLoop pushes the mode (`push 3; call [eax+0x80]`, five sites). Old line:
     virtual void vf32();
 #endif
-    virtual void vf32(int mode);  // 0x80
+    virtual void Flush(int mode); // 0x80
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
-    virtual void vf35(class Sprite* material); // 0x8c: select the material
+    virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
     // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
     // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
@@ -120,9 +120,9 @@ public:
 #if 0
     virtual void vf36();
 #endif
-    virtual void vf36(int mode, void* value, float a, float b, float c); // 0x90
-    virtual void vf37();
-    virtual void vf38(int value); // 0x98
+    virtual void SetFog(int mode, void* value, float a, float b, float c); // 0x90
+    virtual void DisableLights();  // 0x94
+    virtual void EnableLights(int value); // 0x98
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
     // it (DrawDevice::Slot9c).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
@@ -130,40 +130,40 @@ public:
 #if 0
     virtual void vf39();
 #endif
-    virtual void vf39(void* light, int index); // 0x9c
+    virtual void SetLight(void* light, int index); // 0x9c
 #if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
       // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
       // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
       // exact at +1 symbol only: typedef probes 0..8). Old line:
     virtual void vf40();
 #endif
-    virtual void vf40(const class Vec3* value); // 0xa0
+    virtual void SetAmbient(const class Vec3* value); // 0xa0
 #if 0 // 2026-12-17 (iteration 259): see vf23 above
     virtual void vf41();
 #endif
-    virtual void vf41(int mode, float a, float b); // 0xa4
-    virtual void vf42(int value); // 0xa8
+    virtual void SetAlphaTest(int mode, float a, float b); // 0xa4
+    virtual void SetDepthFunc(int value); // 0xa8
     virtual void vf43();
-    virtual void vf44(int value); // 0xb0
-    virtual void vf45();
-    virtual void vf46(const float* world, int flag); // 0xb8: set the world matrix
-    virtual void vf47();
-    virtual void vf48(const float* matrix, int flag); // 0xc0
-    virtual void vf49();
+    virtual void ResetWorldMatrix(int value); // 0xb0
+    virtual void GetWorldMatrix();  // 0xb4
+    virtual void SetWorldMatrix(const float* world, int flag); // 0xb8: set the world matrix
+    virtual void GetCameraMatrix();  // 0xbc
+    virtual void SetCameraMatrix(const float* matrix, int flag); // 0xc0
+    virtual void GetProjectionMatrix();  // 0xc4
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf50();
 #endif
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
-    virtual void vf51(float a, float b, float c, float d, int flag); // 0xcc
+    virtual void SetPerspective(float a, float b, float c, float d, int flag); // 0xcc
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0xd0 is SetupFrustum(ViewFrustum*) (include/unk_4ba440.h's FrustumDevice view). Old line:
     virtual void vf52();
 #endif
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
     // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void vf53();
-    virtual void vf54();
-    virtual void vf55();
-    virtual void vf56();
+    virtual void GetWorldViewMatrix();  // 0xd8
+    virtual void GetWorldViewProjectionMatrix();  // 0xdc
+    virtual void GetInverseWorldMatrix();  // 0xe0
     virtual const float* GetViewMatrix(); // 0xe4: current view matrix (4x4, row vectors)
     virtual const float* GetMatrixB(); // 0xe8: second matrix (4x4, row vectors; the view matrix's counterpart)
     virtual void vf59();
@@ -176,10 +176,10 @@ public:
     virtual void vf61();
     virtual void vf62();
 #endif
-    virtual void vf61(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
-    virtual void vf62(class Vec4* point); // 0xf8: clip space to screen, in place
+    virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
+    virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
-    virtual void vf64(class DynamicMesh* mesh); // 0x100: draw a mesh
+    virtual void DrawBufferedMesh(class DynamicMesh* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
@@ -194,18 +194,18 @@ public:
     virtual void vf67();
 #endif
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
-    virtual void vf68(class SpriteQuad* quad); // 0x110: draw one textured rectangle
+    virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
 #endif
     virtual void DrawImage(class ConfigImage* image); // 0x118
-    virtual void vf71();
-    virtual void vf72();
-    virtual void vf73();
-    virtual void vf74();
+    virtual void CreateVertexBuffer();  // 0x11c
+    virtual void DestroyVertexBuffer();  // 0x120
+    virtual void CreateIndexBuffer();  // 0x124
+    virtual void DestroyIndexBuffer();  // 0x128
     virtual void LoadFileData(const char* name, void* data, int size, int slot); // 0x12c
-    virtual char vf76(int feature);                                    // 0x130
+    virtual char HasEffect(int feature);                               // 0x130
 
     int GetWidth() const { return m_width; }
     int GetHeight() const { return m_height; }
@@ -225,7 +225,7 @@ public:
 // the mirror 0x464ab0..). 2026-12-17 (iteration 259): one inline here for the copies of src/unk_464ab0.cpp and src/unk_472c90.cpp.
 inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
 {
-    device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
+    device->SetPerspective(fov, 1.0f, nearPlane, farPlane, 1);
 }
 
 #ifdef RT_FILE_TYPED_LAYOUT
@@ -662,7 +662,7 @@ struct Settings {
     int bpp;           // 0x70
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
-    char unk7c;        // 0x7c: window creation flag (cleared if the mode fails)
+    char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
     char unk7d;        // 0x7d
     char unk7e;        // 0x7e: set by FUN_004a45c0
     int language;      // 0x80: index into the language list
@@ -695,17 +695,17 @@ extern int g_unlockState[0x16];  /* [18]-[21] look like unlock bitmasks */  // 0
 struct Progress {
     DWORD magic;              // 0x000
     int player[0x41];         // 0x004
-    int unk108;               // 0x108
-    int unk10c;               // 0x10c
-    int unk110;               // 0x110
-    int unk114;               // 0x114
+    int forceFeedbackEnabled; // 0x108
+    int forceLevel;           // 0x10c
+    int forceSensitivity;     // 0x110
+    int forceDeadZone;        // 0x114
     int detail[8];            // 0x118
-    int unk138[6];            // 0x138
+    int soundVolumes[6];      // 0x138
     unsigned char key[20];    // 0x150: product key blob
-    int unk164[0x16];         // 0x164
-    int unk1bc;               // 0x1bc
-    int unk1c0;               // 0x1c0
-    int unk1c4;               // 0x1c4
+    int unlockState[0x16];    // 0x164
+    int paceNotesEnabled;     // 0x1bc
+    int speechEnabled;        // 0x1c0
+    int qualifyRequired;      // 0x1c4
 };
 extern Progress g_progress;  // 0x56b700
 extern int g_progressInvalid;  // 0x56b994

@@ -402,3 +402,6 @@ float __cdecl TraceNodeSweep(ModelObject* n)
     return 1.0f;
 }
 
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+SegmentInfoGlobal::SegmentInfoGlobal() {}
+SegmentInfoGlobal::~SegmentInfoGlobal() {}

@@ -3,8 +3,6 @@
 #include "unk_418570.h"
 #include <math.h>
 
-extern "C" void* fun_004c1276(int bytes);
-extern "C" void fun_004bd000(void* p);
 extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float* out); // closest point on triangle, returns dist^2
 float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")

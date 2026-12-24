@@ -12,7 +12,7 @@
 
 extern int g_reciprocalSqrtTable[];  // 0x573bc0
 extern unsigned short __cdecl SaveSceneControlWord();          // original: FUN_004a7da0 (GetFpuControlWord)
-extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
+extern void __cdecl SetFpuControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
 
 struct PointCopy {
     float x, y, z;
@@ -92,7 +92,7 @@ void MeshModel::ComputeBoundsAndSphere()
     }
     sphere.Build();
     bounds.SetSphere(sphere.center, sphere.radius);
-    RestoreSceneControlWord(controlWord);
+    SetFpuControlWord(controlWord);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8e50

@@ -15,12 +15,12 @@ _Updated 2026-12-24 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2100 / 2102 (99.90%) | 742,200 / 746,864 (99.38%) |
-| &nbsp;&nbsp;of which C++ | 2060 / 2102 (98.00%) | 695,255 / 746,864 (93.09%) |
+| Byte-exact | 2108 / 2110 (99.91%) | 742,303 / 746,967 (99.38%) |
+| &nbsp;&nbsp;of which C++ | 2068 / 2110 (98.01%) | 695,358 / 746,967 (93.09%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 38 | 43,597 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 2 | 3,348 |
 | Written, not yet exact | 2 | 4,664 |
-| Written in total | 2102 / 2102 (100.00%) | 746,864 / 746,864 (100.00%) |
+| Written in total | 2110 / 2110 (100.00%) | 746,967 / 746,967 (100.00%) |
 
 ```
 C++     ████████████████████████████░░ 93.09% of code bytes
@@ -40,7 +40,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Stage scene and collision | `0x409690`–`0x420490` | 200 / 201 / 201 | 96.8% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 43 / 43 / 43 | 100.0% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
-| Game settings screen | `0x427600`–`0x4295c0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
+| Game settings screen | `0x427600`–`0x4295c0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Graphics options screen | `0x4295c0`–`0x42c2b0` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | High score screen | `0x42c2b0`–`0x42e930` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
 | Load game screen | `0x42e930`–`0x4303e0` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
@@ -48,7 +48,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | MenuScreen base | `0x437ea0`–`0x439080` | 59 / 59 / 59 | 100.0% | 100.0% | `████████████` |
 | Rect helpers | `0x439080`–`0x439170` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | MenuScreenA48 | `0x439170`–`0x43a390` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
-| Lobby screen | `0x43a390`–`0x43c590` | 12 / 12 / 12 | 100.0% | 100.0% | `████████████` |
+| Lobby screen | `0x43a390`–`0x43c590` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Menu manager | `0x43c590`–`0x43d770` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
 | Player-name screen | `0x43d770`–`0x43f9e0` | 16 / 16 / 16 | 100.0% | 100.0% | `████████████` |
 | Race options screen | `0x43f9e0`–`0x441370` | 10 / 10 / 10 | 100.0% | 100.0% | `████████████` |
@@ -118,7 +118,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | AI path nodes | `0x4a14e0`–`0x4a16a0` | 7 / 7 / 7 | 100.0% | 100.0% | `████████████` |
 | Static-initialiser-only files | `0x4a16a0`–`0x4a1760` | 8 / 8 / 8 | 100.0% | 100.0% | `████████████` |
 | WinMain / setup | `0x4a1760`–`0x4a4b10` | 45 / 45 / 45 | 100.0% | 100.0% | `████████████` |
-| File / archive I/O | `0x4a4b10`–`0x4a6600` | 28 / 28 / 28 | 100.0% | 100.0% | `████████████` |
+| File / archive I/O | `0x4a4b10`–`0x4a6600` | 30 / 30 / 30 | 100.0% | 100.0% | `████████████` |
 | Engine image/font/model files | `0x4a9b60`–`0x4b2830` | 75 / 75 / 75 | 100.0% | 100.0% | `████████████` |
 | Scene-object base | `0x4b2830`–`0x4b3050` | 14 / 14 / 14 | 100.0% | 100.0% | `████████████` |
 | Collision geometry | `0x4b3050`–`0x4b44e0` | 6 / 6 / 6 | 100.0% | 100.0% | `████████████` |
@@ -131,7 +131,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Renderer plugin loader | `0x4bbdf0`–`0x4bc210` | 5 / 5 / 5 | 100.0% | 100.0% | `████████████` |
 | Command line | `0x4bc210`–`0x4bc360` | 3 / 3 / 3 | 100.0% | 100.0% | `████████████` |
 | Draw queue and vector helpers | `0x4bc360`–`0x4bcfc7` | 11 / 11 / 11 | 100.0% | 100.0% | `████████████` |
-| Outside mapped modules |  | 63 / 63 / 63 | 100.0% | 100.0% | `████████████` |
+| Outside mapped modules |  | 65 / 65 / 65 | 100.0% | 100.0% | `████████████` |
 <!-- progress:end -->
 
 `// FUNCTION:` marks a function that has passed the byte matcher;

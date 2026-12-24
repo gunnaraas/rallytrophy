@@ -20,13 +20,12 @@ struct SkStr {
     unsigned int res;
     void Tidy(bool built);        // 0x402700
     void Copy(unsigned int n);    // 0x402ab0
-    static void Xlen();           // 0x4bd00b
     static unsigned char& Rc(const char* u) { return ((unsigned char*)u)[-1]; }
     SkStr& Assign(const char* s)
     {
         unsigned int n = strlen(s);
         if (n > 0xfffffffd)
-            Xlen();
+            std::_Xlen();
         if (ptr != 0 && Rc(ptr) != 0 && Rc(ptr) != 255) {
             if (n == 0) {
                 --Rc(ptr);
@@ -112,7 +111,7 @@ SkidMarks::SkidMarks()
         const char* s = "SkidMark";
         unsigned int n = strlen(s);
         if (n > 0xfffffffd)
-            SkStr::Xlen();
+            std::_Xlen();
         if (st->ptr != 0 && SkStr::Rc(st->ptr) != 0 && SkStr::Rc(st->ptr) != 255) {
             if (n == 0) {
                 --SkStr::Rc(st->ptr);

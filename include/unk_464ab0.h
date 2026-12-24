@@ -36,15 +36,15 @@ struct MirrorBody {
 // The Stage fields copied into the draw context (Car+0x14fc).
 struct MirrorStage {
     BYTE unk0[0x1a4];
-    int unk1a4;                        // 0x1a4
-    int unk1a8;                        // 0x1a8
-    int unk1ac;                        // 0x1ac
-    int unk1b0;                        // 0x1b0
-    float unk1b4;                      // 0x1b4 (copied through the FPU)
+    int fogMode;                       // 0x1a4
+    int fogColor;                      // 0x1a8
+    int fogNear;                       // 0x1ac
+    int fogFar;                        // 0x1b0
+    float fogDensity;                  // 0x1b4 (copied through the FPU)
     BYTE unk1b8[0x1c4 - 0x1b8];
-    int unk1c4;                        // 0x1c4
-    int unk1c8;                        // 0x1c8
-    int unk1cc;                        // 0x1cc
+    int ambientR;                      // 0x1c4
+    int ambientG;                      // 0x1c8
+    int ambientB;                      // 0x1cc
 };
 
 // The Car as the mirror code sees it.
@@ -73,14 +73,14 @@ struct MirrorContext {
 #endif
     NodeArray roots;                   // 0x124
     BYTE unk138[0x174 - 0x138];
-    int unk174;                        // 0x174
-    int unk178;
-    int unk17c;
-    float unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
+    int fogColor;                      // 0x174
+    int fogNear;  // 0x178
+    int fogFar;  // 0x17c
+    float fogDensity;  // 0x180
+    int fogMode;  // 0x184
+    int ambientR;  // 0x188
+    int ambientG;  // 0x18c
+    int ambientB;  // 0x190
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1(void* view) (include/unk_4b7a40.h, src/unk_4b7a40.cpp); the callers call it on
 // the DrawContext statics. Old line (f3876b9):
     void FUN_004b8310(int arg);        // 0x4b8310

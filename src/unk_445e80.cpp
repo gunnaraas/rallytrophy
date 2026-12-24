@@ -49,7 +49,7 @@ ConfigKey SMA_Keys[12] = {
 // quads go through float pointers (the original's address arithmetic).
 #define SMA_C(s) \
     { \
-        float* c = (s).unk60; \
+        float* c = (s).emissive; \
         c[0] = 1.0f; \
         c[1] = 1.0f; \
         c[2] = 1.0f; \
@@ -57,7 +57,7 @@ ConfigKey SMA_Keys[12] = {
     }
 #define SMA_D(s) \
     { \
-        float* d = (s).unk40; \
+        float* d = (s).diffuse; \
         d[0] = 1.0f; \
         d[1] = 1.0f; \
         d[2] = 1.0f; \
@@ -65,14 +65,14 @@ ConfigKey SMA_Keys[12] = {
     }
 // The loops write the two int fields first.
 #define SMA_LOOP_SPRITE(s, last) \
-    (s).unk9c = (last); \
-    (s).unk98 = 15; \
+    (s).flags = (last); \
+    (s).materialSources = 15; \
     SMA_C(s) \
     SMA_D(s) \
-    (s).unk18 = 5; \
-    (s).unk1c = 6; \
-    (s).unk24 = 2; \
-    (s).unk20 = 2;
+    (s).srcBlend = 5; \
+    (s).destBlend = 6; \
+    (s).alphaOp = 2; \
+    (s).colorOp = 2;
 
 
 // ---- from group draft V2 ----
@@ -299,68 +299,68 @@ ServiceMenu::ServiceMenu()
     repairRow = 0;
     SMA_C(damageIcons)
     SMA_D(damageIcons)
-    damageIcons.unk9c = 2;
-    damageIcons.unk98 = 15;
-    damageIcons.unk18 = 5;
-    damageIcons.unk1c = 6;
-    damageIcons.unk24 = 2;
-    damageIcons.unk20 = 2;
-    damageBar.unk9c = 2;
+    damageIcons.flags = 2;
+    damageIcons.materialSources = 15;
+    damageIcons.srcBlend = 5;
+    damageIcons.destBlend = 6;
+    damageIcons.alphaOp = 2;
+    damageIcons.colorOp = 2;
+    damageBar.flags = 2;
     SMA_C(damageBar)
     SMA_D(damageBar)
-    damageBar.unk98 = 15;
-    damageBar.unk18 = 5;
-    damageBar.unk1c = 6;
-    damageBar.unk24 = 2;
-    damageBar.unk20 = 2;
-    tuneSelectors.unk9c = 2;
-    tuneSelectors.unk98 = 15;
+    damageBar.materialSources = 15;
+    damageBar.srcBlend = 5;
+    damageBar.destBlend = 6;
+    damageBar.alphaOp = 2;
+    damageBar.colorOp = 2;
+    tuneSelectors.flags = 2;
+    tuneSelectors.materialSources = 15;
     SMA_C(tuneSelectors)
     SMA_D(tuneSelectors)
-    tuneSelectors.unk18 = 5;
-    tuneSelectors.unk1c = 6;
-    tuneSelectors.unk24 = 2;
-    tuneSelectors.unk20 = 2;
+    tuneSelectors.srcBlend = 5;
+    tuneSelectors.destBlend = 6;
+    tuneSelectors.alphaOp = 2;
+    tuneSelectors.colorOp = 2;
     SMA_C(repairSprite)
     SMA_D(repairSprite)
-    repairSprite.unk9c = 2;
-    repairSprite.unk18 = 5;
-    repairSprite.unk98 = 15;
-    repairSprite.unk1c = 6;
-    repairSprite.unk24 = 2;
-    repairSprite.unk20 = 2;
+    repairSprite.flags = 2;
+    repairSprite.srcBlend = 5;
+    repairSprite.materialSources = 15;
+    repairSprite.destBlend = 6;
+    repairSprite.alphaOp = 2;
+    repairSprite.colorOp = 2;
     SMA_C(tuneSprite)
-    tuneSprite.unk98 = 15;
-    tuneSprite.unk9c = 2;
-    tuneSprite.unk18 = 5;
-    tuneSprite.unk1c = 6;
-    tuneSprite.unk24 = 2;
-    tuneSprite.unk20 = 2;
+    tuneSprite.materialSources = 15;
+    tuneSprite.flags = 2;
+    tuneSprite.srcBlend = 5;
+    tuneSprite.destBlend = 6;
+    tuneSprite.alphaOp = 2;
+    tuneSprite.colorOp = 2;
     SMA_D(tuneSprite)
     SMA_C(infoMap)
-    infoMap.unk98 = 15;
+    infoMap.materialSources = 15;
     SMA_D(infoMap)
-    infoMap.unk9c = 14;
-    infoMap.unk18 = 5;
-    infoMap.unk1c = 6;
-    infoMap.unk24 = 2;
-    infoMap.unk20 = 2;
-    startRace.unk98 = 15;
+    infoMap.flags = 14;
+    infoMap.srcBlend = 5;
+    infoMap.destBlend = 6;
+    infoMap.alphaOp = 2;
+    infoMap.colorOp = 2;
+    startRace.materialSources = 15;
     SMA_C(startRace)
     SMA_D(startRace)
-    startRace.unk9c = 2;
-    startRace.unk18 = 5;
-    loadSprite.unk98 = 15;
-    startRace.unk1c = 6;
-    startRace.unk24 = 2;
+    startRace.flags = 2;
+    startRace.srcBlend = 5;
+    loadSprite.materialSources = 15;
+    startRace.destBlend = 6;
+    startRace.alphaOp = 2;
     SMA_C(loadSprite)
-    startRace.unk20 = 2;
-    loadSprite.unk9c = 2;
+    startRace.colorOp = 2;
+    loadSprite.flags = 2;
     SMA_D(loadSprite)
-    loadSprite.unk18 = 5;
-    loadSprite.unk1c = 6;
-    loadSprite.unk24 = 2;
-    loadSprite.unk20 = 2;
+    loadSprite.srcBlend = 5;
+    loadSprite.destBlend = 6;
+    loadSprite.alphaOp = 2;
+    loadSprite.colorOp = 2;
     for (int i = 0; i < 8; i++) {
         SMA_LOOP_SPRITE(partSprites[i], 2)
     }
@@ -731,7 +731,7 @@ int ServiceMenu::Frame()
     int done = 0;
     HudPoint mouse;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
@@ -1121,7 +1121,7 @@ void ServiceMenu::DrawInfo()
                 color.value = 0xffffffff;
                 pos[0].y = pos[1].y = g_screenScaleY * 239.0f;
                 pos[2].y = pos[3].y = g_screenScaleY * 551.0f;
-                g_renderDevice->vf35(&stageSprites[i]);
+                g_renderDevice->SetMaterial(&stageSprites[i]);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
                 color.value = g_menuSelectedColor;
@@ -1192,7 +1192,7 @@ void ServiceMenu::DrawInfo()
         color.value = 0xffffffff;
         pos[0].y = pos[1].y = g_screenScaleY * 239.0f;
         pos[2].y = pos[3].y = g_screenScaleY * 551.0f;
-        g_renderDevice->vf35(&infoMap);
+        g_renderDevice->SetMaterial(&infoMap);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
@@ -1242,7 +1242,7 @@ void ServiceMenu::DrawTune()
         static const int G_left[5] = { 0, 140, 142, 144, 146 };
         static const int G_right[5] = { 0, 141, 143, 145, 147 };
         color = Color(0xFFFFFFFF);
-        g_renderDevice->vf35(&partSprites[G_icon[tuneRow]]);
+        g_renderDevice->SetMaterial(&partSprites[G_icon[tuneRow]]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
@@ -1252,7 +1252,7 @@ void ServiceMenu::DrawTune()
             lil->Print(g_renderDevice, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
         }
-        g_renderDevice->vf35(&damageIcons);
+        g_renderDevice->SetMaterial(&damageIcons);
         color = Color(0xFFFFFFFF);
         x = g_screenScaleX * 601.0f;
         y = g_screenScaleY * 248.0f;
@@ -1281,7 +1281,7 @@ void ServiceMenu::DrawTune()
         uv[0].y = uv[1].y = 0.0f;
         uv[1].x = uv[2].x = 0.779296875f;
         uv[2].y = uv[3].y = 0.28125f;
-        g_renderDevice->vf35(&damageBar);
+        g_renderDevice->SetMaterial(&damageBar);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - g_screenScaleX;
@@ -1305,7 +1305,7 @@ void ServiceMenu::DrawTune()
         uv[0].y = uv[1].y = 0.0f;
         uv[1].x = uv[2].x = 0.5f;
         uv[2].y = uv[3].y = 0.5f;
-        g_renderDevice->vf35(&tuneSelectors);
+        g_renderDevice->SetMaterial(&tuneSelectors);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         if (mode > 1) {
@@ -1399,7 +1399,7 @@ void ServiceMenu::DrawTune()
         bigText->wrapping = 0;
     } else {
         color = Color(0xFFFFFFFF);
-        g_renderDevice->vf35(&tuneSprite);
+        g_renderDevice->SetMaterial(&tuneSprite);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
@@ -1429,7 +1429,7 @@ void ServiceMenu::DrawRepair()
     if (mode > 0) {
         int i;
         col.value = -1;
-        g_renderDevice->vf35(&partSprites[SMH_PartSprite[repairRow]]);
+        g_renderDevice->SetMaterial(&partSprites[SMH_PartSprite[repairRow]]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
@@ -1439,7 +1439,7 @@ void ServiceMenu::DrawRepair()
             text->Print(g_renderDevice, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
         }
-        g_renderDevice->vf35(&damageIcons);
+        g_renderDevice->SetMaterial(&damageIcons);
         x = g_screenScaleX * 601.0f;
         col.value = -1;
         y = g_screenScaleY * 248.0f;
@@ -1492,7 +1492,7 @@ void ServiceMenu::DrawRepair()
         uv[1].x = d * 0.779296875f;
         pos[1].x = pos[2].x = (d * g_screenScaleX) * 402.0f + x;
         pos[2].y = pos[3].y = g_screenScaleY * 22.0f + y;
-        g_renderDevice->vf35(&damageBar);
+        g_renderDevice->SetMaterial(&damageBar);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - g_screenScaleX;
@@ -1546,7 +1546,7 @@ void ServiceMenu::DrawRepair()
         text->SetColorObj(Color(g_menuItemColor));
     } else {
         col.value = -1;
-        g_renderDevice->vf35(&repairSprite);
+        g_renderDevice->SetMaterial(&repairSprite);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
     }
@@ -1569,7 +1569,7 @@ void ServiceMenu::DrawSavePage()
     pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
     pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     white.value = -1;
-    g_renderDevice->vf35(&loadSprite);
+    g_renderDevice->SetMaterial(&loadSprite);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
@@ -1591,7 +1591,7 @@ void ServiceMenu::DrawContinuePage()
     pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
     pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     white.value = -1;
-    g_renderDevice->vf35(&startRace);
+    g_renderDevice->SetMaterial(&startRace);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
@@ -1666,7 +1666,7 @@ void ServiceMenu::Draw(int skipPresent)
 {
     WrappedGlyphFont* text = m_game->smallText;
     if (g_renderDevice->BeginScene()) {
-        g_renderDevice->vf38(0);
+        g_renderDevice->EnableLights(0);
         overlay->Draw(g_renderDevice, 0);
         text->scaleX = g_screenScaleX * 2.0f;
         text->SetColorObj(Color(g_menuTitleColor));

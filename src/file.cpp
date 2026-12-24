@@ -16,6 +16,8 @@ extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSi
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
 static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
+char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
+unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;
 // Buffered disk/archive file access.
@@ -23,9 +25,7 @@ static std::vector<FileArchiveCache*> g_archiveCaches;
 // (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern unsigned int DAT_004e2ce4; // filebuf::openprot
-extern unsigned int g_archiveSignatureLength; // length of the archive signature [0x56bbb8]
 extern unsigned int g_archiveXorTable[256]; // XOR key table [0x501d10]
-extern char g_archiveSignature[];            // archive signature [0x501ce4]
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
 // Exact VC6 reset helper kept out of file.cpp so its caller retains the original EH model.
@@ -46,16 +46,24 @@ FileArchiveCache::~FileArchiveCache()
     delete[] m_entries;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a4c60
+// FUNCTION: RALLYTROPHY 0x4a4c20
+// SYMBOL: _$E35
+typedef void Generated_4a4c20();
+
+// FUNCTION: RALLYTROPHY 0x4a4c30
 // SYMBOL: _$E34
+typedef void Generated_4a4c30();
+
+// FUNCTION: RALLYTROPHY 0x4a4c60
+// SYMBOL: _$E37
 void Generated_4a4c60();
 
 // FUNCTION: RALLYTROPHY 0x4a4c80
-// SYMBOL: _$E36
+// SYMBOL: _$E39
 void Generated_4a4c80();
 
 // FUNCTION: RALLYTROPHY 0x4a4c90
-// SYMBOL: _$E35
+// SYMBOL: _$E38
 // Generated vector destructor thunk; the vector must stay file-static (external linkage adds a dead stack slot).
 // History: analysis/history/file_archive.md
 void Generated_4a4c90();

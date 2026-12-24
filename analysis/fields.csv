@@ -1,0 +1,284 @@
+class,offset,slot,old,new,evidence
+AIDriver,0x20,,unk20,trackHalfWidth,half the distance between the segment edges at the car
+AIDriver,0x24,,unk24,predictedHalfWidth,same value at the predicted position (UpdatePredictedTarget)
+AIDriver,0x2c,,unk2c,predictedSegmentPos,position 0..1 along the segment of the predicted position
+AIDriver,0x3c,,unk3c,racingLinePoint,point of the racing line at the car
+AIDriver,0x48,,unk48,steerTarget,point the steering aims at
+AIDriver,0x54,,unk54,pathDirection,pathPointAhead - pathPoint at the car
+AIDriver,0x60,,unk60,targetDirection,pathPointAhead - pathPoint at the steer target
+AIDriver,0x78,,unk78,racingLineOffset,interpolated AiNode::offset
+AIDriver,0x88,,unk88,startOffset,"random offset to either side at the start, -1000 = not chosen; blended out by startBlend"
+AIDriver,0x9c,,unk9c,overtakeFactor,set by CanOvertake; the throttle is divided by it
+AIDriver,0xa0,,unka0,predictedOvershoot,predicted distance past the track edge
+AIDriver,0xb0,,unkb0,lastAvoidSteer,unk110 (avoidSteer) of the previous tick
+AIDriver,0xb4,,unkb4,wheelSpin,"largest wheel slip above 0.2 (UpdateTractionLimits), cuts the throttle"
+AIDriver,0xb8,,unkb8,wheelLock,"wheel slip below -0.2 (UpdateTractionLimits), cuts the brake"
+AIDriver,0xbc,,unkbc,obstacleAhead,1 when the obstacle scan found a car in front
+AIDriver,0xc0,,unkc0,splinePhase,"0, 1 or 2: which part of the path spline the car is on"
+AIDriver,0xc4,,unkc4,splineParam,parameter of the path spline
+AIDriver,0xc8,,unkc8,toRacingLine,racingLinePoint - car position
+AIDriver,0xd4,,unkd4,toPathPoint,pathPoint - car position
+AIDriver,0xec,,unkec,curve,AiSegment curve of the segment ahead (over 70 brakes hard)
+AIDriver,0x110,,unk110,avoidSteer,steering added to avoid the other car
+AIDriver,0x114,,unk114,inStartPhase,1 in the first 10 seconds
+AIDriver,0x11c,,unk11c,startBlend,race time / 10 s
+AIDriver,0x124,,unk124,steerWander,random factor of the steering
+AIDriver,0x128,,unk128,throttleWander,random factor of the throttle
+AIDriver,0x12c,,unk12c,steerWanderTarget,value steerWander moves to
+AIDriver,0x130,,unk130,throttleWanderTarget,value throttleWander moves to
+AIDriver,0x134,,unk134,splineParams,"t, t^2, t^3 for the spline"
+AIDriver,0x140,,unk140,pathPoint,spline point at the car
+AIDriver,0x14c,,unk14c,pathPointAhead,spline point ahead of the car
+AIDriver,0x16c,,unk16c,offTrack,1 when an edge distance is over the full track width
+AIDriver,0x170,,unk170,limitLookAhead,caps the look-ahead distance at 36 m
+AIDriver,0x558,,unk558,avoidSide,"1 left, 2 right"
+AIDriver,0x568,,unk568,forwardSpeed,"ForwardSpeed(own forward axis, own body)"
+AiSegment,0x14,,unk14,curve,read into a local curve; over 70 the driver brakes hard
+CarInput,0x0,,unk0,automaticGears,selects ShiftGears (shifts by itself) over ApplyGearRequests
+CarSnapView,,,GetUnk1c758,GetShiftLimit,returns shiftLimit
+DrawContext,0x4,1,Slot1,UpdateWorldTransforms,calls SceneNode slot 1 (UpdateWorldTransforms) for every root
+DrawContext@unk_481390.h,0x174,,unk174,fogColor,second argument of SetFog
+DrawContext@unk_481390.h,0x178,,unk178,fogNear,third argument of SetFog
+DrawContext@unk_481390.h,0x17c,,unk17c,fogFar,fourth argument of SetFog
+DrawContext@unk_481390.h,0x180,,unk180,fogDensity,fifth argument of SetFog
+DrawContext@unk_481390.h,0x184,,unk184,fogMode,first argument of SetFog
+DrawContext@unk_481390.h,0x188,,unk188,ambientR,argument of SetAmbient
+DrawContext@unk_481390.h,0x18c,,unk18c,ambientG,argument of SetAmbient
+DrawContext@unk_481390.h,0x190,,unk190,ambientB,argument of SetAmbient
+DrawContext@unk_4b7a40.h,0x174,,unk174,fogColor,second argument of SetFog
+DrawContext@unk_4b7a40.h,0x178,,unk178,fog,"near, far, density and mode for SetFog"
+DrawContext@unk_4b7a40.h,0x188,,unk188,ambient,argument of SetAmbient
+DrawDevice,0x84,33,Slot84,SetRenderState,bbdx8.dll vtable slot 31 (game +0x84): IDirect3DDevice8::SetRenderState
+DrawDevice,0x88,34,Slot88,GetRenderState,bbdx8.dll vtable slot 32 (game +0x88): IDirect3DDevice8::GetRenderState
+DrawDevice,0x90,36,Slot90,SetFog,bbdx8.dll vtable slot 34: D3DRS_FOGCOLOR / FOGSTART / FOGEND / FOGDENSITY
+DrawDevice,0x94,37,Slot94,DisableLights,"bbdx8.dll vtable slot 35: IDirect3DDevice8::LightEnable, mask 0"
+DrawDevice,0x98,38,Slot98,EnableLights,bbdx8.dll vtable slot 36: IDirect3DDevice8::LightEnable per mask bit
+DrawDevice,0x9c,39,Slot9c,SetLight,bbdx8.dll vtable slot 37: IDirect3DDevice8::SetLight
+DrawDevice,0xa0,40,Slota0,SetAmbient,bbdx8.dll vtable slot 38: D3DRS_AMBIENT (139)
+DynamicMesh,0x24,,unk24,lightMask,the DLL's mesh draw passes it to the light-enable mask (IDirect3DDevice8::LightEnable per bit)
+Game,0x139890,,unk139890,videoFinished,set when the background video Update() returns -1
+GameScreen11A4,0x1d0,,unk1d0,maxDifficulty,upper limit of g_difficulty in AdjustValue
+H6Player,0x20,,unk20,nationality,Player +0x20
+H6Player,0x24,,unk24,automaticGears,Player +0x24
+H6Player,0x2c,,unk2c,carModel,Player +0x2c
+H6Player,0x1a14,,unk1a14,bestLapTime,Player +0x1a14
+H6Player,0x1a20,,unk1a20,maxSpeed,Player +0x1a20
+H6Player,0x1a50,,unk1a50,resultCount,Player +0x1a50
+H6Player,0x1a58,,unk1a58,stagePlace,Player +0x1a58
+H6Player,0x1a6c,,unk1a6c,startSlot,Player +0x1a6c
+H6Race,0x28,,unk28,m_rally,RaceMode +0x28
+H6Race,0x2c,,unk2c,m_stageNumber,RaceMode +0x2c
+H_Car,0x2074,,slot2074,colourA,Car::colourA at the same offset
+H_Car,0x2078,,slot2078,colourB,Car::colourB at the same offset
+H_Car,0x207c,,slot207c,colourC,Car::colourC at the same offset
+LobbyEntry,0x20,,unk20,nationality,set from Player +0x20; index of the flag cell
+LobbyEntry,0x28,,unk28,carModel,set from Player::carModel; car name text 0x138 + n
+LobbyScreen,0x24,,unk24,networkBox1,texture name network_box1.tga
+LobbyScreen,0x28,,unk28,networkBox2,texture name network_box2.tga
+LobbyScreen,0x2c,,unk2c,readySent,set once SendState(2) / the start was sent
+MenuScreen2A8,0x4a4,,unk4a4,maxReflections,"upper limit of the reflections setting: 2 with g_cubeReflections, 1 with g_standardReflections"
+MirrorContext,0x174,,unk174,fogColor,second argument of SetFog
+MirrorContext,0x178,,unk178,fogNear,third argument of SetFog
+MirrorContext,0x17c,,unk17c,fogFar,fourth argument of SetFog
+MirrorContext,0x180,,unk180,fogDensity,fifth argument of SetFog
+MirrorContext,0x184,,unk184,fogMode,first argument of SetFog
+MirrorContext,0x188,,unk188,ambientR,argument of SetAmbient
+MirrorContext,0x18c,,unk18c,ambientG,argument of SetAmbient
+MirrorContext,0x190,,unk190,ambientB,argument of SetAmbient
+MirrorStage,0x1a4,,unk1a4,fogMode,"Stage::scene fog, passed to SetFog"
+MirrorStage,0x1a8,,unk1a8,fogColor,Stage::scene fog
+MirrorStage,0x1ac,,unk1ac,fogNear,Stage::scene fog
+MirrorStage,0x1b0,,unk1b0,fogFar,Stage::scene fog
+MirrorStage,0x1b4,,unk1b4,fogDensity,Stage::scene fog
+MirrorStage,0x1c4,,unk1c4,ambientR,Stage::scene.ambientColor
+MirrorStage,0x1c8,,unk1c8,ambientG,Stage::scene.ambientColor
+MirrorStage,0x1cc,,unk1cc,ambientB,Stage::scene.ambientColor
+ModelMaterial,0x20,,unk20,colorOp,D3DTSS_COLOROP (1) in the DLL's SetMaterial 0x100024f0 (copied field by field from a Sprite)
+ModelMaterial,0x24,,unk24,alphaOp,D3DTSS_ALPHAOP (4) in the DLL's SetMaterial 0x100024f0 (copied field by field from a Sprite)
+ModelMaterial,0x28,,unk28,colorArg1,D3DTSS_COLORARG1 (2) in the DLL's SetMaterial (copied field by field from a Sprite)
+ModelMaterial,0x2c,,unk2c,colorArg2,D3DTSS_COLORARG2 (3) in the DLL's SetMaterial (copied field by field from a Sprite)
+ModelMaterial,0x30,,unk30,alphaArg1,D3DTSS_ALPHAARG1 (5) in the DLL's SetMaterial (copied field by field from a Sprite)
+ModelMaterial,0x34,,unk34,alphaArg2,D3DTSS_ALPHAARG2 (6) in the DLL's SetMaterial (copied field by field from a Sprite)
+ModelMaterial,0x38,,unk38,effect,index into the DLL's shader effect table (filled by LoadFileData) (copied field by field from a Sprite)
+ModelMaterial,0x98,,unk98,materialSources,bits 1/2/4/8 = D3DRS_AMBIENT/DIFFUSE/EMISSIVE/SPECULARMATERIALSOURCE in the DLL's SetMaterial (copied field by field from a Sprite)
+ModelMaterial,0x9c,,unk9c,flags,"render state bits in the DLL's SetMaterial: 1 no cull, 2 no z write, 4..0x20 clamp, 0x200.. wrap, 0x2000/0x4000 alpha test / blend (copied field by field from a Sprite)"
+MsgCarState,0x44,,unk44,flagTime,set from Player::flagTime
+MsgPlayerInfo,0x20,,unk20,nationality,set from Player +0x20
+MsgPlayerInfo,0x24,,unk24,automaticGears,set from Player +0x24
+MsgPlayerInfo,0x2c,,unk2c,carModel,set from Player::carModel
+MsgStage,0x7,,unk7,maxSpeed,goes to and from Player +0x1a20
+NetRace,,,GetUnk844,GetHostState,returns hostState
+NetRace,0x848,,unk848,localState,state of m_localPlayer (hostState holds the host's)
+NetRace,0x850,,unk850,removalAllowed,guards the deletion of the players in m_removed
+NetRace,0x854,,unk854,hostChanged,set when m_hostPlayer changes; writes the chat line
+NetRace,0x858,,unk858,challengeReceived,"set when the CD-key challenge arrives, answered with gcd_compute_response"
+NetRace,0x85c,,unk85c,statesChanged,the host sends every MsgState when set
+NetRace,0x860,,unk860,playerInfoChanged,the host sends every MsgPlayerInfo when set
+NetRace,0x864,,unk864,startTimesSent,the start delays were sent
+NetSession,0x10,,unk10,settingsChanged,the host sends the session settings again when set
+Obstacle,0x0,,unk0,position,the car body's position
+Obstacle,0x40,,unk40,velocity,the car body's velocity
+Obstacle,0x4c,,unk4c,forward,the car body's forward axis
+OldScoreRecord,0x24,,unk24,carModel,converted into ScoreRecord::carModel
+Player,0x20,,unk20,nationality,"config key ""Nationality""; drawn by DrawFlag"
+Player,0x24,,unk24,automaticGears,"goes to CarInput::unk0, which selects ShiftGears (automatic) over ApplyGearRequests"
+Player,0x30,,unk30,finished,set at the last checkpoint (UpdateCheckpoints 0x4689b0)
+Player,0x4c,,unk4c,lagLevel,0..2: last packet older than 300 / 500 ms (local lag)
+Player,0x50,,unk50,remoteMask,PlayerSample byte 0x57: which players' data the sender has
+Player,0x17e8,,unk17e8,appearanceReceived,"set when message 1/3 has filled Player::appearance, cleared when it is applied"
+Player,0x17ec,,unk17ec,loadProgress,"drawn with ""%s: %i %%"" in state 4 (loading)"
+Player,0x1810,,unk1810,ringPos,write position in the clock-offset ring
+Player,0x1814,,unk1814,maxClockOffset,largest offset in the ring
+Player,0x1818,,unk1818,minClockOffset,smallest offset in the ring
+Player,0x1828,,unk1828,leaveAnnounced,"the ""%s: left"" line (text 0x135) was written"
+Player,0x182c,,unk182c,authFlags,"CD-key check: 1 challenge sent, 3 response here, 7 gcd_authenticate_user called, 15 refused"
+Player,0x1830,,unk1830,challenge,"challenge text of gcd_authenticate_user, first 4 bytes"
+Player,0x1834,,unk1834,challengeHigh,"challenge text, last 4 bytes"
+Player,0x1838,,unk1838,challengeEnd,terminator of the challenge text
+Player,0x1a20,,unk1a20,maxSpeed,UpdateCheckpoints 0x4689b0 stores sqrt(speed^2) * 3.6 (km/h) when it is higher
+Player,0x1a54,,unk1a54,points,"drawn by the points screen, sums g_championshipPoints"
+Player,0x1a58,,unk1a58,stagePlace,set to i + 1 over the sorted stage results
+Player,0x1a64,,unk1a64,savedRank,saved copy of rank
+Player,0x1a68,,unk1a68,savedPoints,saved copy of points
+PlayerSample,0x57,,unk57,remoteMask,copied to Player +0x50
+PlayerSample,0x58,,unk58,flagTime,wire position of MsgCarState::flagTime
+Progress,0x108,,unk108,forceFeedbackEnabled,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x10c,,unk10c,forceLevel,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x110,,unk110,forceSensitivity,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x114,,unk114,forceDeadZone,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x138,,unk138,soundVolumes,copied to and from the global of this setting in src/winmain.cpp (g_soundVolumes)
+Progress,0x164,,unk164,unlockState,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x1bc,,unk1bc,paceNotesEnabled,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x1c0,,unk1c0,speechEnabled,copied to and from the global of this setting in src/winmain.cpp
+Progress,0x1c4,,unk1c4,qualifyRequired,copied to and from the global of this setting in src/winmain.cpp
+RaceMode,,,SetUnk850,SetRemovalAllowed,setter of NetRace::unk850 (removalAllowed)
+RaceMode,0x10,4,Slot4,PlaceAtStart,"Car::PlaceAt(Stage::starts[startSlot]) for every player, clock to -3000 ms"
+RaceMode,0x18,6,Slot6,FinishRace,"its log text is ""finish race"""
+RaceMode,0x1c,7,Slot7,HasAllResults,NetRace: every active player has a result for all stages
+RaceMode,0x20,8,Slot8,SimulateStageTimes,calls Player::SimulateStageTimes
+RaceMode,0x28,10,Slot10,SaveSnapshots,calls Car::SaveSnapshot for every car
+RaceMode,0x28,,unk28,m_rally,"1-based rally number (rally table index, level%02i folder)"
+RaceMode,0x2c,11,Slot11,RestoreSnapshots,calls Car::RestoreSnapshot for every car
+RaceMode,0x2c,,unk2c,m_stageNumber,1-based stage number within the rally
+RaceMode,0x34,13,Slot13,RespawnPlayer,calls Car::RespawnAtCheckpoint / RespawnAtIndex
+RaceMode,0x38,14,Slot14,IsPlayerActive,returns Player::active
+RaceMode,0x38,,unk38,m_drawContext,holds the DrawContext
+RaceMode,0x44,,unk44,startReady,set by SendStartTimes; the countdown needs it
+RaceMode,0x54,,unk54,m_runEnded,set when the car is out or too far behind (EndRun / IsRunEnded)
+RaceMode,0x238,,unk238,m_replayBarHidden,replay control bar not drawn
+RaceMode,0x23c,,unk23c,m_replayCommand,selected button of the replay control bar
+RaceMode,0x240,,unk240,m_confirming,quit dialog open
+RaceMode,0x244,,unk244,m_optionsOpen,options page of the pause menu open
+RaceMode,0x248,,unk248,m_finalStage,last stage of the rally
+RaceMode,0x24c,,unk24c,m_selectedItem,highlighted pause-menu item
+RaceMode,0x7a8,,unk7a8,m_splitsShown,number of split times drawn
+RaceMode,0x7ac,,unk7ac,m_localRank,the local player's rank in the results
+RaceSession,0xc,,m_unk0c,m_drawContext,pointer to the DrawContext
+RaceSession,0x18,,m_unk18,m_paused,stops the simulation step
+RaceSession,0x19,,m_unk19,m_lastStage,last stage of the rally
+RaceSession,0x1a,,m_unk1a,m_lastRally,last rally of the championship
+RaceSession,0x1b,,m_unk1b,m_raceOver,set after the finish delay; hides mirror and gauges
+RaceSession,0x20,,m_unk20,m_videoOut,fixed time step from VideoOutFps
+RaceSession,0x30,,m_unk30,m_demo,demo run
+RaceSession,0x34,,m_unk34,m_input,pointer to the CarInput
+RecSample,0x50,,unk50,remoteMask,"Player::remoteMask, same place as PlayerSample::remoteMask"
+RecordEntry,0x1e,,unk1e,nationality,drawn by DrawFlag
+RecordEntry,0x1f,,unk1f,carModel,car name text 0x138 + n
+RecordEntry,0x20,,unk20,date,SYSTEMTIME given to GetDateFormatA
+RenderDevice,,,Clear,SetClearColor,bbdx8.dll vtable slot 20: only stores the colour; slot 22 (game slot 24) does the clear
+RenderDevice,0x5c,23,vf23,SetClearDepth,bbdx8.dll vtable slot 21: stores the z value that Clear passes to IDirect3DDevice8::Clear
+RenderDevice,0x60,24,vf24,Clear,"bbdx8.dll vtable slot 22: IDirect3DDevice8::Clear, bits 1 target, 2 z buffer"
+RenderDevice,0x74,29,vf29,PushRenderTarget,"bbdx8.dll vtable slot 27: GetRenderTarget + GetDepthStencilSurface, both saved"
+RenderDevice,0x78,30,vf30,PopRenderTarget,bbdx8.dll vtable slot 28: SetRenderTarget with the two saved surfaces
+RenderDevice,0x80,32,vf32,Flush,bbdx8.dll vtable slot 30: draws the batched and sorted primitives
+RenderDevice,0x8c,35,vf35,SetMaterial,bbdx8.dll vtable slot 33: IDirect3DDevice8::SetMaterial and the render / stage states of a Sprite
+RenderDevice,0x90,36,vf36,SetFog,bbdx8.dll vtable slot 34: D3DRS_FOGCOLOR / FOGSTART / FOGEND / FOGDENSITY
+RenderDevice,0x94,37,vf37,DisableLights,"bbdx8.dll vtable slot 35: IDirect3DDevice8::LightEnable, mask 0"
+RenderDevice,0x98,38,vf38,EnableLights,bbdx8.dll vtable slot 36: IDirect3DDevice8::LightEnable per mask bit
+RenderDevice,0x9c,39,vf39,SetLight,bbdx8.dll vtable slot 37: IDirect3DDevice8::SetLight
+RenderDevice,0xa0,40,vf40,SetAmbient,bbdx8.dll vtable slot 38: D3DRS_AMBIENT (139)
+RenderDevice,0xa4,41,vf41,SetAlphaTest,bbdx8.dll vtable slot 39: D3DRS_ALPHAFUNC (25) and the ALPHAREF value
+RenderDevice,0xa8,42,vf42,SetDepthFunc,bbdx8.dll vtable slot 40: D3DRS_ZFUNC (23)
+RenderDevice,0xb0,44,vf44,ResetWorldMatrix,bbdx8.dll vtable slot 42: identity to SetTransform(D3DTS_WORLD)
+RenderDevice,0xb4,45,vf45,GetWorldMatrix,bbdx8.dll vtable slot 43: copies the matrix set for D3DTS_WORLD
+RenderDevice,0xb8,46,vf46,SetWorldMatrix,bbdx8.dll vtable slot 44: SetTransform(D3DTS_WORLD)
+RenderDevice,0xbc,47,vf47,GetCameraMatrix,bbdx8.dll vtable slot 45: copies the matrix whose inverse is D3DTS_VIEW
+RenderDevice,0xc0,48,vf48,SetCameraMatrix,bbdx8.dll vtable slot 46: inverts it into SetTransform(D3DTS_VIEW)
+RenderDevice,0xc4,49,vf49,GetProjectionMatrix,bbdx8.dll vtable slot 47: copies the D3DTS_PROJECTION matrix
+RenderDevice,0xcc,51,vf51,SetPerspective,bbdx8.dll vtable slot 49: builds SetTransform(D3DTS_PROJECTION)
+RenderDevice,0xd8,54,vf54,GetWorldViewMatrix,bbdx8.dll vtable slot 52: world * view product
+RenderDevice,0xdc,55,vf55,GetWorldViewProjectionMatrix,bbdx8.dll vtable slot 53: world * view * projection product
+RenderDevice,0xe0,56,vf56,GetInverseWorldMatrix,bbdx8.dll vtable slot 54: inverse of the D3DTS_WORLD matrix
+RenderDevice,0xf4,61,vf61,ProjectPoint,bbdx8.dll vtable slot 59: point times world-view-projection: clip coordinates
+RenderDevice,0xf8,62,vf62,ClipToScreen,bbdx8.dll vtable slot 60: divides by w and scales to the viewport
+RenderDevice,0x100,64,vf64,DrawBufferedMesh,bbdx8.dll vtable slot 62: SetStreamSource + SetIndices + DrawIndexedPrimitive from the own buffers of the mesh
+RenderDevice,0x110,68,vf68,DrawSpriteQuad,bbdx8.dll vtable slot 66: one quad of a Sprite into the batch
+RenderDevice,0x11c,71,vf71,CreateVertexBuffer,bbdx8.dll vtable slot 68: IDirect3DDevice8::CreateVertexBuffer
+RenderDevice,0x120,72,vf72,DestroyVertexBuffer,bbdx8.dll vtable slot 69: releases the IDirect3DVertexBuffer8
+RenderDevice,0x124,73,vf73,CreateIndexBuffer,bbdx8.dll vtable slot 70: IDirect3DDevice8::CreateIndexBuffer
+RenderDevice,0x128,74,vf74,DestroyIndexBuffer,bbdx8.dll vtable slot 71: releases the IDirect3DIndexBuffer8
+RenderDevice,0x130,76,vf76,HasEffect,bbdx8.dll vtable slot 73: true when the effect slot has a valid technique
+ReplayHeader,0x2c,,unk2c,carModel,copied to and from Player::carModel
+ReplayRecord,0x30,,unk30,gameMode,copied to and from g_gameMode
+ReplayRecord,0x34,,unk34,lapCount,copied to and from g_lapCount
+ReplayRecord,0x6c,,unk6c,damageEnabled,copied to and from g_damageEnabled
+ReplayRecord,0x6d,,unk6d,networkGame,set from the network-game global 0x501454
+ReplayRecord,0x6e,,unk6e,arcadeMode,set from g_arcadeMode
+SceneNode,0x4,1,Slot1,UpdateWorldTransforms,calls UpdateSceneWorldTransforms on itself
+SceneNode,0xc,3,Slot3,UpdateBounds,boundsB = boundsA joined with the children's boundsB
+SceneNode,0x10,4,Slot4,AppendToSphere,appends its mesh vertices and the children's to the sphere (AppendVertices)
+ScoreRecord,,,SetUnk5c,SetMaxSpeed,setter of maxSpeed
+ScoreRecord,0x1e,,unk1e,nationality,set from Player +0x20
+ScoreRecord,0x1f,,unk1f,carModel,set from Player::carModel
+ScoreRecord,0x5c,,unk5c,maxSpeed,set from Player +0x1a20
+SessionDrawContextView,0x4,1,Slot1,UpdateWorldTransforms,calls SceneNode slot 1 (UpdateWorldTransforms) for every root
+SessionDrawContextView,0x174,,unk174,fogColor,second argument of SetFog
+SessionDrawContextView,0x178,,unk178,fogNear,third argument of SetFog
+SessionDrawContextView,0x17c,,unk17c,fogFar,fourth argument of SetFog
+SessionDrawContextView,0x180,,unk180,fogDensity,fifth argument of SetFog
+SessionDrawContextView,0x184,,unk184,fogMode,first argument of SetFog
+SessionDrawContextView,0x188,,unk188,ambientR,argument of SetAmbient
+SessionDrawContextView,0x18c,,unk18c,ambientG,argument of SetAmbient
+SessionDrawContextView,0x190,,unk190,ambientB,argument of SetAmbient
+Settings,0x7c,,unk7c,tripleBuffered,"check box 0x3eb ""Triple Buffered"" of the setup dialog; OpenWindow flag 1"
+ShadowDevice,,,Clear,SetClearColor,bbdx8.dll vtable slot 20: only stores the colour; slot 22 (game slot 24) does the clear
+ShadowDevice,0x60,24,Slot24,Clear,"bbdx8.dll vtable slot 22: IDirect3DDevice8::Clear, bits 1 target, 2 z buffer"
+ShadowDevice,0x74,29,Slot29,PushRenderTarget,"bbdx8.dll vtable slot 27: GetRenderTarget + GetDepthStencilSurface, both saved"
+ShadowDevice,0x78,30,Slot30,PopRenderTarget,bbdx8.dll vtable slot 28: SetRenderTarget with the two saved surfaces
+ShadowDevice,0x94,37,Slot37,DisableLights,"bbdx8.dll vtable slot 35: IDirect3DDevice8::LightEnable, mask 0"
+ShadowDevice,0x98,38,Slot38,EnableLights,bbdx8.dll vtable slot 36: IDirect3DDevice8::LightEnable per mask bit
+ShadowDevice,0xa8,42,Slot42,SetDepthFunc,bbdx8.dll vtable slot 40: D3DRS_ZFUNC (23)
+SingleRace,,,SetUnk844,SetTyreDynamics,setter of tyreDynamics
+SingleRace,0x844,,unk844,tyreDynamics,argument of Car::LoadTyreDynamics
+SkyDevice,0x98,38,Slot38,EnableLights,bbdx8.dll vtable slot 36: IDirect3DDevice8::LightEnable per mask bit
+SkyDevice,0xb0,44,Slot44,ResetWorldMatrix,bbdx8.dll vtable slot 42: identity to SetTransform(D3DTS_WORLD)
+SlotPlayerRecord,0x28,,unk28,automaticGears,copied to and from Player +0x24
+SlotPlayerRecord,0x5c,,unk5c,points,copied to and from Player +0x1a54
+SlotPlayerRecord,0x6c,,unk6c,savedPoints,copied to and from Player +0x1a68
+SlotPlayerRecord,0x70,,unk70,savedRank,copied to and from Player +0x1a64
+SoundSource,0x54,,unk54,fadeLevel,"0..0x100, moved by dt; volume is multiplied by level / 256"
+Sprite,0x8,,unk08,texture3,"effect parameter tAUX in the DLL (texture 0x00 = tBAS, 0x04 = tENV)"
+Sprite,0x18,,unk18,srcBlend,D3DRS_SRCBLEND (19) in the DLL's SetMaterial 0x100024f0
+Sprite,0x1c,,unk1c,destBlend,D3DRS_DESTBLEND (20) in the DLL's SetMaterial 0x100024f0
+Sprite,0x20,,unk20,colorOp,D3DTSS_COLOROP (1) in the DLL's SetMaterial 0x100024f0
+Sprite,0x24,,unk24,alphaOp,D3DTSS_ALPHAOP (4) in the DLL's SetMaterial 0x100024f0
+Sprite,0x28,,unk28,colorArg1,D3DTSS_COLORARG1 (2) in the DLL's SetMaterial
+Sprite,0x2c,,unk2c,colorArg2,D3DTSS_COLORARG2 (3) in the DLL's SetMaterial
+Sprite,0x30,,unk30,alphaArg1,D3DTSS_ALPHAARG1 (5) in the DLL's SetMaterial
+Sprite,0x34,,unk34,alphaArg2,D3DTSS_ALPHAARG2 (6) in the DLL's SetMaterial
+Sprite,0x38,,unk38,effect,index into the DLL's shader effect table (filled by LoadFileData)
+Sprite,0x3c,,unk3c,fogColorMode,"D3DRS_FOGCOLOR in the DLL's SetMaterial: 0 scene colour, 1 black, 2 white"
+Sprite,0x40,,unk40,diffuse,D3DMATERIAL8.Diffuse / effect parameter vDIF
+Sprite,0x50,,unk50,specular,D3DMATERIAL8.Specular / effect parameter vSPE
+Sprite,0x60,,unk60,emissive,D3DMATERIAL8.Emissive / effect parameter vEMI
+Sprite,0x70,,unk70,ambient,D3DMATERIAL8.Ambient / effect parameter vAMB
+Sprite,0x80,,unk80,power,D3DMATERIAL8.Power / effect parameter fPOW
+Sprite,0x84,,unk84,textureFactor,D3DRS_TEXTUREFACTOR (60) in the DLL's SetMaterial
+Sprite,0x88,,unk88,factorColor,effect parameter dFAC in the DLL (0x10008340)
+Sprite,0x98,,unk98,materialSources,bits 1/2/4/8 = D3DRS_AMBIENT/DIFFUSE/EMISSIVE/SPECULARMATERIALSOURCE in the DLL's SetMaterial
+Sprite,0x9c,,unk9c,flags,"render state bits in the DLL's SetMaterial: 1 no cull, 2 no z write, 4..0x20 clamp, 0x200.. wrap, 0x2000/0x4000 alpha test / blend"
+Sprite,0xa0,,unka0,zBias,D3DRS_ZBIAS (47) in the DLL's SetMaterial
+StageScreen,0x244,,unk244,photoFadeStart,"timeGetTime() at the start of the photo fade (kPhotoFadeDelay, kPhotoFadeTime)"
+StageWiring,0x9e4,,unk9e4,carEnvTex,Stage::carEnvTex at the same offset
+Wheel,0x310,,unk310,ffCentering,"scaled by invFfCenteringLoad, read by the force-feedback update"
+Wheel,0x314,,unk314,ffFriction,"scaled by invFfFrictionLoad, read by the force-feedback update"

@@ -464,7 +464,7 @@ void Car::DrawGauges()
     pos[0].y = pos[1].y = sy * dashPos.y;
     pos[2].y = pos[3].y = (256.0f + dashPos.y) * sy;
     // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)base);`: commit d3332be).
-    g_renderDevice->vf35(base);
+    g_renderDevice->SetMaterial(base);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawRect(pos, color, 1.0f, 1.0f);
     int ge = drivetrain.GetEngagedGear() + 1;
@@ -488,7 +488,7 @@ void Car::DrawGauges()
         pos[i].y += ty;
     }
     // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)gear);`: commit d3332be).
-    g_renderDevice->vf35(gear);
+    g_renderDevice->SetMaterial(gear);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     if (!g_gaugesEnabled) {
@@ -514,7 +514,7 @@ void Car::DrawGauges()
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 0.5f;
         // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)needles);`: commit d3332be).
-        g_renderDevice->vf35(needles);
+        g_renderDevice->SetMaterial(needles);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
         float rpm = drivetrain.GetSmoothedRpm() / overlayRpmMax;

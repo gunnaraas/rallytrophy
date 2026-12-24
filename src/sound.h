@@ -187,7 +187,7 @@ struct SoundSource {
     float farDistance;  // 0x38: inaudible beyond this
     Vector3 position;   // 0x3c
     Vector3 velocity;   // 0x48
-    int unk54;          // 0x54
+    int fadeLevel;          // 0x54
     unsigned priorityClass; // 0x58: low 4 bits index the priority bias table
     // 0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
     // back-to-back group clears in Play3D/Update3D (one merged `and` otherwise) and every setter's |= (a memory-

@@ -88,7 +88,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
         s->angleB[i] = w->GetAngleB();
         s->angleA[i] = w->GetAngleA();
     }
-    s->shiftLimit = c->GetUnk1c758();
+    s->shiftLimit = c->GetShiftLimit();
     s->lamps[0] = c->lamp[0].state;
     s->lamps[1] = c->lamp[1].state;
     s->lamps[2] = c->lamp[2].state;

@@ -29,7 +29,7 @@ void Game::PlayVictoryVideo()
     g_renderDevice->SetRenderState(1, 2);
     g_renderDevice->SetRenderState(5, 0);
     g_renderDevice->SetRenderState(13, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     while (PumpMessages(0) && !skip) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -116,7 +116,7 @@ void Game::ShowCountryVideo(int n)
     g_renderDevice->SetRenderState(1, 2);
     g_renderDevice->SetRenderState(5, 0);
     g_renderDevice->SetRenderState(13, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     const char* caption1 = GetText(n + 0xb4);
     const char* caption2 = GetText(n + 0xb9);
     float x1 = g_screenScaleX * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;

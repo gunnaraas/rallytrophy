@@ -30,3 +30,6 @@ const char* CStr::Get()
 {
     return p ? p : DAT_005024f0;
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+CStr::CStr() : p(0) {}

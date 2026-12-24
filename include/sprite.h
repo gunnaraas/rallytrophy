@@ -66,48 +66,48 @@ public:
     int unk04;                         // 0x04
 #endif
     Texture* texture2;                 // 0x04
-    int unk08;                         // 0x08
+    int texture3;                      // 0x08
     int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14
-    int unk18;                         // 0x18
-    int unk1c;                         // 0x1c
-    int unk20;
-    int unk24;                         // 0x24
-    int unk28;                         // 0x28
-    int unk2c;
-    int unk30;                         // 0x30
-    int unk34;                         // 0x34
-    int unk38;                         // 0x38
-    int unk3c;                         // 0x3c
+    int srcBlend;                      // 0x18
+    int destBlend;                     // 0x1c
+    int colorOp;  // 0x20
+    int alphaOp;                       // 0x24
+    int colorArg1;                     // 0x28
+    int colorArg2;  // 0x2c
+    int alphaArg1;                     // 0x30
+    int alphaArg2;                     // 0x34
+    int effect;                        // 0x38
+    int fogColorMode;                  // 0x3c
     // 0x40..0x83: four float[4] colours and the float at 0x80 (inference: a D3DMATERIAL7-sized block; ModelFile's material reader
     // (src/unk_4af230.cpp) fills the four colours from the BMF material's four RGB triples, 0x40's alpha from the record, and
     // stores power * 100 at 0x80). Which colour is diffuse / ambient / specular / emissive is not settled, so the names stay.
 #ifdef SPRITE_EH_LAYOUT
-    SpriteColor unk40;                 // 0x40
-    SpriteColor unk50;                 // 0x50
-    SpriteColor unk60;                 // 0x60
-    SpriteColor unk70;                 // 0x70
+    SpriteColor diffuse;               // 0x40
+    SpriteColor specular;              // 0x50
+    SpriteColor emissive;              // 0x60
+    SpriteColor ambient;               // 0x70
 #else
-    float unk40[4];                    // 0x40
-    float unk50[4];                    // 0x50
-    float unk60[4];                    // 0x60
-    float unk70[4];                    // 0x70
+    float diffuse[4];                  // 0x40
+    float specular[4];                 // 0x50
+    float emissive[4];                 // 0x60
+    float ambient[4];                  // 0x70
 #endif
-    int unk80;                         // 0x80
+    int power;                         // 0x80
 #ifdef SPRITE_EH_LAYOUT
-    SpriteFlag unk84;                  // 0x84
+    SpriteFlag textureFactor;          // 0x84
 #else
-    int unk84;                         // 0x84
+    int textureFactor;                 // 0x84
 #endif
 #ifdef SPRITE_EH_LAYOUT
-    SpriteColor unk88;                 // 0x88
+    SpriteColor factorColor;           // 0x88
 #else
-    float unk88[4];                    // 0x88
+    float factorColor[4];              // 0x88
 #endif
-    int unk98;                         // 0x98
-    int unk9c;                         // 0x9c
-    int unka0;                         // 0xa0
+    int materialSources;               // 0x98
+    int flags;                         // 0x9c
+    int zBias;                         // 0xa0
     std::string name;                  // 0xa4
     int unkb4;                         // 0xb4
     int unkb8;                         // 0xb8

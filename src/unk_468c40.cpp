@@ -285,27 +285,27 @@ void Car::SetMaterialMode(int mode)
             SetQuad(mat->quad40, 1.0f, 1.0f, 1.0f, 0.0f);
             // 2026-12-24 (iteration 338): the four colours through SetQuad: its reference stores keep the flag words in place (fakematch, a volatile store, resolved).
             // Previous lines: commit 4b5812f9.
-            mat->unk9c = 2;
-            mat->unk24 = 2;
+            mat->flags = 2;
+            mat->alphaOp = 2;
             ModelMaterial* orig = saved->data;
             SetQuad(mat->quad60, 0.0f, 0.0f, 0.0f, 0.0f);
             SetQuad(mat->quad70, 1.0f, 1.0f, 1.0f, 1.0f);
-            mat->unk38 = 0;
+            mat->effect = 0;
             SetQuad(mat->quad50, 0.0f, 0.0f, 0.0f, 0.0f);
-            mat->unk28 = 3;
-            mat->unk20 = 4;
-            mat->unk2c = 1;
-            mat->unk30 = 1;
+            mat->colorArg1 = 3;
+            mat->colorOp = 4;
+            mat->colorArg2 = 1;
+            mat->alphaArg1 = 1;
             mat->blend18 = 5;
             mat->blend1c = 6;
-            if (orig->unk9c & 0x4000) {
-                mat->unk30 = 3;
-                mat->unk24 = 4;
-                mat->unk34 = 1;
+            if (orig->flags & 0x4000) {
+                mat->alphaArg1 = 3;
+                mat->alphaOp = 4;
+                mat->alphaArg2 = 1;
             }
             live = live->next;
             saved = saved->next;
-            mat->unk98 = 0xf;
+            mat->materialSources = 0xf;
         }
     } else {
         ModelNode* saved = v->savedNodes;
@@ -313,22 +313,22 @@ void Car::SetMaterialMode(int mode)
         while (live && saved) {
             ModelMaterial* mat = live->data;
             ModelMaterial* orig = saved->data;
-            mat->unk38 = orig->unk38;
+            mat->effect = orig->effect;
             mat->quad40 = orig->quad40;
             mat->quad60 = orig->quad60;
             mat->quad70 = orig->quad70;
             mat->quad50 = orig->quad50;
-            mat->unk9c = orig->unk9c;
-            mat->unk20 = orig->unk20;
-            mat->unk24 = orig->unk24;
+            mat->flags = orig->flags;
+            mat->colorOp = orig->colorOp;
+            mat->alphaOp = orig->alphaOp;
             live = live->next;
-            mat->unk28 = orig->unk28;
-            mat->unk2c = orig->unk2c;
-            mat->unk30 = orig->unk30;
-            mat->unk34 = orig->unk34;
+            mat->colorArg1 = orig->colorArg1;
+            mat->colorArg2 = orig->colorArg2;
+            mat->alphaArg1 = orig->alphaArg1;
+            mat->alphaArg2 = orig->alphaArg2;
             mat->blend18 = orig->blend18;
             mat->blend1c = orig->blend1c;
-            mat->unk98 = orig->unk98;
+            mat->materialSources = orig->materialSources;
             saved = saved->next;
         }
         if (v->lamp) {

@@ -43,7 +43,7 @@ public:
     IDirectPlay8LobbiedApplication* m_lobby;   // 0x004
     DWORD m_lobbyConnection;                   // 0x008
     DWORD m_asyncOperation;                    // 0x00c
-    LONG unk10;                                // 0x010: set when the session settings must be resent
+    LONG settingsChanged;                      // 0x010: set when the session settings must be resent
     int m_lobbied;                             // 0x014
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c

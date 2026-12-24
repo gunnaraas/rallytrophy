@@ -1,0 +1,95 @@
+--- a/src/unk_46fdf0.cpp
++++ b/src/unk_46fdf0.cpp
+@@ -558,21 +558,18 @@
+         const Vec3& dir = LightRow(2);
+         const Vec3& right = lead->world.Row(0);
+         const SceneBounds& bounds = lead->boundsA;
+-        const Vec3& boxMin = bounds.a;
+-        const Vec3& boxMax = bounds.b;
+         const Vec3& lightRight = LightRow(0);
+-        const float kMargin = 0.01f;
+         const Vec3& fwd = lead->world.Row(2);
+         // Keep the source products in the target's observed z/y/x accumulator order.
+         float dt = DotFromZ(fwd, dir);
+         if (dt <= 0.0f) {
+-            g_shadowPlane0Normal = fwd;
++            g_shadowPlanes[0].normal = fwd;
+             c = lead->position;
+-            c += fwd * (boxMax.z + kMargin);
++            c += fwd * (bounds.b.z + 0.01f);
+         } else {
+-            g_shadowPlane0Normal = -fwd;
++            g_shadowPlanes[0].normal = -fwd;
+             c = lead->position;
+-            c += fwd * (boxMin.z - kMargin);
++            c += fwd * (bounds.a.z - 0.01f);
+         }
+         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
+         // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
+@@ -581,34 +578,34 @@
+         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
+ #endif
+         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
+-        g_shadowPlane0Dist = DotXZY(g_shadowPlane0Normal, c);
++        g_shadowPlanes[0].dist = DotXZY(g_shadowPlanes[0].normal, c);
+ 
+         const Vec3& up = lead->world.Row(1);
+         float ut = DotFromZ(up, dir);
+         if (ut <= 0.0f) {
+-            g_shadowPlane1Normal = up;
++            g_shadowPlanes[1].normal = up;
+             c = lead->position;
+-            c += up * (boxMax.y + kMargin);
++            c += up * (bounds.b.y + 0.01f);
+         } else {
+-            g_shadowPlane1Normal = -up;
++            g_shadowPlanes[1].normal = -up;
+             c = lead->position;
+-            c += up * (boxMin.y - kMargin);
+-        }
+-        g_shadowPlane1Dist = DotFromZ(g_shadowPlane1Normal, c);
++            c += up * (bounds.a.y - 0.01f);
++        }
++        g_shadowPlanes[1].dist = DotFromZ(g_shadowPlanes[1].normal, c);
+ 
+         float rt = DotFromZ(right, LightRow(2));
+         if (rt <= 0.0f) {
+-            g_shadowPlane2Normal = right;
++            g_shadowPlanes[2].normal = right;
+             c = lead->position;
+-            c += right * (boxMax.x + kMargin);
++            c += right * (bounds.b.x + 0.01f);
+         } else {
+-            g_shadowPlane2Normal = -right;
++            g_shadowPlanes[2].normal = -right;
+             c = lead->position;
+-            c += right * (boxMin.x - kMargin);
+-        }
+-        g_shadowPlane2Dist = DotFromZ(g_shadowPlane2Normal, c);
+-        Vec3 lo = boxMin;
+-        Vec3 hi = boxMax;
++            c += right * (bounds.a.x - 0.01f);
++        }
++        g_shadowPlanes[2].dist = DotFromZ(g_shadowPlanes[2].normal, c);
++        Vec3 lo = bounds.a;
++        Vec3 hi = bounds.b;
+ 
+         float low = 1000.0f;
+         for (int i = 0; i < 4; i++) {
+--- a/include/unk_46fdf0.h
++++ b/include/unk_46fdf0.h
+@@ -273,14 +273,6 @@
+ 
+ // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
+ // (original statics at 0x509500-0x5096f8).
+-// OPEN (2026-12-24, iteration 340): these six are g_shadowPlanes[0..2] (normal, dist); as members of the array Prepare differs in one operand order (4 lines),
+-// which no symbol count settles. Until then a linked program needs both names on one address.
+-extern Vec3 g_shadowPlane0Normal;  // 0x509500
+-extern float g_shadowPlane0Dist;   // 0x50950c
+-extern Vec3 g_shadowPlane1Normal;  // 0x509510
+-extern float g_shadowPlane1Dist;   // 0x50951c
+-extern Vec3 g_shadowPlane2Normal;  // 0x509520
+-extern float g_shadowPlane2Dist;   // 0x50952c
+ extern Vec3 g_shadowAxisY;  // 0x509560
+ extern Vec3 g_shadowAxisX;  // 0x509570
+ // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).

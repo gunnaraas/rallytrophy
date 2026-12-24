@@ -47,7 +47,7 @@ public:
 // both compiler generated: the unwind tables list Vec3Slot members at 0x00, 0x28, 0x34, 0x40, 0x4c). See analysis/range-49b630.md section 2.
 struct Obstacle {
     // 2026-12-15 (iteration 231): unk0 is a Vec3 (position of the other car); was `Vec3Slot unk0;`
-    Vec3 unk0;                         // 0x00
+    Vec3 position;                     // 0x00
     BYTE unkc[0x14 - 0x0c];
     int valid;                         // 0x14: 1 = tracked this tick (FUN_0049ffa0)
     BYTE unk18[0x1c - 0x18];
@@ -57,7 +57,7 @@ struct Obstacle {
     // 2026-12-21 (iteration 284): the obstacle's vectors are Vec3 (as unk0; the empty ctor / dtor give the same code and EH data), the corner
     // casts retired. Previous line (commit f1e7bcc): `Vec3Slot unk28, unk34, unk40, unk4c; // 0x28, 0x34, 0x40, 0x4c` / `BYTE unk58[0x5c -
     // 0x58];` / `Vec3Slot corners[8];               // 0x5c`.
-    Vec3 unk28, unk34, unk40, unk4c;   // 0x28, 0x34, 0x40, 0x4c
+    Vec3 unk28, unk34, velocity, forward; // 0x28, 0x34, 0x40, 0x4c
     BYTE unk58[0x5c - 0x58];
     Vec3 corners[8];                   // 0x5c
 };
@@ -107,39 +107,39 @@ public:
     Player* player;                    // 0x14
     float leftEdgeDist;                // 0x18: signed distance to the left edge (FUN_0049c130)
     float rightEdgeDist;               // 0x1c: signed distance to the right edge
-    float unk20;                       // 0x20
-    float unk24;                       // 0x24: node-interpolated value
+    float trackHalfWidth;              // 0x20
+    float predictedHalfWidth;          // 0x24: node-interpolated value
     float segmentPos;                  // 0x28
-    float unk2c;                       // 0x2c: position along the current segment (0..1)
+    float predictedSegmentPos;         // 0x2c: position along the current segment (0..1)
     float unk30;                       // 0x30
     float steerOffset;                 // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
     // 2026-12-21 (iteration 284): the path vectors are Vec3 (the AI code reads them through Vec3's operators; Vec3Slot is kept for
     // unk134, the spline parameter block whose Spline is 0x4a7f30). Previous line (commit f1e7bcc):
     // `Vec3Slot unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78`.
-    Vec3 unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78
-    float unk78;                       // 0x78
+    Vec3 racingLinePoint, steerTarget, pathDirection, targetDirection, unk6c; // 0x3c..0x78 [0x48, 0x54, 0x60]
+    float racingLineOffset;            // 0x78
     float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
     float pathWidth;                   // 0x80: interpolated path width
     int unk84;                         // 0x84
-    float unk88;                       // 0x88: -1000.0 after a reset
+    float startOffset;                 // 0x88: -1000.0 after a reset
     BYTE unk8c[0x90 - 0x8c];
     float unk90;                       // 0x90
-    float unk94, unk98, unk9c, unka0;  // 0x94: cleared every tick
+    float unk94, unk98, overtakeFactor, predictedOvershoot; // 0x94: cleared every tick [0x9c, 0xa0]
     BYTE unka4[0xa8 - 0xa4];
     float throttle;                    // 0xa8
     float brake;                       // 0xac
-    float unkb0;                       // 0xb0
-    float unkb4, unkb8;                // 0xb4
-    int unkbc, unkc0;                  // 0xbc
-    int unkc4;                         // 0xc4
+    float lastAvoidSteer;              // 0xb0
+    float wheelSpin, wheelLock;        // 0xb4 [0xb8]
+    int obstacleAhead, splinePhase;    // 0xbc [0xc0]
+    int splineParam;                   // 0xc4
     // 2026-12-15 (iteration 231): unkd4 is a Vec3 (lateral axis); was `Vec3Slot unkc8, unkd4;`
     // 2026-12-21 (iteration 284): unkc8 and forward are Vec3 as unkd4. Previous lines (commit f1e7bcc): `Vec3Slot unkc8;`,
     // `Vec3Slot forward;` (same comments).
-    Vec3 unkc8;                        // 0xc8
-    Vec3 unkd4;                        // 0xd4
+    Vec3 toRacingLine;                 // 0xc8
+    Vec3 toPathPoint;                  // 0xd4
     Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
-    int unkec;                         // 0xec
+    int curve;                         // 0xec
     int unkf0;                         // 0xf0
     int unkf4;                         // 0xf4
     BYTE unkf8[0xfc - 0xf8];
@@ -148,24 +148,24 @@ public:
     int scanIndex;                     // 0x104: opponent index of the scan
     int unk108;                        // 0x108: counter
     int unk10c;                        // 0x10c
-    float unk110;                      // 0x110
-    int unk114;                        // 0x114
+    float avoidSteer;                  // 0x110
+    int inStartPhase;                  // 0x114
     float lastDt;                      // 0x118: dt of the last update
-    float unk11c;                      // 0x11c
+    float startBlend;                  // 0x11c
     float unk120;                      // 0x120
-    float unk124, unk128, unk12c, unk130; // 0x124: steering wander
+    float steerWander, throttleWander, steerWanderTarget, throttleWanderTarget; // 0x124: steering wander [0x128, 0x12c, 0x130]
     // 2026-12-21 (iteration 284): unk140 / unk14c (the target and look-ahead points) are Vec3; unk134 stays the Vec3Slot spline
     // parameter block (x, y, z = t, t^2, t^3; Vec3Slot::Spline 0x4a7f30). Previous line (commit f1e7bcc):
     // `Vec3Slot unk134, unk140, unk14c;   // 0x134, 0x140, 0x14c`.
-    Vec3Slot unk134;                   // 0x134
-    Vec3 unk140, unk14c;               // 0x140, 0x14c
+    Vec3Slot splineParams;             // 0x134
+    Vec3 pathPoint, pathPointAhead;    // 0x140, 0x14c
     int stuckState;                    // 0x158: stuck state 1..4 (FUN_0049f560)
     float stuckTime;                   // 0x15c: time in the stuck state (ms)
     float stuckCooldown;               // 0x160: stuck cooldown (ms)
     int unk164;                        // 0x164
     int unk168;                        // 0x168
-    int unk16c;                        // 0x16c
-    int unk170;                        // 0x170
+    int offTrack;                      // 0x16c
+    int limitLookAhead;                // 0x170
     int unk174;                        // 0x174
     int unk178;                        // 0x178
     // 2026-12-18 (iteration 271): unk17c is the look-ahead segment (UpdateLookAheadTarget stores it, FUN_0049d060 brakes on its curve value); previous line
@@ -176,10 +176,10 @@ public:
     float skill[3];                    // 0x19c: set by SetSkill
     Obstacle obstacles[5];             // 0x1a8
     int obstacleCount;                 // 0x554
-    int unk558;                        // 0x558
+    int avoidSide;                     // 0x558
     BYTE unk55c[0x560 - 0x55c];
     int unk560;                        // 0x560
-    float unk564, unk568;              // 0x564
+    float unk564, forwardSpeed;        // 0x564 [0x568]
     float unk56c;                      // 0x56c
     BYTE unk570[0x574 - 0x570];        // object size 0x574
 };
@@ -765,22 +765,22 @@ public:
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
     char name[0x1e];                   // 0x00
-    BYTE unk1e;
-    char unk1f;                        // 0x1f: car class
-    BYTE unk20[0x2c - 0x20];
+    BYTE nationality;  // 0x1e
+    char carModel;                     // 0x1f: car class
+    BYTE date[0x2c - 0x20];  // 0x20
     int splits[11];                    // 0x2c: cumulative stage times, [0] = start, [10] = total
     int time;                          // 0x58
 };
 // A high-score / record entry as the results code builds it (0x60 bytes).
 struct ScoreRecord {
     char name[0x1e];                   // 0x00
-    BYTE unk1e;                        // 0x1e: player+0x20
-    char unk1f;                        // 0x1f: player+0x2c
+    BYTE nationality;                  // 0x1e: player+0x20
+    char carModel;                     // 0x1f: player+0x2c
     SYSTEMTIME date;                   // 0x20
     int splits[10];                    // 0x30
     int time;                          // 0x58
-    float unk5c;                       // 0x5c
-    void SetUnk5c(float value) { unk5c = value; }
+    float maxSpeed;                    // 0x5c
+    void SetMaxSpeed(float value) { maxSpeed = value; }
 };
 // Highscore tables (0x133441 bytes, embedded in the game object at +0x5c30). Records are laid out as
 // [group (rally class) + stage][car class 0..22][rank 0..9]; see analysis/range-48fe20.md.
@@ -903,8 +903,8 @@ public:
     BYTE unk9[3];
     short unkc;                        // 0x0c
     BYTE unke[0x57 - 0xe];
-    BYTE unk57;                        // 0x57
-    int unk58;                         // 0x58
+    BYTE remoteMask;                   // 0x57
+    int flagTime;                      // 0x58
 };
 
 // The two 32-sample rings of a Player (at Player+0x5c, 0x176c bytes);
@@ -966,44 +966,44 @@ public:
     // 2026-12-24 (iteration 340): the saved fields are read and written through accessors: SaveGame::SaveSlot / LoadSlot need their inline call sites
     // (about 20 and 50) for the original's choice of calls in the std::string operations.
     Car* GetCar() const { return car; }
-    int GetUnk20() const { return unk20; }
-    void SetUnk20(int value) { unk20 = value; }
-    int GetUnk24() const { return unk24; }
-    void SetUnk24(int value) { unk24 = value; }
+    int GetUnk20() const { return nationality; }
+    void SetUnk20(int value) { nationality = value; }
+    int GetUnk24() const { return automaticGears; }
+    void SetUnk24(int value) { automaticGears = value; }
     int GetCarModel() const { return carModel; }
     void SetCarModel(int value) { carModel = value; }
     int GetResultCount() const { return resultCount; }
     void SetResultCount(int value) { resultCount = value; }
-    int GetUnk1a54() const { return unk1a54; }
-    void SetUnk1a54(int value) { unk1a54 = value; }
+    int GetUnk1a54() const { return points; }
+    void SetUnk1a54(int value) { points = value; }
     int GetPlace() const { return place; }
     void SetPlace(int value) { place = value; }
     int GetRank() const { return rank; }
     void SetRank(int value) { rank = value; }
     int GetStartSlot() const { return startSlot; }
     void SetStartSlot(int value) { startSlot = value; }
-    int GetUnk1a68() const { return unk1a68; }
-    void SetUnk1a68(int value) { unk1a68 = value; }
-    int GetUnk1a64() const { return unk1a64; }
-    void SetUnk1a64(int value) { unk1a64 = value; }
+    int GetUnk1a68() const { return savedPoints; }
+    void SetUnk1a68(int value) { savedPoints = value; }
+    int GetUnk1a64() const { return savedRank; }
+    void SetUnk1a64(int value) { savedRank = value; }
     const char* GetName() const { return name; }
     int GetResult(int i) const { return results[i]; }
     void SetResult(int i, int time) { results[i] = time; }
 
     char name[0x20];                   // 0x00
-    int unk20;                         // 0x20
-    int unk24;                         // 0x24
+    int nationality;                   // 0x20
+    int automaticGears;                // 0x24
     Car* car;                          // 0x28
     int carModel;                      // 0x2c
-    int unk30;                         // 0x30
+    int finished;                      // 0x30
     int isHost;                        // 0x34: is the session host
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
     int roundState;                    // 0x40: round state: 3 = not racing, 2 = finished
     int flagTime;                      // 0x44: m_time when flagged
     int flagged;                       // 0x48
-    int unk4c;                         // 0x4c
-    int unk50;                         // 0x50: start slots this player cannot see
+    int lagLevel;                      // 0x4c
+    int remoteMask;                    // 0x50: start slots this player cannot see
     int ping;                          // 0x54: ping class shown in the standings (0..2)
     int state;                         // 0x58
     SampleBuffer samples;              // 0x5c (.time = 0x60: time of the last state received)
@@ -1015,37 +1015,37 @@ public:
         };
         BYTE appearance[8];            // 0x17e0: [2..7] = car appearance bytes
     };
-    BYTE unk17e8;                      // 0x17e8
+    BYTE appearanceReceived;           // 0x17e8
     BYTE unk17e9[3];
-    int unk17ec;                       // 0x17ec
+    int loadProgress;                  // 0x17ec
     int ring[8];                       // 0x17f0: frame deltas
-    int unk1810;                       // 0x1810
-    int unk1814;                       // 0x1814
-    int unk1818;                       // 0x1818
+    int ringPos;                       // 0x1810
+    int maxClockOffset;                // 0x1814
+    int minClockOffset;                // 0x1818
     int hostClockOffset;               // 0x181c: clock offset to the host
     int reportedClockOffset;           // 0x1820: clock offset reported by the player
     int active;                        // 0x1824
-    int unk1828;                       // 0x1828
-    int unk182c;                       // 0x182c: 3 = chat line pending, 15 = kicked?
-    int unk1830;                       // 0x1830
-    int unk1834;                       // 0x1834
-    BYTE unk1838;
+    int leaveAnnounced;                // 0x1828
+    int authFlags;                     // 0x182c: 3 = chat line pending, 15 = kicked?
+    int challenge;                     // 0x1830
+    int challengeHigh;                 // 0x1834
+    BYTE challengeEnd;  // 0x1838
     char chatText[0x4f - 6];           // 0x1839: chat text
     BYTE unk1882[0x1884 - 0x1882];
     int splitTimes[(0x1a14 - 0x1884) / 4]; // 0x1884
     int bestLapTime;                   // 0x1a14: best lap time (0 = none)
     int splitsPassed;                  // 0x1a18: splits passed
     int laps;                          // 0x1a1c
-    float unk1a20;                     // 0x1a20
+    float maxSpeed;                    // 0x1a20
     int stageTimes;                    // 0x1a24: stage results, indexed by unk1a50
     int results[10];                   // 0x1a28
     int resultCount;                   // 0x1a50: entries used in unk1a28
-    int unk1a54;                       // 0x1a54
-    int unk1a58;                       // 0x1a58: place (1-based) in the sorted standings
+    int points;                        // 0x1a54
+    int stagePlace;                    // 0x1a58: place (1-based) in the sorted standings
     int place;                         // 0x1a5c: place (1-based) in the sorted standings
     int rank;                          // 0x1a60: championship rank
-    int unk1a64;                       // 0x1a64
-    int unk1a68;                       // 0x1a68
+    int savedRank;                     // 0x1a64
+    int savedPoints;                   // 0x1a68
     int startSlot;                     // 0x1a6c: index into Stage::starts
     int assignedStartSlot;             // 0x1a70
     int startSlotAssigned;             // 0x1a74
@@ -1191,17 +1191,17 @@ public:
     virtual void Update(int dt) = 0;   // slot 1 (2026-12-24, iteration 339: slots 1, 4 and 5 are pure, __purecall in the vtable)
     virtual void Lock();               // slot 2
     virtual void Unlock();             // slot 3
-    virtual void Slot4(int mode) = 0;
+    virtual void PlaceAtStart(int mode) = 0;  // 0x10
     virtual void Reset(int mode) = 0;  // slot 5
-    virtual void Slot6();
-    virtual bool Slot7();
-    virtual void Slot8();
+    virtual void FinishRace();  // 0x18
+    virtual bool HasAllResults();  // 0x1c
+    virtual void SimulateStageTimes();  // 0x20
     virtual void Slot9();
-    virtual void Slot10(int a, int b);
-    virtual void Slot11(int a, int b);
+    virtual void SaveSnapshots(int a, int b);  // 0x28
+    virtual void RestoreSnapshots(int a, int b);  // 0x2c
     virtual void SendGrid(int newRace); // slot 12
-    virtual int Slot13(Player* player);
-    virtual int Slot14(Player* player);
+    virtual int RespawnPlayer(Player* player);  // 0x34
+    virtual int IsPlayerActive(Player* player);  // 0x38
     virtual void Draw();               // slot 15
     virtual void Slot16();
     virtual void DrawOverlay();        // slot 17
@@ -1246,29 +1246,29 @@ public:
     virtual int IsJoined();            // slot 25
     virtual int AllFinished();         // slot 26
     virtual void SendStartTimes();     // slot 27
-    virtual void SetUnk850(int value); // slot 28
+    virtual void SetRemovalAllowed(int value); // slot 28
     virtual void SendState(int state); // slot 29
 
     PlayerVector m_players;            // 0x04
     PlayerVector m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
-    void SetStage(int rally, int stage) { unk28 = rally; unk2c = stage; }
-    int unk28;                         // 0x28
-    int unk2c;                         // 0x2c
+    void SetStage(int rally, int stage) { m_rally = rally; m_stageNumber = stage; }
+    int m_rally;                       // 0x28
+    int m_stageNumber;                 // 0x2c
     Stage* m_stage;                    // 0x30
 #if 0 // 2026-12-15 (iteration 236): the ViewManager
     struct RaceCamera* m_camera;       // 0x34
 #endif
     class ViewManager* m_camera;       // 0x34
-    int unk38;                         // 0x38
+    int m_drawContext;                 // 0x38
     int m_time;                        // 0x3c
     volatile int running;              // 0x40: started: set once tick counter reaches 10 and unk44 is set; ends the intro
                                        // volatile: every mode's ctor/Reset/Slot4/Update and the start polls order it as a fresh load/store
-    int unk44;                         // 0x44
+    int startReady;                    // 0x44
     int held;                          // 0x48: with running clear it keeps the clock from advancing
     int frozen;                        // 0x4c: not simulating: gates the stage update
     int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
-    int unk54;                         // 0x54
+    int m_runEnded;                    // 0x54
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
     Sprite* m_barsLeft;                // 0x5c: onscreenbarleft.tga
     // 2026-12-16 (iteration 246): was `class OverlayImage* m_image;` (OverlayImage is LoadingScreen)
@@ -1284,12 +1284,12 @@ public:
     char m_stageDeltas[10][12];        // 0x1b0: difference per stage
     char m_totalDelta[12];             // 0x228
     int m_newRecord;                   // 0x234
-    int unk238;                        // 0x238
-    int unk23c;                        // 0x23c
-    int unk240;                        // 0x240
-    int unk244;                        // 0x244
-    int unk248;                        // 0x248
-    int unk24c;                        // 0x24c
+    int m_replayBarHidden;             // 0x238
+    int m_replayCommand;               // 0x23c
+    int m_confirming;                  // 0x240
+    int m_optionsOpen;                 // 0x244
+    int m_finalStage;                  // 0x248
+    int m_selectedItem;                // 0x24c
     Sprite* m_cursor;                  // 0x250: MouseCursor.tga
     Sprite m_sprite254;                // 0x254
     Sprite m_replaySprite;             // 0x328: replaybuttons.tga
@@ -1304,8 +1304,8 @@ public:
     int resultsFinal;                  // 0x79c: results are final (all players finished)
     int m_splitDelta;                  // 0x7a0: last split difference to the best other player
     int m_splitTime;                   // 0x7a4: m_time of that split
-    int unk7a8;                        // 0x7a8
-    int unk7ac;                        // 0x7ac
+    int m_splitsShown;                 // 0x7a8
+    int m_localRank;                   // 0x7ac
     RaceEntry m_entries[6];            // 0x7b0
     int standingsSplit;                // 0x828
     int entryCount;                    // 0x82c: entries at 0x7b0
@@ -1437,19 +1437,19 @@ public:
     virtual ~NetRace();                // 0x4815a0
     virtual void Lock();               // 0x4824b0
     virtual void Unlock();             // 0x4824c0
-    virtual int Slot14(Player* player); // 0x483d60
-    virtual int Slot13(Player* player); // 0x481f40
-    virtual bool Slot7();              // 0x482530
+    virtual int IsPlayerActive(Player* player); // 0x483d60 [0x38]
+    virtual int RespawnPlayer(Player* player); // 0x481f40 [0x34]
+    virtual bool HasAllResults();      // 0x482530 [0x1c]
     virtual void DrawOverlay();        // 0x483da0
     virtual int IsJoined();            // 0x482500
     virtual int AllFinished();         // 0x483bb0
-    virtual void SetUnk850(int value); // 0x4828d0
+    virtual void SetRemovalAllowed(int value); // 0x4828d0
     virtual void SendStartTimes();     // 0x483c10
     virtual void SendGrid(int newRace); // 0x4825d0
     virtual void SendState(int state); // 0x482fe0
     virtual void Reset(int mode);      // 0x481860
     virtual void Update(int dt);       // 0x481940
-    virtual void Slot4(int mode);      // 0x481700
+    virtual void PlaceAtStart(int mode); // 0x481700 [0x10]
     virtual void Draw();               // 0x481fa0
 
     int StartSession();                // 0x4824d0
@@ -1474,7 +1474,7 @@ public:
         }
         return 0;
     }
-    int GetUnk844();                   // 0x4831b0
+    int GetHostState();                // 0x4831b0
     static char* RandomName(int length); // 0x483930
     void ClearMessages();              // 0x483db0
     void UpdateMessages();             // 0x483de0
@@ -1488,14 +1488,14 @@ public:
     void DrawMessages();               // 0x483f60
 
     volatile int hostState;            // 0x844: host's state; written by OnMessage on the DirectPlay thread
-    int unk848;                        // 0x848
+    int localState;                    // 0x848
     int m_host;                        // 0x84c
-    int unk850;                        // 0x850
-    int unk854;                        // 0x854
-    int unk858;                        // 0x858
-    volatile int unk85c;               // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
-    volatile int unk860;               // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
-    int unk864;                        // 0x864
+    int removalAllowed;                // 0x850
+    int hostChanged;                   // 0x854
+    int challengeReceived;             // 0x858
+    volatile int statesChanged;        // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
+    volatile int playerInfoChanged;    // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
+    int startTimesSent;                // 0x864
     int lastStateSend;                 // 0x868
     int lastExtendedSend;              // 0x86c
     int syncAdjust;                    // 0x870
@@ -1525,9 +1525,9 @@ public:
     ReplayRace();                      // 0x48f130
     virtual ~ReplayRace();             // 0x48f180
     virtual void Update(int dt);       // 0x48f2e0
-    virtual void Slot4(int mode);      // 0x48f1b0
+    virtual void PlaceAtStart(int mode); // 0x48f1b0 [0x10]
     virtual void Reset(int mode);      // 0x48f260
-    virtual int Slot13(Player* player); // 0x48f5f0
+    virtual int RespawnPlayer(Player* player); // 0x48f5f0 [0x34]
     void Load(File* file);             // 0x48f600
 
     int tickCount;                     // 0x844
@@ -1540,11 +1540,11 @@ public:
     GhostRace();                       // 0x48f6c0
     virtual ~GhostRace();              // 0x48f710
     virtual void Update(int dt);       // 0x48f760
-    virtual void Slot4(int mode);      // 0x48f8d0
+    virtual void PlaceAtStart(int mode); // 0x48f8d0 [0x10]
     virtual void Reset(int mode);      // 0x48f9e0
-    virtual void Slot8();              // 0x48fa60
-    virtual void Slot10(int a, int b); // 0x48fd30
-    virtual void Slot11(int a, int b); // 0x48fd90
+    virtual void SimulateStageTimes(); // 0x48fa60 [0x20]
+    virtual void SaveSnapshots(int a, int b); // 0x48fd30 [0x28]
+    virtual void RestoreSnapshots(int a, int b); // 0x48fd90 [0x2c]
     virtual void Draw();               // 0x48faa0
     void UpdateStandings();               // 0x48fb10: rebuilds the standings around the local player
 
@@ -1559,15 +1559,15 @@ public:
     SingleRace();                      // 0x4807d0
     virtual ~SingleRace();             // 0x480820
     virtual void Update(int dt);       // 0x480a50
-    virtual void Slot4(int mode);      // 0x480830
+    virtual void PlaceAtStart(int mode); // 0x480830 [0x10]
     virtual void Reset(int mode);      // 0x4809d0
-    virtual void Slot6();              // 0x480ce0
+    virtual void FinishRace();         // 0x480ce0 [0x18]
     virtual void SendGrid(int newRace); // 0x4811c0
-    virtual int Slot13(Player* player); // 0x481160
+    virtual int RespawnPlayer(Player* player); // 0x481160 [0x34]
     virtual void Draw();               // 0x481120
-    void SetUnk844(int value);         // 0x4811b0
+    void SetTyreDynamics(int value);   // 0x4811b0
 
-    int unk844;                        // 0x844
+    int tyreDynamics;                  // 0x844
     int warmupTicks;                   // 0x848: ticks since the start, running at 10 and canStart
 };
 
@@ -1783,7 +1783,7 @@ class DrawContext {
 public:
     DrawContext();                     // 0x4b7a40
     virtual ~DrawContext();            // slot 0 (scalar deleting destructor)
-    virtual void Slot1(Camera* view);   // 2026-12-15 (iteration 236): was ViewManager* (the camera)
+    virtual void UpdateWorldTransforms(Camera* view); // 2026-12-15 (iteration 236): was ViewManager* (the camera) [0x4]
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
 #endif
@@ -1837,14 +1837,14 @@ public:
     int unk18c;
     int unk190;
 #endif
-    int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
-    float unk178;                      // 0x178: fog near (Stage::scene.fog)
-    float unk17c;                      // 0x17c: fog far
-    float unk180;                      // 0x180: fog density
-    int unk184;                        // 0x184: stage +0x1a4 when DAT_00501434
-    float unk188;                      // 0x188 .. 0x190: stage +0x1c4..+0x1cc (Stage::scene.ambientColor)
-    float unk18c;
-    float unk190;
+    int fogColor;                      // 0x174 .. 0x180: stage +0x1a8..+0x1b4
+    float fogNear;                     // 0x178: fog near (Stage::scene.fog)
+    float fogFar;                      // 0x17c: fog far
+    float fogDensity;                  // 0x180: fog density
+    int fogMode;                       // 0x184: stage +0x1a4 when DAT_00501434
+    float ambientR;                    // 0x188 .. 0x190: stage +0x1c4..+0x1cc (Stage::scene.ambientColor)
+    float ambientG;  // 0x18c
+    float ambientB;  // 0x190
 };
 extern DrawContext* g_drawContext;  // 0x581de4
 
@@ -1918,15 +1918,15 @@ public:
     Sprite* m_countdown;               // 0x00: CountDown.tga overlay
     RaceMode* m_mode;                  // 0x04
     Stage* m_stage;                    // 0x08
-    DrawContext* m_unk0c;              // 0x0c: 0x194-byte object (ctor 0x4b7a40)
+    DrawContext* m_drawContext;        // 0x0c: 0x194-byte object (ctor 0x4b7a40)
     ViewManager* m_view;               // 0x10
     int m_followed;                    // 0x14: index of the followed player
-    BYTE m_unk18;                      // 0x18
-    BYTE m_unk19;                      // 0x19
-    BYTE m_unk1a;                      // 0x1a
-    BYTE m_unk1b;                      // 0x1b
+    BYTE m_paused;                     // 0x18
+    BYTE m_lastStage;                  // 0x19
+    BYTE m_lastRally;                  // 0x1a
+    BYTE m_raceOver;                   // 0x1b
     Car* m_car;                        // 0x1c
-    BYTE m_unk20;                      // 0x20
+    BYTE m_videoOut;                   // 0x20
     BYTE m_pad21[3];
     int m_fps;                         // 0x24: VideoOutFps (data/settings/video.ini)
 #if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
@@ -1935,8 +1935,8 @@ public:
     VidImage* m_unk28;                 // 0x28
     BYTE m_unk2c;                      // 0x2c
     BYTE m_pad2d[3];
-    int m_unk30;                       // 0x30
-    CarInput* m_unk34;                 // 0x34
+    int m_demo;                        // 0x30
+    CarInput* m_input;                 // 0x34
 };
 
 
@@ -1968,7 +1968,7 @@ public:
     int unk8;                          // 0x08
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
-    int unk14;                         // 0x14
+    int curve;                         // 0x14
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];

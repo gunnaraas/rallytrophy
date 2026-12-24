@@ -115,7 +115,7 @@ CarRain::CarRain(int count)
     m->material = 0;
     m->vertices = new EffectVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->unk24 = 0;
+    mesh->lightMask = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
     mesh->owner = 0;
@@ -431,7 +431,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         v->color = color.value;
         v++;
     }
-    device->vf44(1);
+    device->ResetWorldMatrix(1);
     device->DrawMesh(mesh, 1);
 }
 

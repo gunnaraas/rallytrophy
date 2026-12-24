@@ -230,9 +230,9 @@ void TrailQueue::Draw(int now)
     y *= ys;
     h = g_paceNoteSize.x * ys;
     step = DAT_004f2ffc * ys + h;
-    g_renderDevice->vf38(0);
+    g_renderDevice->EnableLights(0);
     Sprite* spr = g_game->paceNotes;
-    g_renderDevice->vf35(spr);
+    g_renderDevice->SetMaterial(spr);
     unsigned i = head;
     for (int n = 4; n; n--) {
         if (used[i]) {

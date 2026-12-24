@@ -25,9 +25,9 @@ extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedUp, g_k
 // One lobby row (0x30 bytes, six of them), filled from the NetRace player vector by Draw.
 struct LobbyEntry {
     char name[0x20];                   // 0x00: Player::name
-    int unk20;                         // 0x20: Player::unk20 (car icon index)
+    int nationality;                   // 0x20: Player::unk20 (car icon index)
     int state;                         // 0x24: Player::state
-    int unk28;                         // 0x28: Player::unk2c, copied when state == 2
+    int carModel;                      // 0x28: Player::unk2c, copied when state == 2
     int ping;                          // 0x2c: NetRace latency
 };
 
@@ -66,9 +66,9 @@ public:
 #endif
 
     NetRace* net;                      // 0x20
-    Sprite* unk24;                     // 0x24
-    Sprite* unk28;                     // 0x28
-    int unk2c;                         // 0x2c: set once a start/ready message was sent
+    Sprite* networkBox1;               // 0x24
+    Sprite* networkBox2;               // 0x28
+    int readySent;                     // 0x2c: set once a start/ready message was sent
     LobbyEntry entries[6];             // 0x30
     int count;                         // 0x150: valid entries (player count)
 };

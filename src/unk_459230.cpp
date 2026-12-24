@@ -121,13 +121,13 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     stage->CollectVisible(&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     MirrorStage* ms = (MirrorStage*)stage;
-    ctx->unk188 = ms->unk1c4;
-    ctx->unk18c = ms->unk1c8;
-    ctx->unk190 = ms->unk1cc;
+    ctx->ambientR = ms->ambientR;
+    ctx->ambientG = ms->ambientG;
+    ctx->ambientB = ms->ambientB;
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
 #endif
-    s_context.Slot1(0);
+    s_context.UpdateWorldTransforms(0);
     int oldTarget = ((EnvDevice*)g_renderDevice)->GetRenderState(0xb);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
     g_renderDevice->SetRenderState(0xb, 1);
@@ -150,7 +150,7 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     for (unsigned face = start; face < 6; face += count) {
         ((EnvDevice*)g_renderDevice)->BeginFace(car->target, face, 1, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
-        g_renderDevice->vf24(2);
+        g_renderDevice->Clear(2);
         Vec3 fwd, up;
         switch (face) {
         case 0:
@@ -230,9 +230,9 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         lv.local.Multiply(&b);
         lv.world = lv.local;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).
-        g_renderDevice->vf48(lv.world.m, 1);
+        g_renderDevice->SetCameraMatrix(lv.world.m, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);`: commit f85f30c).
-        g_renderDevice->vf51(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
+        g_renderDevice->SetPerspective(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);`: commit f85f30c).
         g_renderDevice->SetRenderState(0xd, 0);
         // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
@@ -265,3 +265,6 @@ typedef void Generated_459860();
 // FUNCTION: RALLYTROPHY 0x459880
 // SYMBOL: _$E27
 typedef void Generated_459880();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void FUN_0048e660_plain() {}

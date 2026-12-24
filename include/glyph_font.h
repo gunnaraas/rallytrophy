@@ -74,7 +74,7 @@ public:
         scaleX = x;
         scaleY = y;
     }
-    void SetColor(ColorArg color);     // 0x4243b0: stores the argb at +0x120 (ret 4)
+    void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120 (ret 4); never expanded (by-value class argument)
     // The plain-dword overload, folded with the one above (identical code): TrackSelectMenu::DrawDetails / DrawDescription push the
     // colour word to 0x4243b0 while the other callers build the ColorArg in the argument slot (iteration 235; it was declared on the
     // TF_Text / TSG_Font views of src/unk_441370.cpp).

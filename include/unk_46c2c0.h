@@ -244,8 +244,8 @@ public:
     float lonSlipSpeed;                // 0x304
     float latSlipSpeed;                // 0x308
     float unk30c;                      // 0x30c
-    float unk310;                      // 0x310
-    float unk314;                      // 0x314
+    float ffCentering;                 // 0x310
+    float ffFriction;                  // 0x314
     float invFfFrictionLoad;           // 0x318: 0.0004
     float invFfCenteringLoad;          // 0x31c: 0.0004
     float ffFrictionOffset;            // 0x320: 1.5

@@ -367,7 +367,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         }
         SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETCURSEL, g_selectedAdapter, 0);
         SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETCURSEL, g_selectedSoundDevice, 0);
-        SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, g_settings.unk7c != 0, 0);
+        SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, g_settings.tripleBuffered != 0, 0);
         SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
 
         item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
@@ -459,7 +459,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
-            g_settings.unk7c = SendDlgItemMessageA(dialog, 0x3eb, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.tripleBuffered = SendDlgItemMessageA(dialog, 0x3eb, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.adapter = *g_adapterEntries[g_selectedAdapter].adapter->GetGuid();
             memset(g_settings.device, 0, sizeof(g_settings.device));
@@ -642,7 +642,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     }
     HCURSOR cursor = LoadCursorA(NULL, IDC_ARROW);
     int flags = 0;
-    if (g_settings.unk7c) {
+    if (g_settings.tripleBuffered) {
         flags = 1;
     }
     g_gameWindow = g_renderDevice->OpenWindow(instance, "Rally Trophy", g_appIcon, cursor,
@@ -650,7 +650,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     if (!g_gameWindow) {
         g_renderDevice->Release();
         flags &= ~1;
-        g_settings.unk7c = 0;
+        g_settings.tripleBuffered = 0;
         g_gameWindow = g_renderDevice->OpenWindow(instance, "Rally Trophy", g_appIcon, cursor,
             g_adapterEntries[g_selectedAdapter].mode, g_settings.refresh, g_settings.antialias, flags);
         if (!g_gameWindow) {
@@ -678,8 +678,8 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     g_screenScaleX = g_renderDevice->GetWidth() / 1024.0f;
     g_screenScaleY = g_renderDevice->GetHeight() / 768.0f;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
-    g_renderDevice->vf38(0);
+    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->EnableLights(0);
 
     memset(g_shaderFiles, 0, sizeof(g_shaderFiles));
     LoadShaderFile("data/shaders/BodyAlphaCube.sha", 1);
@@ -707,12 +707,12 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     LoadShaderFile("data/shaders/DirtConstStandard.sha", 23);
     LoadShaderFile("data/shaders/Lake.sha", 24);
 
-    if ((g_renderDevice->vf76(1) && g_renderDevice->vf76(3) && g_renderDevice->vf76(11)) ||
-        (g_renderDevice->vf76(2) && g_renderDevice->vf76(4) && g_renderDevice->vf76(12))) {
+    if ((g_renderDevice->HasEffect(1) && g_renderDevice->HasEffect(3) && g_renderDevice->HasEffect(11)) ||
+        (g_renderDevice->HasEffect(2) && g_renderDevice->HasEffect(4) && g_renderDevice->HasEffect(12))) {
         g_cubeReflections = 1;
     }
-    if ((g_renderDevice->vf76(6) && g_renderDevice->vf76(8) && g_renderDevice->vf76(13)) ||
-        (g_renderDevice->vf76(7) && g_renderDevice->vf76(9) && g_renderDevice->vf76(14))) {
+    if ((g_renderDevice->HasEffect(6) && g_renderDevice->HasEffect(8) && g_renderDevice->HasEffect(13)) ||
+        (g_renderDevice->HasEffect(7) && g_renderDevice->HasEffect(9) && g_renderDevice->HasEffect(14))) {
         g_standardReflections = 1;
     }
 
@@ -798,7 +798,7 @@ void PlayBugbearLogo(void)
     int done = 0;
     int first = 1;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -849,9 +849,9 @@ void RunGameFlow(const char* commandLine)
                 if (!g_quitRequested) {
                     LoadingScreen* loading = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1);
                     g_renderDevice->SetRenderState(5, 0);
-                    g_renderDevice->vf42(8);
+                    g_renderDevice->SetDepthFunc(8);
                     g_renderDevice->BeginScene();
-                    g_renderDevice->vf38(0);
+                    g_renderDevice->EnableLights(0);
                     loading->Draw(g_renderDevice, 0);
                     g_renderDevice->EndScene();
                     g_renderDevice->Present();
@@ -879,7 +879,7 @@ void PlayJoWooDLogo(void)
     int done = 0;
     int first = 1;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -924,7 +924,7 @@ void PlayIntroVideo(void)
     int done = 0;
     int first = 1;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -1062,7 +1062,7 @@ void LoadSettingsFile(const char* name)
         g_settings.width = 640;
         g_settings.height = 480;
         g_settings.bpp = 16;
-        g_settings.unk7c = 1;
+        g_settings.tripleBuffered = 1;
         g_settings.textureQuality = 0;
         g_settings.textureFilter = 1;
         g_settings.mipFilter = 1;
@@ -1113,8 +1113,8 @@ void LoadProgressFile(const char* name)
         } else if (file.GetSize() == 0x1bc) {
             file.Read(&g_progress, 0x1bc);
             if (g_progress.magic == PROGRESS_MAGIC_OLD) {
-                g_progress.unk1bc = 1;
-                g_progress.unk1c0 = 1;
+                g_progress.paceNotesEnabled = 1;
+                g_progress.speechEnabled = 1;
                 valid = true;
             }
         }
@@ -1124,17 +1124,17 @@ void LoadProgressFile(const char* name)
         g_progressInvalid = 1;
     } else {
         memcpy(g_playerProfile, g_progress.player, sizeof(g_playerProfile));
-        g_forceFeedbackEnabled = g_progress.unk108;
-        g_forceLevel = g_progress.unk10c;
-        g_forceSensitivity = g_progress.unk110;
-        g_forceDeadZone = g_progress.unk114;
+        g_forceFeedbackEnabled = g_progress.forceFeedbackEnabled;
+        g_forceLevel = g_progress.forceLevel;
+        g_forceSensitivity = g_progress.forceSensitivity;
+        g_forceDeadZone = g_progress.forceDeadZone;
         memcpy(g_detailSettings, g_progress.detail, sizeof(g_detailSettings));
-        memcpy(g_soundVolumes, g_progress.unk138, sizeof(g_soundVolumes));
+        memcpy(g_soundVolumes, g_progress.soundVolumes, sizeof(g_soundVolumes));
         memcpy(g_productKeyBlob, g_progress.key, sizeof(g_productKeyBlob));
-        memcpy(g_unlockState, g_progress.unk164, sizeof(g_unlockState));
-        g_paceNotesEnabled = g_progress.unk1bc;
-        g_speechEnabled = g_progress.unk1c0;
-        g_qualifyRequired = g_progress.unk1c4;
+        memcpy(g_unlockState, g_progress.unlockState, sizeof(g_unlockState));
+        g_paceNotesEnabled = g_progress.paceNotesEnabled;
+        g_speechEnabled = g_progress.speechEnabled;
+        g_qualifyRequired = g_progress.qualifyRequired;
         g_unlockState[18] = 0x55;
         g_unlockState[19] = 0x15155;
         g_unlockState[20] = 0x155555;
@@ -1153,17 +1153,17 @@ void SaveProgressFile(const char* name)
 {
     g_progress.magic = PROGRESS_MAGIC;
     memcpy(g_progress.player, g_playerProfile, sizeof(g_playerProfile));
-    g_progress.unk108 = g_forceFeedbackEnabled;
-    g_progress.unk10c = g_forceLevel;
-    g_progress.unk110 = g_forceSensitivity;
-    g_progress.unk114 = g_forceDeadZone;
+    g_progress.forceFeedbackEnabled = g_forceFeedbackEnabled;
+    g_progress.forceLevel = g_forceLevel;
+    g_progress.forceSensitivity = g_forceSensitivity;
+    g_progress.forceDeadZone = g_forceDeadZone;
     memcpy(g_progress.detail, g_detailSettings, sizeof(g_detailSettings));
-    memcpy(g_progress.unk138, g_soundVolumes, sizeof(g_soundVolumes));
+    memcpy(g_progress.soundVolumes, g_soundVolumes, sizeof(g_soundVolumes));
     memcpy(g_progress.key, g_productKeyBlob, sizeof(g_productKeyBlob));
-    memcpy(g_progress.unk164, g_unlockState, sizeof(g_unlockState));
-    g_progress.unk1bc = g_paceNotesEnabled;
-    g_progress.unk1c0 = g_speechEnabled;
-    g_progress.unk1c4 = g_qualifyRequired;
+    memcpy(g_progress.unlockState, g_unlockState, sizeof(g_unlockState));
+    g_progress.paceNotesEnabled = g_paceNotesEnabled;
+    g_progress.speechEnabled = g_speechEnabled;
+    g_progress.qualifyRequired = g_qualifyRequired;
     File file(name, 0x82);
     file.Write(&g_progress, sizeof(Progress));
     file.Close();

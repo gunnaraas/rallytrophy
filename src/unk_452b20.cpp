@@ -614,9 +614,9 @@ struct H_Car {
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c
     Vec3 vec2068;                      // 0x2068
-    H_Slot* slot2074;                  // 0x2074
-    H_Slot* slot2078;                  // 0x2078
-    H_Slot* slot207c;                  // 0x207c
+    H_Slot* colourA;                   // 0x2074
+    H_Slot* colourB;                   // 0x2078
+    H_Slot* colourC;                   // 0x207c
     BYTE unk2080[0x2098 - 0x2080];
     float steerHalf;                   // 0x2098
     float level209c;                   // 0x209c
@@ -866,13 +866,13 @@ void Car::UpdateVisuals(float k)
         V->part2024->Detach();
     }
     V->steerHalf = (steer + 1.0f) * 0.5f;
-    if (V->slot2074) {
-        ModelObject* p = V->slot2074->part;
+    if (V->colourA) {
+        ModelObject* p = V->colourA->part;
         V->part2020 = p;
         if (p) {
-            p->position.x = V->slot2074->pos.x;
-            p->position.y = V->slot2074->pos.y;
-            p->position.z = V->slot2074->pos.z;
+            p->position.x = V->colourA->pos.x;
+            p->position.y = V->colourA->pos.y;
+            p->position.z = V->colourA->pos.z;
             p->AttachTo(V->body);
         }
     }
@@ -890,23 +890,23 @@ void Car::UpdateVisuals(float k)
     if (level > 0.0f) {
         V->level209c = level;
         V->flag20a4 = 1;
-        if (V->slot207c) {
-            ModelObject* p = V->slot207c->part;
+        if (V->colourC) {
+            ModelObject* p = V->colourC->part;
             V->part2024 = p;
             if (p) {
-                p->position.x = V->slot207c->pos.x;
-                p->position.y = V->slot207c->pos.y;
-                p->position.z = V->slot207c->pos.z;
+                p->position.x = V->colourC->pos.x;
+                p->position.y = V->colourC->pos.y;
+                p->position.z = V->colourC->pos.z;
                 p->AttachTo(V->body);
             }
         }
-    } else if (V->slot2078) {
-        ModelObject* p = V->slot2078->part;
+    } else if (V->colourB) {
+        ModelObject* p = V->colourB->part;
         V->part2024 = p;
         if (p) {
-            p->position.x = V->slot2078->pos.x;
-            p->position.y = V->slot2078->pos.y;
-            p->position.z = V->slot2078->pos.z;
+            p->position.x = V->colourB->pos.x;
+            p->position.y = V->colourB->pos.y;
+            p->position.z = V->colourB->pos.z;
             p->AttachTo(V->body);
         }
         V->level209c = V->steerHalf;

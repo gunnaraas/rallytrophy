@@ -280,6 +280,7 @@ address,name,type,evidence
 0x5089c4,g_creditTextLength,int,bytes in the credit text
 0x5089c8,g_creditFlags,char[16],flag array of the credits
 0x5089d8,g_creditText,char[256],text of the credits file
+0x508bd8,H2b_toggleX,float,x of the option toggles
 0x508be0,g_demoIndex,int,"demo to play next, cycles 0..2"
 0x508be8,g_leaderColor,DWORD,standings colour of the first line
 0x508bec,g_notStartedColor,DWORD,standings colour of a player that has not started
@@ -290,6 +291,7 @@ address,name,type,evidence
 0x508c04,g_menuItemColor,DWORD,colour of every unselected menu entry
 0x508c08,g_menuUnavailableColor,Color,colour of menu entries that cannot be chosen
 0x508c0c,g_menuSelectedColor,DWORD,colour of the selected menu entry
+0x508c10,s_toggleX,float,x of the option toggles; nobody reads it
 0x508c14,g_infoTextColor,TA_Black,"0xff000000, colour of the rally info texts"
 0x508c98,g_inCarCameraLookAt,Vec3,copy of preset 6's lookAt
 0x508f5c,g_inverseGravity,float,1 / 9.81
@@ -298,13 +300,13 @@ address,name,type,evidence
 0x509418,g_physicsRate,float,physics steps per second
 0x50941c,g_physicsStep,float,seconds per physics step (1 / rate)
 0x509500,g_shadowPlane0Normal,Vec3,first projection plane
+0x509500,g_shadowPlanes,ShadowPlane[3],the three projection planes (read by ProjectMeshes)
 0x50950c,g_shadowPlane0Dist,float,its distance
 0x509510,g_shadowPlane1Normal,Vec3,second projection plane
 0x50951c,g_shadowPlane1Dist,float,its distance
 0x509520,g_shadowPlane2Normal,Vec3,third projection plane
 0x50952c,g_shadowPlane2Dist,float,its distance
-0x509540,g_shadowAxisYScaled,Vec3,scaled y axis of the shadow view
-0x509550,g_shadowAxisXScaled,Vec3,scaled x axis of the shadow view
+0x509540,g_shadowAxes,ShadowAxes,scaled y and x axis of the shadow view
 0x509560,g_shadowAxisY,Vec3,y axis of the shadow view
 0x509570,g_shadowAxisX,Vec3,x axis of the shadow view
 0x509580,g_shadowLightToObject,SceneTransform,inverse of the object to light matrix
@@ -312,16 +314,11 @@ address,name,type,evidence
 0x509600,g_shadowObjectToLight,SceneTransform,object to light matrix of the shadow pass
 0x509640,g_shadowViewInverse,SceneTransform,inverse of the shadow view matrix
 0x509680,g_shadowView,SceneTransform,view matrix of the shadow pass
-0x5096a0,g_shadowViewForward,Vec3,row 2 of the shadow view matrix
-0x5096b0,g_shadowViewPosition,Vec3,position row of the shadow view matrix
 0x5096d4,g_shadowScaleY,float,0.5 / half height
 0x5096d8,g_shadowScaleX,float,0.5 / half width
 0x5096dc,g_shadowHalfHeight,float,half height of the shadow map view
 0x5096e0,g_shadowHalfWidth,float,half width of the shadow map view
-0x561af8,g_shadowLightR,float,red part of the ambient light the lookup tables are built from
-0x561afc,g_shadowLightG,float,green part
-0x561b00,g_shadowLightB,float,blue part
-0x561b04,g_shadowLightAverage,float,average of the three
+0x561af8,g_shadowLight,ShadowLight,"ambient light the lookup tables are built from, and its average"
 0x561b78,g_uvOffsets8,float[],"u, v pairs in steps of 1/8"
 0x561b98,g_uvOffsets16,float[],"u, v pairs in steps of 1/16"
 0x561bb8,g_uvOffsets32,float[],"u, v pairs in steps of 1/32"
@@ -404,6 +401,7 @@ address,name,type,evidence
 0x56b994,g_progressInvalid,int,set when options.cfg is not valid; runs AutoDetectDetail
 0x56b998,g_setupOnly,int,"""setup"" on the command line"
 0x56bbb8,g_archiveSignatureLength,unsigned int,strlen of the archive signature
+0x56bbbc,g_fastMathTables,FastMathTables,its constructor builds the reciprocal and square root tables
 0x56bbc0,g_reciprocalTable,unsigned int[4096],reciprocal lookup table
 0x56fbc0,g_sqrtTable,unsigned int[4096],square root lookup table
 0x573bc0,g_reciprocalSqrtTable,int[],1 / sqrt table
@@ -448,6 +446,5 @@ address,name,type,evidence
 0x57bc64,g_keyboardHook,HHOOK,HHOOK of SetWindowsHookEx(WH_KEYBOARD)
 0x57bc68,g_keysDownCount,int,keys held down
 0x57bda0,g_drawQueue,DrawQueue,queue flushed with the device after the views
-0x57bdb0,g_savedRenderStateB,int,render state 0xb saved before the views are drawn
 0x581de4,g_drawContext,DrawContext*,DrawContext* being drawn
 0x581de8,g_segment,SegmentInfoGlobal,the tested segment of the sky visibility query

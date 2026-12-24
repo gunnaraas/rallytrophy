@@ -32,7 +32,6 @@ public:
 };
 
 // Additional operations on the existing, opaque Texture fields.
-void __fastcall TextureAddRef(Texture* texture); // 0x4a81b0
 void __fastcall TextureDefer(Texture* texture); // 0x4a82b0
 const char* __fastcall TextureName(const void* name); // 0x4bc930
 #endif

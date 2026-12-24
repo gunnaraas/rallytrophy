@@ -202,7 +202,7 @@ void Car::ProcessContacts()
     if (contactCount == 0) {
         return;
     }
-    if (g_damageEnabled == 0 || (replayMode != 2 && player->unk30 != 0)) {
+    if (g_damageEnabled == 0 || (replayMode != 2 && player->finished != 0)) {
         contactCount = 0;
         return;
     }
@@ -532,7 +532,7 @@ void Car::ProcessContacts()
             }
             *t = value;
             if (marker) {
-                marker->unk38 = 0x11;
+                marker->effect = 0x11;
             }
         }
     }
@@ -619,7 +619,7 @@ void Car::RepairBody()
         *lamp0.target = lamp0.off;
     }
     if (marker) {
-        marker->unk38 = 0;
+        marker->effect = 0;
     }
     if (lamp1.target) {
         *lamp1.target = lamp1.off;

@@ -13,7 +13,7 @@
 // FUNCTION: RALLYTROPHY 0x48f130
 ReplayRace::ReplayRace()
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_data = 0;
     g_netRace = (NetRace*)this;
@@ -27,16 +27,16 @@ ReplayRace::~ReplayRace()
 
 // PE transcription preserves the original initializer register timing and player update loop.
 // FUNCTION: RALLYTROPHY 0x48f1b0
-void ReplayRace::Slot4(int)
+void ReplayRace::PlaceAtStart(int)  // 0x10
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_time = -3000;
     intro = 1;
     running = 0;
     frozen = 1;
     held = 1;
-    unk44 = 1;
+    startReady = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
@@ -53,7 +53,7 @@ void ReplayRace::Slot4(int)
 // FUNCTION: RALLYTROPHY 0x48f260
 void ReplayRace::Reset(int)
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     tickCount = 0;
     m_time = -3000;
     intro = 1;
@@ -75,7 +75,7 @@ void ReplayRace::Reset(int)
 void ReplayRace::Update(int dt)
 {
     ResetFlaggedPlayers();
-    if (++tickCount >= 10 && unk44) {
+    if (++tickCount >= 10 && startReady) {
         running = 1;
     }
     int time = m_time;
@@ -163,7 +163,7 @@ void RaceMode::ResetFlaggedPlayers()
 }
 
 // FUNCTION: RALLYTROPHY 0x48f5f0
-int ReplayRace::Slot13(Player* player)
+int ReplayRace::RespawnPlayer(Player* player)  // 0x34
 {
     return 0;
 }

@@ -115,7 +115,7 @@ int GameScreen2DD4::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
@@ -251,7 +251,7 @@ int GameScreen2DD4::Frame()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
             text->SetColorObj(Color(g_menuTitleColor));
@@ -321,3 +321,6 @@ typedef void Generated_4275d0();
 // FUNCTION: RALLYTROPHY 0x4275f0
 // SYMBOL: _$E22
 typedef void Generated_4275f0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void GameScreen2DD4::Draw(int) {}

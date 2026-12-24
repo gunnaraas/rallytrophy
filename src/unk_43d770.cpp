@@ -183,19 +183,19 @@ void PlayerNameMenu::Setup(MenuGame* game)
     plate = new Sprite();
     plate->texture = new Texture("data/menu/linename.tga", 0x841, 0);
     plate->texture->Upload(g_renderDevice);
-    plate->unk9c = 2;
-    plate->unk98 = 0xf;
-    plate->unk18 = 5;
-    plate->unk60[0] = 1.0f;
-    plate->unk60[1] = 1.0f;
-    plate->unk60[2] = 1.0f;
-    plate->unk60[3] = 1.0f;
-    plate->unk1c = 6;
-    plate->unk40[0] = 1.0f;
-    plate->unk40[1] = 1.0f;
-    plate->unk40[2] = 1.0f;
-    plate->unk40[3] = 1.0f;
-    plate->unk24 = 2;
+    plate->flags = 2;
+    plate->materialSources = 0xf;
+    plate->srcBlend = 5;
+    plate->emissive[0] = 1.0f;
+    plate->emissive[1] = 1.0f;
+    plate->emissive[2] = 1.0f;
+    plate->emissive[3] = 1.0f;
+    plate->destBlend = 6;
+    plate->diffuse[0] = 1.0f;
+    plate->diffuse[1] = 1.0f;
+    plate->diffuse[2] = 1.0f;
+    plate->diffuse[3] = 1.0f;
+    plate->alphaOp = 2;
 }
 
 // FUNCTION: RALLYTROPHY 0x43de10
@@ -245,7 +245,7 @@ int PlayerNameMenu::Run()
     HudPoint mouse;
     int done = 0;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
@@ -431,7 +431,7 @@ int PlayerNameMenu::Run()
         MenuGame* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
-            g_renderDevice->vf38(0);
+            g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
@@ -601,7 +601,7 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     pos[1].y = y;
     pos[3].y = pos[2].y = g_screenScaleY * 24.0f + y;
     pos[3].x = x;
-    device->vf35((Sprite*)material);
+    device->SetMaterial((Sprite*)material);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -639,7 +639,7 @@ void PlayerNameMenu::DrawPlate(float x, float y)
     color.value = -1;
     pos[1].x = pos[2].x = (x + 512.0f) * g_screenScaleX;
     pos[2].y = pos[3].y = (y + 256.0f) * g_screenScaleY;
-    g_renderDevice->vf35(plate);
+    g_renderDevice->SetMaterial(plate);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -676,3 +676,6 @@ typedef void Generated_43f9b0();
 // FUNCTION: RALLYTROPHY 0x43f9d0
 // SYMBOL: _$E22
 typedef void Generated_43f9d0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void PlayerNameMenu::Draw(int) {}

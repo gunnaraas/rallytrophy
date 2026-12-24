@@ -72,7 +72,7 @@ extern class Game* g_game;  // 0x56b0c8
 extern const char* GetText(int index);   // text by index
 extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
 extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
-extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
+extern void __cdecl SetFpuControlWord(unsigned short word); // original: FUN_004a7d90
 extern void DebugLogStub();
 extern void FUN_00490ad0();
 extern void FUN_0040c6f0();
@@ -343,7 +343,7 @@ ConfigKey FlareKeys[51] = {
 };
 
 extern void __cdecl FUN_004bd00b(); // std::_Xlen
-extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
+extern "C" char* __cdecl _itoa(int value, char* buf, int radix);
 
 #define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
 
@@ -522,13 +522,13 @@ Stage::Stage(int a, int b, int c, int d)
     std::string line;                                     // function-scope strings: destroyed at the end
     std::string text;
     NetRace* net = g_netRace;
-    int race = net->unk28;
+    int race = net->m_rally;
     text += GetText(race + 0xb4);
     text += " - ";
     if (g_arcadeMode == 0) {
         text += GetText(0x1a);
         text += " ";
-        int stageNumber = net->unk2c;
+        int stageNumber = net->m_stageNumber;
         _itoa(stageNumber, num, 10);
         text += num;
     } else {
@@ -536,7 +536,7 @@ Stage::Stage(int a, int b, int c, int d)
         text += " ";
         text += GetText(0x1b);
         text += " ";
-        int stageNumber = net->unk2c;
+        int stageNumber = net->m_stageNumber;
         _itoa(stageNumber - ((StageRecordGameView*)g_game)->records[race].best, num, 10);
         text += num;
     }
@@ -580,7 +580,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (SpriteList::Node* node = listc0.m_head; node; ) {       // materials list of the sky model
         Sprite* m = node->data;
         node = node->next;
-        m->unk98 = 0xf;
+        m->materialSources = 0xf;
         m->unk14 = 0;
     }
 
@@ -633,9 +633,9 @@ Stage::Stage(int a, int b, int c, int d)
                     MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->chunks.size(); k++) {
                         Sprite* e = (Sprite*)mesh->chunks[k]->material;
-                        e->unk40[0] = 0.25f;
-                        e->unk40[1] = 0.25f;
-                        e->unk40[2] = 0.25f;
+                        e->diffuse[0] = 0.25f;
+                        e->diffuse[1] = 0.25f;
+                        e->diffuse[2] = 0.25f;
                     }
                 }
             }
@@ -836,7 +836,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < blockObjs.size(); n++)
         modelCache.Release(blockObjs[n]);
     modelCache.Release((ModelObject*)obj18);
-    RestoreSceneControlWord(fpcw);
+    SetFpuControlWord(fpcw);
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
     // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
@@ -1240,7 +1240,7 @@ void StageGrid::Build()
     }
     float first = objs.size();
     for (i = 0; i < nodes.size(); i++) {
-        nodes[i]->node->Slot3();
+        nodes[i]->node->UpdateBounds();
         label->Draw(SpanAt(DAT_00508460, (float)(i + 1) / (float)nodes.size()));
     }
     for (i = 0; i < count48; i++) {
@@ -1482,16 +1482,16 @@ void Stage::LoadEffect(int* p)
             { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterfallSpeed1.x = v.values[0]; g_waterfallSpeed1.y = v.values[1]; }
             { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.values[0]; g_waterfallSpeed2.y = v.values[1]; }
         }
-        m->unk98 = 0xf;
-        Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-        Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-        m->unk9c = 2;
-        m->unk18 = 5;
-        m->unk1c = 6;
-        m->unk24 = 4;
-        m->unka0 = 0;
-        Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-        m->unk38 = 0xf;
+        m->materialSources = 0xf;
+        Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+        m->flags = 2;
+        m->srcBlend = 5;
+        m->destBlend = 6;
+        m->alphaOp = 4;
+        m->zBias = 0;
+        Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+        m->effect = 0xf;
         m->texture = st.waterfallTex[0];
         m->texture2 = st.waterfallTex[1];
         float sx, sy, vx, vy;
@@ -1515,16 +1515,16 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river1Scale.x = v.values[0]; g_river1Scale.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.values[0]; g_river1Speed.y = v.values[1]; }
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-            m->unk38 = 0xf;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->effect = 0xf;
             m->texture = st.river1Tex[0];
             m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
@@ -1541,16 +1541,16 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river2Scale.x = v.values[0]; g_river2Scale.y = v.values[1]; }
                 { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.values[0]; g_river2Speed.y = v.values[1]; }
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 0.0f, 0.0f, 0.0f, 0.5f);
-            m->unk38 = 0xf;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            m->effect = 0xf;
             m->texture = st.river2Tex[0];
             m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
@@ -1576,16 +1576,16 @@ void Stage::LoadEffect(int* p)
                 { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterSpeed2.x = v.values[0]; g_waterSpeed2.y = v.values[1]; }
                 g_waterAnimationRate = cfg.GetFloat("FxAnimSpeed");
             }
-            m->unk98 = 0xf;
-            Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-            m->unk9c = 2;
-            m->unk18 = 5;
-            m->unk1c = 6;
-            m->unk24 = 4;
-            m->unka0 = 0;
-            Sprite::SetColor(m->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
-            m->unk38 = 0x18;
+            m->materialSources = 0xf;
+            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            m->flags = 2;
+            m->srcBlend = 5;
+            m->destBlend = 6;
+            m->alphaOp = 4;
+            m->zBias = 0;
+            Sprite::SetColor(m->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            m->effect = 0x18;
             m->texture2 = st.lakeTex;
             mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, g_waterAnimationRate,
                                           (Vec2*)&g_waterScale, (Vec2*)&g_waterSpeed1, (Vec2*)&g_waterSpeed2);
@@ -1871,16 +1871,16 @@ void Stage::InitEnvironment(const std::string& dir)
     // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
     // 2026-12-24 (iteration 336): without the locals sk. Previous lines: commit 8f43c1f6.
     sprites908[0].texture = loader->Load(skid.c_str(), 0x40);
-    sprites908[0].unk24 = 4;
-    sprites908[0].unk98 = 0xd;
-    sprites908[0].unk9c = 2;
-    sprites908[0].unk18 = 5;
-    sprites908[0].unk1c = 6;
-    SetTint(sprites908[0].unk60, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
-    Sprite::SetColor(sprites908[0].unk70, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].unk50, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].unk40, 0, 0, 0, 1.0f);
-    sprites908[0].unka0 = 0xf;
+    sprites908[0].alphaOp = 4;
+    sprites908[0].materialSources = 0xd;
+    sprites908[0].flags = 2;
+    sprites908[0].srcBlend = 5;
+    sprites908[0].destBlend = 6;
+    SetTint(sprites908[0].emissive, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
+    Sprite::SetColor(sprites908[0].ambient, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].specular, 0, 0, 0, 0);
+    Sprite::SetColor(sprites908[0].diffuse, 0, 0, 0, 1.0f);
+    sprites908[0].zBias = 0xf;
 
     std::string env;
     env = dir + "CarBodyEnv";
@@ -1888,14 +1888,14 @@ void Stage::InitEnvironment(const std::string& dir)
       // went to the layer slot and the rings / statement-temporary slot groups swapped)
     {
         char num[20];
-        FUN_004c1902(stageCount, num, 10);
+        _itoa(stageCount, num, 10);
         env.Add(num);
     }
 #endif
     // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
-    FUN_004c1902(stageCount, num, 10);
+    _itoa(stageCount, num, 10);
     env += num;
     env += ".tga";
     carEnvTex = loader->Load(env.c_str(), 0x40);
@@ -1904,40 +1904,48 @@ void Stage::InitEnvironment(const std::string& dir)
     FlareRect rc = Live(scene).flareRect;
     sprite9dc = new Sprite;
     sprite9dc->texture = loader->Load(env.c_str(), 0x40);
-    sprite9dc->unk98 = 0xd;
-    sprite9dc->unk9c = 2;
-    sprite9dc->unk18 = 5;
-    sprite9dc->unk1c = 2;
-    Sprite::SetColor(sprite9dc->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9dc->unk70, 0, 0, 0, 0);
-    sprite9dc->unk24 = 4;
+    sprite9dc->materialSources = 0xd;
+    sprite9dc->flags = 2;
+    sprite9dc->srcBlend = 5;
+    sprite9dc->destBlend = 2;
+    Sprite::SetColor(sprite9dc->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9dc->ambient, 0, 0, 0, 0);
+    sprite9dc->alphaOp = 4;
     // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
     // lines: commit d1a538c5.
     sprite9e0 = new Sprite;
     sprite9e0->texture = sprite9dc->texture;
-    sprite9e0->unk98 = 0xd;
-    sprite9e0->unk9c = 2;
-    sprite9e0->unk18 = 5;
-    sprite9e0->unk1c = 6;
-    Sprite::SetColor(sprite9e0->unk60, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(sprite9e0->unk70, 0, 0, 0, 0);
-    sprite9e0->unk24 = 4;
-    Sprite::SetColor(sprite6b4.unk60, 0, 0, 0, 0);
+    sprite9e0->materialSources = 0xd;
+    sprite9e0->flags = 2;
+    sprite9e0->srcBlend = 5;
+    sprite9e0->destBlend = 6;
+    Sprite::SetColor(sprite9e0->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(sprite9e0->ambient, 0, 0, 0, 0);
+    sprite9e0->alphaOp = 4;
+    Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
     sprite6b4.unkb8 = -1;
-    sprite6b4.unk18 = 2;
-    sprite6b4.unk1c = 2;
-    sprite6b4.unk98 = 0xb;
-    Sprite::SetColor(sprite6b4.unk70, 0, 0, 0, 0);
-    sprite6b4.unk9c = 2;
-    sprite6b4.unk3c = 1;
-    Sprite::SetColor(sprite788.unk60, 0, 0, 0, 0);
+    sprite6b4.srcBlend = 2;
+    sprite6b4.destBlend = 2;
+    sprite6b4.materialSources = 0xb;
+    Sprite::SetColor(sprite6b4.ambient, 0, 0, 0, 0);
+    sprite6b4.flags = 2;
+    sprite6b4.fogColorMode = 1;
+    Sprite::SetColor(sprite788.emissive, 0, 0, 0, 0);
     sprite788.unkb8 = -1;
-    sprite788.unk18 = 2;
-    sprite788.unk1c = 2;
-    sprite788.unk98 = 0xb;
-    Sprite::SetColor(sprite788.unk70, 0, 0, 0, 0);
-    sprite788.unk9c = 2;
-    sprite788.unk3c = 1;
+    sprite788.srcBlend = 2;
+    sprite788.destBlend = 2;
+    sprite788.materialSources = 0xb;
+    Sprite::SetColor(sprite788.ambient, 0, 0, 0, 0);
+    sprite788.flags = 2;
+    sprite788.fogColorMode = 1;
 #undef loader
 }
 
+
+// FUNCTION: RALLYTROPHY 0x414550
+// SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
+// string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
+typedef void Inst_414550();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void __cdecl StageLog(const char*, ...) {}

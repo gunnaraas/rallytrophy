@@ -179,7 +179,6 @@ void UseStringMembers(std::string& s, const char* c)
 }
 
 // Address-taking forces the out-of-line members that other code calls.
-std::string& (std::string::*const g_append)(size_t, char) = &std::string::append;
 std::string& (std::string::*const g_erase)(size_t, size_t) = &std::string::erase;
 // _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
 // code puts it in the first group of late instances; the references that inlined string code makes do not.

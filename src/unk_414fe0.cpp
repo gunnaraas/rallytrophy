@@ -26,7 +26,7 @@ static __forceinline unsigned char& Refcnt(const char* p) { return ((unsigned ch
 static __forceinline bool Grow(PlaceStr* s, unsigned int n)
 {
     if (s->MaxSize() < n)
-        PlaceStr::Xlen();
+        std::_Xlen();
     if (s->ptr != 0 && Refcnt(s->ptr) != 0 && Refcnt(s->ptr) != 255) {
         if (n == 0) {
             --Refcnt(s->ptr), s->Tidy(0);

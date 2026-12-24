@@ -36,7 +36,7 @@ public:
     MenuLabel values3c8[3];            // 0x3c8: texts 2, 4, 6
     MenuLabel values434[3];            // 0x434: texts 2, 0x58, 0x5a
     NetRace* net;                      // 0x4a0: network session (set by Run)
-    int unk4a4;                        // 0x4a4: 2 if DAT_005012e8, else 1 if DAT_005012ec, else 0 (set by Run)
+    int maxReflections;                // 0x4a4: 2 if DAT_005012e8, else 1 if DAT_005012ec, else 0 (set by Run)
 };
 
 #endif

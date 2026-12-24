@@ -99,7 +99,7 @@ NetSession::NetSession()
     m_damage = g_damageEffects;
     m_cars = g_availableCars;
     m_option4 = g_kickoutTime;
-    unk10 = 0;
+    settingsChanged = 0;
     m_asyncOperation = 0;
     m_result = 0x80158480;
     g_callbackSession = this;
@@ -401,7 +401,7 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
         }
         msg[2] = (DWORD)m_race->AddPlayer((WCHAR*)info[2], id, host, local);
         operator delete(info);
-        InterlockedExchange(&unk10, 1);
+        InterlockedExchange(&settingsChanged, 1);
         return 0;
     }
     case 0xffff0009: // DPN_MSGID_DESTROY_PLAYER
@@ -728,7 +728,7 @@ void NetSession::SetSessionDesc(DWORD maxPlayers)
 // FUNCTION: RALLYTROPHY 0x485610
 void NetSession::ResendSettings()
 {
-    if (m_host && GetStatus() == 1 && InterlockedExchange(&unk10, 0)) {
+    if (m_host && GetStatus() == 1 && InterlockedExchange(&settingsChanged, 0)) {
         SettingsMessage message;
         BufferDesc buffer;
         DWORD handle;
@@ -757,3 +757,6 @@ typedef void Generated_4856b0();
 // FUNCTION: RALLYTROPHY 0x4856d0
 // SYMBOL: _$E22
 typedef void Generated_4856d0();
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+void NetSession::FUN_0048e660() {}

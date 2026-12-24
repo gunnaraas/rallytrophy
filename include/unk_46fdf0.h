@@ -36,7 +36,12 @@ typedef struct ShadowPlane ClipPlane;
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
-extern float g_shadowLightR, g_shadowLightG, g_shadowLightB, g_shadowLightAverage;  // 0x561af8, 0x561afc, 0x561b00, 0x561b04
+struct ShadowLight {
+    ShadowLight() {}
+    ~ShadowLight() {}
+    float r, g, b, average;
+};
+extern ShadowLight g_shadowLight;      // 0x561af8
 extern BYTE g_shadowLutR[256];         // 0x5619f8
 extern BYTE g_shadowLutG[256];         // 0x5618f8
 extern BYTE g_shadowLutB[256];         // 0x5617f8
@@ -82,27 +87,27 @@ public:
     SHADOW_SLOT(19)
     SHADOW_SLOT(20)
     SHADOW_SLOT(21)
-    virtual void Clear(ShadowColor color);                       // 0x58
+    virtual void SetClearColor(ShadowColor color);               // 0x58
     SHADOW_SLOT(23)
-    virtual void Slot24(int value);                              // 0x60
+    virtual void Clear(int value);                               // 0x60
     SHADOW_SLOT(25)
     SHADOW_SLOT(26)
     virtual int BeginScene();                                    // 0x6c
     virtual void EndScene();                                     // 0x70
-    virtual void Slot29();                                       // 0x74
-    virtual void Slot30();                                       // 0x78: leave the render target
+    virtual void PushRenderTarget();                             // 0x74
+    virtual void PopRenderTarget();                              // 0x78: leave the render target
     virtual void SetRenderTarget(Texture* texture, int a, int b, int c); // 0x7c
     SHADOW_SLOT(32)
     virtual void SetRenderState(int state, int value);           // 0x84
     SHADOW_SLOT(34)
     virtual void SetMaterial(Sprite* material);                  // 0x8c
     SHADOW_SLOT(36)
-    virtual void Slot37();                                       // 0x94
-    virtual void Slot38(int value);                              // 0x98
+    virtual void DisableLights();                                // 0x94
+    virtual void EnableLights(int value);                        // 0x98
     SHADOW_SLOT(39)
     SHADOW_SLOT(40)
     SHADOW_SLOT(41)
-    virtual void Slot42(int value);                              // 0xa8
+    virtual void SetDepthFunc(int value);                        // 0xa8
     SHADOW_SLOT(43)
     SHADOW_SLOT(44)
     SHADOW_SLOT(45)
@@ -268,21 +273,28 @@ struct ShadowMeshNodeRaw {
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).
-extern Vec3 g_shadowPlane0Normal;              // clip plane 0 normal, distance at 0x50950c [0x509500]
-extern float g_shadowPlane0Dist;  // 0x50950c
-extern Vec3 g_shadowPlane1Normal;              // clip plane 1, distance at 0x50951c [0x509510]
-extern float g_shadowPlane1Dist;  // 0x50951c
-extern Vec3 g_shadowPlane2Normal;              // clip plane 2, distance at 0x50952c [0x509520]
-extern float g_shadowPlane2Dist;  // 0x50952c
-extern Vec3 g_shadowAxisYScaled;  // 0x509540
-extern Vec3 g_shadowAxisXScaled;  // 0x509550
+// OPEN (2026-12-24, iteration 340): these six are g_shadowPlanes[0..2] (normal, dist); as members of the array Prepare differs in one operand order (4 lines),
+// which no symbol count settles. Until then a linked program needs both names on one address.
+extern Vec3 g_shadowPlane0Normal;  // 0x509500
+extern float g_shadowPlane0Dist;   // 0x50950c
+extern Vec3 g_shadowPlane1Normal;  // 0x509510
+extern float g_shadowPlane1Dist;   // 0x50951c
+extern Vec3 g_shadowPlane2Normal;  // 0x509520
+extern float g_shadowPlane2Dist;   // 0x50952c
 extern Vec3 g_shadowAxisY;  // 0x509560
 extern Vec3 g_shadowAxisX;  // 0x509570
-extern Vec3 g_shadowViewForward, g_shadowViewPosition;  // 0x5096a0, 0x5096b0
-extern SceneTransform g_shadowCarWorld;  // 0x5095c0
-extern SceneTransform g_shadowObjectToLight;  // 0x509600
-extern SceneTransform g_shadowViewInverse;  // 0x509640
-extern SceneTransform g_shadowView;  // 0x509680
+// A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
+class ShadowMat : public SceneTransform {
+public:
+    ShadowMat() {}
+    void operator=(const SceneTransform& other) { SceneTransform::operator=(other); }
+    ~ShadowMat() {}
+};
+
+extern ShadowMat g_shadowCarWorld;  // 0x5095c0
+extern ShadowMat g_shadowObjectToLight;  // 0x509600
+extern ShadowMat g_shadowViewInverse;  // 0x509640
+extern ShadowMat g_shadowView;  // 0x509680
 extern float g_shadowScaleY;  // 0x5096d4
 extern float g_shadowScaleX;  // 0x5096d8
 extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
@@ -292,14 +304,16 @@ extern int g_renderToTexture;                // nonzero: the device can render i
 struct ShadowPlane {
     ShadowPlane() {}                   // empty ctor/dtor like ClipPlane (iteration 188: one object, one name)
     ~ShadowPlane() {}
-    float nx, ny, nz, d;
+    Vec3 normal;
+    float dist;                        // a point is outside where point * normal - dist > 0
 };
-struct ShadowAxes {                    // 0x509540
-    float vx, vy, vz;                  // 0x509540: texture v axis
+struct ShadowAxes {                    // 0x509540: the shadow texture's axes in world space, one texture per unit
+    MatrixRow v;                       // 0x509540
     float unk0c;
-    float ux, uy, uz;                  // 0x509550: texture u axis
+    MatrixRow u;                       // 0x509550
+    float unk1c;
 };
-struct ShadowSphere {                  // 0x5096e4
+struct ShadowSphere {                  // 0x5096e4: bounding sphere of the lead object
     float radius;
     Vec3 centre;                       // 0x5096e8
 };
@@ -321,9 +335,7 @@ extern int g_pitch;                    // 0x509538
 extern BYTE* g_scanline;               // 0x50953c
 
 // Shadow transform statics used by the rasteriser.
-extern SceneTransform g_shadowLightToObject;  // 0x509580
-extern Vec3 g_lightDir;                // 0x5095a0
-extern Vec3 g_origin;                  // 0x5095b0
+extern ShadowMat g_shadowLightToObject;  // 0x509580
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0x0c is SceneNode::flags,

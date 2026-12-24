@@ -15,7 +15,7 @@
 
 template class std::basic_string<char>;
 
-extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
+void* __cdecl operator new(unsigned int bytes);
 extern int g_difficulty, g_gameMode, g_arcadeMode, g_lapCount, g_damageEnabled;  // 0x50132c, 0x501464, 0x501458, 0x501468, 0x50145c
 #include "loading_replay.h"
 // 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
@@ -59,13 +59,13 @@ static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 #if 0
 static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
 {
-    dst = (BYTE*)PoolAlloc(n * 4);
+    dst = (BYTE*)operator new(n * 4);
     f->Read(dst, n * 4);
 }
 #endif
 static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 {
-    dst = (float*)PoolAlloc(n * 4);
+    dst = (float*)operator new(n * 4);
     f->Read(dst, n * 4);
 }
 #if 0
@@ -81,7 +81,7 @@ public:
 #endif
     void ReadArray(BYTE*& dst, int n)                 // allocate n ints and read them
     {
-        dst = (BYTE*)PoolAlloc(n * 4);
+        dst = (BYTE*)operator new(n * 4);
         Read(dst, n * 4);
     }
     BYTE data[0x4078];
@@ -198,12 +198,12 @@ bool ReplayFiles::Load(int index)
         }
         {
             f->Read(this, 0x70);
-            int t6e = unk6e;
+            int t6e = arcadeMode;
             g_difficulty = difficulty;
-            g_gameMode = unk30;
-            g_lapCount = unk34;
+            g_gameMode = gameMode;
+            g_lapCount = lapCount;
             g_arcadeMode = t6e;
-            g_damageEnabled = unk6c;
+            g_damageEnabled = damageEnabled;
             g_netRace->SetStage(rally, value);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
@@ -259,16 +259,16 @@ bool ReplayFiles::Load(int index)
                 int j;
                 f->Read(&rec, 0x1d4);
                 car->SetName(rec.r.name);
-                car->unk20 = rec.r.a20;
-                car->unk1a20 = rec.r.A2c();
+                car->nationality = rec.r.a20;
+                car->maxSpeed = rec.r.A2c();
                 for (j = 0; j < 90; j++)
                     car->splitTimes[j + 1] = rec.r.blk[j];
-                car->unk24 = rec.r.a24;
+                car->automaticGears = rec.r.a24;
                 car->carModel = rec.r.a28;
                 for (j = 0; j < 10; j++)
                     car->results[j] = rec.r.blk2[j];
                 car->resultCount = rec.r.a1c0;
-                car->unk1a58 = rec.r.a1c4;
+                car->stagePlace = rec.r.a1c4;
                 car->bestLapTime = rec.r.id;
                 car->startSlot = rec.r.a1cc;
                 car->CreateCar();
@@ -315,14 +315,14 @@ struct H6Race {
     int* last;                         // 0x0c
     char pad10[0x14];
     class H6Player* player;            // 0x24
-    int unk28;                         // 0x28
-    int unk2c;                         // 0x2c
+    int m_rally;                       // 0x28
+    int m_stageNumber;                 // 0x2c
 #if 0   // 2026-12-15 (iteration 221): the Stage; old line:
     S10Stage* stage;                   // 0x30
 #endif
     Stage* stage;                      // 0x30
-    int GetRally() const { return unk28; }
-    int GetStage() const { return unk2c; }
+    int GetRally() const { return m_rally; }
+    int GetStage() const { return m_stageNumber; }
 };
 // The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
 struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
@@ -342,23 +342,23 @@ struct H6Car {
 class H6Player {
 public:
     char name[0x20];                   // 0x00
-    int unk20;                         // 0x20
-    int unk24;                         // 0x24
+    int nationality;                   // 0x20
+    int automaticGears;                // 0x24
     H6Car* car;                        // 0x28
-    int unk2c;                         // 0x2c
+    int carModel;                      // 0x2c
     BYTE unk30[0x1888 - 0x30];
     int block[0x5a];                   // 0x1888
     BYTE unk19f0[0x1a14 - 0x19f0];
-    int unk1a14;                       // 0x1a14
+    int bestLapTime;                   // 0x1a14
     BYTE unk1a18[0x1a20 - 0x1a18];
-    float unk1a20;                     // 0x1a20
+    float maxSpeed;                    // 0x1a20
     BYTE unk1a24[4];
     int tail[10];                      // 0x1a28
-    int unk1a50;                       // 0x1a50
+    int resultCount;                   // 0x1a50
     BYTE unk1a54[4];
-    int unk1a58;                       // 0x1a58
+    int stagePlace;                    // 0x1a58
     BYTE unk1a5c[0x1a6c - 0x1a5c];
-    int unk1a6c;                       // 0x1a6c
+    int startSlot;                     // 0x1a6c
 };
 extern H6Race* g_netRace_;  // 0x501450
 extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMode, g_lapCount;  // 0x50132c, 0x501454, 0x501458, 0x50145c, 0x501464, 0x501468
@@ -418,21 +418,21 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    rally = g_netRace_->unk28;
-    value = g_netRace_->unk2c;
+    rally = g_netRace_->m_rally;
+    value = g_netRace_->m_stageNumber;
     difficulty = g_difficulty;
-    unk30 = g_gameMode;
-    unk34 = g_lapCount;
-    unk6c = g_damageEnabled != 0;
+    gameMode = g_gameMode;
+    lapCount = g_lapCount;
+    damageEnabled = g_damageEnabled != 0;
     GetSystemTime(&date);
     strcpy(driver, g_netRace_->player->name);
-    carClass = player->unk2c;
+    carClass = player->carModel;
     if (g_networkGame != 0)
-        unk6d = 1;
+        networkGame = 1;
     if (g_arcadeMode != 0)
-        unk6e = 1;
+        arcadeMode = 1;
     empty = 0;
-    if (unk6d != 0 || unk6e != 0) {
+    if (networkGame != 0 || arcadeMode != 0) {
         int n;
         if (g_netRace_->first == 0)
             n = 0;
@@ -478,18 +478,18 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         int e, g, h, i;                // player +0x1a50, +0x1a58, +0x1a14, +0x1a6c
     } rec;
     strcpy(rec.name, (char*)p);
-    rec.a = p->unk20;
-    rec.b = p->unk24;
-    rec.c = p->unk2c;
+    rec.a = p->nationality;
+    rec.b = p->automaticGears;
+    rec.c = p->carModel;
     memcpy(rec.tail, p->tail, 0x28);
-    rec.e = p->unk1a50;
+    rec.e = p->resultCount;
     memcpy(rec.block, p->block, 0x168);
     // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
-    rec.d = (p->unk1a20);
-    rec.g = p->unk1a58;
-    rec.h = p->unk1a14;
-    rec.i = p->unk1a6c;
+    rec.d = (p->maxSpeed);
+    rec.g = p->stagePlace;
+    rec.h = p->bestLapTime;
+    rec.i = p->startSlot;
     rec.size = 0x1d4;
     f->Write(&rec, 0x1d4);
     H6Car* car = p->car;

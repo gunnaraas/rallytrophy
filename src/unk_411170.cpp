@@ -20,7 +20,6 @@
 #include "unk_411170.h"
 #include "unk_4758b0.h"             // Sky
 #include "unk_474c50.h"             // WeatherEffect
-#include "config_type.h"
 #include "game_options.h"
 #if 0 // 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h, through stage.h); nothing else of the header is used here. Old line:
 #include "unk_40a850.h"             // U40A850Prop (Stage::StepElements)
@@ -106,19 +105,19 @@ void Stage::RenderSky(RenderDevice* device, Camera* view)
     obj18->position.z = view->position.z;
     float saved = view->farPlane;
     view->farPlane = 3000.0f;
-    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    device->SetPerspective(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     SceneNode* obj = obj18;
     device->SetRenderState(5, 0);
-    device->vf42(8);
-    obj->Slot1(0);
+    device->SetDepthFunc(8);
+    obj->UpdateWorldTransforms(0);
     obj->Render(device, view);
     if (sky != 0)
         sky->Render((SkyDevice*)device, view);
-    device->vf32(3);
+    device->Flush(3);
     view->farPlane = saved;
-    device->vf51(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
+    device->SetPerspective(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
     device->SetRenderState(5, 1);
-    device->vf42(4);
+    device->SetDepthFunc(4);
 }
 
 // FUNCTION: RALLYTROPHY 0x411460
@@ -734,6 +733,7 @@ void StageConfigLoader::LoadConfig(const char* path)
 }
 
 // The key tables of LoadConfig (0x4f3198, 0x4f3a80). Down here: with their strings ahead of it, LoadConfig loses its symbol-count tie (NOTES 199).
+#include "config_type.h"
 ConfigKey g_stageIniKeys[285] = {   // 0x4f3198
     { "AnimalSpeed", CONFIG_VECTOR2 },
     { "AnimalAnimationSpeed", CONFIG_FLOAT },

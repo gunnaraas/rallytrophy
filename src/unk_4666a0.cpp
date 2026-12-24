@@ -227,19 +227,19 @@ void Car::StartSounds()
         g_soundSystem->AddSource(&v->crash[1]);
         g_soundSystem->AddSource(&v->crash[0]);
         g_soundSystem->AddSource(&v->crash[2]);
-        v->slot[0].source.unk54 = 0;
+        v->slot[0].source.fadeLevel = 0;
         v->slot[0].source.Play();
         v->slot[0].source.SetVolume(0);
-        v->slot[2].source.unk54 = 0;
+        v->slot[2].source.fadeLevel = 0;
         v->slot[2].source.Play();
         v->slot[2].source.SetVolume(0);
-        v->slot[3].source.unk54 = 0;
+        v->slot[3].source.fadeLevel = 0;
         v->slot[3].source.Play();
         v->slot[3].source.SetVolume(0);
-        v->slot[4].source.unk54 = 0;
+        v->slot[4].source.fadeLevel = 0;
         v->slot[4].source.Play();
         v->slot[4].source.SetVolume(0);
-        v->slot[1].source.unk54 = 0;
+        v->slot[1].source.fadeLevel = 0;
         v->slot[1].source.Play();
         v->slot[1].source.SetVolume(0);
     }
@@ -336,7 +336,7 @@ void Car::StopSounds()
         entry = v->stage->GETTER(bestId); \
         sample = entry->sample; \
         if (sample && GUARD) { \
-            int level = v->slot[SRC].source.unk54; \
+            int level = v->slot[SRC].source.fadeLevel; \
             if (sample != v->slot[SRC].source.sample) { \
                 level -= dt; \
                 if (level < 0) { \
@@ -349,7 +349,7 @@ void Car::StopSounds()
             } \
             if (level > 0x100) \
                 level = 0x100; \
-            v->slot[SRC].source.unk54 = level; \
+            v->slot[SRC].source.fadeLevel = level; \
             SampleHolder* ref = v->slot[SRC].surface; \
             if (ref) { \
                 float x = XEXPR; \
@@ -366,7 +366,7 @@ void Car::StopSounds()
             } \
         } else { \
             v->slot[SRC].source.SetVolume(0); \
-            v->slot[SRC].source.unk54 = 0; \
+            v->slot[SRC].source.fadeLevel = 0; \
         } \
     }
 

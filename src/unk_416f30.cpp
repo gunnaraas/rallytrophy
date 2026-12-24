@@ -658,7 +658,7 @@ int Stage::NearSphere(const float* p, float r)
 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UStageProp@@V?$allocator@UStageProp@@@std@@@std@@QAEXPAUStageProp@@IABU3@@Z
 // History: analysis/history/unk_416f30.md
-typedef void (std::vector<StageProp>::*PropInsert)(StageProp*, unsigned int, const StageProp&);
+typedef void Generated_417ee0();
 
 
 
@@ -673,4 +673,3 @@ typedef void Generated_418220();
 // StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
 // History: analysis/history/unk_416f30.md
 typedef void Generated_418270();
-PropInsert g_propInsert_417ee0 = &std::vector<StageProp>::insert; // the address-of forces the out-of-line instance

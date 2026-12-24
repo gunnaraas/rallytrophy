@@ -12527,3 +12527,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Game+0x3680 (the "per-stage records") is rally[n - 1].firstArcade: the views of include/stage_record.h can be retired.
 - include/net_messages.h: the race messages moved out of unk_481390.h (only two files use them). This also settled the symbol-count ties of SnowFall::SnowFall and Car::Car; LoadConfig is exact with config_type.h at the top again.
 - include/unk_4ade80.h, unk_4ae4b0.h and unk_4b7a40.h each hold a partial copy of the render device's vtable under another name (Slot...): they should become RenderDevice (rallytrophy.h).
+
+## Iteration 340, second part (link blockers; 283 class members named) (2026-12-24)
+
+- THE TOTAL IS NOW 2110: 8 initialiser entries added and exact (0x427600, 0x427610, 0x43a390, 0x43a3a0, 0x4a4c20, 0x4a4c30, 0x4a7ee0, 0x4a7ef0). Exact: 2108.
+- BEHAVIOUR BUGS FIXED that no byte check shows: FastMathTables was never constructed; g_edgePairs was constructed twice; DrawViews cleared separate copies of the draw queue's lists; the archive signature's length was never set.
+- BEHAVIOUR BUGS OPEN: Prepare writes g_shadowPlane0..2 and ProjectMeshes reads g_shadowPlanes, two storages for one array (lead prepare_340_one_plane_array.patch: Prepare then differs in one operand order); g_shadowSphere is really two variables
+  (lead shadow_340_centre_radius_split.patch, 1 byte); ColLogicError (4 throws in unk_409690 and unk_419f00) should be std::runtime_error.
+- Link: undefined 836 -> 728, 230 with the generated data (213 alias, 11 folded, 3 unknown, 3 zlib), no duplicates. Initialisers: 3 missing (ctype guards of units we lack) and 14 extra (11 guards of our unit splits, 3 instantiation pointers).
+- 283 members in 50 classes named by evidence: analysis/fields.csv. The renderer's names come from bbdx8.dll (1.00), whose vtable was aligned with the game's slots: each slot is named after the Direct3D 8 call it makes. RenderDevice::Clear(color) only stored
+  the colour and is SetClearColor now; the old vf24 is the real Clear. FB3_Career::stageTime holds Player::maxSpeed (a wrong name, not changed).
+- 1008 placeholder places are left, 727 of the 818 members occur only in their declaration.
+- Merging a workspace made before this commit: apply the member names to its base and to the workspace first (fields.py, kept in the session's scratch folder; it needs libclang).

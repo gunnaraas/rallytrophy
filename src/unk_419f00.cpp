@@ -14,7 +14,6 @@
 // Collision model built from an axis-aligned box (0x41a890).
 #include "unk_41a890.h"
 
-extern "C" void fun_004bd000(void* p);
 struct ColSrc { int f[11]; char flag; };
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -58,7 +57,6 @@ public:
     ErrStr str;
 };
 
-extern "C" void fun_004bd000(void* p);
 extern int g_colModelVertexCount, g_colModelTriangleCount, g_colModelIntCount;  // 0x508504, 0x508508, 0x50850c
 
 // Raw view of a ColTri (0x40 bytes).
@@ -588,7 +586,7 @@ ColModel::~ColModel()
     if (centers) delete[] centers;
     if (root) {
         root->Dtor();
-        fun_004bd000(root);
+        operator delete(root);
     }
 }
 
@@ -773,9 +771,12 @@ void ColModel::BuildTree(int minTris)
         if (!root->Build((TriMesh*)this)) {
             if (root) {
                 root->Dtor();
-                fun_004bd000(root);
+                operator delete(root);
             }
             root = 0;
         }
     }
 }
+
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+ColNode::ColNode() { Init(); }

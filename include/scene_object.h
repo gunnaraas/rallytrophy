@@ -208,13 +208,13 @@ class SceneNode {
 public:
     SceneNode();
     virtual ~SceneNode();
-    virtual void Slot1(void* view);
+    virtual void UpdateWorldTransforms(void* view);  // 0x4
     // 2026-12-24 (iteration 339): slots 2, 7 and 8 have the names of ModelObject's overrides (include/model_object.h; they were Slot2, SetFlag04
     // and Slot8), slot 4 takes the SceneSphere its two callers pass (was void*) and slot 6 the RenderDevice and Camera of slot 5 (was DrawDevice*, void*):
     // ModelObject and the effects hand them on to Render. Previous lines: commit 0d22901a
     virtual void UpdateBoundsFromMesh();   // slot 2: empty here
-    virtual void Slot3();
-    virtual void Slot4(struct SceneSphere* sphere);
+    virtual void UpdateBounds();  // 0xc
+    virtual void AppendToSphere(struct SceneSphere* sphere);  // 0x10
     // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it); the old declaration follows, disabled.
 #if 0
     virtual void Slot5(void* renderer, void* view);

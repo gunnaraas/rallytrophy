@@ -54,6 +54,10 @@ public:
         m_end++;
     }
     void Clear() { m_end = m_data; m_count = 0; } // inline; CullViews (0x4b7c80) needs this form
+    T* Begin() { return m_data; }
+    T* End() { return m_end; }
+    int Count() { return m_count; }
+    T& operator[](int index) { return m_data[index]; }
     T* m_data;      // 0x0
     T* m_end;       // 0x4
     int m_count;    // 0x8
@@ -97,14 +101,14 @@ public:
     virtual void Slot78();
     virtual void Slot7c();
     virtual void Slot80();
-    virtual void Slot84(int state, int value);
-    virtual int Slot88(int what);
+    virtual void SetRenderState(int state, int value);  // 0x84
+    virtual int GetRenderState(int what);  // 0x88
     virtual void SetTexture(int tex);                   // 0x8c (draw queue: texture key)
-    virtual void Slot90(int a, void* b, float c, float d, float e);
-    virtual void Slot94();
-    virtual void Slot98();
-    virtual void Slot9c(void* a, int b);
-    virtual void Slota0(void* a);
+    virtual void SetFog(int a, void* b, float c, float d, float e);  // 0x90
+    virtual void DisableLights();  // 0x94
+    virtual void EnableLights();  // 0x98
+    virtual void SetLight(void* a, int b);  // 0x9c
+    virtual void SetAmbient(void* a);  // 0xa0
     virtual void Slota4();
     virtual void Slota8();
     virtual void Slotac();
@@ -150,26 +154,6 @@ public:
 #endif
 // 2026-12-24 (iteration 339): DrawQueue moved to include/draw_queue.h (ModelObject::Draw 0x4a7170 fills it and cannot include this file).
 #include "draw_queue.h"
-// Global vector at 0x581db4: its size() and erase() are out of line (0x414460, 0x484380) in the inlined resize(0).
-class DrawVec : public std::vector<void*> {
-public:
-    void Resize0()
-    {
-        if (Size() < 0u) {
-        } else if (0u < Size()) {
-            Erase(begin(), end());
-        }
-    }
-    unsigned int Size() const;                          // 0x414460
-    iterator Erase(iterator first, iterator last);      // 0x484380
-};
-class DrawFill {
-public:
-    void Fill(int n, int* value);                       // 0x4b83a0
-};
-extern DrawVec DAT_00581db4;
-extern DrawFill DAT_00581dc4;
-extern DrawFill DAT_00581dd4;
 #if 0 // 2026-12-20 (iteration 283): file-scope in src/unk_4b7a40.cpp (s_cullFrustum). Old line (6fad110):
 extern DrawFrustum DAT_0057bc88;
 #endif
@@ -177,7 +161,6 @@ extern DrawQueue g_drawQueue;  // 0x57bda0
 class DrawContext;
 extern DrawContext* g_drawContext;  // 0x581de4
 extern int g_drawStamp;  // 0x502470
-extern int g_savedRenderStateB;  // 0x57bdb0
 
 // A float with an empty destructor (gives the constructor one unwind state).
 // 2026-12-15 (iteration 219): retired by the corrected layout below (DrawWord / DrawParams); no user left.
@@ -204,7 +187,7 @@ class DrawContext : public SceneNode {
 public:
     DrawContext();                                      // 0x4b7a40
     virtual ~DrawContext();                             // 0x4b7bd0 (scalar deleting), body 0x4b7bf0
-    virtual void Slot1(void* view);                     // 0x4b8310
+    virtual void UpdateWorldTransforms(void* view);     // 0x4b8310 [0x4]
 #if 0 // 2026-12-20 (iteration 283): the device is the RenderDevice (the callers pass DAT_0056b0ac; it only reaches ViewFrustum::Init). Old line (6fad110):
     void CullViews(DrawDevice* device, int unused);     // 0x4b7c80 (ret 8; the callers pass a second pointer it never reads)
 #endif
@@ -221,8 +204,8 @@ public:
     // 2026-12-15 (iteration 219): the original destroys members at 0x174, 0x178 and 0x188 (ehcheck.py), not at 0x174 / 0x180 / 0x188.
     // Slot90 receives &0x174 and the floats at 0x178 / 0x17c / 0x180 plus the dword at 0x184 (a mode flag): a 4-byte member and a
     // 16-byte member. Previous layout: ScenePoint unk174 (0x174), DrawScalar unk180 (0x180), int unk184 (0x184).
-    DrawWord unk174;                                    // 0x174
-    DrawParams unk178;                                  // 0x178: three floats and the mode dword
-    ScenePoint unk188;                                  // 0x188
+    DrawWord fogColor;                                  // 0x174
+    DrawParams fog;                                     // 0x178: three floats and the mode dword
+    ScenePoint ambient;                                 // 0x188
 };
 #endif

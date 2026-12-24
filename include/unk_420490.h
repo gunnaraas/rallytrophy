@@ -213,7 +213,7 @@ public:
     int player;                        // 0x238: the player choosing a car (Start)
     int count;                         // 0x23c
     StageEntry* entries;               // 0x240
-    int unk244;
+    int photoFadeStart;  // 0x244
     // 2026-12-16 (iteration 246): was `int unk248;` (Layout cast it to NetRace* for ServiceNetwork)
     NetRace* net;                      // 0x248: the network race (Start), serviced every frame by Layout
     // 2026-12-16 (iteration 246): the chosen car and its two-valued option, read by Game after Start (were GameScreen59E4::SelectedClass / SelectedValue)

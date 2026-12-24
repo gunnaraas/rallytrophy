@@ -38,27 +38,27 @@ RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
     splashDrawCount = splashCount_;
     material = new Sprite;
     material->texture = loader->Load("data/global/weather/raindrops.tga", 0x40);
-    material->unk98 = 0xd;
-    material->unk9c = 2;
-    material->unk18 = 5;
-    material->unk1c = 6;
-    material->unk60[0] = 1.0f;
-    material->unk60[1] = 1.0f;
-    material->unk60[2] = 1.0f;
-    material->unk60[3] = 1.0f;
-    material->unk70[0] = 0.0f;
-    material->unk70[1] = 0.0f;
-    material->unk70[2] = 0.0f;
-    material->unk70[3] = 0.0f;
-    material->unk24 = 4;
-    material->unk84 = 0xf;
+    material->materialSources = 0xd;
+    material->flags = 2;
+    material->srcBlend = 5;
+    material->destBlend = 6;
+    material->emissive[0] = 1.0f;
+    material->emissive[1] = 1.0f;
+    material->emissive[2] = 1.0f;
+    material->emissive[3] = 1.0f;
+    material->ambient[0] = 0.0f;
+    material->ambient[1] = 0.0f;
+    material->ambient[2] = 0.0f;
+    material->ambient[3] = 0.0f;
+    material->alphaOp = 4;
+    material->textureFactor = 0xf;
     int i;
     DynamicMesh* m = new DynamicMesh;
     dropMesh = m;
     m->material = material;
     m->vertices = new EffectVertex[dropCount_ * 4];
     m->indices = new WORD[dropCount_ * 6];
-    dropMesh->unk24 = 0;
+    dropMesh->lightMask = 0;
     int w = (WORD)dropCount;
     dropMesh->triangleCount = w * 2;
     dropMesh->vertexCount = w * 4;
@@ -100,7 +100,7 @@ RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
     splashMesh = m;
     m->vertices = new EffectVertex[splashCount_ * 4];
     m->indices = new WORD[splashCount_ * 6];
-    splashMesh->unk24 = 0;
+    splashMesh->lightMask = 0;
     w = (WORD)splashCount;
     splashMesh->triangleCount = w * 2;
     splashMesh->vertexCount = w * 4;
@@ -341,13 +341,13 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     }
     dropMesh->triangleCount = drawn * 2;
     dropMesh->vertexCount = drawn * 4;
-    device->vf46(world.m, 1);
-    device->vf48((const float*)&camera->Right(), 1);
+    device->SetWorldMatrix(world.m, 1);
+    device->SetCameraMatrix((const float*)&camera->Right(), 1);
     SetProjection(device, camera->fov, camera->nearPlane, camera->farPlane);
     device->SetRenderState(5, 0);
-    device->vf42(4);
-    device->vf35(material);
-    device->vf64(dropMesh);
+    device->SetDepthFunc(4);
+    device->SetMaterial(material);
+    device->DrawBufferedMesh(dropMesh);
 
     // splashes
     RainSplash* s = splashes;
@@ -431,8 +431,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     }
     splashMesh->triangleCount = shown * 2;
     splashMesh->vertexCount = shown * 4;
-    device->vf44(1);
-    device->vf64(splashMesh);
+    device->ResetWorldMatrix(1);
+    device->DrawBufferedMesh(splashMesh);
 }
 
 // FUNCTION: RALLYTROPHY 0x474170

@@ -41,7 +41,7 @@ public:
     void Update(Car* car, int dt, int flag); // 0x458b30
     void ShiftGears(Car* car, float dt); // 0x4590d0: gear shifts of the human path
     void ApplyGearRequests(Car* car, float dt); // 0x4591c0: gear shifts requested by the replay
-    int unk0;                          // 0x00: 1 after the constructor; gates the gear-shift path in FUN_00458b30
+    int automaticGears;                // 0x00: 1 after the constructor; gates the gear-shift path in FUN_00458b30
     int steerAnalog;                   // 0x04: 1 = analog (SetSteering), 0 = digital
     int throttleAnalog;                // 0x08
     int brakeAnalog;                   // 0x0c

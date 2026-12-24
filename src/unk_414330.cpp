@@ -143,10 +143,6 @@ void S414List::RemoveNode(S414Node* n)
 #pragma comment(linker, "/alternatename:?Eos@StMsg@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 #pragma comment(linker, "/alternatename:?Copy@StMsg@@QAEXI@Z=?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 
-// FUNCTION: RALLYTROPHY 0x414550
-// SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
-// string::replace(iterator, iterator, const char*, const char*)
-typedef void Inst_414550();
-// The address-of forces the out-of-line instance (a direct call is inlined).
-typedef std::string& (std::string::*StringReplaceRange)(char*, char*, const char*, const char*);
-StringReplaceRange g_stringReplaceRange_414550 = &std::string::replace;
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+Elem48::~Elem48() {}
+Elem24::~Elem24() {}

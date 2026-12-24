@@ -26,7 +26,7 @@ public:
     MenuLabel values6[6];              // 0x20: "1".."6"
     MenuLabel values3[3];              // 0xf8: "3", "6", "9"
     MenuLabel texts[3];                // 0x164: language texts 9, 10, 11
-    int unk1d0;                        // 0x1d0: 1, or 2 once the one-shot flag 0x5014c9 / 0x5014c8 is set
+    int maxDifficulty;                 // 0x1d0: 1, or 2 once the one-shot flag 0x5014c9 / 0x5014c8 is set
 };
 
 #endif

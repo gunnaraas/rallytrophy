@@ -19,6 +19,20 @@
 #include <string.h>
 #include <vector>
 
+// The layout of this menu, as in src/unk_427600.cpp; nothing reads the sum, in the original either.
+static const float kToggleWidth = 64.0f;  // 0x4e1754
+static const float kListWidth = 200.0f;   // 0x4e1758
+static const float kListX = 200.0f;       // 0x4e1760
+static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
+
+// FUNCTION: RALLYTROPHY 0x43a390
+// SYMBOL: _$E19
+typedef void Generated_43a390();
+
+// FUNCTION: RALLYTROPHY 0x43a3a0
+// SYMBOL: _$E18
+typedef void Generated_43a3a0();
+
 // ---- Group C1 ----
 
 
@@ -155,8 +169,8 @@ static __forceinline void C4_AppendInline(std::string& line, const char* text)
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::Screen1378()`: commit bf7c959).
 LobbyScreen::LobbyScreen()
 {
-    unk24 = 0;
-    unk28 = 0;
+    networkBox1 = 0;
+    networkBox2 = 0;
     m_selected = 1;
     g_kickoutTexts[0] = GetText(0x28);
 }
@@ -194,26 +208,26 @@ void LobbyScreen::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    unk24 = new Sprite;
-    unk28 = new Sprite;
-    unk24->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
-    unk28->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
-    unk24->unk9c = 0xe;
-    unk24->unk98 = 0xf;
-    L_Quad(unk24->unk60, 1.0f);
-    unk24->unk18 = 5;
-    L_Quad(unk24->unk40, 1.0f);
-    unk24->unk1c = 6;
-    unk24->unk24 = 2;
-    unk28->unk9c = 0xe;
-    unk28->unk98 = 0xf;
-    L_Quad(unk28->unk60, 1.0f);
-    L_Quad(unk28->unk40, 1.0f);
-    unk28->unk18 = 5;
-    unk28->unk1c = 6;
-    unk28->unk24 = 2;
-    unk24->texture->Upload(g_renderDevice);
-    unk28->texture->Upload(g_renderDevice);
+    networkBox1 = new Sprite;
+    networkBox2 = new Sprite;
+    networkBox1->texture = new Texture("data/menu/network_box1.tga", 0x841, 1);
+    networkBox2->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
+    networkBox1->flags = 0xe;
+    networkBox1->materialSources = 0xf;
+    L_Quad(networkBox1->emissive, 1.0f);
+    networkBox1->srcBlend = 5;
+    L_Quad(networkBox1->diffuse, 1.0f);
+    networkBox1->destBlend = 6;
+    networkBox1->alphaOp = 2;
+    networkBox2->flags = 0xe;
+    networkBox2->materialSources = 0xf;
+    L_Quad(networkBox2->emissive, 1.0f);
+    L_Quad(networkBox2->diffuse, 1.0f);
+    networkBox2->srcBlend = 5;
+    networkBox2->destBlend = 6;
+    networkBox2->alphaOp = 2;
+    networkBox1->texture->Upload(g_renderDevice);
+    networkBox2->texture->Upload(g_renderDevice);
     Begin(game);
 }
 
@@ -224,16 +238,16 @@ void LobbyScreen::Release()
     if (!m_state) {
         return;
     }
-    if (unk24) {
-        delete unk24->texture;
-        delete unk24;
+    if (networkBox1) {
+        delete networkBox1->texture;
+        delete networkBox1;
     }
-    if (unk28) {
-        delete unk28->texture;
-        delete unk28;
+    if (networkBox2) {
+        delete networkBox2->texture;
+        delete networkBox2;
     }
-    unk24 = 0;
-    unk28 = 0;
+    networkBox1 = 0;
+    networkBox2 = 0;
     m_state = 0;
     m_game = 0;
 }
@@ -262,12 +276,12 @@ int LobbyScreen::Frame()
     int quit = 0;
     HudPoint mouse;
     g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->vf42(8);
+    g_renderDevice->SetDepthFunc(8);
     Layout();
     int finished = 0;
     g_keyboardInput->ClearKeys();
     int first = 1;
-    unk2c = 0;
+    readySent = 0;
     int entered = 0;
     int joined = 0;
     while (PumpMessages(wait) && !quit && !finished) {
@@ -282,9 +296,9 @@ int LobbyScreen::Frame()
             int cls = Z6_DATA->table[Z6_DATA->index].value;
             int unk = Z6_DATA->unk5c10;
             player->carModel = cls + 1;
-            player->unk24 = unk;
+            player->automaticGears = unk;
             player->SetName(g_playerNames[0]);
-            player->unk20 = g_playerIcons[0];
+            player->nationality = g_playerIcons[0];
             player->Unlock();
             n->SendPlayerInfo();
             if (n->m_host) {
@@ -328,26 +342,26 @@ int LobbyScreen::Frame()
         if (g_keyPressedReturn) {
             switch (m_selected) {
             case 0:
-                if (unk2c == 0) {
+                if (readySent == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     g_game->menu.Run((MenuGame*)g_game, net);
                     g_keyboardInput->ClearKeys();
                 }
                 break;
             case 1:
-                if (unk2c == 0) {
+                if (readySent == 0) {
                     NetRace* m = net;
                     if (m->m_host) {
                         if (count > 1) {
                             m->CloseLobbyAndSendGrid();
                             m->SendState(3);
-                            unk2c = 1;
+                            readySent = 1;
                         } else {
                             m_game->Play(3);
                         }
                     } else if (g_netSession->GetStatus() == 1 && entered) {
                         m->SendState(2);
-                        unk2c = 1;
+                        readySent = 1;
                     }
                 }
                 break;
@@ -359,7 +373,7 @@ int LobbyScreen::Frame()
             }
         }
         NetRace* m = net;
-        if ((unsigned)m->GetUnk844() > 2) {
+        if ((unsigned)m->GetHostState() > 2) {
             if (!m->m_host) {
                 m->SendState(3);
             }
@@ -408,7 +422,7 @@ int LobbyScreen::Frame()
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
-                if (unk2c == 0) {
+                if (readySent == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     g_game->menu.Run((MenuGame*)g_game, net);
                 }
@@ -416,19 +430,19 @@ int LobbyScreen::Frame()
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
-                if (unk2c == 0) {
+                if (readySent == 0) {
                     NetRace* m2 = net;
                     if (m2->m_host) {
                         if (count > 1) {
                             m2->CloseLobbyAndSendGrid();
                             m2->SendState(3);
-                            unk2c = 1;
+                            readySent = 1;
                         } else {
                             m_game->Play(3);
                         }
                     } else if (g_netSession->GetStatus() == 1 && entered) {
                         m2->SendState(2);
-                        unk2c = 1;
+                        readySent = 1;
                     }
                 }
             }
@@ -471,7 +485,7 @@ void LobbyScreen::BuildRects()
     pos[1].x = pos[2].x = g_screenScaleX * 896.0f + x;
     pos[2].y = pos[3].y = g_screenScaleY * 256.0f + y;
     white.value = -1;
-    g_renderDevice->vf35(unk24);
+    g_renderDevice->SetMaterial(networkBox1);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
     float w = g_screenScaleX; w *= 512.0f;
@@ -482,7 +496,7 @@ void LobbyScreen::BuildRects()
     pos[0].y = pos[1].y = y2;
     pos[1].x = pos[2].x = w + x2;
     pos[2].y = pos[3].y = h + y2;
-    g_renderDevice->vf35(unk28);
+    g_renderDevice->SetMaterial(networkBox2);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
@@ -561,14 +575,14 @@ void LobbyScreen::Layout()
 inline int RallyInfo(const NetSession* session, int index) { return session->m_rallyInfo[index]; }
 inline int IsHost(const NetRace* race) { return race->m_host; }
 // The start button's text id: 0x12f once the start / ready message was sent.
-inline int ReadyText(const LobbyScreen* screen, int before) { return screen->unk2c ? 0x12f : before; }
+inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
 // fakematch: 2026-12-23 (iteration 321): one use each (they belong in NetSession, Player and MenuScreen; header wish).
 inline int GhostMode(const NetSession* session) { return session->m_ghostMode; }
 inline int Damage(const NetSession* session) { return session->m_damage; }
 inline int Cars(const NetSession* session) { return session->m_cars; }
 inline int Option4(const NetSession* session) { return session->m_option4; }
 inline int IsJoined(const NetSession* session) { return session->m_joined; }
-inline int CarIcon(const Player* player) { return player->unk20; }
+inline int CarIcon(const Player* player) { return player->nationality; }
 inline int CarModel(const Player* player) { return player->carModel; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
@@ -607,7 +621,7 @@ void LobbyScreen::Draw(int noPresent)
     std::string line;
     m_game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
-        g_renderDevice->vf38(0);
+        g_renderDevice->EnableLights(0);
         m_game->DrawVideo(0);
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScaleX * 2.0f;
@@ -631,12 +645,12 @@ void LobbyScreen::Draw(int noPresent)
                 Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);
-                out->unk20 = CarIcon(p);
+                out->nationality = CarIcon(p);
                 int st = p->state;
                 out->state = st;
                 out->ping = net->GetLatency(p);
                 if (st == 2) {
-                    out->unk28 = CarModel(p);
+                    out->carModel = CarModel(p);
                 }
             }
             net->Unlock();
@@ -651,8 +665,8 @@ void LobbyScreen::Draw(int noPresent)
                 C4_Icon* icon = &((C4_Icon*)DAT_0056b0c8)[e->unk20 + 0xd3];
                 DAT_0056b0ac->vf35(icon->sprite);
 #endif
-                SpriteCell* icon = &g_game->playerName.cells[e->unk20];
-                g_renderDevice->vf35(icon->texture);
+                SpriteCell* icon = &g_game->playerName.cells[e->nationality];
+                g_renderDevice->SetMaterial(icon->texture);
                 HudPoint uv[4];
                 HudPoint pos[4];
                 Color col(0xffffffff);
@@ -689,7 +703,7 @@ void LobbyScreen::Draw(int noPresent)
                 // before the 1.0 arguments. Previous lines: commit 66df2da8.
                 const char* state;
                 if (e->state == 2) {
-                    big->Print(g_renderDevice, colB, ly, GetText(e->unk28 + 0x138), 0, 1.0f, 1.0f);
+                    big->Print(g_renderDevice, colB, ly, GetText(e->carModel + 0x138), 0, 1.0f, 1.0f);
                     state = GetText(0x130);
                 } else {
                     state = GetText(0x12f);
@@ -807,9 +821,9 @@ void LobbyScreen::Draw(int noPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x43c560
-// SYMBOL: _$E23
+// SYMBOL: _$E26
 typedef void Generated_43c560();
 
 // FUNCTION: RALLYTROPHY 0x43c580
-// SYMBOL: _$E22
+// SYMBOL: _$E25
 typedef void Generated_43c580();

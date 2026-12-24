@@ -50,7 +50,7 @@ GhostRace::~GhostRace()
 // One simulation step of dt ms: the local player's car, then the ghost's.
 void GhostRace::Update(int dt)
 {
-    if (++tickCount >= 10 && unk44) {
+    if (++tickCount >= 10 && startReady) {
         running = 1;
     }
     int time = m_time;
@@ -62,7 +62,7 @@ void GhostRace::Update(int dt)
     Player* local = m_localPlayer;
     Car* car = local->car;
     int skip = frozen;
-    if (local->unk30) {
+    if (local->finished) {
         skip = 1;
     }
     if (!frozen) {
@@ -105,9 +105,9 @@ void GhostRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f8d0
-void GhostRace::Slot4(int mode)
+void GhostRace::PlaceAtStart(int mode)  // 0x10
 {
-    unk7a8 = 0;
+    m_splitsShown = 0;
     showStandings = 0;
     standingsSplit = 0;
     DeleteGhost();
@@ -124,7 +124,7 @@ void GhostRace::Slot4(int mode)
     player->ResetRaceState();
     if (!mode) {
         player->ResetStageTimes();
-        unk44 = 0;
+        startReady = 0;
     }
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
@@ -137,7 +137,7 @@ void GhostRace::Slot4(int mode)
     tickCount = 0;
     running = 0;
     frozen = 1;
-    unk7ac = -1;
+    m_localRank = -1;
 }
 // FUNCTION: RALLYTROPHY 0x48f9e0
 void GhostRace::Reset(int mode)
@@ -145,7 +145,7 @@ void GhostRace::Reset(int mode)
     int state = (mode != 0) + 1;
     Player* player = m_localPlayer;
     Car* car = player->car;
-    unk7a8 = 0;
+    m_splitsShown = 0;
     m_time = -3000;
     intro = 1;
     player->ClearRetired();
@@ -156,11 +156,11 @@ void GhostRace::Reset(int mode)
     tickCount = 0;
     running = 0;
     frozen = 1;
-    unk7ac = -1;
+    m_localRank = -1;
 }
 
 // FUNCTION: RALLYTROPHY 0x48fa60
-void GhostRace::Slot8()
+void GhostRace::SimulateStageTimes()  // 0x20
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         if (m_players[i]->roundState == 3) {
@@ -205,7 +205,7 @@ void GhostRace::UpdateStandings()
     standingsSplit = split;
     if (g_gameMode == MODE_TIME_TRIAL) {
         RecordTable* table = &g_game->records;
-        RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
+        RecordEntry* record = table->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
         splitTime = record->splits[split];
         return;
     }
@@ -230,7 +230,7 @@ void GhostRace::UpdateStandings()
         ref = rank;
     }
     splitTime = g_sortedPlayers[ref]->splitTimes[split];
-    unk7ac = rank;
+    m_localRank = rank;
     int shown = count < 6 ? count : 6;
     entryCount = shown;
     int k;
@@ -275,7 +275,7 @@ int CompareSplits(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x48fd30
-void GhostRace::Slot10(int a, int b)
+void GhostRace::SaveSnapshots(int a, int b)  // 0x28
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -287,7 +287,7 @@ void GhostRace::Slot10(int a, int b)
 }
 
 // FUNCTION: RALLYTROPHY 0x48fd90
-void GhostRace::Slot11(int a, int b)
+void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];

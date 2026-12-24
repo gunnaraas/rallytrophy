@@ -98,7 +98,7 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
     TextureList::Node* node = Find(name);
     if (node) {
         Texture* texture = node->data;
-        TextureAddRef(texture);
+        texture->AddRef();
         return texture;
     }
     Texture* texture = new Texture(name, flags | loadFlags, 1);

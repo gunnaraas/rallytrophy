@@ -401,3 +401,11 @@ entry,size,note
 0x4a6e50,642,"ModelObject vtable slot 3: bounds of the object and its children (data referenced at 0x4e293c)"
 0x4a70e0,129,"ModelObject vtable slot 4: vertices of the first mesh into a SceneSphere (data referenced at 0x4e2940)"
 0x4a7170,604,"ModelObject vtable slot 6: queues the visible mesh's chunks (data referenced at 0x4e2948)"
+0x427600,5,GameScreen11A4 layout: static float initialiser wrapper
+0x427610,25,static float H2b_toggleX (0x508bd8) = 350 - 64 + 520
+0x43a390,5,MenuScreen layout: static float initialiser wrapper
+0x43a3a0,25,static float s_toggleX (0x508c10) = 200 - 64 + 200
+0x4a4c20,5,archive signature length: initialiser wrapper
+0x4a4c30,23,g_archiveSignatureLength (0x56bbb8) = strlen(g_archiveSignature) + 1
+0x4a7ee0,5,fast math tables: initialiser wrapper
+0x4a7ef0,10,fast math tables (0x56bbbc): constructor call

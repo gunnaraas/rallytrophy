@@ -44,7 +44,7 @@ WindowRain::WindowRain(int count)
     mesh = m;
     m->vertices = new EffectVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->unk24 = 0;
+    mesh->lightMask = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
     mesh->owner = this;
@@ -74,14 +74,14 @@ WindowRain::WindowRain(int count)
         SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
         vx++;
     }
-    Sprite::SetColor(sprite.unk60, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     viewCount = 0;
-    sprite.unk98 = 0xd;
-    sprite.unk9c = 2;
-    sprite.unk18 = 5;
-    sprite.unk1c = 6;
-    Sprite::SetColor(sprite.unk70, 0.0f, 0.0f, 0.0f, 0.0f);
-    sprite.unk24 = 4;
+    sprite.materialSources = 0xd;
+    sprite.flags = 2;
+    sprite.srcBlend = 5;
+    sprite.destBlend = 6;
+    Sprite::SetColor(sprite.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+    sprite.alphaOp = 4;
     id = 0;
 }
 
