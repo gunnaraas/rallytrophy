@@ -1,9 +1,9 @@
 name,start,end,description
 Language / text table,0x404d50,0x405580,language.cpp: language and text table loader
 Config files,0x405580,0x409690,config.cpp: key/value .ini configuration
-Single-player race mode,0x4807d0,0x481390,unk_4807d0.cpp: single-player race mode (vtable 0x4e23ac): start/reset/update, estimated stage times, start grid
+Single-player race mode,0x4807d0,0x481390,"unk_4807d0.cpp: single-player race mode (vtable 0x4e23ac): start/reset/update, estimated stage times, start grid"
 Mode select screen,0x4266c0,0x427600,unk_4266c0.cpp: GameScreen2DD4 (race mode select)
-Game settings screen,0x427600,0x4295c0,unk_427600.cpp: GameScreen11A4 (players, difficulty, laps)
+Game settings screen,0x427600,0x4295c0,"unk_427600.cpp: GameScreen11A4 (players, difficulty, laps)"
 Graphics options screen,0x4295c0,0x42c2b0,unk_4295c0.cpp: MenuScreen2A8 (graphics detail settings)
 High score screen,0x42c2b0,0x42e930,unk_42c2b0.cpp: GameScreen1E9C (ranking table)
 Load game screen,0x42e930,0x4303e0,unk_42e930.cpp: GameScreen24FC (save slot list)
@@ -11,12 +11,12 @@ Game object,0x4303e0,0x437ea0,unk_4303e0.cpp: Game (the singleton embedding ever
 MenuScreen base,0x437ea0,0x439080,unk_437ea0.cpp: MenuScreen base methods and the ten menu colours
 Rect helpers,0x439080,0x439170,unk_439080.cpp: UIRect constructor/Contains and a HudPoint helper
 MenuScreenA48,0x439170,0x43a390,unk_439170.cpp: options screen embedded in the menu manager at +0xa48
-Lobby screen,0x43a390,0x43c590,unk_43a390.cpp: Screen1378, the network lobby (Game+0x1378)
-Menu manager,0x43c590,0x43d770,unk_43c590.cpp: MenuManager (options root menu, embeds five screens)
-Player-name screen,0x43d770,0x43f9e0,unk_43d770.cpp: PlayerNameMenu (player names and icons, cheat names)
-Race options screen,0x43f9e0,0x441370,unk_43f9e0.cpp: RaceOptionsMenu (units, ghost car, wildlife, pace notes)
+Lobby screen,0x43a390,0x43c590,"unk_43a390.cpp: Screen1378, the network lobby (Game+0x1378)"
+Menu manager,0x43c590,0x43d770,"unk_43c590.cpp: MenuManager (options root menu, embeds five screens)"
+Player-name screen,0x43d770,0x43f9e0,"unk_43d770.cpp: PlayerNameMenu (player names and icons, cheat names)"
+Race options screen,0x43f9e0,0x441370,"unk_43f9e0.cpp: RaceOptionsMenu (units, ghost car, wildlife, pace notes)"
 Track-selection screen,0x441370,0x445e80,unk_441370.cpp: TrackSelectMenu (rally/stage chooser with RallyInfo records)
-Service-area screen,0x445e80,0x44b930,unk_445e80.cpp: ServiceMenu (rally service area: tuning, repairs, stage info)
+Service-area screen,0x445e80,0x44b930,"unk_445e80.cpp: ServiceMenu (rally service area: tuning, repairs, stage info)"
 Replay menu,0x44b930,0x44d260,unk_44b930.cpp: ReplayMenu (saved replays list) front-end screen
 Save-game files,0x44d260,0x44ea60,unk_44d260.cpp: SaveGame slot files and relay.sav
 Slot menu,0x44ea60,0x450ee0,unk_44ea60.cpp: SlotMenu (save/profile slots) front-end screen
@@ -64,7 +64,7 @@ Emitter constants,0x47c3d0,0x47c460,unk_47c3d0.cpp: two static float initialiser
 Car particle emitter,0x47c460,0x47ef80,unk_47c460.cpp: CarParticles (Car+0x2358 wheel dust/smoke effect)
 Network race mode,0x481390,0x4843e0,unk_481390.cpp: network race mode (standings/start grid/messages)
 Networking / DirectPlay,0x4843e0,0x4856e0,unk_4843e0.cpp: DirectPlay session handling
-Race-mode base class,0x4856e0,0x48f130,unk_4856e0.cpp: abstract race mode (vtable 0x4e2520): HUD drawing, standings, replay
+Race-mode base class,0x4856e0,0x48f130,"unk_4856e0.cpp: abstract race mode (vtable 0x4e2520): HUD drawing, standings, replay"
 Replay race mode,0x48f130,0x48f670,unk_48f130.cpp: ReplayRace (vtable 0x4e2690)
 Ghost race mode,0x48f670,0x48fe20,unk_48f670.cpp: GhostRace (vtable 0x4e2708)
 Game controllers / DirectInput,0x4952e0,0x498360,unk_495640.cpp: joystick and controller handling
@@ -78,11 +78,11 @@ Timer / string / registry helpers,0x4b7390,0x4b7790,unk_4b7390.cpp: timer; strin
 View object,0x4b77b0,0x4b7a40,view_object.cpp: camera view construction and horizontal basis
 Renderer plugin loader,0x4bbdf0,0x4bc210,unk_4bbdf0.cpp: renderer plugin loader
 Command line,0x4bc210,0x4bc360,commandline.cpp: command-line parser
-Record table (highscores),0x48fe20,0x490950,unk_48fe20.cpp: RecordTable in Game+0x5c30 (records, load/save)
+Record table (highscores),0x48fe20,0x490950,"unk_48fe20.cpp: RecordTable in Game+0x5c30 (records, load/save)"
 Player,0x490950,0x491fb0,unk_490950.cpp: race participant (0x1a88 bytes)
 Race session,0x491fb0,0x4952e0,unk_491fb0.cpp: in-race game loop in Game+0x139080
 Sound sources,0x49b630,0x49b8e0,unk_49b630.cpp: SoundSource members (separate file from sound.cpp)
-AI driver,0x49b8e0,0x49f910,unk_49b8e0.cpp: AIDriver (computer players): ai_<n>.ini, steering/throttle
+AI driver,0x49b8e0,0x49f910,"unk_49b8e0.cpp: AIDriver (computer players): ai_<n>.ini, steering/throttle"
 AI path,0x49f910,0x49fee0,unk_49f910.cpp: AiPath (<stage>.ai): nodes and segments
 AI driver opponents,0x49fee0,0x4a14e0,unk_49fee0.cpp: AIDriver opponent/obstacle detection
 AI path nodes,0x4a14e0,0x4a16a0,unk_4a14e0.cpp + unk_4a1530.cpp: AiNode and AiSegment

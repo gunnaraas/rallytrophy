@@ -25,7 +25,7 @@ address,name,type,evidence
 0x458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
 0x458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
 0x4701b0,BuildColourLuts,function,name of the definition
-0x481e20,NetRace::RetireFlaggedPlayers,function,retires players flagged longer than the limit
+0x481e20,NetRace::UpdateGhostedPlayers,function,ends the ghost state of players ghosted longer than the limit
 0x485400,HostSendSettings,function,name of the definition
 0x486f80,RaceMode::DrawWrongWay,function,"text 0x118 ""WRONG WAY !"""
 0x48cca0,RaceMode::DrawGameOver,function,"text 0x166 ""Game Over!"""
@@ -64,7 +64,6 @@ address,name,type,evidence
 0x4b82f0,DrawContext::BeginQueue,function,name of the definition
 0x4c2414,wcslen,function,C runtime
 0x4ce290,_stricmp,function,C runtime
-0x4e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address; include/nullstr.h)
 0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
@@ -93,7 +92,6 @@ address,name,type,evidence
 0x4e2910,GUID_XAxis,GUID,"{A36D02E0-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
 0x4e2920,IID_IDirectInput8A,GUID,"{BF798030-483A-4DA2-AA99-5D64ED369700}, the DirectX 8 SDK name; passed to DirectInput8Create"
 0x4e29b8,g_triangleEpsilonBits,int,the bits of 1e-6f: plane distances below it count as 0 in Tri3::Overlap
-0x4e2ce4,g_openProtection,unsigned int,"0644 octal, third argument of every fstream constructor: the CRT's filebuf::openprot"
 0x4f2598,g_languageKeys,ConfigKey[],ConfigKey table of language.ini
 0x4f2c10,g_crcTable,unsigned short[256],CRC-16 table
 0x4f2ffc,g_paceNoteGap,float,16: gap between two pace note icons (icon step = gap * scale + icon width)
@@ -192,7 +190,6 @@ address,name,type,evidence
 0x5012f0,g_renderOptions.loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
 0x5012f4,g_renderOptions.alphaBlendingOff,int,"""Alpha Blending"" is off"
 0x5012f8,g_renderOptions.drawDistance,float,View Distance * 400 + 100
-0x501300,g_playerProfile,int[0x41],int[0x41] options block of the player profile
 0x501300,g_options,GameOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x501304,g_options.ghostCarEnabled,int,"profile option ""Ghost Car"""
 0x501308,g_options.mirrorEnabled,int,race menu option for the mirror
@@ -208,13 +205,12 @@ address,name,type,evidence
 0x501330,g_options.arcadeLapsOption,int,index into the arcade lap counts
 0x501334,g_options.playerCount,int,number of local players
 0x501338,g_options.playerNames,char[6][30],names of the local players
-0x5013ec,g_playerNationalities,int[6],nationality (flags atlas cell) of each local player
+0x5013ec,g_options.playerNationalities,int[6],nationality (flags atlas cell) of each local player
 0x501408,g_forceOptions.enabled,int,"controls menu, force feedback on / off"
 0x501408,g_forceOptions,ForceOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x50140c,g_forceOptions.level,int,"controls menu ""Force"" slider"
 0x501410,g_forceOptions.sensitivity,int,controls menu sensitivity slider
 0x501414,g_forceOptions.deadZone,int,controls menu dead zone slider
-0x501418,g_detailSettings,int[8],eight detail sliders in graphics menu order ([0] View Distance ... [7] Fog)
 0x501418,g_detail,DetailOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x50141c,g_detail.track,int,"detail setting [1], ""Track Detail"""
 0x501420,g_detail.opponents,int,"detail setting [2], ""Opponent Detail"""
@@ -222,14 +218,12 @@ address,name,type,evidence
 0x501428,g_detail.effects,int,"detail setting [4], ""Effect Detail"""
 0x50142c,g_detail.reflections,int,"detail setting [5], ""Reflections"""
 0x501434,g_detail.fog,int,"detail setting [7], ""Fog"""
-0x501438,g_soundVolumes,int[6],"[0] Engine, [1] Sound Effects, [2] Speech, [3] Ingame Music, [4] Menu Music"
 0x501438,g_volumes,SoundVolumes,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x50143c,g_volumes.effects,int,"sound volume [1], ""Sound Effects"""
 0x501440,g_volumes.speech,int,"sound volume [2], ""Speech"""
 0x501444,g_volumes.ingameMusic,int,"sound volume [3], ""Ingame Music"""
 0x501448,g_volumes.menuMusic,int,"sound volume [4], ""Menu Music"""
 0x501450,g_race.netRace,class NetRace*,NetRace* / RaceMode* of the running race
-0x501450,g_netRace_,H6Race*,"same address, declared H6Race* in this file only"
 0x501450,g_race,RaceSetup,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x501454,g_race.networkGame,int,set to 1 only on the network path
 0x501458,g_race.arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
@@ -250,16 +244,13 @@ address,name,type,evidence
 0x501488,g_inputExponents,InputExponents,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x50148c,g_inputExponents.throttle,float,input.ini ThrottleExponent
 0x501490,g_inputExponents.brake,float,input.ini BrakeExponent
-0x501498,g_unlockState,int[0x16],block of unlock counters saved in options.cfg
 0x501498,g_unlocks,UnlockState,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
 0x50149c,g_unlocks.arcadeRallies,int,unlock counter clamping the arcade rally choice
-0x5014b0,g_unlockedArcadeStages,int[],unlock counters clamping the arcade stage choice
 0x5014c8,g_unlocks.expert,BYTE,unlocks Expert; gates the car mask of the time trial
 0x5014c9,g_unlocks.arcadeExpert,BYTE,the arcade counterpart of the expert unlock
 0x5014cc,g_unlocks.cars,DWORD,"bit mask of cars, ANDed into the car selection"
 0x5014d0,g_unlocks.arcadeCars,DWORD,the arcade bit mask of cars
 0x5014d4,g_unlocks.carsByDifficulty,DWORD[],car mask indexed by the difficulty
-0x5014d8,g_intermediateCarMask,DWORD,element [1] of the car masks by difficulty
 0x5014e0,g_unlocks.availableCars,int[],"car mask per ""Available Cars"" setting"
 0x50150c,g_cpuGapsNovice,float,game ini key CPUGapsNovice
 0x501510,g_cpuGapsIntermediate,float,game ini key CPUGapsIntermediate
@@ -278,18 +269,12 @@ address,name,type,evidence
 0x5015f8,g_effectDetailByLevel,int[5],AutoDetectDetail's Effect Detail
 0x50160c,g_playerDetailByLevel,int[5],AutoDetectDetail's Player Detail
 0x501620,g_opponentDetailByLevel,int[5],AutoDetectDetail's Opponent Detail
-0x501634,g_hdPathValueName,char[],"""HDPath"""
-0x501774,g_errorTitle,char[],"""ERROR"""
-0x501cd4,g_invalidKeyMessage,char[],message shown for an invalid key
 0x501ce4,g_archiveSignature,char[],signature compared at the start of an archive
 0x501d10,g_archiveXorTable,unsigned int[256],256-entry XOR table of the archive index
-0x502134,g_zlibVersion,const char[],zlib version string passed to inflateInit
 0x502418,g_projectionAxes,int[3][2],axis pairs of the triangle projection
 0x502430,g_nextAxis,int[3],"{1, 2, 0}"
 0x50243c,g_messageLoopRunning,int,cleared on WM_QUIT
 0x502470,g_drawStamp,int,frame stamp of the draw contexts
-0x5024f0,g_nullText,char[],"the text ""NULL"" that CStr::Get returns for no string"
-0x5070b0,g_emptyString,char[],"one zero byte, used wherever an empty text is assigned"
 0x5070b8,g_loadLevelText,char[],_itoa buffer for the load screen level
 0x5070d8,g_loadTextPosition,Vec2,position of the load screen text; one object with one initialiser (0x403230)
 0x5070e0,g_textLine,char[0x400],line buffer of the text loader
@@ -382,12 +367,12 @@ address,name,type,evidence
 0x5096e4,g_shadowRadius,float,radius of the lead object in the shadow pass
 0x5096e8,g_shadowCentre,Vec3,centre of the lead object in world space in the shadow pass
 0x561af8,g_shadowLight,ShadowLight,"ambient light the lookup tables are built from, and its average"
-0x561b78,g_uvOffsets8,float[],"u, v pairs in steps of 1/8"
-0x561b98,g_uvOffsets16,float[],"u, v pairs in steps of 1/16"
-0x561bb8,g_uvOffsets32,float[],"u, v pairs in steps of 1/32"
-0x561c38,g_uvCells8,float[],"u, v origins of an 8 x 8 atlas"
-0x561cb8,g_uvCells16,float[],"u, v origins of a 16 x 16 atlas"
-0x561ec0,g_rotationTable,float[],1024 cos / sin pairs
+0x561b78,EffectTables::uv2x2b,Vec2[4],"u, v pairs in steps of 1/8"
+0x561b98,EffectTables::uv2x2a,Vec2[4],"u, v pairs in steps of 1/16"
+0x561bb8,EffectTables::uv4x4b,Vec2[16],"u, v pairs in steps of 1/32"
+0x561c38,EffectTables::uv4x4a,Vec2[16],"u, v origins of a 4 x 4 atlas (steps of 1/4)"
+0x561cb8,EffectTables::uv8x8,Vec2[64],"u, v origins of an 8 x 8 atlas (steps of 1/8)"
+0x561ec0,EffectTables::sinCos,Vec2[1024],1024 cos / sin pairs
 0x563f58,g_inverseFadeRemainder,float,1 / (1 - kFadeFraction)
 0x563f5c,g_inverseFadeFraction,float,1 / kFadeFraction
 0x564718,g_randomName,char[],buffer of RandomName
@@ -443,7 +428,6 @@ address,name,type,evidence
 0x56b0ac,g_renderDevice,RenderDevice*,RenderDevice* taken from the selected adapter in OpenWindowAndCreateSubsystems; all drawing goes through it
 0x56b0b0,g_soundSystem,T_56b0b0*,"WinMain's new T_56b0b0, the Miles sound system"
 0x56b0b4,g_controllerInput,ControllerInput*,"InputConfig*, the DirectInput controllers"
-0x56b0b4,g_controllerInput_,InputConfig*,"same address, second declaration in this file only"
 0x56b0b8,g_netSession,NetSession*,NetSession* the menus and NetRace use
 0x56b0bc,g_keyboardInput,T_56b0bc*,"T_56b0bc*: installs the keyboard hook, ClearKeys"
 0x56b0c0,g_mouseInput,MouseInput*,WinMain's new MouseInput
@@ -508,7 +492,6 @@ address,name,type,evidence
 0x57ba4e,g_keyPressed[VK_UP],unsigned char,element VK_UP (0x26) of the key-pressed array
 0x57ba4f,g_keyPressed[VK_RIGHT],unsigned char,element VK_RIGHT (0x27) of the key-pressed array
 0x57ba50,g_keyPressed[VK_DOWN],unsigned char,element VK_DOWN (0x28) of the key-pressed array
-0x57ba58,g_keyPressedDigits,BYTE[],elements '0'.. (0x30) of the key-pressed array
 0x57bb28,g_keyStates,unsigned char[0x100],"byte per virtual key: 0x80 held, bit 0 toggled"
 0x57bc58,g_keyRepeatEnabled,int,lets the hook report repeats
 0x57bc5c,g_textInputEnabled,int,lets the hook queue characters

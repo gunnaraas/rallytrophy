@@ -10,4 +10,5 @@
 
 - [ ] `python3 -I tools/match.py --quiet` passes
 - [ ] `python3 -I tools/progress.py` run
+- [ ] `python3 -I tools/ci.py` passes
 - [ ] No game files, executables, or extracted assets committed

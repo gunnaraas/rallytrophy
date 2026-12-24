@@ -1,0 +1,11 @@
+# Findings of tools/ci.py that were there before the check (2026-12-24). Remove a line once it is fixed; do not add any.
+# Fix for all of them: `// asm-kept: <evidence>` above the helper or marker (AGENTS.md, "C++, not assembly"), or C++.
+asm-function 0x470940   # ParallelShadow::Prepare: a cross product written as __asm in the body
+asm-helper BoxWorldPoint
+asm-helper ColCross
+asm-helper PlaceCross
+asm-helper Rot
+asm-helper TRANSFORM_POINT
+asm-helper X87XformT
+asm-helper Xform
+asm-helper XformSelf

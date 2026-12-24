@@ -188,15 +188,15 @@ entry,size,note
 0x46ff50,10,static initializer wrapper (CRT table entry)
 0x46ff80,1,static destructor thunk (empty)
 0x46ff90,10,static initializer wrapper (CRT table entry)
-0x46ffc0,10,static destructor thunk (mov ecx,0x509680; jmp 0x402c90)
+0x46ffc0,10,"static destructor thunk (mov ecx,0x509680; jmp 0x402c90)"
 0x46ffd0,10,static initializer wrapper (CRT table entry)
-0x470000,10,static destructor thunk (mov ecx,0x509640; jmp 0x402c90)
+0x470000,10,"static destructor thunk (mov ecx,0x509640; jmp 0x402c90)"
 0x470010,10,static initializer wrapper (CRT table entry)
-0x470040,10,static destructor thunk (mov ecx,0x509600; jmp 0x402c90)
+0x470040,10,"static destructor thunk (mov ecx,0x509600; jmp 0x402c90)"
 0x470050,10,static initializer wrapper (CRT table entry)
-0x470080,10,static destructor thunk (mov ecx,0x5095c0; jmp 0x402c90)
+0x470080,10,"static destructor thunk (mov ecx,0x5095c0; jmp 0x402c90)"
 0x470090,10,static initializer wrapper (CRT table entry)
-0x4700c0,10,static destructor thunk (mov ecx,0x509580; jmp 0x402c90)
+0x4700c0,10,"static destructor thunk (mov ecx,0x509580; jmp 0x402c90)"
 0x4700d0,10,static initializer wrapper (CRT table entry)
 0x470100,1,static destructor thunk (empty)
 0x470110,10,static initializer wrapper (CRT table entry)
@@ -354,7 +354,7 @@ entry,size,note
 0x438150,21,guarded empty destructor thunk of a color object (compiler-generated _$E)
 0x438170,10,color object initialiser (compiler-generated _$E; calls constructor then atexit registration)
 0x4381a0,21,guarded empty destructor thunk of a color object (compiler-generated _$E)
-0x439050,25,module-end guard _$E (guard bit 0 of 0x5826d5, jumps to 0x439070)
+0x439050,25,"module-end guard _$E (guard bit 0 of 0x5826d5, jumps to 0x439070)"
 0x439070,12,module-end atexit(0x402c90) registration _$E
 0x437e70,25,Game module end: guard-bit initialiser of the STL header statics (_$E)
 0x437e90,12,Game module end: atexit(0x402c90) registration
