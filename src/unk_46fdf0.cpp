@@ -80,8 +80,8 @@ BYTE g_shadowLutG[256];               // 0x5618f8
 BYTE g_shadowLutB[256];               // 0x5617f8
 WORD g_shadowRemap[0x4000];           // 0x5596f8
 ProjVertex g_proj[0x4000];            // 0x5096f8
-static Vec3 s_sphereCentre;           // OPEN: this initialiser belongs to the centre 0x5096e8 of g_shadowSphere (the original has radius and centre as two
-                                      // variables); written so, Prepare differs in one operand order. The storage of g_shadowSphere is not defined here.
+Vec3 g_shadowCentre;                  // 0x5096e8
+float g_shadowRadius;                 // 0x5096e4
 float g_shadowHalfWidth;              // 0x5096e0
 float g_shadowHalfHeight;             // 0x5096dc
 float g_shadowScaleX;                 // 0x5096d8
@@ -541,6 +541,9 @@ static inline void SetAffineColumn(SceneTransform& out)
 // x before z needs number(c.z) + 2 * number(DAT_00509508) >= 2048; the numbers come in blocks of 32 in the order the pools run out, five more
 // symbols pushed the sum to 1960. fakematch: 2026-12-23 (iteration 332): what repairs (3) was found by a grid of 256 readable forms: the caster loop reads
 // casters[i] without a local. The six names are a computed set, not evidence of the authors' declarations.
+// 2026-12-24 (iteration 340): one storage for the planes (g_shadowPlanes) and for centre and radius, still EXACT; five of the six names above and the named dir
+// are gone. Traced: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next, which is
+// the original's order of tests 1 and 2 with nothing declared. Test 3 needs the light row numbered after the caster's row: only `right` is named.
 // History: analysis/history/unk_46fdf0.md
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
@@ -552,26 +555,16 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowVertexCount = 0;
         g_shadowTriangleCount = 0;
         Vec3 c;
-        // fakematch: 2026-12-23 (iteration 332): the six names between dir and fwd, and the third light test and the caster loop below, are chosen for
-        // their symbol counts (see the note above the function). Previous lines: commit b86f1ed4.
-        const Vec3& dir = LightRow(2);
-        const Vec3& right = lead->world.Row(0);
-        const SceneBounds& bounds = lead->boundsA;
-        const Vec3& boxMin = bounds.a;
-        const Vec3& boxMax = bounds.b;
-        const Vec3& lightRight = LightRow(0);
-        const float kMargin = 0.01f;
-        const Vec3& fwd = lead->world.Row(2);
+        // 2026-12-24 (iteration 340): no named rows, box corners or margin here (previous lines: commit 14e29c31).
         // Keep the source products in the target's observed z/y/x accumulator order.
-        float dt = DotFromZ(fwd, dir);
-        if (dt <= 0.0f) {
-            g_shadowPlane0Normal = fwd;
+        if (DotFromZ(lead->world.Row(2), LightRow(2)) <= 0.0f) {
+            g_shadowPlanes[0].normal = lead->world.Row(2);
             c = lead->position;
-            c += fwd * (boxMax.z + kMargin);
+            c += lead->world.Row(2) * (lead->boundsA.b.z + 0.01f);
         } else {
-            g_shadowPlane0Normal = -fwd;
+            g_shadowPlanes[0].normal = -lead->world.Row(2);
             c = lead->position;
-            c += fwd * (boxMin.z - kMargin);
+            c += lead->world.Row(2) * (lead->boundsA.a.z - 0.01f);
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
         // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
@@ -580,34 +573,33 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
-        g_shadowPlane0Dist = DotXZY(g_shadowPlane0Normal, c);
+        g_shadowPlanes[0].dist = DotXZY(g_shadowPlanes[0].normal, c);
 
-        const Vec3& up = lead->world.Row(1);
-        float ut = DotFromZ(up, dir);
-        if (ut <= 0.0f) {
-            g_shadowPlane1Normal = up;
+        if (DotFromZ(lead->world.Row(1), LightRow(2)) <= 0.0f) {
+            g_shadowPlanes[1].normal = lead->world.Row(1);
             c = lead->position;
-            c += up * (boxMax.y + kMargin);
+            c += lead->world.Row(1) * (lead->boundsA.b.y + 0.01f);
         } else {
-            g_shadowPlane1Normal = -up;
+            g_shadowPlanes[1].normal = -lead->world.Row(1);
             c = lead->position;
-            c += up * (boxMin.y - kMargin);
+            c += lead->world.Row(1) * (lead->boundsA.a.y - 0.01f);
         }
-        g_shadowPlane1Dist = DotFromZ(g_shadowPlane1Normal, c);
+        g_shadowPlanes[1].dist = DotFromZ(g_shadowPlanes[1].normal, c);
 
-        float rt = DotFromZ(right, LightRow(2));
-        if (rt <= 0.0f) {
-            g_shadowPlane2Normal = right;
+        // fakematch: 2026-12-24 (iteration 340): only this row has a name (the two above are read directly), for its symbol number (see the note above the function).
+        const Vec3& right = lead->world.Row(0);
+        if (DotFromZ(right, LightRow(2)) <= 0.0f) {
+            g_shadowPlanes[2].normal = right;
             c = lead->position;
-            c += right * (boxMax.x + kMargin);
+            c += right * (lead->boundsA.b.x + 0.01f);
         } else {
-            g_shadowPlane2Normal = -right;
+            g_shadowPlanes[2].normal = -right;
             c = lead->position;
-            c += right * (boxMin.x - kMargin);
+            c += right * (lead->boundsA.a.x - 0.01f);
         }
-        g_shadowPlane2Dist = DotFromZ(g_shadowPlane2Normal, c);
-        Vec3 lo = boxMin;
-        Vec3 hi = boxMax;
+        g_shadowPlanes[2].dist = DotFromZ(g_shadowPlanes[2].normal, c);
+        Vec3 lo = lead->boundsA.a;
+        Vec3 hi = lead->boundsA.b;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
@@ -624,12 +616,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.x *= 0.5f;
         half.y *= 0.5f;
         half.z *= 0.5f;
-        X87Xform(&g_shadowSphere.centre.x, &half.x, lead->world.m);
+        X87Xform(&g_shadowCentre.x, &half.x, lead->world.m);
         g_shadowCarWorld = lead->world;
-        g_shadowView.right = lightRight;
+        g_shadowView.right = LightRow(0);
         g_shadowView.up = LightRow(1);
         g_shadowView.forward = LightRow(2);
-        g_shadowView.position = g_shadowSphere.centre;
+        g_shadowView.position = g_shadowCentre;
         // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
         // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum). Old lines:
 #if 0
@@ -664,8 +656,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         g_shadowHalfWidth = maxX * 1.01f;
-        g_shadowSphere.radius = lead->boundsA.d;
-        g_shadowAxisX = lightRight;
+        g_shadowRadius = lead->boundsA.d;
+        g_shadowAxisX = LightRow(0);
         g_shadowHalfHeight = maxY * 1.01f;
         g_shadowScaleX = 0.5f / g_shadowHalfWidth;
         g_shadowScaleY = 0.5f / g_shadowHalfHeight;
@@ -679,18 +671,18 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         for (int v = 0; v < n; v++) {
             ModelObject* o = (ModelObject*)context->views.m_data[v];
 #endif
-        int n = context->roots.m_count;
-        for (int v = 0; v < n; v++) {
+        // 2026-12-24 (iteration 340): no local for the count (identical code, one symbol less; previous lines: commit 14e29c31).
+        for (int v = 0; v < context->roots.m_count; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
-                const Vec3& centre = g_shadowSphere.centre;
+                const Vec3& centre = g_shadowCentre;
                 Vec3 d; d.x = centre.x - o->boundsA.c.x; d.y = centre.y - o->boundsA.c.y; d.z = centre.z - o->boundsA.c.z;
-                float r = g_shadowSphere.radius + o->boundsA.d;
+                float r = g_shadowRadius + o->boundsA.d;
                 // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
                 // ec81b350).
-                float dist = DotFromZ(d, dir);
+                float dist = DotFromZ(d, LightRow(2));
                 if (dist >= -r) {
-                    d -= dist * dir;
+                    d -= dist * LightRow(2);
                     if (d.z * d.z + d.y * d.y + d.x * d.x <= r * r)
                         ProjectMeshes(o);
                 }
@@ -738,13 +730,13 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 #if 0
             DAT_00509640.m[8] = DAT_00509680.m[2];
             DAT_00509680.m[7] = 0.0f;
-            DAT_00509640.m[12] = -(g_shadowSphere.centre.x * DAT_00509680.m[0] + g_shadowSphere.centre.z * DAT_00509680.m[2] + g_shadowSphere.centre.y * DAT_00509680.m[1]);
+            DAT_00509640.m[12] = -(g_shadowCentre.x * DAT_00509680.m[0] + g_shadowCentre.z * DAT_00509680.m[2] + g_shadowCentre.y * DAT_00509680.m[1]);
             DAT_00509680.m[11] = 0.0f;
             DAT_00509680.m[15] = 1.0f;
-            DAT_00509680.m[12] = g_shadowSphere.centre.x;
+            DAT_00509680.m[12] = g_shadowCentre.x;
             DAT_00509640.m[1] = DAT_00509680.m[4];
-            DAT_00509680.m[14] = g_shadowSphere.centre.z;
-            DAT_00509680.m[13] = g_shadowSphere.centre.y;
+            DAT_00509680.m[14] = g_shadowCentre.z;
+            DAT_00509680.m[13] = g_shadowCentre.y;
             DAT_00509640.m[4] = DAT_00509680.m[1];
             DAT_00509640.m[3] = 0.0f;
             DAT_00509640.m[6] = DAT_00509680.m[9];
@@ -755,13 +747,13 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509640.m[9] = DAT_00509680.m[6];
             DAT_00509640.m[7] = 0.0f;
             DAT_00509640.m[10] = DAT_00509680.m[10];
-            DAT_00509640.m[13] = -(g_shadowSphere.centre.x * DAT_00509680.m[4] + g_shadowSphere.centre.z * DAT_00509680.m[6] + g_shadowSphere.centre.y * DAT_00509680.m[5]);
-            DAT_00509640.m[14] = -(g_shadowSphere.centre.x * DAT_00509680.m[8] + g_shadowSphere.centre.z * DAT_00509680.m[10] + g_shadowSphere.centre.y * DAT_00509680.m[9]);
+            DAT_00509640.m[13] = -(g_shadowCentre.x * DAT_00509680.m[4] + g_shadowCentre.z * DAT_00509680.m[6] + g_shadowCentre.y * DAT_00509680.m[5]);
+            DAT_00509640.m[14] = -(g_shadowCentre.x * DAT_00509680.m[8] + g_shadowCentre.z * DAT_00509680.m[10] + g_shadowCentre.y * DAT_00509680.m[9]);
             DAT_00509640.m[11] = 0.0f;
             DAT_00509640.m[15] = 1.0f;
 #endif
         SetAffineColumn(g_shadowView);
-        g_shadowView.position = g_shadowSphere.centre;
+        g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
         *(Quad4*)spriteB.emissive = *(Quad4*)&g_shadowLight;
         spriteB.emissive[0] *= 0.9f;
@@ -911,7 +903,7 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
         g_shadowVertexOut->z = src->position.z;
         *(Vec3*)g_shadowVertexOut += src->normal * 0.005f;
         Vec3 dd(src->position);
-        dd -= g_shadowSphere.centre;
+        dd -= g_shadowCentre;
         g_shadowVertexOut->colour[2] = g_shadowLutR[src->red];
         g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
         g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
@@ -978,19 +970,21 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
             const TriangleRecord& face = *f;
             const ShadowPlane* planes = g_shadowPlanes;
-            const ShadowSphere& sphere = g_shadowSphere;
+            // fakematch: 2026-12-24 (iteration 340): the radius by reference and dn through DotFromZ, for the count of shared expressions (was a reference to
+            // centre and radius as one struct; they are two variables, only the centre has an initialiser). Previous lines: commit 14e29c31.
+            const float& radius = g_shadowRadius;
             const Vec3& light = LightRow(2);
-            float dn = (face.normal[2] * light.z + face.normal[1] * light.y) + face.normal[0] * light.x;
+            float dn = DotFromZ(*(const Vec3*)face.normal, light);
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
             float faceRadius = face.circle.radius;
             const Vec3& center = face.circle.center;
             Vec3 o;
-            o.x = sphere.centre.x - center.x;
-            o.y = sphere.centre.y - center.y;
-            o.z = sphere.centre.z - center.z;
-            float s = sphere.radius + faceRadius;
+            o.x = g_shadowCentre.x - center.x;
+            o.y = g_shadowCentre.y - center.y;
+            o.z = g_shadowCentre.z - center.z;
+            float s = radius + faceRadius;
             float d = o.z * light.z;
             d = o.y * light.y + d;
             d = o.x * light.x + d;

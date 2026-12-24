@@ -12548,3 +12548,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - LEVERS: `T* const& x = member;` often replaces a volatile re-read; resize(0) calls erase out of line and may replace the C_ERASE / EraseCall stand-ins.
 - Stays, best plain form in bytes: UpdateWheelContact 13, 0x41ca70 6, SegmentInfo::Update 1, 0x4021b0 3, 0x4a3a00 3, AvoidObstacles 6, 0x433bc0 8, ModelObject::Draw 5, Respond's four-term sum 20, 0x49c130 14, CityLight 10, DrawRepair 17.
 - Ugly without a tag, open: SceneNode::SceneNode 0x4b2830 (raw offsets through volatile pointers), five particle spawners in unk_479170, volatiles in unk_4ba5f0, 4563e0, 452530, 45ad10, 43f9e0, 403230.
+
+## Iteration 340, fourth part (the shadow planes have one storage) (2026-12-24)
+
+- BEHAVIOUR BUG FIXED: ParallelShadow::Prepare writes and ProjectMeshes reads one g_shadowPlanes[3] now (they were two storages); g_shadowRadius (0x5096e4) and g_shadowCentre (0x5096e8) are two variables. Both functions exact; Prepare holds one
+  steered name (`right`) instead of six. mkdata finds no split variable any more.
+- Cause (traced): only the third light test needed help, the light row must be numbered after the caster's row; parameter numbers come from a last-in first-out free list. Lead: with one plain Dot() (x, y, z) everywhere VC6 itself gives the original's
+  orders in the light tests and in plane 0; planes 1 and 2 are left (12 lines; needs number(c.x) + 2 * number(plane 0 normal.x) = 2046 or 2047, is 2012): prepare_340_uniform_dot.patch, a diff between two scratch texts.
+- x87check.py stops with a KeyError on many functions (also these two): to be repaired.

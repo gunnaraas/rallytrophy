@@ -299,13 +299,7 @@ address,name,type,evidence
 0x5093f8,g_tireSetNumberText,char[],itoa buffer for the set number in data/global/dynamics/tire
 0x509418,g_physicsRate,float,physics steps per second
 0x50941c,g_physicsStep,float,seconds per physics step (1 / rate)
-0x509500,g_shadowPlane0Normal,Vec3,first projection plane
 0x509500,g_shadowPlanes,ShadowPlane[3],the three projection planes (read by ProjectMeshes)
-0x50950c,g_shadowPlane0Dist,float,its distance
-0x509510,g_shadowPlane1Normal,Vec3,second projection plane
-0x50951c,g_shadowPlane1Dist,float,its distance
-0x509520,g_shadowPlane2Normal,Vec3,third projection plane
-0x50952c,g_shadowPlane2Dist,float,its distance
 0x509540,g_shadowAxes,ShadowAxes,scaled y and x axis of the shadow view
 0x509560,g_shadowAxisY,Vec3,y axis of the shadow view
 0x509570,g_shadowAxisX,Vec3,x axis of the shadow view
@@ -318,6 +312,8 @@ address,name,type,evidence
 0x5096d8,g_shadowScaleX,float,0.5 / half width
 0x5096dc,g_shadowHalfHeight,float,half height of the shadow map view
 0x5096e0,g_shadowHalfWidth,float,half width of the shadow map view
+0x5096e4,g_shadowRadius,float,radius of the lead object in the shadow pass
+0x5096e8,g_shadowCentre,Vec3,centre of the lead object in world space in the shadow pass
 0x561af8,g_shadowLight,ShadowLight,"ambient light the lookup tables are built from, and its average"
 0x561b78,g_uvOffsets8,float[],"u, v pairs in steps of 1/8"
 0x561b98,g_uvOffsets16,float[],"u, v pairs in steps of 1/16"

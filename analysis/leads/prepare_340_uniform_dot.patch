@@ -1,0 +1,36 @@
+--- exact.cpp
++++ uniform_dot.cpp
+@@ -520,2 +520,3 @@
+ static __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
++static inline float DotN(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+ // 2026-12-23 (iteration 331, form of iteration 330): the inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
+@@ -554,3 +555,3 @@
+         Vec3 c;
+-        if (DotFromZ(lead->world.Row(2), LightRow(2)) <= 0.0f) {
++        if (DotN(lead->world.Row(2), LightRow(2)) <= 0.0f) {
+             g_shadowPlanes[0].normal = lead->world.Row(2);
+@@ -563,4 +564,4 @@
+         }
+-        g_shadowPlanes[0].dist = DotXZY(g_shadowPlanes[0].normal, c);
+-        if (DotFromZ(lead->world.Row(1), LightRow(2)) <= 0.0f) {
++        g_shadowPlanes[0].dist = DotN(g_shadowPlanes[0].normal, c);
++        if (DotN(lead->world.Row(1), LightRow(2)) <= 0.0f) {
+             g_shadowPlanes[1].normal = lead->world.Row(1);
+@@ -573,5 +574,5 @@
+         }
+-        g_shadowPlanes[1].dist = DotFromZ(g_shadowPlanes[1].normal, c);
++        g_shadowPlanes[1].dist = DotN(c, g_shadowPlanes[1].normal);
+         const Vec3& right = lead->world.Row(0);
+-        if (DotFromZ(right, LightRow(2)) <= 0.0f) {
++        if (DotN(right, LightRow(2)) <= 0.0f) {
+             g_shadowPlanes[2].normal = right;
+@@ -584,3 +585,3 @@
+         }
+-        g_shadowPlanes[2].dist = DotFromZ(g_shadowPlanes[2].normal, c);
++        g_shadowPlanes[2].dist = DotN(c, g_shadowPlanes[2].normal);
+         Vec3 lo = lead->boundsA.a;
+@@ -666,3 +667,3 @@
+                 // ec81b350).
+-                float dist = DotFromZ(d, LightRow(2));
++                float dist = DotN(d, LightRow(2));
+                 if (dist >= -r) {

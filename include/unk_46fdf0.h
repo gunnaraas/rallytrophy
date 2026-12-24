@@ -273,14 +273,6 @@ struct ShadowMeshNodeRaw {
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).
-// OPEN (2026-12-24, iteration 340): these six are g_shadowPlanes[0..2] (normal, dist); as members of the array Prepare differs in one operand order (4 lines),
-// which no symbol count settles. Until then a linked program needs both names on one address.
-extern Vec3 g_shadowPlane0Normal;  // 0x509500
-extern float g_shadowPlane0Dist;   // 0x50950c
-extern Vec3 g_shadowPlane1Normal;  // 0x509510
-extern float g_shadowPlane1Dist;   // 0x50951c
-extern Vec3 g_shadowPlane2Normal;  // 0x509520
-extern float g_shadowPlane2Dist;   // 0x50952c
 extern Vec3 g_shadowAxisY;  // 0x509560
 extern Vec3 g_shadowAxisX;  // 0x509570
 // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
@@ -301,6 +293,8 @@ extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
 extern int g_renderToTexture;                // nonzero: the device can render into textures [0x5012e4]
 
 // The same memory as the structured views ProjectMeshes uses.
+// 2026-12-24 (iteration 340): one storage: g_shadowPlane0..2Normal / Dist were g_shadowPlanes[0..2], and g_shadowSphere was the two variables g_shadowRadius
+// and g_shadowCentre (previous declarations: commit 14e29c31).
 struct ShadowPlane {
     ShadowPlane() {}                   // empty ctor/dtor like ClipPlane (iteration 188: one object, one name)
     ~ShadowPlane() {}
@@ -313,10 +307,6 @@ struct ShadowAxes {                    // 0x509540: the shadow texture's axes in
     MatrixRow u;                       // 0x509550
     float unk1c;
 };
-struct ShadowSphere {                  // 0x5096e4: bounding sphere of the lead object
-    float radius;
-    Vec3 centre;                       // 0x5096e8
-};
 extern ShadowPlane g_shadowPlanes[3];  // 0x509500
 extern ShadowAxes g_shadowAxes;        // 0x509540
 extern int g_shadowVertexBase;         // 0x5096c0: next output vertex index
@@ -324,7 +314,8 @@ extern CasterVertex* g_shadowVertexOut; // 0x5096c4
 extern WORD* g_shadowIndexOut;         // 0x5096c8
 extern int g_shadowVertexCount;        // 0x5096cc
 extern int g_shadowTriangleCount;      // 0x5096d0
-extern ShadowSphere g_shadowSphere;    // 0x5096e4
+extern float g_shadowRadius;           // 0x5096e4: bounding sphere of the lead object
+extern Vec3 g_shadowCentre;            // 0x5096e8
 extern WORD g_shadowRemap[0x4000];     // 0x5596f8
 
 // Scan-converter state (file statics 0x5094d0-0x50953c; written by the software back end).
