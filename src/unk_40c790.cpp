@@ -1786,6 +1786,12 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // three places: Config::Load takes two arguments, RainEffect is 0x5c bytes, and the first append of env calls _Eos instead of expanding it. The ring loop, the limit in memory and
 // edx = 0xb / ecx = 1 are the same. This text with the two-argument Load gives the 1.00 code too, except for the same 6 bytes (0xb / 1). Inline budget: that text has 1941 nodes, this
 // one 1945, and the _Eos call flips between 1942 and 1943 (inlsim.py), so with the same 55 inline sites the original has 1943 to 1946 nodes here: a filter for new spellings.
+// 2026-12-24 (iteration 338, code unchanged: 6). CORRECTION to iteration 336, whose "`rings` lives in memory" is not the original's cause. Its slot [esp+0x38] is shared with the throw's const char*
+// temporary. Compiled: a `rings` whose address is taken (dead `if (0) f(&rings)`) gets a slot of its own ([esp+0x58]) and other slots move; in a block of its own the frame is 8 bytes smaller;
+// volatile is compared in memory (`cmp esi,[esp+0x38]`); in a struct with the glow or ring size 393 lines or more. None of these is the original.
+// The condition, counted again: the third split leaves seven numbers, taken from the top (39, 113, 109, 100, 99, 97, 23); -1 / 0xb / 1 get the 4th to 6th. The original needs 0xb on the last one:
+// two numbers fewer, or two more pieces taken before -1. The 33 forms traced here with otherwise equal code all keep seven and three (loader through a local or an inline getter, `rings` as
+// a class, union, const or reference, do-while, sky / size / digit locals). The loop or one ring in an inline helper with Stage* changes both counts, but also the frame (379 / 275 lines).
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage

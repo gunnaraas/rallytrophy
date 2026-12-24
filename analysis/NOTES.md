@@ -12411,3 +12411,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Nearly natural, left as they are: Stage::AddPoint 4 bytes, CarLight::Render 2, Collide's ScaleEdge 6, ProjectMeshes without `face` 6, Prepare 2 to 14, MeshSet::Interp 3, UpdatePredictedTarget 4, TraceNodeSweep 4
   (lead tracenodesweep_337_whole_vectors.patch).
 - Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 400.
+
+## Iteration 338, first part (Respond complete) (2026-12-24)
+
+- CarBody::Respond 0x41ef60: unwind table equal now (unused3 at -304), code exact in 1.01 and 1.00. The missing local is a named value of loop 2: `float grip = SurfaceValue(...) * 9.81f;`. Which value had the name is a guess (the
+  friction before `* 9.81f` or the elasticity before `imp *` give the same). ehcheck 2 -> 1; the last one is CreateTextRenderers (closed, iteration 337). The leads respond_*.patch are obsolete.
+- Stage::InitEnvironment, CORRECTION to 336: "`rings` lives in memory" is not the original's cause (there it shares [esp+0x38] with the throw's temporary; every form that keeps it in memory moves the frame: 94 to 602 lines).
+  Condition recounted: the third region split leaves seven web numbers and -1 / 0xb / 1 take the 4th to 6th; the original needs 0xb on the last one: two numbers fewer, or two more pieces taken before -1. 33 forms with equal
+  code all keep seven and three. Open lead: the web of &texCache shared by SetBase and AddLayer is one of the seven; no form found that unshares it.

@@ -1545,6 +1545,10 @@ static inline void ClampAbove(float& v, float low)
 // reciprocals are the helpers shared with ResolveContacts, loop 3's `d` is `dir`. Previous lines: commit 07a310e4. unused3 is at -300 now (was -328, original -304).
 // Second witness: with the triangle's id as an int (it was one there) this text also gives the 1.00 function 0x41d420 instruction for instruction, as the previous text did;
 // the 1.00 unwind table is the same as 1.01's (23 states, state 17 at -304). A second element pointer for loop 2 or loop 3 gives -304 but changes the code (30 / 38 lines).
+// 2026-12-24 (iteration 338): code exact and unwind table equal: unused3 is at -304. The missing 4-byte local is a named value of loop 2; `grip` (the limit passed to GripForce),
+// the surface's friction before `* 9.81f` or the surface's elasticity before `imp *` each give the original's code and slot, so which one had a name is a guess. Names for the
+// inverse length, the speed, the force, the denominator of k, the normal velocity and the friction in loop 3 change the code. With this sum unused3's name has to fall in hash bucket
+// 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or arm do not. A selected scale as a Vec3 of its own is not optimised away, so the object is unused.
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
@@ -1631,7 +1635,9 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                     Scale(vel, DAT_004e1348 / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
-                    ct->f = GripForce(imp * invDt, tl * invDt, SurfaceValue(stage->bodyFriction, ct) * 9.81f);
+                    // 2026-12-24 (iteration 338): the grip limit named; its 4 bytes give unused3 (loop 3) the original's unwind slot. Previous line: commit 4b5812f9.
+                    float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
+                    ct->f = GripForce(imp * invDt, tl * invDt, grip);
                     Vec3 dd = ct->dir;
                     Vec3 fv = dd;
                     fv *= ct->f;
