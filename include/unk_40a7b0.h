@@ -38,7 +38,7 @@ struct U40A7B0Target {
 class CarBody;
 class RaceMode;
 class Stage;
-struct U40Empty { ~U40Empty() {} };
+// 2026-12-24 (iteration 339): U40Empty, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-15 (iteration 219, EH findings B): the owner's pos/mat are ScenePoint / SceneTransform: the original's unwind states 0/1
 // destroy the members at this+0 and this+0xc with empty destructors (folded to 0x402c90). The old declarations:
 #if 0

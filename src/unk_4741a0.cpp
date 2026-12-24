@@ -106,7 +106,7 @@ SkidMarks::SkidMarks()
         *(float*)(mark + 0xa4) = *(float*)(mark + 0xa8) = 0;
     }
     boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): was flags (0xcc)
-    SetFlag04(1);
+    SetBaked(1);
     {
         SkStr* st = (SkStr*)&name; // 2026-12-15 (iteration 237): SceneNode::name through the SkStr stand-in (was nameStorage)
         const char* s = "SkidMark";

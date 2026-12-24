@@ -14,12 +14,17 @@ public:
     ModelObject(ModelObject* source, const MeshMaterial* material, float size); // 0x4a6ac0: glow copy
     virtual ~ModelObject();                          // 0x4a6cb0 (scalar deleting dtor 0x4a68f0)
     void RebuildTriangleCache();                     // 0x4a6d30
-    void UpdateBoundsFromMesh();                     // 0x4a6dc0
+    // 2026-12-24 (iteration 339): the vtable 0x4e2930 overrides slots 2..8; they were declared non-virtual (slot 5 as Draw) and slots 3, 4
+    // and 6 were missing. Previous lines: commit 0d22901a
+    virtual void UpdateBoundsFromMesh();             // 0x4a6dc0 (slot 2)
+    virtual void Slot3();                            // 0x4a6e50: boundsB = the own bounds and the children's
+    virtual void Slot4(SceneSphere* sphere);         // 0x4a70e0: the first mesh's vertices into the sphere's point list
+    virtual void Render(class RenderDevice* device, class Camera* camera); // 0x4a73d0 (slot 5)
+    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // 0x4a7170 (slot 6)
+    virtual void SetBaked(int baked);                // 0x4a75a0 (slot 7)
+    virtual int CheckTriangles();                    // 0x4a7920 (slot 8)
     void CopyModel(const ModelObject* source);       // 0x4a7560
     int GetLightState();                             // 0x4b3050 (SceneNode)
-    void Draw(class RenderDevice* device, class Camera* camera); // 0x4a73d0
-    void SetBaked(int baked);                        // 0x4a75a0
-    int CheckTriangles();                            // 0x4a7920
     void TintVertices(const float* rgb);             // 0x4a7b80
     MeshNode* FirstMesh();                           // 0x4649b0: meshes.At(0), out of line (the car TU; was ModelFilePart::FirstMesh, 2026-12-15 iteration 245)
     MeshList meshes;                                 // 0x124

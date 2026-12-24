@@ -202,6 +202,7 @@ public:
 #endif
     void Spawn(int type, float a, float b, Wheel* wheel, CarBody* body); // 0x47c790
     virtual void Render(RenderDevice* device, Camera* camera); // 0x47c8a0
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
     Particle* SpawnCoreA(float rate);  // 0x47cd60
     Particle* SpawnCoreB(float rate);  // 0x47d500

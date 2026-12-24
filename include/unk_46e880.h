@@ -56,6 +56,7 @@ public:
     virtual ~CarLight();               // 0x46e9f0 (scalar deleting dtor 0x46e9d0)
     void SetSize(float s);             // 0x46ea00
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46ea20 (slot 5, SceneNode::Render)
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
 #if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     Vec3& Right() { return *(Vec3*)&world.m[0]; }      // the lamp's world axes (rows of its matrix)

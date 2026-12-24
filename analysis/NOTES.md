@@ -12496,3 +12496,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   0x500e9c..0x5012d0: a pace-note table.
 - SetupDlgProc (0x4a2440) flipped after the merge and was settled by moving GetDefaultPoint and AnsiToWide into unk_481390.h; it was exact at +2 to +46 symbols except 9, 29, 34. Parameter names in member declarations do not count there.
 - phantoms 211 -> 214: StrT::assign, InlStr::Grow, InlStr::Eos (stand-ins StageScreen::Setup needs; with four real std::string members Setup is exact but Layout 0x421fa0 is not). To be removed with the string work.
+
+## Iteration 339, fourth part (ModelObject complete, every vtable right) (2026-12-24)
+
+- THE TOTAL IS NOW 2102: 0x4a6e50 (642), 0x4a70e0 (129) and 0x4a7170 (604), ModelObject's vtable slots 3, 4 and 6, written and exact (two fakematch tags). Exact: 2100. linkcheck: 2 untracked pieces left.
+- WRONG VTABLE SLOTS 24 -> 0. ModelObject's and CarBody's overrides are virtual; nine effect classes override slot 6 (Draw calls Render); EffectBase::Clear is gone; RaceMode Update / Slot4 / Reset are pure. After the merge WindowRain::Draw
+  had the old parameter types and so was a new slot 9 instead of the override: a signature that differs from the base is silent in C++, linkcheck's vtable section is the check for it.
+- Symbol-count ties, settled by real changes: StageConfigLoader::LoadConfig by retiring seven classes nobody used (AnimVec, SVirtual, StVirt, U40Empty, NodeTag, NodeTag0, SpriteBase); SetupDlgProc by naming the 16 controls of the dialog
+  in an enum (each enumerator is a symbol; #define is not).
+- New tool: tools/unused.py [src/FILE] lists classes, methods and externs in include/ that no code uses. Left: Elem16A, Elem16B, VidPoly, SceneDt, FlareString, FlareStringInl, Raw3, EnvVec, EnvBlock.
+- How to measure a tie: compile copies with k = 1..63 extra `extern int` after the last #include and note which k are exact; then look for a real change of that size.

@@ -31,6 +31,7 @@ public:
     ~CarEmitterC();                    // 0x47b550 (scalar deleting dtor 0x47b530)
     void Update(float dt);             // 0x47b560
     virtual void Render(RenderDevice* device, Camera* camera); // 0x47b730
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void Emit(const Vec3* origin, const Vec3* dir, float scale, float age); // 0x47bf80
     void SpawnOne(float cost, float scale, float age); // 0x47c1a0
 

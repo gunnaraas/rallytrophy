@@ -52,7 +52,7 @@ typedef void Generated_4773b0();
 // FUNCTION: RALLYTROPHY 0x4773d0
 WheelSpray::WheelSpray()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 

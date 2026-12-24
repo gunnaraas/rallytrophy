@@ -14,6 +14,24 @@
 #include "loading_screen.h"
 #include "unk_4acd60.h"
 #include "x87_xform.h"
+#include "draw_queue.h"
+
+unsigned short __cdecl SaveSceneControlWord();             // 0x4a7da0
+void __cdecl RestoreSceneControlWord(unsigned short word); // 0x4a7d90
+
+// 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
+inline void DrawQueue::Add(MeshChunk* const& chunk)
+{
+    MeshMaterial* material = chunk->material;
+    if (material->kind1c != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
+        if (material->overlay)
+            c.push_back(chunk);
+        else
+            b.push_back(chunk);
+    } else {
+        a.push_back(chunk);
+    }
+}
 
 static inline int ClampByte(int value)
 {
@@ -95,6 +113,101 @@ void ModelObject::UpdateBoundsFromMesh()
     if (mesh) {
         mesh->ComputeBoundsAndSphere();
         boundsA = mesh->bounds;
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a6e50
+// 2026-12-24 (iteration 339): slot 3 (SceneNode::Slot3 0x4b2d50 is the plain node's): the bounds of the object and its children. boundsB
+// starts as the own bounds and grows by the box of every child in world space; the sphere around it has the box's centre and half diagonal.
+// The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `boundsB = boundsA` stays
+// inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
+void ModelObject::Slot3()
+{
+    boundsB = boundsA;
+    if (firstChild) {
+        unsigned short savedWord = SaveSceneControlWord();
+        for (SceneNode* node = firstChild; node; node = node->next)
+            node->Slot3();
+        for (SceneNode* child = firstChild; child; child = child->next) {
+            if ((child->flags & 4) && (child->boundsB.flags & 2)) {
+                if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
+                if (child->boundsB.a.y < boundsB.a.y) boundsB.a.y = child->boundsB.a.y;
+                if (child->boundsB.a.z < boundsB.a.z) boundsB.a.z = child->boundsB.a.z;
+                if (child->boundsB.b.x > boundsB.b.x) boundsB.b.x = child->boundsB.b.x;
+                if (child->boundsB.b.y > boundsB.b.y) boundsB.b.y = child->boundsB.b.y;
+                if (child->boundsB.b.z > boundsB.b.z) boundsB.b.z = child->boundsB.b.z;
+            }
+        }
+        {
+            ScenePoint half = boundsB.b - boundsB.a;
+            half *= 0.5f;
+            boundsB.d = half.Length();
+            boundsB.c = boundsB.b;
+            SceneBounds& bounds = boundsB; // fakematch: 2026-12-24 the flags byte is addressed through the bounds block ([edi+0x2c]), not `this`
+            bounds.flags |= 3;
+        }
+        boundsB.c += boundsB.a;
+        boundsB.c.x *= 0.5f;
+        boundsB.c.y *= 0.5f;
+        boundsB.c.z *= 0.5f;
+        RestoreSceneControlWord(savedWord);
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a70e0
+// 2026-12-24 (iteration 339): slot 4: hands the children's and the own first mesh's vertices to the sphere's point list.
+void ModelObject::Slot4(SceneSphere* sphere)
+{
+    for (SceneNode* child = firstChild; child; child = child->next) {
+        if (child->firstChild) child->Slot4(sphere);
+    }
+    MeshNode* mesh = meshes.FindByRadiusSquared(0);
+    if (mesh) {
+        for (unsigned i = 0; i < mesh->chunks.size(); i++)
+            sphere->AppendVertices(mesh->chunks[i]->vertices, mesh->chunks[i]->count, 0);
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a7170
+// 2026-12-24 (iteration 339): slot 6: queues the chunks of the mesh whose radius band contains the camera distance, each with its depth
+// along the camera axis (DrawContext::DrawViews 0x4b8160 calls it with the global queue; Render 0x4a73d0 is the direct counterpart).
+// fakematch: 2026-12-24 two things follow the original's code, not a visible reason: the depth is summed x, z, y (it numbers offset.z before
+// offset.y and so gives the operand order of both sums), and the second loop copies *it for the queue after the light store (scheduler tie).
+void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
+{
+    if (queue) {
+        int lightState = GetLightState();
+        if (flags & 4) {
+            ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
+            MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
+            if (mesh) {
+                float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
+                std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
+                std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
+                for (; it != end; ++it) {
+                    MeshChunk* chunk = *it;
+                    (*it)->lightState = lightState;
+                    (*it)->transformOwner = 0;
+                    (*it)->depth = depth;
+                    queue->Add(chunk);
+                }
+            }
+        } else {
+            ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
+            MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
+            if (mesh) {
+                float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
+                std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
+                std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
+                for (; it != end; ++it) {
+                    (*it)->lightState = lightState;
+                    MeshChunk* chunk = *it;
+                    (*it)->transformOwner = this;
+                    (*it)->depth = depth;
+                    queue->Add(chunk);
+                }
+            }
+        }
     }
 }
 
@@ -190,7 +303,7 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
 // ScenePoints). Keep begin() before end() and the lightState store before the transformOwner store. Draws the mesh
 // whose radius band contains the camera distance (squared), through the device.
 // History: analysis/history/model_triangle_cache.md
-void ModelObject::Draw(RenderDevice* device, Camera* camera)
+void ModelObject::Render(RenderDevice* device, Camera* camera)
 {
     int baked = flags & 4;
     MeshNode* mesh;
@@ -246,7 +359,7 @@ void ModelObject::SetBaked(int baked)
             mesh->TransformNormals(local.m);
         }
         if (!(boundsA.flags & 3)) {
-            Slot2();
+            UpdateBoundsFromMesh();
         } else {
             ScenePoint center;
             X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);

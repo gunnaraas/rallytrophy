@@ -30,7 +30,7 @@ extern float g_uvCells16[];  // 0x561cb8
 // FUNCTION: RALLYTROPHY 0x47c460
 CarParticles::CarParticles()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 

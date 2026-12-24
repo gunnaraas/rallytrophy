@@ -398,3 +398,6 @@ entry,size,note
 0x4b5350,10,BasisMatrix::identity: initialiser wrapper
 0x4b5400,12,BasisMatrix::identity: atexit registration
 0x4b5410,31,BasisMatrix::identity: guarded destructor
+0x4a6e50,642,"ModelObject vtable slot 3: bounds of the object and its children (data referenced at 0x4e293c)"
+0x4a70e0,129,"ModelObject vtable slot 4: vertices of the first mesh into a SceneSphere (data referenced at 0x4e2940)"
+0x4a7170,604,"ModelObject vtable slot 6: queues the visible mesh's chunks (data referenced at 0x4e2948)"

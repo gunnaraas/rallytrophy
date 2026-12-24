@@ -25,6 +25,7 @@ public:
 #endif
     float Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body); // 0x479490
     virtual void Render(RenderDevice* device, Camera* camera); // 0x479530
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
     // The five spawn cores; each returns the emission ratio (0..1) it computed.
     float SpawnCore1(float scale, float age); // 0x4799f0

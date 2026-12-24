@@ -11,6 +11,7 @@ public:
     ~ExhaustSmoke();                   // 0x4780e0
     void Update(float dt);             // 0x4780f0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x478220
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age); // 0x4786a0
 };
 

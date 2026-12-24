@@ -1162,11 +1162,11 @@ class RaceMode {
 public:
     RaceMode();                        // 0x485bb0
     virtual ~RaceMode();               // slot 0; 0x485da0
-    virtual void Update(int dt);       // slot 1
+    virtual void Update(int dt) = 0;   // slot 1 (2026-12-24, iteration 339: slots 1, 4 and 5 are pure, __purecall in the vtable)
     virtual void Lock();               // slot 2
     virtual void Unlock();             // slot 3
-    virtual void Slot4(int mode);
-    virtual void Reset(int mode);      // slot 5
+    virtual void Slot4(int mode) = 0;
+    virtual void Reset(int mode) = 0;  // slot 5
     virtual void Slot6();
     virtual bool Slot7();
     virtual void Slot8();

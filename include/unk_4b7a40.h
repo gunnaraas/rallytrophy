@@ -148,23 +148,8 @@ public:
     int TestSized(SceneBounds* bounds, SceneTransform* world, float size); // 0x4bad30
 };
 #endif
-// The transparent-pass queue (global 0x57bda0).
-// 2026-12-14 (iteration 175): the one definition (was DrawQueueX in unk_4bc680.h, defined as the 0x57bda0 global in
-// view_static_init.cpp; here only Flush/Begin were visible). The vectors a/b/c are the opaque, transparent and overlay lists.
-class DrawQueue {
-public:
-    DrawQueue();                                        // 0x4bc970
-    void Flush(DrawDevice* device, int flag);           // 0x4bcb50
-    void Begin(DrawDevice* device);                     // 0x4bce80
-    int one;                                            // 0x0
-    int unk4[2];
-    int count;                                          // 0xc
-    int zero;                                           // 0x10
-    char body[0x6014 - 0x14];
-    std::vector<void*> a;                               // 0x6014
-    std::vector<void*> b;                               // 0x6024
-    std::vector<void*> c;                               // 0x6034
-};
+// 2026-12-24 (iteration 339): DrawQueue moved to include/draw_queue.h (ModelObject::Draw 0x4a7170 fills it and cannot include this file).
+#include "draw_queue.h"
 // Global vector at 0x581db4: its size() and erase() are out of line (0x414460, 0x484380) in the inlined resize(0).
 class DrawVec : public std::vector<void*> {
 public:

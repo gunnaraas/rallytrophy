@@ -63,6 +63,7 @@ public:
     void Expire();                     // 0x474600
     void AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int id); // 0x4746b0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x474a80
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
 #if 0 // 2026-12-15 (iteration 237): SceneNode members (id, boundsA.flags, name)
     BYTE unk4[4];

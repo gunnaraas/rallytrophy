@@ -22,9 +22,7 @@ struct SpriteColor {
 // Empty base with an (empty) destructor: gives Sprite's constructor its sixth EH unwind state without changing the layout.
 // Only the translation unit that defines the Sprite constructor/destructor (define SPRITE_EH_LAYOUT) sees the
 // unwind states; elsewhere the extra destructors would change the callers' code.
-struct SpriteBase {
-    ~SpriteBase() {}
-};
+// 2026-12-24 (iteration 339): SpriteBase, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 
 // 2026-12-15 (iteration 219): the original's Sprite has an EH-destroyed member at 0x84 (unwind state between unk70 and unk88),
 // not a base at 0 (ehcheck.py): the dword at 0x84 is this word-sized class with an (empty) destructor.

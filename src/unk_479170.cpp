@@ -38,7 +38,7 @@ static float s_fadeIn[5];  // 0x563f28: 1 / FADE_AT
 // FUNCTION: RALLYTROPHY 0x479170
 CarEmitterB::CarEmitterB()
 {
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
     if (!s_tablesReady) {
         s_tablesReady = 1;

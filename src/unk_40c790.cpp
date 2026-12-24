@@ -635,7 +635,7 @@ Stage::Stage(int a, int b, int c, int d)
         ModelObject* t = (ModelObject*)mf1.blocks[i];
         blockObjs.push_back(t);
         blockObjs[i]->TintVertices(&scene.meshTint.x);
-        blockObjs[i]->SetFlag04(1);
+        blockObjs[i]->SetBaked(1);
         blockObjs[i]->RebuildTriangleCache();
         blockObjs[i]->id = 1;
         ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
@@ -760,7 +760,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
     for (i = 0; i < (int)mf3.blocks.size(); i++) {
         colBlocks.push_back((ModelObject*)mf3.blocks[i]);
-        colBlocks[i]->SetFlag04(1);
+        colBlocks[i]->SetBaked(1);
         ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColBlocks, (float)(i + 1) / (float)(int)mf3.blocks.size()));
     }
     for (n = 0; n < colBlocks.size(); n++) {
@@ -793,7 +793,7 @@ Stage::Stage(int a, int b, int c, int d)
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
                 throw std::runtime_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
             }
-            (p)->SetFlag04(1);
+            (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
             m->p->BuildTree(0x10);
@@ -1192,7 +1192,7 @@ void StageGrid::Build()
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
-                o->SetFlag04(1);
+                o->SetBaked(1);
             if (o->type == 1)
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
@@ -1250,7 +1250,7 @@ void StageGrid::Build()
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
-                o->SetFlag04(1);
+                o->SetBaked(1);
             if (o->type == 1)
                 ((ModelObject*)o)->RebuildTriangleCache();
         }

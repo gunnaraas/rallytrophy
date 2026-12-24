@@ -22,7 +22,9 @@ struct MeshMaterial {
 #endif
     unsigned char pad64[0x98 - 0x64];
     unsigned flags98;                  // 0x98 (bit 4 set by Stage::Load on the animal model)
-    unsigned flags;                    // 0x9c (bit 0x100 selected by 0x4b9b50)
+    unsigned flags;                    // 0x9c (bit 0x100 selected by 0x4b9b50; bits 0x4000 and 0x2000: DrawQueue::Add)
+    unsigned char padA0[0xc0 - 0xa0];
+    int overlay;                       // 0xc0 (Sprite::unkc0): nonzero = DrawQueue's overlay list (2026-12-24, iteration 339)
 };
 // Resource a chunk draws with (texture-like object, vtable slot 1 reloads it).
 struct ChunkResource {
@@ -38,7 +40,7 @@ struct MeshChunk {                     // element of MeshModel::chunks (0x38 byt
     unsigned short* indices;           // 0x08: three indices per triangle
     unsigned short count;              // 0x0c: vertex count
     unsigned short triangleCount;      // 0x0e
-    int pad10;
+    float depth;                       // 0x10: along the camera axis, the draw queue's sort key (2026-12-24, iteration 339)
     ChunkResource* resource;           // 0x14
     void* transformOwner;              // 0x18: object whose matrix draws this chunk (0 = untransformed)
     int pad1c, pad20;

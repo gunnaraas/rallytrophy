@@ -91,6 +91,7 @@ public:
     CityLight(SceneNode* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
     ~CityLight();                      // 0x46f300 (scalar deleting dtor 0x46f2e0)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46f360 (slot 5, SceneNode::Render)
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
 #if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
     const Vec3& Forward() const { return *(const Vec3*)&world.m[8]; }   // 0x80: facing of the lamp (the quad normal and the flare direction)

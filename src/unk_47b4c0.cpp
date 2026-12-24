@@ -27,7 +27,7 @@ extern "C" void fun_0040b0c0();
 CarEmitterC::CarEmitterC()
 {
     budget = 0.0f;
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 

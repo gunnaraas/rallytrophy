@@ -201,11 +201,11 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     device->SetMatrix(1);
     for (SceneNode** it = solids.m_data; it != solids.m_end; ++it) {
         if (*it)
-            (*it)->Draw(device, view, &g_drawQueue);
+            (*it)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
     }
     for (SceneNode** nit = normals.m_data; nit != normals.m_end; ++nit) {
         if (*nit)
-            (*nit)->Draw(device, view, &g_drawQueue);
+            (*nit)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
     }
     g_drawQueue.Flush(device, 1);
 }

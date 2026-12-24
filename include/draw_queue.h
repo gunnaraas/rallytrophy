@@ -1,0 +1,26 @@
+// The draw queue of the frame's mesh chunks (moved from include/unk_4b7a40.h, 2026-12-24, iteration 339).
+#ifndef DRAW_QUEUE_H
+#define DRAW_QUEUE_H
+#include <vector>
+class DrawDevice;
+struct MeshChunk;
+// The transparent-pass queue (global 0x57bda0).
+// 2026-12-14 (iteration 175): the one definition (was DrawQueueX in unk_4bc680.h, defined as the 0x57bda0 global in
+// view_static_init.cpp; here only Flush/Begin were visible). The vectors a/b/c are the opaque, transparent and overlay lists.
+// 2026-12-24 (iteration 339): their elements are the MeshChunks (were void*; ModelObject::Draw pushes them without a copy).
+class DrawQueue {
+public:
+    DrawQueue();                                        // 0x4bc970
+    void Flush(DrawDevice* device, int flag);           // 0x4bcb50
+    void Begin(DrawDevice* device);                     // 0x4bce80
+    void Add(MeshChunk* const& chunk);                 // inline in src/model_triangle_cache.cpp (its one user)
+    int one;                                            // 0x0
+    int unk4[2];
+    int count;                                          // 0xc
+    int zero;                                           // 0x10
+    char body[0x6014 - 0x14];
+    std::vector<MeshChunk*> a;                               // 0x6014
+    std::vector<MeshChunk*> b;                               // 0x6024
+    std::vector<MeshChunk*> c;                               // 0x6034
+};
+#endif

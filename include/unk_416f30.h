@@ -23,8 +23,8 @@ struct StageProp {                         // 0x24 bytes: a path segment (start,
 
 struct TriMesh;                            // collision triangle mesh (unk_418570.h)
 
-struct NodeTag0 { ~NodeTag0() {} };
-struct NodeTag : NodeTag0 { ~NodeTag() {} };
+// 2026-12-24 (iteration 339): NodeTag0, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
+// 2026-12-24 (iteration 339): NodeTag, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-15 (iteration 219, EH findings B): BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1
 // the one at this+0xc, i.e. the box corners min / max (ScenePoint, empty destructor; the dtor's own cast `*(const ScenePoint*)max` shows the type).
 // The old class head and corner declarations:

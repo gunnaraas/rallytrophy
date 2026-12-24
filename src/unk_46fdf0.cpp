@@ -329,7 +329,7 @@ void BuildColourLuts(const Vec3* light)
 ParallelShadow::ParallelShadow()
 {
     sysTexture = 0;
-    SetFlag04(1);
+    SetBaked(1);
     boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;

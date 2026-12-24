@@ -310,6 +310,27 @@ int SelectSavedDevice(void)
 }
 
 
+// 2026-12-24 (iteration 339): the controls of the setup dialog, named after what SetupDlgProc does with them (they were numbers; the names
+// are ours). 0x3eb and 0x3fa are check boxes of unknown meaning, 0x3fe to 0x40b the labels of the advanced options.
+enum SetupControl {
+    IDC_ADAPTER            = 0x3e8, // display adapter list
+    IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
+    IDC_TEXTURE_QUALITY    = 0x3ed,
+    IDC_TEXTURE_FILTER     = 0x3ee,
+    IDC_MIP_FILTER         = 0x3ef,
+    IDC_SOUND_DEVICE       = 0x3f2,
+    IDC_LANGUAGE           = 0x3f3,
+    IDC_REFRESH_RATE       = 0x3f4,
+    IDC_ANTIALIASING       = 0x3f5,
+    IDC_SPEAKERS           = 0x3f6,
+    IDC_JOWOOD_LOGO        = 0x3fb, // opens the web page of the publisher
+    IDC_BUGBEAR_LOGO       = 0x3fc, // opens the web page of the developer
+    IDC_ADVANCED           = 0x3fd, // switches the advanced options on and off
+    IDC_SAMPLE_RATE        = 0x404,
+    IDC_VOICES             = 0x406, // number of sound voices
+    IDC_LANGUAGE_LABEL     = 0x40d,
+};
+
 // FUNCTION: RALLYTROPHY 0x4a2440
 // Keep declaration order, but initialize found after binding devices: VC6
 // assigns stack slots by declaration and schedules stores by assignment.
@@ -319,15 +340,15 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     if (message == WM_INITDIALOG) {
         int item;
         g_setupAdvancedOptions = 0;
-        SendDlgItemMessageA(dialog, 1000, CB_RESETCONTENT, 0, 0);
+        SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_RESETCONTENT, 0, 0);
 
         bool found;
         std::vector<DeviceInfo>& devices = g_soundSystem->m_devices;
         found = false;
         unsigned int i;
         for (i = 0; i < devices.size(); i++) {
-            item = SendDlgItemMessageA(dialog, 0x3f2, CB_ADDSTRING, 0, (LPARAM)devices[i].name);
-            SendDlgItemMessageA(dialog, 0x3f2, CB_SETITEMDATA, item, i);
+            item = SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_ADDSTRING, 0, (LPARAM)devices[i].name);
+            SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETITEMDATA, item, i);
             if (!strcmp(devices[i].name, g_settings.device)) {
                 found = true;
                 g_selectedSoundDevice = i;
@@ -338,82 +359,82 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         }
 
         for (i = 0; (int)i < g_adapterEntries.m_count; i++) {
-            item = SendDlgItemMessageA(dialog, 1000, CB_ADDSTRING, 0, (LPARAM)g_adapterEntries[i].adapter->GetName());
-            SendDlgItemMessageA(dialog, 1000, CB_SETITEMDATA, item, i);
+            item = SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_ADDSTRING, 0, (LPARAM)g_adapterEntries[i].adapter->GetName());
+            SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETITEMDATA, item, i);
             if (!memcmp(g_adapterEntries[i].adapter->GetGuid(), &g_settings.adapter, sizeof(GUID))) {
                 g_selectedAdapter = i;
             }
         }
-        SendDlgItemMessageA(dialog, 1000, CB_SETCURSEL, g_selectedAdapter, 0);
-        SendDlgItemMessageA(dialog, 0x3f2, CB_SETCURSEL, g_selectedSoundDevice, 0);
+        SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETCURSEL, g_selectedAdapter, 0);
+        SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETCURSEL, g_selectedSoundDevice, 0);
         SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, g_settings.unk7c != 0, 0);
         SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
 
-        item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"Headphones");
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"Surround");
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 2);
-        item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"4 Speakers");
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 3);
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETCURSEL, g_settings.speakers, 0);
-        item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"11 khz");
-        SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"22 khz");
-        SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"44 khz");
-        SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x404, CB_SETCURSEL, g_settings.sampleRate, 0);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"8");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"16");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"24");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 2);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"32");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 3);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"40");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 4);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"48");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 5);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"56");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 6);
-        item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"64");
-        SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 7);
-        SendDlgItemMessageA(dialog, 0x406, CB_SETCURSEL, g_settings.voices, 0);
-        item = SendDlgItemMessageA(dialog, 0x3ed, CB_ADDSTRING, 0, (LPARAM)"High (32 Bits)");
-        SendDlgItemMessageA(dialog, 0x3ed, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x3ed, CB_ADDSTRING, 0, (LPARAM)"Medium (16 Bits)");
-        SendDlgItemMessageA(dialog, 0x3ed, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x3ed, CB_ADDSTRING, 0, (LPARAM)"Low (Compressed)");
-        SendDlgItemMessageA(dialog, 0x3ed, CB_SETITEMDATA, item, 2);
-        item = SendDlgItemMessageA(dialog, 0x3ee, CB_ADDSTRING, 0, (LPARAM)"Nearest");
-        SendDlgItemMessageA(dialog, 0x3ee, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x3ee, CB_ADDSTRING, 0, (LPARAM)"Linear");
-        SendDlgItemMessageA(dialog, 0x3ee, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x3ee, CB_ADDSTRING, 0, (LPARAM)"Anisotropic");
-        SendDlgItemMessageA(dialog, 0x3ee, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x3ee, CB_SETCURSEL, g_settings.textureFilter, 0);
-        item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"None");
-        SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 0);
-        item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"Nearest");
-        SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 1);
-        item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"Linear");
-        SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x3ef, CB_SETCURSEL, g_settings.mipFilter, 0);
+        item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
+        SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"Headphones");
+        SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"Surround");
+        SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 2);
+        item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"4 Speakers");
+        SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 3);
+        SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETCURSEL, g_settings.speakers, 0);
+        item = SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_ADDSTRING, 0, (LPARAM)"11 khz");
+        SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_ADDSTRING, 0, (LPARAM)"22 khz");
+        SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_ADDSTRING, 0, (LPARAM)"44 khz");
+        SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_SETITEMDATA, item, 2);
+        SendDlgItemMessageA(dialog, IDC_SAMPLE_RATE, CB_SETCURSEL, g_settings.sampleRate, 0);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"8");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"16");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"24");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 2);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"32");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 3);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"40");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 4);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"48");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 5);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"56");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 6);
+        item = SendDlgItemMessageA(dialog, IDC_VOICES, CB_ADDSTRING, 0, (LPARAM)"64");
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETITEMDATA, item, 7);
+        SendDlgItemMessageA(dialog, IDC_VOICES, CB_SETCURSEL, g_settings.voices, 0);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_ADDSTRING, 0, (LPARAM)"High (32 Bits)");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_ADDSTRING, 0, (LPARAM)"Medium (16 Bits)");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_ADDSTRING, 0, (LPARAM)"Low (Compressed)");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_SETITEMDATA, item, 2);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_ADDSTRING, 0, (LPARAM)"Nearest");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_ADDSTRING, 0, (LPARAM)"Linear");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_ADDSTRING, 0, (LPARAM)"Anisotropic");
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_SETITEMDATA, item, 2);
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_FILTER, CB_SETCURSEL, g_settings.textureFilter, 0);
+        item = SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_ADDSTRING, 0, (LPARAM)"None");
+        SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_SETITEMDATA, item, 0);
+        item = SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_ADDSTRING, 0, (LPARAM)"Nearest");
+        SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_SETITEMDATA, item, 1);
+        item = SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_ADDSTRING, 0, (LPARAM)"Linear");
+        SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_SETITEMDATA, item, 2);
+        SendDlgItemMessageA(dialog, IDC_MIP_FILTER, CB_SETCURSEL, g_settings.mipFilter, 0);
 
         for (int k = 0; k < GetLanguageCount(); k++) {
-            item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)GetLanguageName(k));
-            SendDlgItemMessageA(dialog, 0x3f3, CB_SETITEMDATA, item, k);
+            item = SendDlgItemMessageA(dialog, IDC_LANGUAGE, CB_ADDSTRING, 0, (LPARAM)GetLanguageName(k));
+            SendDlgItemMessageA(dialog, IDC_LANGUAGE, CB_SETITEMDATA, item, k);
         }
         if (g_settings.language >= GetLanguageCount()) {
             g_settings.language = 0;
         }
-        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(g_settings.language));
+        SendDlgItemMessageA(dialog, IDC_LANGUAGE, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(g_settings.language));
         if (GetLanguageCount() < 2) {
-            EnableWindow(GetDlgItem(dialog, 0x3f3), FALSE);
-            EnableWindow(GetDlgItem(dialog, 0x40d), FALSE);
+            EnableWindow(GetDlgItem(dialog, IDC_LANGUAGE), FALSE);
+            EnableWindow(GetDlgItem(dialog, IDC_LANGUAGE_LABEL), FALSE);
         }
 
         int quality;
@@ -428,12 +449,12 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             quality = 2;
             break;
         }
-        SendDlgItemMessageA(dialog, 0x3ed, CB_SETCURSEL, quality, 0);
+        SendDlgItemMessageA(dialog, IDC_TEXTURE_QUALITY, CB_SETCURSEL, quality, 0);
 
         SendMessageA(dialog, WM_SETICON, ICON_BIG, (LPARAM)g_appIcon);
         SendMessageA(dialog, WM_SETICON, ICON_SMALL, (LPARAM)g_appIcon);
-        SendDlgItemMessageA(dialog, 0x3fb, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage0);
-        SendDlgItemMessageA(dialog, 0x3fc, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage1);
+        SendDlgItemMessageA(dialog, IDC_JOWOOD_LOGO, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage0);
+        SendDlgItemMessageA(dialog, IDC_BUGBEAR_LOGO, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage1);
         FillDisplayModeCombo(dialog);
         return TRUE;
     } else if (message == WM_COMMAND) {
@@ -451,19 +472,19 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         } else if (LOWORD(wParam) == IDCANCEL) {
             EndDialog(dialog, 2);
             return TRUE;
-        } else if (LOWORD(wParam) == 0x3fb) {
+        } else if (LOWORD(wParam) == IDC_JOWOOD_LOGO) {
             ShellExecuteA(dialog, "open", "iexplore.exe", "http://www.jowood.com/", NULL, SW_SHOWNORMAL);
             return TRUE;
-        } else if (LOWORD(wParam) == 0x3fc) {
+        } else if (LOWORD(wParam) == IDC_BUGBEAR_LOGO) {
             ShellExecuteA(dialog, "open", "iexplore.exe", "http://www.bugbear.fi/", NULL, SW_SHOWNORMAL);
             return TRUE;
-        } else if (LOWORD(wParam) == 0x3fd) {
+        } else if (LOWORD(wParam) == IDC_ADVANCED) {
             g_setupAdvancedOptions = !g_setupAdvancedOptions;
-            EnableWindow(GetDlgItem(dialog, 0x3ed), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x3ef), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x3ee), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x3f4), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x3f5), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_TEXTURE_QUALITY), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_MIP_FILTER), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_TEXTURE_FILTER), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_REFRESH_RATE), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_ANTIALIASING), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x3fe), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x400), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x3ff), g_setupAdvancedOptions);
@@ -472,9 +493,9 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             EnableWindow(GetDlgItem(dialog, 0x402), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x403), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x409), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x404), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_SAMPLE_RATE), g_setupAdvancedOptions);
             EnableWindow(GetDlgItem(dialog, 0x40b), g_setupAdvancedOptions);
-            EnableWindow(GetDlgItem(dialog, 0x406), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, IDC_VOICES), g_setupAdvancedOptions);
         } else if (HIWORD(wParam) == CBN_SELENDOK) {
             int selected = SendMessageA((HWND)lParam, CB_GETCURSEL, 0, 0);
             int data = SendMessageA((HWND)lParam, CB_GETITEMDATA, selected, 0);
@@ -482,50 +503,50 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
                 return TRUE;
             }
             switch (LOWORD(wParam)) {
-            case 1000:
+            case IDC_ADAPTER:
                 if (data != g_selectedAdapter) {
                     g_selectedAdapter = data;
                     FillDisplayModeCombo(dialog);
                     return TRUE;
                 }
                 break;
-            case 0x3f2:
+            case IDC_SOUND_DEVICE:
                 g_selectedSoundDevice = data;
                 return TRUE;
-            case 0x3f6:
+            case IDC_SPEAKERS:
                 g_settings.speakers = data;
                 return TRUE;
-            case 0x3e9: {
+            case IDC_DISPLAY_MODE: {
                 std::vector<DisplayMode*>* modes = g_adapterEntries[g_selectedAdapter].adapter->GetModes();
                 g_adapterEntries[g_selectedAdapter].modeIndex = data;
                 g_adapterEntries[g_selectedAdapter].mode = (*modes)[data];
                 FillRefreshAndAntialiasCombos(dialog);
                 return TRUE;
             }
-            case 0x3f4:
+            case IDC_REFRESH_RATE:
                 g_adapterEntries[g_selectedAdapter].refresh = data;
                 g_settings.refresh = data;
                 return TRUE;
-            case 0x3f5:
+            case IDC_ANTIALIASING:
                 g_adapterEntries[g_selectedAdapter].antialias = data;
                 g_settings.antialias = data;
                 return TRUE;
-            case 0x3ed:
+            case IDC_TEXTURE_QUALITY:
                 g_settings.textureQuality = data;
                 return TRUE;
-            case 0x3ee:
+            case IDC_TEXTURE_FILTER:
                 g_settings.textureFilter = data;
                 return TRUE;
-            case 0x3ef:
+            case IDC_MIP_FILTER:
                 g_settings.mipFilter = data;
                 return TRUE;
-            case 0x3f3:
+            case IDC_LANGUAGE:
                 g_settings.language = data;
                 return TRUE;
-            case 0x404:
+            case IDC_SAMPLE_RATE:
                 g_settings.sampleRate = data;
                 return TRUE;
-            case 0x406:
+            case IDC_VOICES:
                 g_settings.voices = data;
                 break;
             }
@@ -540,7 +561,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 // Fills the display mode combo box with the selected adapter's modes.
 void FillDisplayModeCombo(HWND dialog)
 {
-    SendDlgItemMessageA(dialog, 0x3e9, CB_RESETCONTENT, 0, 0);
+    SendDlgItemMessageA(dialog, IDC_DISPLAY_MODE, CB_RESETCONTENT, 0, 0);
     std::vector<DisplayMode*>* modes = g_adapterEntries[g_selectedAdapter].adapter->GetModes();
     unsigned int i = 0;
     DisplayMode** first = modes->begin();
@@ -548,10 +569,10 @@ void FillDisplayModeCombo(HWND dialog)
         DisplayMode* mode = first[i];
         char text[80];
         sprintf(text, "%ld x %ld x %ld", mode->width, mode->height, mode->bpp);
-        int item = SendDlgItemMessageA(dialog, 0x3e9, CB_ADDSTRING, 0, (LPARAM)text);
-        SendDlgItemMessageA(dialog, 0x3e9, CB_SETITEMDATA, item, i);
+        int item = SendDlgItemMessageA(dialog, IDC_DISPLAY_MODE, CB_ADDSTRING, 0, (LPARAM)text);
+        SendDlgItemMessageA(dialog, IDC_DISPLAY_MODE, CB_SETITEMDATA, item, i);
         if (mode == g_adapterEntries[g_selectedAdapter].mode) {
-            SendDlgItemMessageA(dialog, 0x3e9, CB_SETCURSEL, item, 0);
+            SendDlgItemMessageA(dialog, IDC_DISPLAY_MODE, CB_SETCURSEL, item, 0);
         }
     }
     FillRefreshAndAntialiasCombos(dialog);
@@ -562,8 +583,8 @@ void FillDisplayModeCombo(HWND dialog)
 // selected mode and stores the resulting choices.
 void FillRefreshAndAntialiasCombos(HWND dialog)
 {
-    SendDlgItemMessageA(dialog, 0x3f4, CB_RESETCONTENT, 0, 0);
-    SendDlgItemMessageA(dialog, 0x3f5, CB_RESETCONTENT, 0, 0);
+    SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_RESETCONTENT, 0, 0);
+    SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_RESETCONTENT, 0, 0);
     DisplayMode* mode = g_adapterEntries[g_selectedAdapter].mode;
     int refresh = g_adapterEntries[g_selectedAdapter].refresh;
     int antialias = g_adapterEntries[g_selectedAdapter].antialias;
@@ -578,28 +599,28 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
         } else {
             sprintf(text, "%i Hz", mode->refresh[i]);
         }
-        item = SendDlgItemMessageA(dialog, 0x3f4, CB_ADDSTRING, 0, (LPARAM)text);
-        SendDlgItemMessageA(dialog, 0x3f4, CB_SETITEMDATA, item, mode->refresh[i]);
+        item = SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_ADDSTRING, 0, (LPARAM)text);
+        SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_SETITEMDATA, item, mode->refresh[i]);
         if (!selected) {
-            SendDlgItemMessageA(dialog, 0x3f4, CB_SETCURSEL, item, 0);
+            SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_SETCURSEL, item, 0);
             selected = 1;
         }
         if (refresh == mode->refresh[i]) {
-            SendDlgItemMessageA(dialog, 0x3f4, CB_SETCURSEL, item, 0);
+            SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_SETCURSEL, item, 0);
             selectedRefresh = mode->refresh[i];
             selected = 1;
         }
     }
-    item = SendDlgItemMessageA(dialog, 0x3f5, CB_ADDSTRING, 0, (LPARAM)"None");
-    SendDlgItemMessageA(dialog, 0x3f5, CB_SETITEMDATA, item, 0);
-    SendDlgItemMessageA(dialog, 0x3f5, CB_SETCURSEL, item, 0);
+    item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)"None");
+    SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, 0);
+    SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETCURSEL, item, 0);
     for (int samples = 2; samples <= 16; samples++) {
         if (mode->GetAntialias() & (1 << samples)) {
             sprintf(text, "%i samples", samples);
-            item = SendDlgItemMessageA(dialog, 0x3f5, CB_ADDSTRING, 0, (LPARAM)text);
-            SendDlgItemMessageA(dialog, 0x3f5, CB_SETITEMDATA, item, samples);
+            item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)text);
+            SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, samples);
             if (antialias == samples) {
-                SendDlgItemMessageA(dialog, 0x3f5, CB_SETCURSEL, item, 0);
+                SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETCURSEL, item, 0);
                 selectedAntialias = samples;
             }
         }

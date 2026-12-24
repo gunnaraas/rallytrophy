@@ -164,7 +164,7 @@ Wheel::~Wheel()
 void Wheel::LoadModel(const MeshModel* mesh)
 {
     tire.meshes.Insert(mesh, 0);
-    tire.Slot2();
+    tire.UpdateBoundsFromMesh();
     tire.name = "tire mesh";
 }
 

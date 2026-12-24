@@ -162,9 +162,9 @@ void SceneNode::Detach()
 
 // FUNCTION: RALLYTROPHY 0x4b3010
 // original: FUN_004b3010
-void SceneNode::SetFlag04(int on)
+void SceneNode::SetBaked(int baked)
 {
-    if (on) flags |= 4;
+    if (baked) flags |= 4;
     else flags &= ~4;
 }
 
@@ -186,10 +186,10 @@ void SceneNode::Slot1(void* view)
 
 // FUNCTION: RALLYTROPHY 0x4b2fc0
 // original: FUN_004b2fc0
-void SceneNode::Slot4(void* context)
+void SceneNode::Slot4(SceneSphere* sphere)
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
-        if (child->firstChild) child->Slot4(context);
+        if (child->firstChild) child->Slot4(sphere);
     }
 }
 

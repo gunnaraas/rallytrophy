@@ -80,12 +80,7 @@ struct StGridEntry {                   // 8 bytes
     int d[2];
 };
 #endif
-struct StVirt {                        // scene object: slot 0 dtor, slot 7 prepare
-    virtual ~StVirt();
-    virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
-    virtual void s5(); virtual void s6();
-    virtual void Prepare(int x);       // slot 7 (+0x1c), called with 1
-};
+// 2026-12-24 (iteration 339): StVirt, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 #if 0 // 2026-12-15 (iteration 237): MeshList::At (the Stage constructor reads the ModelObject's list)
 struct StMeshList { void* At(int i); };           // 0x4a6800
 #endif

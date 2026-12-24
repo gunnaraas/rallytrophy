@@ -55,7 +55,7 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
 };
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
 #endif
-class SVirtual { public: virtual ~SVirtual(); };   // slot 0 = scalar deleting dtor
+// 2026-12-24 (iteration 339): SVirtual, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-23 (iteration 323): SBodyAttach, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
 // 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles; old line:
 #if 0
@@ -129,14 +129,7 @@ struct AVec {
         return (float)sqrt(a * a + b * b + c * c);
     }
 };
-struct AnimVec : AVec {
-    AnimVec() {}
-    AnimVec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    AnimVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
-    ~AnimVec() {}
-    AnimVec& operator=(const AVec& v) { x = v.x; y = v.y; z = v.z; return *this; }
-    AnimVec& operator=(const ScenePoint& v) { x = v.x; y = v.y; z = v.z; return *this; }
-};
+// 2026-12-24 (iteration 339): AnimVec, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 struct StE10 { StE10() {} ~StE10() {} BYTE b[0x10]; };
 // 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
 // 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:

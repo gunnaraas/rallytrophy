@@ -145,7 +145,7 @@ void DrawQueue::Begin(DrawDevice* device)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcf30
-// SYMBOL: ?reserve@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXI@Z
-// std::vector<void*>::reserve
+// SYMBOL: ?reserve@?$vector@PAUMeshChunk@@V?$allocator@PAUMeshChunk@@@std@@@std@@QAEXI@Z
+// std::vector<MeshChunk*>::reserve
 typedef void Generated_4bcf30();
 

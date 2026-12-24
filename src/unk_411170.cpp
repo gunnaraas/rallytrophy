@@ -185,18 +185,18 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
     }
 }
 
-struct S6Delta : U40Empty { float x, y, z; };
-
 // FUNCTION: RALLYTROPHY 0x411520
 // History: analysis/history/unk_411170.md
 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectInSphere(TriCollector* out, S414Sphere* sph)`,
 // `S6Inner* in = (S6Inner*)&Cell((float*)sph)->lists;`, `d.x = sph->x;`, `d.z = sph->z;`, `d.y = sph->y;`, `float r = sph->r;`: commit 893319e).
+// 2026-12-24 (iteration 339): the delta is a Vec3; the stand-in S6Delta is gone, which also keeps LoadConfig 0x411600 on its symbol-count tie
+// (include/model_object.h and scene_object.h gained declarations). Previous lines: commit 0d22901a
 void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
     S6Inner* in = (S6Inner*)&Cell(&sph->center.x)->lists;
     for (int i = 0; i < in->Size(); i++) {
         S6Item* it = in->Item(i);
-        S6Delta d;
+        Vec3 d;
         d.x = sph->center.x;
         d.z = sph->center.z;
         d.y = sph->center.y;
