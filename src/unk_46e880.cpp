@@ -8,26 +8,22 @@
 #include <math.h>
 
 // The quad every light draws (original: 0x509420, 0x2c bytes per vertex).
-static EffectVertex s_quad[4];
+static SceneVertex s_quad[4];
 
 // Static initialiser of s_quad: wrapper (CRT table entry), vector constructor, atexit registration
 // and vector destructor thunk.
 
 // FUNCTION: RALLYTROPHY 0x46e880
 // SYMBOL: _$E21
-typedef void Generated_46e880();
 
 // FUNCTION: RALLYTROPHY 0x46e890
 // SYMBOL: _$E18
-typedef void Generated_46e890();
 
 // FUNCTION: RALLYTROPHY 0x46e8b0
 // SYMBOL: _$E20
-typedef void Generated_46e8b0();
 
 // FUNCTION: RALLYTROPHY 0x46e8c0
 // SYMBOL: _$E19
-typedef void Generated_46e8c0();
 
 // FUNCTION: RALLYTROPHY 0x46e8e0
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
@@ -75,7 +71,6 @@ CarLight::CarLight()
 
 // FUNCTION: RALLYTROPHY 0x46e9d0
 // SYMBOL: ??_GCarLight@@UAEPAXI@Z
-typedef void Generated_46e9d0();
 
 // FUNCTION: RALLYTROPHY 0x46e9f0
 CarLight::~CarLight()
@@ -204,8 +199,6 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x46ee90
 // SYMBOL: _$E28
-typedef void Generated_46ee90();
 
 // FUNCTION: RALLYTROPHY 0x46eeb0
 // SYMBOL: _$E27
-typedef void Generated_46eeb0();

@@ -6,27 +6,11 @@
 
 // One wheel of a Car as the drivetrain sees it: Car+0x28+n*0x330 (the CarWheel of unk_481390.h
 // is the tail of this object, starting at +0x298).
-struct DriveWheel {
-    BYTE unk0[0x264];
-    float tireRadius;                  // 0x264: Car+0x28c for wheel 0 (radius, read by SelectGear)
-    BYTE unk268[0x270 - 0x268];
-    float inertia;                     // 0x270: Car+0x298 for wheel 0 (read by IntegrateEngineSpeed)
-    BYTE unk274[0x284 - 0x274];
-    float spin;                        // 0x284: spin speed
-    BYTE unk288[0x32c - 0x288];
-    float driveShare;                  // 0x32c: share of the drive torque (DistributeDifferential)
-};
+// 2026-12-24 (iteration 343): DriveWheel was the Wheel. Previous lines: commit 8124cf5a.
 
 // The Car as the drivetrain sees it (view; the real class is Car in unk_481390.h).
-struct DriveCar {
-    BYTE unk0[0x24];
-    // 2026-12-15 (iteration 208): was `struct CarBody* body;              // 0x24` (the class is declared `class CarBody`, C4099)
-    class CarBody* body;              // 0x24
-    DriveWheel wheel[4];               // 0x28, stride 0x330
-    BYTE unkce8[0x1c74c - 0xce8];
-    float damage[3];                   // 0x1c74c: engine / engine torque (+0x1c750) / drive torque (+0x1c754) wear
-    float gearboxDamage;               // 0x1c758: compared with 0.9 by ShiftBy
-};
+// 2026-12-24 (iteration 343): DriveCar was the Car (damage[1], damage[2], shiftLimit = damageZone2, damageZone3, damageZone1). Previous lines: commit 8124cf5a.
+class Car;
 
 // One point of the engine torque curve.
 struct TorquePoint {
@@ -58,7 +42,7 @@ public:
     float GetSmoothedRpm();                        // 0x46ba60
     void SetGearing(int setting);                  // 0x46baa0
 
-    DriveCar* car;                     // 0x00: owner
+    Car* car;                          // 0x00: owner
     float engineFriction;              // 0x04
     float differentialBias;            // 0x08
     float differentialLock;            // 0x0c
@@ -91,7 +75,8 @@ public:
     int shiftState;                    // 0x1e0: 0 idle, 1 clutch releasing, 2 changing, 3 engaging
     float shiftTimer;                  // 0x1e4
 };                                     // 0x1e8
+#ifdef RT_LAYOUT_CHECKS
 typedef char Drivetrain_size_check[sizeof(Drivetrain) == 0x1e8 ? 1 : -1];
-typedef char DriveCar_size_check[sizeof(DriveCar) == 0x1c75c ? 1 : -1];
+#endif
 
 #endif

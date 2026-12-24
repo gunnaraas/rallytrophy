@@ -172,9 +172,9 @@ void Car::UpdateLights()
     bool reversing = drivetrain.gear == -1;
     if (sprite1be90) {
         if (braking) {
-            sprite1be90->texture = lightsBraking;
+            sprite1be90->texture = lightTex[1];
         } else {
-            sprite1be90->texture = lightsLit;
+            sprite1be90->texture = lightTex[0];
         }
     }
     for (i = 0; i < 2; i++) {
@@ -201,8 +201,6 @@ void Car::UpdateLights()
 
 // FUNCTION: RALLYTROPHY 0x45e450
 // SYMBOL: _$E23
-typedef void Generated_45e450();
 
 // FUNCTION: RALLYTROPHY 0x45e470
 // SYMBOL: _$E22
-typedef void Generated_45e470();

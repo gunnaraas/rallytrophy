@@ -50,8 +50,6 @@ public:
 };
 #endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 #if 0
 #pragma comment(linker, "/alternatename:??0C_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
@@ -106,7 +104,6 @@ SoundMenu::SoundMenu()
 
 // FUNCTION: RALLYTROPHY 0x450f70
 // SYMBOL: ??_GSoundMenu@@UAEPAXI@Z
-typedef void Generated_450f70();
 
 // FUNCTION: RALLYTROPHY 0x450f90
 SoundMenu::~SoundMenu()
@@ -256,7 +253,7 @@ int SoundMenu::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = MouseState::cursor;
+            Vec2 mouse = MouseState::cursor;
             if (m_items[7]->Contains(mouse)) {
                 dir--;
             }
@@ -301,16 +298,16 @@ int SoundMenu::Frame()
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 7; i++) {
                 int selected = (i == m_selected);
                 Color col;
-                HudPoint one;
+                Vec2 one;
                 if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = kToggleX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
@@ -380,11 +377,9 @@ void SoundMenu::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x452350
 // SYMBOL: _$E34
-typedef void Generated_452350();
 
 // FUNCTION: RALLYTROPHY 0x452370
 // SYMBOL: _$E33
-typedef void Generated_452370();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

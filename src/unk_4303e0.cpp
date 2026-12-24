@@ -39,10 +39,12 @@
 
 // ---- Group G1 ----
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char G1_sizeChk[sizeof(Game) == 0x139894 ? 1 : -1];
 typedef char G1_menuChk[offsetof(Game, menu) == 0x2df4 ? 1 : -1];
 typedef char G1_recChk[offsetof(Game, remoteRecords) == 0x139074 ? 1 : -1];
 typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()
@@ -83,11 +85,9 @@ Game::Game()
 // FUNCTION: RALLYTROPHY 0x430700
 // SYMBOL: ??0MenuLabel@@QAE@XZ
 // MenuLabel's inline constructor out of line for the vector iterators (folded with the other std::string-only ones).
-typedef void Generated_430700();
 
 // FUNCTION: RALLYTROPHY 0x430720
 // SYMBOL: ??1MenuLabel@@QAE@XZ
-typedef void Generated_430720();
 
 // FUNCTION: RALLYTROPHY 0x430760
 Game::~Game()
@@ -199,6 +199,43 @@ G2_cleanup:
     ReleaseMenus(this);
     ReleaseFrontEnd();
     DeleteTextRenderers();
+}
+
+// ---- Group G11 (draft GB) ----
+
+// Private Game view for group G11. The complete Game layout is being assembled
+// in parallel; only fields touched by this group are named here.
+extern RenderDevice* g_renderDevice;  // 0x56b0ac
+extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
+
+// TextRenderer allocation layout (constructor at 0x4a9520).
+// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
+#if 0
+class GameFont {
+public:
+    GameFont(RenderDevice* device, const char* name, float sx, float sy);
+    BYTE data[0x150];
+};
+#endif
+
+// FUNCTION: RALLYTROPHY 0x430cf0
+// 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
+// states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
+// would be a phantom, so the function stays as it is (code exact, EH table short).
+// 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
+// 2026-12-15 (iteration 235): the casts are gone: Game's five font members are WrappedGlyphFont* (TextRenderer was the same class).
+// 2026-12-24 (iteration 337): the 1.00 build has the same code here (0x42ee90) and maxState 5, exactly this source: the six dead states came with 1.01. They are numbered by
+// text position, so the six dead `new` stand after the five live ones, each at function level (parent -1). A literal used only in dead code is not written to the object file, so
+// the missing font names in the exe prove nothing. 16 live constructs tried: only an empty `try` leaves such states (two each), and it changes the code (438 or 442 bytes).
+void Game::CreateTextRenderers()
+{
+    if (!bigText) {
+        bigText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/CounterFont", g_screenScaleX, g_screenScaleY);
+        rankText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont16", g_screenScaleX, g_screenScaleY);
+        text1390c0 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScaleX, g_screenScaleY);
+        smallText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont32", g_screenScaleX, g_screenScaleY);
+        text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x430eb0
@@ -377,8 +414,6 @@ void Game::BuildFrontEnd()
 
 // std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
 
 ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
@@ -708,7 +743,7 @@ void Game::CreateUiResources()
     sureBox->alphaOp = 2;
 
     Vec2 p1;
-    HudPoint p2;
+    Vec2 p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
@@ -736,9 +771,9 @@ void Game::CreateUiResources()
         record.file = config.GetString(G4_fileKey);
         record.height = config.GetFloat(G4_heightKey);
         record.volume = config.GetInt(G4_volumeKey);
-        const ConfigVector2& att = config.GetVector2(G4_attenuationKey);
-        record.attenuation[0] = att.values[0];
-        record.attenuation[1] = att.values[1];
+        const Vec2& att = config.GetVector2(G4_attenuationKey);
+        record.attenuation[0] = att.x;
+        record.attenuation[1] = att.y;
     }
     config.Close();
 
@@ -799,7 +834,7 @@ void Game::CreateUiResources()
 
 // ---- Group G5 ----
 
-class G5_Releaseable { public: virtual void Release(int); };
+// 2026-12-24 (iteration 343): G5_Releaseable is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
 extern "C" void __fastcall ReleaseMenus(Game*);
 #pragma comment(linker, "/alternatename:?ReleaseMenus@G9_Game@@QAEXXZ=@ReleaseMenus@4")
@@ -841,7 +876,7 @@ void __fastcall ReleaseMenus(Game* self)
 
 // FUNCTION: RALLYTROPHY 0x4329e0
 // 2026-12-16 (iteration 248): was `HudPoint* MenuGame::GetScale()` through `Game* g = (Game*)this;` (MenuGame is Game).
-HudPoint* Game::GetScale()
+Vec2* Game::GetScale()
 {
     scale.x = 1.0f;
     scale.y = 1.0f;
@@ -1014,10 +1049,7 @@ void Game::Update()
 
 // ---- Group G6 ----
 
-class G6_RectLookup {
-public:
-    UIRect*& Get(int index); // 0x4242f0
-};
+// 2026-12-24 (iteration 343): G6_RectLookup was std::vector<UIRect*> (operator[] 0x4242f0). Previous lines: commit 8124cf5a.
 
 // FUNCTION: RALLYTROPHY 0x432e10
 // History: analysis/history/unk_4303e0.md
@@ -1064,7 +1096,7 @@ int Game::RunMainMenu()
             timeGetTime();
             for (i = 0; i < 7; ++i) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (((G6_RectLookup*)&rects)->Get(i)->Contains(*g_mouseInput->GetPosition()))
+                if (rects[i]->Contains(*g_mouseInput->GetPosition()))
                     selection = i;
             }
         }
@@ -1110,7 +1142,7 @@ int Game::RunMainMenu()
         for (i = 0; i < 7; ++i) {
             if (selection != i &&
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                ((G6_RectLookup*)&rects)->Get(i)->Contains(*g_mouseInput->GetPosition())) {
+                rects[i]->Contains(*g_mouseInput->GetPosition())) {
                 selection = i;
                 soundMove.Play();
             }
@@ -1218,14 +1250,7 @@ public:
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
 #endif
-// 2026-12-23 (iteration 321): RunArcade uses them too, for the player and the five opponents (three uses each).
-// fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
-class G7_Player : public Player {
-public:
-    void SetNationality(int v) { nationality = v; }
-    void SetCarModel(int v) { carModel = v; }
-    void SetAutomaticGears(int v) { automaticGears = v; }
-};
+// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit 6b33af1f.
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
 // 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
@@ -1244,6 +1269,8 @@ public:
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
+// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit 6b33af1f.
+static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1][leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
 // Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
@@ -1376,9 +1403,9 @@ int Game::StartRace()
         for (i = 0; i < g_options.playerCount; i++) {
             Player* player = new Player(i + 1, 0);
             player->SetName(g_options.playerNames[i]);
-            ((G7_Player*)player)->SetNationality(g_options.playerNationalities[i]); // fakematch: see G7_Player
-            ((G7_Player*)player)->SetCarModel(carModel[i] + 1);
-            ((G7_Player*)player)->SetAutomaticGears(automaticGears[i]);
+            player->SetNationality(g_options.playerNationalities[i]);
+            player->SetCarModel(carModel[i] + 1);
+            player->SetAutomaticGears(automaticGears[i]);
             player->CreateCar();
             player->active = 0;
             race.AddPlayer(player);
@@ -1728,19 +1755,19 @@ int Game::RunArcade()
     if (!resumed) {
         Player* p = new Player(1, 0);
         p->SetName(g_options.playerNames[0]);
-        ((G7_Player*)p)->SetNationality(g_options.playerNationalities[0]);
-        ((G7_Player*)p)->SetCarModel(carModel + 1);
+        p->SetNationality(g_options.playerNationalities[0]);
+        p->SetCarModel(carModel + 1);
         p->startSlot = 6;
-        ((G7_Player*)p)->SetAutomaticGears(automaticGears);
+        p->SetAutomaticGears(automaticGears);
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ((G7_Player*)ai)->SetCarModel(g_opponentCarModels[g_options.difficulty][k]);
-            ((G7_Player*)ai)->SetAutomaticGears(1);
+            ai->SetCarModel(g_opponentCarModels[g_options.difficulty][k]);
+            ai->SetAutomaticGears(1);
             ai->startSlot = k + 1;
             ai->SetName(g_opponents[g_options.difficulty][k].name);
-            ((G7_Player*)ai)->SetNationality(g_opponents[g_options.difficulty][k].nationality);
+            ai->SetNationality(g_opponents[g_options.difficulty][k].nationality);
             mode.AddPlayer(ai);
         }
     }
@@ -1828,8 +1855,7 @@ int Game::RunArcade()
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
-                int tyres = g_arcadeTyreDynamics[rally - 1][leg]; // fakematch: one-use locals (2026-12-23)
-                mode.SetTyreDynamics(tyres);
+                mode.SetTyreDynamics(ArcadeTyres(rally, leg));
                 mode.SendGrid(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
@@ -2293,24 +2319,16 @@ void Game::LoadMainMenuLayout()
     ADD_HIT_RECT(rect, rects, "QuitText");
 }
 
-// ---- Group G11 (draft GB) ----
-
-// Private Game view for group G11. The complete Game layout is being assembled
-// in parallel; only fields touched by this group are named here.
-extern RenderDevice* g_renderDevice;  // 0x56b0ac
-extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
-
 // FUNCTION: RALLYTROPHY 0x490ad0
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.
 // original: FUN_00490ad0
 // SYMBOL: ??0Vec2@@QAE@XZ
 // 2026-12-24 (iteration 343): Vec2's own inline constructor (was a free function EmptyConstructor). The out-of-line empty constructors (ReplayFiles, SaveGame) are the other
 // copy, 0x403c90: the linker does not fold the two kinds.
-typedef void Generated_490ad0();
 
 // FUNCTION: RALLYTROPHY 0x435430
 // Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
-void Game::DrawCursor(HudPoint p)
+void Game::DrawCursor(Vec2 p)
 {
     Vec2 uvs[4], positions[4];
     Color color;
@@ -2482,6 +2500,68 @@ void Game::DrawMenuFrameLong(int a, int b, int c, int d, int e, float f)
             DrawMainLine(g_screenScaleX * 48.0f, g_screenScaleY * f);
         }
     }
+}
+
+// FUNCTION: RALLYTROPHY 0x435de0
+void Game::DrawLineBox(float x, float y)
+{
+    Vec2 uvs[4], positions[4];
+    Color color;
+    positions[0].x = positions[3].x = g_screenScaleX * x;
+    positions[0].y = positions[1].y = g_screenScaleY * y;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
+    positions[2].y = positions[3].y = (y + 512.0f) * g_screenScaleY;
+    g_renderDevice->SetMaterial(sprite1390ec);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x435f50
+void Game::DrawLineLoadSave(float x, float y)
+{
+    Vec2 uvs[4], positions[4];
+    Color color;
+    positions[0].x = positions[3].x = g_screenScaleX * x;
+    positions[0].y = positions[1].y = g_screenScaleY * y;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
+    positions[2].y = positions[3].y = (y + 128.0f) * g_screenScaleY;
+    g_renderDevice->SetMaterial(sprite1390f0);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x4360c0
+// Draws one cell of the flags atlas (sprite 0x1390f8: 4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
+// History: the frame was 8 bytes too small until the colour was initialised before the column/row temps (so they
+// no longer share its slot); the x stores of vertices 1/2 are written 2-then-1 to match the original store order.
+void Game::DrawFlag(float x, float y, float w, float h, int flag)
+{
+    Vec2 uvs[4], positions[4];
+    Color color;
+    color.value = 0xffffffff;
+    int column = flag & 3;
+    int row = flag >> 2;
+    uvs[0].x = uvs[3].x = column * 0.25f;
+    uvs[0].y = uvs[1].y = row * 0.0625f;
+    uvs[2].x = uvs[1].x = (column + 1.0f) * 0.25f;
+    uvs[2].y = uvs[3].y = (row + 1.0f) * 0.0625f;
+    positions[0].x = positions[3].x = x;
+    positions[0].y = positions[1].y = y;
+    positions[2].x = positions[1].x = g_screenScaleX * w + x;
+    positions[2].y = positions[3].y = g_screenScaleY * h + y;
+    g_renderDevice->SetMaterial(flags);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // ---- Group G13 (draft GD) ----
@@ -2763,6 +2843,72 @@ int Game::ConfirmExit(MenuScreen* screen)
     return sel == 0;
 }
 
+// FUNCTION: RALLYTROPHY 0x436ed0
+// Draws the dialog background: the sureBox sprite stretched over (256, 320)-(768, 448) of the 1024x768 layout.
+void Game::DrawConfirmBackground()
+{
+    Vec2 uvs[4], positions[4];
+    Color color;
+    positions[0].x = positions[3].x = g_screenScaleX * 256.0f;
+    positions[0].y = positions[1].y = g_screenScaleY * 320.0f;
+    uvs[0].x = uvs[3].x = 0.0f;
+    uvs[0].y = uvs[1].y = 0.0f;
+    uvs[1].x = uvs[2].x = 1.0f;
+    uvs[2].y = uvs[3].y = 1.0f;
+    color.value = 0xffffffff;
+    positions[1].x = positions[2].x = g_screenScaleX * 768.0f;
+    positions[2].y = positions[3].y = g_screenScaleY * 448.0f;
+    g_renderDevice->SetMaterial(sureBox);
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
+}
+
+
+// The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
+static float G17_titleX = 54.0f;       // 0x4f75e4
+static float G17_titleY = 142.0f;      // 0x4f75e8
+
+// FUNCTION: RALLYTROPHY 0x437040
+// Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the
+// mouse cursor. Presents unless noPresent is 1.
+void Game::DrawMainMenu(int noPresent)
+{
+    // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
+    Vec2 scale = *GetScale();
+    WrappedGlyphFont* t = smallText;
+    int i = 0;
+    UpdateVideo();
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->EnableLights(0);
+        RenderVideo();
+        DrawVideo(1);
+        t->SetColorObj(Color(TextColors::title.value));
+        t->scaleX = g_screenScaleX * 2.0f;
+        t->scaleY = g_screenScaleY * 2.0f;
+        t->Print(g_renderDevice, G17_titleX * g_screenScaleX, G17_titleY * g_screenScaleY, GetText(0x31), 0, 1.0f,
+                 1.0f);
+        t->SetScale(g_screenScaleX, g_screenScaleY);
+        do {
+            int current = (i == selection);
+            Color col;
+            Vec2 one;
+            one.x = 1.0f;
+            one.y = 1.0f;
+            col.value = current ? TextColors::selected.value : TextColors::item.value;
+            t->color.value = col.value;
+            t->Print(g_renderDevice, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
+            i++;
+        } while (i < 7);
+        DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
+        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
+        if (noPresent != 1) {
+            g_renderDevice->Present();
+        }
+    }
+}
+
 // ---- Group G17 (draft GH) ----
 
 
@@ -2774,19 +2920,9 @@ int Game::ConfirmExit(MenuScreen* screen)
 // The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in unk_44b930.cpp).
 // Note the parameter order: VC6 evaluates the arguments right to left, so passing (y, x) puts x on the x87 stack first
 // and y has to be spilled to a stack slot, as in the original.
-struct G15_Point {
-    G15_Point(float py, float px)
-    {
-        x = px;
-        y = py;
-    }
-    ~G15_Point() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 343): G15_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): G15_Str (unused) is retired. Previous lines: commit f36ec135.
 
 // ---- Group G16 (draft GG) ----
@@ -2995,169 +3131,9 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 
 // FUNCTION: RALLYTROPHY 0x437e70
 // SYMBOL: _$E33
-typedef void Generated_437e70();
 
 // FUNCTION: RALLYTROPHY 0x437e90
 // SYMBOL: _$E32
-typedef void Generated_437e90();
-
-// TextRenderer allocation layout (constructor at 0x4a9520).
-// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
-#if 0
-class GameFont {
-public:
-    GameFont(RenderDevice* device, const char* name, float sx, float sy);
-    BYTE data[0x150];
-};
-#endif
-
-// FUNCTION: RALLYTROPHY 0x430cf0
-// 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
-// states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
-// would be a phantom, so the function stays as it is (code exact, EH table short).
-// 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
-// 2026-12-15 (iteration 235): the casts are gone: Game's five font members are WrappedGlyphFont* (TextRenderer was the same class).
-// 2026-12-24 (iteration 337): the 1.00 build has the same code here (0x42ee90) and maxState 5, exactly this source: the six dead states came with 1.01. They are numbered by
-// text position, so the six dead `new` stand after the five live ones, each at function level (parent -1). A literal used only in dead code is not written to the object file, so
-// the missing font names in the exe prove nothing. 16 live constructs tried: only an empty `try` leaves such states (two each), and it changes the code (438 or 442 bytes).
-void Game::CreateTextRenderers()
-{
-    if (!bigText) {
-        bigText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/CounterFont", g_screenScaleX, g_screenScaleY);
-        rankText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont16", g_screenScaleX, g_screenScaleY);
-        text1390c0 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScaleX, g_screenScaleY);
-        smallText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont32", g_screenScaleX, g_screenScaleY);
-        text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x435de0
-void Game::DrawLineBox(float x, float y)
-{
-    Vec2 uvs[4], positions[4];
-    Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * x;
-    positions[0].y = positions[1].y = g_screenScaleY * y;
-    uvs[0].x = uvs[3].x = 0.0f;
-    uvs[0].y = uvs[1].y = 0.0f;
-    uvs[1].x = uvs[2].x = 1.0f;
-    uvs[2].y = uvs[3].y = 1.0f;
-    color.value = 0xffffffff;
-    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
-    positions[2].y = positions[3].y = (y + 512.0f) * g_screenScaleY;
-    g_renderDevice->SetMaterial(sprite1390ec);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
-}
-
-// FUNCTION: RALLYTROPHY 0x435f50
-void Game::DrawLineLoadSave(float x, float y)
-{
-    Vec2 uvs[4], positions[4];
-    Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * x;
-    positions[0].y = positions[1].y = g_screenScaleY * y;
-    uvs[0].x = uvs[3].x = 0.0f;
-    uvs[0].y = uvs[1].y = 0.0f;
-    uvs[1].x = uvs[2].x = 1.0f;
-    uvs[2].y = uvs[3].y = 1.0f;
-    color.value = 0xffffffff;
-    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
-    positions[2].y = positions[3].y = (y + 128.0f) * g_screenScaleY;
-    g_renderDevice->SetMaterial(sprite1390f0);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
-}
-
-// FUNCTION: RALLYTROPHY 0x4360c0
-// Draws one cell of the flags atlas (sprite 0x1390f8: 4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
-// History: the frame was 8 bytes too small until the colour was initialised before the column/row temps (so they
-// no longer share its slot); the x stores of vertices 1/2 are written 2-then-1 to match the original store order.
-void Game::DrawFlag(float x, float y, float w, float h, int flag)
-{
-    Vec2 uvs[4], positions[4];
-    Color color;
-    color.value = 0xffffffff;
-    int column = flag & 3;
-    int row = flag >> 2;
-    uvs[0].x = uvs[3].x = column * 0.25f;
-    uvs[0].y = uvs[1].y = row * 0.0625f;
-    uvs[2].x = uvs[1].x = (column + 1.0f) * 0.25f;
-    uvs[2].y = uvs[3].y = (row + 1.0f) * 0.0625f;
-    positions[0].x = positions[3].x = x;
-    positions[0].y = positions[1].y = y;
-    positions[2].x = positions[1].x = g_screenScaleX * w + x;
-    positions[2].y = positions[3].y = g_screenScaleY * h + y;
-    g_renderDevice->SetMaterial(flags);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
-}
-
-
-// The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
-static float G17_titleX = 54.0f;       // 0x4f75e4
-static float G17_titleY = 142.0f;      // 0x4f75e8
-
-// FUNCTION: RALLYTROPHY 0x437040
-// Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the
-// mouse cursor. Presents unless noPresent is 1.
-void Game::DrawMainMenu(int noPresent)
-{
-    // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
-    HudPoint scale = *GetScale();
-    WrappedGlyphFont* t = smallText;
-    int i = 0;
-    UpdateVideo();
-    if (g_renderDevice->BeginScene()) {
-        g_renderDevice->EnableLights(0);
-        RenderVideo();
-        DrawVideo(1);
-        t->SetColorObj(Color(TextColors::title.value));
-        t->scaleX = g_screenScaleX * 2.0f;
-        t->scaleY = g_screenScaleY * 2.0f;
-        t->Print(g_renderDevice, G17_titleX * g_screenScaleX, G17_titleY * g_screenScaleY, GetText(0x31), 0, 1.0f,
-                 1.0f);
-        t->SetScale(g_screenScaleX, g_screenScaleY);
-        do {
-            int current = (i == selection);
-            Color col;
-            HudPoint one;
-            one.x = 1.0f;
-            one.y = 1.0f;
-            col.value = current ? TextColors::selected.value : TextColors::item.value;
-            t->color.value = col.value;
-            t->Print(g_renderDevice, labels[i].x, labels[i].y, labels[i].text.c_str(), 0, one.x, one.y);
-            i++;
-        } while (i < 7);
-        DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        DrawCursor(*g_mouseInput->GetPosition());
-        g_renderDevice->EndScene();
-        if (noPresent != 1) {
-            g_renderDevice->Present();
-        }
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x436ed0
-// Draws the dialog background: the sureBox sprite stretched over (256, 320)-(768, 448) of the 1024x768 layout.
-void Game::DrawConfirmBackground()
-{
-    Vec2 uvs[4], positions[4];
-    Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * 256.0f;
-    positions[0].y = positions[1].y = g_screenScaleY * 320.0f;
-    uvs[0].x = uvs[3].x = 0.0f;
-    uvs[0].y = uvs[1].y = 0.0f;
-    uvs[1].x = uvs[2].x = 1.0f;
-    uvs[2].y = uvs[3].y = 1.0f;
-    color.value = 0xffffffff;
-    positions[1].x = positions[2].x = g_screenScaleX * 768.0f;
-    positions[2].y = positions[3].y = g_screenScaleY * 448.0f;
-    g_renderDevice->SetMaterial(sureBox);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
-}
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}

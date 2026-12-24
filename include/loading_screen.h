@@ -11,6 +11,9 @@
 // is the EH cleanup of the two vertex arrays.
 class SpriteQuad {
 public:
+    // 2026-12-24 (iteration 344): written out: 0x4a94c0 stands behind the ctype guard of src/unk_4a8ae0.cpp, where VC6 puts explicit inline members.
+    SpriteQuad() {}
+    ~SpriteQuad() {}                   // 0x4a94c0
     Vec2 position[2];                  // 0x00: top-left, bottom-right
     Vec2 uv[2];                        // 0x10
     unsigned int color;                // 0x20

@@ -116,7 +116,7 @@ def example_slot(arcade):
 # ---- savegame/relay.sav: SaveGame::SaveRelay 0x44e3e0, LoadRelay 0x44deb0 (docs/formats/savegame.md) ----
 RELAY_BODY = struct.Struct("<30s7B320i32f")                   # SaveBody
 assert RELAY_BODY.size == 0x5A5
-RelayBody = collections.namedtuple("RelayBody", "name kind carModel unk8c rally stage done level splitTimes topSpeed")
+RelayBody = collections.namedtuple("RelayBody", "name nationality carModel automaticGears rally stage done level splitTimes topSpeed")
 AI_PLAYERS = 0x13
 
 
@@ -232,7 +232,7 @@ def example_scores(key):
 SETTINGS = struct.Struct("<I16s80s6i4B6i")
 assert SETTINGS.size == 0x98
 Settings = collections.namedtuple("Settings", "magic adapter device speakers width height bpp refresh antialias tripleBuffered "
-                                  "unk7d unk7e pad language textureQuality textureFilter mipFilter sampleRate voices")
+                                  "removedCheckBox unk7e pad language textureQuality textureFilter mipFilter sampleRate voices")
 
 
 def parse_settings(data):
@@ -245,7 +245,7 @@ def parse_settings(data):
 def rules_settings(v, report):
     ranges = {"speakers": (0, 3), "width": (640, 4096), "height": (480, 4096), "refresh": (0, 1000), "antialias": (0, 16),
               "language": (0, 20), "textureQuality": (0, 2), "textureFilter": (0, 2), "mipFilter": (0, 2), "sampleRate": (0, 2),
-              "voices": (0, 7), "tripleBuffered": (0, 1), "unk7d": (0, 1), "unk7e": (0, 1), "pad": (0, 0)}
+              "voices": (0, 7), "tripleBuffered": (0, 1), "removedCheckBox": (0, 1), "unk7e": (0, 1), "pad": (0, 0)}
     for name, (low, high) in ranges.items():
         report.expect(low <= getattr(v, name) <= high, "%s = %d" % (name, getattr(v, name)))
     report.expect(v.bpp in (16, 24, 32), "bpp = %d" % v.bpp)

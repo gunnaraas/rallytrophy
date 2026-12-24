@@ -1,25 +1,79 @@
-// 2026-12-14 (iteration 168): one TU with the former unk_417540.cpp (Stage::FUN_00417540 sits between PropStage::Reset
-// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 only; BoundsNode 0x4182e0.. moved to unk_4182e0.cpp.
-// 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
-// Stage animals/props (0x416f30 group).
+// Stage save block / mode setters (0x416e70..0x416ef0), split off unk_416240.cpp.
+// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 (same TU as unk_416f30.cpp, pair 0x4182d0 area); kept apart.
+#include "stage.h"
+#include <vector>
+#include "rallytrophy.h"
+#include "unk_414750.h"
+#include "unk_416240.h"
 #include "nullstr.h"
 #include "debug_log.h"
-#include "stage.h"             // 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
 #include "unk_416f30.h"
 #include <string>
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): PropPath's shared std::string part
 #include <stdlib.h>
 #include <math.h>
-#include "rallytrophy.h"
 #include "unk_481390.h"
 #include "unk_418570.h"
 #include "scene_object.h"
-// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "unk_417540.h"
 #include "x87_cross.h"
 #include "unk_4af950.h"             // ModelFile (Stage::Load)
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "unk_45e480.h"              // Car (2026-12-15, iteration 244: the player's car; its body is CarBody)
+
+// FUNCTION: RALLYTROPHY 0x416e70
+// Writes the save block: version 0x204, the word at +0x13f0 and the 0x200 bytes at +0x13f8.
+// 2026-12-15 (iteration 221): was S10Stage::Save; the object is the Stage (saveHead / saveBlock are Stage members now).
+void Stage::Save(File* f)
+{
+    // 2026-12-24 (iteration 342): was version; the size of the block that follows. ReplayRace::Load 0x48f600 reads it as such.
+    int size = 0x204;
+    f->Write(&size, 4);
+    f->Write(&animalLogCount, 4);
+    f->Write(animalLog, 0x200);
+}
+
+// FUNCTION: RALLYTROPHY 0x416ec0
+// Loads the save block (word + 0x80 words) written by S10Stage::Save.
+void Stage::LoadSaveBlock(void* data)
+{
+    // 2026-12-15 (iteration 221): typed members (saveHead / saveBlock); old lines:
+    //     int* s = (int*)data;
+    //     int* b = (int*)this;
+    //     b[0x13f0 / 4] = s[0];
+    //     for (int i = 0; i < 0x80; i++) b[0x13f8 / 4 + i] = s[1 + i];
+    int* s = (int*)data;
+    animalLogCount = s[0];
+    for (int i = 0; i < 0x80; i++) animalLog[i] = s[1 + i];
+}
+
+// FUNCTION: RALLYTROPHY 0x416ef0
+// Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
+void Stage::SetReplayMode(int mode)
+{
+    // 2026-12-15 (iteration 221): typed members (replayMode / saveHead / saveHead2); old lines:
+    //     int* b = (int*)this;
+    //     b[0x13f4 / 4] = 0; b[0x13f0 / 4] = 0; (mode 1) / b[0x13f4 / 4] = 0; (mode 2) / b[0x13ec / 4] = mode;
+    switch (mode) {
+    case 1:
+        animalLogCursor = 0;
+        animalLogCount = 0;
+        break;
+    case 2:
+        animalLogCursor = 0;
+        break;
+    }
+    replayMode = mode;
+}
+
+
+// 2026-12-24 (units): from here on the former src/unk_416f30.cpp, the same object of the original (no ctype guard between them).
+// 2026-12-14 (iteration 168): one TU with the former unk_417540.cpp (Stage::FUN_00417540 sits between PropStage::Reset
+// 2026-12-14 (iteration 173): segment 0x416e61..0x4182d0 only; BoundsNode 0x4182e0.. moved to unk_4182e0.cpp.
+// 0x417430 and NearSphere 0x417e60 in the original). Bytes identical (FUN_00417540 stays 2339 vs 2332, 1861 differing).
+// Stage animals/props (0x416f30 group).
+// 2026-12-15 (iteration 228): the full Stage; Load / Reset / NearSphere are its members (the PropStage view is gone)
+// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 
 char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
 // 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader
@@ -247,8 +301,6 @@ struct AnimTraceView {
 #endif
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
 // (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
 // destructor called through a cast. Every function of this file identical (Stage::FUN_00417540 1480, raw insdiff unchanged).
@@ -279,7 +331,7 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 // Loads data/stage<N>.apf props, then models/animal_run.bmf.
 void Stage::Load()
 {
-    owned13a4 = 0;
+    animalMesh = 0;
     if (!g_race.networkGame && !g_race.arcadeMode && g_options.wildlifeEnabled) {
         std::string path = name;
         path += "data/stage";
@@ -299,7 +351,7 @@ void Stage::Load()
                     AnimalPath prop;                       // two 12-byte reads: segment start and end
                     f.Read(&prop, 0xc);
                     f.Read(&prop.b, 0xc);
-                    ScenePoint mid = prop.a;
+                    Vec3 mid = prop.a;
                     mid += prop.b;
                     mid *= 0.5f;
                     Checkpoint* cp = NearestCheckpoint(&mid, 0);
@@ -323,11 +375,11 @@ void Stage::Load()
             tex += "textures/";
             // 2026-12-15 (iteration 228): the model file is ModelFile; list98 is the same 0x14-byte list as List<Sprite*> (the class's own member would be
             // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
-            // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
+            // (tag removed 2026-12-24, iteration 344: the cast went in iteration 246, see the next line) 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
             // 2026-12-16 (iteration 246): ModelFile takes CarList<Sprite*>* (include/car_list.h); the stand-in cast was `(List<Sprite*>*)&list98`.
-            ModelFile m(model.c_str(), tex.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
+            ModelFile m(model.c_str(), tex.c_str(), &texCache, &stageMaterials, 0);
             MeshSet* a = new MeshSet;
-            owned13a4 = a;
+            animalMesh = a;
             a->Load(&m);
             for (int k = 0; k < (int)m.objects.size(); k++) {
                 delete m.objects[k];
@@ -336,7 +388,7 @@ void Stage::Load()
             a->owner->id = 0x7f;
             MeshNode* mesh = a->owner->meshes.At(0);
             for (unsigned i = 0; i < mesh->chunks.size(); i++)
-                mesh->chunks[i]->material->flags98 |= 4;
+                mesh->chunks[i]->material->materialSources |= 4;
         }
     }
 }
@@ -359,7 +411,7 @@ void Stage::Reset()
     animalRecord = -1;
     animalTime = 0;
     animalActive = 0;
-    Clear(vec1378);
+    Clear(animalPosition);
     animalDistance = 0;
     // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
     // 2026-12-23 (iteration 323): through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original. Previous line: commit 1a3dffb7.
@@ -443,7 +495,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
             animalTime = local30;
-            vec1378 = r->a;
+            animalPosition = r->a;
 #if 0 // 2026-12-15 (iteration 244): float stores (same bytes; the int puns are gone). Old lines:
             *(int*)&SV->dir.y = 0;
 #endif
@@ -463,7 +515,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
 #endif
             animalDistance = 0.0f;
             animalPhase = 0.0f;
-            // fakematch: 2026-12-23 (iteration 315): reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
+            // (tag removed 2026-12-24, iteration 344: this is the author's plain line; the note is about what the compiler made of it) 2026-12-23 (iteration 315): reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
             // above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y. A port must keep that y.
             animalDir.y = 0.0f;
             animalRecord = idx;
@@ -489,7 +541,7 @@ tail:
         CarBody* b2 = car->body;
         Vec3 dv(b2->position);
         rate = scene.animalSpeed[0];
-        dv -= vec1378;
+        dv -= animalPosition;
         f4 = dv.x * dv.x;
         f4 = dv.z * dv.z + f4;
         f4 = dv.y * dv.y + f4;
@@ -527,15 +579,15 @@ tail:
             return;
         }
         f5 = f5 / r->length;
-        vec1378 = r->b;
-        vec1378 -= r->a;
-        vec1378 *= f5;
-        vec1378 += r->a;
+        animalPosition = r->b;
+        animalPosition -= r->a;
+        animalPosition *= f5;
+        animalPosition += r->a;
 
         Vec3 lo;
         Vec3 hi;
-        lo = vec1378;
-        hi = vec1378;
+        lo = animalPosition;
+        hi = animalPosition;
         lo.x -= 3.0f;
         lo.y -= kBoundsHeight + kBoundsHeight;
         lo.z -= 3.0f;
@@ -551,9 +603,9 @@ tail:
         sph.r = rad;
 #endif
         SceneSphere sph;
-        sph.center.x = vec1378.x;
-        sph.center.y = vec1378.y;
-        sph.center.z = vec1378.z;
+        sph.center.x = animalPosition.x;
+        sph.center.y = animalPosition.y;
+        sph.center.z = animalPosition.z;
         sph.radius = kBoundsHeight + kBoundsHeight;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
@@ -578,11 +630,11 @@ tail:
         // 2026-12-19 (iteration 277): the TriCollector (previous line `CollectInSphere((TriCollector*)trace, &sph);`: commit f85f30c).
         CollectInSphere(trace, &sph);
 
-        ModelObject* obj = owned13a4->owner;   // the animal's model part
+        ModelObject* obj = animalMesh->owner;   // the animal's model part
         Vec3 a;
         Vec3 b;
-        a = vec1378;
-        b = vec1378;
+        a = animalPosition;
+        b = animalPosition;
         a.y += kGroundProbe;
         b.y += kGroundProbe;
         a += animalDir * obj->boundsA.b.z;
@@ -600,7 +652,7 @@ tail:
 #if 0 // 2026-12-15 (iteration 244): float word. Old line:
         (SV->animal)->Interp(SV->w13a0.f);
 #endif
-        owned13a4->Interp(animalPhase);
+        animalMesh->Interp(animalPhase);
 
         if (h1 < 1.0f && h2 < 1.0f) {
             // 2026-12-22 (iteration 312): the matrix rows are SceneTransform::Row(n) at every use (as iteration 311's "rows are read by reference"). Previous lines: commit 8b843699.
@@ -616,7 +668,7 @@ tail:
             obj->local.Row(2) *= 1.0f / Length3(obj->local.Row(2));
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
-            obj->position = vec1378;
+            obj->position = animalPosition;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
 #endif
@@ -626,7 +678,7 @@ tail:
         obj->local.Row(2) = animalDir;
         obj->local.Row(0) = animalSide;
         X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
-        obj->position = vec1378;
+        obj->position = animalPosition;
     }
 }
 
@@ -641,9 +693,9 @@ int Stage::NearSphere(const float* p, float r)
     int hit = 0;
     // 2026-12-18 (iteration 271): unk136c is animalRecord (previous condition `unk136c != -1`: commit da8e196).
     if (animalRecord != -1) {
-        ScenePoint d;
-        d = *(const ScenePoint*)p;
-        d -= vec1378;
+        Vec3 d;
+        d = *(const Vec3*)p;
+        d -= animalPosition;
         float sq = d.SquaredLength();
         if (sq <= r * r)
             hit = 1;
@@ -658,7 +710,6 @@ int Stage::NearSphere(const float* p, float r)
 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/unk_416f30.md
-typedef void Generated_417ee0();
 
 
 
@@ -666,10 +717,8 @@ typedef void Generated_417ee0();
 // SYMBOL: ?_Construct@std@@YAXPAUAnimalPath@@ABU2@@Z
 // Placement copy through the implicit copy constructor (real template instance, or hand copy under `if (dst)`).
 // History: analysis/history/unk_416f30.md
-typedef void Generated_418220();
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4AnimalPath@@QAEAAU0@ABU0@@Z
 // StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
 // History: analysis/history/unk_416f30.md
-typedef void Generated_418270();

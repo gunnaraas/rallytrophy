@@ -40,42 +40,6 @@ void CarBody::SetScale(Vec3 s)
     scaleInv.z = 1.0f / scale.z;
 }
 
-// 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
-// registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
-// Previous lines: commit 0d22901a.
-static Color g_opaqueBlack(0xff000000);  // 0x50892c
-
-// FUNCTION: RALLYTROPHY 0x4205a0
-// SYMBOL: _$E32
-void Anchor4205a0();
-
-// FUNCTION: RALLYTROPHY 0x4205b0
-// SYMBOL: _$E29
-void Anchor4205b0();
-
-// FUNCTION: RALLYTROPHY 0x4205c0
-// SYMBOL: _$E31
-void Anchor4205c0();
-
-// FUNCTION: RALLYTROPHY 0x4205d0
-// SYMBOL: _$E30
-void Anchor4205d0();
-
-// FUNCTION: RALLYTROPHY 0x4242a0
-// The switch index/jump tables after the function are emitted by the compiler (the original has them too).
-// History: analysis/history/unk_420490.md
-int StageScreen::Fun_004242a0(int car)
-{
-    int available = 0;
-    switch (car) {
-    case 1: case 3: case 5: case 7: case 9: case 11:
-    case 13: case 15: case 17: case 19: case 21:
-        available = 1;
-        break;
-    }
-    return available;
-}
-
 // Inline x87 cross helper (same shape as PlaceCross in unk_414fe0.cpp): pointer args land in ebp slots.
 inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 {
@@ -111,20 +75,14 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 // 2026-12-19 (iteration 275): CarBody::PointVel, the velocity of a world point: angVel x (point - centre) (BodyAxis retired;
 // previous lines `ScenePoint BodyAxis::PointVel(const ScenePoint& point)`, `rel -= pos;`, `float* o = &axis.x;`: commit 495f1c4).
 // Callers: the contact code of CarBody (RespBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
-ScenePoint CarBody::PointVel(const ScenePoint& point)
+Vec3 CarBody::PointVel(const Vec3& point)
 {
-    ScenePoint rel = point;
+    Vec3 rel = point;
     rel -= centre;
     float* o = &angVel.x;
-    ScenePoint r;
+    Vec3 r;
     CrossAsm(&r.x, &rel.x, o);
     return r;
-}
-
-// FUNCTION: RALLYTROPHY 0x4242f0
-DWORD* PtrArray::At(int i)
-{
-    return first + i;
 }
 
 // FUNCTION: RALLYTROPHY 0x424300
@@ -132,17 +90,31 @@ DWORD* PtrArray::At(int i)
 // 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
 // 2026-12-24 (iteration 343): it is Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up; the stand-in Pair, which made a second
 // copy of it (tools/link.py --list folds), is gone. Previous lines: commit 34835ac4.
-typedef void Generated_424300();
 
 // 2026-12-24 (iteration 343): the next two are the helpers of std::vector<UIRect*>::insert, which this file expands; were the hand-written Fun_00424320 / Fun_00424350.
 // Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x424320
 // SYMBOL: ?_Ucopy@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEPAPAVUIRect@@PBQAV3@0PAPAV3@@Z
-typedef void Generated_424320();
 
 // FUNCTION: RALLYTROPHY 0x424350
 // SYMBOL: ?_Ufill@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEXPAPAVUIRect@@IABQAV3@@Z
-typedef void Generated_424350();
+
+// 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
+// registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
+// Previous lines: commit 0d22901a.
+static Color g_opaqueBlack(0xff000000);  // 0x50892c
+
+// FUNCTION: RALLYTROPHY 0x4205a0
+// SYMBOL: _$E32
+
+// FUNCTION: RALLYTROPHY 0x4205b0
+// SYMBOL: _$E29
+
+// FUNCTION: RALLYTROPHY 0x4205c0
+// SYMBOL: _$E31
+
+// FUNCTION: RALLYTROPHY 0x4205d0
+// SYMBOL: _$E30
 
 // FUNCTION: RALLYTROPHY 0x4205e0
 StageScreen::StageScreen()
@@ -156,7 +128,6 @@ StageScreen::StageScreen()
 
 // FUNCTION: RALLYTROPHY 0x420710
 // SYMBOL: ??_GStageScreen@@UAEPAXI@Z
-typedef void Generated_420710();
 
 // FUNCTION: RALLYTROPHY 0x420730
 StageScreen::~StageScreen()
@@ -164,146 +135,7 @@ StageScreen::~StageScreen()
     Release();
 }
 
-// FUNCTION: RALLYTROPHY 0x421a80
-StageEntry::StageEntry()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x421b80
-StageEntry::~StageEntry()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x421d00
-// A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
-// h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
-// History: analysis/history/unk_420490.md
-void StageScreen::Release()
-{
-    if (m_state == 0)
-        return;
-    for (int i = 0; i < count; i++) {
-        StageEntry* e = &entries[i];
-        if (e->h0 != 0) {
-            // 2026-12-20 (iteration 278): the textures of the Sprites (previous lines `delete e->h0->a;` / `delete e->h0->b;` /
-            // `delete e->h1->a;`: commit d3332be).
-            delete e->h0->texture;
-            delete e->h0->texture2;
-            delete e->h0;
-            delete e->h1->texture;
-            delete e->h1;
-        }
-    }
-    delete[] entries;
-    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carBookNo->a;`: commit d3332be).
-    delete carBookNo->texture;
-    delete carBookNo;
-    carBookNo = 0;
-    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carNo->a;`: commit d3332be).
-    delete carNo->texture;
-    delete carNo;
-    carNo = 0;
-    m_state = 0;
-    m_game = 0;
-    DeleteItemRects();
-}
-
-// 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
-extern int g_carOrder[];  // 0x4f6150
-
-// FUNCTION: RALLYTROPHY 0x421e30
-// Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
-// Head is an else-if chain with mode != 3 first.
-// History: analysis/history/unk_420490.md
-// 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
-// `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
-int StageScreen::Start(MenuGame* game, int index, NetRace* race)
-{
-    player = index;
-    net = race;
-    Setup(game);
-    int i = 0;
-    DWORD sel = g_unlocks.cars;
-    if (g_race.arcadeMode != 0 && g_race.networkGame == 0) sel = g_unlocks.arcadeCars;
-    if (g_race.networkGame != 0) {
-        sel &= g_unlocks.availableCars[g_options.availableCars];
-    } else if (g_race.gameMode != MODE_TIME_TRIAL) {
-        sel &= g_unlocks.carsByDifficulty[g_options.difficulty];
-    } else if (!g_unlocks.expert) {
-        sel &= g_unlocks.carsByDifficulty[DIFFICULTY_INTERMEDIATE];
-    }
-    carSel[1] = 0;
-    if (0 < count) {
-        int* p = g_carOrder;
-        do {
-            int car = *p;
-            DWORD bit = 1;
-            for (int k = 0; k < car; k++) bit *= 2;
-            if ((sel & bit) != 0) {
-                list[carSel[1]].car = car;
-                list[carSel[1]].flag = 1;
-                carSel[1]++;
-            } else if (car == 0 || car == 2 || car == 4 || car == 6 || car == 8 || car == 10 || car == 12 ||
-                       car == 14 || car == 16 || car == 18 || car == 20) {
-                list[carSel[1]].car = car;
-                list[carSel[1]].flag = 0;
-                carSel[1]++;
-            }
-            i++;
-            p++;
-        } while (i < count);
-    }
-    if (carSel[0] >= carSel[1]) {
-        carSel[0] = carSel[1] - 1;
-    }
-    return Layout();
-}
-
 extern const char* __cdecl GetText(int id);              // string-table lookup
-extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
-ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
-    { "Name", CONFIG_STRING },
-    { "FullName", CONFIG_STRING },
-    { "Year", CONFIG_INT },
-    { "EngineCyl", CONFIG_INT },
-    { "EngineCC", CONFIG_INT },
-    { "Power", CONFIG_INT },
-    { "Transmission", CONFIG_INT },
-    { "Length", CONFIG_INT },
-    { "Width", CONFIG_INT },
-    { "Height", CONFIG_INT },
-    { "Weight", CONFIG_INT },
-};
-int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f6150: car index per place in the menu
-
-// 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
-#if 0
-struct CarTex {
-    BYTE pad[0x68];
-    CarTex(const char* name, int flags, int zero); // 0x4a8030
-    void Bind(int dev);                            // 0x4a8350
-};
-#endif
-// Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
-// the next `new`'s size push above them.
-static __forceinline void SetQuad4(DWORD* quad, float v)
-{
-    float* q = (float*)quad;
-    q[0] = v;
-    q[1] = v;
-    q[2] = v;
-    q[3] = v;
-}
-static inline void SetItem(UiItem* it)
-{
-    it->f[0x27 - 2] = 2;
-    it->f[0x26 - 2] = 0xf;
-    SetQuad4(&it->f[0x18 - 2], 1.0f);
-    SetQuad4(&it->f[0x10 - 2], 1.0f);
-    it->f[6 - 2] = 5;
-    it->f[7 - 2] = 6;
-    it->f[9 - 2] = 2;
-}
 
 // 2026-12-24 (iteration 340): Layout uses std::string and the input and font accessors (the stand-in StagePathText: commit 14e29c31).
 
@@ -340,6 +172,49 @@ void StageScreen::Setup(MenuGame* game)
     LoadCars();
     LoadLayout();
 }
+
+// 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
+#if 0
+struct CarTex {
+    BYTE pad[0x68];
+    CarTex(const char* name, int flags, int zero); // 0x4a8030
+    void Bind(int dev);                            // 0x4a8350
+};
+#endif
+// Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
+// the next `new`'s size push above them.
+static __forceinline void SetQuad4(DWORD* quad, float v)
+{
+    float* q = (float*)quad;
+    q[0] = v;
+    q[1] = v;
+    q[2] = v;
+    q[3] = v;
+}
+static inline void SetItem(UiItem* it)
+{
+    it->f[0x27 - 2] = 2;
+    it->f[0x26 - 2] = 0xf;
+    SetQuad4(&it->f[0x18 - 2], 1.0f);
+    SetQuad4(&it->f[0x10 - 2], 1.0f);
+    it->f[6 - 2] = 5;
+    it->f[7 - 2] = 6;
+    it->f[9 - 2] = 2;
+}
+extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
+ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
+    { "Name", CONFIG_STRING },
+    { "FullName", CONFIG_STRING },
+    { "Year", CONFIG_INT },
+    { "EngineCyl", CONFIG_INT },
+    { "EngineCC", CONFIG_INT },
+    { "Power", CONFIG_INT },
+    { "Transmission", CONFIG_INT },
+    { "Length", CONFIG_INT },
+    { "Width", CONFIG_INT },
+    { "Height", CONFIG_INT },
+    { "Weight", CONFIG_INT },
+};
 
 // FUNCTION: RALLYTROPHY 0x420db0
 // Every string is the real std::string (dir/path locals, entry fields via a std::string cast); VC6's own inline
@@ -490,6 +365,102 @@ void StageScreen::LoadCars()
     SetItem(n1);
 }
 
+// FUNCTION: RALLYTROPHY 0x421a80
+StageEntry::StageEntry()
+{
+}
+
+// FUNCTION: RALLYTROPHY 0x421b80
+StageEntry::~StageEntry()
+{
+}
+
+// FUNCTION: RALLYTROPHY 0x421d00
+// A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
+// h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
+// History: analysis/history/unk_420490.md
+void StageScreen::Release()
+{
+    if (m_state == 0)
+        return;
+    for (int i = 0; i < count; i++) {
+        StageEntry* e = &entries[i];
+        if (e->h0 != 0) {
+            // 2026-12-20 (iteration 278): the textures of the Sprites (previous lines `delete e->h0->a;` / `delete e->h0->b;` /
+            // `delete e->h1->a;`: commit d3332be).
+            delete e->h0->texture;
+            delete e->h0->texture2;
+            delete e->h0;
+            delete e->h1->texture;
+            delete e->h1;
+        }
+    }
+    delete[] entries;
+    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carBookNo->a;`: commit d3332be).
+    delete carBookNo->texture;
+    delete carBookNo;
+    carBookNo = 0;
+    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carNo->a;`: commit d3332be).
+    delete carNo->texture;
+    delete carNo;
+    carNo = 0;
+    m_state = 0;
+    m_game = 0;
+    DeleteItemRects();
+}
+
+// 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
+extern int g_carOrder[];  // 0x4f6150
+
+// FUNCTION: RALLYTROPHY 0x421e30
+// Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
+// Head is an else-if chain with mode != 3 first.
+// History: analysis/history/unk_420490.md
+// 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
+// `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
+int StageScreen::Start(MenuGame* game, int index, NetRace* race)
+{
+    player = index;
+    net = race;
+    Setup(game);
+    int i = 0;
+    DWORD sel = g_unlocks.cars;
+    if (g_race.arcadeMode != 0 && g_race.networkGame == 0) sel = g_unlocks.arcadeCars;
+    if (g_race.networkGame != 0) {
+        sel &= g_unlocks.availableCars[g_options.availableCars];
+    } else if (g_race.gameMode != MODE_TIME_TRIAL) {
+        sel &= g_unlocks.carsByDifficulty[g_options.difficulty];
+    } else if (!g_unlocks.expert) {
+        sel &= g_unlocks.carsByDifficulty[DIFFICULTY_INTERMEDIATE];
+    }
+    carSel[1] = 0;
+    if (0 < count) {
+        int* p = g_carOrder;
+        do {
+            int car = *p;
+            DWORD bit = 1;
+            for (int k = 0; k < car; k++) bit *= 2;
+            if ((sel & bit) != 0) {
+                list[carSel[1]].car = car;
+                list[carSel[1]].flag = 1;
+                carSel[1]++;
+            } else if (car == 0 || car == 2 || car == 4 || car == 6 || car == 8 || car == 10 || car == 12 ||
+                       car == 14 || car == 16 || car == 18 || car == 20) {
+                list[carSel[1]].car = car;
+                list[carSel[1]].flag = 0;
+                carSel[1]++;
+            }
+            i++;
+            p++;
+        } while (i < count);
+    }
+    if (carSel[0] >= carSel[1]) {
+        carSel[0] = carSel[1] - 1;
+    }
+    return Layout();
+}
+int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f6150: car index per place in the menu
+
 
 
 
@@ -502,61 +473,6 @@ static inline int Bal(int a) { return a; }
 // One-line std::string helpers used by RefreshUnits for every unit string.
 static inline void SetText(std::string& s, const char* text) { s = text; }
 static inline void AddText(std::string& s, const char* text) { s += text; }
-// FUNCTION: RALLYTROPHY 0x423b90
-// All four units are plain real std::string code (no hand twins); one trailing ballast call expands _Eos in Height.
-// Assign/append go through the two one-line helpers below with 1 ballast call (Bal(1) vs void E0() differ).
-// History: analysis/history/unk_420490.md
-void StageScreen::RefreshUnits()
-{
-    int i = 0;
-    int n = count;
-    if (n <= 0) return;
-    StageEntry* list = entries;
-    do {
-        StageEntry* e = &list[i];
-        char buf[32];
-        char num[32];
-        int v;
-        Config ini;
-        ini.Define(g_carInfoKeys, 0xb);
-        _itoa(i + 1, num, 10);                         // car number i + 1
-        std::string dir("data/cars/car_");
-        dir += num;
-        std::string path(dir);
-        path += "/info.ini";
-        ini.Load(path.c_str(), true, false, 0);
-        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view. Old lines:
-#if 0
-#define S(f) (*(std::string*)&e->f)
-#define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.Find(key);                                  \
-        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
-        _itoa(v, buf, 10);                             \
-        SetText(S(field), buf);                               \
-        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
-        else AddText(S(field), GetText(metric)); }
-        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
-        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
-        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
-        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
-#undef UNIT
-#undef S
-#endif
-#define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.GetInt(key);                                  \
-        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
-        _itoa(v, buf, 10);                             \
-        SetText(e->field, buf);                               \
-        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
-        else AddText(e->field, GetText(metric)); }
-        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
-        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
-        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
-        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
-#undef UNIT
-    } while (++i < n);
-    Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
-}
 
 static const float K262 = 262.0f;
 static const float K42 = 42.0f;
@@ -1106,6 +1022,82 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
+}
+// FUNCTION: RALLYTROPHY 0x423b90
+// All four units are plain real std::string code (no hand twins); one trailing ballast call expands _Eos in Height.
+// Assign/append go through the two one-line helpers below with 1 ballast call (Bal(1) vs void E0() differ).
+// History: analysis/history/unk_420490.md
+void StageScreen::RefreshUnits()
+{
+    int i = 0;
+    int n = count;
+    if (n <= 0) return;
+    StageEntry* list = entries;
+    do {
+        StageEntry* e = &list[i];
+        char buf[32];
+        char num[32];
+        int v;
+        Config ini;
+        ini.Define(g_carInfoKeys, 0xb);
+        _itoa(i + 1, num, 10);                         // car number i + 1
+        std::string dir("data/cars/car_");
+        dir += num;
+        std::string path(dir);
+        path += "/info.ini";
+        ini.Load(path.c_str(), true, false, 0);
+        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view. Old lines:
+#if 0
+#define S(f) (*(std::string*)&e->f)
+#define UNIT(field, key, metric, imperial, K)                  \
+        { v = ini.Find(key);                                  \
+        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
+        _itoa(v, buf, 10);                             \
+        SetText(S(field), buf);                               \
+        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
+        else AddText(S(field), GetText(metric)); }
+        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
+        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
+        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
+        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
+#undef UNIT
+#undef S
+#endif
+#define UNIT(field, key, metric, imperial, K)                  \
+        { v = ini.GetInt(key);                                  \
+        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
+        _itoa(v, buf, 10);                             \
+        SetText(e->field, buf);                               \
+        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
+        else AddText(e->field, GetText(metric)); }
+        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
+        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
+        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
+        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
+#undef UNIT
+    } while (++i < n);
+    Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
+}
+
+// FUNCTION: RALLYTROPHY 0x4242a0
+// The switch index/jump tables after the function are emitted by the compiler (the original has them too).
+// History: analysis/history/unk_420490.md
+int StageScreen::Fun_004242a0(int car)
+{
+    int available = 0;
+    switch (car) {
+    case 1: case 3: case 5: case 7: case 9: case 11:
+    case 13: case 15: case 17: case 19: case 21:
+        available = 1;
+        break;
+    }
+    return available;
+}
+
+// FUNCTION: RALLYTROPHY 0x4242f0
+DWORD* PtrArray::At(int i)
+{
+    return first + i;
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

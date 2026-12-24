@@ -27,9 +27,6 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
-// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
-// included after the particle pool.
-#include <iostream>
 
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
 int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
@@ -55,6 +52,9 @@ HICON g_appIcon;  // 0x56b98c
 int g_settingsMissing;  // 0x56b990
 int g_progressInvalid;  // 0x56b994
 int g_setupOnly;  // 0x56b998
+// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
+// included after the particle pool.
+#include <iostream>
 
 // The display adapter list: preallocates 64 entries.
 // 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
@@ -62,27 +62,21 @@ Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
 
 // FUNCTION: RALLYTROPHY 0x4a19f0
 // SYMBOL: _$E18
-void Anchor4a19f0();
 
 // FUNCTION: RALLYTROPHY 0x4a1a00
 // SYMBOL: _$E20
-void Anchor4a1a00();
 
 // FUNCTION: RALLYTROPHY 0x4a1a30
 // SYMBOL: _$E24
-void Anchor4a1a30();
 
 // FUNCTION: RALLYTROPHY 0x4a1a40
 // SYMBOL: _$E26
-void Anchor4a1a40();
 
 // FUNCTION: RALLYTROPHY 0x4a1a70
 // SYMBOL: _$E29
-void Anchor4a1a70();
 
 // FUNCTION: RALLYTROPHY 0x4a1ab0
 // SYMBOL: _$E31
-void Anchor4a1ab0();
 
 
 // FUNCTION: RALLYTROPHY 0x4a1ad0
@@ -379,7 +373,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETCURSEL, g_selectedAdapter, 0);
         SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETCURSEL, g_selectedSoundDevice, 0);
         SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_SETCHECK, g_settings.tripleBuffered != 0, 0);
-        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
+        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.removedCheckBox != 0, 0);
 
         item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
         SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_SETITEMDATA, item, 0);
@@ -471,7 +465,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
             g_settings.tripleBuffered = SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_settings.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.removedCheckBox = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.adapter = *g_adapterEntries[g_selectedAdapter].adapter->GetGuid();
             memset(g_settings.device, 0, sizeof(g_settings.device));
             strcpy(g_settings.device, g_soundSystem->m_devices[g_selectedSoundDevice].name);
@@ -1080,7 +1074,7 @@ void LoadSettingsFile(const char* name)
         g_settings.antialias = 0;
         g_settings.refresh = 0;
         g_settings.speakers = 0;
-        g_settings.unk7d = 1;
+        g_settings.removedCheckBox = 1;
         g_settings.unk7e = 0;
         g_settings.sampleRate = 1;
         g_settings.voices = 1;
@@ -1205,4 +1199,3 @@ void AutoDetectDetail(void)
 
 // 2026-12-14: FUN_004a7d30 moved to model_triangle_cache.cpp (it writes the x87 control-word globals 0x577bc0/0x577bc4 that only that
 // TU's 0x4a7da0 reads, and the address lies inside its 0x4a65c0..0x4a94c0 range).
-

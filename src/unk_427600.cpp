@@ -55,11 +55,9 @@ static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the
 
 // FUNCTION: RALLYTROPHY 0x427600
 // SYMBOL: _$E30
-typedef void Generated_427600();
 
 // FUNCTION: RALLYTROPHY 0x427610
 // SYMBOL: _$E29
-typedef void Generated_427610();
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
 // 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
@@ -90,37 +88,13 @@ public:
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class H2c_String {
-public:
-    H2c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        Assign(s, strlen(s));
-    }
-    ~H2c_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    void Assign(const char* s, unsigned int n); // 0x404ba0
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 343): H2c_String was the std::string. Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 340): with twelve plain push_backs and std::string LoadLayout needs 14 to 18 more inline sites after the last one (or
 // a caller size 480 nodes smaller) for the original's ten calls; what they were is not known. H2c_Items (operator[]) is gone: plain items[i].
 // std::vector<UIRect*> (same layout) whose insert(pos, x) (0x4293c0) stays out of line: the original expands it only for
 // the last two rectangles.
+// 2026-12-24 (iteration 344): measured: with push_back everywhere and the IsArcadeMode / GetGameMode accessors all calls are right with 16 more inline
+// sites after the last push_back; accessors for the corner's x or y (12 or 24 sites) change the code.
 class H2c_Vector {
 public:
     UIRect** insert(UIRect** pos, UIRect* const& x); // 0x4293c0
@@ -131,7 +105,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = new UIRect(*(const Vec2*)&config.GetVector2(ul), *(const Vec2*)&config.GetVector2(lr)))
+    (rect = new UIRect(config.GetVector2(ul), config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
@@ -146,8 +120,8 @@ public:
 #define H2c_ITEM(i) items[i]
 #define H2c_RAISE(i) \
     do { \
-        H2c_ITEM(i)->SetTopLeft(HudPoint(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
-        H2c_ITEM(i)->SetBottomRight(HudPoint(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
+        H2c_ITEM(i)->SetTopLeft(Vec2(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
+        H2c_ITEM(i)->SetBottomRight(Vec2(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
     } while (0)
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
@@ -197,7 +171,6 @@ GameScreen11A4::GameScreen11A4()
 
 // FUNCTION: RALLYTROPHY 0x427a50
 // SYMBOL: ??_GGameScreen11A4@@UAEPAXI@Z
-typedef void Generated_427a50();
 
 // FUNCTION: RALLYTROPHY 0x427a70
 GameScreen11A4::~GameScreen11A4()
@@ -264,7 +237,7 @@ int GameScreen11A4::Run(MenuGame* game)
 int GameScreen11A4::Frame()
 {
     int done = 0;
-    HudPoint mouse;
+    Vec2 mouse;
     LoadLayout();
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
@@ -469,7 +442,7 @@ int GameScreen11A4::Frame()
                 }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = H2b_toggleX * g_screenScaleX;
                 pos.y = y;
                 switch (i) {
@@ -526,7 +499,7 @@ void GameScreen11A4::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(g_gameSettingsMenuKeys, 0x18);
-    H2c_String path("data/menu/gamesettingsmenu.ini");
+    std::string path("data/menu/gamesettingsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H2c_NEW("PlayersText_UpperLeft", "PlayersText_LowerRight");
     std::vector<UIRect*>& items = m_items;
@@ -585,11 +558,9 @@ typedef void Generated_4293c0();
 
 // FUNCTION: RALLYTROPHY 0x429590
 // SYMBOL: _$E37
-typedef void Generated_429590();
 
 // FUNCTION: RALLYTROPHY 0x4295b0
 // SYMBOL: _$E36
-typedef void Generated_4295b0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): GameScreen11A4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

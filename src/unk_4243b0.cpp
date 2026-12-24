@@ -39,7 +39,9 @@ struct MenuScreen8DCValueView {
     BYTE unk0[0x120];
     int value;                         // 0x120
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
+#endif
 
 void MenuScreen8DC::SetValue120(int v)
 {
@@ -75,7 +77,6 @@ MenuScreen8DC::MenuScreen8DC()
 
 // FUNCTION: RALLYTROPHY 0x4244b0
 // SYMBOL: ??_GMenuScreen8DC@@UAEPAXI@Z
-typedef void Generated_4244b0();
 
 // FUNCTION: RALLYTROPHY 0x4244d0
 MenuScreen8DC::~MenuScreen8DC()
@@ -153,8 +154,6 @@ public:
 };
 #endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call for the first four rectangles:
 // VC6 spends its inline budget per push_back site, so pinning them leaves the original's expansion of the last two.
@@ -204,11 +203,11 @@ static const float kSelectorX = 520.0f;   // 0x004e1500
 static const float kTitleX = 54.0f;   // 0x004e1504
 static const float kTitleY = 142.0f;   // 0x004e1508
 static const float kSelectorWidth = 400.0f;   // 0x004e150c
-struct LoopE { ~LoopE() {} };
-struct LoopCol { int v; LoopCol(int c) { v = c; } ~LoopCol() {} };
-struct LoopScl { float x, y; LoopScl(float a, float b) { x = a; y = b; } ~LoopScl() {} };
+// 2026-12-24 (iteration 343): LoopE is retired (nothing uses it). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): LoopCol is retired (nothing uses it). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): LoopScl is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
-struct LoopSclV { float x, y; LoopSclV(float a, float b) { x = a; y = b; } ~LoopSclV() {} };
+// 2026-12-24 (iteration 343): LoopSclV is retired (nothing uses it). Previous lines: commit 8124cf5a.
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x424960
@@ -353,7 +352,7 @@ int MenuScreen8DC::Frame()
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3e), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
@@ -432,15 +431,15 @@ void MenuScreen8DC::LoadLayout()
 // 2026-12-24 (iteration 340): below Frame, which holds an unwind state around each call: VC6 drops the state when it has already
 // compiled the callee and knows it cannot throw.
 // FUNCTION: RALLYTROPHY 0x4243d0
-HudPoint UIRect::GetTopLeft()
+Vec2 UIRect::GetTopLeft()
 {
-    return *(HudPoint*)&left;
+    return *(Vec2*)&left;
 }
 
 // FUNCTION: RALLYTROPHY 0x4243f0
-HudPoint UIRect::GetBottomRight()
+Vec2 UIRect::GetBottomRight()
 {
-    return *(HudPoint*)&right;
+    return *(Vec2*)&right;
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

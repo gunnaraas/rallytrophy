@@ -10,19 +10,15 @@ BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
 
 // FUNCTION: RALLYTROPHY 0x4b5350
 // SYMBOL: _$E23
-void Anchor4b5350();
 
 // FUNCTION: RALLYTROPHY 0x4b5360
 // SYMBOL: _$E19
-void Anchor4b5360();
 
 // FUNCTION: RALLYTROPHY 0x4b5400
 // SYMBOL: _$E22
-void Anchor4b5400();
 
 // FUNCTION: RALLYTROPHY 0x4b5410
 // SYMBOL: _$E20
-void Anchor4b5410();
 
 // FUNCTION: RALLYTROPHY 0x4b5430
 BasisMatrix::BasisMatrix(const Vec3& a,const Vec3& b,const Vec3& c)
@@ -313,7 +309,7 @@ ScenePoint PtRot::Rot(const SceneTransform* mat)
 #endif
 Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
-    ScenePoint r;
+    Vec3 r;
     __asm {
         mov ecx, this               // ecx = (x, y, z)
         lea edx, mat                // edx = &mat, not mat: the original's bug (see above)

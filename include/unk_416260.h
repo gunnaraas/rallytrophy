@@ -3,7 +3,7 @@
 #include <string>
 #include "rallytrophy.h"
 // Stage object (same one as StageSounds, unk_414fe0.h): loads the stage<N>.npf / .spf files.
-struct SurfaceZone;
+struct PaceNote;
 #if 0 // 2026-12-15 (iteration 234): StageSoundLoader is the Stage (Stage::LoadSoundFiles, include/stage.h; the class below with its members)
 class StageSoundLoader {
 public:

@@ -34,7 +34,6 @@ CarParticles::CarParticles()
 // FUNCTION: RALLYTROPHY 0x47c4c0
 // SYMBOL: ??_GCarParticles@@UAEPAXI@Z
 // CarParticles scalar deleting destructor
-typedef void Generated_47c4c0();
 
 // FUNCTION: RALLYTROPHY 0x47c4e0
 CarParticles::~CarParticles()
@@ -334,7 +333,7 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
     if (texture == 0 || particles == 0) {
         return;
     }
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
@@ -1068,8 +1067,6 @@ void CarParticles::Kind11(float scale, float age)
 
 // FUNCTION: RALLYTROPHY 0x47ef50
 // SYMBOL: _$E34
-typedef void Generated_47ef50();
 
 // FUNCTION: RALLYTROPHY 0x47ef70
 // SYMBOL: _$E33
-typedef void Generated_47ef70();

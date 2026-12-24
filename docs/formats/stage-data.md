@@ -18,7 +18,7 @@ Our reader: `reset.py`, 42 files.
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
-| 0x00 | float[16] | right, up, forward, position | rows of a matrix. The position is at 0x30; 0x3c (`unk3c`) is 1.0 |
+| 0x00 | float[16] | right, up, forward, position | rows of a matrix. The position is at 0x30; 0x3c (`positionW`) is 1.0 |
 | 0x40 | float | distance | m from the start: sum of the straight steps |
 | 0x44 | i32 | index | its own number |
 
@@ -26,18 +26,18 @@ Derived: `Stage::trackLength` = distance of the last record (1542 .. 7009 m). `N
 
 ## stage<N>.npf: pace notes
 
-Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindZone` 0x416980, the nearest note in the x-z plane within 1000 m. Our reader: `npf.py`, 32 files
+Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindPaceNote` 0x416980, the nearest note in the x-z plane within 1000 m. Our reader: `npf.py`, 32 files
 (championship stages only; arcade stages have none).
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
 | 0 | i32 | magic | 0x1234 |
 | 4 | i32 | version | 100 |
-| 8 | i32 | npfCount | 22 .. 49 |
+| 8 | i32 | paceNoteCount | 22 .. 49 |
 | 12 | record[count] | | 0x28 bytes: i32 sound[4], vec3 position, vec3 direction (unit length) |
 
 `sound` is an index into `g_speechFiles` (0x500328, 68 names), spoken one after the other; -1 = none. The game keeps each as a signed char.
-The source calls the record in memory `SurfaceZone`; it is a pace note and has nothing to do with surfaces.
+The record in memory is `PaceNote` (include/surface_zone.h; called `SurfaceZone` before 2026-12-24).
 
 ## stage<N>.spf: sound points
 
@@ -75,10 +75,10 @@ Reader: `AiPath::Load` 0x49faf0. Our reader: `aipath.py`, 10 files (the arcade c
 | i32 | nodeCount | |
 | 24 bytes each | nodes | vec3 position, float width (half road, 2.03 .. 7.06, mostly 4.25), float unk28 (an angle 0 .. 2 pi, not used), float offset |
 | i32 | segmentCount | equal to nodeCount |
-| 40 bytes each | segments | i32 unk8, float curve, vec3 control[2], float offsetControl0, offsetControl1 |
+| 40 bytes each | segments | i32 brakingAllowed, float curve, vec3 control[2], float offsetControl0, offsetControl1 |
 
 The line is closed (`LinkSegments` 0x49fd50): segment i goes from node i to node i + 1 as a Bezier curve with the two control points; the offset of
-the racing line from the middle runs the same way with its own two controls. `unk8` says whether braking is allowed in the segment. `curve` is
+the racing line from the middle runs the same way with its own two controls. `brakingAllowed` holds for the whole segment. `curve` is
 0 .. 97.6; values above 70 count as sharp.
 
-Quirk: 20 of the `unk8` values are rubbish of the exporter instead of 1. Test for "not 0", never for "1".
+Quirk: 20 of the `brakingAllowed` values are rubbish of the exporter instead of 1. Test for "not 0", never for "1".

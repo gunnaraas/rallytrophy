@@ -18,7 +18,6 @@ struct StTexCache {                    // Stage+0xd4 (0x20 bytes)
 };
 #endif
 #include "texture_cache.h"
-typedef TextureCacheState StTexCache;  // Stage + 0xd4
 // 2026-12-15 (iteration 239): StModelCache is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80, Preload 0x4ae070 takes a
 // vector<ModelObject*> by value, Release 0x4ae0e0 the ModelObject, Reload 0x4ae1f0). Old text:
 #if 0
@@ -31,7 +30,6 @@ struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
 };
 #endif
 #include "model_cache.h"
-typedef ModelCacheState StModelCache;  // Stage + 0xf4
 // 2026-12-15 (iteration 229): StModelFile is ModelFile (unk_4af950.h) except for the materials list: Stage's list98 / listac / listc0 are StList stand-ins (see NOTES iteration 229), so the view stays.
 // 2026-12-24 (iteration 336): StModelFile (no user left) was the ModelFile (include/unk_4af950.h). Previous lines: commit f36ec135.
 // 2026-12-24 (iteration 336): StCityLight (unused) was the CityLight. Previous lines: commit f36ec135.

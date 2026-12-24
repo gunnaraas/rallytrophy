@@ -22,9 +22,9 @@
 // 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
 inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
-    MeshMaterial* material = chunk->material;
-    if (material->kind1c != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
-        if (material->overlay)
+    Sprite* material = chunk->material;
+    if (material->destBlend != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
+        if (material->drawLast)
             c.push_back(chunk);
         else
             b.push_back(chunk);
@@ -43,30 +43,64 @@ static inline int ClampByte(int value)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a7b80
-// Plain vertex->red/green/blue fields with a result-local ClampByte; read and store in red, green, blue order. Scales
-// the vertex colour of every opaque chunk by (r, g, b).
-// History: analysis/history/model_triangle_cache.md
-void ModelObject::TintVertices(const float* rgb)
+// FUNCTION: RALLYTROPHY 0x4a6890
+// SYMBOL: ??0ModelObject@@QAE@XZ
+ModelObject::ModelObject()
 {
-    int count = meshes.Count();
-    for (int i = 0; i < count; i++) {
-        MeshNode* mesh = meshes.At(i);
-        for (unsigned j = 0; j < mesh->chunks.size(); j++) {
-            MeshMaterial* material = mesh->chunks[j]->material;
-            if (material && material->transparency > 0.5f)
-                continue;
-            SceneVertex* vertex = mesh->chunks[j]->vertices;
-            for (int k = 0; k < mesh->chunks[j]->count; k++, vertex++) {
-                int red = ClampByte(FloatToInt(vertex->red * rgb[0]));
-                int green = ClampByte(FloatToInt(vertex->green * rgb[1]));
-                int blue = ClampByte(FloatToInt(vertex->blue * rgb[2]));
-                vertex->red = red;
-                vertex->green = green;
-                vertex->blue = blue;
-            }
+    type = 1;
+    triangleCache = 0;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a6910
+// SYMBOL: ??0ModelObject@@QAE@PBV0@@Z
+ModelObject::ModelObject(const ModelObject* source)
+{
+    type = 1;
+    triangleCache = 0;
+    CopyModel(source);
+    name = source->name;
+}
+
+static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
+
+// FUNCTION: RALLYTROPHY 0x4a6ac0
+// SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
+// Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
+// normals.
+// The append is an inline push_back; the loop counter is a signed int stepped `u++, vertex++` in the for header.
+// History: analysis/history/model_triangle_cache.md
+ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size)
+{
+    type = 1;
+    triangleCache = 0;
+    MeshNode* first = source->meshes.At(0);
+    MeshChunk* found = 0;
+    int i;
+    for (i = 0; i < first->chunks.size(); i++) {
+        if (first->chunks[i]->material == material) {
+            found = first->chunks[i];
+            break;
         }
     }
+    MeshModel* glow = new MeshModel;
+    MeshChunk* chunk = new MeshChunk(*found);
+    SceneVertex* vertex = chunk->vertices;
+    for (int u = 0; u < chunk->vertexCount; u++, vertex++)
+        vertex->position += vertex->normal * size;
+    PushBack(&glow->chunks, chunk);
+    glow->ComputeBoundsAndSphere();
+    meshes.Insert(glow, 0);
+    boundsA = glow->bounds;
+    delete glow;
+}
+
+// FUNCTION: RALLYTROPHY 0x4a68f0
+// SYMBOL: ??_GModelObject@@UAEPAXI@Z
+
+// FUNCTION: RALLYTROPHY 0x4a6cb0
+ModelObject::~ModelObject()
+{
+    delete triangleCache;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a6d30
@@ -77,33 +111,6 @@ void ModelObject::RebuildTriangleCache()
         delete triangleCache;
         triangleCache = new MeshTriangleCache(first);
     }
-}
-
-// FUNCTION: RALLYTROPHY 0x4a7560
-void ModelObject::CopyModel(const ModelObject* source)
-{
-    Assign(source);
-    meshes.Copy(&source->meshes);
-    if (source->triangleCache)
-        RebuildTriangleCache();
-}
-
-// FUNCTION: RALLYTROPHY 0x4a6890
-// SYMBOL: ??0ModelObject@@QAE@XZ
-ModelObject::ModelObject()
-{
-    type = 1;
-    triangleCache = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a68f0
-// SYMBOL: ??_GModelObject@@UAEPAXI@Z
-typedef void Generated_4a68f0();
-
-// FUNCTION: RALLYTROPHY 0x4a6cb0
-ModelObject::~ModelObject()
-{
-    delete triangleCache;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a6dc0
@@ -139,7 +146,7 @@ void ModelObject::UpdateBounds()  // 0xc
             }
         }
         {
-            ScenePoint half = boundsB.b - boundsB.a;
+            Vec3 half = boundsB.b - boundsB.a;
             half *= 0.5f;
             boundsB.d = half.Length();
             boundsB.c = boundsB.b;
@@ -164,7 +171,7 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
     MeshNode* mesh = meshes.FindByRadiusSquared(0);
     if (mesh) {
         for (unsigned i = 0; i < mesh->chunks.size(); i++)
-            sphere->AppendVertices(mesh->chunks[i]->vertices, mesh->chunks[i]->count, 0);
+            sphere->AppendVertices(mesh->chunks[i]->vertices, mesh->chunks[i]->vertexCount, 0);
     }
 }
 
@@ -178,7 +185,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
     if (queue) {
         int lightState = LightMask(this);
         if (flags & 4) {
-            ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
+            Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
                 float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
@@ -193,7 +200,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
                 }
             }
         } else {
-            ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
+            Vec3 offset = world.translation() - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
                 float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
@@ -208,6 +215,111 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
                 }
             }
         }
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a73d0
+// Keep FindByRadiusSquared defined at the end of the file: only then does VC6 /GX emit the EH frame (two block-local
+// ScenePoints). Keep begin() before end() and the lightState store before the transformOwner store. Draws the mesh
+// whose radius band contains the camera distance (squared), through the device.
+// History: analysis/history/model_triangle_cache.md
+void ModelObject::Render(RenderDevice* device, Camera* camera)
+{
+    int baked = flags & 4;
+    MeshNode* mesh;
+    SceneNode* owner;
+    if (baked) {
+        device->ResetWorldMatrix(1);
+        Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
+        mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
+        owner = 0;
+    } else {
+        device->SetWorldMatrix(world.m, 1);
+        Vec3 offset = world.translation() - (const Vec3&)camera->world.translation();
+        mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
+        owner = this;
+    }
+    int lightState = LightMask(this);
+    if (mesh) {
+        std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
+        std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
+        for (; it != end; ++it) {
+            MeshChunk* chunk = *it;
+            Sprite* material = chunk->material;
+            chunk->lightState = lightState;
+            chunk->transformOwner = owner;
+            if (chunk->animator && chunk->animator->stamp != device->frame)
+                chunk->animator->Update();
+            // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
+            if (material->destBlend == 1 && material->srcBlend == 2) {
+                device->SetMaterial(material);
+                device->DrawBufferedMesh(chunk);
+            } else {
+                device->DrawMesh(chunk, 1);
+            }
+        }
+    }
+}
+
+// FUNCTION: RALLYTROPHY 0x4a7560
+void ModelObject::CopyModel(const ModelObject* source)
+{
+    Assign(source);
+    meshes.Copy(&source->meshes);
+    if (source->triangleCache)
+        RebuildTriangleCache();
+}
+
+// FUNCTION: RALLYTROPHY 0x4a75a0
+// Bakes the object's local transform into its meshes (or clears the baked flag).
+// X87XformT (inline asm, forced ebp frame) writes into ONE shared ScenePoint temp; keep this function declared
+// last in the file.
+// History: analysis/history/model_triangle_cache.md
+void ModelObject::SetBaked(int baked)
+{
+    if (baked) {
+        flags |= 4;
+        int i;
+        int count = meshes.Count();
+        for (i = 0; i < count; i++) {
+            MeshNode* mesh = meshes.At(i);
+            mesh->Transform(local.m);
+            mesh->Translate(&position.x);
+            mesh->TransformNormals(local.m);
+        }
+        if (!(boundsA.flags & 3)) {
+            UpdateBoundsFromMesh();
+        } else {
+            Vec3 center;
+            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
+            boundsA.c = center;
+            boundsA.a = boundsA.c;
+            boundsA.b = boundsA.c;
+            int count2 = meshes.Count();
+            for (i = 0; i < count2; i++) {
+                MeshNode* mesh = meshes.At(i);
+                mesh->ComputeBounds();
+                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
+                mesh->bounds.c = center;
+                if (mesh->bounds.a.x < boundsA.a.x)
+                    boundsA.a.x = mesh->bounds.a.x;
+                if (mesh->bounds.b.x > boundsA.b.x)
+                    boundsA.b.x = mesh->bounds.b.x;
+                if (mesh->bounds.a.y < boundsA.a.y)
+                    boundsA.a.y = mesh->bounds.a.y;
+                if (mesh->bounds.b.y > boundsA.b.y)
+                    boundsA.b.y = mesh->bounds.b.y;
+                if (mesh->bounds.a.z < boundsA.a.z)
+                    boundsA.a.z = mesh->bounds.a.z;
+                if (mesh->bounds.b.z > boundsA.b.z)
+                    boundsA.b.z = mesh->bounds.b.z;
+            }
+        }
+        position.x = position.y = position.z = 0;
+        local.Identity();
+        world.Identity();
+    } else {
+        flags &= ~4;
     }
 }
 
@@ -255,141 +367,28 @@ int ModelObject::CheckTriangles()
     return ok;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6910
-// SYMBOL: ??0ModelObject@@QAE@PBV0@@Z
-ModelObject::ModelObject(const ModelObject* source)
-{
-    type = 1;
-    triangleCache = 0;
-    CopyModel(source);
-    name = source->name;
-}
-
-static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
-
-// FUNCTION: RALLYTROPHY 0x4a6ac0
-// SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
-// Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
-// normals.
-// The append is an inline push_back; the loop counter is a signed int stepped `u++, vertex++` in the for header.
+// FUNCTION: RALLYTROPHY 0x4a7b80
+// Plain vertex->red/green/blue fields with a result-local ClampByte; read and store in red, green, blue order. Scales
+// the vertex colour of every opaque chunk by (r, g, b).
 // History: analysis/history/model_triangle_cache.md
-ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, float size)
+void ModelObject::TintVertices(const float* rgb)
 {
-    type = 1;
-    triangleCache = 0;
-    MeshNode* first = source->meshes.At(0);
-    MeshChunk* found = 0;
-    int i;
-    for (i = 0; i < first->chunks.size(); i++) {
-        if (first->chunks[i]->material == material) {
-            found = first->chunks[i];
-            break;
-        }
-    }
-    MeshModel* glow = new MeshModel;
-    MeshChunk* chunk = new MeshChunk(*found);
-    SceneVertex* vertex = chunk->vertices;
-    for (int u = 0; u < chunk->count; u++, vertex++)
-        vertex->position += vertex->normal * size;
-    PushBack(&glow->chunks, chunk);
-    glow->ComputeBoundsAndSphere();
-    meshes.Insert(glow, 0);
-    boundsA = glow->bounds;
-    delete glow;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a73d0
-// Keep FindByRadiusSquared defined at the end of the file: only then does VC6 /GX emit the EH frame (two block-local
-// ScenePoints). Keep begin() before end() and the lightState store before the transformOwner store. Draws the mesh
-// whose radius band contains the camera distance (squared), through the device.
-// History: analysis/history/model_triangle_cache.md
-void ModelObject::Render(RenderDevice* device, Camera* camera)
-{
-    int baked = flags & 4;
-    MeshNode* mesh;
-    SceneNode* owner;
-    if (baked) {
-        device->ResetWorldMatrix(1);
-        ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
-        mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
-        owner = 0;
-    } else {
-        device->SetWorldMatrix(world.m, 1);
-        ScenePoint offset = world.translation() - (const ScenePoint&)camera->world.translation();
-        mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
-        owner = this;
-    }
-    int lightState = LightMask(this);
-    if (mesh) {
-        std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
-        std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
-        for (; it != end; ++it) {
-            MeshChunk* chunk = *it;
-            MeshMaterial* material = chunk->material;
-            chunk->lightState = lightState;
-            chunk->transformOwner = owner;
-            if (chunk->animator && chunk->animator->stamp != device->frame)
-                chunk->animator->Update();
-            // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
-            if (material->kind1c == 1 && material->kind18 == 2) {
-                device->SetMaterial((Sprite*)material);
-                device->DrawBufferedMesh((DynamicMesh*)chunk);
-            } else {
-                device->DrawMesh((DynamicMesh*)chunk, 1);
+    int count = meshes.Count();
+    for (int i = 0; i < count; i++) {
+        MeshNode* mesh = meshes.At(i);
+        for (unsigned j = 0; j < mesh->chunks.size(); j++) {
+            Sprite* material = mesh->chunks[j]->material;
+            if (material && material->emissive.v[0] > 0.5f)
+                continue;
+            SceneVertex* vertex = mesh->chunks[j]->vertices;
+            for (int k = 0; k < mesh->chunks[j]->vertexCount; k++, vertex++) {
+                int red = ClampByte(FloatToInt(vertex->red * rgb[0]));
+                int green = ClampByte(FloatToInt(vertex->green * rgb[1]));
+                int blue = ClampByte(FloatToInt(vertex->blue * rgb[2]));
+                vertex->red = red;
+                vertex->green = green;
+                vertex->blue = blue;
             }
         }
-    }
-}
-
-// FUNCTION: RALLYTROPHY 0x4a75a0
-// Bakes the object's local transform into its meshes (or clears the baked flag).
-// X87XformT (inline asm, forced ebp frame) writes into ONE shared ScenePoint temp; keep this function declared
-// last in the file.
-// History: analysis/history/model_triangle_cache.md
-void ModelObject::SetBaked(int baked)
-{
-    if (baked) {
-        flags |= 4;
-        int i;
-        int count = meshes.Count();
-        for (i = 0; i < count; i++) {
-            MeshNode* mesh = meshes.At(i);
-            mesh->Transform(local.m);
-            mesh->Translate(&position.x);
-            mesh->TransformNormals(local.m);
-        }
-        if (!(boundsA.flags & 3)) {
-            UpdateBoundsFromMesh();
-        } else {
-            ScenePoint center;
-            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
-            boundsA.c = center;
-            boundsA.a = boundsA.c;
-            boundsA.b = boundsA.c;
-            int count2 = meshes.Count();
-            for (i = 0; i < count2; i++) {
-                MeshNode* mesh = meshes.At(i);
-                mesh->ComputeBounds();
-                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
-                mesh->bounds.c = center;
-                if (mesh->bounds.a.x < boundsA.a.x)
-                    boundsA.a.x = mesh->bounds.a.x;
-                if (mesh->bounds.b.x > boundsA.b.x)
-                    boundsA.b.x = mesh->bounds.b.x;
-                if (mesh->bounds.a.y < boundsA.a.y)
-                    boundsA.a.y = mesh->bounds.a.y;
-                if (mesh->bounds.b.y > boundsA.b.y)
-                    boundsA.b.y = mesh->bounds.b.y;
-                if (mesh->bounds.a.z < boundsA.a.z)
-                    boundsA.a.z = mesh->bounds.a.z;
-                if (mesh->bounds.b.z > boundsA.b.z)
-                    boundsA.b.z = mesh->bounds.b.z;
-            }
-        }
-        position.x = position.y = position.z = 0;
-        local.Identity();
-        world.Identity();
-    } else {
-        flags &= ~4;
     }
 }

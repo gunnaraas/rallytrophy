@@ -165,8 +165,8 @@ void BinkVideo::Render(RenderDevice* device)
 {
     float w = (float)g_renderDevice->GetWidth();
     float h = (float)g_renderDevice->GetHeight();
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     Color color(0xffffffff);
     BinkVideoLayout* self = (BinkVideoLayout*)this;
     int width = self->width;

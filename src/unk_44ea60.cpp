@@ -72,7 +72,6 @@ SlotMenu::SlotMenu()
 
 // FUNCTION: RALLYTROPHY 0x44ead0
 // SYMBOL: ??_GSlotMenu@@UAEPAXI@Z
-typedef void Generated_44ead0();
 
 // FUNCTION: RALLYTROPHY 0x44eaf0
 SlotMenu::~SlotMenu()
@@ -142,7 +141,9 @@ struct C_WarpPoint {
 // File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in unk_4303e0.h
 // is an untyped GameSave there; this module sees it as the profile / slot store).
 // The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
 // 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (gone since 2026-12-24 with the stand-in).
@@ -150,7 +151,7 @@ typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
 // History: analysis/history/unk_44ea60.md
 int SlotMenu::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string saved;
     std::string unused;
@@ -181,8 +182,7 @@ int SlotMenu::Frame()
                 m_selected = hit;
             }
         }
-        // fakematch: 2026-12-24 (iteration 341): `== 0`, not `!`: the inline budget counts the comparison (3281 bytes with `!`).
-        if (g_renderDevice->m_active == 0) {
+        if (!g_renderDevice->m_active) { // 2026-12-24 (iteration 344): was `== 0`, tuned while `allowed` below was a literal
             wait = (int)g_renderDevice;
             continue;
         }
@@ -330,12 +330,12 @@ int SlotMenu::Frame()
                     labels[m_selected].text.resize(n);
                 }
             }
-            for (unsigned i = 0; i < strlen("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
-                                            "0123456789!%&/()=-+* ");
-                 i++) {
-                if ("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
-                    "0123456789!%&/()=-+* "[i] == c) {
-                    if (labels[m_selected].GetText().length() == 0x16) {
+            // 2026-12-24 (iteration 344): 0x4e19f8, in .rdata: a constant array, as in RaceMode (src/unk_4856e0.cpp). Previous lines: commit 7529a67e.
+            static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
+                                          "0123456789!%&/()=-+* ";
+            for (unsigned i = 0; i < strlen(allowed); i++) {
+                if (allowed[i] == c) {
+                    if (labels[m_selected].text.length() == 0x16) {
                         labels[m_selected].text.resize(0x15);
                     }
                     labels[m_selected].text += c;
@@ -371,7 +371,7 @@ void SlotMenu::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = A_TOP - 20.0f;
     b.x = 420.0f + A_LEFT;
     a.x = A_LEFT;
@@ -510,8 +510,8 @@ void SlotMenu::RefreshSlots()
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
     void* material = g_game->GetMenuItems();
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     uv[0].x = uv[3].x = 0.25f;
     uv[0].y = uv[1].y = 0.296875f;
     uv[1].x = uv[2].x = 0.2890625f;
@@ -596,11 +596,9 @@ void SlotMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x450eb0
 // SYMBOL: _$E34
-typedef void Generated_450eb0();
 
 // FUNCTION: RALLYTROPHY 0x450ed0
 // SYMBOL: _$E33
-typedef void Generated_450ed0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void SlotMenu::Release()

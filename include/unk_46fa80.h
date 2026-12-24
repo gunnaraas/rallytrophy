@@ -6,15 +6,12 @@
 #define UNK_46FA80_H
 
 // The part of the Stage the animator reads: the texture handle table at +0x884.
-class WaterOwner {
-public:
-    BYTE unk0[0x884];
-    Texture* textures[32];             // 0x884
-};
+// 2026-12-24 (iteration 343): WaterOwner was the Stage (lakeFrames). Previous lines: commit 8124cf5a.
+class Stage;
 
 class WaterAnimator : public StageAnimator {
 public:
-    WaterAnimator(DynamicMesh* mesh, WaterOwner* owner, float rate, Vec2* scale, Vec2* velocity1, Vec2* velocity2); // 0x46fa80 (scalar deleting dtor 0x46fb70)
+    WaterAnimator(MeshChunk* mesh, Stage* owner, float rate, Vec2* scale, Vec2* velocity1, Vec2* velocity2); // 0x46fa80 (scalar deleting dtor 0x46fb70)
     ~WaterAnimator();                  // 0x46fb90
     virtual void Update();             // 0x46fc10
 
@@ -23,8 +20,8 @@ public:
     Vec2 velocity1;                    // 0x14
     Vec2 velocity2;                    // 0x1c
     Vec2* saved;                       // 0x24: the mesh's original (u, v) per vertex
-    DynamicMesh* mesh;                 // 0x28
-    WaterOwner* owner;                 // 0x2c
+    MeshChunk* mesh;                 // 0x28
+    Stage* owner;                 // 0x2c
 };
 
 #endif

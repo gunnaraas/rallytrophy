@@ -55,6 +55,84 @@ void RecPool::Stop()
 {
     mode = 0;
 }
+float __cdecl Lerp8(float t, BYTE a, BYTE b);
+struct RecSample {
+    CarStateData state;                // 0x00
+    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
+    int ghostTime;                     // 0x58: Player::flagTime
+};
+
+// Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
+// setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
+static __forceinline void SetControl(float& field, float value)
+{
+    field = value;
+}
+
+// FUNCTION: RALLYTROPHY 0x4013c0
+// Typed program (Player* player = car->player, RecSample/CarStateView members); no volatile `self` copy (it moves
+// registers).
+// `t = clock - a; t /= b - a;` and the throttle/clutch/damage/handbrake stores through an inline setter are load-
+// bearing.
+// History: analysis/history/unk_401000.md
+void RecPool::Push(Car* car, int clock)
+{
+    if (mode == 0)
+        return;
+    Player* player = car->player;
+    if (mode == 1) {
+        int last = clock - 0x28;
+        if (tail)
+            last = ((RecSample*)tail)->state.time;
+        if (clock - last >= 0x28) {
+            RecSlot* s = Alloc();
+            car->GetState((CarState*)s);
+            RecSample* rs = (RecSample*)s;
+            rs->ghostTime = player->ghostTime;
+            rs->state.time = clock;
+            int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
+            rs->remoteMask = (BYTE)seen;
+            Insert(s);
+            lastTime = clock;
+            count++;
+        }
+        return;
+    }
+    if (cur == 0) {
+        cur = head;
+        if (head == 0)
+            return;
+    }
+    RecSlot* nx = cur->next;
+    for (; nx && ((RecSample*)nx)->state.time <= clock; nx = nx->next)
+        cur = nx;
+    RecSample* a = (RecSample*)cur;
+    if (((RecSample*)cur)->state.time == clock) {
+        car->SetState((PlayerSample*)a);
+        int tm = a->ghostTime;
+        if ((float)(clock - tm) < 5000.0f)
+            player->SetGhosted(1, tm);
+    } else if (nx != 0) {
+        RecSample* b = (RecSample*)nx;
+        float t = (float)(clock - a->state.time);
+        t /= b->state.time - a->state.time;
+        float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
+        float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
+        float steer = (s1 - s0) * t + s0;
+        SetControl(car->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
+        car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
+        SetControl(car->handbrake, Lerp8(t, a->state.brake, b->state.brake));
+        car->steerAnalog = steer;
+        car->analog = 1;
+        SetControl(car->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
+        SetControl(car->drivetrain.clutch, Lerp8(t, a->state.clutch, b->state.clutch));
+        int tm = a->ghostTime;
+        if ((float)(clock - tm) < 5000.0f)
+            player->SetGhosted(1, tm);
+    } else {
+        cur = 0;
+    }
+}
 
 // FUNCTION: RALLYTROPHY 0x401610
 float __cdecl Lerp8(float t, BYTE a, BYTE b)
@@ -102,85 +180,7 @@ RecSlot* RecPool::Alloc()
 
 // A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
-struct RecSample {
-    CarStateData state;                // 0x00
-    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
-    int ghostTime;                     // 0x58: Player::flagTime
-};
 #pragma pack(pop)
-
-// Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
-// setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
-static __forceinline void SetControl(float& field, float value)
-{
-    field = value;
-}
-
-// FUNCTION: RALLYTROPHY 0x4013c0
-// Typed program (Player* player = car->player, RecSample/CarStateView members); no volatile `self` copy (it moves
-// registers).
-// `t = clock - a; t /= b - a;` and the throttle/clutch/damage/handbrake stores through an inline setter are load-
-// bearing.
-// History: analysis/history/unk_401000.md
-void RecPool::Push(Car* car, int clock)
-{
-    if (mode == 0)
-        return;
-    Player* player = car->player;
-    if (mode == 1) {
-        int last = clock - 0x28;
-        if (tail)
-            last = ((RecSample*)tail)->state.time;
-        if (clock - last >= 0x28) {
-            RecSlot* s = Alloc();
-            car->GetState((CarState*)s);
-            RecSample* rs = (RecSample*)s;
-            rs->ghostTime = player->ghostTime;
-            rs->state.time = clock;
-            int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
-            rs->remoteMask = (BYTE)seen;
-            Insert(s);
-            lastTime = clock;
-            count++;
-        }
-        return;
-    }
-    if (cur == 0) {
-        cur = head;
-        if (head == 0)
-            return;
-    }
-    RecSlot* nx = cur->next;
-    for (; nx && ((RecSample*)nx)->state.time <= clock; nx = nx->next)
-        cur = nx;
-    RecSample* a = (RecSample*)cur;
-    CarStateView* v = (CarStateView*)car;
-    if (((RecSample*)cur)->state.time == clock) {
-        car->SetState((PlayerSample*)a);
-        int tm = a->ghostTime;
-        if ((float)(clock - tm) < 5000.0f)
-            player->SetGhosted(1, tm);
-    } else if (nx != 0) {
-        RecSample* b = (RecSample*)nx;
-        float t = (float)(clock - a->state.time);
-        t /= b->state.time - a->state.time;
-        float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
-        float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
-        float steer = (s1 - s0) * t + s0;
-        SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
-        car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
-        SetControl(v->handbrake, Lerp8(t, a->state.brake, b->state.brake));
-        v->steerAnalog = steer;
-        v->analog = 1;
-        SetControl(v->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
-        SetControl(v->clutch, Lerp8(t, a->state.clutch, b->state.clutch));
-        int tm = a->ghostTime;
-        if ((float)(clock - tm) < 5000.0f)
-            player->SetGhosted(1, tm);
-    } else {
-        cur = 0;
-    }
-}
 
 // Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
 // 2026-12-14 (iteration 173): RecList 0x4018f0..0x401b00 + vector<void*> dtor 0x401bb0 stay (segment 0x401261..0x401c00, pair 0x401c00); the MeshSet code moved to unk_401c10.cpp.
@@ -355,9 +355,8 @@ BOOL RecPool::ReadFrom(File* f)
 }
 
 // FUNCTION: RALLYTROPHY 0x401bb0
-// SYMBOL: ??1?$vector@PAXV?$allocator@PAX@std@@@std@@QAE@XZ
+// SYMBOL: ??1?$vector@PAURecSlot@@V?$allocator@PAURecSlot@@@std@@@std@@QAE@XZ
 // std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
 // unk_40a850_query.h).
 // History: analysis/history/unk_4018f0.md
-template class std::vector<void*>;
-typedef void Generated_401bb0();
+// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.

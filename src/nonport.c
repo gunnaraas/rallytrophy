@@ -1,28 +1,15 @@
 // GameSpy nonport.c portability helpers reconstructed for byte matching.
-#include "rallytrophy.h"
+#include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include <winsock.h>
 
-extern "C" {
 // FUNCTION: RALLYTROPHY 0x480740
 // SYMBOL: _current_time
 // current_time(): milliseconds since start-up.
 unsigned int current_time()
 {
     return GetTickCount();
-}
-
-// FUNCTION: RALLYTROPHY 0x480780
-// SYMBOL: _goastrdup
-char* goastrdup(const char* source)
-{
-    if (!source)
-        return 0;
-    char* copy = (char*)malloc(strlen(source) + 1);
-    if (copy)
-        strcpy(copy, source);
-    return copy;
 }
 
 // FUNCTION: RALLYTROPHY 0x480750
@@ -40,4 +27,16 @@ void SocketShutDown()
 {
     WSACleanup();
 }
+
+// FUNCTION: RALLYTROPHY 0x480780
+// SYMBOL: _goastrdup
+char* goastrdup(const char* source)
+{
+    char* copy;
+    if (!source)
+        return 0;
+    copy = (char*)malloc(strlen(source) + 1);
+    if (copy)
+        strcpy(copy, source);
+    return copy;
 }

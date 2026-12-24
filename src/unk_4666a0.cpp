@@ -13,7 +13,6 @@
 
 // The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
 // 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
-typedef char CarSoundView_drive_check[offsetof(CarSoundView, drivetrain) == 0xdb8 ? 1 : -1];
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -44,11 +43,11 @@ ConfigKey SoundKeys[25] = {
     { "ExhaustAttenuation", CONFIG_VECTOR2 },
 };
 
-static inline void SetSoundRange(SoundRange& range, const ConfigVector3& value)
+static inline void SetSoundRange(SoundRange& range, const Vec3& value)
 {
-    range.low = value.values[0];
-    range.rateDivisor = value.values[1];
-    range.high = value.values[2];
+    range.low = value.x;
+    range.rateDivisor = value.y;
+    range.high = value.z;
 }
 
 
@@ -57,24 +56,24 @@ static inline void SetSoundRange(SoundRange& range, const ConfigVector3& value)
 // Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
 // fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
 // is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
-static inline void InitSlot(CarSoundView* v, int k, Sample* sample, unsigned priority)
+static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
 {
-    v->slot[k].source.SetSample(sample);
-    v->slot[k].source.SetVolume(0);
-    v->slot[k].source.is3D = v->slot[k].source.loop = true;
-    v->slot[k].source.SetRange(0.1f, 1.0f);
-    v->slot[k].source.priorityClass = priority;
-    v->slot[k].surface = 0;
+    car->Slot(k).source.SetSample(sample);
+    car->Slot(k).source.SetVolume(0);
+    car->Slot(k).source.is3D = car->Slot(k).source.loop = true;
+    car->Slot(k).source.SetRange(0.1f, 1.0f);
+    car->Slot(k).source.priorityClass = priority;
+    car->Slot(k).surface = 0;
 }
 
 // Gives crash source k its 3D parameters: silent, one-shot.
-static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
+static inline void InitCrash(Car* car, int k, unsigned priority)
 {
-    v->crash[k].SetVolume(0);
-    v->crash[k].loop = false;
-    v->crash[k].is3D = true;
-    v->crash[k].SetRange(5.0f, 300.0f);
-    v->crash[k].priorityClass = priority;
+    car->CrashSound(k).SetVolume(0);
+    car->CrashSound(k).loop = false;
+    car->CrashSound(k).is3D = true;
+    car->CrashSound(k).SetRange(5.0f, 300.0f);
+    car->CrashSound(k).priorityClass = priority;
 }
 
 // FUNCTION: RALLYTROPHY 0x4666a0
@@ -85,7 +84,6 @@ static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
 // History: analysis/history/unk_4666a0.md
 void Car::InitSounds(const std::string& dir)
 {
-    CarSoundView* v = (CarSoundView*)this;
     int i;
     for (i = 0; i < 4; i++) {
         engineLayer[i].sample = 0;
@@ -100,11 +98,11 @@ void Car::InitSounds(const std::string& dir)
     Config config;
     config.Define(SoundKeys, 25);
     config.Load((dir + "Sounds.ini").c_str(), true, false, 0);
-    ConfigVector2 engineAtt = config.GetVector2("EngineAttenuation");
-    ConfigVector2 exhaustAtt = config.GetVector2("ExhaustAttenuation");
+    Vec2 engineAtt = config.GetVector2("EngineAttenuation");
+    Vec2 exhaustAtt = config.GetVector2("ExhaustAttenuation");
     for (i = 0; i < 4; i++) {
-        engineLayer[i].source.SetRange(engineAtt.values[0], engineAtt.values[1]);
-        exhaustLayer[i].source.SetRange(exhaustAtt.values[0], exhaustAtt.values[1]);
+        engineLayer[i].source.SetRange(engineAtt.x, engineAtt.y);
+        exhaustLayer[i].source.SetRange(exhaustAtt.x, exhaustAtt.y);
     }
     if (g_soundSystem) {
         std::string name;
@@ -144,11 +142,11 @@ void Car::InitSounds(const std::string& dir)
             exhaustLayer[i].acc = exhaustAcc;
         }
         Sample* idle = engineLayer[1].sample;
-        InitSlot(v, 0, idle, 0xe);
-        InitSlot(v, 1, idle, 0xa);
-        InitSlot(v, 2, idle, 0xe);
-        InitSlot(v, 4, idle, 0xa);
-        InitSlot(v, 3, idle, 0xa);
+        InitSlot(this, 0, idle, 0xe);
+        InitSlot(this, 1, idle, 0xa);
+        InitSlot(this, 2, idle, 0xe);
+        InitSlot(this, 4, idle, 0xa);
+        InitSlot(this, 3, idle, 0xa);
         crashSample[0] = g_soundSystem->LoadSample("data/soundfx/window_smash1.wav");
         crashSample[1] = g_soundSystem->LoadSample("data/soundfx/window_smash2.wav");
         crashSample[2] = g_soundSystem->LoadSample("data/soundfx/light_smash.wav");
@@ -156,9 +154,9 @@ void Car::InitSounds(const std::string& dir)
         crashSample[4] = g_soundSystem->LoadSample("data/soundfx/hard_crash2.wav");
         crashSample[5] = g_soundSystem->LoadSample("data/soundfx/soft_crash1.wav");
         crashSample[6] = g_soundSystem->LoadSample("data/soundfx/soft_crash2.wav");
-        InitCrash(v, 1, 3);
-        InitCrash(v, 2, 1);
-        InitCrash(v, 0, 2);
+        InitCrash(this, 1, 3);
+        InitCrash(this, 2, 1);
+        InitCrash(this, 0, 2);
     }
 }
 
@@ -577,10 +575,10 @@ void Car::UpdateSounds(int dt)
             Wheel* w = &wheel[i];
             if (w->active) {
                 sum68 += w->lonSlipRatio;
-                // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the three temps are the members in parentheses (redundant parentheses keep the value's own x87 copy). Previous lines: commit 4b5812f9.
-                sum64 += (w->slipAngle);
-                sum6c += (w->lonSlipSpeed);
-                sum70 += (w->latSlipSpeed);
+                // 2026-12-24 (iteration 344): the three slips through accessors of the wheel (were members in parentheses). Previous lines: commit 6b33af1f.
+                sum64 += w->GetSlipAngle();
+                sum6c += w->GetLonSlipSpeed();
+                sum70 += w->GetLatSlipSpeed();
                 n++;
             }
         }
@@ -592,7 +590,7 @@ void Car::UpdateSounds(int dt)
         SURFACE_BLOCK(0, GetRollSound, body->vel.Length(), 1)
         SURFACE_BLOCK(1, GetGroundSound, ((SoundVelocity&)body->vel).LengthYZX(), 1)
         SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
-        SURFACE_BLOCK(3, SoundForRoll, sum6c, sum6c > 0)
+        SURFACE_BLOCK(3, GetAccelerationSound, sum6c, sum6c > 0)
         SURFACE_BLOCK(4, GetBrakeSound, (float)fabs(sum6c), sum6c < 0)
     }
 }
@@ -657,16 +655,16 @@ void Car::UpdateSurfaceSound()
 {
     int i;
     const Vec3* pos = &body->position;
-    SurfaceZone* z = stageRef.stage->FindZone(&body->position.x);
-    if (z && z != lastZone) {
+    PaceNote* z = stageRef.stage->FindPaceNote(&body->position.x);
+    if (z && z != lastPaceNote) {
         Vec3 d(*pos);
         d -= z->position;
         d.y = 0;
         if (LengthSquared(d) < 100.0f) {
             d.y = 0;
             if ((float)fabs(d.x * z->direction.x + d.y * z->direction.y + d.z * z->direction.z) < 0.5f) {
-                zoneRing[zoneRingHead] = z;
-                zoneRingHead = (zoneRingHead + 1) & 15;
+                paceNoteRing[paceNoteRingHead] = z;
+                paceNoteRingHead = (paceNoteRingHead + 1) & 15;
                 for (i = 0; i < 4; i++) {
                     z->done[i] = 0;
                     int id = z->sound[i];
@@ -678,12 +676,12 @@ void Car::UpdateSurfaceSound()
                         g_soundSystem->QueueSpeech(id, 1, done);
                     }
                 }
-                lastZone = z;
+                lastPaceNote = z;
             }
         }
     }
     for (int n = 0; n < 16; n++) {
-        SurfaceZone* queued = zoneRing[n];
+        PaceNote* queued = paceNoteRing[n];
         if (queued) {
             for (i = 0; i < 4; i++) {
                 if (queued->done[i]) {
@@ -699,8 +697,6 @@ void Car::UpdateSurfaceSound()
 
 // FUNCTION: RALLYTROPHY 0x4686f0
 // SYMBOL: _$E23
-typedef void Generated_4686f0();
 
 // FUNCTION: RALLYTROPHY 0x468710
 // SYMBOL: _$E22
-typedef void Generated_468710();

@@ -9,6 +9,8 @@
 #include "rallytrophy.h"
 #include "config_type.h"
 
+extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
+
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
@@ -169,11 +171,6 @@ void Config::ParseString(ConfigStringEntry* entry)
 }
 
 
-// Forces the std::string/logic_error members that only other code reaches into this object.
-void UseStringMembers(std::string& s, const char* c)
-{
-    s = c + s;
-}
 
 // 2026-12-24 (iteration 343): g_erase, a pointer that forced std::string::erase, is gone: the code above calls it. Previous lines: commit 34835ac4.
 // _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
@@ -183,7 +180,6 @@ void (std::string::*const g_tidy)(bool) = &std::string::_Tidy;
 
 // FUNCTION: RALLYTROPHY 0x405aa0
 // SYMBOL: ??0file_error@@QAE@ABV0@@Z
-typedef void Generated_405aa0();
 
 // FUNCTION: RALLYTROPHY 0x405b70
 // Parses one integer token.
@@ -214,11 +210,11 @@ void Config::ParseVector2(ConfigVector2Entry* entry)
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
-    entry->m_value.values[0] = (float)atof(word);
+    entry->m_value.x = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
-    entry->m_value.values[1] = (float)atof(word);
+    entry->m_value.y = (float)atof(word);
 }
 
 // FUNCTION: RALLYTROPHY 0x406390
@@ -228,15 +224,15 @@ void Config::ParseVector3(ConfigVector3Entry* entry)
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[0] = (float)atof(word);
+    entry->m_value.x = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[1] = (float)atof(word);
+    entry->m_value.y = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[2] = (float)atof(word);
+    entry->m_value.z = (float)atof(word);
 }
 
 // FUNCTION: RALLYTROPHY 0x4067e0
@@ -435,11 +431,11 @@ const char* Config::GetString(const char* key)
 }
 
 // FUNCTION: RALLYTROPHY 0x408390
-const ConfigVector2& Config::GetVector2(const char* key)
+const Vec2& Config::GetVector2(const char* key)
 {
     // Retain the original local static's destructor registration, even though
     // the missing-key path throws rather than returning this default.
-    static ConfigVector2 empty;
+    static Vec2 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
         if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR2) {
@@ -453,11 +449,11 @@ const ConfigVector2& Config::GetVector2(const char* key)
 }
 
 // FUNCTION: RALLYTROPHY 0x4085e0
-const ConfigVector3& Config::GetVector3(const char* key)
+const Vec3& Config::GetVector3(const char* key)
 {
     // Retain the original local static's destructor registration, even though
     // the missing-key path throws rather than returning this default.
-    static ConfigVector3 empty;
+    static Vec3 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
         if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR3) {
@@ -491,20 +487,13 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // FUNCTION: RALLYTROPHY 0x408a60
 // SYMBOL: ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV?$allocator@D@1@@Z
 // string(const allocator&)
-typedef void Inst_408a60();
 
 // FUNCTION: RALLYTROPHY 0x408a80
 // SYMBOL: ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV01@@Z
 // string(const string&)
-typedef void Inst_408a80();
-void CopyFileError(file_error* dest, const file_error& source)
-{
-    new (dest) file_error(source);
-}
 
 // FUNCTION: RALLYTROPHY 0x408ba0
 // SYMBOL: ??0runtime_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
-typedef void Generated_408ba0();
 // 2026-12-24 (iteration 343): this is the constructor of runtime_error, the base of file_error; ConstructLogicError, which forced a second copy as logic_error, is gone.
 // Previous lines: commit 34835ac4.
 
@@ -512,17 +501,14 @@ typedef void Generated_408ba0();
 // FUNCTION: RALLYTROPHY 0x408d10
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z
 // string::append(size_t, char)
-typedef void Inst_408d10();
 
 // FUNCTION: RALLYTROPHY 0x408de0
 // SYMBOL: ?erase@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@II@Z
 // string::erase(pos, n)
-typedef void Inst_408de0();
 
 // FUNCTION: RALLYTROPHY 0x408ef0
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
 // string::append(const string&, pos, n)
-typedef void Inst_408ef0();
 
 // FUNCTION: RALLYTROPHY 0x408fd0
 // 2026-12-22 (iteration 304): EXACT (347 bytes) with `#include <string>` as the first include of this file. c2 copies the end of a function into a jump to
@@ -532,17 +518,14 @@ typedef void Inst_408ef0();
 // History: analysis/history/config.md
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
-typedef void Inst_408fd0();
 
 // FUNCTION: RALLYTROPHY 0x409130
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@PBD@Z
 // operator+(const string&, const char*)
-typedef void Inst_409130();
 
 // FUNCTION: RALLYTROPHY 0x409260
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@0@Z
 // operator+(const string&, const string&)
-typedef void Inst_409260();
 
 // FUNCTION: RALLYTROPHY 0x409390
 // Header-inline constructor, out-of-line copy. It matches only when two callees already have compiled bodies
@@ -553,22 +536,18 @@ typedef void Inst_409260();
 // which moves this copy to the end of the object. Measurements: analysis/NOTES.md, "Emission order".
 // SYMBOL: ??0file_error@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
 // file_error::file_error(filename, message)
-typedef void Inst_409390();
 
 // FUNCTION: RALLYTROPHY 0x409500
 // SYMBOL: ?compare@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEHIIPBDI@Z
 // string::compare(pos, n, const char*, n2)
-typedef void Inst_409500();
 
 // FUNCTION: RALLYTROPHY 0x409570
 // SYMBOL: ??_Gfile_error@@UAEPAXI@Z
 // file_error scalar deleting destructor
-typedef void Inst_409570();
 
 // FUNCTION: RALLYTROPHY 0x409590
 // SYMBOL: ??1file_error@@UAE@XZ
 // file_error::~file_error
-typedef void Inst_409590();
 
 // FUNCTION: RALLYTROPHY 0x409670
 inline ConfigEntry::ConfigEntry()
@@ -580,19 +559,15 @@ inline ConfigEntry::ConfigEntry()
 // 2026-12-24 (iteration 343): were NamedHolder / NamedDerived in unk_409690.cpp. Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x409690
 // SYMBOL: ??1ConfigEntry@@UAE@XZ
-typedef void Generated_409690();
 
 // FUNCTION: RALLYTROPHY 0x4096e0
 // SYMBOL: ??_G?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAEPAXI@Z
-typedef void Generated_4096e0();
 
 // FUNCTION: RALLYTROPHY 0x409700
 // SYMBOL: ??_GConfigEntry@@UAEPAXI@Z
-typedef void Generated_409700();
 
 // FUNCTION: RALLYTROPHY 0x409720
 // SYMBOL: ??1?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAE@XZ
-typedef void Generated_409720();
 
 // The table of the CRC-16 of the config files' checksum line (polynomial 0x1021, most significant bit first).
 unsigned short g_crcTable[256] = {   // 0x4f2c10

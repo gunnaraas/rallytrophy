@@ -92,8 +92,8 @@ public:
     virtual void Update(RenderDevice* device, Camera* camera, int a, int b, float dt); // 0x473470
     void InitDrops();                  // 0x4733d0
 
-    DynamicMesh* dropMesh;                    // 0x08
-    DynamicMesh* splashMesh;                  // 0x0c
+    MeshChunk* dropMesh;                    // 0x08
+    MeshChunk* splashMesh;                  // 0x0c
     int dropCount;                     // 0x10
     int dropDrawCount;                 // 0x14: drops processed per update
     int splashCount;                   // 0x18

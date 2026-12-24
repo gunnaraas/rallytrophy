@@ -16,6 +16,7 @@
 #include "unk_4741a0.h"
 #include <stdlib.h>
 #include "unk_469630.h"
+#include "stage.h"
 // 2026-12-20 (iteration 278): the Game (its overlay Sprites, DrawGauges) with the headers it needs (the include set of src/unk_48f670.cpp).
 #include "unk_450ee0.h"
 #include "unk_445e80.h"
@@ -128,8 +129,8 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
         }
         ((ParallelShadow*)parallelShadow)->SetLightMatrix(context->lights.m_data[0]->world.m);
         ModelObject* target = body;
-        if (obj1ff0) {
-            target = obj1ff0;
+        if (shadowBody) {
+            target = shadowBody;
             ModelObject* src = body;
             target->position.x = src->position.x;
             target->position.y = src->position.y;
@@ -170,10 +171,10 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         }
         Vec2 range1, range2;
         if (stageRef.stage) {
-            range1.x = ((RenderStage*)stageRef.stage)->shadowRangeScale[0];
-            range1.y = ((RenderStage*)stageRef.stage)->shadowRangeScale[1];
-            range2.x = ((RenderStage*)stageRef.stage)->shadowRangeScale[2];
-            range2.y = ((RenderStage*)stageRef.stage)->shadowRangeScale[3];
+            range1.x = stageRef.stage->scene.shadowRange.x;
+            range1.y = stageRef.stage->scene.shadowRange.y;
+            range2.x = stageRef.stage->scene.shadowScale.x;
+            range2.y = stageRef.stage->scene.shadowScale.y;
         } else {
             range1.x = 0.0f;
             range1.y = 1.0f;
@@ -192,7 +193,7 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         } else if (*(int*)&k > 0x3f800000) {
             k = 1.0f;
         }
-        for (CarList<Sprite*>::Node* n = materials.m_head; n; n = n->next) {
+        for (List<Sprite*>::Node* n = materials.m_head; n; n = n->next) {
             Sprite* d = n->data;
             d->diffuse[0] = k;
             d->diffuse[1] = k;
@@ -313,8 +314,8 @@ void Car::EmitEffects(float a, float b, float c)
         Wheel* w = wheel; int* sp = wheelSurface;
         for (int i = 0; i < 4; i++, sp++, w++) {
             if (w->active) {
-                int type = ((EmitSurfaceTable*)stageRef.stage)->effect1[*sp];
-                int effect = ((EmitSurfaceTable*)stageRef.stage)->effect2[*sp];
+                int type = stageRef.stage->effect1[*sp];
+                int effect = stageRef.stage->effect2[*sp];
                 if (type) { dust.Spawn(type - 1, b, c, w, body); }
                 if (effect) {
                     smokeB.Spawn(effect - 1, b, c, w, body);
@@ -345,7 +346,7 @@ void Car::UpdateSurfaceMix(float k)
 {
     for (int i = 0; i < 4; i++) {
         if (wheel[i].active) {
-            RenderStage* stage = (RenderStage*)stageRef.stage;
+            Stage* stage = stageRef.stage;
             int surface = wheelSurface[i];
             if (stage->splash[surface] > 0) {
                 int idx = stage->splash[surface] - 1;
@@ -394,7 +395,7 @@ void Car::UpdateTyreTracks()
 {
     for (int i = 0; i < 4; i++) {
         int surf = wheelSurface[i];
-        if (!wheel[i].active || !((EmitSurfaceTable*)stageRef.stage)->skidmark[surf]) {
+        if (!wheel[i].active || !stageRef.stage->skidmark[surf]) {
             skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
             continue;
         }
@@ -414,7 +415,7 @@ void Car::UpdateTyreTracks()
         if (alpha > 1.0f) {
             alpha = 1.0f;
         }
-        int mark = ((EmitSurfaceTable*)stageRef.stage)->skidmark[surf];
+        int mark = stageRef.stage->skidmark[surf];
         skid[i].AddSegment(&pos, &hitPoint[i], &body->Right(), alpha, mark);
     }
 }
@@ -443,9 +444,9 @@ void Car::DrawGauges()
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;
     } else if (g_options.imperialUnits) {
-        base = metersMph;
+        base = meters[1];
     } else {
-        base = metersKmh;
+        base = meters[0];
     }
     Sprite* needles = g_game->indicators;
     Sprite* gear = g_game->gearFonts;
@@ -496,7 +497,7 @@ void Car::DrawGauges()
         return;
     }
     {
-        ScenePoint* vel = &body->vel;
+        Vec3* vel = &body->vel;
         float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
         if (*(int*)&speed < 0) {
             speed = 0.0f;
@@ -567,8 +568,6 @@ void Car::FlushMessageQueue()
 
 // FUNCTION: RALLYTROPHY 0x46a870
 // SYMBOL: _$E23
-typedef void Generated_46a870();
 
 // FUNCTION: RALLYTROPHY 0x46a890
 // SYMBOL: _$E22
-typedef void Generated_46a890();

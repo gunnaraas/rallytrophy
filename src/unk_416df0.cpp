@@ -15,7 +15,6 @@ StageBase::StageBase(SceneNode* node)
 
 // FUNCTION: RALLYTROPHY 0x416e10
 // SYMBOL: ??_GStageBase@@UAEPAXI@Z
-typedef void Generated_416e10();
 
 // FUNCTION: RALLYTROPHY 0x416e30
 StageBase::~StageBase()

@@ -19,34 +19,6 @@
 #include "float_to_int.h"
 
 
-// FUNCTION: RALLYTROPHY 0x46fdf0
-// SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator-(const Vec2& o) const
-{
-    return Vec2(x - o.x, y - o.y);
-}
-
-// FUNCTION: RALLYTROPHY 0x46fe20
-// SYMBOL: ??DVec2@@QBE?AV0@M@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator*(float s) const
-{
-    return Vec2(s * x, s * y);
-}
-
-// FUNCTION: RALLYTROPHY 0x46fe50
-// SYMBOL: ??KVec2@@QBE?AV0@M@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator/(float s) const
-{
-    float t = 1.0f / s;
-    return Vec2(t * x, t * y);
-}
-
 // 2026-12-14 (iteration 189): ShadowInterface is StageAnimator (stage_animator.h); the names below keep the old spelling.
 // The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
@@ -62,11 +34,9 @@ void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator
 
 // FUNCTION: RALLYTROPHY 0x46fe80
 // SYMBOL: ??1StageAnimator@@UAE@XZ
-typedef void Generated_46fe80();
 
 // FUNCTION: RALLYTROPHY 0x46fe90
 // SYMBOL: ??_GStageAnimator@@UAEPAXI@Z
-typedef void Generated_46fe90();
 
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
 // wrapper, the initialiser, the atexit registration and the destructor thunk).
@@ -88,7 +58,7 @@ float g_shadowScaleY;                 // 0x5096d4
 int g_shadowTriangleCount;            // 0x5096d0
 int g_shadowVertexCount;              // 0x5096cc
 WORD* g_shadowIndexOut;               // 0x5096c8
-CasterVertex* g_shadowVertexOut;      // 0x5096c4
+SceneVertex* g_shadowVertexOut;      // 0x5096c4
 int g_shadowVertexBase;               // 0x5096c0
 ShadowMat g_shadowView;               // 0x509680
 ShadowMat g_shadowViewInverse;        // 0x509640
@@ -102,179 +72,135 @@ ShadowPlane g_shadowPlanes[3];        // 0x509500
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21
-typedef void Generated_46feb0();
 
 // FUNCTION: RALLYTROPHY 0x46fec0
 // SYMBOL: _$E18
-typedef void Generated_46fec0();
 
 // FUNCTION: RALLYTROPHY 0x46fed0
 // SYMBOL: _$E20
-typedef void Generated_46fed0();
 
 // FUNCTION: RALLYTROPHY 0x46fee0
 // SYMBOL: _$E19
-typedef void Generated_46fee0();
 
 // FUNCTION: RALLYTROPHY 0x46fef0
 // SYMBOL: _$E26
-typedef void Generated_46fef0();
 
 // FUNCTION: RALLYTROPHY 0x46ff00
 // SYMBOL: _$E23
-typedef void Generated_46ff00();
 
 // FUNCTION: RALLYTROPHY 0x46ff20
 // SYMBOL: _$E25
-typedef void Generated_46ff20();
 
 // FUNCTION: RALLYTROPHY 0x46ff30
 // SYMBOL: _$E24
-typedef void Generated_46ff30();
 
 // FUNCTION: RALLYTROPHY 0x46ff50
 // SYMBOL: _$E31
-typedef void Generated_46ff50();
 
 // FUNCTION: RALLYTROPHY 0x46ff60
 // SYMBOL: _$E28
-typedef void Generated_46ff60();
 
 // FUNCTION: RALLYTROPHY 0x46ff70
 // SYMBOL: _$E30
-typedef void Generated_46ff70();
 
 // FUNCTION: RALLYTROPHY 0x46ff80
 // SYMBOL: _$E29
-typedef void Generated_46ff80();
 
 // FUNCTION: RALLYTROPHY 0x46ff90
 // SYMBOL: _$E36
-typedef void Generated_46ff90();
 
 // FUNCTION: RALLYTROPHY 0x46ffa0
 // SYMBOL: _$E33
-typedef void Generated_46ffa0();
 
 // FUNCTION: RALLYTROPHY 0x46ffb0
 // SYMBOL: _$E35
-typedef void Generated_46ffb0();
 
 // FUNCTION: RALLYTROPHY 0x46ffc0
 // SYMBOL: _$E34
-typedef void Generated_46ffc0();
 
 // FUNCTION: RALLYTROPHY 0x46ffd0
 // SYMBOL: _$E41
-typedef void Generated_46ffd0();
 
 // FUNCTION: RALLYTROPHY 0x46ffe0
 // SYMBOL: _$E38
-typedef void Generated_46ffe0();
 
 // FUNCTION: RALLYTROPHY 0x46fff0
 // SYMBOL: _$E40
-typedef void Generated_46fff0();
 
 // FUNCTION: RALLYTROPHY 0x470000
 // SYMBOL: _$E39
-typedef void Generated_470000();
 
 // FUNCTION: RALLYTROPHY 0x470010
 // SYMBOL: _$E46
-typedef void Generated_470010();
 
 // FUNCTION: RALLYTROPHY 0x470020
 // SYMBOL: _$E43
-typedef void Generated_470020();
 
 // FUNCTION: RALLYTROPHY 0x470030
 // SYMBOL: _$E45
-typedef void Generated_470030();
 
 // FUNCTION: RALLYTROPHY 0x470040
 // SYMBOL: _$E44
-typedef void Generated_470040();
 
 // FUNCTION: RALLYTROPHY 0x470050
 // SYMBOL: _$E51
-typedef void Generated_470050();
 
 // FUNCTION: RALLYTROPHY 0x470060
 // SYMBOL: _$E48
-typedef void Generated_470060();
 
 // FUNCTION: RALLYTROPHY 0x470070
 // SYMBOL: _$E50
-typedef void Generated_470070();
 
 // FUNCTION: RALLYTROPHY 0x470080
 // SYMBOL: _$E49
-typedef void Generated_470080();
 
 // FUNCTION: RALLYTROPHY 0x470090
 // SYMBOL: _$E56
-typedef void Generated_470090();
 
 // FUNCTION: RALLYTROPHY 0x4700a0
 // SYMBOL: _$E53
-typedef void Generated_4700a0();
 
 // FUNCTION: RALLYTROPHY 0x4700b0
 // SYMBOL: _$E55
-typedef void Generated_4700b0();
 
 // FUNCTION: RALLYTROPHY 0x4700c0
 // SYMBOL: _$E54
-typedef void Generated_4700c0();
 
 // FUNCTION: RALLYTROPHY 0x4700d0
 // SYMBOL: _$E61
-typedef void Generated_4700d0();
 
 // FUNCTION: RALLYTROPHY 0x4700e0
 // SYMBOL: _$E58
-typedef void Generated_4700e0();
 
 // FUNCTION: RALLYTROPHY 0x4700f0
 // SYMBOL: _$E60
-typedef void Generated_4700f0();
 
 // FUNCTION: RALLYTROPHY 0x470100
 // SYMBOL: _$E59
-typedef void Generated_470100();
 
 // FUNCTION: RALLYTROPHY 0x470110
 // SYMBOL: _$E66
-typedef void Generated_470110();
 
 // FUNCTION: RALLYTROPHY 0x470120
 // SYMBOL: _$E63
-typedef void Generated_470120();
 
 // FUNCTION: RALLYTROPHY 0x470130
 // SYMBOL: _$E65
-typedef void Generated_470130();
 
 // FUNCTION: RALLYTROPHY 0x470140
 // SYMBOL: _$E64
-typedef void Generated_470140();
 
 // FUNCTION: RALLYTROPHY 0x470150
 // SYMBOL: _$E71
-typedef void Generated_470150();
 
 // FUNCTION: RALLYTROPHY 0x470160
 // SYMBOL: _$E68
-typedef void Generated_470160();
 
 // FUNCTION: RALLYTROPHY 0x470180
 // SYMBOL: _$E70
-typedef void Generated_470180();
 
 // FUNCTION: RALLYTROPHY 0x470190
 // SYMBOL: _$E69
-typedef void Generated_470190();
 
 
 
@@ -336,12 +262,12 @@ ParallelShadow::ParallelShadow()
     boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     mesh = m;
     m->material = &spriteA;
-    mesh->vertices = new EffectVertex[0x400];
+    mesh->vertices = new SceneVertex[0x400];
     mesh->indices = new WORD[0xc00];
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     for (int k = 0; k < 0x400; k++) {
         v[k].color = (DWORD)-1;
         v[k].u2 = 0.0f;
@@ -359,7 +285,6 @@ ParallelShadow::ParallelShadow()
 // original: FUN_00470540
 // FUNCTION: RALLYTROPHY 0x470540
 // SYMBOL: ??_GParallelShadow@@UAEPAXI@Z
-typedef void Generated_470540();
 
 // original: FUN_00470560
 // FUNCTION: RALLYTROPHY 0x470560
@@ -450,8 +375,8 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
 {
     if (!(flags & 3) && ready) {
         device->SetMaterial(mesh->material);
-        mesh->lightMask = 0;
-        mesh->owner = 0;
+        mesh->lightState = 0;
+        mesh->transformOwner = 0;
         device->ResetWorldMatrix(1);
         device->DrawBufferedMesh(mesh);
     }
@@ -531,6 +456,9 @@ static inline void SetAffineColumn(SceneTransform& out)
     out.m[3] = out.m[7] = out.m[11] = 0.0f;
     out.m[15] = 1.0f;
 }
+// The assembly in the body is forward = right x up of the shadow view, at 0x471390.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 // FUNCTION: RALLYTROPHY 0x470940
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
 // 2026-12-23 (iteration 332): 15 -> EXACT (3336 bytes, x87check 0 of 54). Traced and computed: (1) light tests 1 and 2: exactly six symbols between dir (9) and fwd
@@ -548,7 +476,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 {
     flags |= 1;
     if (ready) {
-        g_shadowVertexOut = (CasterVertex*)mesh->vertices;
+        g_shadowVertexOut = mesh->vertices;
         g_shadowIndexOut = mesh->indices;
         g_shadowVertexBase = 0;
         g_shadowVertexCount = 0;
@@ -610,7 +538,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             lo.y = low;
         lo.x -= 0.1f;
         hi.x += 0.1f;
-        ScenePoint half;
+        Vec3 half;
         half = lo + hi;
         half.x *= 0.5f;
         half.y *= 0.5f;
@@ -897,16 +825,16 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
     WORD n = g_shadowRemap[vi];
     if (n == 0xffff) {
         WORD index = g_shadowRemap[vi] = (WORD)g_shadowVertexBase;
-        g_shadowVertexOut->x = src->position.x;
-        g_shadowVertexOut->y = src->position.y;
-        g_shadowVertexOut->z = src->position.z;
-        *(Vec3*)g_shadowVertexOut += src->normal * 0.005f;
+        g_shadowVertexOut->position.x = src->position.x;
+        g_shadowVertexOut->position.y = src->position.y;
+        g_shadowVertexOut->position.z = src->position.z;
+        g_shadowVertexOut->position += src->normal * 0.005f;
         Vec3 dd(src->position);
         dd -= g_shadowCentre;
-        g_shadowVertexOut->colour[2] = g_shadowLutR[src->red];
-        g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
-        g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
-        g_shadowVertexOut->colour[3] = 0;
+        g_shadowVertexOut->red = g_shadowLutR[src->red];
+        g_shadowVertexOut->green = g_shadowLutG[src->green];
+        g_shadowVertexOut->blue = g_shadowLutB[src->blue];
+        g_shadowVertexOut->alpha = 0;
         g_shadowVertexOut->u = dd.x * g_shadowAxes.u.x + dd.y * g_shadowAxes.u.y + dd.z * g_shadowAxes.u.z + 0.5f;
         g_shadowVertexOut->v = dd.x * g_shadowAxes.v.x + dd.y * g_shadowAxes.v.y + dd.z * g_shadowAxes.v.z + 0.5f;
         g_shadowVertexCount++;
@@ -941,11 +869,11 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
     unsigned count = node->chunks.size();
     for (i = 0; i < count; i++) {
         MeshChunk* mesh = node->chunks[i];
-        if (mesh->material->kind1c != 1) {
+        if (mesh->material->destBlend != 1) {
             continue;
         }
         TriangleRecord* f = table->records[i];
-        unsigned nv = mesh->count;
+        unsigned nv = mesh->vertexCount;
         unsigned nf = mesh->triangleCount;
         // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
         // commit ec81b350.
@@ -1120,7 +1048,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     for (unsigned i = 0; i < node->chunks.size(); i++) {
         MeshChunk* mesh = node->chunks[i];
         SceneVertex* verts = mesh->vertices;
-        for (int k = 0; k < mesh->count; k++) {
+        for (int k = 0; k < mesh->vertexCount; k++) {
             g_proj[k].visited = 0;
         }
         WORD* idx = mesh->indices;
@@ -1407,7 +1335,7 @@ void ParallelShadow::DrawCaster(ModelObject* caster)
         MeshChunk* m = node->chunks[i];
         int saved = m->lightState;
         m->lightState = 0;
-        g_renderDevice->DrawBufferedMesh((DynamicMesh*)m);
+        g_renderDevice->DrawBufferedMesh((MeshChunk*)m);
         m->lightState = saved;
     }
 }
@@ -1430,8 +1358,6 @@ void ParallelShadow::SetCaster(ModelObject* caster, int index)
 
 // FUNCTION: RALLYTROPHY 0x472c60
 // SYMBOL: _$E78
-typedef void Generated_472c60();
 
 // FUNCTION: RALLYTROPHY 0x472c80
 // SYMBOL: _$E77
-typedef void Generated_472c80();

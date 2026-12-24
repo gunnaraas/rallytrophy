@@ -43,8 +43,6 @@ void ParticlePool::ThreadBlock(Particle* p)
 
 // FUNCTION: RALLYTROPHY 0x478bb0
 // SYMBOL: _$E23
-typedef void Generated_478bb0();
 
 // FUNCTION: RALLYTROPHY 0x478bd0
 // SYMBOL: _$E22
-typedef void Generated_478bd0();

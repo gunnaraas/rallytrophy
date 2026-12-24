@@ -195,8 +195,8 @@ public:
     virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
-    virtual void DrawBufferedMesh(class DynamicMesh* mesh); // 0x100: draw a mesh
-    virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
+    virtual void DrawBufferedMesh(struct MeshChunk* mesh); // 0x100: draw a mesh
+    virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
 #if 0 // 2026-12-19 (iteration 277): named, and the colour is a Color by value: the race-mode / menu / HUD callers (the RaceDeviceSlots
@@ -211,7 +211,7 @@ public:
 #endif
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
-    virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
+    virtual void DrawQuad(struct SceneVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
 #endif
@@ -327,99 +327,17 @@ private:
 // Archive-backed file lookup; nonzero means a matching asset exists.
 int ArchiveHasEntry(const char* name);
 
-typedef RenderDevice DisplayAdapter; // the adapter list holds the device objects themselves
+// 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
 
 struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
-    DisplayAdapter* adapter; // 0x0
+    RenderDevice* adapter; // 0x0
     DisplayMode* mode;       // 0x4: selected mode
     int modeIndex;           // 0x8
     int refresh;             // 0xc: Settings::refresh
     int antialias;           // 0x10: Settings::antialias
 };
 
-// Doubly linked list (not STL) with a free list of recycled nodes (0x14 bytes).
-template <class T>
-class List {
-public:
-    struct Node {
-        ~Node() {}
-        Node* next; // 0x0
-        Node* prev; // 0x4
-        T data;     // 0x8
-    };
-
-    List()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-
-    ~List()
-    {
-        RemoveAll();
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-
-    void AddTail(T item);         // out of line (0x4aecf0 for pointer types)
-    void RemoveNode(Node* node);  // out of line (0x414490 for pointer types)
-
-    // Unlinks the head node and recycles it on the free list.
-    void RemoveHead()
-    {
-        Node* node = m_head;
-        m_head = node->next;
-        if (node == m_tail) {
-            m_tail = node->prev;
-        } else {
-            m_head->prev = node->prev;
-        }
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        m_freeCount++;
-        m_count--;
-    }
-
-    // Unlinks any node and recycles it on the free list.
-    void Remove(Node* node)
-    {
-        if (node == m_head) {
-            m_head = node->next;
-        } else {
-            node->prev->next = node->next;
-        }
-        if (node == m_tail) {
-            m_tail = node->prev;
-        } else {
-            node->next->prev = node->prev;
-        }
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        m_freeCount++;
-        m_count--;
-    }
-
-    void RemoveAll()
-    {
-        while (m_head) {
-            RemoveHead();
-        }
-    }
-
-    Node* m_head;    // 0x0
-    Node* m_tail;    // 0x4
-    Node* m_free;    // 0x8
-    int m_count;     // 0xc
-    int m_freeCount; // 0x10
-};
+#include "list.h"                      // List<T> (2026-12-24, iteration 343: moved there)
 
 typedef List<RenderDevice*>::Node AdapterNode;
 
@@ -555,7 +473,7 @@ public:
     RenderPluginLoader();                                // 0x4bbdf0
     ~RenderPluginLoader();                               // 0x4bbe20
     int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
-    int SelectDevice(DisplayAdapter* adapter); // selects the adapter
+    int SelectDevice(RenderDevice* adapter); // selects the adapter
     List<RenderDevice*>* GetDevices();       // all devices
     void UnloadPlugins();                       // unloads the plugins
 
@@ -688,7 +606,9 @@ struct Settings {
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
     char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
-    char unk7d;        // 0x7d
+    // 2026-12-24 (iteration 342): was unk7d; the control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
+    char removedCheckBox; // 0x7d
+    // 2026-12-24 (iteration 342): both callers of SaveSettingsFile pass 1; nothing in this program reads it.
     char unk7e;        // 0x7e: set by FUN_004a45c0
     int language;      // 0x80: index into the language list
     int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
@@ -699,13 +619,12 @@ struct Settings {
 };
 extern Settings g_settings;  // 0x56b8c8
 extern int g_settingsMissing;  // 0x56b990
-bool FileExists(const char* name); /* file exists */
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
 extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
-extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
+// 2026-12-24 (iteration 343): the six g_...ByLevel tables (0x5015bc...) are declared in their only user, src/winmain.cpp.
 // Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
 // VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
 struct RenderOptions {
@@ -804,6 +723,7 @@ extern UnlockState g_unlocks;  // 0x501498
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
+// 2026-12-24 (iteration 342): the old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
 struct Progress {
     DWORD magic;              // 0x000
     GameOptions options;      // 0x004
@@ -826,7 +746,7 @@ int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
-extern int g_sampleRates[], g_voiceCounts[];  // 0x5015b0, 0x501590
+// 2026-12-24 (iteration 343): g_sampleRates and g_voiceCounts too.
 void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
@@ -848,9 +768,13 @@ public:
     int m_assigned;     // 0x18: set after parsing a value
 };
 
+// 2026-12-24 (iteration 344): GetVector2 / GetVector3 return the game's own Vec2 / Vec3 (the menu layouts, the stage and the car files copy them as such). Included here and
+// not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them. Previous lines: commit 5a50847e.
+#include "vec2.h"
+#include "vec3.h"
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
-struct ConfigVector2 { ~ConfigVector2() {} float values[2]; };
-struct ConfigVector3 { ~ConfigVector3() {} float values[3]; };
+// 2026-12-24 (iteration 343): the alias ConfigVector2 is gone, the code says Vec2.
+// 2026-12-24 (iteration 343): the alias ConfigVector3 is gone, the code says Vec3.
 // 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
@@ -863,8 +787,8 @@ public:
 typedef ConfigValue<std::string, 0> ConfigStringEntry;
 typedef ConfigValue<int, 1> ConfigIntEntry;
 typedef ConfigValue<float, 2> ConfigFloatEntry;
-typedef ConfigValue<ConfigVector2, 3> ConfigVector2Entry;
-typedef ConfigValue<ConfigVector3, 4> ConfigVector3Entry;
+typedef ConfigValue<Vec2, 3> ConfigVector2Entry;
+typedef ConfigValue<Vec3, 4> ConfigVector3Entry;
 typedef ConfigValue<ConfigVector4, 5> ConfigVector4Entry;
 
 class Config {
@@ -884,8 +808,8 @@ public:
     float GetFloat(const char* key);                        // 0x407f60
     int GetInt(const char* key);                             // 0x407d50
     const char* GetString(const char* key);                  // 0x408170
-    const ConfigVector2& GetVector2(const char* key);        // 0x408390
-    const ConfigVector3& GetVector3(const char* key);        // 0x4085e0
+    const Vec2& GetVector2(const char* key);        // 0x408390
+    const Vec3& GetVector3(const char* key);        // 0x4085e0
     const ConfigVector4& GetVector4(const char* key);        // 0x408820
     void Close();                                            // 0x405600
     ConfigEntry* Find(const char* key);                      // 0x407c90
@@ -895,7 +819,7 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-extern unsigned short g_crcTable[256];  // 0x4f2c10
+// 2026-12-24 (iteration 343): g_crcTable is declared in its only user, src/config.cpp.
 
 /* language.cpp: languages and the game's text table */
 extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0

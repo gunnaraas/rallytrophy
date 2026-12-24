@@ -1,15 +1,98 @@
-// 2026-12-14 (iteration 173): this file is the MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry of unk_4b83a0.cpp. ChunkList
-// (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
-// Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
-#include <string>
-#if 0 // 2026-12-17 (iteration 262): DefStr is retired and nothing else here uses XStringRep (bytes unchanged without it)
-#include "xstring_rep.h"         // 2026-12-17 (iteration 261): DefStr's shared std::string part
-#endif
+// 2026-12-14 (iteration 173): IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is the TU of unk_4b8b10.cpp (pair 0x4b9af0); not split.
+// Scene entry (0x4b83a0-0x4b8b10).
+#include "unk_4b83a0.h"
 #include <string.h>
+#include <string>
 #include <math.h>
 #include <stdexcept>
 #include "unk_4b8b10.h"
 #include "fpu_control.h"
+
+// FUNCTION: RALLYTROPHY 0x4b83a0
+void IntVec::Resize(unsigned int n, const int& x)
+{
+    if (size() < n)
+        insert(end(), n - size(), x);
+    else if (n < size())
+        erase(begin() + n, end());
+}
+
+// FUNCTION: RALLYTROPHY 0x4b8640
+// History: analysis/history/unk_4b83a0.md
+MeshModel::MeshModel()
+{
+    polyCount = 0;
+    extraCount = 0;
+    dirtyCount = 0;
+    extra = 0;
+    polys = 0;
+}
+
+// 2026-12-24 (iteration 336): Resize0M / Resize0 were the std::vector::resize. Previous lines: commit f36ec135.
+// FUNCTION: RALLYTROPHY 0x4b8680
+// SYMBOL: ??4MeshModel@@QAEXABU0@@Z
+// Deep-copy assignment; the original leaks the copied sets, then calls LinkDeformVertices 0x4b9170 and returns its
+// eax.
+// History: analysis/history/unk_4b83a0.md
+void MeshModel::operator=(const MeshModel& o)
+{
+    int i;
+    delete[] extra;
+    delete polys;
+    for (i = 0; (unsigned)i < chunks.size(); i++)
+        delete chunks[i];
+    for (i = 0; (unsigned)i < deform.size(); i++) {
+        delete[] deform[i]->verts;
+        delete deform[i];
+    }
+    deform.resize(0);
+    chunks.resize(0);
+    for (i = 0; (unsigned)i < o.chunks.size(); i++)
+        {
+        chunks.push_back(new MeshChunk(*o.chunks[i]));
+    }
+    bounds = o.bounds;
+    extraCount = o.extraCount;
+    polyCount = o.polyCount;
+    if (extraCount != 0 || polyCount != 0) {
+        extra = new Vec3[extraCount];
+        polys = new unsigned int[polyCount * 4];
+        memcpy(extra, o.extra, extraCount * sizeof(Vec3));
+        memcpy(polys, o.polys, polyCount * 16);
+    }
+    for (i = 0; (unsigned)i < o.deform.size(); i++) {
+        DeformList* os = o.deform[i];
+        DeformList* s = new DeformList;
+        s->count = os->count;
+        s->dirty = os->dirty;
+        s->verts = new DeformVertex[s->count];
+        memcpy(s->verts, os->verts, s->count * sizeof(DeformVertex));
+    }
+    LinkDeformVertices();
+}
+
+// FUNCTION: RALLYTROPHY 0x4b89f0
+MeshModel::~MeshModel()
+{
+    unsigned i;
+    for (i = 0; (unsigned)i < chunks.size(); i++)
+        delete chunks[i];
+    for (i = 0; (unsigned)i < deform.size(); i++) {
+        delete[] deform[i]->verts;
+        delete deform[i];
+    }
+    delete[] extra;
+    delete polys;
+}
+
+
+// 2026-12-24 (units): from here on the former src/unk_4b8b10.cpp, the same object of the original (no ctype guard between them).
+// 2026-12-14 (iteration 173): this file is the MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry of unk_4b83a0.cpp. ChunkList
+// (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
+// Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
+#if 0 // 2026-12-17 (iteration 262): DefStr is retired and nothing else here uses XStringRep (bytes unchanged without it)
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): DefStr's shared std::string part
+#endif
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
@@ -23,12 +106,12 @@ struct PointCopy {
 // Axis-aligned bounds (bounds.a = min, bounds.b = max) of all chunk vertices.
 void MeshModel::ComputeBounds()
 {
-    ScenePoint minP(1000000.0f,1000000.0f,1000000.0f);
-    ScenePoint maxP(-1000000.0f,-1000000.0f,-1000000.0f);
+    Vec3 minP(1000000.0f,1000000.0f,1000000.0f);
+    Vec3 maxP(-1000000.0f,-1000000.0f,-1000000.0f);
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             if (v->position.x < minP.x)
                 minP.x = v->position.x;
             if (v->position.x > maxP.x)
@@ -54,13 +137,13 @@ void MeshModel::ComputeBounds()
 void MeshModel::ComputeBoundsAndSphere()
 {
     unsigned short controlWord = GetFpuControlWord();
-    ScenePoint minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
-    ScenePoint maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
+    Vec3 minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
+    Vec3 maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
     float maxDistSq = 0;
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             if (v->position.x < minP.x)
                 minP.x = v->position.x;
             else if (v->position.x > maxP.x)
@@ -87,7 +170,7 @@ void MeshModel::ComputeBoundsAndSphere()
     sphere.ResetPoints();
     for (unsigned j = 0; j < chunks.size(); j++) {
         MeshChunk* c = chunks[j];
-        sphere.AppendVertices(c->vertices, c->count, 0);
+        sphere.AppendVertices(c->vertices, c->vertexCount, 0);
     }
     sphere.Build();
     bounds.SetSphere(sphere.center, sphere.radius);
@@ -101,7 +184,7 @@ void MeshModel::Translate(const float* d)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             v->position.x = v->position.x + d[0];
             v->position.y = v->position.y + d[1];
             v->position.z = d[2] + v->position.z;
@@ -122,7 +205,7 @@ void MeshModel::Scale(const float* s)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             v->position.x = v->position.x * s[0];
             v->position.y = v->position.y * s[1];
             v->position.z = s[2] * v->position.z;
@@ -190,12 +273,12 @@ void MeshModel::Transform(const float* m)
         MeshChunk* c = chunks[i];
         SceneVertex* p = c->vertices;
         int n = 0;
-        if (c->count > 0) {
+        if (c->vertexCount > 0) {
             do {
                 Xform((float*)p, m);
                 n++;
                 p++;
-            } while (n < (int)c->count);
+            } while (n < (int)c->vertexCount);
         }
     }
     float* p = &extra->x;
@@ -210,12 +293,12 @@ void MeshModel::TransformNormals(const float* m)
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         int n = 0;
-        if (c->count > 0) {
+        if (c->vertexCount > 0) {
             do {
                 Xform(&v->position.x + 3, m);
                 n++;
                 v++;
-            } while (n < (int)c->count);
+            } while (n < (int)c->vertexCount);
         }
     }
 }
@@ -301,9 +384,9 @@ void MeshModel::SetDeformSource(MeshModel* other)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
+        if (a->vertexCount != b->vertexCount) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
-        l->count = a->count;
+        l->count = a->vertexCount;
         l->dirty = 1;
         l->verts = new DeformVertex[l->count];
         DeformVertex* d = l->verts;
@@ -316,8 +399,8 @@ void MeshModel::SetDeformSource(MeshModel* other)
             d->vertex = (SceneVertex*)sa;
             d->posA = sa->position;
             d->posB = sb->position;
-            d->nrmA = *(ScenePoint*)((float*)sa + 3);
-            d->nrmB = *(ScenePoint*)((float*)sb + 3);
+            d->nrmA = *(Vec3*)((float*)sa + 3);
+            d->nrmB = *(Vec3*)((float*)sb + 3);
         }
     }
     BudgetId(1);

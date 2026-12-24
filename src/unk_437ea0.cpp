@@ -75,163 +75,123 @@ static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: 
 
 // FUNCTION: RALLYTROPHY 0x437ea0
 // SYMBOL: _$E32
-typedef void Generated_437ea0();
 
 // FUNCTION: RALLYTROPHY 0x437eb0
 // SYMBOL: _$E28
-typedef void Generated_437eb0();
 
 // FUNCTION: RALLYTROPHY 0x437ec0
 // SYMBOL: _$E31
-typedef void Generated_437ec0();
 
 // FUNCTION: RALLYTROPHY 0x437ed0
 // SYMBOL: _$E29
-typedef void Generated_437ed0();
 
 // FUNCTION: RALLYTROPHY 0x437ef0
 // SYMBOL: _$E37
-typedef void Generated_437ef0();
 
 // FUNCTION: RALLYTROPHY 0x437f00
 // SYMBOL: _$E34
-typedef void Generated_437f00();
 
 // FUNCTION: RALLYTROPHY 0x437f10
 // SYMBOL: _$E36
-typedef void Generated_437f10();
 
 // FUNCTION: RALLYTROPHY 0x437f20
 // SYMBOL: _$E35
-typedef void Generated_437f20();
 
 // FUNCTION: RALLYTROPHY 0x437f40
 // SYMBOL: _$E42
-typedef void Generated_437f40();
 
 // FUNCTION: RALLYTROPHY 0x437f50
 // SYMBOL: _$E39
-typedef void Generated_437f50();
 
 // FUNCTION: RALLYTROPHY 0x437f60
 // SYMBOL: _$E41
-typedef void Generated_437f60();
 
 // FUNCTION: RALLYTROPHY 0x437f70
 // SYMBOL: _$E40
-typedef void Generated_437f70();
 
 // FUNCTION: RALLYTROPHY 0x437f90
 // SYMBOL: _$E47
-typedef void Generated_437f90();
 
 // FUNCTION: RALLYTROPHY 0x437fa0
 // SYMBOL: _$E44
-typedef void Generated_437fa0();
 
 // FUNCTION: RALLYTROPHY 0x437fb0
 // SYMBOL: _$E46
-typedef void Generated_437fb0();
 
 // FUNCTION: RALLYTROPHY 0x437fc0
 // SYMBOL: _$E45
-typedef void Generated_437fc0();
 
 // FUNCTION: RALLYTROPHY 0x437fe0
 // SYMBOL: _$E52
-typedef void Generated_437fe0();
 
 // FUNCTION: RALLYTROPHY 0x437ff0
 // SYMBOL: _$E49
-typedef void Generated_437ff0();
 
 // FUNCTION: RALLYTROPHY 0x438000
 // SYMBOL: _$E51
-typedef void Generated_438000();
 
 // FUNCTION: RALLYTROPHY 0x438010
 // SYMBOL: _$E50
-typedef void Generated_438010();
 
 // FUNCTION: RALLYTROPHY 0x438030
 // SYMBOL: _$E57
-typedef void Generated_438030();
 
 // FUNCTION: RALLYTROPHY 0x438040
 // SYMBOL: _$E54
-typedef void Generated_438040();
 
 // FUNCTION: RALLYTROPHY 0x438050
 // SYMBOL: _$E56
-typedef void Generated_438050();
 
 // FUNCTION: RALLYTROPHY 0x438060
 // SYMBOL: _$E55
-typedef void Generated_438060();
 
 // FUNCTION: RALLYTROPHY 0x438080
 // SYMBOL: _$E62
-typedef void Generated_438080();
 
 // FUNCTION: RALLYTROPHY 0x438090
 // SYMBOL: _$E59
-typedef void Generated_438090();
 
 // FUNCTION: RALLYTROPHY 0x4380a0
 // SYMBOL: _$E61
-typedef void Generated_4380a0();
 
 // FUNCTION: RALLYTROPHY 0x4380b0
 // SYMBOL: _$E60
-typedef void Generated_4380b0();
 
 // FUNCTION: RALLYTROPHY 0x4380d0
 // SYMBOL: _$E67
-typedef void Generated_4380d0();
 
 // FUNCTION: RALLYTROPHY 0x4380e0
 // SYMBOL: _$E64
-typedef void Generated_4380e0();
 
 // FUNCTION: RALLYTROPHY 0x4380f0
 // SYMBOL: _$E66
-typedef void Generated_4380f0();
 
 // FUNCTION: RALLYTROPHY 0x438100
 // SYMBOL: _$E65
-typedef void Generated_438100();
 
 // FUNCTION: RALLYTROPHY 0x438120
 // SYMBOL: _$E73
-typedef void Generated_438120();
 
 // FUNCTION: RALLYTROPHY 0x438130
 // SYMBOL: _$E69
-typedef void Generated_438130();
 
 // FUNCTION: RALLYTROPHY 0x438140
 // SYMBOL: _$E72
-typedef void Generated_438140();
 
 // FUNCTION: RALLYTROPHY 0x438150
 // SYMBOL: _$E70
-typedef void Generated_438150();
 
 // FUNCTION: RALLYTROPHY 0x438170
 // SYMBOL: _$E78
-typedef void Generated_438170();
 
 // FUNCTION: RALLYTROPHY 0x438180
 // SYMBOL: _$E75
-typedef void Generated_438180();
 
 // FUNCTION: RALLYTROPHY 0x438190
 // SYMBOL: _$E77
-typedef void Generated_438190();
 
 // FUNCTION: RALLYTROPHY 0x4381a0
 // SYMBOL: _$E76
-typedef void Generated_4381a0();
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
@@ -246,7 +206,6 @@ MenuScreen::MenuScreen()
 
 // FUNCTION: RALLYTROPHY 0x4381f0
 // SYMBOL: ??_GMenuScreen@@UAEPAXI@Z
-typedef void Generated_4381f0();
 
 // FUNCTION: RALLYTROPHY 0x438210
 MenuScreen::~MenuScreen()
@@ -260,8 +219,8 @@ MenuScreen::~MenuScreen()
 // Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
 void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int flag)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     float u = flag ? 0.25f : 0.0f;
     uv[0].x = uv[3].x = u;
     uv[0].y = uv[1].y = 0.5f;
@@ -286,8 +245,8 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 // Draws the right arrow cell: the same atlas row as DrawCellA, one cell further right.
 void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int flag)
 {
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     float u = flag ? 0.25f : 0.0f;
     uv[0].x = uv[3].x = u + 0.125;
     uv[0].y = uv[1].y = 0.5f;
@@ -301,6 +260,39 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+}
+
+// original: DrawBar
+// FUNCTION: RALLYTROPHY 0x438520
+// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
+// Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
+void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
+{
+    Vec2 uv[4];
+    Vec2 pos[4];
+    Color color;
+    uv[0].x = uv[3].x = 0.0f;
+    uv[0].y = uv[1].y = 0.0f;
+    uv[1].x = uv[2].x = 1.0f;
+    uv[2].y = uv[3].y = 0.25f;
+    pos[0].x = x; pos[0].y = y;
+    pos[1].x = x + w; pos[1].y = y;
+    pos[2].x = x + w; pos[2].y = y + h;
+    pos[3].x = x; pos[3].y = y + h;
+    color.value = -1;
+#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
+    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
+#endif
+    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
+    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    float fill = (value * 2.24f + 16.0f) * 0.00390625f;
+    uv[0].y = uv[1].y = 0.25f;
+    uv[1].x = uv[2].x = fill;
+    uv[2].y = uv[3].y = 0.5f;
+    pos[1].x = pos[2].x = fill * w + x;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
@@ -346,8 +338,8 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
 {
     Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
     Color other;                       // slot 0x18: selected/unselected colour, stored but never read
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     color.value = -1;
     other.value = selected ? TextColors::selected.value : TextColors::item.value;
     float w = g_screenScaleX * 32.0f;
@@ -485,7 +477,7 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
 }
 
 // FUNCTION: RALLYTROPHY 0x438f40
-void MenuScreen::DrawCursor(HudPoint position)
+void MenuScreen::DrawCursor(Vec2 position)
 {
     m_game->DrawCursor(position);
 }
@@ -503,7 +495,7 @@ int MenuScreen::HitTest(Vec2 position, int first, int last)
 
     for (int i = first, stop = end + 1; i < stop; ++i) {
         if (m_items[i]->enabled) {
-            if (m_items[i]->Contains(*(HudPoint*)&position))
+            if (m_items[i]->Contains(*(Vec2*)&position))
                 return i;
         }
     }
@@ -512,41 +504,6 @@ int MenuScreen::HitTest(Vec2 position, int first, int last)
 
 // FUNCTION: RALLYTROPHY 0x439050
 // SYMBOL: _$E85
-typedef void Generated_439050();
 
 // FUNCTION: RALLYTROPHY 0x439070
 // SYMBOL: _$E84
-typedef void Generated_439070();
-
-// original: DrawBar
-// FUNCTION: RALLYTROPHY 0x438520
-// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
-// Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
-void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
-{
-    HudPoint uv[4];
-    HudPoint pos[4];
-    Color color;
-    uv[0].x = uv[3].x = 0.0f;
-    uv[0].y = uv[1].y = 0.0f;
-    uv[1].x = uv[2].x = 1.0f;
-    uv[2].y = uv[3].y = 0.25f;
-    pos[0].x = x; pos[0].y = y;
-    pos[1].x = x + w; pos[1].y = y;
-    pos[2].x = x + w; pos[2].y = y + h;
-    pos[3].x = x; pos[3].y = y + h;
-    color.value = -1;
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
-    g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-    float fill = (value * 2.24f + 16.0f) * 0.00390625f;
-    uv[0].y = uv[1].y = 0.25f;
-    uv[1].x = uv[2].x = fill;
-    uv[2].y = uv[3].y = 0.5f;
-    pos[1].x = pos[2].x = fill * w + x;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-}

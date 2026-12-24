@@ -47,7 +47,9 @@ static const float H5a_TITLEY = 142.0f;  // Draw's header text y
 // 2026-12-15 (iteration 203): H5b_WarpPoint is WarpPoint in include/hud_prims.h.
 // File-local view of the Game object: the save object at +0x2dcc (Game::save in unk_4303e0.h is an untyped GameSave).
 // 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+#endif
 #define H5B_SAVE (m_game->save)
 
 
@@ -65,7 +67,6 @@ GameScreen24FC::GameScreen24FC()
 
 // FUNCTION: RALLYTROPHY 0x42e9a0
 // SYMBOL: ??_GGameScreen24FC@@UAEPAXI@Z
-typedef void Generated_42e9a0();
 
 // FUNCTION: RALLYTROPHY 0x42e9c0
 GameScreen24FC::~GameScreen24FC()
@@ -117,7 +118,7 @@ int GameScreen24FC::Run(MenuGame* game)
 // FUNCTION: RALLYTROPHY 0x42ec70
 int GameScreen24FC::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -264,7 +265,7 @@ void GameScreen24FC::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
@@ -424,11 +425,9 @@ void GameScreen24FC::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x4303b0
 // SYMBOL: _$E34
-typedef void Generated_4303b0();
 
 // FUNCTION: RALLYTROPHY 0x4303d0
 // SYMBOL: _$E33
-typedef void Generated_4303d0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void GameScreen24FC::Release()

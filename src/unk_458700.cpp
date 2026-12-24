@@ -530,7 +530,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
     if (reverseDigital) {
-        const ScenePoint& velocity = carPtr->body->vel;
+        const Vec3& velocity = carPtr->body->vel;
         if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
             carPtr->drivetrain.ShiftTo(-1);
             shiftTimerUp = 0;
@@ -577,8 +577,6 @@ void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 
 // FUNCTION: RALLYTROPHY 0x459200
 // SYMBOL: _$E23
-typedef void Generated_459200();
 
 // FUNCTION: RALLYTROPHY 0x459220
 // SYMBOL: _$E22
-typedef void Generated_459220();

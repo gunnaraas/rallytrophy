@@ -12,34 +12,6 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
-#if 0
-// Same helper as in unk_4a8560.cpp (each TU's own copy).
-static __forceinline void SetColor(float* c, float r, float g, float b, float a)
-{
-    c[0] = r;
-    c[1] = g;
-    c[2] = b;
-    c[3] = a;
-}
-#endif
-
-// FUNCTION: RALLYTROPHY 0x4a8bb0
-LoadingScreen::~LoadingScreen()
-{
-    if (count > 0) {
-        Sprite* tile = tiles;
-        for (int n = count; n > 0; n--) {
-            delete tile->texture;
-            tile++;
-        }
-    }
-    delete[] tiles;
-    delete[] tileStart;
-    delete[] tileEnd;
-    delete[] tileUvEnd;
-}
-
 // FUNCTION: RALLYTROPHY 0x4a8ae0
 // 2026-12-18 (iteration 264): the file's SetColor is the shared Sprite::SetColor (include/sprite.h).
 // Tint goes through the file's SetColor setter first, zero stores before the argument stores,
@@ -66,6 +38,34 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
     corner[1].y = h - 0.5f;
     if (image)
         Load(image);
+}
+
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
+#if 0
+// Same helper as in unk_4a8560.cpp (each TU's own copy).
+static __forceinline void SetColor(float* c, float r, float g, float b, float a)
+{
+    c[0] = r;
+    c[1] = g;
+    c[2] = b;
+    c[3] = a;
+}
+#endif
+
+// FUNCTION: RALLYTROPHY 0x4a8bb0
+LoadingScreen::~LoadingScreen()
+{
+    if (count > 0) {
+        Sprite* tile = tiles;
+        for (int n = count; n > 0; n--) {
+            delete tile->texture;
+            tile++;
+        }
+    }
+    delete[] tiles;
+    delete[] tileStart;
+    delete[] tileEnd;
+    delete[] tileUvEnd;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8cc0
@@ -183,5 +183,3 @@ void LoadingScreen::Draw(RenderDevice* screen, int unused)
 // FUNCTION: RALLYTROPHY 0x4a94c0
 // SYMBOL: ??1SpriteQuad@@QAE@XZ
 // Compiler-generated SpriteQuad destructor (vector destructors of both vertex arrays), called by Draw's EH unwind.
-typedef void Generated_4a94c0();
-

@@ -4,6 +4,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_4654f0.h"
+#include "stage.h"
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -226,13 +227,13 @@ void Car::SetState(PlayerSample* packet)
         if (!vec1464.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = ((StateStage*)stageRef.stage)->dynamics[wheelSurface[i]];
+            int tyre = stageRef.stage->scene.dynamics[wheelSurface[i]];
             w->normal = hitNormal[i];
             w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-            { float fr = ((StateStage*)stageRef.stage)->roughness[wheelSurface[i]]; w->roughness = fr; }
-            const float* surfaceParams = ((StateStage*)stageRef.stage)->forceRange[wheelSurface[i]];
-            w->params.x = surfaceParams[0];
-            w->params.y = surfaceParams[1];
+            { float fr = stageRef.stage->roughness[wheelSurface[i]]; w->roughness = fr; }
+            const Vec2& forceRange = stageRef.stage->forceRange[wheelSurface[i]];
+            w->params.x = forceRange.x;
+            w->params.y = forceRange.y;
         }
     }
     shiftProgress = (float)state->shiftProgress * 0.003921569f;
@@ -247,9 +248,9 @@ void Car::GetState2(CarState2* packet)
 {
     CarWearData* state = (CarWearData*)packet;
     for (int i = 0; i < 4; i++) {
-        state->a[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
-        state->b[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
-        state->c[i] = ClampScale(wheel[i].SteerDamage(), 255.0f, 0, 255);
+        state->brakeDamage[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
+        state->wheelDamage[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
+        state->steerDamage[i] = ClampScale(wheel[i].SteerDamage(), 255.0f, 0, 255);
     }
     state->damage[0] = ClampScale(damageEngine, 255.0f, 0, 255);
     state->damage[1] = ClampScale(damageBody, 255.0f, 0, 255);
@@ -276,9 +277,9 @@ void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
     for (int i = 0; i < 4; i++) {
-        wheel[i].SetBrakeDamage(ByteToUnit(state->a[i]));
-        wheelDamage[i] = ByteToUnit(state->b[i]);
-        wheel[i].SetSteerDamage(ByteToUnit(state->c[i]));
+        wheel[i].SetBrakeDamage(ByteToUnit(state->brakeDamage[i]));
+        wheelDamage[i] = ByteToUnit(state->wheelDamage[i]);
+        wheel[i].SetSteerDamage(ByteToUnit(state->steerDamage[i]));
     }
     damageEngine = ByteToUnit(state->damage[0]);
     damageBody = ByteToUnit(state->damage[1]);
@@ -296,8 +297,6 @@ static float ByteToUnit(int b)
 
 // FUNCTION: RALLYTROPHY 0x465e60
 // SYMBOL: _$E23
-typedef void Generated_465e60();
 
 // FUNCTION: RALLYTROPHY 0x465e80
 // SYMBOL: _$E22
-typedef void Generated_465e80();

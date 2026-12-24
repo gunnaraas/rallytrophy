@@ -87,13 +87,12 @@ MSSAPI void __stdcall AIL_set_stream_loop_count(HSTREAM stream, int count);
 extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long param);
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
-int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
-extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
+extern "C" int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
 struct SoundSource;
-extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]
+// 2026-12-24 (iteration 343): g_priorityBias is declared in its only user, src/sound.cpp.
 extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
-extern char* g_speechFiles[]; // speech file names, "data/speech/left1_eng.wav", ... [0x500328]
+// 2026-12-24 (iteration 344): g_speakerTypes and g_speechFiles are only used where they are defined (src/sound.cpp). Previous lines: commit 8124cf5a.
 
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").
 struct DeviceInfo {
@@ -206,102 +205,8 @@ struct SpeechItem { // queued speech sample (8 bytes)
     int* done;      // 0x4: set to 1 when the sample starts
 };
 
-// Linked list with inline AddTail; its destructor removes nodes through the
-// out-of-line RemoveNode (0x414490). The plain List<T> template frees nodes
-// with inline code instead, so this is kept as a separate template.
-// original: FUN_00498ec0 (inline AddTail), FUN_00498650 (destructor)
-template <class T>
-class ObjectList {
-public:
-    struct Node {
-        Node() { next = prev = 0; data = 0; }
-        ~Node() {}
-        Node* next; // 0x0
-        Node* prev; // 0x4
-        T data;     // 0x8
-    };
-
-    ObjectList()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-
-    ~ObjectList()
-    {
-        while (m_head) {
-            RemoveNode(m_head);
-        }
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-
-    void AddTail(T item)
-    {
-        Node* node;
-        if (!m_free) {
-            node = new Node;
-        } else {
-            node = m_free;
-            Node* next = node->next;
-            m_free = next;
-            m_freeCount -= 1;
-        }
-        node->data = item;
-        node->prev = m_tail;
-        node->next = 0;
-        if (m_tail) {
-            m_tail->next = node;
-        } else {
-            m_head = node;
-        }
-        m_tail = node;
-        m_count++;
-    }
-
-    Node* Find(T item)
-    {
-        for (Node* node = m_head; node; node = node->next) {
-            if (node->data == item) {
-                return node;
-            }
-        }
-        return 0;
-    }
-
-    void RemoveNode(Node* node); // out of line (0x414490 for pointer types)
-
-    void Remove(Node* node)
-    {
-        if (node == m_head) {
-            m_head = node->next;
-        } else {
-            node->prev->next = node->next;
-        }
-        if (node == m_tail) {
-            m_tail = node->prev;
-        } else {
-            node->next->prev = node->prev;
-        }
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        m_freeCount++;
-        m_count--;
-    }
-
-    Node* m_head;    // 0x0
-    Node* m_tail;    // 0x4
-    Node* m_free;    // 0x8
-    int m_count;     // 0xc
-    int m_freeCount; // 0x10
-};
+#include "list.h"
+// 2026-12-24 (iteration 343): ObjectList was the List (include/list.h). Previous lines: commit 8124cf5a.
 
 // m_devices: a std::vector<DeviceInfo> in a derived class with a destructor body. The original's ~vector keeps
 // its (empty) _Destroy as an out-of-line call (0x403130); the compiler only does that for the base destructor
@@ -369,10 +274,10 @@ public:
     bool m_disabled;                     // 0xcd: no sound output
     std::vector<Voice> m_voices;         // 0xd0: 2D voices; [0] plays speech
     std::vector<Voice> m_voices3D;       // 0xe0
-    ObjectList<Sample*> m_samples;       // 0xf0
-    ObjectList<SoundSource*> m_sources3D; // 0x104
-    ObjectList<SoundSource*> m_sources;  // 0x118
-    ObjectList<SoundSource*> m_audible;  // 0x12c: 3D sources considered this update
+    List<Sample*> m_samples;       // 0xf0
+    List<SoundSource*> m_sources3D; // 0x104
+    List<SoundSource*> m_sources;  // 0x118
+    List<SoundSource*> m_audible;  // 0x12c: 3D sources considered this update
     HSTREAM m_stream;                    // 0x140
     int m_streamVolume;                  // 0x144
     Sample* m_speech[0x44];              // 0x148

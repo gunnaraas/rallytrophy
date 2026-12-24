@@ -7,7 +7,7 @@ from common import Cursor, FormatError, Report, run
 
 Part = collections.namedtuple("Part", "name value transform first second flags third scalar fourth fifth")
 Material = collections.namedtuple(
-    "Material", "unk10 unk14 srcBlend destBlend unk0c ambient diffuse emissive specular power unkb8 unkbc alpha "
+    "Material", "unk10 unk14 srcBlend destBlend unk0c ambient diffuse emissive specular power surfaceId effectKind alpha "
                 "flags unkb4 name texture texture2 texture3")
 Batch = collections.namedtuple("Batch", "tag material vertex_count triangle_count vertices triangles")
 Mesh = collections.namedtuple("Mesh", "flags center radius min max vertices polys batches")

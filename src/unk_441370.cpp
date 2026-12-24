@@ -143,6 +143,11 @@ struct TD_Record {
 // fakematch: 2026-12-24 (iteration 340): std::string stand-in for the last three string operations of LoadRallyData only; the rest of it is
 // std::string (previous lines, and TD_Loc: commit 1a8123d8). With std::string there too the function differs in 2 bytes: the operand order
 // of two terminator stores ([ptr+n] for the original's [n+ptr]). Cause not found.
+// 2026-12-24 (iteration 343): with std::string at all three uses LoadRallyData 0x442b20 has the right size and calls and 2 bytes differ: the
+// base/index order of the terminator store in the last two assignments (recordSpeed = g_emptyString, recordTopSpeed = record->name).
+// 2026-12-24 (iteration 344): cause traced: the operand order goes by the number of the _Ptr temporary modulo 1024 (NOTES 300). Here the two temporaries get
+// 1013 and 1019, the original needs the first one at 1024 or more, so 11 to 19 more distinct expressions earlier in the function (about 400
+// forms and the symbol counts 1 to 63 tried, none exact).
 struct TD_Str {
     int alloc;
     char* ptr;
@@ -347,19 +352,15 @@ static float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
 // SYMBOL: _$E32
-typedef void Generated_441370();
 
 // FUNCTION: RALLYTROPHY 0x441380
 // SYMBOL: _$E29
-typedef void Generated_441380();
 
 // FUNCTION: RALLYTROPHY 0x441390
 // SYMBOL: _$E31
-typedef void Generated_441390();
 
 // FUNCTION: RALLYTROPHY 0x4413a0
 // SYMBOL: _$E30
-typedef void Generated_4413a0();
 
 // FUNCTION: RALLYTROPHY 0x4413b0
 TrackSelectMenu::TrackSelectMenu()
@@ -379,21 +380,17 @@ TrackSelectMenu::TrackSelectMenu()
 // SYMBOL: ?Draw@TrackSelectMenu@@UAEXH@Z
 // 2026-12-24 (iteration 343): defined in the class, as in the other eleven menus: the linker folds inline functions only with each other, and the original keeps this
 // copy apart from RaceMode's out-of-line 0x4890b0; it also stands where VC6 emits inline virtuals, between the constructor and the deleting destructor.
-typedef void Generated_4414c0();
 
 // FUNCTION: RALLYTROPHY 0x4414d0
 // SYMBOL: ??_GTrackSelectMenu@@UAEPAXI@Z
-typedef void Generated_4414d0();
 
 // FUNCTION: RALLYTROPHY 0x4414f0
 // SYMBOL: ??0RallyInfo@@QAE@XZ
 // Implicit constructor of RallyInfo (two strings, seven std::string[12] arrays).
-typedef void Generated_4414f0();
 
 // FUNCTION: RALLYTROPHY 0x441620
 // SYMBOL: ??1RallyInfo@@QAE@XZ
 // Implicit destructor of RallyInfo.
-typedef void Generated_441620();
 
 // ---- module end (TS-A): the STL header statics' guard initialiser and atexit registration ----
 
@@ -955,7 +952,7 @@ int TrackSelectMenu::Run()
             horiz++;
         }
         if (GetLeftPressed()) {
-            HudPoint mouse = GetMouseCursor();
+            Vec2 mouse = GetMouseCursor();
             if (m_items[4]->Contains(mouse)) {
                 horiz--;
             }
@@ -1029,7 +1026,7 @@ int TrackSelectMenu::Run()
                 float x = TSE_LISTX * sx;
                 bool selected = (m_selected == i);
                 Color col;
-                HudPoint one;
+                Vec2 one;
                 if (selected) { col = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->SetColorObj(col);
@@ -1265,8 +1262,8 @@ void TrackSelectMenu::BuildRects()
 // History: analysis/history/unk_441370.md
 void TrackSelectMenu::DrawRally(RallyInfo info)
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     float a = ((float)timeGetTime() - ((float)animStartTick + TF_FADEWAIT)) / TF_FADE;
     if (a > 1.0f)
         a = 1.0f;
@@ -1316,8 +1313,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 // `pos[2].x = pos[1].x = right;` (422 of 434 bytes, 140 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void TrackSelectMenu::DrawTrackBook()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     TSB_Color color;
     g_renderDevice->SetMaterial(trackBook);
     pos[0].x = TSB_BookX * g_screenScaleX;
@@ -1344,8 +1341,6 @@ void TrackSelectMenu::DrawTrackBook()
 
 // FUNCTION: RALLYTROPHY 0x445e50
 // SYMBOL: _$E60
-typedef void Generated_445e50();
 
 // FUNCTION: RALLYTROPHY 0x445e70
 // SYMBOL: _$E59
-typedef void Generated_445e70();

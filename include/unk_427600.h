@@ -6,7 +6,7 @@
 #ifndef UNK_427600_H
 #define UNK_427600_H
 
-extern int g_arcadeLapCounts[];             // per-index value Run stores into DAT_00501468 [0x4f6af8]
+// 2026-12-24 (iteration 343): g_arcadeLapCounts is declared in its only user, src/unk_427600.cpp.
 
 class GameScreen11A4 : public MenuScreen {
 public:

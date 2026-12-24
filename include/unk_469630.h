@@ -75,17 +75,8 @@ struct RenderBody : public RenderMeshOwner {
 // Car+0x1f1c).
 
 // A node of the material list at Car+0xfac: next at +0, data at +8.
-struct MaterialData {
-    BYTE unk0[0x40];
-    float ambient[3];                  // 0x40
-    BYTE unk4c[0x70 - 0x4c];
-    float diffuse[3];                  // 0x70
-};
-struct MaterialNode {
-    MaterialNode* next;                // 0x00
-    int unk4;
-    MaterialData* data;                // 0x08
-};
+// 2026-12-24 (iteration 343): MaterialData is retired (nothing uses it; it was a partial copy of the Sprite). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): MaterialNode is retired (nothing uses it; it was a partial copy of the material list's node). Previous lines: commit 8124cf5a.
 
 // A coloured part (Car+0x2074..0x207c): the scene object at +0xc decides whether it is current.
 // 2026-12-24 (iteration 336): ColourPart was the MeshSet (its owner is the scene object at 0x0c). Previous lines: commit f36ec135.
@@ -110,112 +101,20 @@ struct RenderView {
 #endif
 
 // The Stage object at Car+0x14fc: lighting range and the per-surface dust counts and scales.
-struct RenderStage {
-    BYTE unk0[0x1e8];
-    float shadowRangeScale[4];         // 0x1e8
-    BYTE unk1f8[0x51c - 0x1f8];
-    int splash[16];                    // 0x51c: per surface id
-    BYTE unk55c[0x69c - 0x55c];
-    float splashRate[16];              // 0x69c: per surface id - 1
-};
+// 2026-12-24 (iteration 343): RenderStage was the Stage (scene.shadowRange / shadowScale, splash, splashRate). Previous lines: commit 8124cf5a.
 
 // One wheel of a Car as the shadow lights read it (Car+0x28, stride 0x330).
-struct RenderWheel {
-    BYTE unk0[0x14];
-    RawVec3 pos;                       // 0x14
-    BYTE unk20[0x60 - 0x20];
-    float matrix[16];                  // 0x60
-    BYTE unka0[0x330 - 0xa0];
-};
+// 2026-12-24 (iteration 343): RenderWheel is retired (nothing uses it; it was a partial copy of the Wheel). Previous lines: commit 8124cf5a.
 
 class Car;
 // The Car as the render and shadow code sees it (0x469630-0x469a00).
-struct CarRenderView {
-#if 0 // 2026-12-15 (iteration 237): CarBody
-    int CanSee(RenderBody* body);      // 0x464ea0: the viewer car's visibility test
-#endif
-#if 0 // 2026-12-20 (iteration 282): phantom (Car::CanSee 0x464ea0, called on the viewer Car). Old line (f3876b9):
-    int CanSee(CarBody* body);         // 0x464ea0: the viewer car's visibility test
-#endif
-#if 0 // 2026-12-18 (iteration 267): phantom (Car::Draw459270 0x459270, called on the Car as (view, context)). Old line:
-    void Draw459270(int a, void* view); // 0x459270
-#endif
-#if 0 // 2026-12-18 (iteration 266): phantom (Car::SunFactor 0x45dac0, called on the Car). Old line:
-    float SunFactor(int a);            // 0x45dac0
-#endif
-    BYTE unk0[0x24];
-#if 0 // 2026-12-15 (iteration 237): CarBody
-    RenderBody* body;                  // 0x24
-#endif
-    CarBody* body;                     // 0x24
-    RenderWheel wheel[4];              // 0x28
-    BYTE unkce8[0xfac - 0xce8];
-    MaterialNode* materials;           // 0xfac
-    BYTE unkfb0[0x1420 - 0xfb0];
-    int timerA;                        // 0x1420
-    int timerB;                        // 0x1424
-    BYTE unk1428[0x14fc - 0x1428];
-    RenderStage* stage;                // 0x14fc
-    BYTE unk1500[0x1f1c - 0x1500];
-    ModelObject* light[4];             // 0x1f1c
-    BYTE unk1f2c[0x1f68 - 0x1f2c];
-#if 0 // 2026-12-15 (iteration 237): ModelObject (Car::hoodCrash / trunkCrash)
-    RenderMeshOwner* partA;            // 0x1f68
-    RenderMeshOwner* partB;            // 0x1f6c
-#endif
-    ModelObject* partA;                // 0x1f68
-    ModelObject* partB;                // 0x1f6c
-    BYTE unk1f70[0x1ff0 - 0x1f70];
-    ModelObject* caster;               // 0x1ff0
-    BYTE unk1ff4[0x2074 - 0x1ff4];
-    MeshSet* leftArmAnim;           // 0x2074
-    MeshSet* rightArmAnim;          // 0x2078
-    MeshSet* transmissionAnim;      // 0x207c
-    BYTE unk2080[0x2098 - 0x2080];
-    float colourScaleA;                // 0x2098
-    float colourScaleB;                // 0x209c
-    BYTE unk20a0[0x20ec - 0x20a0];
-    ParallelShadow* shadow;               // 0x20ec
-#if 0 // 2026-12-18 (iteration 265): the ShadowUpdater (16 bytes). Old lines:
-    CarShadowTarget shadowTarget;      // 0x20f0
-    BYTE unk20f1[0x1bce4 - 0x20f1];
-#endif
-    ShadowUpdater shadowUpdater;       // 0x20f0
-    BYTE unk2100[0x1bce4 - 0x2100];
-    int cubeMap;                       // 0x1bce4
-    int reflectionDetail;              // 0x1bce8
-};
+// 2026-12-24 (iteration 343): CarRenderView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
-struct PartSub {
-    BYTE unk0[0x88];
-    RawVec4 v;                         // 0x88
-};
+// 2026-12-24 (iteration 343): PartSub is retired (nothing uses it; it was a partial copy of the Sprite). Previous lines: commit 8124cf5a.
 // The Car as the surface mix and part clear read it (0x469e20, 0x469ea0).
-struct MixWheel {
-    int active;                        // 0x00
-    BYTE unk4[0x6c - 4];
-    float lonSlipVelocity;             // 0x6c
-    float latSlipVelocity;             // 0x70
-    BYTE unk74[0x330 - 0x74];
-};
-struct MixBody {
-    BYTE unk0[0x1cc];
-    RawVec3 vel;                       // 0x1cc
-};
-struct CarMixView {
-    BYTE unk0[0x24];
-    MixBody* body;                     // 0x24
-    BYTE unk28[0x2c0 - 0x28];
-    MixWheel wheel[4];                 // 0x2c0
-    BYTE unkf80[0x14fc - 0xf80];
-    RenderStage* stage;                // 0x14fc
-    BYTE unk1500[0x1e44 - 0x1500];
-    int surface[4];                    // 0x1e44: surface id under each wheel
-    BYTE unk1e54[0x1bcac - 0x1e54];
-    float mix[4];                      // 0x1bcac: normalised surface weights
-    BYTE unk1bcbc[0x1bcc4 - 0x1bcbc];
-    std::vector<PartSub*> parts;       // 0x1bcc4 (allocator at +0, begin 0x1bcc8, end 0x1bccc)
-};
+// 2026-12-24 (iteration 343): MixWheel is retired (nothing uses it; it was a partial copy of the Wheel). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): MixBody is retired (nothing uses it; it was a partial copy of the CarBody). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): CarMixView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 #if 0 // 2026-12-15 (iteration 212): superseded by Car::queue (CarEventQueue, include/unk_45e480.h); FlushMessageQueue is a Car member now
 // The message queue embedded at Car+0x1f160 (0x40b600 flushes entries up to a time).
@@ -285,12 +184,7 @@ struct EmitBody : public ParticleBody {
 #endif
 
 // The table object at Car+0x14fc: per surface id effect handles (1-based, 0 = none).
-struct EmitSurfaceTable {
-    BYTE unk0[0x56c];
-    int skidmark[20];                  // 0x56c: tyre-track mark id
-    int effect1[20];                   // 0x5bc: CarParticles type
-    int effect2[20];                   // 0x60c: CarEmitterB / WheelSpray type
-};
+// 2026-12-24 (iteration 343): EmitSurfaceTable was the Stage (skidmark, effect1, effect2). Previous lines: commit 8124cf5a.
 
 // 2026-12-20 (iteration 280): EmitWheel is the Wheel (include/unk_46c2c0.h: position 0x14, combinedSlip 0x294, active 0x298). Old text:
 #if 0
@@ -306,44 +200,14 @@ struct EmitWheel {
 #endif
 
 // The Car as the effect code sees it.
-struct EmitCar {
-    BYTE unk0[0x24];
-#if 0 // 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired). Old lines:
-    EmitBody* body;                    // 0x24
-    EmitWheel wheel[4];                // 0x28, stride 0x330
-#endif
-    CarBody* body;                     // 0x24
-    Wheel wheel[4];                    // 0x28, stride 0x330
-    BYTE unkce8[0xdb8 - 0xce8];
-    Drivetrain drive;                  // 0xdb8
-    BYTE unkfa0[0x10fc - 0xfa0];
-    float groundOffset;                // 0x10fc
-    BYTE unk1100[0x1338 - 0x1100];
-    float throttle;                    // 0x1338
-    BYTE unk133c[0x14fc - 0x133c];
-    EmitSurfaceTable* surfaces;        // 0x14fc
-    BYTE unk1500[0x1e44 - 0x1500];
-    int surface[4];                    // 0x1e44
-    Vec3 wheelAxis[4];                 // 0x1e54: up axis per wheel
-    BYTE unk1e84[0x1ec0 - 0x1e84];
-    int detail;                        // 0x1ec0: effect detail level 0..2
-    BYTE unk1ec4[0x20dc - 0x1ec4];
-    Vec3 exhaustPos;                   // 0x20dc: exhaust outlet, body frame
-    int exhaustOn;                     // 0x20e8
-    BYTE unk20ec[0x2100 - 0x20ec];
-    WheelSpray spray;                  // 0x2100
-    CarEmitterB smokeB;                // 0x222c
-    CarParticles dust;                 // 0x2358
-    CarEmitterC debris;                // 0x2488
-    BYTE exhaustStorage[0x160];        // 0x25e8: ExhaustSmoke (its class in unk_478020.h lacks the tail members)
-    ExhaustSmoke& Exhaust() { return *(ExhaustSmoke*)exhaustStorage; }
-    SkidMarks skid[4];                 // 0x2748, stride 0x6558
-};
+// 2026-12-24 (iteration 343): EmitCar is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char SZ_WheelSpray[sizeof(WheelSpray) == 0x12c ? 1 : -1];
 typedef char SZ_CarEmitterB[sizeof(CarEmitterB) == 0x12c ? 1 : -1];
 typedef char SZ_CarParticles[sizeof(CarParticles) == 0x130 ? 1 : -1];
 typedef char SZ_CarEmitterC[sizeof(CarEmitterC) == 0x160 ? 1 : -1];
 typedef char SZ_SkidMarks[sizeof(SkidMarks) == 0x6558 ? 1 : -1];
+#endif
 
 #endif

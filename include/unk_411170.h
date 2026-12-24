@@ -6,7 +6,7 @@
 #include "unk_40b560.h"
 #include "unk_418570.h" // 2026-12-15 (iteration 233): TriCollector / TriMesh (RaceScene::CollectNearPoint / CollectInSphere)
 
-// 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_411170.cpp). Its member
+// 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_40c790.cpp). Its member
 // views are retired with it: S6Sky = Sky (unk_4758b0.h), S6Device = RaceDeviceSlots, S6Object = SceneNode (Stage::obj18), S6Hook =
 // WeatherEffect (Stage::obj6b0), S6View = ViewManager, S6Handle = MeshSet (Stage::owned13a4, `owner` at +0xc), S6Ctx = DrawContext,
 // S6Pos / S6Sphere = S414Sphere (unk_414330.h), S6Elem = U40A850Prop (unk_40a850.h). S6Item / S6Inner / S6Cell stay (views of the cell's
@@ -85,15 +85,7 @@ struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4
 #if 0
 struct S6Item { int id; int pad[6]; float x; float y; float z; float r; };   // x at 0x1c, r at 0x28
 #endif
-struct S6Item { TriMesh* mesh; int pad[6]; float x; float y; float z; float r; }; // x at 0x1c, r at 0x28
-struct S6Inner {
-    BYTE unk0[0x24];
-    S6Item** first;                           // cell+0x30
-    S6Item** last;                            // cell+0x34
-    int Size() { return first == 0 ? 0 : (last - first); }
-    // fakematch: volatile re-read keeps the original's indexed reload instead of a strength-reduced pointer walk
-    S6Item* Item(int i) { return (*(S6Item** volatile*)&first)[i]; }
-};
+// 2026-12-24 (iteration 344): S6Item was ColHolder, S6Inner the TimedLists of the cell (lists.c). Previous lines: commit 5a50847e.
 #if 0 // 2026-12-15 (iteration 234): the cell is StageLoader (Stage::Cell 0x411080); S6Inner is the view of its TimedLists (lists.c at +0x20)
 struct S6Cell {
     BYTE unk0[0xc];

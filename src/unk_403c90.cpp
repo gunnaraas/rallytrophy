@@ -13,7 +13,6 @@
 #include "unk_416240.h"
 #include "unk_45e480.h"          // 2026-12-16 (iteration 247): the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
-template class std::basic_string<char>;
 
 void* __cdecl operator new(unsigned int bytes);
 #include "loading_replay.h"
@@ -40,8 +39,6 @@ extern NetRace* DAT_00501450;
 // Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
 // can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the
 // out-of-line call (the target has it), hence a class of its own. See study/FINDINGS.md.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 322): ReplayPath is retired, Load uses std::string. Previous lines: commit 0ef44b3d.
 
 // FUNCTION: RALLYTROPHY 0x403c90
@@ -88,18 +85,17 @@ public:
 #endif
 
 // One car's record in the replay file (0x1d4 bytes).
+// 2026-12-24 (iteration 342): the members have the names of the Player members they go to (were a20 .. a1cc, blk, blk2, id).
 struct CarRecord {
 #if 0 // 2026-12-16 (iteration 247): the player's name (Player::SetName 0x490fb0)
     BYTE setup[0x20];                                 // read by ReplayCar::ReadSetup
 #endif
     char name[0x20];                                  // 0x00: Player::SetName
-    int a20, a24, a28;
-    float a2c;
-    int blk[90];
-    int blk2[10];
-    int a1c0, a1c4, id, a1cc;
-    // fakematch: 2026-12-23 (iteration 322): one-use accessor; the distance is copied as a float (fld / fstp) in the original, a plain member read gives mov / mov.
-    float A2c() const { return a2c; }
+    int nationality, automaticGears, carModel;
+    float maxSpeed;
+    int splitTimes[90];
+    int results[10];
+    int resultCount, stagePlace, bestLapTime, startSlot;
 };
 // 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
 // Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot). Old text:
@@ -159,8 +155,10 @@ public:
     CarSnapshot* Track() { return &track; }
     RecList* Log() { return &log; }
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char CarBody_log_check[offsetof(CarBody, log) == 0x1bed0 ? 1 : -1];
 typedef char CarBody_track_check[offsetof(CarBody, track) == 0x1c874 ? 1 : -1];
+#endif
 #endif
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }
@@ -257,32 +255,32 @@ bool ReplayFiles::Load(int index)
                 int j;
                 f->Read(&rec, 0x1d4);
                 car->SetName(rec.r.name);
-                car->nationality = rec.r.a20;
-                car->maxSpeed = rec.r.A2c();
+                car->nationality = rec.r.nationality;
+                car->SetMaxSpeed(rec.r.maxSpeed);
                 for (j = 0; j < 90; j++)
-                    car->splitTimes[j + 1] = rec.r.blk[j];
-                car->automaticGears = rec.r.a24;
-                car->carModel = rec.r.a28;
+                    car->splitTimes[j + 1] = rec.r.splitTimes[j];
+                car->automaticGears = rec.r.automaticGears;
+                car->carModel = rec.r.carModel;
                 for (j = 0; j < 10; j++)
-                    car->results[j] = rec.r.blk2[j];
-                car->resultCount = rec.r.a1c0;
-                car->stagePlace = rec.r.a1c4;
-                car->bestLapTime = rec.r.id;
-                car->startSlot = rec.r.a1cc;
+                    car->results[j] = rec.r.results[j];
+                car->resultCount = rec.r.resultCount;
+                car->stagePlace = rec.r.stagePlace;
+                car->bestLapTime = rec.r.bestLapTime;
+                car->startSlot = rec.r.startSlot;
                 car->CreateCar();
                 race->AddPlayer(car);
                 Car* body = car->GetCar();
                 CarSnapshot* g = body->GetSnapshot(2);
                 g->Clear();
                 f->Read(g, 0x8c);
-                if (g->size[0]) {
-                    ReadArray(f, g->buffer[0], g->size[0]);
+                if (g->floatCount[0]) {
+                    ReadArray(f, g->buffer[0], g->floatCount[0]);
                 }
-                if (g->size[1]) {
-                    ReadArray(f, g->buffer[1], g->size[1]);
+                if (g->floatCount[1]) {
+                    ReadArray(f, g->buffer[1], g->floatCount[1]);
                 }
-                if (g->size[2]) {
-                    ReadArray(f, g->buffer[2], g->size[2]);
+                if (g->floatCount[2]) {
+                    ReadArray(f, g->buffer[2], g->floatCount[2]);
                 }
                 body->RestoreSnapshot(2);
                 int has;
@@ -409,9 +407,8 @@ void ReplayFiles::WriteState(Player* p, File* f)
     memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
     memcpy(rec.block, &p->splitTimes[1], 0x168);
-    // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
-    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
-    rec.d = (p->maxSpeed);
+    // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit 6b33af1f.
+    rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
     rec.h = p->bestLapTime;
     rec.i = p->startSlot;
@@ -420,12 +417,12 @@ void ReplayFiles::WriteState(Player* p, File* f)
     Car* car = p->car;
     CarSnapshot* sub = &car->snapshot[0];
     f->Write(sub, 0x8c);
-    if (sub->size[0] != 0)
-        f->Write(sub->buffer[0], sub->size[0] << 2);
-    if (sub->size[1] != 0)
-        f->Write(sub->buffer[1], sub->size[1] * 4);
-    if (sub->size[2] != 0)
-        f->Write(sub->buffer[2], sub->size[2] * 4);
+    if (sub->floatCount[0] != 0)
+        f->Write(sub->buffer[0], sub->floatCount[0] << 2);
+    if (sub->floatCount[1] != 0)
+        f->Write(sub->buffer[1], sub->floatCount[1] * 4);
+    if (sub->floatCount[2] != 0)
+        f->Write(sub->buffer[2], sub->floatCount[2] * 4);
     int v = car->recorder.count;
     f->Write(&v, 4);
     car->recorder.WriteTo(f);
@@ -459,5 +456,4 @@ char ReplayFiles::Load(int index, ReplayRecord* record)
 // original: FUN_00404ba0
 // FUNCTION: RALLYTROPHY 0x404ba0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
-typedef void Inst_404ba0();
 

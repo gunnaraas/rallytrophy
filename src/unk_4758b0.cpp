@@ -32,19 +32,15 @@ static SkyMatrix s_skyMatrix;
 
 // FUNCTION: RALLYTROPHY 0x4758b0
 // SYMBOL: _$E21
-typedef void Generated_4758b0();
 
 // FUNCTION: RALLYTROPHY 0x4758c0
 // SYMBOL: _$E18
-typedef void Generated_4758c0();
 
 // FUNCTION: RALLYTROPHY 0x4758d0
 // SYMBOL: _$E20
-typedef void Generated_4758d0();
 
 // FUNCTION: RALLYTROPHY 0x4758e0
 // SYMBOL: _$E19
-typedef void Generated_4758e0();
 
 // 2026-12-14 (iteration 187): chained stores written in ascending index order; the chain stores right to left, so the
 // original's first store per group is the highest index (reloccheck consistency finding).
@@ -66,12 +62,10 @@ Sky::Sky()
 // FUNCTION: RALLYTROPHY 0x4759f0
 // SYMBOL: ??0SkyLayer@@QAE@XZ
 // Compiler-generated: the layer constructor the EH vector iterator calls (Sprite ctor, returns this).
-typedef void Generated_4759f0();
 
 // FUNCTION: RALLYTROPHY 0x475a00
 // SYMBOL: ??1SkyLayer@@QAE@XZ
 // Compiler-generated: the layer destructor (jumps to ~Sprite).
-typedef void Generated_475a00();
 
 // FUNCTION: RALLYTROPHY 0x475a10
 Sky::~Sky()
@@ -375,12 +369,15 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
 
 // FUNCTION: RALLYTROPHY 0x476460
 // SYMBOL: _$E28
-typedef void Generated_476460();
 
 // FUNCTION: RALLYTROPHY 0x476480
 // SYMBOL: _$E27
-typedef void Generated_476480();
 
 // Behind their use, as the other constants of this kind (kTwoPi, unk_478be0.cpp).
 extern const float kHalfPi = 1.5707964f;  // 0x4e1b28
 extern const float kEight = 8.0f;  // 0x4e2048
+
+// FUNCTION: RALLYTROPHY 0x476490
+// SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
+// 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
+// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit 7529a67e (src/unk_476490.cpp).

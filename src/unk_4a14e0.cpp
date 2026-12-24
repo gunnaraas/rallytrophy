@@ -14,8 +14,6 @@ AiNode::AiNode()
 
 // FUNCTION: RALLYTROPHY 0x4a1500
 // SYMBOL: _$E23
-typedef void Generated_4a1500();
 
 // FUNCTION: RALLYTROPHY 0x4a1520
 // SYMBOL: _$E22
-typedef void Generated_4a1520();

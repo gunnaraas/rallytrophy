@@ -87,7 +87,6 @@ RaceOptionsMenu::RaceOptionsMenu()
 
 // FUNCTION: RALLYTROPHY 0x43faa0
 // SYMBOL: ??_GRaceOptionsMenu@@UAEPAXI@Z
-typedef void Generated_43faa0();
 
 // FUNCTION: RALLYTROPHY 0x43fac0
 RaceOptionsMenu::~RaceOptionsMenu()
@@ -250,7 +249,7 @@ int RaceOptionsMenu::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = MouseState::cursor;
+            Vec2 mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[7]->Contains(mouse)) {
@@ -295,16 +294,16 @@ int RaceOptionsMenu::Frame()
             text->Print(g_renderDevice, B1_titleX * g_screenScaleX, B1_titleY * g_screenScaleY, GetText(0x3b), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
-                HudPoint one;
+                Vec2 one;
                 if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = B1_listX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
@@ -369,11 +368,9 @@ void RaceOptionsMenu::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x441340
 // SYMBOL: _$E34
-typedef void Generated_441340();
 
 // FUNCTION: RALLYTROPHY 0x441360
 // SYMBOL: _$E33
-typedef void Generated_441360();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

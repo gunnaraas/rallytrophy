@@ -48,8 +48,6 @@ struct SceneHandleVec {                    // first/last of a pointer vector who
 };
 #endif
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 323): SceneObj7c retired: StageScene::obj7c is a std::string. Previous lines: commit 1a3dffb7.
 
 // 2026-12-24 (iteration 339): SceneDt, which nothing uses any more, is retired. Previous line: commit a1c0bcd1.
@@ -89,9 +87,8 @@ public:
 #if 0 // 2026-12-16 (iteration 247): the 4-byte member at 0x08 is the fog colour (StageConfigLoader::fogB/G/R/A, include/unk_411600.h), copied as a word to the draw context
 struct SceneDt4 { float v; ~SceneDt4() {} };
 #endif
-struct SceneDt4 { int v; ~SceneDt4() {} };   // 2026-12-16 (iteration 247): v = the packed fog colour bytes (B, G, R, 0)
+// 2026-12-24 (iteration 344): SceneDt4 (no user) and SceneDt8 (it was Vec2: shadowRange, shadowScale) are gone. Previous lines: commit 5a50847e.
 // 2026-12-24 (iteration 341): SceneDt12 was Vec3 (StageSceneOut, src/unk_40c790.cpp, had the last use). Previous line: commit 14e29c31.
-struct SceneDt8 { float x, y; ~SceneDt8() {} };
 // 2026-12-24 (iteration 340): the 16 and 20 bytes at 0x58 are two colours and an int (StageConfigLoader::particleColor, interiorWindowColor, lensFlare;
 // include/unk_411600.h). Previous lines (SceneDt16, SceneDt20): commit a683ae03.
 struct SceneColor { float v[4]; ~SceneColor() {} }; // r, g, b, a
@@ -103,12 +100,6 @@ enum StageWeather { // the stage ini's WeatherEffect; InitEnvironment 0x4137c0 c
 class StageScene {
 public:
     ~StageScene() {}                       // inlined into Stage::~Stage; the out-of-line copy is 0x40eb80 (StageSceneOut, unk_40c790.cpp)
-    // 2026-12-24 (iteration 340): inline getters, inferred from the inline budget of Stage::InitEnvironment 0x4137c0: the original spends two call sites (one before
-    // the strings, one at the particle colour) that plain member reads do not have; without them the destructor of the "CarBodyEnv" temporary is expanded,
-    // in the original it is a call. The third, GetWeatherEffect, is a guess that gives the body size both builds need. The names are ours.
-    int HasLensFlare() const { return lensFlare; }
-    int GetWeatherEffect() const { return weatherEffect; }
-    const SceneColor& GetParticleColor() const { return particleColor; }
 #if 0 // 2026-12-16 (iteration 247): named after StageConfigLoader's ini keys (include/unk_411600.h: Stage + 0x1a0..0x1d0); RaceSession::FUN_00493650 copies them to the draw context
     BYTE pad0[8];
     SceneDt4 m08;                          // 0x08
@@ -122,8 +113,8 @@ public:
     Vec3 ambientColor;                     // 0x24 (Stage + 0x1c4): the light colour of the shadow tables (BuildColourLuts 0x4701b0)
     Vec3 meshTint;                         // 0x30 (Stage + 0x1d0): ModelObject::TintVertices of the stage objects and track blocks
     Vec3 lightColor;                       // 0x3c (Stage + 0x1dc): copied to ShadowObject::color of the stage's sun light (Stage::Stage)
-    SceneDt8 shadowRange;                  // 0x48 (Stage + 0x1e8): ShadowRange
-    SceneDt8 shadowScale;                  // 0x50 (Stage + 0x1f0): ShadowScale
+    Vec2 shadowRange;                  // 0x48 (Stage + 0x1e8): ShadowRange
+    Vec2 shadowScale;                  // 0x50 (Stage + 0x1f0): ShadowScale
     SceneColor particleColor;               // 0x58 (Stage + 0x1f8): ParticleColor (the dust of the cars)
     SceneColor interiorWindowColor;         // 0x68 (Stage + 0x208): InteriorWindowColor (factorColor of the cars' "windows" sprite)
     int lensFlare;                         // 0x78 (Stage + 0x218): LensFlare

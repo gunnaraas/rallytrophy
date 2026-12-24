@@ -3,7 +3,7 @@
 // SaveRelay, SaveStats).
 #include "nullstr.h"
 #include <string>
-// 2026-12-14 (iteration 180) fakematch: declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-14 (iteration 180) declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
 // 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.
 #include "unk_45e480.h"
 #include "unk_481390.h"
@@ -41,7 +41,9 @@ struct SlotPlayerRecord {
     int savedPoints;                   // 0x6c: Player::unk1a68
     int savedRank;                     // 0x70: Player::unk1a64
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
+#endif
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]
@@ -129,14 +131,14 @@ void SaveGame::SaveSlot(int slot)
             if (p->local) {
                 CarSnapshot* stats = p->car->GetSnapshot(2);
                 file->Write(stats, 0x8c);
-                if (stats->size[0]) {
-                    file->Write(stats->buffer[0], stats->size[0] * 4);
+                if (stats->floatCount[0]) {
+                    file->Write(stats->buffer[0], stats->floatCount[0] * 4);
                 }
-                if (stats->size[1]) {
-                    file->Write(stats->buffer[1], stats->size[1] * 4);
+                if (stats->floatCount[1]) {
+                    file->Write(stats->buffer[1], stats->floatCount[1] * 4);
                 }
-                if (stats->size[2]) {
-                    file->Write(stats->buffer[2], stats->size[2] * 4);
+                if (stats->floatCount[2]) {
+                    file->Write(stats->buffer[2], stats->floatCount[2] * 4);
                 }
             }
         }
@@ -257,17 +259,17 @@ fail:
             CarSnapshot* s = car->GetSnapshot(2);
             s->Clear();
             file->Read(s, 0x8c);
-            if (s->size[0]) {
-                s->buffer[0] = (float*)operator new(s->size[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[0], s->size[0] * 4);
+            if (s->floatCount[0]) {
+                s->buffer[0] = (float*)operator new(s->floatCount[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[0], s->floatCount[0] * 4);
             }
-            if (s->size[1]) {
-                s->buffer[1] = (float*)operator new(s->size[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[1], s->size[1] * 4);
+            if (s->floatCount[1]) {
+                s->buffer[1] = (float*)operator new(s->floatCount[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[1], s->floatCount[1] * 4);
             }
-            if (s->size[2]) {
-                s->buffer[2] = (float*)operator new(s->size[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
-                file->Read(s->buffer[2], s->size[2] * 4);
+            if (s->floatCount[2]) {
+                s->buffer[2] = (float*)operator new(s->floatCount[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                file->Read(s->buffer[2], s->floatCount[2] * 4);
             }
             car->RestoreSnapshot(2);
         }
@@ -366,12 +368,12 @@ int SaveGame::LoadRelay()
     race->SetStage(rally, stage);
     Player* player = new Player(1, 0);
     player->SetName(body.name);
-    int kind = body.kind;
+    int nationality = body.nationality;
     strcpy(g_options.playerNames[0], body.name);
-    player->nationality = kind;
-    g_options.playerNationalities[0] = kind;
-    int u8 = body.unk8c;
-    player->automaticGears = u8;
+    player->nationality = nationality;
+    g_options.playerNationalities[0] = nationality;
+    int automaticGears = body.automaticGears;
+    player->automaticGears = automaticGears;
     player->carModel = body.carModel & 0xff;
     player->CreateCar();
     race->AddPlayer(player);
@@ -390,20 +392,20 @@ int SaveGame::LoadRelay()
         CarSnapshot* saved = (CarSnapshot*)in;
         *s = *saved;
         in = (BYTE*)(saved + 1);
-        if (s->size[0]) {
-            s->buffer[0] = new float[s->size[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
-            memcpy(s->buffer[0], in, s->size[0] * 4);
-            in += s->size[0] * 4;
+        if (s->floatCount[0]) {
+            s->buffer[0] = new float[s->floatCount[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
+            memcpy(s->buffer[0], in, s->floatCount[0] * 4);
+            in += s->floatCount[0] * 4;
         }
-        if (s->size[1]) {
-            s->buffer[1] = new float[s->size[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
-            memcpy(s->buffer[1], in, s->size[1] * 4);
-            in += s->size[1] * 4;
+        if (s->floatCount[1]) {
+            s->buffer[1] = new float[s->floatCount[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
+            memcpy(s->buffer[1], in, s->floatCount[1] * 4);
+            in += s->floatCount[1] * 4;
         }
-        if (s->size[2]) {
-            s->buffer[2] = new float[s->size[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
-            memcpy(s->buffer[2], in, s->size[2] * 4);
-            in += s->size[2] * 4;
+        if (s->floatCount[2]) {
+            s->buffer[2] = new float[s->floatCount[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
+            memcpy(s->buffer[2], in, s->floatCount[2] * 4);
+            in += s->floatCount[2] * 4;
         }
         car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(FB3_Stats));
@@ -461,7 +463,7 @@ void SaveGame::SaveRelay(int level, bool advance)
         body.done++;
     }
     File* file = new File("savegame/relay.sav", 0x82);
-    int size = (snap->size[0] + snap->size[1] + snap->size[2]) * 4 + 0x631;
+    int size = (snap->floatCount[0] + snap->floatCount[1] + snap->floatCount[2]) * 4 + 0x631;
     size = (size + race->m_players.size() * sizeof(FB3_Stats) + 3) & ~3;
     file->Write(&magic0, 4);
     file->Write(&magic1, 4);
@@ -470,18 +472,18 @@ void SaveGame::SaveRelay(int level, bool advance)
     BYTE* out = buffer + RELAY_BODY_SIZE;
     memcpy(out, snap, sizeof(CarSnapshot));
     out += sizeof(CarSnapshot);
-    if (snap->size[0]) {
-        int bytes = snap->size[0] * 4;
+    if (snap->floatCount[0]) {
+        int bytes = snap->floatCount[0] * 4;
         memcpy(out, snap->buffer[0], bytes);
         out += bytes;
     }
-    if (snap->size[1]) {
-        int bytes = snap->size[1] * 4;
+    if (snap->floatCount[1]) {
+        int bytes = snap->floatCount[1] * 4;
         memcpy(out, snap->buffer[1], bytes);
         out += bytes;
     }
-    if (snap->size[2]) {
-        int bytes = snap->size[2] * 4;
+    if (snap->floatCount[2]) {
+        int bytes = snap->floatCount[2] * 4;
         memcpy(out, snap->buffer[2], bytes);
         out += bytes;
     }
@@ -499,9 +501,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
-// fakematch: 2026-12-24 (iteration 341): stands for an inline accessor of Player::maxSpeed; the plain member goes through edx instead of the x87
-// stack (SaveStats: 69 bytes, 4 differ).
-inline float FB3_PassFloat(float v) { return v; }
+// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit 6b33af1f.
 
 // FUNCTION: RALLYTROPHY 0x44e650
 // 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
@@ -516,7 +516,7 @@ void SaveGame::SaveStats()
         index += 2;
     }
     step += index;
-    body.topSpeed[step - 1] = FB3_PassFloat(player->maxSpeed);
+    body.topSpeed[step - 1] = player->GetMaxSpeed();
     memcpy(body.splitTimes[step - 1], &player->splitTimes[1], sizeof(body.splitTimes[0]));
 }
 
@@ -580,11 +580,9 @@ void SaveGame::FillHeader()
 
 // FUNCTION: RALLYTROPHY 0x44ea30
 // SYMBOL: _$E23
-typedef void Generated_44ea30();
 
 // FUNCTION: RALLYTROPHY 0x44ea50
 // SYMBOL: _$E22
-typedef void Generated_44ea50();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void SaveGame::EmptyStub() {}

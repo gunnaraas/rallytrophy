@@ -34,7 +34,7 @@ struct RallyInfo {
 
 #include "menu_point.h"
 
-extern ConfigKey g_trackInfoKeys[];       // info.ini keys (66 entries, Setup) [0x4f92c8]
+// 2026-12-24 (iteration 343): g_trackInfoKeys is declared in its only user, src/unk_441370.cpp.
 
 class TrackSelectMenu : public MenuScreen {
 public:

@@ -1,10 +1,36 @@
-// RenderBody::Update (0x4b9d30): fpatan-based shadow UV projection over a mesh list.
+// ChunkList (0x4b9b20/0x4b9b50). 2026-12-14 (iteration 173): split from unk_4b8b10.cpp: after pair 0x4b9af0, same segment 0x4b9b11..0x4ba430 (pair 0x4ba410) as unk_4b9d30.cpp (not merged: no shared state shown).
+#include <string>
+#include <string.h>
 #include <math.h>
+#include <stdexcept>
+#include "unk_4b8b10.h"
 #include "unk_4b9d30.h"
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include "vec3.h"
 #include "vec2.h"
+
+// 2026-12-24 (iteration 336): ChunkVec / ChunkInsert were the std::vector::push_back. Previous lines: commit f36ec135.
+
+// FUNCTION: RALLYTROPHY 0x4b9b20
+// original: FUN_004b9b20
+ChunkList::~ChunkList() {}
+
+// FUNCTION: RALLYTROPHY 0x4b9b50
+// push_back is really an inlined vector::insert(end(), 1, x) with x a reference to the chunk element (see StageInsert in unk_40c280.cpp)
+// original: FUN_004b9b50
+void ChunkList::AddFlagged(MeshModel* model)
+{
+    for (unsigned i = 0; i < model->chunks.size(); i++) {
+        MeshChunk* c = model->chunks[i];
+        if (c->material->flags & 0x100) items.push_back(model->chunks[i]);
+    }
+}
+
+
+
+// 2026-12-24 (units): from here on the former src/unk_4b9d30.cpp, the same object of the original (no ctype guard between them).
+// RenderBody::Update (0x4b9d30): fpatan-based shadow UV projection over a mesh list.
 
 
 // 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945):
@@ -211,7 +237,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
     prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
 
-    ScenePoint w;
+    Vec3 w;
     float x = cam->world.m[8];
     float z = cam->world.m[10];
     if (x * x + z * z < 0.001f) {

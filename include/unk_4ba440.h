@@ -2,7 +2,7 @@
 // Range 0x4ba440-0x4bb240: shadow caster hierarchy, view frustum, dynamic mesh, stage animator base.
 #include <string>
 #include "scene_object.h"
-#include "dynamic_mesh.h"
+#include "mesh_chunk.h"
 
 // ShadowCaster hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70).
 // Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).

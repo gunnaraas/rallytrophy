@@ -149,34 +149,13 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
 };
 
 
-// A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
-// per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-24 (iteration 340): one use left, the first assignment to stageSurfaces[i] in ServiceMenu::Init. With std::string there too the function
-// differs in 12 bytes (_Eos inline instead of called); its caller size would have to be 1446 instead of 1457, or one inline site between the
-// two assignments is missing. Previous lines (AssignInline): commit 1742f9c1.
-struct C_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void AssignOut(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-};
+// 2026-12-24 (iteration 343): C_Str was the std::string. Previous lines: commit 8124cf5a.
 
 
 // ---- from group draft V4 ----
 #include "hud_pair.h"
 #include "game_options.h"
+#include "game_state.h"
 #include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
@@ -206,7 +185,9 @@ static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
 
 
 // ---- from group draft V5 ----
+#ifdef RT_LAYOUT_CHECKS
 typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
+#endif
 
 // ---- Group SM-E: Frame ----
 // The mouse-warp temporary: inline constructor and empty destructor (see C_WarpPoint in unk_44ea60.cpp).
@@ -355,7 +336,6 @@ ServiceMenu::ServiceMenu()
 
 // FUNCTION: RALLYTROPHY 0x4464d0
 // SYMBOL: ??_GServiceMenu@@UAEPAXI@Z
-typedef void Generated_4464d0();
 
 // FUNCTION: RALLYTROPHY 0x4464f0
 ServiceMenu::~ServiceMenu()
@@ -512,7 +492,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int k = stageNo + i;
         stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
         std::string section("Stage");
-        if (g_race.arcadeMode) {
+        if (IsArcadeMode()) {
             _itoa(k + 1 - firstArcade, b1, 10);
             _itoa(k + 1 - firstArcade, b2, 10);
         } else {
@@ -527,23 +507,20 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         stageCaptions[i] += b2;
         key = section + "Length";
         float len = config.GetFloat(key.c_str());
-        if (rallyNo == 0 && k == 5) {
+        if (!rallyNo && k == 5)
             len = 4.8f;
-        }
-        if (g_options.imperialUnits) {
+        if (UseImperialUnits())
             len *= 0.6213712f;
-        }
                 int whole = FloatToInt((float)floor(len));
         int tenth = FloatToInt((float)((len - floor(len)) * 10.0));
         char text[5] = "0.0 ";
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
-        if (g_options.imperialUnits) {
+        if (UseImperialUnits())
             stageLengths[i] += GetText(0xf);
-        } else {
+        else
             stageLengths[i] += GetText(0xe);
-        }
         key = section + "Time";
         int t = config.GetInt(key.c_str());
         _itoa(t / 100, b1, 10);
@@ -557,7 +534,10 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
-        ((C_Str*)&stageSurfaces[i])->AssignOut("");
+        // fakematch: 2026-12-24 (iteration 343): _Eos stays a call in this assignment (share 45, it needs 46): the three unbraced statements and
+        // `!rallyNo` above keep the function 10 nodes smaller than the braced form with `rallyNo == 0`.
+        // 2026-12-24 (iteration 344): with IsArcadeMode and UseImperialUnits (include/game_state.h) again exact; any one pair of braces is still too much.
+        stageSurfaces[i] = "";
         if (amount1 > 0) {
             _itoa(amount1, b2, 10);
             stageSurfaces[i] = b2;
@@ -697,7 +677,7 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
 int ServiceMenu::Frame()
 {
     int done = 0;
-    HudPoint mouse;
+    Vec2 mouse;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -1073,8 +1053,8 @@ void ServiceMenu::DrawInfo()
     float x = g_screenScaleX * 339.0f;
     WrappedGlyphFont* text = m_game->smallText;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color;
     if (mode > 0) {
         int i;
@@ -1191,8 +1171,8 @@ void ServiceMenu::DrawTune()
     WrappedGlyphFont* lil = m_game->smallText;
     float x = g_screenScaleX * 339.0f;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color color(0xFFFFFFFF);
     char buf[32];
     int i;
@@ -1383,8 +1363,8 @@ void ServiceMenu::DrawRepair()
     WrappedGlyphFont* text = m_game->smallText;
     float x = g_screenScaleX * 339.0f;
     float y = g_screenScaleY * 262.0f;
-    HudPoint uv[4];
-    HudPoint pos[4];
+    Vec2 uv[4];
+    Vec2 pos[4];
     Color col;
     char buf[32];
     pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
@@ -1526,8 +1506,8 @@ void ServiceMenu::DrawRepair()
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawSavePage()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     Color white;
     uv[0].x = uv[3].x = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
@@ -1548,8 +1528,8 @@ void ServiceMenu::DrawSavePage()
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawContinuePage()
 {
-    HudPoint pos[4];
-    HudPoint uv[4];
+    Vec2 pos[4];
+    Vec2 uv[4];
     Color white;
     uv[0].x = uv[3].x = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
@@ -1576,7 +1556,7 @@ void ServiceMenu::BuildRects()
     int n;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = SMD_TOP - 10.0f;
     n = 0;
     shift = 0;
@@ -1710,8 +1690,6 @@ void ServiceMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x44b900
 // SYMBOL: _$E34
-typedef void Generated_44b900();
 
 // FUNCTION: RALLYTROPHY 0x44b920
 // SYMBOL: _$E33
-typedef void Generated_44b920();

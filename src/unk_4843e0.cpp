@@ -5,6 +5,12 @@
 #include "rallytrophy.h"
 #include "dplay8.h"
 
+// Nothing reads these four (2026-12-24, iteration 344; the names are ours).
+wchar_t g_unusedGameTitle[] = L"Rally Trophy";  // 0x4fe6e0
+wchar_t g_unusedCopyright[] = L"Rally Trophy (c) 2001 Bugbear Entertainment Ltd.";  // 0x4fe6fc
+wchar_t g_unusedExecutable0[] = L"RallyTrophy.exe";  // 0x4fe760
+wchar_t g_unusedExecutable1[] = L"RallyTrophy.exe";  // 0x4fe780
+
 const char* g_commandNames[8] = {   // 0x4fe7a0
     "+connect",
     "+name",
@@ -686,7 +692,7 @@ void NetSession::HostSendSettings()
         BufferDesc buffer;
         DWORD handle;
         message.type = 2;
-        message.unk1 = 0;
+        message.sub = 0;
         message.settings.rally = m_rally;
         message.settings.ghostMode = g_options.ghostMode;
         message.settings.damage = g_options.damageEffects;
@@ -733,7 +739,7 @@ void NetSession::ResendSettings()
         BufferDesc buffer;
         DWORD handle;
         message.type = 2;
-        message.unk1 = 0;
+        message.sub = 0;
         message.settings.rally = m_rally;
         message.settings.ghostMode = g_options.ghostMode;
         message.settings.damage = g_options.damageEffects;
@@ -752,11 +758,9 @@ void NetSession::ResendSettings()
 
 // FUNCTION: RALLYTROPHY 0x4856b0
 // SYMBOL: _$E23
-typedef void Generated_4856b0();
 
 // FUNCTION: RALLYTROPHY 0x4856d0
 // SYMBOL: _$E22
-typedef void Generated_4856d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void NetSession::EmptyStub() {}
@@ -771,6 +775,7 @@ const GUID IID_IDirectPlay8Peer = {0x5102dacf, 0x241b, 0x11d3, {0xae, 0xa7, 0x00
 const GUID CLSID_DirectPlay8Peer = {0x286f484d, 0x375e, 0x4458, {0xa2, 0x72, 0xb1, 0x38, 0xe2, 0xf8, 0x0a, 0x6a}};  // 0x4e2810
 const GUID IID_IDirectPlay8Address = {0x83783300, 0x4063, 0x4c8a, {0x9d, 0xb3, 0x82, 0x83, 0x0a, 0x7f, 0xeb, 0x31}};  // 0x4e2820
 const GUID CLSID_DirectPlay8Address = {0x934a9523, 0xa3ca, 0x4bc5, {0xad, 0xa0, 0xd6, 0xd9, 0x5d, 0x97, 0x94, 0x21}};  // 0x4e2830
-GUID g_serviceProvider;  // 0x564758; 2048 unused bytes follow
+GUID g_serviceProvider;  // 0x564758
+char g_unusedNetText[2048];  // 0x564768: nothing reads or writes it
 char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
 NetSession* g_callbackSession;  // 0x565368

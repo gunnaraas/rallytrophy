@@ -65,11 +65,9 @@ static int DAT_00581e24, g_traceMode;  // 0x581e28
 
 // FUNCTION: RALLYTROPHY 0x4bb230
 // SYMBOL: _$E14
-void Anchor4bb230();
 
 // FUNCTION: RALLYTROPHY 0x4bb240
 // SYMBOL: _$E16
-void Anchor4bb240();
 
 // ---- former unk_4bb260.cpp ----
 // Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
@@ -142,11 +140,173 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     return g_traceCoverage;
 }
 
+// 2026-12-20 (iteration 279): TraceMat was a view of SceneTransform (include/scene_object.h: the same empty ctor / dtor, SetInverseOf
+// 0x472c90); TraceNodeSweep's inverse is a SceneTransform. Old text:
+#if 0
+class TraceMat {
+public:
+    TraceMat() {}
+    ~TraceMat() {}
+    void SetInverseOf(const float* src);   // original: FUN_00472c90
+    float m[16];
+};
+#endif
+__forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
+// 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
+#if 0
+char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
+#endif
+// 2026-12-20 (iteration 280): TriTestA / TriTestB were this file's SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared
+// a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h). Old lines:
+#if 0
+int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
+float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
+#endif
+
+// 2026-12-22 (iteration 298): the sweep's dot products in z, y, x order ((z + y) + x, the sums the chains computed; x87check 0
+// regrouped), the spelling of the exact siblings ParallelShadow::RasteriseObject 0x4721b0's DotZYX (src/unk_46fdf0.cpp) and
+// ColModel's PlaneD 0x41a890 (src/unk_419f00.cpp); one overload per argument kind (Vec3 rows / bounds centre, float[3] normals and
+// SegmentInfo vectors).
+static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
+static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + a[1] * b.y + a[0] * b.x; }
+static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
+// 2026-12-24 (iteration 344): FloatBits as in the collision units (was NotPositive, tagged for its symbol count): the original compares the bits. Previous lines: commit 6b33af1f.
+static inline int FloatBits(const float& f) { return *(const int*)&f; }
+#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
+struct GV3 { float v[3]; GV3() {} ~GV3() {} };
+#endif
+// 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
+// SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
+// 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
+// Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
+// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
+#if 0
+struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
+#endif
+struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
+__forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
+extern const float g_floatZero;  // 0x4e134c
+// FUNCTION: RALLYTROPHY 0x4bb3a0
+// Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.
+// 2026-12-23 (iteration 333): EXACT (100 -> 0; x87check 30 / 30 events, 0 differ). Previous lines: commit 4063a3db. Traced: count (own loop counter) takes ecx and the
+// list's data eax; material's web takes edx, which splits the index web early (edi). With twoSided computed before the record is read, the records' begin is left ebx only.
+// Then only s[k] * normal[k] ties were left: the inlined parameters' numbers mod 8 (start 0, record 1) and the record pointers' numbers 0 mod 4. The segment's named
+// members, the `start` and `center` references, t2 with the offset taken off at once and NotPositive give these numbers (two of 384 grid forms were exact).
+// History: analysis/history/unk_4bb170.md
+float __cdecl TraceNodeSweep(ModelObject* n)
+{
+    TraceSeg loc;
+    MeshTriangleCache* list = n->triangleCache;
+    MeshNode* set = n->meshes.At(0);
+    if (list != 0 && set != 0) {
+        SegmentInfo* seg = &g_segment;
+        if ((n->flags & 4) == 0) {
+            if ((n->flags & 8) == 0)
+                return 1.0f;
+            SceneTransform m;
+            // 2026-12-22 (iteration 298): DotZYX rows. Previous lines (commit 10ee0b4): `float* w = n->world.m;`, `m.SetInverseOf(n->world);`,
+            // `m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);`, `m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);`,
+            // `m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);`.
+            const SceneTransform& w = n->world;
+            m.SetInverseOf(w);
+            m.m[12] = -DotZYX(w.Row(0), w.translation());
+            m.m[13] = -DotZYX(w.Row(1), w.translation());
+            m.m[14] = -DotZYX(w.Row(2), w.translation());
+            Xform(loc.a, g_segment.a, m.m);
+            Xform(loc.b, g_segment.b, m.m);
+            loc.Update();
+            seg = &loc;
+        }
+        float d;
+        const Vec3& start = *(Vec3*)seg->a;
+        // 2026-12-22 (iteration 298): DotZYX. Previous line (commit 10ee0b4): `float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d =
+        // n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12];` (same trailing comment).
+        d = DotZYX(n->boundsA.c, seg->dir); d = d - seg->dist; // chained: VC6 re-associates the one-expression sum
+        if (-n->boundsA.d <= d && d <= seg->len + n->boundsA.d) {
+            Vec3 q = start;
+            AddTo(q, d * *(Vec3*)seg->dir);
+            Vec3 df;
+            Sub3(&df.x, &q.x, &n->boundsA.c.x);
+            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
+                float best = 1.0f;
+                for (unsigned i = 0; i < list->records.size(); i++) {
+                    // 2026-12-22 (iteration 307): the chunk list is indexed per use as the original loads it (material and count from one
+                    // read, vertices and indices from two more); was `MeshChunk** parts = set->chunks.begin();` + parts[i] (commit 75f23497).
+                    // 2026-12-23 (iteration 333): each member is read through set->chunks[i]; was a chunk pointer for material and count.
+                    // fakematch: the count is used once, by the loop's own counter (one variable for both gets the registers wrong).
+                    unsigned cnt = set->chunks[i]->triangleCount;
+                    Sprite* model = set->chunks[i]->material;
+                    unsigned twoSided = model->flags & 1;
+                    TriangleRecord* rec = list->records[i];
+                    SceneVertex* verts = set->chunks[i]->vertices;
+                    unsigned short* tri = set->chunks[i]->indices;
+                    for (unsigned left = cnt; left != 0; left--, rec++, tri += 3) {
+                        // 2026-12-22 (iteration 298): DotZYX here and for t / t2 / den below. Previous lines (commit 10ee0b4): `(d =
+                        // rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)`, `(t = (s[5] *
+                        // rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,`, `t2 = s[8] * rec->normal[2], t2 = s[7] *
+                        // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
+                        // rec->normal[0];`.
+                        // 2026-12-22 (iteration 307): the tests leave through `continue` (were nested ifs: commit 75f23497).
+                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), FloatBits(d) <= 0)))
+                            continue;
+                        float r = rec->circle.radius;
+                        const Vec3& center = rec->circle.center;
+                        float* sd = seg->dir; d = sd[2] * center.z; d = sd[1] * center.y + d; d = sd[0] * center.x + d; d = d - seg->dist;
+                        if (!(-r <= d && d <= r + seg->len))
+                            continue;
+                        Vec3 w = start;
+                        AddTo(w, d * *(Vec3*)sd);
+                        Vec3 ef;
+                        Sub3(&ef.x, &w.x, &center.x);
+                        float t;
+                        float den;
+                        float t2;
+                        if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
+                            && (t = DotZYX(start, rec->normal) - rec->offset,
+                                t2 = DotZYX(seg->b, rec->normal) - rec->offset,
+                                t2 * t <= 0.0f)))
+                            continue;
+                        den = DotZYX(seg->diff, rec->normal);
+                        if (!((double)0.0001f <= (float)fabs(den)))
+                            continue;
+                        t = -(t / den);
+                        if (!(t >= 0.0f && t <= 1.0f))
+                            continue;
+                        Vec3 hit = start;
+                        AddTo(hit, t * *(Vec3*)seg->diff);
+                        if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
+                            continue;
+                        switch (g_traceMode) {
+                        case 0:
+                            if (t < best)
+                                best = t;
+                            break;
+                        case 1:
+                            // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
+                            if (t < best && SkySampleBit(model, tri, verts, &hit))
+                                best = t;
+                            break;
+                        case 2:
+                            g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;
+                            break;
+                        }
+                        if (g_traceCoverage >= 1.0f)
+                            return g_floatZero;
+                    }
+                }
+                return best;
+            }
+        }
+    }
+    return 1.0f;
+}
+
 // FUNCTION: RALLYTROPHY 0x4bba10
 // Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -172,7 +332,7 @@ int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
 // History: analysis/history/unk_4bb260.md
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -234,168 +394,6 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
 #include <string>
 #include "unk_41d7d0.h"
 #include "unk_4bb3a0.h"
-
-// 2026-12-20 (iteration 279): TraceMat was a view of SceneTransform (include/scene_object.h: the same empty ctor / dtor, SetInverseOf
-// 0x472c90); TraceNodeSweep's inverse is a SceneTransform. Old text:
-#if 0
-class TraceMat {
-public:
-    TraceMat() {}
-    ~TraceMat() {}
-    void SetInverseOf(const float* src);   // original: FUN_00472c90
-    float m[16];
-};
-#endif
-__forceinline void AddTo(Vec3& a, const Vec3& b) { a.x = a.x + b.x; a.y = a.y + b.y; a.z = a.z + b.z; }
-__forceinline void Sub3(float* o, const float* a, const float* b) { o[0] = a[0] - b[0]; o[1] = a[1] - b[1]; o[2] = a[2] - b[2]; }
-#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
-struct GV3 { float v[3]; GV3() {} ~GV3() {} };
-#endif
-// 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
-// SegmentInfo locals are plain in the header; this function's local has an empty ctor/dtor (state 0 at the lowest frame slot, 0x38 bytes).
-// 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
-// Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/unk_4bb3a0.h; then the cast at the use goes.
-// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
-#if 0
-struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
-#endif
-struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
-extern const float g_floatZero;  // 0x4e134c
-// 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
-#if 0
-char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
-#endif
-// 2026-12-20 (iteration 280): TriTestA / TriTestB were this file's SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared
-// a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h). Old lines:
-#if 0
-int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
-float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
-#endif
-
-// 2026-12-22 (iteration 298): the sweep's dot products in z, y, x order ((z + y) + x, the sums the chains computed; x87check 0
-// regrouped), the spelling of the exact siblings ParallelShadow::RasteriseObject 0x4721b0's DotZYX (src/unk_46fdf0.cpp) and
-// ColModel's PlaneD 0x41a890 (src/unk_419f00.cpp); one overload per argument kind (Vec3 rows / bounds centre, float[3] normals and
-// SegmentInfo vectors).
-static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
-static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
-static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + a[1] * b.y + a[0] * b.x; }
-static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
-// fakematch: 2026-12-23 (iteration 333): the sweep's one sign test (the original compares the float's bits) as a helper; only its symbol count matters.
-static inline int NotPositive(const float& f) { return *(int*)&f <= 0; }
-// FUNCTION: RALLYTROPHY 0x4bb3a0
-// Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.
-// 2026-12-23 (iteration 333): EXACT (100 -> 0; x87check 30 / 30 events, 0 differ). Previous lines: commit 4063a3db. Traced: count (own loop counter) takes ecx and the
-// list's data eax; material's web takes edx, which splits the index web early (edi). With twoSided computed before the record is read, the records' begin is left ebx only.
-// Then only s[k] * normal[k] ties were left: the inlined parameters' numbers mod 8 (start 0, record 1) and the record pointers' numbers 0 mod 4. The segment's named
-// members, the `start` and `center` references, t2 with the offset taken off at once and NotPositive give these numbers (two of 384 grid forms were exact).
-// History: analysis/history/unk_4bb170.md
-float __cdecl TraceNodeSweep(ModelObject* n)
-{
-    TraceSeg loc;
-    MeshTriangleCache* list = n->triangleCache;
-    MeshNode* set = n->meshes.At(0);
-    if (list != 0 && set != 0) {
-        SegmentInfo* seg = &g_segment;
-        if ((n->flags & 4) == 0) {
-            if ((n->flags & 8) == 0)
-                return 1.0f;
-            SceneTransform m;
-            // 2026-12-22 (iteration 298): DotZYX rows. Previous lines (commit 10ee0b4): `float* w = n->world.m;`, `m.SetInverseOf(n->world);`,
-            // `m.m[12] = -(w[14] * w[2] + w[13] * w[1] + w[12] * w[0]);`, `m.m[13] = -(w[14] * w[6] + w[13] * w[5] + w[12] * w[4]);`,
-            // `m.m[14] = -(w[14] * w[10] + w[13] * w[9] + w[8] * w[12]);`.
-            const SceneTransform& w = n->world;
-            m.SetInverseOf(w);
-            m.m[12] = -DotZYX(w.Row(0), w.translation());
-            m.m[13] = -DotZYX(w.Row(1), w.translation());
-            m.m[14] = -DotZYX(w.Row(2), w.translation());
-            Xform(loc.a, g_segment.a, m.m);
-            Xform(loc.b, g_segment.b, m.m);
-            loc.Update();
-            seg = &loc;
-        }
-        float d;
-        const Vec3& start = *(Vec3*)seg->a;
-        // 2026-12-22 (iteration 298): DotZYX. Previous line (commit 10ee0b4): `float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d =
-        // n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12];` (same trailing comment).
-        d = DotZYX(n->boundsA.c, seg->dir); d = d - seg->dist; // chained: VC6 re-associates the one-expression sum
-        if (-n->boundsA.d <= d && d <= seg->len + n->boundsA.d) {
-            Vec3 q = start;
-            AddTo(q, d * *(Vec3*)seg->dir);
-            Vec3 df;
-            Sub3(&df.x, &q.x, &n->boundsA.c.x);
-            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
-                float best = 1.0f;
-                for (unsigned i = 0; i < list->records.size(); i++) {
-                    // 2026-12-22 (iteration 307): the chunk list is indexed per use as the original loads it (material and count from one
-                    // read, vertices and indices from two more); was `MeshChunk** parts = set->chunks.begin();` + parts[i] (commit 75f23497).
-                    // 2026-12-23 (iteration 333): each member is read through set->chunks[i]; was a chunk pointer for material and count.
-                    // fakematch: the count is used once, by the loop's own counter (one variable for both gets the registers wrong).
-                    unsigned cnt = set->chunks[i]->triangleCount;
-                    MeshMaterial* model = set->chunks[i]->material;
-                    unsigned twoSided = model->flags & 1;
-                    TriangleRecord* rec = list->records[i];
-                    SceneVertex* verts = set->chunks[i]->vertices;
-                    unsigned short* tri = set->chunks[i]->indices;
-                    for (unsigned left = cnt; left != 0; left--, rec++, tri += 3) {
-                        // 2026-12-22 (iteration 298): DotZYX here and for t / t2 / den below. Previous lines (commit 10ee0b4): `(d =
-                        // rec->normal[2] * s[11], d = rec->normal[1] * s[10] + d, d = s[9] * rec->normal[0] + d, *(int*)&d <= 0)`, `(t = (s[5] *
-                        // rec->normal[2] + s[4] * rec->normal[1] + rec->normal[0] * s[3]) - rec->offset,`, `t2 = s[8] * rec->normal[2], t2 = s[7] *
-                        // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
-                        // rec->normal[0];`.
-                        // 2026-12-22 (iteration 307): the tests leave through `continue` (were nested ifs: commit 75f23497).
-                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), NotPositive(d))))
-                            continue;
-                        float r = rec->circle.radius;
-                        const Vec3& center = rec->circle.center;
-                        float* sd = seg->dir; d = sd[2] * center.z; d = sd[1] * center.y + d; d = sd[0] * center.x + d; d = d - seg->dist;
-                        if (!(-r <= d && d <= r + seg->len))
-                            continue;
-                        Vec3 w = start;
-                        AddTo(w, d * *(Vec3*)sd);
-                        Vec3 ef;
-                        Sub3(&ef.x, &w.x, &center.x);
-                        float t;
-                        float den;
-                        float t2;
-                        if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
-                            && (t = DotZYX(start, rec->normal) - rec->offset,
-                                t2 = DotZYX(seg->b, rec->normal) - rec->offset,
-                                t2 * t <= 0.0f)))
-                            continue;
-                        den = DotZYX(seg->diff, rec->normal);
-                        if (!((double)0.0001f <= (float)fabs(den)))
-                            continue;
-                        t = -(t / den);
-                        if (!(t >= 0.0f && t <= 1.0f))
-                            continue;
-                        Vec3 hit = start;
-                        AddTo(hit, t * *(Vec3*)seg->diff);
-                        if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
-                            continue;
-                        switch (g_traceMode) {
-                        case 0:
-                            if (t < best)
-                                best = t;
-                            break;
-                        case 1:
-                            // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
-                            if (t < best && SkySampleBit(model, tri, verts, &hit))
-                                best = t;
-                            break;
-                        case 2:
-                            g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;
-                            break;
-                        }
-                        if (g_traceCoverage >= 1.0f)
-                            return g_floatZero;
-                    }
-                }
-                return best;
-            }
-        }
-    }
-    return 1.0f;
-}
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 SegmentInfoGlobal::SegmentInfoGlobal() {}

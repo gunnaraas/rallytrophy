@@ -341,8 +341,6 @@ void Car::ApplyCarCollisions()
 
 // FUNCTION: RALLYTROPHY 0x4586d0
 // SYMBOL: _$E23
-typedef void Generated_4586d0();
 
 // FUNCTION: RALLYTROPHY 0x4586f0
 // SYMBOL: _$E22
-typedef void Generated_4586f0();

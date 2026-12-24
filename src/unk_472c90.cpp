@@ -54,12 +54,12 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     material->alphaOp = 4;
     material->textureFactor = 0xf;
     int i;
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     dropMesh = m;
     m->material = material;
-    m->vertices = new EffectVertex[dropCount_ * 4];
+    m->vertices = new SceneVertex[dropCount_ * 4];
     m->indices = new WORD[dropCount_ * 6];
-    dropMesh->lightMask = 0;
+    dropMesh->lightState = 0;
     int w = (WORD)dropCount;
     dropMesh->triangleCount = w * 2;
     dropMesh->vertexCount = w * 4;
@@ -73,7 +73,7 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
         *idx++ = b + 2;
         *idx++ = b + 3;
     }
-    EffectVertex* v = dropMesh->vertices;
+    SceneVertex* v = dropMesh->vertices;
     for (i = 0; i < dropCount_; i++) {
         v->color = -1;
         ClearVec(&v->normal);
@@ -96,12 +96,12 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
         v->v = 0;
         v++;
     }
-    m = new DynamicMesh;
+    m = new MeshChunk;
     m->material = material;
     splashMesh = m;
-    m->vertices = new EffectVertex[splashCount_ * 4];
+    m->vertices = new SceneVertex[splashCount_ * 4];
     m->indices = new WORD[splashCount_ * 6];
-    splashMesh->lightMask = 0;
+    splashMesh->lightState = 0;
     w = (WORD)splashCount;
     splashMesh->triangleCount = w * 2;
     splashMesh->vertexCount = w * 4;
@@ -160,15 +160,12 @@ void ReleaseWeatherEffect(WeatherEffect* p) { p->WeatherEffect::~WeatherEffect()
 
 // FUNCTION: RALLYTROPHY 0x4732a0
 // SYMBOL: ??1WeatherEffect@@UAE@XZ
-typedef void Generated_4732a0();
 
 // FUNCTION: RALLYTROPHY 0x4732b0
 // SYMBOL: ??_GWeatherEffect@@UAEPAXI@Z
-typedef void Generated_4732b0();
 
 // FUNCTION: RALLYTROPHY 0x4732d0
 // SYMBOL: ??_GRainEffect@@UAEPAXI@Z
-typedef void Generated_4732d0();
 
 // original: FUN_004732f0
 // FUNCTION: RALLYTROPHY 0x4732f0
@@ -277,7 +274,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     world.position.x = camera->position.x;
     world.position.y = camera->position.y;
     world.position.z = camera->position.z;
-    ScenePoint wind;
+    Vec3 wind;
     if (camera->hasPrevious) {
         wind = world.translation();
         wind -= camera->previousPosition;
@@ -287,12 +284,12 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         SetZero(wind);
     }
     wind += velocity * 0.05f;
-    ScenePoint qa, qb, qc, qd;
+    Vec3 qa, qb, qc, qd;
     qa = wind;
     qb = wind;
     SetZero(qc);
     SetZero(qd);
-    ScenePoint right;
+    Vec3 right;
     Vec3* fwd = &camera->Forward();
     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
@@ -306,7 +303,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     int offY = FloatToInt(world.position.y / unit);
     int offZ = FloatToInt(world.position.z / unit);
     int* p = drops;
-    EffectVertex* v = dropMesh->vertices;
+    SceneVertex* v = dropMesh->vertices;
     int drawn = 0;
     for (int i = 0; i < dropDrawCount; i++) {
         float half = boxSize * 0.5f;
@@ -316,7 +313,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             p[0] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
             p[2] = (int)((float)(rand() & 0x3fff) * 3.9999390f);
         }
-        ScenePoint rel;
+        Vec3 rel;
         rel.x = (float)((p[0] - offX) & 0xffff) * unit;
         rel.y = (float)((p[1] - offY) & 0xffff) * unit;
         rel.z = (float)((p[2] - offZ) & 0xffff) * unit;
@@ -348,11 +345,11 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
 
     // splashes
     RainSplash* s = splashes;
-    EffectVertex* sv = splashMesh->vertices;
+    SceneVertex* sv = splashMesh->vertices;
     SceneSphere sphere;
     sphere.center = camera->position;
     sphere.radius = 20.0f;
-    ScenePoint lo, hi;
+    Vec3 lo, hi;
     lo = camera->position;
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
@@ -382,7 +379,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             }
             s->delay &= 0xff;
             CollTri* tri = (*r)[rand() % r->size()];
-            ScenePoint e, axis;
+            Vec3 e, axis;
             e = tri->v1->pos;
             e -= tri->v0->pos;
             Normalize(e);
@@ -391,7 +388,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
-            ScenePoint pos;
+            Vec3 pos;
             pos = tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3;
             pos += tri->normal * 0.02f;
             s->pos = pos;
@@ -400,8 +397,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             s->normal = tri->normal;
         }
         if (Dot(s->pos, *fwd) >= eyeDot) {
-            ScenePoint A = s->axisA;
-            ScenePoint B = s->axisB;
+            Vec3 A = s->axisA;
+            Vec3 B = s->axisB;
             float t = (float)s->delay * 0.003921569f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A *= size;
@@ -433,8 +430,6 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
 
 // FUNCTION: RALLYTROPHY 0x474170
 // SYMBOL: _$E26
-typedef void Generated_474170();
 
 // FUNCTION: RALLYTROPHY 0x474190
 // SYMBOL: _$E25
-typedef void Generated_474190();

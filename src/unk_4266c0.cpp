@@ -75,7 +75,6 @@ GameScreen2DD4::GameScreen2DD4()
 
 // FUNCTION: RALLYTROPHY 0x4266e0
 // SYMBOL: ??_GGameScreen2DD4@@UAEPAXI@Z
-typedef void Generated_4266e0();
 
 // FUNCTION: RALLYTROPHY 0x426700
 GameScreen2DD4::~GameScreen2DD4()
@@ -315,11 +314,9 @@ void GameScreen2DD4::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x4275d0
 // SYMBOL: _$E33
-typedef void Generated_4275d0();
 
 // FUNCTION: RALLYTROPHY 0x4275f0
 // SYMBOL: _$E32
-typedef void Generated_4275f0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

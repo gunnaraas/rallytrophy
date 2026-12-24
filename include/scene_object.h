@@ -3,7 +3,7 @@
 
 // 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
 #include "vec3.h"
-typedef Vec3 ScenePoint;
+// 2026-12-24 (iteration 343): the alias ScenePoint is gone, the code says Vec3.
 #if 0
 struct ScenePoint {
     ScenePoint() {}
@@ -82,7 +82,7 @@ struct SceneTransform {
         m[8] = m[9] = m[11] = 0;
         m[12] = m[13] = m[14] = 0;
     }
-    const ScenePoint& translation() const { return *(const ScenePoint*)&m[12]; } // row 3
+    const Vec3& translation() const { return *(const Vec3*)&m[12]; } // row 3
     // 2026-12-20 (iteration 281): row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the 4x4 matrix is four rows of
     // Vec3 + float; the users' `*(Vec3*)&m[i * 4]` casts read the rows through these.
     Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
@@ -117,7 +117,7 @@ struct SceneBounds {
         flags = other.flags;
         return *this;
     }
-    void SetSphere(const ScenePoint& point, float radius)
+    void SetSphere(const Vec3& point, float radius)
     {
         c = point;
         d = radius;
@@ -129,21 +129,28 @@ struct SceneBounds {
     void SetOriginSphere(float r)
     {
         flags &= ~2;
-        c = ScenePoint(0, 0, 0);
+        c = Vec3(0, 0, 0);
         d = r;
         e = r;
     }
-    ScenePoint a, b, c;
+    Vec3 a, b, c;
     float d, e;
     unsigned char flags;
 };
 
+// A mesh vertex (0x2c bytes). 2026-12-24 (iteration 343): EffectVertex (include/unk_47c460.h), CasterVertex (include/unk_46fdf0.h)
+// were this class; ShadowVertex (include/unk_4b9d30.h) still is a view of it. Previous lines: commit 8124cf5a.
 struct SceneVertex {
-    ScenePoint position;                // 0x00
-    ScenePoint normal;                  // 0x0c
-    unsigned char blue, green, red, alpha; // 0x18: packed ARGB colour
+    SceneVertex() {}
+    ~SceneVertex() {}
+    Vec3 position;                // 0x00
+    Vec3 normal;                  // 0x0c
+    union {
+        unsigned long color;            // 0x18: ARGB
+        struct { unsigned char blue, green, red, alpha; };
+    };
     float u, v;                         // 0x1c: texture coordinates (read by SkySampleBit 0x4bba10)
-    unsigned char payload[0x2c - 0x24];
+    float u2, v2;                       // 0x24: of the second texture
 };
 
 struct SceneSphere {
@@ -151,58 +158,20 @@ struct SceneSphere {
     void ResetPoints();                // original: FUN_004b47e0 (shared scratch list)
     void Build();                      // original: FUN_004b4820
     void BuildFromPoints(int count);   // original: FUN_004b4870
-    void SetPoint(const ScenePoint* point); // original: FUN_004b4c40
-    void SetPair(const ScenePoint* a, const ScenePoint* b); // original: FUN_004b4c60
-    void SetTriple(const ScenePoint* a, const ScenePoint* b, const ScenePoint* c); // original: FUN_004b4cd0
-    void SetQuad(const ScenePoint* a, const ScenePoint* b, const ScenePoint* c, const ScenePoint* d); // original: FUN_004b4e80
-    int Contains(const ScenePoint* point) const; // original: FUN_004b50c0
+    void SetPoint(const Vec3* point); // original: FUN_004b4c40
+    void SetPair(const Vec3* a, const Vec3* b); // original: FUN_004b4c60
+    void SetTriple(const Vec3* a, const Vec3* b, const Vec3* c); // original: FUN_004b4cd0
+    void SetQuad(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* d); // original: FUN_004b4e80
+    int Contains(const Vec3* point) const; // original: FUN_004b50c0
     // 2026-12-19 (iteration 274): 0x414370 (was S414Sphere::Contains, include/unk_414330.h): every caller of Stage::CollectNearPoint /
     // CollectInSphere passes the SceneSphere it also stores as the query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10,
     // StageSign::Step 0x40a850), and 0x414370 reads it as centre (+0 / +4 / +8) and radius (+0xc).
     int Contains(const float* p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
-    ScenePoint center;
+    Vec3 center;
     float radius;
 };
 
-// VC6 string layout: keep construction cleanup out of line and destruction inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SceneName {
-    SceneName(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    SceneName(const SceneName& other) : alloc(other.alloc)
-    {
-        Tidy(false);
-        *(std::string*)this = *(const std::string*)&other;
-    }
-    ~SceneName() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, capacity + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, length = 0, capacity = 0;
-    }
-    SceneName& operator=(const char* text) { *(std::string*)this = text; return *this; }
-    SceneName& operator=(const SceneName& other)
-    {
-        *(std::string*)this = *(const std::string*)&other;
-        return *this;
-    }
-    void Tidy(bool built); // original: FUN_00402700
-    void Assign(const std::string&, unsigned int, unsigned int); // original: FUN_004024f0
-    // 2026-12-15 (iteration 236): the camera's name (SceneNode::name of the Camera) was the CameraName stand-in of include/unk_481390.h
-    // (RaceSession assigns "Car camera": _Grow and _Eos out of line, the copy inline); its members:
-    void Assign(const char* text);     // inline (src/unk_491fb0.cpp): _Grow(n, true), copy, _Eos(n)
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int length, capacity;
-};
+// 2026-12-24 (iteration 343): SceneName (a std::string stand-in for SceneNode::name) is retired. Previous lines: commit 8124cf5a.
 
 // Local layout of the common scene-object base. See docs/analysis/scene-object.md.
 class SceneNode {
@@ -236,7 +205,7 @@ public:
     unsigned char flags;              // 0x0c
     unsigned char pad0d[3];
     int stamp;                        // 0x10
-    ScenePoint position;              // 0x14
+    Vec3 position;              // 0x14
     SceneTransform local;             // 0x20
     SceneTransform world;             // 0x60
     SceneBounds boundsA;               // 0xa0 (roles of its scalar fields pending)
@@ -246,7 +215,7 @@ public:
     SceneNode* firstChild;             // 0x108
     SceneNode* parent;                 // 0x10c
     SceneNode* lastChild;              // 0x110
-    SceneName name;                    // 0x114
+    std::string name;                  // 0x114
 };
 
 // 2026-12-19 (iteration 274): TriangleCircumcircle is the SceneSphere: its Calculate 0x4b4cd0 is SceneSphere::SetTriple (the Welzl helper

@@ -473,7 +473,8 @@ struct Checkpoint {
     ~Checkpoint() {}
     float rows[12];                    // 0x00: rows of the rotation (stride 0x10)
     Vec3 position;                     // 0x30
-    int unk3c;
+    // 2026-12-24 (iteration 342): a float (was int unk3c): the last element of the matrix that begins at rows.
+    float positionW;                   // 0x3c: 1.0
     const SceneTransform& Transform() const { return *(const SceneTransform*)this; } // the gate's matrix; position is its last row
     float distance;                    // 0x40: distance along the stage
     int index;                         // 0x44
@@ -809,7 +810,7 @@ public:
     int time;                          // 0x00
     BYTE value[5];                     // 0x04: u8 car state fields (the last one is biased by 128)
     BYTE unk9[3];
-    short unkc;                        // 0x0c
+    short steerRate;                   // 0x0c
     BYTE unke[0x57 - 0xe];
     BYTE remoteMask;                   // 0x57
     int ghostTime;                     // 0x58
@@ -886,6 +887,8 @@ public:
     void SetPoints(int value) { points = value; }
     int GetPlace() const { return place; }
     void SetPlace(int value) { place = value; }
+    float GetMaxSpeed() const { return maxSpeed; }
+    void SetMaxSpeed(float value) { maxSpeed = value; }
     int GetRank() const { return rank; }
     void SetRank(int value) { rank = value; }
     int GetStartSlot() const { return startSlot; }
@@ -912,7 +915,7 @@ public:
     int GetAuthFlags() const { return authFlags; }
     void SetAuthFlags(int value) { authFlags = value; }
     int* GetChallenge() { return &challenge; }
-    const char* GetChatText() const { return chatText; }
+    const char* GetKeyResponse() const { return keyResponse; }
 
     char name[0x20];                   // 0x00
     int nationality;                   // 0x20
@@ -938,9 +941,10 @@ public:
             int unk17e0;               // 0x17e0
             int unk17e4;               // 0x17e4
         };
-        BYTE appearance[8];            // 0x17e0: [2..7] = car appearance bytes
+        // 2026-12-24 (iteration 342): was appearance; a MsgSetup with its two header bytes.
+        BYTE setupMessage[8];          // 0x17e0: [2..7] = car appearance bytes
     };
-    BYTE appearanceReceived;           // 0x17e8
+    BYTE setupReceived;                // 0x17e8
     BYTE unk17e9[3];
     int loadProgress;                  // 0x17ec
     int ring[8];                       // 0x17f0: frame deltas
@@ -951,11 +955,13 @@ public:
     int reportedClockOffset;           // 0x1820: clock offset reported by the player
     int active;                        // 0x1824
     int leaveAnnounced;                // 0x1828
+    // 2026-12-24 (iteration 342): 3 = a key response is waiting for the test (no chat line).
     int authFlags;                     // 0x182c: 3 = chat line pending, 15 = kicked?
     int challenge;                     // 0x1830
     int challengeHigh;                 // 0x1834
     BYTE challengeEnd;  // 0x1838
-    char chatText[0x4f - 6];           // 0x1839: chat text
+    // 2026-12-24 (iteration 342): was chatText; the text of MsgKeyResponse.
+    char keyResponse[0x4f - 6];        // 0x1839: chat text
     BYTE unk1882[0x1884 - 0x1882];
     int splitTimes[91];                // 0x1884: pass time per split gate ([0] = 0)
     int lapTimes[9];                   // 0x19f0: time per lap (2026-12-24, iteration 341: were splitTimes[91..99])
@@ -1023,7 +1029,7 @@ public:
     float x, y;
 };
 #endif
-typedef Vec2 HudPoint;
+// 2026-12-24 (iteration 343): the alias HudPoint is gone, the code says Vec2.
 
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
@@ -1111,6 +1117,9 @@ public:
     int GetRally() const { return m_rally; }
     int GetStage() const { return m_stageNumber; }
     void SetLocalPlayer(Player* player) { m_localPlayer = player; }
+    // 2026-12-24 (iteration 344): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    void SetCamera(class ViewManager* view) { m_camera = view; }
+    void SetDrawContext(class DrawContext* context) { m_drawContext = (int)context; }
     int m_rally;                       // 0x28
     int m_stageNumber;                 // 0x2c
     Stage* m_stage;                    // 0x30
@@ -1175,7 +1184,7 @@ public:
     void DrawBars();
     void DrawSplitDelta(int delta);    // 0x4884e0 (does not use this)
     void DrawBarsLeft();
-    void DrawCursor(HudPoint position);
+    void DrawCursor(Vec2 position);
     void DrawSliderLeft(float x, float y, float w, float h, Color color, int flag);
     void DrawSliderRight(float x, float y, float w, float h, Color color, int flag);
     void DrawSliderBar(float x, float y, float w, float h, int n);
@@ -1312,8 +1321,8 @@ public:
     void RemovePlayer(Player* player); // 0x4829e0
     void FlagAuthFailure(Player* player);
     void SendPlayerInfo();             // 0x483090
-    void SendSetup(BYTE value);        // 0x483130
-    void SendByte(BYTE value);         // 0x483040
+    void SendSetup(BYTE repairBody);        // 0x483130
+    void SendLoadProgress(BYTE progress); // 0x483040
     void SetHost(Player* player);      // 0x482c40
     void OnReceive(Player* sender, const BYTE* data, DWORD size); // 0x482c90
     int OnMessage(const BYTE* data, int size); // 0x482ce0
@@ -1345,8 +1354,8 @@ public:
     int removalAllowed;                // 0x850
     int hostChanged;                   // 0x854
     int challengeReceived;             // 0x858
-    volatile int statesChanged;        // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
-    volatile int playerInfoChanged;    // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
+    volatile int statesChanged;        // 0x85c: volatile like hostState: set in SetHost / AddPlayer / OnMessage, all called by NetSession::OnPeerMessage on the DirectPlay thread
+    volatile int playerInfoChanged;    // 0x860: volatile, as statesChanged (AddPlayer stores it before it loads m_host)
     int startTimesSent;                // 0x864
     int lastStateSend;                 // 0x868
     int lastExtendedSend;              // 0x86c
@@ -1430,7 +1439,7 @@ extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 // Race session loop state (0x493650).
-extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
+// 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
 extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
@@ -1707,6 +1716,7 @@ public:
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
     float width;                       // 0x24: 4.25
+    // 2026-12-24 (iteration 342): an angle 0 .. 2 pi in the files; loaded and never read.
     float unk28;                       // 0x28
     float offset;                      // 0x2c
 };
@@ -1716,7 +1726,8 @@ public:
     ~AiSegment();                      // 0x4a15e0
     AiNode* a;                         // 0x00: start node
     AiNode* b;                         // 0x04: end node
-    int unk8;                          // 0x08
+    // 2026-12-24 (iteration 342): was unk8; test for not 0 only, some files hold other values than 1.
+    int brakingAllowed;                // 0x08
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
     // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.

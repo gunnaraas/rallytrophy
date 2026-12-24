@@ -32,7 +32,9 @@ MeshModel::MeshModel()
 void MeshModel::operator=(const MeshModel& o)
 {
     int i;
-    delete[] extra;
+    if (extra) {
+        delete[] extra;
+    }
     delete polys;
     for (i = 0; (unsigned)i < chunks.size(); i++)
         delete chunks[i];

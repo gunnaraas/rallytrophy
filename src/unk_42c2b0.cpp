@@ -45,36 +45,11 @@
 //     BYTE unk5ccc[0x1390f8 - (0x3aec + 0x148 + 5 * 0x5e8)];
 //     Sprite* flags;                     // 0x1390f8
 // };
-// std::string::assign(const char*) expanded by hand (VC6 spends a small inline budget per function): the first four
-// label assigns of Setup call _Eos (0x402960), the last three write the terminator inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct H4a_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void AssignOut(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignInline(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-};
-#define H4a_OUT(label, id) ((H4a_Str*)&(label).text)->AssignOut(GetText(id))
-#define H4a_IN(label, id) ((H4a_Str*)&(label).text)->AssignInline(GetText(id))
+// 2026-12-24 (iteration 344): H4a_Str (and H4a_OUT / H4a_IN) was std::string: `text = GetText(id)` has the original's calls (the first four _Eos out of
+// line, the last three inline) with six inline calls after the last text: the two Sprite::SetColor, the two existing TrackSelectMenu accessors and these
+// two (inferred, the names are ours). Previous lines: commit 8124cf5a.
+static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
+static inline Sprite* GetFlagSprite(MenuGame* game) { return game->flags; }
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
 static float H4a_step = 42.0f;         // 0x4e15cc
 static float H4a_backY = 684.0f;       // 0x4e15d4
@@ -83,6 +58,9 @@ static float H4a_backY = 684.0f;       // 0x4e15d4
 // ---- from group draft H4b ----
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-24 (iteration 344): with std::string the calls of Frame are all right (first assign and both appends call _Grow, the last five assigns expand it)
+// when the input is cleared by an inline function and Frame's own size is 15 to 60 nodes smaller than now; the forms tried for that (400) change the
+// code (best 219 differing lines).
 class H4b_String {
 public:
     H4b_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
@@ -227,7 +205,6 @@ GameScreen1E9C::GameScreen1E9C()
 
 // FUNCTION: RALLYTROPHY 0x42c360
 // SYMBOL: ??_GGameScreen1E9C@@UAEPAXI@Z
-typedef void Generated_42c360();
 
 // FUNCTION: RALLYTROPHY 0x42c380
 GameScreen1E9C::~GameScreen1E9C()
@@ -246,48 +223,42 @@ void GameScreen1E9C::Setup(MenuGame* game)
     m_state = 1;
     float x = g_screenScaleX * 54.0f;
     float y = g_screenScaleY * 166.0f;
-    H4a_OUT(items[0], 0xb1);
+    items[0].text = GetText(0xb1);
     items[0].x = x;
     items[0].y = y;
     x = g_screenScaleX * 54.0f;
     y += H4a_step * g_screenScaleY;
-    H4a_OUT(items[1], 0x29);
+    items[1].text = GetText(0x29);
     items[1].x = x;
     items[1].y = y;
     y += H4a_step * g_screenScaleY;
-    H4a_OUT(items[2], 0x1b);
+    items[2].text = GetText(0x1b);
     items[2].x = x;
     items[2].y = y;
     y += H4a_step * g_screenScaleY;
-    H4a_OUT(items[3], 0x61);
+    items[3].text = GetText(0x61);
     items[3].x = x;
     items[3].y = y;
     y = H4a_backY * g_screenScaleY;
-    H4a_IN(items[4], 0x18);
+    items[4].text = GetText(0x18);
     items[4].x = x;
     items[4].y = y;
-    H4a_IN(toggle[0], 0x35);
-    H4a_IN(toggle[1], 0x2a);
+    toggle[0].text = GetText(0x35);
+    toggle[1].text = GetText(0x2a);
     box = new Sprite();
     box->texture = new Texture("data/menu/highscorebox.tga", 0x841, 0);
-    box->texture->Upload(g_renderDevice);
+    UploadTexture(box->texture);
     box->flags = 2;
     box->materialSources = 0xf;
-    box->emissive[0] = 1.0f;
-    box->emissive[1] = 1.0f;
-    box->emissive[2] = 1.0f;
-    box->emissive[3] = 1.0f;
+    Sprite::SetColor(box->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     box->srcBlend = 5;
-    box->diffuse[0] = 1.0f;
-    box->diffuse[1] = 1.0f;
-    box->diffuse[2] = 1.0f;
-    box->diffuse[3] = 1.0f;
+    Sprite::SetColor(box->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     box->destBlend = 6;
     box->alphaOp = 2;
-    flags = m_game->flags;
+    flags = GetFlagSprite(m_game);
     for (int i = 0; i < 5; i++) {
-        numExpert[i] = m_game->trackSelect.rally[i].numExpert;
-        numArcade[i] = m_game->trackSelect.rally[i].numArcade;
+        numExpert[i] = m_game->trackSelect.GetNumExpert(i + 1);
+        numArcade[i] = m_game->trackSelect.GetNumArcade(i + 1);
     }
     BuildRects();
 }
@@ -320,7 +291,7 @@ void GameScreen1E9C::Run(MenuGame* game)
 // History: analysis/history/unk_42c2b0.md
 int GameScreen1E9C::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     H4b_String str;
     char buf[32];
@@ -394,7 +365,7 @@ int GameScreen1E9C::Frame()
             m_selected = hit;
         }
         if (g_leftButtonPressed) {
-            HudPoint click = MouseState::cursor;
+            Vec2 click = MouseState::cursor;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[6]->Contains(*g_mouseInput->GetPosition());
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -557,30 +528,19 @@ static float H4c_btn = 42.0f;      // 0x4e1640
 static float H4c_base = 166.0f;    // 0x4e1610
 // H4c_trim (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 
-// std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call: VC6 spends its inline budget
-// per push_back site, so pinning the first three sites leaves the original's expansion (one size() call before the
-// growth arm, size() CSE-d in max()) for the last five. See study/FINDINGS.md.
-// 2026-12-24 (iteration 340): push_back at all sites is 1711 / 1704 bytes; the calls are right except one size() too many at the eighth site.
-class H4c_Vec {
-public:
-    void insert(UIRect** pos, unsigned n, UIRect* const& x);
-    UIRect** end() { return last; }
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** unk;
-};
+// 2026-12-24 (iteration 344): H4c_Vec was std::vector<UIRect*>. All eight rectangles are added with insert(end(), rect), which has one
+// more inline call site than push_back: exact without the stand-in. Previous lines: commit 8124cf5a.
 // original: FUN_0042d710 (creates the hit rectangles)
 // 2026-12-14 (iteration 187, reloccheck): x+w, x+back and step*3 / step*4 operand order flipped to the original's fld/fadd
 // and fld/fmul operands (same bytes, the constants were read from the wrong addresses before); step*3, step*4 and
 // x+200 use the pooled float literals (0x4e13dc, 0x4e164c, 0x4e1648), so H4c_back/H4c_three/H4c_four are now unused.
 // FUNCTION: RALLYTROPHY 0x42d710
-// Uses the H4c_Vec twin for the first three pushes; the `items` reference is taken after the first new.
+// The `items` reference is taken after the first new.
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
     b.x = H4c_w + H4c_x;
@@ -589,48 +549,48 @@ void GameScreen1E9C::BuildRects()
     b.y = H4a_step + top;
     rect = new UIRect(a, b);
     std::vector<UIRect*>& items = m_items;
-    ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
+    items.insert(items.end(), rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
     rect = new UIRect(a, b);
-    ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
+    items.insert(items.end(), rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
     b.y = H4a_step * 3.0f + top;
     rect = new UIRect(a, b);
-    ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
+    items.insert(items.end(), rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step * 3.0f + top;
     b.y = H4a_step * 4.0f + top;
     rect = new UIRect(a, b);
-    items.push_back(rect);
+    items.insert(items.end(), rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
     rect = new UIRect(a, b);
-    items.push_back(rect);
+    items.insert(items.end(), rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
     rect = new UIRect(a, b);
-    items.push_back(rect);
+    items.insert(items.end(), rect);
     b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
     rect = new UIRect(a, b);
-    items.push_back(rect);
+    items.insert(items.end(), rect);
     b.y = H4a_step + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
     rect = new UIRect(a, b);
-    items.push_back(rect);
+    items.insert(items.end(), rect);
 }
 
 // original: FUN_0042ddc0
@@ -761,11 +721,9 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
 
 // FUNCTION: RALLYTROPHY 0x42e900
 // SYMBOL: _$E34
-typedef void Generated_42e900();
 
 // FUNCTION: RALLYTROPHY 0x42e920
 // SYMBOL: _$E33
-typedef void Generated_42e920();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): GameScreen1E9C::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

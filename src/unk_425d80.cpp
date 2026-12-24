@@ -24,22 +24,9 @@
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
 // 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.
-struct CreditVector : std::vector<CreditLine*> {
-    iterator Erase(iterator first, iterator last); // 0x484380
-    void Resize(unsigned int n, CreditLine* const& x = (CreditLine*)0)
-    {
-        if (size() < n) {
-            insert(end(), n - size(), x);
-        } else if (n < size()) {
-            iterator f = begin() + n;
-            Erase(f, end());
-            _Last = f;
-        }
-    }
-    void Reset() { Resize(0); }
-};
+// 2026-12-24 (iteration 344): CreditVector was std::vector<CreditLine*>: RunCredits is exact with resize(0) when the input is cleared by an inline
+// function (ClearInput, inferred): one inline site after the resize. Previous lines: commit 8124cf5a.
 static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
-#define CREDIT_RESET() ((CreditVector&)g_creditLines).Reset()
 float g_creditScroll;  // 0x508940
 CreditLine* g_visibleCredits[25];  // 0x508944
 int g_nextCredit;  // 0x5089a8
@@ -52,91 +39,27 @@ extern char __fastcall FileReadByte(void* file);
 
 // FUNCTION: RALLYTROPHY 0x425d90
 // SYMBOL: _$E18
-typedef void Generated_425d90();
 
 // FUNCTION: RALLYTROPHY 0x425db0
 // SYMBOL: _$E20
-typedef void Generated_425db0();
 
 // Credit text colours (compiler-generated $E initialiser and atexit registration).
 Color g_creditColors[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff0000), Color(0xfffbb44f) };  // 0x508930
 
 // FUNCTION: RALLYTROPHY 0x425df0
 // SYMBOL: _$E23
-typedef void Generated_425df0();
 
 // FUNCTION: RALLYTROPHY 0x425e20
 // SYMBOL: _$E25
-typedef void Generated_425e20();
-
-// original: FUN_004263f0 (flush the parsed line into the credit-line vector)
-// FUNCTION: RALLYTROPHY 0x4263f0
-void __stdcall AddCreditLine()
-{
-    CreditLine* line = new CreditLine;
-    line->color = 0;
-    line->pad = 0;
-    line->text = 0;
-    if (g_creditTextLength > 0) {
-        line->text = new char[g_creditTextLength + 1];
-        memcpy(line->text, g_creditText, g_creditTextLength);
-        line->text[g_creditTextLength] = 0;
-    }
-    for (int i = 0; i < g_creditFlagCount; i++) {
-        switch (g_creditFlags[i]) {
-        case '0': line->color = 0; break;
-        case '1': line->color = 1; break;
-        case '2': line->color = 2; break;
-        case '3': line->color = 3;
-        }
-    }
-    g_creditTextLength = 0;
-    g_creditFlagCount = 0;
-    g_creditLines.push_back(line);
-}
-
-// original: FUN_004262b0 (parse data\language\credits.txt)
-// FUNCTION: RALLYTROPHY 0x4262b0
-// Reads the credits file byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
-// (collected in DAT_005089c8), '\r' is skipped, anything else is line text.
-void __fastcall LoadCredits(int)
-{
-    g_creditLines.resize(0);
-    memset(g_visibleCredits, 0, sizeof(g_visibleCredits));
-    g_creditScroll = 0;
-    g_nextCredit = 0;
-    File file;
-    file.Open("data/language/credits.txt", 0x81);
-    g_creditText[0] = 0;
-    g_creditTextLength = 0;
-    g_creditFlagCount = 0;
-    int escaped = 0;
-    while (!file.AtEnd()) {
-        char c = FileReadByte(&file);
-        if (c == '\r')
-            continue;
-        if (c == '\n') {
-            AddCreditLine();
-            escaped = 0;
-        } else if (escaped == 0) {
-            if (c == '\\') {
-                escaped = 1;
-                continue;
-            }
-            g_creditText[g_creditTextLength++] = c;
-        } else {
-            g_creditFlags[g_creditFlagCount++] = c;
-            escaped = 0;
-        }
-    }
-    file.Close();
-}
-
-
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
-#include "float_to_int.h"
+void __fastcall LoadCredits(int);
 // The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/unk_4acd60.h).
+
+static inline void ClearInput()
+{
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
+    g_keyboardInput->ClearKeys();
+}
 
 // original: FUN_00425e50 (credits screen main loop)
 // FUNCTION: RALLYTROPHY 0x425e50
@@ -164,9 +87,7 @@ void __fastcall RunCredits(MenuGame* game)
     while (PumpMessages(0) && !done) {
         if (first) {
             first = 0;
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
-            g_keyboardInput->ClearKeys();
+            ClearInput();
         }
         game->Update();
         if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE])
@@ -212,17 +133,81 @@ void __fastcall RunCredits(MenuGame* game)
             g_renderDevice->Present();
         }
     }
-    if (video) {
-        video->~BinkVideo();
-        operator delete(video);
-    }
+    delete video;
     delete text;
     for (unsigned i = 0; i < g_creditLines.size(); i++) {
-        operator delete(g_creditLines.begin()[i]->text);
-        operator delete(g_creditLines.begin()[i]);
+        delete[] g_creditLines[i]->text;
+        delete g_creditLines[i];
     }
-    CREDIT_RESET();
-    g_leftButtonPressed = 0;
-    g_rightButtonPressed = 0;
-    g_keyboardInput->ClearKeys();
+    g_creditLines.resize(0);
+    ClearInput();
 }
+void __stdcall AddCreditLine();
+
+// original: FUN_004262b0 (parse data\language\credits.txt)
+// FUNCTION: RALLYTROPHY 0x4262b0
+// Reads the credits file byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
+// (collected in DAT_005089c8), '\r' is skipped, anything else is line text.
+void __fastcall LoadCredits(int)
+{
+    g_creditLines.resize(0);
+    memset(g_visibleCredits, 0, sizeof(g_visibleCredits));
+    g_creditScroll = 0;
+    g_nextCredit = 0;
+    File file;
+    file.Open("data/language/credits.txt", 0x81);
+    g_creditText[0] = 0;
+    g_creditTextLength = 0;
+    g_creditFlagCount = 0;
+    int escaped = 0;
+    while (!file.AtEnd()) {
+        char c = FileReadByte(&file);
+        if (c == '\r')
+            continue;
+        if (c == '\n') {
+            AddCreditLine();
+            escaped = 0;
+        } else if (escaped == 0) {
+            if (c == '\\') {
+                escaped = 1;
+                continue;
+            }
+            g_creditText[g_creditTextLength++] = c;
+        } else {
+            g_creditFlags[g_creditFlagCount++] = c;
+            escaped = 0;
+        }
+    }
+    file.Close();
+}
+
+// original: FUN_004263f0 (flush the parsed line into the credit-line vector)
+// FUNCTION: RALLYTROPHY 0x4263f0
+void __stdcall AddCreditLine()
+{
+    CreditLine* line = new CreditLine;
+    line->color = 0;
+    line->pad = 0;
+    line->text = 0;
+    if (g_creditTextLength > 0) {
+        line->text = new char[g_creditTextLength + 1];
+        memcpy(line->text, g_creditText, g_creditTextLength);
+        line->text[g_creditTextLength] = 0;
+    }
+    for (int i = 0; i < g_creditFlagCount; i++) {
+        switch (g_creditFlags[i]) {
+        case '0': line->color = 0; break;
+        case '1': line->color = 1; break;
+        case '2': line->color = 2; break;
+        case '3': line->color = 3;
+        }
+    }
+    g_creditTextLength = 0;
+    g_creditFlagCount = 0;
+    g_creditLines.push_back(line);
+}
+
+
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
+// Float to int with the x87 default rounding (inline assembler, as in the original).
+#include "float_to_int.h"

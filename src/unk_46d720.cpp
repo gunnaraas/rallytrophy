@@ -45,8 +45,6 @@ void SpringFollower::Reset()
 
 // FUNCTION: RALLYTROPHY 0x46d800
 // SYMBOL: _$E23
-typedef void Generated_46d800();
 
 // FUNCTION: RALLYTROPHY 0x46d820
 // SYMBOL: _$E22
-typedef void Generated_46d820();

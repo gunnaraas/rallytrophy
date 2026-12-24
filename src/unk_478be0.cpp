@@ -32,7 +32,6 @@ Effect::Effect()
 
 // FUNCTION: RALLYTROPHY 0x478ee0
 // SYMBOL: ??_GEffect@@UAEPAXI@Z
-typedef void Generated_478ee0();
 
 // FUNCTION: RALLYTROPHY 0x478f00
 Effect::~Effect()
@@ -104,109 +103,83 @@ void Effect::Clear()
 
 // FUNCTION: RALLYTROPHY 0x478be0
 // SYMBOL: _$E28
-typedef void Generated_478be0();
 
 // FUNCTION: RALLYTROPHY 0x478bf0
 // SYMBOL: _$E24
-typedef void Generated_478bf0();
 
 // FUNCTION: RALLYTROPHY 0x478c10
 // SYMBOL: _$E27
-typedef void Generated_478c10();
 
 // FUNCTION: RALLYTROPHY 0x478c20
 // SYMBOL: _$E25
-typedef void Generated_478c20();
 
 // FUNCTION: RALLYTROPHY 0x478c50
 // SYMBOL: _$E33
-typedef void Generated_478c50();
 
 // FUNCTION: RALLYTROPHY 0x478c60
 // SYMBOL: _$E30
-typedef void Generated_478c60();
 
 // FUNCTION: RALLYTROPHY 0x478c80
 // SYMBOL: _$E32
-typedef void Generated_478c80();
 
 // FUNCTION: RALLYTROPHY 0x478c90
 // SYMBOL: _$E31
-typedef void Generated_478c90();
 
 // FUNCTION: RALLYTROPHY 0x478cc0
 // SYMBOL: _$E38
-typedef void Generated_478cc0();
 
 // FUNCTION: RALLYTROPHY 0x478cd0
 // SYMBOL: _$E35
-typedef void Generated_478cd0();
 
 // FUNCTION: RALLYTROPHY 0x478cf0
 // SYMBOL: _$E37
-typedef void Generated_478cf0();
 
 // FUNCTION: RALLYTROPHY 0x478d00
 // SYMBOL: _$E36
-typedef void Generated_478d00();
 
 // FUNCTION: RALLYTROPHY 0x478d30
 // SYMBOL: _$E43
-typedef void Generated_478d30();
 
 // FUNCTION: RALLYTROPHY 0x478d40
 // SYMBOL: _$E40
-typedef void Generated_478d40();
 
 // FUNCTION: RALLYTROPHY 0x478d60
 // SYMBOL: _$E42
-typedef void Generated_478d60();
 
 // FUNCTION: RALLYTROPHY 0x478d70
 // SYMBOL: _$E41
-typedef void Generated_478d70();
 
 // FUNCTION: RALLYTROPHY 0x478da0
 // SYMBOL: _$E48
-typedef void Generated_478da0();
 
 // FUNCTION: RALLYTROPHY 0x478db0
 // SYMBOL: _$E45
-typedef void Generated_478db0();
 
 // FUNCTION: RALLYTROPHY 0x478dd0
 // SYMBOL: _$E47
-typedef void Generated_478dd0();
 
 // FUNCTION: RALLYTROPHY 0x478de0
 // SYMBOL: _$E46
-typedef void Generated_478de0();
 
 // FUNCTION: RALLYTROPHY 0x478e10
 // SYMBOL: _$E53
-typedef void Generated_478e10();
 
 // FUNCTION: RALLYTROPHY 0x478e20
 // SYMBOL: _$E50
-typedef void Generated_478e20();
 
 // FUNCTION: RALLYTROPHY 0x478e40
 // SYMBOL: _$E52
-typedef void Generated_478e40();
 
 // FUNCTION: RALLYTROPHY 0x478e50
 // SYMBOL: _$E51
-typedef void Generated_478e50();
 
 // Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x479140
 // SYMBOL: _$E60
-typedef void Generated_479140();
 
 // FUNCTION: RALLYTROPHY 0x479160
 // SYMBOL: _$E59
-typedef void Generated_479160();
 
 // Behind their use: visible before it, VC6 multiplies them at compile time.
 extern const float kInv1024 = 1.0f / 1024.0f;  // 0x4e1358

@@ -22,7 +22,8 @@ struct Tri {                     // 0x40 bytes
 struct Tri {                     // collision triangle, 0x40 bytes
     float c[3];                  // 0x00 bounding sphere centre
     float r;                     // 0x0c
-    short id;                    // 0x10
+    // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
+    short surfaceId;             // 0x10
     unsigned short sel;          // 0x12: packed min/max vertex index per axis
     Tri* next;                   // 0x14
     Vec3 n;                      // 0x18 plane normal
@@ -52,8 +53,8 @@ public:
     float min[3];
     float max[3];
 #endif
-    ScenePoint min;
-    ScenePoint max;
+    Vec3 min;
+    Vec3 max;
     void FitAll(const TriMesh* mesh);      // 0x418570 (boxes and splits the whole subtree)
     void FitBox(const TriMesh* mesh);      // 0x4185b0
     BoundsNode* left;                      // 0x18

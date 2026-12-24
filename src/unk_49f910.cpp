@@ -45,7 +45,7 @@ void AiPath::Load(const char* path)
         AiSegment* segment = new AiSegment(0);
         segment->index = i;
         segment->unkc = 2;
-        file->Read(&segment->unk8, 4);
+        file->Read(&segment->brakingAllowed, 4);
         file->Read(&segment->curve, 4);
         file->Read(&segment->control[0], 12);
         file->Read(&segment->control[1], 12);
@@ -93,11 +93,9 @@ AiSegment* AiPath::At(int i)
 
 // FUNCTION: RALLYTROPHY 0x49feb0
 // SYMBOL: _$E23
-typedef void Generated_49feb0();
 
 // FUNCTION: RALLYTROPHY 0x49fed0
 // SYMBOL: _$E22
-typedef void Generated_49fed0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 AiNode::~AiNode() {}

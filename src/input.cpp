@@ -32,7 +32,7 @@ inline assertion_error::assertion_error(const std::string& what)
 std::deque<unsigned char> g_keyboardCharacterQueue;
 #pragma inline_depth()
 
-template class std::deque<unsigned char>;
+// 2026-12-24 (iteration 344): the lines that forced every member of deque<unsigned char> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 
 
 // FUNCTION: RALLYTROPHY 0x4b6dc0
@@ -40,25 +40,21 @@ template class std::deque<unsigned char>;
 // original: FUN_004b6dc0
 // Instruction evidence: ev_23848954be2b36fbe2cf5d0dbf09307ed5a61ce59be50689f8f3bad5a12b9b81
 // and ev_0fcd12520fbe22b9fb096df7eade2259493a4134a03eb09920f19decdd8aecd1
-typedef void Generated_4b6dc0();
 // FUNCTION: RALLYTROPHY 0x4b6dd0
 // SYMBOL: _$E18
 // original: FUN_004b6dd0
 // Evidence: ev_84a551c584a67e76f3b94a2967a1518713dceb1e203a79dd540b3f666184066e
-typedef void Generated_4b6dd0();
 
 // FUNCTION: RALLYTROPHY 0x4b6df0
 // SYMBOL: _$E20
 // original: FUN_004b6df0
 // Evidence: ev_c847cd2aa3c94f51b560f9358ee1a9280b29c7154ad8c165f173e28ea1319dd2
-typedef void Generated_4b6df0();
 
 // FUNCTION: RALLYTROPHY 0x4b6e00
 // SYMBOL: _$E19
 // original: FUN_004b6e00
 // Instruction evidence: ev_4af00e43c8acfb090bcde32cb6a3ad5464d09f8452ecd35462e52450cb12335e
 // and ev_55cbb4f10a232fff7b11b6bec8ddb367676f4a417a317686a1488fefe73541c5
-typedef void Generated_4b6e00();
 
 
 // FUNCTION: RALLYTROPHY 0x4b6e10
@@ -167,13 +163,10 @@ void SetKeyRepeatEnabled(int value)
 
 // FUNCTION: RALLYTROPHY 0x4b73c0
 // SYMBOL: ??0?$deque@EV?$allocator@E@std@@@std@@QAE@ABV?$allocator@E@1@@Z
-typedef void Generated_4b73c0();
 
 // FUNCTION: RALLYTROPHY 0x4b73f0
 // SYMBOL: ?_Growmap@?$deque@EV?$allocator@E@std@@@std@@IAEPAPAEI@Z
-typedef void Generated_4b73f0();
 
 // FUNCTION: RALLYTROPHY 0x4b7490
 // SYMBOL: ??1?$deque@EV?$allocator@E@std@@@std@@QAE@XZ
-typedef void Generated_4b7490();
 

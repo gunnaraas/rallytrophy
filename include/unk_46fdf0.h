@@ -73,15 +73,8 @@ public:
     void* unk1c;                       // 0x1c
 };
 
-// A vertex of a shadow caster mesh (0x2c bytes) and of the projected shadow mesh built from it.
-struct CasterVertex {
-    float x, y, z;                     // 0x00
-    float nx, ny, nz;                  // 0x0c: normal (input); the projection pushes the position out along it
-    BYTE colour[4];                    // 0x18: input colour bytes, mapped through the colour LUTs on output
-    float u, v;                        // 0x1c, 0x20: texture coordinates in the shadow plane (output)
-    BYTE unk24[0x2c - 0x24];
-    const Vec3* Pos() const { return (const Vec3*)this; } // the position as a Vec3
-};
+// 2026-12-24 (iteration 343): CasterVertex was the SceneVertex (include/scene_object.h). Previous lines: commit 8124cf5a.
+#include "scene_object.h"
 
 // 2026-12-15 (iteration 226): the caster is a ModelObject (include/model_object.h: SceneNode, mesh list at +0x124, triangle cache at +0x128),
 // its mesh list nodes are MeshNode, its meshes MeshChunk (material at +0, SceneVertex array, WORD index triples, lightState at +0x24, 0x38 bytes),
@@ -211,7 +204,7 @@ struct ShadowAxes {                    // 0x509540: the shadow texture's axes in
 extern ShadowPlane g_shadowPlanes[3];  // 0x509500
 extern ShadowAxes g_shadowAxes;        // 0x509540
 extern int g_shadowVertexBase;         // 0x5096c0: next output vertex index
-extern CasterVertex* g_shadowVertexOut; // 0x5096c4
+extern SceneVertex* g_shadowVertexOut; // 0x5096c4
 extern WORD* g_shadowIndexOut;         // 0x5096c8
 extern int g_shadowVertexCount;        // 0x5096cc
 extern int g_shadowTriangleCount;      // 0x5096d0
@@ -281,7 +274,7 @@ public:
     ViewMat lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
 #endif
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
-    DynamicMesh* mesh;                        // 0x250
+    MeshChunk* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
     Sprite spriteB;                    // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
     BYTE is32bit;                      // 0x32c: the software path writes 32-bit pixels (formats 4 and 7)

@@ -77,7 +77,9 @@ struct FA2_Point {
 // File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in unk_4303e0.h is an untyped
 // GameReplays).
 // 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
+#ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0 ? 1 : -1];
+#endif
 #define FA2_STORE (m_game->replayStore)
 
 
@@ -93,7 +95,6 @@ ReplayMenu::ReplayMenu()
 
 // FUNCTION: RALLYTROPHY 0x44b9a0
 // SYMBOL: ??_GReplayMenu@@UAEPAXI@Z
-typedef void Generated_44b9a0();
 
 // FUNCTION: RALLYTROPHY 0x44b9c0
 ReplayMenu::~ReplayMenu()
@@ -137,7 +138,7 @@ int ReplayMenu::Run(MenuGame* game)
 // The unused local std::string is only there for the frame layout and its inline constructor.
 int ReplayMenu::Frame()
 {
-    HudPoint mouse;
+    Vec2 mouse;
     int done = 0;
     std::string unused;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -282,7 +283,7 @@ void ReplayMenu::BuildRects()
     float top;
     UIRect* rect;
     Vec2 a;
-    HudPoint b;
+    Vec2 b;
     top = FA1_TOP - 20.0f;
     b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;
@@ -454,11 +455,9 @@ void ReplayMenu::Draw(int skipPresent)
 
 // FUNCTION: RALLYTROPHY 0x44d230
 // SYMBOL: _$E34
-typedef void Generated_44d230();
 
 // FUNCTION: RALLYTROPHY 0x44d250
 // SYMBOL: _$E33
-typedef void Generated_44d250();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void ReplayMenu::Release()

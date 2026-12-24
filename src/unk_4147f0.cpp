@@ -14,7 +14,6 @@ StageDerived::StageDerived(SceneNode* node) : StageBase(node)
 
 // FUNCTION: RALLYTROPHY 0x414810
 // SYMBOL: ??_GStageDerived@@UAEPAXI@Z
-typedef void Generated_414810();
 
 // FUNCTION: RALLYTROPHY 0x414830
 StageDerived::~StageDerived()

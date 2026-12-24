@@ -4,6 +4,8 @@
 #define SOUND_TRANSFORM_H
 
 // Transforms *point by *matrix (row vectors, translation in row 3) into *result.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 #define TRANSFORM_POINT() \
     __asm mov ecx, point \
     __asm mov edx, matrix \

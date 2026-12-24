@@ -89,13 +89,6 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
     sprite.alphaOp = 4;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a97a0
-void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy)
-{
-    AnsiToWide(g_printText, text, -1);
-    PrintWide(device, x, y, g_printText, flags, sx, sy);
-}
-
 // FUNCTION: RALLYTROPHY 0x4a9740
 void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char* format, ...)
 {
@@ -104,6 +97,13 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
     vsprintf(g_printfText, format, args);
     AnsiToWide(g_printfWideText, g_printfText, -1);
     PrintWide(device, x, y, g_printfWideText, 0, 1.0f, 1.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x4a97a0
+void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy)
+{
+    AnsiToWide(g_printText, text, -1);
+    PrintWide(device, x, y, g_printText, flags, sx, sy);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a97f0
@@ -214,7 +214,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     sprite.emissive.v[0] = color.r * (1.0f / 255.0f);
     sprite.emissive.v[1] = color.g * (1.0f / 255.0f);
     sprite.emissive.v[2] = color.b * (1.0f / 255.0f);
-    EffectVertex v[4];
+    SceneVertex v[4];
     v[0].color = color;
     v[1].color = color;
     v[2].color = color;
@@ -348,62 +348,9 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
     return size;
 }
 
-// 2026-12-24: 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080, which declares
-// it as DAT_00579bd0). The original guards its destructor, which VC6 does for static data members; the class name is ours.
-// The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
-// 2026-12-24: the _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit
-// registration 0x4aabf0, guarded empty destructor 0x4aac00); the hand-written FUN_004aabd0 / FUN_004aabf0 are gone.
-// Previous lines: commit 0d22901a.
-Vec2 FontPen::end(0.0f, 0.0f);
-
-// FUNCTION: RALLYTROPHY 0x4aabc0
-// SYMBOL: _$E23
-void Anchor4aabc0();
-
-// FUNCTION: RALLYTROPHY 0x4aabd0
-// SYMBOL: _$E19
-void Anchor4aabd0();
-
-// FUNCTION: RALLYTROPHY 0x4aabf0
-// SYMBOL: _$E22
-void Anchor4aabf0();
-
-// FUNCTION: RALLYTROPHY 0x4aac00
-// SYMBOL: _$E20
-void Anchor4aac00();
-
-// FUNCTION: RALLYTROPHY 0x4aa9c0
-void WrappedGlyphFont::Load(const char* name)
-{
-    char path[256];
-    sprintf(path, "%s%s", name, ".tga");
-    texture = new VidImage(path);
-    sprintf(path, "%s%s", name, ".inf");
-    File* f = new File(name, 0x81);
-    f->Read(&spaceW, 4);
-    f->Read(&spacing, 4);
-    f->Read(&scaleX, 4);
-    f->Read(&scaleY, 4);
-    f->Read(&lineHeight, 4);
-    f->Read(&firstChar, 4);
-    f->Read(&mapCount, 4);
-    f->Read(&glyphCount, 4);
-    int n = glyphCount;
-    unsigned short* ids2 = (unsigned short*)operator new(n * 2);
-    ids = ids2;
-    glyphs = (FontGlyph*)operator new(n * 0x1c);
-    int m = mapCount;
-    map = (unsigned short*)operator new(m * 2);
-    for (int i = 0; i < n; i++) f->Read(ids2 + i, 2);
-    for (int j = 0; j < n; j++) f->Read(glyphs + j, 0x1c);
-    for (int k = 0; k < m; k++) f->Read(map + k, 2);
-    f->Close();
-    delete f;
-}
-
 struct QuadPoints {
-    HudPoint positions[2];
-    HudPoint uvs[2];
+    Vec2 positions[2];
+    Vec2 uvs[2];
     DWORD tint;
     float alpha;
     QuadPoints() {}
@@ -471,8 +418,40 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
     }
 }
 
+// FUNCTION: RALLYTROPHY 0x4aa9c0
+void WrappedGlyphFont::Load(const char* name)
+{
+    char path[256];
+    sprintf(path, "%s%s", name, ".tga");
+    texture = new VidImage(path);
+    sprintf(path, "%s%s", name, ".inf");
+    File* f = new File(name, 0x81);
+    f->Read(&spaceW, 4);
+    f->Read(&spacing, 4);
+    f->Read(&scaleX, 4);
+    f->Read(&scaleY, 4);
+    f->Read(&lineHeight, 4);
+    f->Read(&firstChar, 4);
+    f->Read(&mapCount, 4);
+    f->Read(&glyphCount, 4);
+    int n = glyphCount;
+    unsigned short* ids2 = (unsigned short*)operator new(n * 2);
+    ids = ids2;
+    glyphs = (FontGlyph*)operator new(n * 0x1c);
+    int m = mapCount;
+    map = (unsigned short*)operator new(m * 2);
+    for (int i = 0; i < n; i++) f->Read(ids2 + i, 2);
+    for (int j = 0; j < n; j++) f->Read(glyphs + j, 0x1c);
+    for (int k = 0; k < m; k++) f->Read(map + k, 2);
+    f->Close();
+    delete f;
+}
+
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
+// World position of a box point: the point times the rotation rows of m, plus the translation t.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 {
     __asm {
@@ -518,3 +497,23 @@ static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m,
         fstp dword ptr [eax+4]
     }
 }
+
+// 2026-12-24: 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080, which declares
+// it as DAT_00579bd0). The original guards its destructor, which VC6 does for static data members; the class name is ours.
+// The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
+// 2026-12-24: the _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit
+// registration 0x4aabf0, guarded empty destructor 0x4aac00); the hand-written FUN_004aabd0 / FUN_004aabf0 are gone.
+// Previous lines: commit 0d22901a.
+Vec2 FontPen::end(0.0f, 0.0f);
+
+// FUNCTION: RALLYTROPHY 0x4aabc0
+// SYMBOL: _$E23
+
+// FUNCTION: RALLYTROPHY 0x4aabd0
+// SYMBOL: _$E19
+
+// FUNCTION: RALLYTROPHY 0x4aabf0
+// SYMBOL: _$E22
+
+// FUNCTION: RALLYTROPHY 0x4aac00
+// SYMBOL: _$E20

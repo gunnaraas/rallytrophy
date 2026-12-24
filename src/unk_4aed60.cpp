@@ -6,32 +6,7 @@
 typedef List<Texture*> TextureList;
 
 // Allocates (or recycles) a node and links it after `previous` (never null).
-// FUNCTION: RALLYTROPHY 0x4aed60
-void TextureInsertList::InsertAfter(Node* previous, Texture* texture)
-{
-    Node* node = m_free;
-    if (!node) {
-        node = (Node*)operator new(sizeof(Node));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else node = 0;
-    } else {
-        m_free = node->next;
-        m_freeCount--;
-    }
-    node->data = texture;
-    node->prev = previous;
-    node->next = previous->next;
-    previous->next = node;
-    if (node->next) {
-        node->next->prev = node;
-    } else {
-        m_tail = node;
-    }
-    m_count++;
-}
+// 2026-12-24 (iteration 343): 0x4aed60 is marked in src/unk_4ade80.cpp, whose object emits the instance (include/list.h). Previous lines: commit 8124cf5a.
 
 // FUNCTION: RALLYTROPHY 0x4aee00
 TextureCacheState::TextureCacheState()

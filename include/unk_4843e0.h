@@ -39,6 +39,13 @@ public:
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
     void EmptyStub();           // 0x48e660 (another module)
     IDirectPlay8Peer* GetPeer() const { return m_peer; }
+    // 2026-12-24 (iteration 344): inferred from LobbyScreen::Draw, which reads the settings through accessors (names ours).
+    int IsJoined() const { return m_joined; }
+    int GetGhostMode() const { return m_ghostMode; }
+    int GetDamage() const { return m_damage; }
+    int GetCars() const { return m_cars; }
+    int GetKickoutTime() const { return m_kickoutTime; }
+    int GetRallyInfo(int index) const { return m_rallyInfo[index]; }
 
     IDirectPlay8Peer* m_peer;                  // 0x000
     IDirectPlay8LobbiedApplication* m_lobby;   // 0x004
@@ -92,7 +99,7 @@ struct SessionSettings {
 #pragma pack(push, 1)
 struct SettingsMessage {
     BYTE type;
-    BYTE unk1;
+    BYTE sub;
     SessionSettings settings;
 };
 #pragma pack(pop)

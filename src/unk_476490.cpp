@@ -7,18 +7,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-// FUNCTION: RALLYTROPHY 0x476490
-// SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
-Vec2 Vec2::operator+(const Vec2& o) const
-{
-    Vec2 r;
-    r.x = o.x + x;
-    r.y = o.y + y;
-    return r;
-}
-
 // FUNCTION: RALLYTROPHY 0x4764c0
-TexScroller::TexScroller(DynamicMesh* m, float su, float sv, float spu, float spv)
+TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 {
     scaleU = su;
     scaleV = sv;
@@ -47,7 +37,6 @@ TexScroller::TexScroller(DynamicMesh* m, float su, float sv, float spu, float sp
 
 // FUNCTION: RALLYTROPHY 0x476590
 // SYMBOL: ??_GTexScroller@@UAEPAXI@Z
-typedef void Generated_476590();
 
 // FUNCTION: RALLYTROPHY 0x4765b0
 TexScroller::~TexScroller()
@@ -67,7 +56,7 @@ void TexScroller::Update()
         float dv = t * speedV * 1.52587890625e-05f;
         scrollV = dv;
         int n = mesh->vertexCount;
-        EffectVertex* v = mesh->vertices;
+        SceneVertex* v = mesh->vertices;
         if (n > 0) {
             float* b = base;
             for (int i = 0; i < n; i++, v++) {
@@ -80,8 +69,6 @@ void TexScroller::Update()
 
 // FUNCTION: RALLYTROPHY 0x476670
 // SYMBOL: _$E23
-typedef void Generated_476670();
 
 // FUNCTION: RALLYTROPHY 0x476690
 // SYMBOL: _$E22
-typedef void Generated_476690();

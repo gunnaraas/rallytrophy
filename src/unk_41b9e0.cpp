@@ -36,6 +36,8 @@ static inline const Vec3* Addr(const Vec3& v) { return &v; }
 
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Xform(float* o, const float* p, const float* m)
 {
     __asm {
@@ -82,6 +84,8 @@ inline void Xform(float* o, const float* p, const float* m)
 }
 
 // Vector times the rotation part of the matrix.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Rot(float* o, const float* p, const float* m)
 {
     __asm {
@@ -284,16 +288,14 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E19
 // 2026-12-15 (iteration 209): was `// SYMBOL: _$E15`; static-init numbering shifted when unk_45e480.h was included (the init stub is _$E19: it calls the HashMap ctor 0x402ca0; _$E20 is the dtor stub).
-void Anchor41ba30();
 
 // FUNCTION: RALLYTROPHY 0x41ba40
 // SYMBOL: _$E21
 // 2026-12-15 (iteration 209): was `// SYMBOL: _$E17`; same shift.
-void Anchor41ba40();
 
 
 
-static __forceinline void Z3(ScenePoint& v){ v.z = 0; v.y = 0; v.x = 0; }
+static __forceinline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
 
 // FUNCTION: RALLYTROPHY 0x41ba60
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
@@ -372,7 +374,6 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
 // FUNCTION: RALLYTROPHY 0x41bd50
 // SYMBOL: ??_GCarBody@@UAEPAXI@Z
 // CarBody scalar deleting destructor
-typedef void Generated_41bd50();
 
 
 // FUNCTION: RALLYTROPHY 0x41bd70
@@ -471,14 +472,14 @@ inline void Rot3(float* o, const float* v, const float* m)
 void CarBody::Integrate()
 {
     {
-        ScenePoint t(force);
+        Vec3 t(force);
         float k = dt;
         t.x *= k; t.y *= k; t.z *= k;
         linMom += t;
     }
     linMom += force2;
     {
-        ScenePoint t(torque);
+        Vec3 t(torque);
         float k = dt;
         t.x *= k; t.y *= k; t.z *= k;
         angMom += t;
@@ -506,7 +507,7 @@ void CarBody::Damp(float a, float b)
 // FUNCTION: RALLYTROPHY 0x41c390
 void CarBody::UpdateDerived()
 {
-    ScenePoint off;
+    Vec3 off;
     src14c.ToMatrix(local.m);
     Xform(&off.x, &up.x, local.m);
     centre = position;
@@ -524,8 +525,8 @@ void CarBody::UpdateDerived()
 // History: analysis/history/unk_41c390.md
 void CarBody::IntegrateRotation()
 {
-    ScenePoint w = angVel;
-    ScenePoint off;
+    Vec3 w = angVel;
+    Vec3 off;
     Xform(&off.x, &up.x, local.m);
     centre = position;
     centre += vel * dt;
@@ -701,6 +702,9 @@ void PhysBody::SetCollision3(CollisionPart* part)
 // Car body vs. triangle-list collision.
 
 
+// Point times the rotation rows of the matrix, plus a separate translation.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Xform(float* result, const float* point, const float* matrix, const float* trans)
 {
     __asm {
@@ -907,8 +911,8 @@ int CarBody::Collide(TriCollector* q, int unused)
     }
             CPlane cc;
             CPlane planes[6];
-            ScenePoint p;
-            // fakematch: 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
+            Vec3 p;
+            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
             // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
             Vec3 v;
             // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
@@ -1240,7 +1244,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
     SphC cc;
     CPlane planes[6];
-    ScenePoint p;
+    Vec3 p;
     Vec3 v;
     XformT(&cc.x, &col->box.c.x, local.m, &position.x);
         cc.r = col->box.d;
@@ -1425,7 +1429,7 @@ Vec3 CrossProduct(const Vec3& a, const Vec3& b); // 0x4203e0 cross product
 #if 0 // 2026-12-19 (iteration 276): the record's tri is the Tri (its id 0x10). Old line (previous commit bed2c18):
 #define SID(c) (*(short*)((c)->tri + 0x10))
 #endif
-#define SID(c) ((c)->tri->id)
+#define SID(c) ((c)->tri->surfaceId)
 
 inline int FB(float f) { return *(int*)&f; }
 
@@ -1463,7 +1467,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 // 2026-12-23 (iteration 314): one reader for the stage's per-surface tables (friction twice, elasticity). Previous lines: commit e92556f4.
-static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->id]; }
+static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->surfaceId]; }
 // 2026-12-23 (iteration 315): component-wise scale, used by ResolveContacts (see the fakematch line there).
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
@@ -1679,7 +1683,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     ct = elems;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            // fakematch: 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
+            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
             Vec3 unused3;
             Vec3 m;
             Vec3 dir = ct->dir;
@@ -1970,7 +1974,7 @@ static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k;
 inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
-struct V3 { float x, y, z; };
+// 2026-12-24 (iteration 343): V3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // Hand-written x87 blocks (inline assembler in the original).
 
 
@@ -1996,14 +2000,14 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     BodyElem* c = elems;
     unsigned i;
     for (i = 0; i < contactCount; i++, c++) {
-        ScenePoint vv(c->v);
+        Vec3 vv(c->v);
         float dot = Dot(vv, c->n);
         if ((BITS(dot) & 0x80000000) == 0) {
             c->active = 0;
             continue;
         }
         c->active = 1;
-        ScenePoint t(c->n);
+        Vec3 t(c->n);
         Scale(t, dot);
         c->v = vv;
         c->imp = t;
@@ -2040,7 +2044,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;
-        ScenePoint j(c->n);
+        Vec3 j(c->n);
         Scale(j, jj);
         {
         Vec3 r2;

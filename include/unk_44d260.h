@@ -10,9 +10,10 @@ enum { SAVE_STEPS = 32, SAVE_SPLITS = 10, RELAY_BODY_SIZE = 0x5a5 };   // career
 #pragma pack(push, 1)
 struct SaveBody {
     char name[0x1e];                   // 0x6c
-    BYTE kind;                         // 0x8a
+    // 2026-12-24 (iteration 342): was kind; two bytes on, unk8c is automaticGears (LoadRelay 0x44deb0).
+    BYTE nationality;                  // 0x8a
     BYTE carModel;                     // 0x8b
-    BYTE unk8c;                        // 0x8c
+    BYTE automaticGears;               // 0x8c
     BYTE rally;                        // 0x8d
     BYTE stage;                        // 0x8e
     BYTE done;                         // 0x8f

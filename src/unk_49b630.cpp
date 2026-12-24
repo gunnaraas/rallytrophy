@@ -145,8 +145,6 @@ void SoundSource::SetPosition(const Vector3* p)
 
 // FUNCTION: RALLYTROPHY 0x49b8b0
 // SYMBOL: _$E23
-typedef void Generated_49b8b0();
 
 // FUNCTION: RALLYTROPHY 0x49b8d0
 // SYMBOL: _$E22
-typedef void Generated_49b8d0();

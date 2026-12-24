@@ -98,3 +98,10 @@ retire,ghost,local,"sure: stored in Player::ghosted (void Player::SetGhosted(int
 stage,rally,local,sure: the caller passes the rally number - 1 (void AIDriver::SetSkill(int stage))
 lap,checkpoint,local,sure: goes to Stage::GetCheckpoint (void Car::RespawnAtIndex(int lap))
 "EmptyCall::Run, VidEmpty::Empty",BinkVideo::EmptyStub,function,sure: 0x48e660 called on the BinkVideo object
+SurfaceZone,PaceNote,class,"sure: record of stage<N>.npf: four speech numbers, position and direction; no surface"
+MsgStage,MsgSplit,class,sure: message 1/2: time of one split
+MsgChatLine,MsgKeyResponse,class,"sure: message 0/6: the answer to MsgKeyChallenge, no chat"
+MsgName,MsgKeyChallenge,class,"sure: message 0/5: random text of the host for the product key test, no name"
+MsgByte,MsgLoadProgress,class,sure: message 1/4: Player::loadProgress
+version,size,local,sure: 0x204 = the bytes that follow; ReplayRace::Load 0x48f600 reads it as the size of the block (void Stage::Save(File* f))
+appearancePending,setupPending,local,sure: copy of Player::setupReceived (void Player::ApplyReceivedSamples(int time))

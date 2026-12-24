@@ -18,15 +18,12 @@ extern "C" void __cdecl Thunk_004b7c70();
 
 // FUNCTION: RALLYTROPHY 0x4b7a10
 // SYMBOL: _$E18
-void Anchor4b7a10();
 
 // FUNCTION: RALLYTROPHY 0x4b7a20
 // SYMBOL: _$E20
-void Anchor4b7a20();
 
 // FUNCTION: RALLYTROPHY 0x4b7a30
 // SYMBOL: _$E19
-void Anchor4b7a30();
 
 
 // FUNCTION: RALLYTROPHY 0x4b7a40
@@ -45,7 +42,6 @@ DrawContext::DrawContext()
 
 // FUNCTION: RALLYTROPHY 0x4b7bd0
 // SYMBOL: ??_GDrawContext@@UAEPAXI@Z
-typedef void Generated_4b7bd0();
 
 // FUNCTION: RALLYTROPHY 0x4b7bf0
 DrawContext::~DrawContext()
@@ -70,11 +66,9 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50
 // SYMBOL: _$E23
-typedef void Generated_4b7c50();
 
 // FUNCTION: RALLYTROPHY 0x4b7c60
 // SYMBOL: _$E25
-typedef void Generated_4b7c60();
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
 // The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
@@ -225,4 +219,3 @@ void DrawContext::StampVisible()
 // tools/link.py found it missing from our lists.
 // FUNCTION: RALLYTROPHY 0x4b8580
 // SYMBOL: ??1?$Array@PAVSceneNode@@@@QAE@XZ
-typedef void Generated_4b8580();

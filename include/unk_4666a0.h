@@ -8,11 +8,11 @@
 #include "unk_46a8a0.h"                // Drivetrain (CarSoundView::drive); include after unk_481390.h and rallytrophy.h
 
 // A configuration vector as a point.
-inline void SetVector(Vec3& vector, const ConfigVector3& value)
+inline void SetVector(Vec3& vector, const Vec3& value)
 {
-    vector.x = value.values[0];
-    vector.y = value.values[1];
-    vector.z = value.values[2];
+    vector.x = value.x;
+    vector.y = value.y;
+    vector.z = value.z;
 }
 
 // 2026-12-24 (iteration 340): Car::InitSounds uses std::string (the stand-ins TmpString and NameString: commit 14e29c31).
@@ -32,6 +32,9 @@ struct SoundRange {
 // A sound layer of a Car (0x8c bytes): a sample, its 3D source and the per-layer settings
 // read from Sounds.ini. Car+0x1c2b4 + k*0x8c: engine idle, engine 1-3, exhaust idle, exhaust 1-3.
 struct SoundLayer {
+    // 2026-12-24 (iteration 344): written out: both stand behind the ctype guard of src/unk_45e480.cpp, where VC6 puts explicit inline members.
+    SoundLayer() {}                    // 0x464a90
+    ~SoundLayer() {}                   // 0x464aa0
     Sample* sample;                    // 0x00
     SoundSource source;                // 0x04 (0x70 bytes)
     SoundRange range;                  // 0x74: EngineSound<n>Range (low, rate divisor, high)
@@ -39,7 +42,9 @@ struct SoundLayer {
     float volume;                      // 0x84: SoundVolume
     float acc;                         // 0x88: SoundVolumeAcc
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char SoundLayer_size_check[sizeof(SoundLayer) == 0x8c ? 1 : -1];
+#endif
 
 // A SoundSource followed by the surface sound it plays (0x74 bytes): the looped sources of the own car.
 struct SoundSlot {
@@ -47,13 +52,7 @@ struct SoundSlot {
     class SampleHolder* surface;       // 0x70 (set by UpdateSounds, cleared by the start/stop code)
 };
 
-// A queued speech/effect entry of the own car (8-slot ring at Car+0x1f24c; 12 bytes). id = speech sample index, 0 = free;
-// aux = priority; timeout = queue time.
-struct CrashSlot {
-    int id;
-    int aux;
-    int timeout;
-};
+// 2026-12-24 (iteration 343): CrashSlot (12-byte ring entry at Car+0x1f24c) had no user left: the ring is Car's own member. Previous lines: commit f0c34a90.
 
 // A surface zone with up to four sound ids, found under the car by Stage::0x416980 (0x28+ bytes).
 // 2026-12-24 (iteration 336): SurfaceZone moved to include/surface_zone.h. Previous lines: commit f36ec135.
@@ -67,16 +66,7 @@ struct CrashSlot {
 #include "unk_40b560.h"
 
 // A wheel as the sound code sees it (stride 0x330, at Car+0x28; the CarWheel of unk_481390.h starts at +0x298).
-struct SoundWheel {
-    BYTE unk0[0x298];
-    int active;                        // 0x298: non-zero when the wheel is in use
-    BYTE unk29c[0x2fc - 0x29c];
-    float slipAngle;                   // 0x2fc
-    float value;                       // 0x300 (summed, never used)
-    float lonSlipSpeed;                // 0x304
-    float latSlipSpeed;                // 0x308
-    BYTE unk30c[0x330 - 0x30c];
-};
+// 2026-12-24 (iteration 343): SoundWheel was the Wheel. Previous lines: commit 8124cf5a.
 
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 struct SoundVelocity : Vec3 {
@@ -84,68 +74,10 @@ struct SoundVelocity : Vec3 {
 };
 
 // The rigid body as the sound code sees it (CarBody of unk_481390.h).
-struct SoundBody {
-    BYTE unk0[0x14];
-    Vec3 position;                     // 0x14
-    float matrix[3][4];                // 0x20: rotation rows (stride 0x10)
-    BYTE unk50[0x1cc - 0x50];
-    SoundVelocity velocity;            // 0x1cc
-};
+// 2026-12-24 (iteration 343): SoundBody was the CarBody. Previous lines: commit 8124cf5a.
 
 // The Car as the sound code sees it (view; the real class is Car in unk_481390.h).
-struct CarSoundView {
-    BYTE unk0[0x24];
-    SoundBody* body;                   // 0x24
-    SoundWheel wheel[4];               // 0x28
-    BYTE unkce8[0xdb8 - 0xce8];
-    Drivetrain drivetrain;             // 0xdb8 (0x1e8 bytes; unk_46a8a0.h)
-    BYTE unkfa0[0xff4 - 0xfa0];
-    float viewOffset;                  // 0xff4: x offset of the cockpit view (replaces the sound locations)
-    BYTE unkff8[0x1338 - 0xff8];
-    float throttle;                    // 0x1338
-    BYTE unk133c[0x14fc - 0x133c];
-    Stage* stage;                      // 0x14fc
-    BYTE unk1500[0x1e44 - 0x1500];
-    int wheelSurface[4];               // 0x1e44
-    BYTE unk1e54[0x1eb4 - 0x1e54];
-    int cockpit;                       // 0x1eb4
-    BYTE unk1eb8[0x1becc - 0x1eb8];
-    class Player* player;              // 0x1becc
-    BYTE unk1bed0[0x1befc - 0x1bed0];
-    int replayMode;                    // 0x1befc: 2 = no random sounds
-    BYTE unk1bf00[4];
-    SoundSlot slot[5];                 // 0x1bf04, stride 0x74 (init order differs)
-    SoundSource crash[3];              // 0x1c148, stride 0x70 (hard, window, light)
-    Sample* crashSample[7];            // 0x1c298: window_smash1/2, light_smash, hard_crash1/2, soft_crash1/2
-    SoundLayer layer[8];               // 0x1c2b4: engine idle, 1-3, exhaust idle, 1-3
-    float throttleRpm;                 // 0x1c714
-    Vec3 engineLoc;                    // 0x1c718
-    Vec3 exhaustLoc;                   // 0x1c724
-    BYTE unk1c730[0x1f148 - 0x1c730];
-    int raceTime;                      // 0x1f148
-    BYTE unk1f14c[0x1f15c - 0x1f14c];
-    SurfaceZone* lastZone;             // 0x1f15c
-    TrailQueue queue;                  // 0x1f160
-    SurfaceZone* ring[16];             // 0x1f208
-    int ringHead;                      // 0x1f248
-    CrashSlot crashSlot[8];            // 0x1f24c
-    int crashHead;                     // 0x1f2ac
-    int lastB;                         // 0x1f2b0
-    int lastA;                         // 0x1f2b4
-    int lastC;                         // 0x1f2b8
-    int flagB;                         // 0x1f2bc
-    int flagA;                         // 0x1f2c0
-    int window;                        // 0x1f2c4
-    int light;                         // 0x1f2c8
-    int hard;                          // 0x1f2cc
-    int soft;                          // 0x1f2d0
-    Vec3 windowPos;                    // 0x1f2d4
-    Vec3 hardPos;                      // 0x1f2e0
-    int hardVolume;                    // 0x1f2ec
-    Vec3 softPos;                      // 0x1f2f0
-    int softVolume;                    // 0x1f2fc
-    Vec3 lightPos;                     // 0x1f300
-};
+// 2026-12-24 (iteration 343): CarSoundView was the Car. Previous lines: commit 8124cf5a.
 
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
 float SoundCurveA(float x, const SampleHolder* c);   // 0x4684b0

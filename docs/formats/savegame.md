@@ -50,9 +50,9 @@ u32 0x63777472, u32 0x20020109, then a ciphered part: `SaveBody`, a car state, `
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
 | 0x00 | char[0x1e] | name | |
-| 0x1e | u8 | kind | the nationality |
+| 0x1e | u8 | nationality | |
 | 0x1f | u8 | carModel | |
-| 0x20 | u8 | unk8c | automaticGears |
+| 0x20 | u8 | automaticGears | |
 | 0x21 | u8 x 4 | rally, stage, done, level | |
 | 0x25 | i32[32][10] | splitTimes | ms, by stage and split |
 | 0x525 | float[32] | topSpeed | m/s |

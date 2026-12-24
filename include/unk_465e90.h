@@ -10,10 +10,10 @@
 #include "unk_4666a0.h"
 
 struct TyreF2 {
-    TyreF2& operator=(const ConfigVector2& o)
+    TyreF2& operator=(const Vec2& o)
     {
-        v[0] = o.values[0];
-        v[1] = o.values[1];
+        v[0] = o.x;
+        v[1] = o.y;
         return *this;
     }
     union {
@@ -22,11 +22,11 @@ struct TyreF2 {
     };
 };
 struct TyreF3 {
-    TyreF3& operator=(const ConfigVector3& o)
+    TyreF3& operator=(const Vec3& o)
     {
-        v[0] = o.values[0];
-        v[1] = o.values[1];
-        v[2] = o.values[2];
+        v[0] = o.x;
+        v[1] = o.y;
+        v[2] = o.z;
         return *this;
     }
     union {
@@ -49,39 +49,17 @@ struct TyreSurface {
     TyreF2 zFriction;                // 0x30
     TyreF2 xFriction;                // 0x38
 };
+#ifdef RT_LAYOUT_CHECKS
 typedef char TyreSurface_size_check[sizeof(TyreSurface) == 0x40 ? 1 : -1];
+#endif
 
 // 2026-12-24 (iteration 340): the tyre and camera loaders use std::string (the stand-ins PathString, AsString and MissingText: commit 14e29c31).
 
 // Per-wheel setup block of the Car (0x34 bytes; the four end where the drivetrain starts).
-struct CarWheelSetup {
-    BYTE unk0[0x18];
-    float rate;                        // 0x18: suspension rate from the preset table
-    BYTE unk1c[0x34 - 0x1c];
-};
+// 2026-12-24 (iteration 343): CarWheelSetup is retired (nothing uses it; it was a partial copy of the Wheel). Previous lines: commit 8124cf5a.
 
 // The Car fields of the setup module.
-struct CarSetupView {
-    CarSetup setup;                    // 0x00: the five preset numbers
-    float brakeFrontShare;             // 0x14: SetBalancePreset
-    float lockLeft;                    // 0x18: SetSteeringPreset
-    float lockRight;                   // 0x1c
-    BYTE unk20[0xce8 - 0x20];
-    CarWheelSetup spring[4];           // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
-    Drivetrain drivetrain;             // 0xdb8
-    BYTE unkfa0[0x10ec - 0xfa0];
-    float tireTurnAngleIn;             // 0x10ec
-    float tireTurnAngleOut;            // 0x10f0
-    BYTE unk10f4[0x1108 - 0x10f4];
-    float brakeBalance[3];             // 0x1108
-    BYTE unk1114[0x1138 - 0x1114];
-    float springTable[16];             // 0x1138 (indexed by SetSuspensionPreset)
-    BYTE unk1178[0x11fc - 0x1178];
-    float damperTable[16];             // 0x11fc
-    BYTE unk123c[0x1500 - 0x123c];
-    TyreSurface tyreScale[6];          // 0x1500: per tyre set
-    TyreSurface tyreSurface[30];       // 0x1680: loaded surfaces
-};
+// 2026-12-24 (iteration 343): CarSetupView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 211): Car::SetGearingPreset, SetBalancePreset and SetSteeringPreset use Car members (setup[], drivetrain,
 // brakeFrontShare, brakeBalance, lockLeft/lockRight, tireTurnAngleIn/Out). CarSetupView stays (it is also used by unk_45e480.cpp) for

@@ -10,7 +10,7 @@
 struct SkidSeg {
     Vec3 a;                            // 0x00: near edge centre
     Vec3 b;                            // 0x0c: far edge centre (the wheel position)
-    EffectVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
+    SceneVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
 };
 
 // 2026-12-20 (iteration 283): the frustum is ViewFrustum (include/unk_4ba440.h: Init 0x4ba620, TestBounds 0x4ba9d0, planes

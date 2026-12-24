@@ -1,22 +1,221 @@
-// Stage helpers 0x414fe0-0x416220.
-// 2026-12-14 (iteration 168): one TU with the former unk_415370.cpp (StageSoundLoader::LoadSounds 0x415370 sits between
-// 0x4150b0 and 0x416000 in the original; its key tables/strings are file-statics already). Bytes identical.
-#include "stage.h" // 2026-12-15 (iteration 237): the StageSounds methods are Stage members
-#include <stddef.h>
-#include "nullstr.h"
+// Stage checkpoint / zone helpers 0x414750-0x414fb0.
+// 2026-12-14 (iteration 173): split off unk_414750.cpp: zone/checkpoint helpers 0x414870..0x414fb0 (segment 0x414861..0x416de0).
+// 2026-12-15 (iteration 234): the full Stage first (Stage::AddPoint, the TrackOwner view is retired).
+#include "stage.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "rallytrophy.h"
+#include "unk_414750.h"
+#include <stddef.h>
+#include "nullstr.h"
 #include "unk_414fe0.h"
-// Stage sound loader (0x415370). Map: analysis/range-409690.md. Offsets are raw (the Stage class is declared elsewhere).
 #include <string>
 #include "unk_415370.h"
-#include "rallytrophy.h"
 #include "sound.h"
-
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
 #include "float_to_int.h"
 #include "config_type.h"
+#include "debug_log.h"
+#include <vector>
+#include "unk_416240.h"
+#include "xstring_rep.h"         // 2026-12-17 (iteration 261): SndPath's shared std::string part
+#include <new>
+#include "unk_416260.h"
+
+struct F3 { float x, y, z; };
+
+// FUNCTION: RALLYTROPHY 0x414870
+// Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
+// registers). Sum each dot product in three statements like d2 (one expression makes VC6 emit the z term first);
+// `double best` seeded from DAT_004e13e0.
+// History: analysis/history/unk_414750.md
+// 2026-12-15 (iteration 234): Stage member (was ZoneStage::FindZone; first / last = Stage::cameraZones).
+// 2026-12-15 (iteration 236): the zones are Cameras (ZoneInfo retired): position, local rows, farPlane (the range), flag.
+// 2026-12-23 (iteration 319): cameraZones is a std::vector (begin() / end(); was first / last). Previous line: commit 73a3db46.
+Camera* Stage::FindCameraZone(const float* p)
+{
+    Camera* found = 0;
+    float best = 1000000.0f;   // 2026-12-24 (iteration 339): was a double. Previous line: commit 49036c08.
+    float d2;
+    for (Camera** it = cameraZones.begin(); it != cameraZones.end(); ++it) {
+        Camera* z = *it;
+        F3 d;
+        d.x = p[0];
+        d.y = p[1];
+        d.z = p[2];
+        d.x -= z->position.x;
+        d.y -= z->position.y;
+        d.z -= z->position.z;
+        d2 = d.y * d.y;
+        d2 += d.z * d.z;
+        d2 += d.x * d.x;
+        if (d2 < best && d2 < z->farPlane * z->farPlane) {
+            if (!z->flag) {
+                float t = d.y * z->local.m[9];
+                t += d.z * z->local.m[10];
+                t += d.x * z->local.m[8];
+                if (!(*(unsigned*)&t & 0x80000000)) {
+                    float a = d.y * z->local.m[1];
+                    a += d.z * z->local.m[2];
+                    a += d.x * z->local.m[0];
+                    if (fabsf(a) - 3.0f < t) {
+                        float b = d.y * z->local.m[5];
+                        b += d.z * z->local.m[6];
+                        b += d.x * z->local.m[4];
+                        if (fabsf(b) - 3.0f < t) {
+                            best = d2;
+                            found = z;
+                        }
+                    }
+                }
+            } else {
+                best = d2;
+                found = z;
+            }
+        }
+    }
+    return found;
+}
+
+// Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
+// 2026-12-15 (iteration 230): TrkVec retired; AddPoint uses Vec3 (operator- 0x414330; `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original, the three-float constructor gives fld/fstp: 32 bytes differ). Exact:
+#if 0
+struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
+#endif
+
+// fakematch: y*y is computed into its own statement first so VC6 squares the deeper x87 value (y) before z.
+static __forceinline double SumSq(double z, double y) { double yy = y * y; return yy + z * z; }
+
+// Appends a track point at the body's current position once it is more than 10 units from the last one.
+// FUNCTION: RALLYTROPHY 0x4149d0
+// Exact through three fakematch shapes: x*x as a shared double, the float-cast compare (fcomp dword), and SumSq
+// computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
+// 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
+// 2026-12-24 (iteration 344, ~90 compiles). LEAD, not merged: `if (d.SquaredLength() > 100.0f)` and `d.Length() + trackPoints[i].distance`, no steering at all, is the right size
+// and 4 bytes off: Length() squares z before y, the original y before z. The order of the terms in Length() does not change that; what does is not known.
+// History: analysis/history/unk_414750.md
+// 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
+void Stage::AddPoint()
+{
+    // 2026-12-23 (iteration 322): Stage::trackPoints is a std::vector<TrackPoint>. Previous lines: commit 0ef44b3d.
+    int n = trackPoints.size();
+    int i = n - 1;
+    TrackObj* o = trackObj;
+    TrackBody* body = o->body;
+    Vec3 pos(body->m.translation());
+    TrackPoint* p = trackPoints.begin();
+    Vec3 d = pos - p[i].matrix.Position();
+    double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
+    if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
+        TrackPoint tp;
+        tp.index = n;
+        memcpy(&tp, &o->body->m, 0x40);
+        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints[i].distance;
+        trackPoints.push_back(tp);
+    }
+}
+
+char g_resetStageNumberText[16];  // 0x5084e4: _itoa scratch buffer
+// 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
+#if 0
+struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90
+#endif
+
+// FUNCTION: RALLYTROPHY 0x414b20
+// 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
+// 0xa04 = checkpointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
+// 2026-12-17 (iteration 262): the `*(std::string*)&name` view stays: Stage::name as a real std::string (include/stage.h) breaks
+// Stage::~Stage 0x40ebc0 (2001 B / 237 differing, orig 1975: the member's destructor expands differently) in src/unk_40c790.cpp.
+void Stage::LoadReset()
+{
+    std::string path = name + "data/reset";   // 2026-12-23 (iteration 322): Stage::name is a std::string. Previous line: commit 0ef44b3d.
+    char* num = g_resetStageNumberText;
+    _itoa(stageNumber, num, 10);
+    path += num;
+    path += ".bin";
+    if (!File::Exists(path.c_str())) return;
+    File f;
+    f.Open(path.c_str(), 0x81);
+    int count;
+    f.Read(&count, 4);
+    Checkpoint* recs = new Checkpoint[count];
+    checkpoints = recs;
+    for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
+    f.Close();
+    checkpointCount = count;
+    if (0 < count) trackLength = recs[count - 1].distance;
+}
+
+// 2026-12-24 (iteration 336): CpStage was the Stage, its CpCell the TimedLists of the grid cell (StageLoader::lists, include/unk_40c280.h). Previous lines: commit f36ec135.
+
+// The checkpoint handed out when there is none: the layout of Checkpoint (include/unk_481390.h) in plain floats. 2026-12-24 (iteration 343): was TrackPoint, whose matrix has a
+// constructor and a destructor; a Checkpoint itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
+struct DefaultCheckpoint {
+    float m[12];                          // 0x00 matrix rows
+    float pos[3];                         // 0x30
+    float m3c;                            // 0x3c
+    float distance;                       // 0x40
+    int index;                            // 0x44
+    DefaultCheckpoint() {}
+    ~DefaultCheckpoint() {}
+};
+
+// Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
+// FUNCTION: RALLYTROPHY 0x414dc0
+// 2026-12-22 (iteration 303): exact, no steering. The count is one local used by the guard and by the clamp: a global register web that is split
+// around the loop (first part edi, the clamp reads it from memory again). `best` belongs inside the guard: declared before it, its
+// colouring priority is -18 against the count's -16 and the count takes ebp. CpTable::Clamp is gone. Previous lines: commit 416f2662
+// History: analysis/history/unk_414870.md
+Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
+{
+    static DefaultCheckpoint def;
+    TimedLists* lists = &Cell(&position->x)->lists;   // d holds the checkpoints that pass through the cell
+    int count = checkpointCount;
+    if (count != 0 && lists->d.size() != 0) {
+        Checkpoint* best = 0;
+        float bestD2 = 1000000000.0f;
+        for (int i = 0; i < (int)lists->d.size(); i++) {
+            float q[3] = {position->x, position->y, position->z};
+            const float* c = (const float*)&((Checkpoint*)lists->d[i])->position;
+            F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
+            float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
+            if (d2 < bestD2) {
+                bestD2 = d2;
+                best = (Checkpoint*)lists->d[i];
+            }
+        }
+        int idx = best->index - flag;
+        if (idx < 0) idx = 0;
+        else if (idx >= count) idx = count - 1;
+        return &checkpoints[idx];
+    }
+    def.index = 0; def.distance = 0;
+    def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
+    def.m[7] = 0; def.m[6] = 0; def.m[4] = 0;
+    def.m[11] = 0; def.m[9] = 0; def.m[8] = 0;
+    def.m3c = 1; def.m[10] = 1; def.m[5] = 1; def.m[0] = 1;
+    def.pos[0] = 0; def.pos[1] = 5; def.pos[2] = 3;
+
+    return (Checkpoint*)&def;
+}
+
+// FUNCTION: RALLYTROPHY 0x414fb0
+Checkpoint* Stage::GetCheckpoint(int index)
+{
+    Checkpoint* r = 0;
+    if (index >= 0 && index < checkpointCount) r = &checkpoints[index];
+    return r;
+}
+
+
+// 2026-12-24 (units): from here on the former src/unk_414fe0.cpp, the same object of the original (no ctype guard between them).
+// Stage helpers 0x414fe0-0x416220.
+// 2026-12-14 (iteration 168): one TU with the former unk_415370.cpp (StageSoundLoader::LoadSounds 0x415370 sits between
+// 0x4150b0 and 0x416000 in the original; its key tables/strings are file-statics already). Bytes identical.
+// 2026-12-15 (iteration 237): the StageSounds methods are Stage members
+// Stage sound loader (0x415370). Map: analysis/range-409690.md. Offsets are raw (the Stage class is declared elsewhere).
+
+// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
 
 
 
@@ -141,6 +340,9 @@ inline void PlaceTransform(const float* point, const float* matrix, float* resul
     __asm fstp dword ptr [eax+4]
 }
 
+// cresult = ca x cb.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 inline void PlaceCross(const float* ca, const float* cb, float* cresult)
 {
     __asm mov ecx, ca
@@ -319,11 +521,11 @@ void Stage::LoadSounds()
             cfg.Define(SurfaceKeys, 0x1e);
             cfg.Load(base.c_str(), true, false, 0);
             base = "data/soundfx/";
-            SURF_SET(((SurfSlot&)samples1608[k]), "Roll")
-            SURF_SET(((SurfSlot&)samples18c8[k]), "Ground")
-            SURF_SET(((SurfSlot&)samples1b88[k]), "Slide")
-            SURF_SET(((SurfSlot&)samples1e48[k]), "Brake")
-            SURF_SET(((SurfSlot&)samples2108[k]), "Acc")
+            SURF_SET(((SurfSlot&)rollSounds[k]), "Roll")
+            SURF_SET(((SurfSlot&)groundSounds[k]), "Ground")
+            SURF_SET(((SurfSlot&)slideSounds[k]), "Slide")
+            SURF_SET(((SurfSlot&)brakeSounds[k]), "Brake")
+            SURF_SET(((SurfSlot&)accelerationSounds[k]), "Acc")
             cfg.Close();
         }
     }
@@ -407,18 +609,22 @@ void Stage::UpdateAmbient(int dt)
 // the StageSoundTables view struct is gone.
 // 2026-12-15 (iteration 237): the tables are Stage's SampleHolder arrays (samples1608 / 18c8 / 1b88 / 1e48); old lines:
 #if 0
+#ifdef RT_LAYOUT_CHECKS
 typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
 typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
 #endif
+#endif
+#ifdef RT_LAYOUT_CHECKS
 typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
-typedef char Stage_brake_check[offsetof(Stage, samples1e48) == 0x1e48 ? 1 : -1];
+typedef char Stage_brake_check[offsetof(Stage, brakeSounds) == 0x1e48 ? 1 : -1];
+#endif
 
 // FUNCTION: RALLYTROPHY 0x4161c0
 // 2026-12-15 (iteration 237): Stage member (was StageSounds::GetRollSound returning `(BYTE*)&roll[i]`)
 SampleHolder* Stage::GetRollSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1608[i];
+    if (i >= 0 && i < 0x10) r = &rollSounds[i];
     return r;
 }
 
@@ -427,7 +633,7 @@ SampleHolder* Stage::GetRollSound(int i)
 SampleHolder* Stage::GetGroundSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples18c8[i];
+    if (i >= 0 && i < 0x10) r = &groundSounds[i];
     return r;
 }
 
@@ -436,7 +642,7 @@ SampleHolder* Stage::GetGroundSound(int i)
 SampleHolder* Stage::GetSlideSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1b88[i];
+    if (i >= 0 && i < 0x10) r = &slideSounds[i];
     return r;
 }
 
@@ -445,7 +651,198 @@ SampleHolder* Stage::GetSlideSound(int i)
 SampleHolder* Stage::GetBrakeSound(int i)
 {
     SampleHolder* r = 0;
-    if (i >= 0 && i < 0x10) r = &samples1e48[i];
+    if (i >= 0 && i < 0x10) r = &brakeSounds[i];
     return r;
 }
 
+
+
+// 2026-12-24 (units): from here on the former src/unk_416240.cpp, the same object of the original (no ctype guard between them).
+// 2026-12-14 (iteration 168): one TU with the former unk_416260.cpp (LoadSoundFiles 0x416260 sits between 0x416240 and
+// 2026-12-14 (iteration 173): segment 0x414861..0x416de0 only; StageBase 0x416df0.. moved to unk_416df0.cpp, S10Stage::Save.. to unk_416e70.cpp.
+// 0x416980 in the original). LoadSoundFiles' DAT_0056b0c8 use now goes through the header's GameView* (cast to char*).
+// Stage sound-point loader (0x416260): data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc)
+// and data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
+
+extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
+extern void __cdecl S10Free(void* p);       // 0x4bd000
+
+
+// 2026-12-15 (iteration 234): NpfRec moved to include/stage.h (Stage::npfRecs). Old text:
+#if 0
+struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
+    char id[4];
+    char pad4[0x10];
+    float pointA[3];       // 0x14
+    float pointB[3];       // 0x20
+    NpfRec() {}
+    ~NpfRec();             // 0x40b480
+};
+#endif
+// 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
+struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
+    std::string name;
+    float height;          // +0x10
+    int volume;            // +0x14
+    float nearDist;        // +0x18
+    float farDist;         // +0x1c
+};
+extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
+
+// The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
+// first appends out of line, then appends expanded around _Grow (0x402980) / _Eos (0x402960) calls, and the
+// in-loop assign/append expanded with _Eos inline.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
+
+// 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
+static inline T_56b0b0* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
+// fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
+static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))[i]; }
+
+// FUNCTION: RALLYTROPHY 0x416240
+// Surface sound slot i of the stage (0..15), or null when out of range.
+// 2026-12-15 (iteration 221): was S10Stage::SoundForRoll (S10Sound* / sounds[i]); the object is the Stage.
+SampleHolder* Stage::GetAccelerationSound(int i)
+{
+    SampleHolder* r = 0;
+    if (i >= 0 && i < 0x10) {
+        r = &accelerationSounds[i];
+    }
+    return r;
+}
+
+// FUNCTION: RALLYTROPHY 0x416260
+// 2026-12-15 (iteration 234): Stage member (was StageSoundLoader::LoadSoundFiles: number = stageCount, dir = name (the StString
+// stand-in of the std::string), npfRecs / npfCount, sfxCount = pointCount, sfx = sounds24d4).
+// 2026-12-17 (iteration 260): exact. What it needs (each lever's removal breaks the match):
+// (1) both phases inside one `do { ... } while (0)`, `break` for the missing .spf: f and f2 keep separate slots and the early
+//     exit jumps into the one path-dtor tail;
+// (2) one function-scope `char num[4]` for both _itoa calls and separate magic/ver ints (the original's frame). Behaviour: as in
+//     the original, the buffer overflows for stage numbers >= 1000 (stages are single digits);
+// (3) SndPath copies through std::char_traits<char>::copy (count copy in eax);
+// (4) SndPath's destructor is xstring's _Tidy(true) expanded (see SndPath), which gives the ptr-before-len loads at the copies.
+// 2026-12-23 (iteration 323): exact on real std::strings (Stage::name is one now) with the three log calls of the 1.00 build at their places; levers 3 and 4 above
+// are gone with SndPath. The source array is allocated by the member pointCount (with the local count2 the loop bound is hoisted and i counts down).
+// Previous lines: commit 1a3dffb7.
+// History: analysis/history/unk_416240.md
+void Stage::LoadSoundFiles()
+{
+    int idx, count2;
+    char num[4];
+    int magic, ver;
+    paceNotes = 0;
+    paceNoteCount = 0;
+    DEBUG_LOG("Load pacenotes");
+    std::string path = name;
+    do {
+        path += "data/stage";
+        _itoa(stageNumber, num, 10);
+        path += num;
+        path += ".npf";
+        if (File::Exists(path.c_str())) {
+            File f;
+            f.Open(path.c_str(), 0x81);
+            f.Read(&magic, 4);
+            f.Read(&ver, 4);
+            if (magic == 0x1234 && ver == 100) {
+                DEBUG_LOG("Loading pacenotes");
+                int count;
+                f.Read(&count, 4);
+                paceNoteCount = count;
+                PaceNote* recs = new PaceNote[count];
+                paceNotes = recs;
+                for (int i = 0; i < count; i++) {
+                    PaceNote* r = recs + i;
+                    for (int j = 0; j < 4; j++) {
+                        int tmp;
+                        f.Read(&tmp, 4);
+                        r->sound[j] = (char)tmp;
+                        if (tmp != -1)
+                            Snd()->LoadSpeech(tmp);
+                    }
+                    f.Read(&r->position, 0xc);
+                    f.Read(&r->direction, 0xc);
+                }
+            }
+            f.Close();
+        }
+        path = name;
+        path += "data/stage";
+        _itoa(stageNumber, num, 10);
+        path += num;
+        path += ".spf";
+        DEBUG_LOG("load soundfile %s", path.c_str());
+        if (!File::Exists(path.c_str()))
+            break;
+        File f2;
+        f2.Open(path.c_str(), 0x81);
+        f2.Read(&magic, 4);
+        f2.Read(&ver, 4);
+        if (magic == 0x3100 && ver == 100) {
+            f2.Read(&count2, 4);
+            pointCount = count2;
+            SoundSource* src = new SoundSource[pointCount];
+            sounds24d4 = src;
+            for (int i = 0; i < pointCount; i++) {
+                Vector3 pos;
+                f2.Read(&pos, 0xc);
+                f2.Read(&idx, 4);
+                SfxRec* r = Sfx(idx);
+                path = "data/soundfx/";
+                path += r->name;
+                src[i].is3D = true;
+                src[i].loop = true;
+                src[i].SetSample(Snd()->LoadSample(path.c_str()));
+                src[i].SetVolume(r->volume * g_volumes.effects / 100);
+                src[i].SetRange(r->nearDist, r->farDist);
+                pos.y = pos.y + r->height;
+                src[i].SetPosition(&pos);
+                Snd()->AddSource(&src[i]);
+            }
+        }
+        f2.Close();
+    } while (0);
+}
+
+
+// FUNCTION: RALLYTROPHY 0x416980
+// Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null.
+// The cell list must be a real std::vector<S10Zone*> and p is copied into a local float[3] per iteration.
+// History: analysis/history/unk_416240.md
+// 2026-12-15 (iteration 221): was S10Stage::FindZone (S10CellSub zones, soundPointCount); the object is the Stage, the cell an StCell whose
+// vector<int> lists.e (cell + 0x4c) holds the zone pointers, and the 0x24cc word is Stage::signCount.
+PaceNote* Stage::FindPaceNote(float* p)
+{
+    PaceNote* found = 0;
+    TimedLists* lists = &Cell(p)->lists;
+    if (paceNoteCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
+        float best = 1000000.0f;
+        for (int i = 0; i < (int)lists->e.size(); i++) {
+            float q[3] = {p[0], p[1], p[2]};
+            const float* c = &((PaceNote*)lists->e[i])->position.x;
+            float dx = q[0] - c[0];
+            float dz = q[2] - c[2];
+            float d2 = dx * dx + dz * dz;
+            if (d2 < best) {
+                found = (PaceNote*)lists->e[i];
+                best = d2;
+            }
+        }
+    }
+    return found;
+}
+
+// FUNCTION: RALLYTROPHY 0x416a40
+// SYMBOL: ?insert@?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAEXPAUTrackPoint@@IABU3@@Z
+// std::vector<S10Elem>::insert(iterator, size_type, const S10Elem&): the real VC6 template instance (the hand-written
+// S10Vec::Insert copy of it never matched). The element is a 16-float block with an element-wise copy constructor,
+// then a float and an int, with an out-of-line destructor. The float matters: VC6 hoists the int out of the fill
+// loop but re-reads the float each iteration, as the original does.
+// 2026-12-24 (iteration 343): the element is TrackPoint (include/unk_414750.h); S10Elem, S10Mat, S10Rec, S10Copy and the pointer that forced the
+// instance (an initialiser the original does not have) are gone. Previous lines: commit 34835ac4.
+
+// FUNCTION: RALLYTROPHY 0x416d40
+// SYMBOL: ?_Construct@std@@YAXPAUTrackPoint@@ABU2@@Z
+// Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
+
+// Forces the instance into this object (Stage::AddPoint in src/unk_414870.cpp is what calls it); nothing calls this function.

@@ -62,19 +62,15 @@ static DrawContext s_context;       // 0x508dc8
 
 // FUNCTION: RALLYTROPHY 0x459230
 // SYMBOL: _$E21
-typedef void Generated_459230();
 
 // FUNCTION: RALLYTROPHY 0x459240
 // SYMBOL: _$E18
-typedef void Generated_459240();
 
 // FUNCTION: RALLYTROPHY 0x459250
 // SYMBOL: _$E20
-typedef void Generated_459250();
 
 // FUNCTION: RALLYTROPHY 0x459260
 // SYMBOL: _$E19
-typedef void Generated_459260();
 
 // FUNCTION: RALLYTROPHY 0x459270
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
@@ -254,11 +250,9 @@ void Car::Draw459270(Camera* view, DrawContext* context)
 
 // FUNCTION: RALLYTROPHY 0x459860
 // SYMBOL: _$E28
-typedef void Generated_459860();
 
 // FUNCTION: RALLYTROPHY 0x459880
 // SYMBOL: _$E27
-typedef void Generated_459880();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void EmptyFunction() {}

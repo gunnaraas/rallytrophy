@@ -87,11 +87,9 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 
 // FUNCTION: RALLYTROPHY 0x40a640
 // SYMBOL: _$E19
-void Anchor40a640();
 
 // FUNCTION: RALLYTROPHY 0x40a650
 // SYMBOL: _$E22
-void Anchor40a650();
 
 
 // Shared free list (vector at +0), reserved to 0x200 entries on first use; ctor 0x40b0f0.
@@ -105,7 +103,6 @@ TriCollector U40A850Pool::Shared;
 // SYMBOL: ??0TriCollector@@QAE@XZ
 // 2026-12-19 (iteration 274): TriCollector's inline constructor (include/unk_418570.h), emitted out of line for $E19 above (was
 // U40A850Query::U40A850Query in src/unk_40b0c0.cpp).
-void Anchor40b0f0();
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
 // 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform). Old text:
@@ -121,8 +118,8 @@ static inline void Rest(XformMat& m)
     m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
 }
 #endif
-static inline void SetX0(ScenePoint& v) { v.x = 0; }
-static inline void SetZY(ScenePoint& v) { v.z = 0; v.y = 0; }
+static inline void SetX0(Vec3& v) { v.x = 0; }
+static inline void SetZY(Vec3& v) { v.z = 0; v.y = 0; }
 static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
 static inline void Rest(SceneTransform& m)
 {

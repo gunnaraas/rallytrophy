@@ -15,7 +15,6 @@ Light::~Light()
 
 // FUNCTION: RALLYTROPHY 0x4ba600
 // SYMBOL: ??_GLight@@UAEPAXI@Z
-typedef void Generated_4ba600();
 
 // original: 0x4ba620 etc. follow
 
@@ -62,7 +61,7 @@ void ViewFrustum::Init(RenderDevice* device)
     device->SetupFrustum(this);
     camera = device->GetMatrixB();
     for (int i = 0; i < 6; i++) {
-        ScenePoint t = planes[i].normal * planes[i].d;
+        Vec3 t = planes[i].normal * planes[i].d;
         XformSelf(&t.x, &t.x, self->camera);
         FrustumPlane* P = &planes[i]; FrustumPlane* T = &tplanes[i];
         Rot(&tplanes[i].normal.x, &planes[i].normal.x, self->camera);
@@ -172,7 +171,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
         const float* p = &tplanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
             // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
-            ScenePoint corner;
+            Vec3 corner;
             corner.x = bf[e[-6]];
             corner.y = bf[e[0]];
             corner.z = bf[e[6]];
@@ -201,7 +200,7 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
         const float* p = &tplanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
             // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
-            ScenePoint corner;
+            Vec3 corner;
             corner.x = bf[e[-6]];
             corner.y = bf[e[0]];
             corner.z = bf[e[6]];

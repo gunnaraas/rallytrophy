@@ -102,26 +102,21 @@ inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     id = 0;
-    // fakematch: SceneName (the std::string stand-in) copied as the string it stands for (see above).
-    *(std::string*)&name = *(const std::string*)&source->name;
-    const SceneTransform* sm = &source->local;
+    // 2026-12-24 (iteration 343): resolved: the name is a real std::string. Previous lines: commit 8124cf5a.
+    name = source->name;
     glow = glowSprite;
     flare = flareSprite;
-    local = *sm;
-    local.m[12] = source->position.x;
-    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
-    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
-    int ty = *(int*)&source->position.y;
-    *(volatile int*)&type = 5;
-    *(int*)&local.m[13] = ty;
-    local.m[14] = source->position.z;
+    // 2026-12-24 (iteration 344): whole assignments, the matrix read without a pointer of our own: the int copy of y and the volatile store of the type (tagged) are gone. Previous lines: commit 6b33af1f.
+    local = source->local;
+    type = 5;
+    local.position = source->position;
     SceneNode* above = source->parent;
     if (above) {
         TmpLV tmp(above);
         tmp.m[14] = above->position.z;
         local.Multiply(&tmp);
     }
-    CopyTranslation(position, local);
+    position = local.translation();
     ClearTriple(&local.m[12]);
     SetCullSphere(boundsA, boundsA.c, 3.0f);
     EnableCull(boundsA);
@@ -137,8 +132,8 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     scale = 1.0f;
     size = 1.5f;
     bias = 0;
-    ScenePoint up = *(ScenePoint*)&local.m[4];
-    ScenePoint right = *(ScenePoint*)&local.m[0];
+    Vec3 up = *(Vec3*)&local.m[4];
+    Vec3 right = *(Vec3*)&local.m[0];
     corner[0] = up * -0.75f;
     corner[3] = up * -0.75f;
     corner[1] = up * 0.75f;
@@ -204,7 +199,6 @@ CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glo
 
 // FUNCTION: RALLYTROPHY 0x46f2e0
 // SYMBOL: ??_GCityLight@@UAEPAXI@Z
-typedef void Generated_46f2e0();
 
 // FUNCTION: RALLYTROPHY 0x46f300
 CityLight::~CityLight()
@@ -254,7 +248,7 @@ inline float SquaredLengthXZY(const Vec3& v)
 #if 0
 inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
 #endif
-inline void FlareUV(EffectVertex* v, float c, const float& s, const float& ms)
+inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
@@ -342,7 +336,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
-    EffectVertex quad[4];
+    SceneVertex quad[4];
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
 #if 0 // old lines (previous commit bed2c18):
     Vec3 c = *(Vec3*)&position;
@@ -485,8 +479,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 
 // FUNCTION: RALLYTROPHY 0x46fa50
 // SYMBOL: _$E23
-typedef void Generated_46fa50();
 
 // FUNCTION: RALLYTROPHY 0x46fa70
 // SYMBOL: _$E22
-typedef void Generated_46fa70();

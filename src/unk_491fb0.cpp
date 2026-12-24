@@ -111,15 +111,8 @@ void RaceSession::DestroyCountdown()
 // 19 to 24 inline sites after the second title, RunAttract 3 or more between its two loading texts; the accessors of game_state.h, LoadScreen, Player, RaceMode and
 // Camera are those sites (inferred; their names are ours). Previous lines: commit 34835ac4.
 
+// 2026-12-24 (iteration 343): SceneName was the std::string. Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
-inline void SceneName::Assign(const char* text)
-{
-    unsigned int n = strlen(text);
-    if (Grow(n, true)) {
-        std::char_traits<char>::copy(ptr, text, n);
-        Eos(n);
-    }
-}
 
 
 
@@ -204,15 +197,15 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_view = view;
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
-    view->name.Assign("Car camera");
+    view->name = "Car camera";
     float cameraDistance = g_renderOptions.drawDistance;
     view->SetFarPlane(cameraDistance);
     view->SetNearPlane(0.2f);
     view->SetFov(1.3508849f);
-    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
-    mode->m_drawContext = (int)helper;
+    mode->SetCamera(view);   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
+    mode->SetDrawContext(helper);
     DEBUG_LOG("load track");
-    mode->CreateStage((int)label, g_race.arcadeMode);
+    mode->CreateStage((int)label, IsArcadeMode());
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
@@ -482,14 +475,14 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_view = view;
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
-    view->name.Assign("Car camera");
+    view->name = "Car camera";
     view->SetNearPlane(0.2f);
     float cameraDistance = g_renderOptions.drawDistance;
     view->SetFarPlane(cameraDistance);
     view->SetFov(1.3508849f);
-    mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
-    mode->m_drawContext = (int)helper;
-    mode->CreateStage((int)label, g_race.arcadeMode);
+    mode->SetCamera(view);   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
+    mode->SetDrawContext(helper);
+    mode->CreateStage((int)label, IsArcadeMode());
     Stage* stage = mode->m_stage;
     m_stage = stage;
 #if 0 // 2026-12-16 (iteration 247): the full Stage
@@ -512,7 +505,8 @@ int RaceSession::RunAttract(RaceMode* mode)
     text += GetText(0x138);
     label->SetMode(50);
     label->SetText(text.c_str());
-    label->scale = label->offset = 0.5f;
+    label->SetOffset(0.5f);
+    label->SetScale(0.5f);
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
@@ -1686,11 +1680,9 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 
 // FUNCTION: RALLYTROPHY 0x4952b0
 // SYMBOL: _$E24
-typedef void Generated_4952b0();
 
 // FUNCTION: RALLYTROPHY 0x4952d0
 // SYMBOL: _$E23
-typedef void Generated_4952d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void DebugOverlay::EmptyStub() {}

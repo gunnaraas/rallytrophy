@@ -63,6 +63,11 @@ SkidMarks::SkidMarks()
     name = "SkidMark"; // 2026-12-24 (iteration 341): std::string (its stand-in SkStr: commit a8c87605)
 }
 
+// FUNCTION: RALLYTROPHY 0x474520
+SkidMarks::~SkidMarks()
+{
+}
+
 // FUNCTION: RALLYTROPHY 0x474590
 void SkidMarks::SetQuality(int q)
 {
@@ -73,20 +78,12 @@ void SkidMarks::SetQuality(int q)
 // FUNCTION: RALLYTROPHY 0x474460
 // SYMBOL: ??_GSkidMarks@@UAEPAXI@Z
 // SkidMarks scalar deleting destructor
-typedef void Generated_474460();
 
 // FUNCTION: RALLYTROPHY 0x474480
 // SYMBOL: ??0SkidSeg@@QAE@XZ
-typedef void Generated_474480();
 
 // FUNCTION: RALLYTROPHY 0x4744d0
 // SYMBOL: ??1SkidSeg@@QAE@XZ
-typedef void Generated_4744d0();
-
-// FUNCTION: RALLYTROPHY 0x474520
-SkidMarks::~SkidMarks()
-{
-}
 
 // FUNCTION: RALLYTROPHY 0x4745c0
 void SkidMarks::Reset()
@@ -286,11 +283,9 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
 
 // FUNCTION: RALLYTROPHY 0x474c20
 // SYMBOL: _$E23
-typedef void Generated_474c20();
 
 // FUNCTION: RALLYTROPHY 0x474c40
 // SYMBOL: _$E22
-typedef void Generated_474c40();
 
 // FUNCTION: RALLYTROPHY 0x474a80
 // Cull each segment and submit its quad with depth accumulated in target y,x,z order.
@@ -322,7 +317,7 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     frustum.Init(device);
     SkidSeg* s = seg;
     for (int i = 0; i < n; i++, s++) {
-        EffectVertex* quad = s->v;
+        SceneVertex* quad = s->v;
         const Vec3& q = quad->position;
 #if 0 // 2026-12-20 (iteration 283): see above. Old lines (6fad110):
         sphere.center[0] = q.x;

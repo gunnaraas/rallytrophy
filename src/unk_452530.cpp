@@ -168,8 +168,6 @@ void Game::ShowCountryVideo(int n)
 
 // FUNCTION: RALLYTROPHY 0x452af0
 // SYMBOL: _$E23
-typedef void Generated_452af0();
 
 // FUNCTION: RALLYTROPHY 0x452b10
 // SYMBOL: _$E22
-typedef void Generated_452b10();

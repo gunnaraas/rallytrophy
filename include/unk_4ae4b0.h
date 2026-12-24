@@ -17,12 +17,9 @@ public:
     virtual void SetVertices(int start, const void* vertices, int count);
 };
 // 2026-12-24 (iteration 341): ModelUploadDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
-class ModelBufferVector : public std::vector<ModelUploadBuffer*> {
-public:
-    void Insert(iterator pos, int count, ModelUploadBuffer* const& buffer); // 0x4bc680
-};
+// 2026-12-24 (iteration 343): ModelBufferVector is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // Adds operations to the existing cache layout without changing its storage.
-class DynamicMesh;
+struct MeshChunk;
 // 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
 // ModelCacheState::Reload calls them with its batch of cache entries). Old text:
 #if 0
@@ -35,17 +32,20 @@ public:
     void UploadIndices(int count, std::vector<Mesh*>* meshes);
 };
 #endif
-// 0x24-byte upload format: first nine words of a ShadowVertex.
+// The two vertex formats of the uploaded buffers: a SceneVertex without and with the second texture's coordinates.
 struct ModelUploadVertex {
-    int words[9];
-    ~ModelUploadVertex() {}
+    Vec3 position;                     // 0x00
+    Vec3 normal;                       // 0x0c
+    unsigned long color;               // 0x18
+    float u, v;                        // 0x1c
 };
 struct ModelUploadVertexUV {
-    int words[11];
-    ~ModelUploadVertexUV() {}
+    Vec3 position;                     // 0x00
+    Vec3 normal;                       // 0x0c
+    unsigned long color;               // 0x18
+    float u, v;                        // 0x1c
+    float u2, v2;                      // 0x24
 };
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members (were ptr, size, capacity) and the destructor's TidyIn are the
 // shared XStringRep (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of
 // the real destructor called through a cast. No function uses this stand-in at present (no bytes involved). Old lines:
@@ -55,11 +55,5 @@ struct ModelUploadCreateMessage {
     ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }
 #endif
 // 2026-12-24 (iteration 336): ModelUploadCreateMessage (unused) is retired. Previous lines: commit f36ec135.
-// Mesh +0x28..+0x37: where the mesh's data landed in the shared vertex and index buffers.
-struct MeshBufferSlots {
-    int vertexStart;                   // 0x28: first vertex in vertexBuffer
-    int indexStart;                    // 0x2c: first index in indexBuffer
-    ModelUploadBuffer* vertexBuffer;   // 0x30
-    ModelUploadBuffer* indexBuffer;    // 0x34
-};
+// 2026-12-24 (iteration 343): MeshBufferSlots was the end of the MeshChunk (include/mesh_chunk.h). Previous lines: commit 8124cf5a.
 #endif

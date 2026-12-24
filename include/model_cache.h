@@ -8,17 +8,14 @@
 #include "rallytrophy.h"
 class RenderDevice;
 class ModelObject;
-class CacheInsertList : public List<void*> {
-public:
-    void InsertAfter(Node* previous, void* mesh); // 0x4aed60
-    void Reset();                                 // 0x4aecb0: recycles every node
-};
+struct MeshChunk;
+// 2026-12-24 (iteration 343): CacheInsertList was the List (include/list.h). Previous lines: commit 8124cf5a.
 // Typed view of CarModelCache's opaque storage; same 0x3c-byte layout.
 class ModelCacheState {
 public:
     int grouped;
     RenderDevice* device;
-    List<void*> entries;
+    List<MeshChunk*> entries;
     // 2026-12-24 (iteration 341): the device's buffers (were std::vector<void*>).
     std::vector<class ModelUploadBuffer*> vertices;
     std::vector<ModelUploadBuffer*> indices;
@@ -27,7 +24,7 @@ public:
     void Clear();
     void Preload(std::vector<ModelObject*> objects);
     void Release(ModelObject* object);
-    void Add(void* mesh);
+    void Add(MeshChunk* mesh);
     void Reload(RenderDevice* renderer);
     // 2026-12-15 (iteration 240): BuildVertices / BuildIndices were ModelCacheUpload::UploadVertices / UploadIndices (include/unk_4ae4b0.h,
     // a view deriving this class). Old text:
@@ -35,7 +32,7 @@ public:
     void BuildVertices(unsigned count, unsigned char flags, std::vector<void*>* meshes);
     void BuildIndices(unsigned count, std::vector<void*>* meshes);
 #endif
-    void UploadVertices(int count, unsigned char flags, std::vector<void*>* meshes); // 0x4ae4b0
-    void UploadIndices(int count, std::vector<void*>* meshes); // 0x4ae910
+    void UploadVertices(int count, unsigned char flags, std::vector<MeshChunk*>* meshes); // 0x4ae4b0
+    void UploadIndices(int count, std::vector<MeshChunk*>* meshes); // 0x4ae910
 };
 #endif

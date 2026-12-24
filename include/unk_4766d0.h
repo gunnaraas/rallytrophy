@@ -56,7 +56,7 @@ public:
     Vec3 viewPos[2];                   // 0x1fc
     Vec2 viewRange[2];                 // 0x214
     Vec2 viewSize;                     // 0x224: half sizes of the view (its empty dtor gives the ctor/dtor an unwind entry)
-    DynamicMesh* mesh;                 // 0x22c
+    MeshChunk* mesh;                 // 0x22c
     int dropCount;                     // 0x230
     int spotCount;                     // 0x234: vertices of the window mesh
     RainDrop* drops;                   // 0x238

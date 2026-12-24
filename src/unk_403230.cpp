@@ -41,21 +41,16 @@ static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text posit
 
 // FUNCTION: RALLYTROPHY 0x403220
 // SYMBOL: _$E21
-void Anchor403220();
 
 // FUNCTION: RALLYTROPHY 0x403230
 // SYMBOL: _$E18
-void Anchor403230();
 
 // FUNCTION: RALLYTROPHY 0x403250
 // SYMBOL: _$E20
-void Anchor403250();
 
 // FUNCTION: RALLYTROPHY 0x403260
 // SYMBOL: _$E19
-void Anchor403260();
 
-template class std::basic_string<char>;
 #include "loading_replay.h"
 #include "unk_481390.h"             // 2026-12-15 (iteration 244): NetRace (its one definition; loading_replay.h's copy is retired)
 // 2026-12-15 (iteration 244): Game (include/unk_4303e0.h) and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
@@ -175,7 +170,7 @@ void LoadScreen::Draw(float t)
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
                 g_race.netRace->m_localPlayer->loadProgress = v;
-                g_race.netRace->SendByte((BYTE)v);
+                g_race.netRace->SendLoadProgress((BYTE)v);
             }
             lastSendTime = now;
         }
@@ -235,5 +230,4 @@ void LoadScreen::Draw(float t)
 // FUNCTION: RALLYTROPHY 0x403ba0
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
 // std::string::append(const char*, size_t)
-typedef void Inst_403ba0();
 

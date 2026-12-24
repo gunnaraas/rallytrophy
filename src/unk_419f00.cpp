@@ -13,7 +13,7 @@
 // Collision model built from an axis-aligned box (0x41a890).
 #include "unk_41a890.h"
 
-struct ColSrc { int f[11]; char flag; };
+// 2026-12-24 (iteration 343): ColSrc is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
 int g_colModelVertexCount;  // 0x508504
 int g_colModelTriangleCount;  // 0x508508
@@ -22,7 +22,7 @@ int g_colModelIntCount;  // 0x50850c
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {
     float center[3], radius;     // 0x00 (bounding sphere)
-    short id;                    // 0x10
+    short surfaceId;             // 0x10
     short pad12;
     int pad14;
     float n[3];                  // 0x18
@@ -63,7 +63,7 @@ struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; 
 // Triangle layout inside ColModel::tris: vertex pointers at 0x28, edge-int pointers at 0x34.
 struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
 // Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper (0x4c11f4).
-#define VP(v) (*(ScenePoint*)&(v)->x)
+#define VP(v) (*(Vec3*)&(v)->x)
 #define T(k) (((CT*)tris)[k])
 
 // 2026-12-18 (iteration 264): edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based).
@@ -81,15 +81,15 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-static __forceinline float PlaneD(const ScenePoint& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
+static __forceinline float PlaneD(const Vec3& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
-ScenePoint ScenePoint::operator+(const ScenePoint& other) const
+Vec3 Vec3::operator+(const Vec3& other) const
 {
-    return ScenePoint(x + other.x, y + other.y, z + other.z);
+    return Vec3(x + other.x, y + other.y, z + other.z);
 }
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAXH@Z
@@ -129,7 +129,7 @@ ColModel::ColModel(void* meshp, int)
     ColSrcTri* tp = VM->tris;
     { int i;
     for (i = 0; i < srcT; i++, tp++) {
-        if (tp->obj->kind < 0x11) {
+        if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
             // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
@@ -202,7 +202,7 @@ ColModel::ColModel(void* meshp, int)
             t[k].v[0] = remap[st[i].a] - 1;
             t[k].v[1] = remap[st[i].b] - 1;
             t[k].v[2] = remap[st[i].c] - 1;
-            t[k].id = (short)st[i].obj->kind;
+            t[k].surfaceId = (short)st[i].obj->surfaceId;
             k++;
         }
     }
@@ -259,7 +259,7 @@ ColModel::ColModel(void* meshp, int)
         ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
         if (tris[i].radius == 0.0f) {
-            tris[i].id = 0x13;
+            tris[i].surfaceId = 0x13;
             pad24 = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
             tr->n[0] = 0;
@@ -305,7 +305,7 @@ ColModel::ColModel(void* meshp, int)
 #endif
         tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);
         // 2026-12-22 (iteration 302): the whole-vector copy of the sibling 0x41a890. Previous lines: commit 00cef655 (x, y, z one by one).
-        centers[i] = *(ScenePoint*)tris[i].c;
+        centers[i] = *(Vec3*)tris[i].c;
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
         int e1lo, e1hi;
@@ -521,11 +521,11 @@ ColModel::ColModel(void* mesh, int a, int b)
     }
     for (int i = 0; i < nTris; i++) {
         ColTri* t = &tris[i];
-        t->id = 0;
+        t->surfaceId = 0;
         ((SceneSphere*)t)->SetTriple(&VP(tris[i].v[0]), &VP(tris[i].v[1]), &VP(tris[i].v[2]));
-        ScenePoint& p1 = VP(t->v[1]);
-        ScenePoint& p0 = VP(t->v[0]);
-        ScenePoint& p2 = VP(t->v[2]);
+        Vec3& p1 = VP(t->v[1]);
+        Vec3& p0 = VP(t->v[0]);
+        Vec3& p2 = VP(t->v[2]);
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         ColVec& m = tris[i].n;
@@ -534,7 +534,7 @@ ColModel::ColModel(void* mesh, int a, int b)
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
 #endif
-        centers[i] = *(ScenePoint*)tris[i].c;
+        centers[i] = *(Vec3*)tris[i].c;
     }
     ClearInts();
 }
@@ -605,6 +605,9 @@ inline void ColTransform(float* result, const float* point, const float* matrix)
     __asm fstp dword ptr [eax+4]
 }
 
+// cresult = ca x cb.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 inline void ColCross(const float* ca, const float* cb, float* cresult)
 {
     __asm mov ecx, ca

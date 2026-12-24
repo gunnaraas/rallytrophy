@@ -188,8 +188,6 @@ float Car::SunFactor(DrawContext* context)
 
 // FUNCTION: RALLYTROPHY 0x45de60
 // SYMBOL: _$E23
-typedef void Generated_45de60();
 
 // FUNCTION: RALLYTROPHY 0x45de80
 // SYMBOL: _$E22
-typedef void Generated_45de80();

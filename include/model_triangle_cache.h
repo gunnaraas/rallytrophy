@@ -15,7 +15,7 @@
 #include "float_to_int.h"
 
 // ScenePoint and Vec3 are the same 12-byte vector; vertex math uses Vec3's out-of-line operators.
-inline const Vec3& AsVec3(const ScenePoint& p) { return (const Vec3&)p; }
+inline const Vec3& AsVec3(const Vec3& p) { return (const Vec3&)p; }
 // 2026-12-15 (iteration 224): fakematch: an identity since ScenePoint is a typedef of Vec3, and unused (CheckTriangles
 // names the positions directly). Kept as residue: removing it moves the symbol count of every TU that includes this
 // header by ~4 (via unk_45e480.h: winmain.cpp, unk_44d260.cpp, unk_45dac0.cpp); measured in iteration 224's intermediate

@@ -14,7 +14,7 @@ public:
     void* texture;                     // 0x00: Game+0x1390f8
 #endif
     Sprite* texture;                   // 0x00: Game+0x1390f8
-    HudPoint uv[2];                    // 0x04: uv[0] top left, uv[1] bottom right (c * 0.25, r * 0.0625)
+    Vec2 uv[2];                    // 0x04: uv[0] top left, uv[1] bottom right (c * 0.25, r * 0.0625)
     float width;                       // 0x14: 64.0
     float height;                      // 0x18: 32.0
 };

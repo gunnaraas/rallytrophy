@@ -4,7 +4,7 @@ import collections
 from common import Cursor, Report, run
 
 Node = collections.namedtuple("Node", "position width unk28 offset")
-Segment = collections.namedtuple("Segment", "unk8 curve control0 control1 offsetControl0 offsetControl1")
+Segment = collections.namedtuple("Segment", "brakingAllowed curve control0 control1 offsetControl0 offsetControl1")
 
 
 def parse(data):
@@ -23,12 +23,12 @@ def _check(asset, data, report):
         report.expect(2.0 <= n.width <= 7.1, "node %d: width %r" % (i, n.width))
     for i, s in enumerate(segments):
         report.finite(s.control0 + s.control1 + (s.curve, s.offsetControl0, s.offsetControl1), "segment %d" % i)
-        report.odd_flags += s.unk8 not in (0, 1)
+        report.odd_flags += s.brakingAllowed not in (0, 1)
 
 
 def check(files):
     report = Report("aipath")
     report.odd_flags = 0
     run(report, files.select(lambda a: a.leaf.endswith(".ai")), _check)
-    report.note("%d segments hold another nonzero value than 1 in unk8 (the game tests only for nonzero)" % report.odd_flags)
+    report.note("%d segments hold another nonzero value than 1 in brakingAllowed (the game tests only for nonzero)" % report.odd_flags)
     return report

@@ -477,3 +477,81 @@ PlayerNameMenu,,,editing,clearOnEdit,sure: 1 until the row is edited for the fir
 CarSetupView,,,balance,brakeFrontShare,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"
 CarSetupView,,,steerRange,lockLeft,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"
 CarSetupView,,,steerRange2,lockRight,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"
+Checkpoint,,,unk3c,positionW,sure: element 15 of the matrix whose rows are rows[] and position: 1.0f in all 11k records of reset<N>.bin
+CarSnapshot,,,size,floatCount,"sure: number of floats: every reader and writer multiplies by 4 (0x4047c0, 0x44d260, 0x44d6a0, 0x44deb0, 0x44e3e0)"
+SaveBody,,,kind,nationality,sure: LoadRelay 0x44deb0 stores it in Player::nationality
+SaveBody,,,unk8c,automaticGears,sure: LoadRelay 0x44deb0 stores it in Player::automaticGears
+CarRecord,,,a20,nationality,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a24,automaticGears,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a28,carModel,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a2c,maxSpeed,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a1c0,resultCount,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a1c4,stagePlace,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,id,bestLapTime,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,a1cc,startSlot,sure: ReplayFiles::Load 0x403ca0 copies each to the Player member of this name
+CarRecord,,,blk,splitTimes,sure: copied to and from Player::splitTimes and Player::results
+CarRecord,,,blk2,results,sure: copied to and from Player::splitTimes and Player::results
+CarRecord,,,A2c,GetMaxSpeed,sure: returns maxSpeed
+MsgCarState,,,extended,fixType,sure: both 1: the type and sub byte of a MsgCarFix behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
+MsgCarState,,,unk5f,fixSub,sure: both 1: the type and sub byte of a MsgCarFix behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
+MsgCarState,,,state2,fix,sure: the body of that MsgCarFix
+MsgStage,,,stage,split,sure: index into Player::splitTimes[1 + n]; the sender passes the split number
+MsgChatLine,,,text,response,"sure: written by gcd_compute_response, read by gcd_authenticate_user"
+MsgName,,,name,challenge,"sure: eight random letters (RandomName), copied to Player::challenge on both sides"
+MsgSetup,,,value,repairBody,sure: ApplyReceivedSamples 0x4916a0 calls Car::RepairBody when it is set
+MsgByte,,,value,progress,sure: goes to Player::loadProgress
+NetRace,,,SendByte,SendLoadProgress,"sure: sends message 1/4, which the receiver stores in Player::loadProgress"
+Player,,,chatText,keyResponse,"sure: the response of message 0/6, handed to gcd_authenticate_user"
+Player,,,GetChatText,GetKeyResponse,sure: returns keyResponse
+Player,,,appearance,setupMessage,"sure: the whole MsgSetup (1/3): [2..6] go to the five car setup functions, [7] repairs the body"
+Player,,,appearanceReceived,setupReceived,"sure: the whole MsgSetup (1/3): [2..6] go to the five car setup functions, [7] repairs the body"
+PlayerSample,,,unkc,steerRate,"sure: the same packet as CarStateData, steerRate at 0x0c; scaled by 1 / 16383 as GetState 0x465570 writes it"
+CarWearData,,,a,brakeDamage,"sure: GetState2 0x465c40 and SetState2 0x465d80: Wheel::brakeDamage, Car::wheelDamage, Wheel::steerDamage"
+CarWearData,,,b,wheelDamage,"sure: GetState2 0x465c40 and SetState2 0x465d80: Wheel::brakeDamage, Car::wheelDamage, Wheel::steerDamage"
+CarWearData,,,c,steerDamage,"sure: GetState2 0x465c40 and SetState2 0x465d80: Wheel::brakeDamage, Car::wheelDamage, Wheel::steerDamage"
+SettingsMessage,,,unk1,sub,sure: second header byte of every network message; always 0 here
+Stage,,,npfRecs,paceNotes,sure: the records of stage<N>.npf: speech numbers of the co-driver
+Stage,,,npfCount,paceNoteCount,sure: the records of stage<N>.npf: speech numbers of the co-driver
+Stage,,,FindZone,FindPaceNote,sure: returns the nearest record of paceNotes
+StageLoader,,,records48,checkpoints,sure: vectors of Checkpoint and of the pace notes of one cell
+StageLoader,,,records2c,paceNotes,sure: vectors of Checkpoint and of the pace notes of one cell
+Car,,,lastZone,lastPaceNote,sure: the pace notes that UpdateSurfaceSound has queued
+Car,,,zoneRing,paceNoteRing,sure: the pace notes that UpdateSurfaceSound has queued
+Car,,,zoneRingHead,paceNoteRingHead,sure: the pace notes that UpdateSurfaceSound has queued
+Stage,,,samples1608,rollSounds,"sure: LoadSounds 0x415370 fills them from the keys Roll, Ground, Slide, Brake and Acc of the surface sound file"
+Stage,,,samples18c8,groundSounds,"sure: LoadSounds 0x415370 fills them from the keys Roll, Ground, Slide, Brake and Acc of the surface sound file"
+Stage,,,samples1b88,slideSounds,"sure: LoadSounds 0x415370 fills them from the keys Roll, Ground, Slide, Brake and Acc of the surface sound file"
+Stage,,,samples1e48,brakeSounds,"sure: LoadSounds 0x415370 fills them from the keys Roll, Ground, Slide, Brake and Acc of the surface sound file"
+Stage,,,samples2108,accelerationSounds,"sure: LoadSounds 0x415370 fills them from the keys Roll, Ground, Slide, Brake and Acc of the surface sound file"
+Stage,,,SoundForRoll,GetAccelerationSound,"sure: returns accelerationSounds[i] (key Acc); the car plays it for a positive wheel force, the brake sound for a negative one"
+Stage,,,list98,stageMaterials,sure: the material lists of the stage model and of the sky model
+Stage,,,listc0,skyMaterials,sure: the material lists of the stage model and of the sky model
+Stage,,,sprite9dc,particlesAdditive,"sure: both have particles.tga; blend factors 5, 2 (added) and 5, 6 (blended)"
+Stage,,,sprite9e0,particlesBlended,"sure: both have particles.tga; blend factors 5, 2 (added) and 5, 6 (blended)"
+Stage,,,owned13a4,animalMesh,sure: models/animal_run.bmf and the place where it is drawn
+Stage,,,vec1378,animalPosition,sure: models/animal_run.bmf and the place where it is drawn
+Stage,,,obj6b0,weatherEffect,sure: the RainEffect or SnowFall
+Sprite,,,unkb8,surfaceId,"sure: -1 none, 0..19 = R0..R4, T0..T9, S0..S4 of stage<N>.txt: ColModel's builder (0x419f30 file) copies +0xb8 to the collision triangles, whose number indexes Stage::reset, splash, sparks"
+Sprite,,,unkbc,effectKind,"sure: Stage::LoadEffect 0x410720: 2, 3 waterfall, 4, 5 river, 6 lake; Car::Car: 1 reflecting paint"
+Sprite,,,unkc0,drawLast,sure: DrawQueue::Add puts such transparent chunks into its last list; set for the car's windows
+Tri,,,id,surfaceId,sure: copied from the material's surfaceId; the Surface queries return it as the wheel's surface
+ColTri,,,id,surfaceId,sure: copied from the material's surfaceId; the Surface queries return it as the wheel's surface
+ColTriRaw,,,id,surfaceId,sure: copied from the material's surfaceId; the Surface queries return it as the wheel's surface
+ColSrcObj,,,kind,surfaceId,sure: offset 0xb8 of the material: Sprite::surfaceId
+AiSegment,,,unk8,brakingAllowed,"sure: UpdatePedals brakes for the track only where it is set, elsewhere throttle 1 and brake 0"
+Settings,,,unk7d,removedCheckBox,"sure: state of the control 0x3fa of the setup dialog, which the dialogs of 1.00 and 1.01 do not have: 0 after OK, nothing reads it"
+Car,,,unkfe8,steeringShake,"sure: car.ini WheelDisplacement (x: size of the shake of the steering wheel) and WheelAligningTorqueLimits (y, z: from none to full)"
+Car,,,unk1e00,aligningTorque,sure: UpdateVisuals compares its size with WheelAligningTorqueLimits; nothing in the program writes it
+Car,,,set1ff8,wiperAnim,"sure: the MeshSet of wipers, moved by Interp with the wiper phase"
+Car,,,obj2018,driverBody,"sure: the parts driver_body, driver_head, co_driver_body, co_driver_head of data/drivers"
+Car,,,obj201c,driverHead,"sure: the parts driver_body, driver_head, co_driver_body, co_driver_head of data/drivers"
+Car,,,obj2028,coDriverBody,"sure: the parts driver_body, driver_head, co_driver_body, co_driver_head of data/drivers"
+Car,,,obj202c,coDriverHead,"sure: the parts driver_body, driver_head, co_driver_body, co_driver_head of data/drivers"
+Car,,,vec20c4,driverBodyPosition,sure: the positions of these parts at load
+Car,,,vec20d0,driverHeadPosition,sure: the positions of these parts at load
+Car,,,vec2030,coDriverBodyPosition,sure: the positions of these parts at load
+Car,,,vec203c,coDriverHeadPosition,sure: the positions of these parts at load
+Car,,,obj2020,leftArm,sure: the owners of leftArmAnim and of rightArmAnim or transmissionAnim
+Car,,,obj2024,rightArm,sure: the owners of leftArmAnim and of rightArmAnim or transmissionAnim
+Car,,,obj1ff0,shadowBody,sure: copy of the low-detail body that DrawCar gives to the ParallelShadow
+CarDetailLevel,,,unk7,shadowBodyLod,guess: where it differs from useBodyLod the shadow gets its own low-detail body (Car::shadowBody)

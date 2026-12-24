@@ -3,9 +3,8 @@
 #ifndef UNK_4B83A0_H
 #define UNK_4B83A0_H
 #include <vector>
-#include "dynamic_mesh.h"
+#include "mesh_chunk.h"
 
-typedef DynamicMesh EntryMesh;                                                                       // 0x4baf90 (copy ctor 0x4baf70 is used by operator=); one definition since 2026-12-14 (iteration 175)
 class IntVec : public std::vector<int> {
 public:
     void Resize(unsigned int n, const int& x);       // 0x4b83a0

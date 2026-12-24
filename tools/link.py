@@ -238,10 +238,11 @@ def prepare(P, groups):
     middle = [libs.pop(n) for n in ("binkw32", "mss32", "dinput8")] + list(libs.values())
     objects = []
     for o in P.order:
-        objects.append(f"obj\\{o.name}.obj")
-        if o.name == "import_thunks":  # 0x4a4b00: the units behind it are the ones after these libraries
-            objects += middle
+        if o.name == "import_thunks":  # 0x4a4b00: the units behind it are the ones after these libraries. It is no unit itself:
+            objects += middle          # the linker makes these thunks from the import libraries
             middle = []
+            continue
+        objects.append(f"obj\\{o.name}.obj")
     # /NODEFAULTLIB: match.py compiles without /MT, so the objects ask for LIBC
     return stubs, (["/nologo", "/MACHINE:IX86", f"/BASE:0x{original.base:x}", "/SUBSYSTEM:WINDOWS", "/INCREMENTAL:NO",
                     "/FIXED:NO", "/OPT:REF", "/OPT:ICF", "/STACK:0x%x,0x%x" % tuple(original.memory[:2]),

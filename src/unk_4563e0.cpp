@@ -60,14 +60,7 @@ struct G1_Stage {
 
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
-struct G1_PtrVec {
-    BYTE alloc;
-    Car** first;                       // 0x04
-    Car** last;                        // 0x08
-    Car** end;                         // 0x0c
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int Capacity() const { return first == 0 ? 0 : end - first; }
-};
+// 2026-12-24 (iteration 343): G1_PtrVec is retired (nothing uses it). Previous lines: commit 8124cf5a.
 void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdecl)
 
 // Compiler-generated pieces of the two file-scope statics (four per static: init-table wrapper, constructor,
@@ -75,71 +68,37 @@ void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdec
 
 // FUNCTION: RALLYTROPHY 0x4563e0
 // SYMBOL: _$E23
-typedef void Generated_4563e0();
 
 // FUNCTION: RALLYTROPHY 0x4563f0
 // SYMBOL: _$E19
-typedef void Generated_4563f0();
 
 // FUNCTION: RALLYTROPHY 0x456410
 // SYMBOL: _$E22
-typedef void Generated_456410();
 
 // FUNCTION: RALLYTROPHY 0x456420
 // SYMBOL: _$E20
-typedef void Generated_456420();
 
 // FUNCTION: RALLYTROPHY 0x456450
 // SYMBOL: _$E28
-typedef void Generated_456450();
 
 // FUNCTION: RALLYTROPHY 0x456460
 // SYMBOL: _$E25
-typedef void Generated_456460();
 
 // FUNCTION: RALLYTROPHY 0x456470
 // SYMBOL: _$E27
-typedef void Generated_456470();
 
 // FUNCTION: RALLYTROPHY 0x456480
 // SYMBOL: _$E26
-typedef void Generated_456480();
 
-// The std::vector<int> of the ViewManager as the constructor expands vector::reserve inline (the STL source of
-// VC6): _Construct (0x403140) stays a call, _Destroy of the ints expands to nothing.
-void G1_ConstructInt(int* p, const int& v); // 0x403140 (std::_Construct, cdecl; out of line in the original)
-
-struct G1_IntVec {
-    std::allocator<int> allocator;
-    int* first;                        // 0x04
-    int* last;                         // 0x08
-    int* end;                          // 0x0c
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int Capacity() const { return first == 0 ? 0 : end - first; }
-    int* Ucopy(const int* f, const int* l, int* p)
-    {
-        for (; f != l; ++p, ++f)
-            G1_ConstructInt(p, *f);
-        return p;
-    }
-    void Destroy(int* f, int* l)
-    {
-        for (; f != l; ++f)
-            ;
-    }
-    void Reserve(unsigned int n)
-    {
-        if (Capacity() < n) {
-            int* s = allocator.allocate(n, (void*)0);
-            Ucopy(first, last, s);
-            Destroy(first, last);
-            allocator.deallocate(first, end - first);
-            end = s + n;
-            last = s + Size();
-            first = s;
-        }
-    }
-};
+// 2026-12-24 (iteration 344): G1_IntVec (and G1_ConstructInt) was std::vector<int>: hits.reserve is expanded as in the original when two inline calls
+// follow it, here the look-at point and its setter (inferred, the names are ours). Previous lines: commit 8124cf5a.
+static inline Vec3& GetInCarLookAt() { return g_inCarCameraLookAt; }
+static inline void SetPoint(Vec3& point, float x, float y, float z)
+{
+    point.x = x;
+    point.y = y;
+    point.z = z;
+}
 
 // FUNCTION: RALLYTROPHY 0x456490
 // SYMBOL: ??0ViewManager@@QAE@XZ
@@ -163,15 +122,12 @@ ViewManager::ViewManager()
     zone = 0;
     prevZone = 0;
     zoneCount = 0;
-    ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
-    g_inCarCameraLookAt.x = 0.0f;
-    g_inCarCameraLookAt.y = -0.1f;
-    g_inCarCameraLookAt.z = 10.0f;
+    buffer.hits.reserve(0x400);
+    SetPoint(GetInCarLookAt(), 0.0f, -0.1f, 10.0f);
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
 // Scalar deleting destructor (vtable slot 0).
-typedef void Generated_456600();
 
 // original: FUN_00456620
 // FUNCTION: RALLYTROPHY 0x456620
@@ -542,6 +498,7 @@ inline void G2_Cross(const Vec3& ca, const float* cb, float* cresult)
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
+static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata (2026-12-24, iteration 344)
 
 // 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes). Old text:
 #if 0
@@ -614,7 +571,7 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 }
 
 // Field of view of a camera zone.
-// fakematch: 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
 // fld / fstp); one level (zone->Fov() or zone->fov) becomes an integer move. A local copy inside Camera::Fov() itself gives the same
 // bytes here but costs StageConfigLoader::LoadConfig 0x411600 3 bytes.
 // 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again. Old text:
@@ -626,7 +583,7 @@ inline float G2_ZoneFov(Camera* zone)
 #endif
 
 // Sets the sphere of a collision query.
-// fakematch: 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
 // stores (traced); they place `limit = 0x11` and the box corners before the call's pushes as in the original.
 // 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox. Old text:
 #if 0
@@ -995,10 +952,7 @@ finish:
 
 // ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
 
-struct G3Vec3 {
-    float x, y, z;
-    G3Vec3 operator+(const G3Vec3& o) const { G3Vec3 r = { x + o.x, y + o.y, z + o.z }; return r; }
-};
+// 2026-12-24 (iteration 343): G3Vec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // Keys of camera.txt (0x4fa8f0, 9 cameras x 4 keys).
 ConfigKey G3CameraKeys[36] = {
     { "Camera1LookAt", CONFIG_VECTOR3 },
@@ -1041,20 +995,7 @@ ConfigKey G3CameraKeys[36] = {
 
 // The Car body as the camera reads it (Car+0x24): position at +0x14, matrix rows at +0x20 (stride 0x10),
 // heading at +0x30/+0x38 and velocity at +0x40/+0x44/+0x48.
-struct G3CameraBody {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float row0[3];                     // 0x20
-    float unk2c;
-    float row1[3];                     // 0x30 (x, y, z: heading uses x and z)
-    float unk3c;
-    float vel[3];                      // 0x40
-};
-
-struct G3CameraCar {
-    BYTE unk0[0x24];
-    G3CameraBody* body;                // 0x24
-};
+// 2026-12-24 (iteration 343): G3CameraBody / G3CameraCar were the CarBody and the Car. Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4). Old text:
 #if 0
@@ -1118,11 +1059,11 @@ struct G3CameraView {
 void ViewManager::GetPresetPosition(float* eye, float* look)
 {
     // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
-    G3CameraCar* car;
+    Car* car;
     // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the view cast had); with `target` / `view` read
     // through `this` directly one fmul operand order differs (5 bytes; not count-driven: k = 1..6 typedefs before it unchanged).
     ViewManager* v = this;
-    car = (G3CameraCar*)v->target;
+    car = v->target;
     if (0 == car) {
         eye[0] = 0;
         eye[1] = 0;
@@ -1132,18 +1073,18 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
         look[2] = 0;
         return;
     }
-    G3CameraBody* body;
+    CarBody* body;
     body = car->body;
     if (6 == v->view) {
         {
-            const float* trans = body->pos;
-            const float* matrix = body->row0;
+            const float* trans = &body->position.x;
+            const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[6].lookAt.x;
             G3_TRANSFORM(point, matrix, eye, trans);
         }
-        eye = (float*)body->pos;
+        eye = &body->position.x;
         {
-            const float* matrix = body->row0;
+            const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[v->view].position.x;
             G3_TRANSFORM(point, matrix, look, eye);
         }
@@ -1151,17 +1092,17 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     }
     float fwd[3];
     float right[3];
-    fwd[2] = body->vel[2];
+    fwd[2] = body->local.m[10];
     float z;
-    fwd[0] = body->vel[0];
+    fwd[0] = body->local.m[8];
     z = *(volatile float*)&fwd[2];
     if (z * z + fwd[0] * fwd[0] <= 0.001f) {
-        if (*(unsigned int*)&body->vel[1] & 0x80000000) {
-            fwd[0] = body->row1[0];
-            fwd[2] = body->row1[2];
+        if (*(unsigned int*)&body->local.m[9] & 0x80000000) {
+            fwd[0] = body->local.m[4];
+            fwd[2] = body->local.m[6];
         } else {
-            fwd[0] = -body->row1[0];
-            fwd[2] = -body->row1[2];
+            fwd[0] = -body->local.m[4];
+            fwd[2] = -body->local.m[6];
         }
     }
     float z2;
@@ -1173,13 +1114,13 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     right[2] = -fwd[0];
     right[0] = fwd[2];
 #define P CameraTable::presets[v->view]
-    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->pos[0];
-    eye[1] = P.lookAt.y + body->pos[1];
-    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->pos[2];
-    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->pos[0];
-    look[1] = P.position.y + body->pos[1];
+    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
+    eye[1] = P.lookAt.y + body->position.y;
+    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
+    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
+    look[1] = P.position.y + body->position.y;
     float fz = fwd[2] * P.position.z;
-    look[2] = fz + right[2] * P.position.x + body->pos[2];
+    look[2] = fz + right[2] * P.position.x + body->position.z;
 #undef P
 }
 
@@ -1191,8 +1132,8 @@ void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);
-    if (!config.Load("data/settings/camera.txt", true, false, 0)) {
-        throw std::runtime_error((std::string("Missing variables in file: ") + "data/settings/camera.txt").c_str());
+    if (!config.Load(kCameraConfigFile, true, false, 0)) {
+        throw std::runtime_error((std::string("Missing variables in file: ") + kCameraConfigFile).c_str());
     }
 // Reads one camera's four settings.
 #define LOAD_CAMERA(n) \
@@ -1239,8 +1180,6 @@ void ViewManager::SetInCarCamera(void* viewport)
 
 // FUNCTION: RALLYTROPHY 0x4581c0
 // SYMBOL: _$E35
-typedef void Generated_4581c0();
 
 // FUNCTION: RALLYTROPHY 0x4581e0
 // SYMBOL: _$E34
-typedef void Generated_4581e0();

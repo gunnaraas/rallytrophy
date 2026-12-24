@@ -107,23 +107,7 @@ struct WheelTyreSurface {
 };
 
 // The part of the car body (Car+0x24) the tyre forces read and write.
-struct WheelBody {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14
-    float rotation[16];                // 0x20: 4x4 matrix, rows 0x20/0x30/0x40, translation row 0x50
-    BYTE unk60[0x12c - 0x60];
-    float mass;                        // 0x12c
-    float invMass;                     // 0x130
-    BYTE unk134[0x15c - 0x134];
-    float inertia[16];                 // 0x15c: 4x4 (inverse inertia tensor in the upper 3x3)
-    BYTE unk19c[0x1cc - 0x19c];
-    float velocity[3];                 // 0x1cc
-    BYTE unk1d8[0x1e4 - 0x1d8];
-    float force[3];                    // 0x1e4: accumulated force
-    float torque[3];                   // 0x1f0: accumulated torque
-    BYTE unk1fc[0x224 - 0x1fc];
-    float centre[3];                   // 0x224: centre of mass
-};
+// 2026-12-24 (iteration 343): WheelBody is retired (nothing uses it; it was a partial copy of the CarBody). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
 #include "cross_product.h"
@@ -172,7 +156,7 @@ public:
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
-    ScenePoint vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
+    Vec3 vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
 #if 0 // 2026-12-15 (iteration 237): ModelObject
     TireObject tire;                   // 0x134 (size 0x12c): model object
@@ -211,6 +195,9 @@ public:
     float load;                        // 0x2ac
     // 2026-12-23 (iteration 319): InvRadius() added; Axle() / Up() / Forward() retired (they doubled SceneNode::local.Row(0 / 1 / 2)). Previous lines: commit 729ce7f3.
     float InvRadius() const { return invRadius; }
+    float GetSlipAngle() const { return slipAngle; } // 2026-12-24 (iteration 344): inferred: Car::UpdateSounds copies the three values as an accessor's result; names ours
+    float GetLonSlipSpeed() const { return lonSlipSpeed; }
+    float GetLatSlipSpeed() const { return latSlipSpeed; }
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
     struct WheelTyreSurface* surface;                       // 0x2b0
 #if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment

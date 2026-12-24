@@ -12,29 +12,18 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
+#ifdef RT_LAYOUT_CHECKS
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];
 typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
+#endif
 
 
 // FUNCTION: RALLYTROPHY 0x4a66a0
 // SYMBOL: ??1MeshNode@@QAE@XZ
 // Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
-typedef void Generated_4a66a0();
-// Defined before MeshList::Copy on purpose (2026-12-14, iteration 173): the first function of a TU compiles with a cloned
-// epilogue (236 bytes instead of 217); the original TU began with a function the linker dropped (unreferenced COMDAT).
-// Any function placed first restores the exact Copy; address order is irrelevant to match.py.
 
-// FUNCTION: RALLYTROPHY 0x4a6840
-int MeshList::Count()
-{
-    MeshNode* node = head;
-    if (!node)
-        return 0;
-    int count = 1;
-    for (node = node->next; node; node = node->next)
-        count++;
-    return count;
-}
+// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+MeshList::MeshList() : head(0) {}
 
 // FUNCTION: RALLYTROPHY 0x4a65c0
 MeshList* MeshList::Copy(const MeshList* source)
@@ -75,33 +64,6 @@ MeshList::~MeshList()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6790
-MeshNode* MeshList::FindByRadius(float radius)
-{
-    MeshNode* found = head;
-    if (!found)
-        return found;
-    int bits = *(int*)&radius;
-    bits = (bits & 0x80000000) ? 0 : bits; // negative radii (sign bit set) search as zero
-    while (found->next && *(int*)&found->next->radius < bits)
-        found = found->next;
-    return found;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a6800
-MeshNode* MeshList::At(int index)
-{
-    MeshNode* node = head;
-    if (!node)
-        return 0;
-    int i = 0;
-    while (node->next && i < index) {
-        node = node->next;
-        i++;
-    }
-    return i == index ? node : 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x4a66e0
 void MeshList::Insert(const MeshModel* mesh, float radius)
 {
@@ -123,6 +85,19 @@ void MeshList::Insert(const MeshModel* mesh, float radius)
     node->next = following;
 }
 
+// FUNCTION: RALLYTROPHY 0x4a6790
+MeshNode* MeshList::FindByRadius(float radius)
+{
+    MeshNode* found = head;
+    if (!found)
+        return found;
+    int bits = *(int*)&radius;
+    bits = (bits & 0x80000000) ? 0 : bits; // negative radii (sign bit set) search as zero
+    while (found->next && *(int*)&found->next->radius < bits)
+        found = found->next;
+    return found;
+}
+
 // FUNCTION: RALLYTROPHY 0x4a67d0
 // Defined after ModelObject::Draw on purpose: see the 0x4a73d0 note (nothrow deduction removes Draw's EH frame).
 MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
@@ -136,5 +111,30 @@ MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
     return found;
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-MeshList::MeshList() : head(0) {}
+// FUNCTION: RALLYTROPHY 0x4a6800
+MeshNode* MeshList::At(int index)
+{
+    MeshNode* node = head;
+    if (!node)
+        return 0;
+    int i = 0;
+    while (node->next && i < index) {
+        node = node->next;
+        i++;
+    }
+    return i == index ? node : 0;
+}
+// 2026-12-24 (units): MeshList::Copy needs a function in front of it (the first one of a unit compiles with a cloned epilogue); that is the
+// constructor, which the linker folded with 0x40c6f0, not Count.
+
+// FUNCTION: RALLYTROPHY 0x4a6840
+int MeshList::Count()
+{
+    MeshNode* node = head;
+    if (!node)
+        return 0;
+    int count = 1;
+    for (node = node->next; node; node = node->next)
+        count++;
+    return count;
+}

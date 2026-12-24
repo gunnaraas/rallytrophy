@@ -28,7 +28,6 @@ CarEmitterC::CarEmitterC()
 
 // FUNCTION: RALLYTROPHY 0x47b530
 // SYMBOL: ??_GCarEmitterC@@UAEPAXI@Z
-typedef void Generated_47b530();
 
 // FUNCTION: RALLYTROPHY 0x47b550
 CarEmitterC::~CarEmitterC()
@@ -153,33 +152,26 @@ struct LensMat : SceneTransform {
         m[11] = camera->previous.m[11];
         m[15] = camera->previous.m[15];
     }
-    __forceinline void SetPos(const float* p)
-    {
-        m[12] = p[0];
-        m[13] = p[1];
-        m[14] = p[2];
-    }
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
 static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(&camera->previousPosition.x);
+    lens.position = camera->previousPosition;
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
-    const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
+    // 2026-12-24 (iteration 344): the products are plain since the position is assigned as a vector; two split products and an array reference (all tagged) are gone. Previous lines: commit 6b33af1f.
+    const float* L = lens.m;
     float t0 = L[12] * L[0];
     t0 += L[14] * L[2];
     t0 += L[13] * L[1];
     cam.m[12] = -t0;
-    float t1 = L[4]; // fakematch: split product keeps m4 before m12
-    t1 *= L[12];
+    float t1 = L[12] * L[4];
     t1 += L[14] * L[6];
     t1 += L[13] * L[5];
     cam.m[13] = -t1;
-    float t2 = L[8]; // fakematch: split product keeps m8 before m12
-    t2 *= L[12];
+    float t2 = L[12] * L[8];
     t2 += L[14] * L[10];
     t2 += L[13] * L[9];
     cam.m[14] = -t2;
@@ -196,7 +188,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         return;
     }
     Particle* p = particles;
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
     v[0].u = v[3].u = EffectTables::uv8x8[24].x + EffectTables::uv4x4b[0].x;
@@ -235,10 +227,10 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             // 2026-12-24 (iteration 337): the position is read as the Vec3 it is, the corners are whole-vector sums: exact only together (two fakematches resolved). Previous lines: commit f36ec135.
-            ScenePoint w1, w2, pt;
+            Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
             pt = p->position;
-            pt -= (*(const ScenePoint*)&p->velocity) * scale;
+            pt -= (*(const Vec3*)&p->velocity) * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
             float dy = (w1.y - w2.y) * k;
@@ -246,7 +238,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
             w2.x = w1.x - dx;
             w2.y = w1.y - dy;
             w2.z = w1.z - dz;
-            ScenePoint ra, rb;
+            Vec3 ra, rb;
             float len2 = dy * dy + dx * dx;
             if (len2 < 0.0001f) {
                 ra = *right;
@@ -255,17 +247,17 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
                 float ny = inv * dy;
-                ra = (*(const ScenePoint*)right) * nx;
-                ra += (*(const ScenePoint*)up) * ny;
+                ra = (*(const Vec3*)right) * nx;
+                ra += (*(const Vec3*)up) * ny;
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
-            ScenePoint pc, q;
+            Vec3 pc, q;
             pc = p->position;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
-            ScenePoint t1 = rb * size;
-            ScenePoint t2 = ra * size;
-            ScenePoint e, f;
+            Vec3 t1 = rb * size;
+            Vec3 t2 = ra * size;
+            Vec3 e, f;
             e = t2;
             e += t1;
             f = t2;
@@ -397,8 +389,6 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
 
 // FUNCTION: RALLYTROPHY 0x47c3a0
 // SYMBOL: _$E29
-typedef void Generated_47c3a0();
 
 // FUNCTION: RALLYTROPHY 0x47c3c0
 // SYMBOL: _$E28
-typedef void Generated_47c3c0();

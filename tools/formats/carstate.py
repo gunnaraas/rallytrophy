@@ -16,7 +16,7 @@ Sample = collections.namedtuple("Sample", "time throttle brake handbrake clutch 
 
 
 def read_snapshot(c):
-    """CarSnapshot (0x8c bytes) and its three float buffers; size[] counts floats."""
+    """CarSnapshot (0x8c bytes) and its three float buffers; floatCount[] is their length."""
     v = SNAPSHOT.unpack(c.take(SNAPSHOT_SIZE))
     buffers = [c.unpack("%df" % n) for n in v[-3:]]
     return Snapshot(v[0], v[1:4], v[4:8], v[8:12], v[12:16], *v[16:24], buffers)

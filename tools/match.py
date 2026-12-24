@@ -5,7 +5,7 @@ A function is marked by a comment on the line(s) right before its definition:
     // FUNCTION: RALLYTROPHY 0x4a1ad0
 Functions that are known not to match yet are marked NONMATCHING instead; they
 are compiled and compared but don't fail the run.
-An optional // SYMBOL: <exact COFF name> before the definition disambiguates overloads.
+An optional // SYMBOL: <exact COFF name> disambiguates overloads; with it, no definition has to follow (compiler-generated functions).
 The function's size comes from analysis/functions.csv or analysis/functions_extra.csv.
 
 usage: match.py [--quiet] [--changed] [FILE...]   (default: every .c/.cpp under src/)
@@ -52,18 +52,19 @@ def marked_functions(path, warn=False):
             continue
         symbol = None
         j = i + 1
-        while j < len(lines) and lines[j].lstrip().startswith("//"):  # comment block of any length
+        while j < len(lines) and lines[j].lstrip().startswith("//") and not MARKER.search(lines[j]):  # comment block of any length
+            override = re.match(r"\s*//\s*SYMBOL:\s*(\S+)\s*$", lines[j])
+            symbol = override.group(1) if override else symbol  # the last one counts
             j += 1
-        found = False
-        for follow in lines[i + 1:j + 15]:
+        found = symbol is not None  # names the function exactly: compiler-generated and inline ones have no definition here
+        if found:
+            yield int(m.group(2), 16), symbol, m.group(1) == "NONMATCHING"
+        for follow in lines[j:j + 15] if not found else ():
             if MARKER.search(follow):  # the next marker: never take its definition
                 break
-            override = re.match(r"\s*//\s*SYMBOL:\s*(\S+)\s*$", follow)
-            if override:
-                symbol = override.group(1)
             d = DEFINITION.match(follow)
             if d and not follow.lstrip().startswith(("/*", "//", "*")):
-                yield int(m.group(2), 16), symbol or d.group(1), m.group(1) == "NONMATCHING"
+                yield int(m.group(2), 16), d.group(1), m.group(1) == "NONMATCHING"
                 found = True
                 break
         if not found and warn:

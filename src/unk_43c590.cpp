@@ -52,8 +52,6 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 // 2026-12-15 (iteration 203): M4_Rect is HudRectNew in include/hud_prims.h.
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): M4_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 
 ConfigKey g_optionsMenuKeys[12] = {   // 0x4f8da0
@@ -83,7 +81,6 @@ MenuManager::MenuManager()
 
 // FUNCTION: RALLYTROPHY 0x43c660
 // SYMBOL: ??_GMenuManager@@UAEPAXI@Z
-typedef void Generated_43c660();
 
 // FUNCTION: RALLYTROPHY 0x43c680
 MenuManager::~MenuManager()
@@ -256,7 +253,7 @@ int MenuManager::Frame()
             }
         }
         MenuGame* game = m_game;
-        HudPoint scale = *game->GetScale();
+        Vec2 scale = *game->GetScale();
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
@@ -315,11 +312,9 @@ void MenuManager::BuildRects()
 
 // FUNCTION: RALLYTROPHY 0x43d740
 // SYMBOL: _$E33
-typedef void Generated_43d740();
 
 // FUNCTION: RALLYTROPHY 0x43d760
 // SYMBOL: _$E32
-typedef void Generated_43d760();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

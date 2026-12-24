@@ -24,19 +24,15 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 
 // FUNCTION: RALLYTROPHY 0x478020
 // SYMBOL: _$E25
-typedef void Generated_478020();
 
 // FUNCTION: RALLYTROPHY 0x478030
 // SYMBOL: _$E24
-typedef void Generated_478030();
 
 // FUNCTION: RALLYTROPHY 0x478050
 // SYMBOL: _$E28
-typedef void Generated_478050();
 
 // FUNCTION: RALLYTROPHY 0x478060
 // SYMBOL: _$E27
-typedef void Generated_478060();
 
 // Zeroes a vector.
 static inline void ClearVector(Vec3& v)
@@ -60,7 +56,6 @@ ExhaustSmoke::ExhaustSmoke()
 
 // FUNCTION: RALLYTROPHY 0x4780c0
 // SYMBOL: ??_GExhaustSmoke@@UAEPAXI@Z
-typedef void Generated_4780c0();
 
 // FUNCTION: RALLYTROPHY 0x4780e0
 ExhaustSmoke::~ExhaustSmoke()
@@ -136,7 +131,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     if (texture == 0 || particles == 0) {
         return;
     }
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;
@@ -236,8 +231,6 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
 
 // FUNCTION: RALLYTROPHY 0x478840
 // SYMBOL: _$E35
-typedef void Generated_478840();
 
 // FUNCTION: RALLYTROPHY 0x478860
 // SYMBOL: _$E34
-typedef void Generated_478860();

@@ -14,11 +14,10 @@
 #include "unk_401cf0.h"
 #include "model_triangle_cache.h"
 #include "debug_log.h"
+#include "unk_4024f0.h"
 
 // Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 322): MsgStr and MsgError are retired, Load uses std::string / std::logic_error. Previous lines: commit 0ef44b3d.
 
 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired. Old text:
@@ -93,7 +92,7 @@ void MeshSet::Load(ModelFile* file)
         MeshNode* node = FirstMeshNode(owner);
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
-            count += node->chunks[i]->count;
+            count += node->chunks[i]->vertexCount;
         MeshElem* el = new MeshElem[count];
         elems = el;
         if (count > 0) {
@@ -112,7 +111,7 @@ void MeshSet::Load(ModelFile* file)
         for (i = 0; i < node->chunks.size(); i++) {
             MeshChunk* sb = node->chunks[i];
             SceneVertex* v = sb->vertices;
-            int m = sb->count;
+            int m = sb->vertexCount;
             for (; m > 0; m--) {
                 e->dst = &v->position.x;
                 e++;
@@ -121,7 +120,7 @@ void MeshSet::Load(ModelFile* file)
         }
         for (int k = 0; k < frames; k++) {
             ModelObject* p = Part(file, k);
-            const char* name = p->name.ptr ? p->name.ptr : NullStr::Get();
+            const char* name = p->name.c_str();
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = (name[5] - '0') * 10 + (name[6] - '0');
                 if (idx < 0 || idx >= frames) {
@@ -137,7 +136,7 @@ void MeshSet::Load(ModelFile* file)
                 for (unsigned j = 0; j < node->chunks.size(); j++) {
                     MeshChunk* sb = node->chunks[j];
                     SceneVertex* vp = sb->vertices;
-                    int m = sb->count;
+                    int m = sb->vertexCount;
                     for (; m > 0; m--) {
 #if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
                         CopyPoint(d->a[idx], vp->position);
@@ -282,3 +281,51 @@ void MeshSet::Interp(float t)
         *(Vec3*)&e2[3] *= inv; // 2026-12-24 (iteration 338): the normal scaled as a Vec3
     }
 }
+
+
+// 2026-12-24 (units): from here on the former src/unk_4024f0.cpp, the same object of the original (no ctype guard between them).
+// VC6 <string>/<stdexcept> instantiations at the start of the image (see include/unk_4024f0.h).
+
+// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+
+// FUNCTION: RALLYTROPHY 0x4024f0
+// SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
+// std::string::assign(const string&, pos, n)
+
+// FUNCTION: RALLYTROPHY 0x402700
+// SYMBOL: ?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z
+// std::string::_Tidy(bool)
+
+// FUNCTION: RALLYTROPHY 0x402960
+// SYMBOL: ?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z
+// std::string::_Eos(size_t)
+
+// FUNCTION: RALLYTROPHY 0x402980
+// SYMBOL: ?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z
+// std::string::_Grow(size_t, bool)
+
+// FUNCTION: RALLYTROPHY 0x402ab0
+// SYMBOL: ?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z
+// std::string::_Copy(size_t)
+
+// FUNCTION: RALLYTROPHY 0x402bd0
+// SYMBOL: ?_Split@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ
+// std::string::_Split()
+
+// FUNCTION: RALLYTROPHY 0x402aa0
+// SYMBOL: ?max_size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ
+// std::string::max_size()
+
+// 2026-12-24 (iteration 344): the lines that forced runtime_error's members are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+
+// FUNCTION: RALLYTROPHY 0x402750
+// SYMBOL: ??1runtime_error@std@@UAE@XZ
+// std::runtime_error::~runtime_error
+
+// FUNCTION: RALLYTROPHY 0x4027d0
+// SYMBOL: ??_Gruntime_error@std@@UAEPAXI@Z
+// std::runtime_error scalar deleting destructor
+
+// FUNCTION: RALLYTROPHY 0x4027f0
+// SYMBOL: ??0runtime_error@std@@QAE@ABV01@@Z
+// std::runtime_error copy constructor

@@ -28,18 +28,19 @@ struct MsgStartTimes {                 // 0/2, 0x27 bytes
     DWORD ids[6];
     WORD delays[6];                    // ms to wait before starting
 };
-struct MsgStage {                      // 1/2, 11 bytes
-    MsgStage(BYTE stage_, int time_, float value)
+// 2026-12-24 (iteration 342): was MsgStage; its number is a split, not a stage.
+struct MsgSplit {                      // 1/2, 11 bytes
+    MsgSplit(BYTE split_, int time_, float value)
     {
         type = 1;
         sub = 2;
-        stage = stage_;
+        split = split_;
         time = time_;
         maxSpeed = value;
     }
     BYTE type;
     BYTE sub;
-    BYTE stage;
+    BYTE split;
     int time;
     float maxSpeed;  // 0x7
 };
@@ -49,9 +50,10 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     CarState state;
     BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
     int ghostTime;                     // 0x5a [0x44]
-    BYTE extended;                     // 0x5e
-    BYTE unk5f;
-    CarState2 state2;                  // 0x60
+    // 2026-12-24 (iteration 342): were extended, unk5f and state2: from here on a whole MsgCarFix (type 1, sub 1), which is sent once a second.
+    BYTE fixType;                      // 0x5e
+    BYTE fixSub;
+    CarState2 fix;                     // 0x60
     short clockOffset;                 // 0x74
 };
 // 2026-12-24 (iteration 341): MsgCarFix names the fields the car message handler read at raw offsets. Previous lines: commit a8c87605.
@@ -71,18 +73,20 @@ struct MsgSetup {                      // 1/3, 8 bytes
     BYTE type;
     BYTE sub;
     BYTE setup[5];
-    BYTE value;
+    BYTE repairBody;
 };
-struct MsgChatLine {                   // 0/6, 0x4f bytes
+// 2026-12-24 (iteration 342): was MsgChatLine; the answer to MsgKeyChallenge, no chat.
+struct MsgKeyResponse {                   // 0/6, 0x4f bytes
     BYTE type;
     BYTE sub;
     DWORD id;
-    char text[0x49];
+    char response[0x49];
 };
-struct MsgName {                       // 0/5, 11 bytes
+// 2026-12-24 (iteration 342): was MsgName; a random text of the host for the product key test.
+struct MsgKeyChallenge {                       // 0/5, 11 bytes
     BYTE type;
     BYTE sub;
-    char name[8];
+    char challenge[8];
     BYTE end;
 };
 struct MsgClock {                      // 0/4, 4 bytes
@@ -90,10 +94,11 @@ struct MsgClock {                      // 0/4, 4 bytes
     BYTE sub;
     short offset;
 };
-struct MsgByte {                       // 1/4, 3 bytes
+// 2026-12-24 (iteration 342): was MsgByte.
+struct MsgLoadProgress {                       // 1/4, 3 bytes
     BYTE type;
     BYTE sub;
-    BYTE value;
+    BYTE progress;
 };
 #pragma pack(pop)
 #endif

@@ -15,10 +15,16 @@ public:
     ~Vec2() {}
     Vec2(const Vec2& o) { x = o.x; y = o.y; }
     Vec2(float px, float py) { x = px; y = py; }
-    Vec2 operator+(const Vec2& o) const; // 0x476490 (out of line, hidden return pointer)
-    Vec2 operator-(const Vec2& o) const; // 0x46fdf0 (out of line, hidden return pointer)
-    Vec2 operator*(float s) const;       // 0x46fe20 (out of line)
-    Vec2 operator/(float s) const;       // 0x46fe50 (out of line)
+    Vec2 operator+(const Vec2& o) const // 0x476490
+    {
+        Vec2 r;
+        r.x = o.x + x;
+        r.y = o.y + y;
+        return r;
+    }
+    Vec2 operator-(const Vec2& o) const { return Vec2(x - o.x, y - o.y); } // 0x46fdf0
+    Vec2 operator*(float s) const { return Vec2(s * x, s * y); } // 0x46fe20
+    Vec2 operator/(float s) const { float t = 1.0f / s; return Vec2(t * x, t * y); } // 0x46fe50
     float x;
     float y;
 };

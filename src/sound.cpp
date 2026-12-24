@@ -154,15 +154,15 @@ static inline void InvertRigid(Matrix& matrix)
 // ObjectList::AddTail expanded in place, as Update's original does. Update has no EH frame, and the real
 // `new Node` (Node has a dtor, so it needs EH states) is refused for inlining here: a raw operator new plus
 // the ctor stores behind the null check gives the same bytes without EH.
-static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSource* item)
+static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* item)
 {
-    ObjectList<SoundSource*>::Node* node;
+    List<SoundSource*>::Node* node;
     if (!list.m_free) {
-        node = (ObjectList<SoundSource*>::Node*)operator new(sizeof(*node));
+        node = (List<SoundSource*>::Node*)operator new(sizeof(*node));
         node = node ? (node->next = node->prev = 0, node->data = 0, node) : 0;
     } else {
         node = list.m_free;
-        ObjectList<SoundSource*>::Node* next = node->next;
+        List<SoundSource*>::Node* next = node->next;
         list.m_free = next;
         list.m_freeCount -= 1;
     }
@@ -181,8 +181,6 @@ static __forceinline void AddTailInline(ObjectList<SoundSource*>& list, SoundSou
 // fakematch: a one-use wrapper; its inline expansion spends VC6's inline budget so the deque iterator ctors 0x49b540
 // and 0x49b550 stay out of line as in the original (every plain flush loop inlines them: 855-875 bytes).
 static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
-
-template class List<SoundSource*>;
 
 // Copies a position into a matrix row.
 static inline void CopyToRow(float* row, const Vector3& p)
@@ -243,7 +241,6 @@ T_56b0b0::T_56b0b0()
 // FUNCTION: RALLYTROPHY 0x4985b0
 // SYMBOL: ??1?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
 // std::deque<SpeechItem>::~deque (constructor unwind)
-typedef void Generated_4985b0();
 
 // FUNCTION: RALLYTROPHY 0x498650
 // original: T_56b0b0::~T_56b0b0
@@ -424,7 +421,7 @@ void T_56b0b0::ReleaseVoices()
 Sample* T_56b0b0::LoadSample(const char* name)
 {
     DEBUG_LOG("load sample: %s", name);
-    for (ObjectList<Sample*>::Node* node = m_samples.m_head; node; node = node->next) {
+    for (List<Sample*>::Node* node = m_samples.m_head; node; node = node->next) {
         Sample* sample = node->data;
         if (_stricmp(sample->name.c_str(), name) == 0) {
             sample->refs++;
@@ -517,8 +514,8 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
         }
         // fakematch (resolved 2026-12-24, iteration 340): ObjectList::Remove itself; the list by reference keeps its head in a register, as in
         // the original. Previous lines: commit 2e8ec187.
-        ObjectList<Sample*>& samples = m_samples;
-        ObjectList<Sample*>::Node* node = samples.Find(sample);
+        List<Sample*>& samples = m_samples;
+        List<Sample*>::Node* node = samples.Find(sample);
         if (node) {
             delete node->data;
             samples.Remove(node);
@@ -851,16 +848,10 @@ void T_56b0b0::RemoveSource(SoundSource* source)
         source->registered = false;
         if (source->is3D) {
             Stop3D(source);
-            ObjectList<SoundSource*>::Node* node = m_sources3D.Find(source);
-            if (node) {
-                m_sources3D.RemoveNode(node);
-            }
+            m_sources3D.RemoveItem(source);
         } else {
             Stop(source);
-            ObjectList<SoundSource*>::Node* node = m_sources.Find(source);
-            if (node) {
-                m_sources.RemoveNode(node);
-            }
+            m_sources.RemoveItem(source);
         }
     }
     if (source->voice != -1) {
@@ -894,11 +885,11 @@ void T_56b0b0::Update()
     // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
     CopyToRow(m_view.m[3], m_position);
     InvertRigid(m_view);
-    while (m_audible.m_head) {
-        m_audible.RemoveNode(m_audible.m_head);
-    }
-    ObjectList<SoundSource*>::Node* node;
-    for (node = m_sources3D.m_head; node; node = node->next) {
+    // fakematch: 2026-12-24 (iteration 343): Remove stays a call here because its budget share is 151 (it needs 152): twelve accessor sites
+    // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each. Was a RemoveNode view: commit 8124cf5a.
+    m_audible.RemoveAll();
+    List<SoundSource*>::Node* node;
+    for (node = m_sources3D.Head(); node; node = node->Next()) {
         SoundSource* source = node->data;
         if (source->state == 1 || source->playing || source->culled) {
             AddTailInline(m_audible, source);
@@ -911,9 +902,9 @@ void T_56b0b0::Update()
     if (m_paused) {
         return;
     }
-    if (m_audible.m_count <= m_voices3DCount) {
-        for (node = m_audible.m_head; node; node = node->next) {
-            SoundSource* source = node->data;
+    if (m_audible.Count() <= m_voices3DCount) {
+        for (node = m_audible.Head(); node; node = node->Next()) {
+            SoundSource* source = node->Data();
             Point3 position;
             const Matrix* matrix = &m_view;
             const Vector3* point = &source->position;
@@ -921,12 +912,10 @@ void T_56b0b0::Update()
             TRANSFORM_POINT();
             float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
-                if (!source->culled) {
+                if (!source->culled)
                     Stop3D(source);
-                }
-                if (source->loop) {
+                if (source->loop)
                     source->culled = 1;
-                }
                 source->state = 0;
             } else {
                 float oldMin = source->minDistance;
@@ -947,10 +936,10 @@ void T_56b0b0::Update()
             }
         }
     } else {
-        g_audibleSourceCount = m_audible.m_count;
+        g_audibleSourceCount = m_audible.Count();
         int k = 0;
-        for (node = m_audible.m_head; node; node = node->next) {
-            SoundSource* source = node->data;
+        for (node = m_audible.Head(); node; node = node->Next()) {
+            SoundSource* source = node->Data();
             float gain = 1.0f;
             Point3 position;
             const Matrix* matrix = &m_view;
@@ -1183,52 +1172,43 @@ void T_56b0b0::PlayNextSpeech(int lock)
 // FUNCTION: RALLYTROPHY 0x49ad00
 // SYMBOL: ?size@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QBEIXZ
 // std::vector<Voice>::size
-typedef void Generated_49ad00();
 
 // FUNCTION: RALLYTROPHY 0x49ad30
 // SYMBOL: ??1?$List@PAUSoundSource@@@@QAE@XZ
 // original: FUN_0049ad30
 // List<SoundSource*>::~List (inline RemoveAll, then frees the recycled nodes)
-typedef void Generated_49ad30();
 
 // FUNCTION: RALLYTROPHY 0x49ada0
-// SYMBOL: ??_GNode@?$ObjectList@PAUSample@@@@QAEPAXI@Z
+// SYMBOL: ??_GNode@?$List@PAUSample@@@@QAEPAXI@Z
 // ObjectList<Sample*>::Node scalar deleting destructor
-typedef void Generated_49ada0();
 
 
 // FUNCTION: RALLYTROPHY 0x49adc0
 // SYMBOL: ?insert@?$vector@UDeviceInfo@@V?$allocator@UDeviceInfo@@@std@@@std@@QAEXPAUDeviceInfo@@IABU3@@Z
 // std::vector<DeviceInfo>::insert(it, n, x)
-typedef void Generated_49adc0();
 
 // FUNCTION: RALLYTROPHY 0x49b000
 // SYMBOL: ?pop_front@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAEXXZ
 // std::deque<SpeechItem>::pop_front
-typedef void Generated_49b000();
 
 
 // FUNCTION: RALLYTROPHY 0x49b090
 // SYMBOL: ?insert@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QAEXPAUVoice@@IABU3@@Z
 // std::vector<Voice>::insert(it, n, x)
-typedef void Generated_49b090();
 
 // Compiler-generated functions emitted by this function (STL / implicit members).
 
 // FUNCTION: RALLYTROPHY 0x49b380
 // SYMBOL: ?_Buyback@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@IAEXXZ
 // std::deque<SpeechItem>::_Buyback
-typedef void Generated_49b380();
 
 // FUNCTION: RALLYTROPHY 0x49b4d0
 // SYMBOL: ?_Ucopy@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@IAEPAUVoice@@PBU3@0PAU3@@Z
 // std::vector<Voice>::_Ucopy
-typedef void Generated_49b4d0();
 
 // FUNCTION: RALLYTROPHY 0x49b510
 // SYMBOL: ?_Ufill@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@IAEXPAUVoice@@IABU3@@Z
 // std::vector<Voice>::_Ufill
-typedef void Generated_49b510();
 
 // Compiler-generated functions VC6 emits for this module (STL template
 // instances and implicit members). They match as compiled; each marker names
@@ -1259,7 +1239,6 @@ DequeIterator::DequeIterator()
 // FUNCTION: RALLYTROPHY 0x49b550
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@PAUSpeechItem@@PAPAU3@@Z
 // std::deque<SpeechItem>::const_iterator(ptr, map)
-typedef void Generated_49b550();
 
 
 // FUNCTION: RALLYTROPHY 0x49b570
@@ -1281,7 +1260,6 @@ void __fastcall Transpose3x3(Matrix& matrix)
 // FUNCTION: RALLYTROPHY 0x49b5a0
 // SYMBOL: ?_Construct@std@@YAXPAUVoice@@ABU2@@Z
 // std::_Construct<Voice>
-typedef void Generated_49b5a0();
 
 
 
@@ -1290,16 +1268,3 @@ typedef void Generated_49b5a0();
 // FUNCTION: RALLYTROPHY 0x49b5f0
 // SYMBOL: ??1Sample@@QAE@XZ
 // Sample::~Sample (implicit, destroys the name)
-typedef void Generated_49b5f0();
-
-// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
-typedef ObjectList<Sample*> SampleList;
-typedef ObjectList<SoundSource*> SourceList;
-template<> void SampleList::RemoveNode(Node* node) // 0x414490
-{
-    Remove(node);
-}
-template<> void SourceList::RemoveNode(Node* node) // 0x414490
-{
-    Remove(node);
-}

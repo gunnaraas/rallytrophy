@@ -101,7 +101,7 @@ public:
     BYTE unkd0[0x124 - 0xd0];
 #endif
     Sprite* texture;                   // 0x124: set by the viewport (base setter 0x4b2b30)
-    DynamicMesh* mesh;                 // 0x128: 4 vertices and 6 indices per drop
+    MeshChunk* mesh;                 // 0x128: 4 vertices and 6 indices per drop
     int dropCount;                     // 0x12c
     CarDrop* drops;                    // 0x130
     Vec3* bodyVerts;                   // 0x134: counted copies of the rain_body/hood/trunk vertices

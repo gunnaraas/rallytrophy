@@ -40,12 +40,19 @@ float g_aiOversteeringStrength = 0.8f;  // 0x500cf8
 float g_aiPathStep = 1.25f;  // 0x500cfc
 float g_aiLookAheadTime = 1.43f;  // 0x500d00: seconds
 float g_aiBrakingHardness = 1.0f;  // 0x500d04
-float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08; an unused 15.0f follows
+float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08
+float g_aiUnusedSpeed = 15.0f;  // 0x500d0c: nothing reads it
 float g_aiSlowDownHardness = 8.0f;  // 0x500d10
 float g_aiSlowDownStart = 3.0f;  // 0x500d14
 float g_aiBrakingStart = 4.0f;  // 0x500d18
 float g_aiBrakingEnd = 6.0f;  // 0x500d1c
-float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20; five unused floats follow (0.08, 0.1, 0.15, 32, 16)
+float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20
+// Nothing reads these five.
+float g_aiUnusedTuning0 = 0.08f;  // 0x500d24
+float g_aiUnusedTuning1 = 0.1f;  // 0x500d28
+float g_aiUnusedTuning2 = 0.15f;  // 0x500d2c
+float g_aiUnusedTuning3 = 32.0f;  // 0x500d30
+float g_aiUnusedTuning4 = 16.0f;  // 0x500d34
 ConfigKey g_aiKeys[8] = {   // 0x500d38
     { "DriverName", CONFIG_STRING },
     { "DriverNationality", CONFIG_INT },
@@ -81,11 +88,9 @@ AIDriver::AIDriver(Player* owner)
 
 // FUNCTION: RALLYTROPHY 0x49b960
 // SYMBOL: ??0Obstacle@@QAE@XZ
-typedef void Generated_49b960();
 
 // FUNCTION: RALLYTROPHY 0x49b9b0
 // SYMBOL: ??1Obstacle@@QAE@XZ
-typedef void Generated_49b9b0();
 
 // FUNCTION: RALLYTROPHY 0x49ba00
 AIDriver::~AIDriver()
@@ -597,7 +602,7 @@ float AIDriver::UpdatePathTarget()
     racingLinePoint.x = n.x * racingLineOffset + pathPoint.x;
     racingLinePoint.z = n.z * racingLineOffset + pathPoint.z;
 
-    // 2026-12-23 (iteration 318): fakematch: n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
+    // (tag removed 2026-12-24, iteration 344: the original's unwind states and slot show one object for both values) 2026-12-23 (iteration 318): n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
     // a separate object would need a ninth state), as UpdatePredictedTarget does with its n. Previous lines: commit 66df2da8.
     n = racingLinePoint - *POS;
     n.y = 0;
@@ -656,10 +661,7 @@ struct PathSpline {
     float Eval(float a, float b, float c, float d);
 };
 #endif
-struct DriverVelocity {
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    float x, y, z;
-};
+// 2026-12-24 (iteration 343): DriverVelocity is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 
 
 // 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).
@@ -708,7 +710,7 @@ void AIDriver::UpdatePedals()
     if (predictedOvershoot < limit) {
         predictedOvershoot = limit;
     }
-    if (seg->unk8 && car->body->vel.Length() > 5.0f) {
+    if (seg->brakingAllowed && car->body->vel.Length() > 5.0f) {
         throttle = 1.2f / ((predictedOvershoot - limit) * tuning[4] + 1.0f) * throttleWander;
         int ia = (int)predictedOvershoot;
         if ((float)ia < tuning[2]) {
@@ -1756,8 +1758,6 @@ void AIDriver::UpdateWander()
 
 // FUNCTION: RALLYTROPHY 0x49f8e0
 // SYMBOL: _$E23
-typedef void Generated_49f8e0();
 
 // FUNCTION: RALLYTROPHY 0x49f900
 // SYMBOL: _$E22
-typedef void Generated_49f900();

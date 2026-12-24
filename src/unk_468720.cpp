@@ -165,8 +165,6 @@ void Car::DisableTyreTracks()
 
 // FUNCTION: RALLYTROPHY 0x468c10
 // SYMBOL: _$E23
-typedef void Generated_468c10();
 
 // FUNCTION: RALLYTROPHY 0x468c30
 // SYMBOL: _$E22
-typedef void Generated_468c30();

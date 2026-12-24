@@ -1,0 +1,119 @@
+--- a/include/unk_4b8b10.h
++++ b/include/unk_4b8b10.h
+@@ -30,18 +30,11 @@
+     std::vector<MeshChunk*> items;     // 2026-12-24 (iteration 336): the elements are the chunks (was MeshChunk**)
+ };
+ 
+-// Out-of-line vector<MeshChunk*>::insert(pos, n, x) (0x4bc680), same layout as the plain vector.
+-// 2026-12-24 (iteration 343): with a plain std::vector<MeshChunk*> here SetDeformSource 0x4b91c0 is exact without its BudgetId call, MeshModel::operator=
+-// 0x4b8680 with `if (extra) { delete[] extra; }` and ModelObject 0x4a6ac0 with push_back; only ParallelShadow::ProjectMeshes 0x471ab0 is not
+-// (43 of 1788 bytes, 6 at best: the count of its shared expressions), so the class stays until that function is settled.
+-class MeshChunkVec : public std::vector<MeshChunk*> {
+-public:
+-    void Ins(iterator pos, int n, MeshChunk* const& x); // 0x4bc680
+-};
++// 2026-12-24 (iteration 344): MeshChunkVec was std::vector<MeshChunk*> (insert(pos, n, x) 0x4bc680). Previous lines: commit 8124cf5a.
+ 
+ struct MeshModel {
+     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
+-    MeshChunkVec chunks;                   // 0x30 (first at 0x34)
++    std::vector<MeshChunk*> chunks;    // 0x30 (first at 0x34)
+     int extraCount;                    // 0x40
+     int polyCount;                     // 0x44
+     ScenePoint* extra;                 // 0x48: extraCount points
+--- a/src/unk_4b8b10.cpp
++++ b/src/unk_4b8b10.cpp
+@@ -37,7 +37,9 @@
+ void MeshModel::operator=(const MeshModel& o)
+ {
+     int i;
+-    delete[] extra;
++    if (extra) {
++        delete[] extra;
++    }
+     delete polys;
+     for (i = 0; (unsigned)i < chunks.size(); i++)
+         delete chunks[i];
+@@ -317,7 +319,7 @@
+ 
+ // 2026-12-24 (iteration 336): ChunkVec was the std::vector. Previous lines: commit f36ec135.
+ 
+-static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
++// 2026-12-24 (iteration 344): resolved: with MeshModel::chunks a real std::vector SetDeformSource needs no BudgetId call. Previous lines: commit 8124cf5a.
+ 
+ // 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
+ // assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
+@@ -403,7 +405,6 @@
+             d->nrmB = *(ScenePoint*)((float*)sb + 3);
+         }
+     }
+-    BudgetId(1);
+     dirtyCount = 0;
+ }
+ 
+--- a/src/model_triangle_cache.cpp
++++ b/src/model_triangle_cache.cpp
+@@ -61,8 +61,6 @@
+     name = source->name;
+ }
+ 
+-static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
+-
+ // FUNCTION: RALLYTROPHY 0x4a6ac0
+ // SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
+ // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
+@@ -87,7 +85,7 @@
+     SceneVertex* vertex = chunk->vertices;
+     for (int u = 0; u < chunk->vertexCount; u++, vertex++)
+         vertex->position += vertex->normal * size;
+-    PushBack(&glow->chunks, chunk);
++    glow->chunks.push_back(chunk);
+     glow->ComputeBoundsAndSphere();
+     meshes.Insert(glow, 0);
+     boundsA = glow->bounds;
+--- a/src/unk_46fdf0.cpp
++++ b/src/unk_46fdf0.cpp
+@@ -967,26 +967,22 @@
+ #endif
+             // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
+             // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
+-            const TriangleRecord& face = *f;
+-            const ShadowPlane* planes = g_shadowPlanes;
+             // fakematch: 2026-12-24 (iteration 340): the radius by reference and dn through DotFromZ, for the count of shared expressions (was a reference to
+             // centre and radius as one struct; they are two variables, only the centre has an initialiser). Previous lines: commit 14e29c31.
+             const float& radius = g_shadowRadius;
+             const Vec3& light = LightRow(2);
+-            float dn = DotFromZ(face.normal, light);
++            float dn = DotFromZ(f->normal, light);
+             if (!(*(unsigned*)&dn & 0x80000000)) {
+                 continue;
+             }
+-            float faceRadius = face.circle.radius;
+-            const Vec3& center = face.circle.center;
++            float faceRadius = f->circle.radius;
++            const Vec3& center = f->circle.center;
+             Vec3 o;
+             o.x = g_shadowCentre.x - center.x;
+             o.y = g_shadowCentre.y - center.y;
+             o.z = g_shadowCentre.z - center.z;
+             float s = radius + faceRadius;
+-            float d = o.z * light.z;
+-            d = o.y * light.y + d;
+-            d = o.x * light.x + d;
++            float d = DotFromZ(o, light);
+             if (d > s) {
+                 continue;
+             }
+@@ -1001,9 +997,9 @@
+             // 2026-12-23 (iteration 330): the first test is (x + y) + z in the original, the other two (z + y) + x. Previous lines: commit 0acd26a1.
+             bool outside = false;
+             for (int k = 0; k < 3; k++) {
+-                if ((v0->position.x * planes[k].normal.x + v0->position.y * planes[k].normal.y) + v0->position.z * planes[k].normal.z - planes[k].dist > 0.0f
+-                    && PlaneDistance(planes[k], v1->position) > 0.0f
+-                    && PlaneDistance(planes[k], v2->position) > 0.0f) {
++                if ((v0->position.x * g_shadowPlanes[k].normal.X() + v0->position.y * g_shadowPlanes[k].normal.y) + v0->position.z * g_shadowPlanes[k].normal.z - g_shadowPlanes[k].dist > 0.0f
++                    && PlaneDistance(g_shadowPlanes[k], v1->position) > 0.0f
++                    && PlaneDistance(g_shadowPlanes[k], v2->position) > 0.0f) {
+                     outside = true;
+                     break;
+                 }

@@ -100,13 +100,13 @@ void Car::UpdatePointVelocities()
     F_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
     F_STORE(ctrl3);
-    p = vec20d0;
+    p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
     F_STORE(ctrl5);
-    p = vec203c;
+    p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
@@ -120,41 +120,7 @@ void Car::UpdatePointVelocities()
 // 2026-12-24 (iteration 336): G_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
 
 // The Car members this function touches.
-struct G_Car {
-    BYTE unk0[0x24];
-    CarBody* body;                     // 0x24
-    BYTE unk28[0x1018 - 0x28];
-    Vec3 vec1018;                      // 0x1018
-    Vec3 vec1024;                      // 0x1024
-    BYTE unk1030[0x12bc - 0x1030];
-    Vec3 vec12bc;                      // 0x12bc
-    Vec3 vec12c8;                      // 0x12c8
-    Vec3 vec12d4;                      // 0x12d4
-    Vec3 vec12e0;                      // 0x12e0
-    BYTE unk12ec[0x1380 - 0x12ec];
-    float gain;                        // 0x1380
-    BYTE unk1384[0x139c - 0x1384];
-    Vec3 ctrl2;                        // 0x139c
-    Vec3 ctrl3;                        // 0x13a8
-    Vec3 ctrl4;                        // 0x13b4
-    Vec3 ctrl5;                        // 0x13c0
-    Vec3 ctrl6;                        // 0x13cc
-    Vec3 ctrl7;                        // 0x13d8
-    Vec3 ctrl8;                        // 0x13e4
-    Vec3 ctrl9;                        // 0x13f0
-    Vec3 ctrl10;                       // 0x13fc
-    Vec3 ctrl11;                       // 0x1408
-    BYTE unk1414[0x1f30 - 0x1414];
-    SpringFollower follower0;          // 0x1f30
-    SpringFollower follower1;          // 0x1f4c
-    BYTE unk1f68[0x203c - 0x1f68];
-    Vec3 vec203c;                      // 0x203c
-    BYTE unk2048[0x20d0 - 0x2048];
-    Vec3 vec20d0;                      // 0x20d0
-    BYTE unk20dc[0x1c730 - 0x20dc];
-    int flag1c730;                     // 0x1c730
-    int flag1c734;                     // 0x1c734
-};
+// 2026-12-24 (iteration 343): G_Car is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -292,7 +258,7 @@ void Car::UpdateSpringPoints(float dt)
         G_AddRev(ctrl3, ctrl2);
     }
     {
-        G_Copy(p, vec20d0);
+        G_Copy(p, driverHeadPosition);
         p += (const Vec3&)driverLoc;
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
@@ -305,7 +271,7 @@ void Car::UpdateSpringPoints(float dt)
         G_Mul(ctrl5, factor);
     }
     {
-        G_Copy(p, vec203c);
+        G_Copy(p, coDriverHeadPosition);
         p += (const Vec3&)coDriverLoc;
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
@@ -488,7 +454,7 @@ struct H_Body {
 
 // Adds the offset to a position (inline function with pointer arguments in the original).
 // 2026-12-15 (iteration 240): takes the part's SceneNode::position (was `inline void H_AddPos(H_Vec* p, const Vec3* o)`).
-inline void H_AddPos(ScenePoint* p, const RawVec3* o)
+inline void H_AddPos(Vec3* p, const RawVec3* o)
 {
     float a = o->x; p->x = a + p->x;
     a = o->y; p->y = a + p->y;
@@ -500,6 +466,12 @@ inline float H_Dot(const H_Vec* a, const float* b)
     return a->x * b[0] + a->y * b[1] + a->z * b[2];
 }
 
+// 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
+// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
+static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
+static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
+static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
@@ -555,7 +527,7 @@ inline void H_NormalizeZYX(float* v)
 // History: analysis/history/unk_452b20.md
 void Car::UpdateVisuals(float k)
 {
-    if (rainy && set1ff8) {
+    if (rainy && wiperAnim) {
         float t = wiperPhase + wiperPhase;
         if (!(t < 1.0f)) {
             t = 2.0f - t;
@@ -572,7 +544,7 @@ void Car::UpdateVisuals(float k)
         if (!(t2 < 1.0f)) {
             t2 = 2.0f - t2;
         }
-        set1ff8->Interp(t2);
+        wiperAnim->Interp(t2);
         float a2 = range1;
         a2 *= t2;
         a2 += wiper1Angle[0];
@@ -627,17 +599,17 @@ void Car::UpdateVisuals(float k)
         m.m[10] = c;
         hoodCrash->local.Multiply(&hoodMatrix, &m);
     }
-    static float shakeGain = unkfe8.x;
+    static float shakeGain = steeringShake.x;
     static Vec3 up(0.0f, 1.0f, 0.0f);
     static Vec3 fwd(0.0f, 0.0f, 1.0f);
     SceneTransform basis;
     float speed = body->vel.Length();
     float steer = steerAnalog;
     float f1 = 0.0f;
-    float a = (float)fabs(unk1e00);
-    if (a > unkfe8.y) {
-        if (a < unkfe8.z) {
-            f1 = (a - unkfe8.y) / (unkfe8.z - unkfe8.y);
+    float a = (float)fabs(aligningTorque);
+    if (a > steeringShake.y) {
+        if (a < steeringShake.z) {
+            f1 = (a - steeringShake.y) / (steeringShake.z - steeringShake.y);
         } else {
             f1 = 1.0f;
         }
@@ -710,16 +682,16 @@ void Car::UpdateVisuals(float k)
         o->local.FromAxisAngle(fwd, angle);
         o->local.Multiply(&basis);
     }
-    if (obj2020) {
-        obj2020->Detach();
+    if (leftArm) {
+        leftArm->Detach();
     }
-    if (obj2024) {
-        obj2024->Detach();
+    if (rightArm) {
+        rightArm->Detach();
     }
     steerHalf = (steer + 1.0f) * 0.5f;
     if (leftArmAnim) {
         ModelObject* p = leftArmAnim->owner;
-        obj2020 = p;
+        leftArm = p;
         if (p) {
             p->position.x = leftArmAnim->position.x;
             p->position.y = leftArmAnim->position.y;
@@ -743,7 +715,7 @@ void Car::UpdateVisuals(float k)
         shifting = 1;
         if (transmissionAnim) {
             ModelObject* p = transmissionAnim->owner;
-            obj2024 = p;
+            rightArm = p;
             if (p) {
                 p->position.x = transmissionAnim->position.x;
                 p->position.y = transmissionAnim->position.y;
@@ -753,7 +725,7 @@ void Car::UpdateVisuals(float k)
         }
     } else if (rightArmAnim) {
         ModelObject* p = rightArmAnim->owner;
-        obj2024 = p;
+        rightArm = p;
         if (p) {
             p->position.x = rightArmAnim->position.x;
             p->position.y = rightArmAnim->position.y;
@@ -807,22 +779,22 @@ scaled:
     vec20b8.x = loc.x * gain2 + keep2 * vec20b8.x;
     vec20b8.y = loc.y * gain2 + keep2 * vec20b8.y;
     vec20b8.z = loc.z * gain2 + keep2 * vec20b8.z;
-    if (obj201c) {
-        ModelObject* p = obj201c;
+    if (driverHead) {
+        ModelObject* p = driverHead;
         float t = loc.x * 0.024f;
-        p->position.x = vec20d0.x - t;
-        p->position.y = vec20d0.y - loc.y * 0.02f;
-        p->position.z = vec20d0.z - loc.z * 0.02f;
+        p->position.x = driverHeadPosition.x - t;
+        p->position.y = driverHeadPosition.y - loc.y * 0.02f;
+        p->position.z = driverHeadPosition.z - loc.z * 0.02f;
         H_AddPos(&p->position, &driverLoc);
-        if (obj2018) {
-            ModelObject* q = obj2018;
-            q->position.x = vec20c4.x - t;
-            q->position.y = vec20c4.y - loc.y * 0.024f;
-            q->position.z = vec20c4.z - loc.z * 0.016f;
+        if (driverBody) {
+            ModelObject* q = driverBody;
+            q->position.x = driverBodyPosition.x - t;
+            q->position.y = driverBodyPosition.y - loc.y * 0.024f;
+            q->position.z = driverBodyPosition.z - loc.z * 0.016f;
             H_AddPos(&q->position, &driverLoc);
         }
-        if (obj2020) {
-            ModelObject* q = obj2020;
+        if (leftArm) {
+            ModelObject* q = leftArm;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -841,12 +813,12 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&obj2020->local.m[4], &dir2.x, &obj2020->local.m[0]);
-            obj2020->position.z = obj2020->position.z - loc.z * 0.008f;
-            H_AddPos(&obj2020->position, &driverLoc);
+            X87Cross(&leftArm->local.m[4], &dir2.x, &leftArm->local.m[0]);
+            leftArm->position.z = leftArm->position.z - loc.z * 0.008f;
+            H_AddPos(&leftArm->position, &driverLoc);
         }
-        if (obj2024) {
-            ModelObject* q = obj2024;
+        if (rightArm) {
+            ModelObject* q = rightArm;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -865,9 +837,9 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&obj2024->local.m[4], &dir2.x, &obj2024->local.m[0]);
-            obj2024->position.z = obj2024->position.z - loc.z * 0.008f;
-            H_AddPos(&obj2024->position, &driverLoc);
+            X87Cross(&rightArm->local.m[4], &dir2.x, &rightArm->local.m[0]);
+            rightArm->position.z = rightArm->position.z - loc.z * 0.008f;
+            H_AddPos(&rightArm->position, &driverLoc);
         }
         H_Vec w;
         float wa = loc.x * -0.3f;
@@ -927,11 +899,9 @@ scaled:
 
 // FUNCTION: RALLYTROPHY 0x454cf0
 // SYMBOL: _$E20
-typedef void Generated_454cf0();
 
 // FUNCTION: RALLYTROPHY 0x454d00
 // SYMBOL: _$E19
-typedef void Generated_454d00();
 
 // ---- F: interior tilt (0x454d10) ----
 
@@ -1002,9 +972,9 @@ void Car::UpdateDriverTilt()
     { float q = v.y * b->local.m[1]; q = v.z * b->local.m[2] + q; d.x = v.x * b->local.m[0] + q; }
     { float q = v.y * b->local.m[5]; q = v.z * b->local.m[6] + q; d.y = v.x * b->local.m[4] + q; }
     { float q = v.y * b->local.m[9]; q = v.z * b->local.m[10] + q; d.z = v.x * b->local.m[8] + q; }
-    ModelObject* a = obj2028;
+    ModelObject* a = coDriverBody;
     if (a) {
-        Vec3 t = vec2030;
+        Vec3 t = coDriverBodyPosition;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.024f;
         t.z = t.z - d.z * 0.016f;
@@ -1013,9 +983,9 @@ void Car::UpdateDriverTilt()
         a->position.y += coDriverLoc.y;
         a->position.z += coDriverLoc.z;
     }
-    ModelObject* q = obj202c;
+    ModelObject* q = coDriverHead;
     if (q) {
-        Vec3 t = vec203c;
+        Vec3 t = coDriverHeadPosition;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.02f;
         t.z = t.z - d.z * 0.02f;
@@ -1043,7 +1013,6 @@ void Car::UpdateDriverTilt()
 
 // FUNCTION: RALLYTROPHY 0x455060
 // SYMBOL: _$E22
-typedef void Generated_455060();
 
 // 2026-12-23 (iteration 320): `#pragma function(strcmp)` retired with the strcmp calls of LoadDriver (they are _stricmp).
 
@@ -1108,53 +1077,7 @@ public:
 };
 #endif
 // Car fields written by LoadDriver.
-struct LoadDriverView {
-    BYTE unk0[0x24];
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    void* body;                        // 0x24
-#endif
-    class CarBody* body;               // 0x24
-    BYTE unk28[0xfa4 - 0x28];
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    void* cache;                       // 0xfa4
-#endif
-    CarTextureCache* cache;            // 0xfa4
-    BYTE unkfa8[4];
-    BYTE materials[4];                 // 0xfac
-    BYTE unkfb0[0x2018 - 0xfb0];
-#if 0 // 2026-12-15 (iteration 245): LoadDriverObject is ModelObject
-    LoadDriverObject* driverBody;      // 0x2018
-    LoadDriverObject* driverHead;      // 0x201c
-    BYTE unk2020[0x2028 - 0x2020];
-    LoadDriverObject* coDriverBody;    // 0x2028
-    LoadDriverObject* coDriverHead;    // 0x202c
-#endif
-    ModelObject* driverBody;           // 0x2018
-    ModelObject* driverHead;           // 0x201c
-    BYTE unk2020[0x2028 - 0x2020];
-    ModelObject* coDriverBody;         // 0x2028
-    ModelObject* coDriverHead;         // 0x202c
-    float coBodyPos[3];                // 0x2030
-    float coHeadPos[3];                // 0x203c
-    BYTE unk2048[0x2080 - 0x2048];
-#if 0 // 2026-12-15 (iteration 239): MeshSet (LoadDriverMeshSet retired)
-    LoadDriverMeshSet* armLeftLo;      // 0x2080
-    LoadDriverMeshSet* armLeftHi;      // 0x2084
-    LoadDriverMeshSet* armRightLo;     // 0x2088
-    LoadDriverMeshSet* armRightHi;     // 0x208c
-    LoadDriverMeshSet* transLo;        // 0x2090
-    LoadDriverMeshSet* transHi;        // 0x2094
-#endif
-    MeshSet* armLeftLo;      // 0x2080
-    MeshSet* armLeftHi;      // 0x2084
-    MeshSet* armRightLo;     // 0x2088
-    MeshSet* armRightHi;     // 0x208c
-    MeshSet* transLo;        // 0x2090
-    MeshSet* transHi;        // 0x2094
-    BYTE unk2098[0x20c4 - 0x2098];
-    float driverBodyPos[3];            // 0x20c4
-    float driverHeadPos[3];            // 0x20d0
-};
+// 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
 // std::string operations the original keeps out of line at some call sites and expands inline at others (VC6 spends
@@ -1228,6 +1151,8 @@ struct LDStd : std::string {
 // 2026-12-24 (iteration 340): with std::string, Vec3 positions and SetZero(Vec3&) (so without LDStd and the Bal calls) every call is right and 10
 // bytes differ: the operand order of `len + n` and `ptr + len` in the last five appends. With the positions copied member by member the order is
 // right, but four inline sites are missing at the end.
+// 2026-12-24 (iteration 344): with one inferred inline call per optional set (its slot, the material list or Load) the sites are there with the
+// member-wise copies too, and the same 10 bytes differ: only the operand order is left (temporaries' numbers modulo 1024, as in LoadRallyData 0x442b20).
 // path is an LDStd (std::string subclass, Grow/Eos/AppendOut out of line); the swapped sites use the real
 // std::string assign/append.
 // History: analysis/history/unk_452b20.md
@@ -1236,13 +1161,13 @@ void Car::LoadDriver(const char* dir)
     int i;
     LDStd path;
     {
-        float* v = &vec20c4.x;
+        float* v = &driverBodyPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec20d0.x;
+        v = &driverHeadPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec2030.x;
+        v = &coDriverBodyPosition.x;
         v[0] = v[1] = v[2] = 0;
-        v = &vec203c.x;
+        v = &coDriverHeadPosition.x;
         v[0] = v[1] = v[2] = 0;
     }
     path.AssignA(dir);
@@ -1261,20 +1186,20 @@ void Car::LoadDriver(const char* dir)
         const char* name = !part->name ? NullStr::Get() : part->name;
 #endif
         ModelObject* part = driver.parts[i];
-        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
+        const char* name = part->name.c_str();
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
-        if (!_stricmp(name, "driver_body")) {
+        if (!_stricmp(name, kDriverBodyName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj2018 = o;
-            vec20c4.x = o->position.x;
-            vec20c4.y = o->position.y;
-            vec20c4.z = o->position.z;
-        } else if (!_stricmp(name, "driver_head")) {
+            driverBody = o;
+            driverBodyPosition.x = o->position.x;
+            driverBodyPosition.y = o->position.y;
+            driverBodyPosition.z = o->position.z;
+        } else if (!_stricmp(name, kDriverHeadName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj201c = o;
-            vec20d0.x = o->position.x;
-            vec20d0.y = o->position.y;
-            vec20d0.z = o->position.z;
+            driverHead = o;
+            driverHeadPosition.x = o->position.x;
+            driverHeadPosition.y = o->position.y;
+            driverHeadPosition.z = o->position.z;
         }
     }
     for (i = 0; i < (int)driver.objects.size(); i++) {
@@ -1296,20 +1221,20 @@ void Car::LoadDriver(const char* dir)
         const char* name = !part->name ? NullStr::Get() : part->name;
 #endif
         ModelObject* part = coDriver.parts[i];
-        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
-        if (!_stricmp(name, "co_driver_body")) {
+        const char* name = part->name.c_str();
+        if (!_stricmp(name, kCoDriverBodyName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj2028 = o;
-            vec2030.x = o->position.x;
-            vec2030.y = o->position.y;
-            vec2030.z = o->position.z;
+            coDriverBody = o;
+            coDriverBodyPosition.x = o->position.x;
+            coDriverBodyPosition.y = o->position.y;
+            coDriverBodyPosition.z = o->position.z;
             o->AttachTo(body);
-        } else if (!_stricmp(name, "co_driver_head")) {
+        } else if (!_stricmp(name, kCoDriverHeadName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            obj202c = o;
-            vec203c.x = o->position.x;
-            vec203c.y = o->position.y;
-            vec203c.z = o->position.z;
+            coDriverHead = o;
+            coDriverHeadPosition.x = o->position.x;
+            coDriverHeadPosition.y = o->position.y;
+            coDriverHeadPosition.z = o->position.z;
             o->AttachTo(body);
         }
     }
@@ -1403,7 +1328,7 @@ void Car::LoadWipers(const std::string& dir)
     // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
     MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
-    set1ff8 = wipers;
+    wiperAnim = wipers;
     wipers->Load(&file);
     for (int i = 0; i < (int)file.objects.size(); i++) {
         delete file.objects[i];
@@ -1430,7 +1355,7 @@ void Car::LoadWipers(const std::string& dir)
 // A named append destination preserves the target pointer/count register allocation.
 void Car::LoadRainDrops(const std::string& dir)
 {
-    if (set1ff8 == 0) {
+    if (wiperAnim == 0) {
         return;
     }
     std::string path(dir);
@@ -1473,8 +1398,6 @@ void Car::LoadRainDrops(const std::string& dir)
 
 // FUNCTION: RALLYTROPHY 0x4563b0
 // SYMBOL: _$E28
-typedef void Generated_4563b0();
 
 // FUNCTION: RALLYTROPHY 0x4563d0
 // SYMBOL: _$E27
-typedef void Generated_4563d0();

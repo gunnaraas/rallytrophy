@@ -28,6 +28,11 @@ Sprite::Sprite(const char* text)
     InitDefaults();
 }
 
+// FUNCTION: RALLYTROPHY 0x4a86d0
+Sprite::~Sprite()
+{
+}
+
 // 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
 #if 0
 static __forceinline void SetColor(float* c, float r, float g, float b, float a)
@@ -76,12 +81,7 @@ void Sprite::InitDefaults()
     unkc8 = 0;
     unkcc = 0;
     unkd0 = 0;
-    unkc0 = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x4a86d0
-Sprite::~Sprite()
-{
+    drawLast = 0;
 }
 
 
@@ -116,11 +116,11 @@ void Sprite::Assign(const Sprite* other)
     zBias = other->zBias;
     name = other->name;
     unkb4 = other->unkb4;
-    unkb8 = other->unkb8;
-    unkbc = other->unkbc;
+    surfaceId = other->surfaceId;
+    effectKind = other->effectKind;
     unkc4 = 0;
     unkc8 = 0;
     unkcc = 0;
     unkd0 = 0;
-    unkc0 = 0;
+    drawLast = 0;
 }

@@ -40,8 +40,6 @@ struct WarpPoint {
 };
 
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): PinnedString is retired: its three users have a real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 
 #endif

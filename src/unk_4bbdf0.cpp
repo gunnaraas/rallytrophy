@@ -1,84 +1,12 @@
 // Renderer plugin loader T_56b980 (0x4bbdf0-0x4bc1db).
 #include "rallytrophy.h"
 
-typedef List<RenderDevice*> RenderDeviceList;
-typedef List<Plugin*> PluginList;
 
 // FUNCTION: RALLYTROPHY 0x4aecf0
 // SYMBOL: ?AddTail@?$List@PAVRenderDevice@@@@QAEXPAVRenderDevice@@@Z
-template<> void RenderDeviceList::AddTail(RenderDevice* item)
-{
-    AdapterNode* node = m_free;
-    if (!node) {
-        node = (AdapterNode*)operator new(sizeof(AdapterNode));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else {
-            node = 0;
-        }
-    } else {
-        m_free = node->next;
-        m_freeCount--;
-    }
-    AdapterNode* tail = m_tail;
-    node->data = item;
-    node->prev = tail;
-    node->next = 0;
-    if (tail) {
-        m_tail = node;
-        tail->next = node;
-        m_count++;
-        return;
-    }
-    m_head = node;
-    m_tail = node;
-    m_count++;
-}
-
-template<> void PluginList::AddTail(Plugin* item)
-{
-    Node* node = m_free;
-    if (!node) {
-        node = (Node*)operator new(sizeof(Node));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else {
-            node = 0;
-        }
-    } else {
-        m_free = node->next;
-        m_freeCount--;
-    }
-    Node* tail = m_tail;
-    node->data = item;
-    node->prev = tail;
-    node->next = 0;
-    if (tail) {
-        m_tail = node;
-        tail->next = node;
-        m_count++;
-        return;
-    }
-    m_head = node;
-    m_tail = node;
-    m_count++;
-}
 
 // FUNCTION: RALLYTROPHY 0x414490
-// SYMBOL: ?RemoveNode@?$List@PAVRenderDevice@@@@QAEXPAUNode@1@@Z
-template<> void RenderDeviceList::RemoveNode(AdapterNode* node)
-{
-    Remove(node);
-}
-
-template<> void PluginList::RemoveNode(Node* node)
-{
-    Remove(node);
-}
+// SYMBOL: ?Remove@?$List@PAVRenderDevice@@@@QAEXPAUNode@1@@Z
 
 // FUNCTION: RALLYTROPHY 0x4bbdf0
 RenderPluginLoader::RenderPluginLoader()
@@ -89,18 +17,8 @@ RenderPluginLoader::RenderPluginLoader()
 RenderPluginLoader::~RenderPluginLoader()
 {
     UnloadPlugins();
-    while (m_plugins.m_head) {
-        List<Plugin*>::Node* node = m_plugins.m_head;
-        if (node->data) {
-            delete node->data;
-        }
-        m_plugins.RemoveNode(node);
-    }
-    while (m_devices.m_head) {
-        AdapterNode* node = m_devices.m_head;
-        delete node->data;
-        m_devices.RemoveNode(node);
-    }
+    m_plugins.DeleteAll();
+    m_devices.DeleteAll();
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbf60

@@ -31,9 +31,7 @@
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
 // original has no EH frame for a by-value HudPoint (empty dtor).
-struct H3a_Point {
-    float x, y;
-};
+// 2026-12-24 (iteration 343): H3a_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 336): H3a_Rect was the UIRect (include/unk_450ee0.h). Previous lines: commit f36ec135.
 
 
@@ -112,14 +110,14 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
 
 
 // FUNCTION: RALLYTROPHY 0x4295c0
-void UIRect::SetTopLeft(HudPoint p)
+void UIRect::SetTopLeft(Vec2 p)
 {
     left = p.x;
     top = p.y;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295d0
-void UIRect::SetBottomRight(HudPoint p)
+void UIRect::SetBottomRight(Vec2 p)
 {
     right = p.x;
     bottom = p.y;
@@ -133,7 +131,6 @@ MenuScreen2A8::MenuScreen2A8()
 
 // FUNCTION: RALLYTROPHY 0x429740
 // SYMBOL: ??_GMenuScreen2A8@@UAEPAXI@Z
-typedef void Generated_429740();
 
 // FUNCTION: RALLYTROPHY 0x429760
 MenuScreen2A8::~MenuScreen2A8()
@@ -354,7 +351,7 @@ int MenuScreen2A8::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = MouseState::cursor;
+            Vec2 mouse = MouseState::cursor;
             if (m_items[9]->Contains(mouse)) {
                 dir--;
             }
@@ -447,7 +444,7 @@ int MenuScreen2A8::Frame()
             text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
-            HudPoint scale = *game->GetScale();
+            Vec2 scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
@@ -457,7 +454,7 @@ int MenuScreen2A8::Frame()
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
-                HudPoint pos;
+                Vec2 pos;
                 pos.x = kListX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
@@ -546,11 +543,9 @@ void MenuScreen2A8::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x42c280
 // SYMBOL: _$E34
-typedef void Generated_42c280();
 
 // FUNCTION: RALLYTROPHY 0x42c2a0
 // SYMBOL: _$E33
-typedef void Generated_42c2a0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
