@@ -75,10 +75,10 @@ public:
 };
 
 // ---- Group FB-2: LoadSlot ----
-extern int DAT_00501334;               // player count of the loaded slot
+extern int g_playerCount;               // player count of the loaded slot [0x501334]
 extern int DAT_00501460;
-extern char DAT_00501338[][30];        // player names of the loaded slot
-extern int DAT_005013ec[];             // player ids of the loaded slot
+extern char g_playerNames[][30];        // player names of the loaded slot [0x501338]
+extern int g_playerIcons[];             // player ids of the loaded slot [0x5013ec]
 
 // The VC6 std::string layout with the original's inline-expansion choices: _Tidy, assign(const char*, n) (0x404ba0)
 // and append (0x403ba0) are separate functions.
@@ -161,10 +161,10 @@ typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 
 // ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 extern int DAT_00501460;
-extern int DAT_0050145c;
-extern int DAT_00501334;
-extern int DAT_005013ec[];             // one dword per player
-extern DWORD DAT_004fa2e4[];           // cipher key of relay.sav
+extern int g_damageEnabled;  // 0x50145c
+extern int g_playerCount;  // 0x501334
+extern int g_playerIcons[];             // one dword per player [0x5013ec]
+extern DWORD g_relayCipherKey[];           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
 class FB3_Cipher {
@@ -221,7 +221,7 @@ void SaveGame::SaveSlot(int slot)
     File* file;
     FB1_Path path;
     SlotPlayerRecord rec;
-    if (DAT_00501458) {
+    if (g_arcadeMode) {
         path.AssignCall("savegame/arcade", strlen("savegame/arcade"));
     } else {
         path.AssignCall("savegame/rally", strlen("savegame/rally"));
@@ -237,8 +237,8 @@ void SaveGame::SaveSlot(int slot)
     file->Write(&magic, 4);
     file->Write(this, 0x6c);
     rec.size = 0x74;
-    if (DAT_00501458) {
-        RaceMode* race = DAT_00501450;
+    if (g_arcadeMode) {
+        RaceMode* race = g_netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
@@ -258,7 +258,7 @@ void SaveGame::SaveSlot(int slot)
             file->Write(&rec, 0x74);
         }
     } else {
-        RaceMode* race = DAT_00501450;
+        RaceMode* race = g_netRace;
         for (int i = 0; i < (int)race->m_players.size(); i++) {
             Player* p = race->m_players[i];
             strcpy(rec.name, p->name);
@@ -308,7 +308,7 @@ int SaveGame::LoadSlot(int slot)
     int magic1, magic2;
     SlotPlayerRecord rec;
     FB2_LoadPath path;
-    if (DAT_00501458) {
+    if (g_arcadeMode) {
         path.Set("savegame/arcade");
     } else {
         path.Set("savegame/rally");
@@ -328,12 +328,12 @@ fail:
         return 0;
     }
     file->Read(this, 0x6c);
-    DAT_0050132c = pad2c;
+    g_difficulty = pad2c;
     int n = kind;
-    DAT_00501334 = n;
+    g_playerCount = n;
     DAT_00501460 = 0;
-    if (DAT_00501458) {
-        RaceMode* race = DAT_00501450;
+    if (g_arcadeMode) {
+        RaceMode* race = g_netRace;
         int vl = value;
         int ix = index;
         race->unk28 = ix;
@@ -344,8 +344,8 @@ fail:
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
             p->unk20 = rec.id;
-            strcpy(DAT_00501338[i], rec.name);
-            DAT_005013ec[i] = rec.id;
+            strcpy(g_playerNames[i], rec.name);
+            g_playerIcons[i] = rec.id;
             p->unk24 = rec.unk28;
             p->carModel = rec.flags;
             for (int k = 0; k < 10; k++) {
@@ -383,7 +383,7 @@ fail:
             race->AddPlayer(p);
         }
     } else {
-        RaceMode* race = DAT_00501450;
+        RaceMode* race = g_netRace;
         int vl = value;
         int ix = index;
         race->unk28 = ix;
@@ -394,8 +394,8 @@ fail:
             Player* p = new Player(i + 1, 0);
             p->SetName(rec.name);
             p->unk20 = rec.id;
-            strcpy(DAT_00501338[i], rec.name);
-            DAT_005013ec[i] = rec.id;
+            strcpy(g_playerNames[i], rec.name);
+            g_playerIcons[i] = rec.id;
             p->unk24 = rec.unk28;
             p->carModel = rec.flags;
             if (n == 1 && !(rec.flags & 1)) {
@@ -481,7 +481,7 @@ fail:
 // History: analysis/history/unk_44d260.md
 int SaveGame::LoadRelay()
 {
-    DAT_00501472 = 0;
+    g_relayRace = 0;
     if (!File::Exists("savegame/relay.sav")) {
         return false;
     }
@@ -506,7 +506,7 @@ int SaveGame::LoadRelay()
         file->Close();
         delete file;
         FB3_Cipher cipher;
-        cipher.Decrypt((DWORD*)buffer, DAT_004fa2e4, size >> 2);
+        cipher.Decrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
     }
     FB3_Save* save = (FB3_Save*)this;
     memcpy(&save->body, buffer, FB3_BODY_SIZE);
@@ -515,24 +515,24 @@ int SaveGame::LoadRelay()
         delete[] buffer;
         return false;
     }
-    DAT_00501464 = 1;
-    DAT_0050132c = save->body.level;
+    g_gameMode = 1;
+    g_difficulty = save->body.level;
     int rally = save->body.rally;
     int stage = save->body.stage;
     // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
-    if (DAT_0056b0c8->trackSelect.GetStageCount(rally) < stage) {
+    if (g_game->trackSelect.GetStageCount(rally) < stage) {
         delete[] buffer;
         return false;
     }
-    RaceMode* race = DAT_00501450;
+    RaceMode* race = g_netRace;
     race->unk28 = rally;
     race->unk2c = stage;
     Player* player = new Player(1, 0);
     player->SetName(save->body.name);
     int kind = save->body.kind;
-    strcpy(DAT_00501338[0], save->body.name);
+    strcpy(g_playerNames[0], save->body.name);
     player->unk20 = kind;
-    DAT_005013ec[0] = kind;
+    g_playerIcons[0] = kind;
     int u8 = save->body.unk8c;
     player->unk24 = u8;
     player->carModel = save->body.flags & 0xff;
@@ -584,15 +584,15 @@ int SaveGame::LoadRelay()
         }
     }
     delete[] buffer;
-    DAT_0050145c = 1;
-    DAT_00501458 = 0;
-    DAT_00501454 = 0;
-    DAT_0050132c = save->body.level;
+    g_damageEnabled = 1;
+    g_arcadeMode = 0;
+    g_networkGame = 0;
+    g_difficulty = save->body.level;
     DAT_00501460 = 0;
-    DAT_00501468 = 1;
-    DAT_00501464 = 1;
-    DAT_00501334 = 1;
-    DAT_00501472 = 1;
+    g_lapCount = 1;
+    g_gameMode = 1;
+    g_playerCount = 1;
+    g_relayRace = 1;
     return true;
 }
 
@@ -606,7 +606,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     FB3_Stats tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
-    RaceMode* race = DAT_00501450;
+    RaceMode* race = g_netRace;
     Car* car = race->m_localPlayer->car;
     int slot = 1;
     if (advance) {
@@ -654,7 +654,7 @@ void SaveGame::SaveRelay(int level, bool advance)
         out += sizeof(FB3_Stats);
     }
     FB3_Cipher cipher;
-    cipher.Encrypt((DWORD*)buffer, DAT_004fa2e4, size >> 2);
+    cipher.Encrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
     file->Write(buffer, size);
     delete[] buffer;
     file->Close();
@@ -666,7 +666,7 @@ inline float FB3_PassFloat(float v) { return v; }
 // FUNCTION: RALLYTROPHY 0x44e650
 void SaveGame::SaveStats()
 {
-    RaceMode* race = DAT_00501450;
+    RaceMode* race = g_netRace;
     int stage = race->unk28;
     Player* player = race->m_localPlayer;
     int step = race->unk2c;
@@ -685,7 +685,7 @@ void SaveGame::SaveStats()
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     FB1_Path path;
-    if (DAT_00501458) {
+    if (g_arcadeMode) {
         path.AssignB("savegame/arcade");
     } else {
         path.AssignB("savegame/rally");
@@ -713,7 +713,7 @@ struct FB1_GameView {
     BYTE unk0[0xd40];
     int position[2];                   // 0xd40: index, value (read as a pair)
 };
-#define FB1_GAME ((FB1_GameView*)DAT_0056b0c8)
+#define FB1_GAME ((FB1_GameView*)g_game)
 
 // std::vector::size() as the original expands it inline (null begin -> 0).
 inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
@@ -724,12 +724,12 @@ inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(
 // History: analysis/history/unk_44d260.md
 void SaveGame::FillHeader()
 {
-    RaceMode* race = DAT_00501450;
+    RaceMode* race = g_netRace;
     int* position = FB1_GAME->position;
     kind = FB1_Count(race->m_localPlayers);
     index = position[0] + 1;
     value = position[1] + 1;
-    pad2c = DAT_0050132c;
+    pad2c = g_difficulty;
     Player* local = race->m_localPlayer;
     count1 = local->place;
     count2 = local->rank;

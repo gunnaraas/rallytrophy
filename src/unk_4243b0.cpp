@@ -22,14 +22,14 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 
-extern float DAT_0057ba00;
+extern float g_mouseX;  // 0x57ba00
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
 // 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 class InputConfig {
 public:
     void ConfigureDevices();           // 0x497d80
 };
-extern InputConfig* DAT_0056b0b4_;
+extern InputConfig* g_controllerInput_;  // 0x56b0b4
 
 // 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
 // (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
@@ -60,7 +60,7 @@ void WrappedGlyphFont::SetColor(ColorArg c)
 // first float is DAT_0057ba00). Old text below the function.
 Vec2* MouseInput::GetPosition()
 {
-    return (Vec2*)&DAT_0057ba00;
+    return (Vec2*)&g_mouseX;
 }
 #if 0
 HudPoint* __stdcall GetMousePosition()
@@ -107,7 +107,7 @@ int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
     while (true) {
         int r = Frame();
         if (r == -1) break;
-        if (r == 0) DAT_0056b0b4_->ConfigureDevices();
+        if (r == 0) g_controllerInput_->ConfigureDevices();
     }
     return -1;
 }
@@ -211,7 +211,7 @@ public:
     C_Pt GetBottomRight();  // 0x4243f0
 };
 #define CI(i) ((C_Item*)m_items[i])
-extern ConfigKey DAT_004f64c8[];   // controlmenu.ini key table (28 keys)
+extern ConfigKey g_controlMenuKeys[];   // controlmenu.ini key table (28 keys) [0x4f64c8]
 class MouseInput;
 
 extern float DAT_004e150c, DAT_004e1500, DAT_004e1504, DAT_004e1508;   // 1500/1504/1508: 520.0f, 54.0f, 142.0f (screen layout)
@@ -229,12 +229,12 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 int MenuScreen8DC::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -245,26 +245,26 @@ int MenuScreen8DC::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 6; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                     m_game->Play(0);
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 5) {
                 done = 1;
             } else {
@@ -274,10 +274,10 @@ int MenuScreen8DC::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -293,39 +293,39 @@ int MenuScreen8DC::Frame()
             int cy = (int)(CI(m_selected)->GetTopLeft().y +
                            (CI(m_selected)->GetBottomRight().y - CI(m_selected)->GetTopLeft().y) * 0.5f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
+            g_mouseInput->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
         }
         for (int i = 0; i < 6; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[8]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            if (m_items[8]->Contains(*g_mouseInput->GetPosition())) dir--;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[6]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            if (m_items[6]->Contains(*g_mouseInput->GetPosition())) dir--;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[10]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            if (m_items[10]->Contains(*g_mouseInput->GetPosition())) dir--;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[12]->Contains(*DAT_0056b0c0->GetPosition())) dir--;
+            if (m_items[12]->Contains(*g_mouseInput->GetPosition())) dir--;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[9]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            if (m_items[9]->Contains(*g_mouseInput->GetPosition())) dir++;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[7]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            if (m_items[7]->Contains(*g_mouseInput->GetPosition())) dir++;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[11]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            if (m_items[11]->Contains(*g_mouseInput->GetPosition())) dir++;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[13]->Contains(*DAT_0056b0c0->GetPosition())) dir++;
+            if (m_items[13]->Contains(*g_mouseInput->GetPosition())) dir++;
             if (m_selected == 0) {
                 m_game->Play(1);
                 clicked = 1;
@@ -339,29 +339,29 @@ int MenuScreen8DC::Frame()
         if (dir != 0) {
             switch (m_selected) {
             case 1:
-                Toggle(&DAT_00501408, dir);
+                Toggle(&g_forceFeedbackEnabled, dir);
                 break;
             case 2:
-                AdjustVolume(&DAT_0050140c, dir * 5);
+                AdjustVolume(&g_forceLevel, dir * 5);
                 break;
             case 3:
-                AdjustVolume(&DAT_00501410, dir * 5);
+                AdjustVolume(&g_forceSensitivity, dir * 5);
                 break;
             case 4:
-                AdjustVolume(&DAT_00501414, dir * 5);
+                AdjustVolume(&g_forceDeadZone, dir * 5);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->vf38(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e1504 * DAT_0056aea8, DAT_004e1508 * DAT_0056aeac, GetText(0x3e), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(g_menuTitleColor));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, DAT_004e1504 * g_screenScaleX, DAT_004e1508 * g_screenScaleY, GetText(0x3e), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
@@ -369,39 +369,39 @@ int MenuScreen8DC::Frame()
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 LoopSclQ sc;
-                if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
-                else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
+                if (selected) { col.v = g_menuSelectedColor; sc.x = 1.0f; sc.y = 1.0f; }
+                else { col.v = g_menuItemColor; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
-                text->Print(DAT_0056b0ac, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
-                float x = DAT_004e1500 * DAT_0056aea8;
+                text->Print(g_renderDevice, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
+                float x = DAT_004e1500 * g_screenScaleX;
                 float y = six[i].y;
                 switch (i) {
                 case 1:
-                    DrawSelector(text, &two[DAT_00501408].text, x, y, DAT_004e150c * sx, selected, DAT_00501408, 0, 1);
+                    DrawSelector(text, &two[g_forceFeedbackEnabled].text, x, y, DAT_004e150c * sx, selected, g_forceFeedbackEnabled, 0, 1);
                     break;
                 case 2:
-                    DrawSlider(x, y, DAT_0050140c, selected);
+                    DrawSlider(x, y, g_forceLevel, selected);
                     break;
                 case 3:
-                    DrawSlider(x, y, DAT_00501410, selected);
+                    DrawSlider(x, y, g_forceSensitivity, selected);
                     break;
                 case 4:
-                    DrawSlider(x, y, DAT_00501414, selected);
+                    DrawSlider(x, y, g_forceDeadZone, selected);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -419,7 +419,7 @@ void MenuScreen8DC::LoadLayout()
     UIRect* rb;
     UIRect* rc;
     UIRect* rd;
-    config.Define(DAT_004f64c8, 0x1c);
+    config.Define(g_controlMenuKeys, 0x1c);
     C_String path("data/menu/controlmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     C_ADDF(rb, "ConfigureControllersText_UpperLeft", "ConfigureControllersText_LowerRight");

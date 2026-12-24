@@ -59,7 +59,7 @@ void SegmentInfo::Update()
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-statics of the TU (only 0x4ba440-0x4bbdef reference 0x581de8..0x581e28).
-static SegmentInfoGlobal DAT_00581de8;
+static SegmentInfoGlobal g_segment;  // 0x581de8
 static float DAT_00581e20;
 static int DAT_00581e24, DAT_00581e28;
 
@@ -75,10 +75,10 @@ void Anchor4bb240();
 // Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
 // unk_481390.h carries a partial view of the draw context under the same name; keep it out of the way.
 #define DrawContext SessionDrawContextView
-#define DAT_00581de4 SessionDAT_00581de4
+#define g_drawContext SessionDAT_00581de4
 #include "unk_481390.h"
 #undef DrawContext
-#undef DAT_00581de4
+#undef g_drawContext
 #include "unk_4ba440.h"
 #include "unk_4bb260.h"
 #include "unk_4b7a40.h"
@@ -106,13 +106,13 @@ static __forceinline int RoundF(float v)
 // returns the nearest hit fraction left in DAT_00581e20, or 1.0 as soon as a node reports no closer hit.
 float TraceRay(DrawContext* world, const float* from, const float* to)
 {
-    DAT_00581de8.a[0] = from[0];
-    DAT_00581de8.a[1] = from[1];
-    DAT_00581de8.a[2] = from[2];
-    DAT_00581de8.b[0] = to[0];
-    DAT_00581de8.b[1] = to[1];
-    DAT_00581de8.b[2] = to[2];
-    DAT_00581de8.Update();
+    g_segment.a[0] = from[0];
+    g_segment.a[1] = from[1];
+    g_segment.a[2] = from[2];
+    g_segment.b[0] = to[0];
+    g_segment.b[1] = to[1];
+    g_segment.b[2] = to[2];
+    g_segment.Update();
     DAT_00581e24 = 0;
     DAT_00581e28 = 2;
     DAT_00581e20 = 0;
@@ -300,7 +300,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
     MeshTriangleCache* list = n->triangleCache;
     MeshNode* set = n->meshes.At(0);
     if (list != 0 && set != 0) {
-        SegmentInfo* seg = &DAT_00581de8;
+        SegmentInfo* seg = &g_segment;
         if ((n->flags & 4) == 0) {
             if ((n->flags & 8) == 0)
                 return 1.0f;
@@ -313,8 +313,8 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             m.m[12] = -DotZYX(w.Row(0), w.translation());
             m.m[13] = -DotZYX(w.Row(1), w.translation());
             m.m[14] = -DotZYX(w.Row(2), w.translation());
-            Xform(loc.a, DAT_00581de8.a, m.m);
-            Xform(loc.b, DAT_00581de8.b, m.m);
+            Xform(loc.a, g_segment.a, m.m);
+            Xform(loc.b, g_segment.b, m.m);
             loc.Update();
             seg = &loc;
         }

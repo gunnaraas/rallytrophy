@@ -9,7 +9,7 @@
 #include "unk_4b83a0.h"
 #include "car_list.h"                // 2026-12-16 (iteration 246): CarList, the material list
 
-int __fastcall FUN_004a5fc0(File* file); // File::Tell
+int __fastcall Tell(File* file); // File::Tell
 #if 0 // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (the parts are ModelObject*)
 class ModelFilePart;                  // a root model part (include/unk_45e480.h; the ModelObject seen from the car)
 #endif

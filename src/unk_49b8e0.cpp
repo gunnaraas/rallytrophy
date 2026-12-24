@@ -24,33 +24,33 @@ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 #endif
 
-extern int DAT_0050132c;               // difficulty class
+extern int g_difficulty;               // difficulty class [0x50132c]
 extern float DAT_004e1348;
 extern float DAT_004e1700, DAT_004e2674, DAT_004e164c, DAT_004e134c, DAT_004e27bc, DAT_004e1330, DAT_004e138c, DAT_004e139c;
-extern int DAT_00500db8[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0)
+extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
 extern float DAT_00500d00;             // 1.43
 extern float DAT_00500cfc;             // 1.25
 extern float DAT_00500d20;             // 0.2
-extern float DAT_00501518;             // stuck times in seconds (0x501518..0x501528)
-extern float DAT_0050151c;
-extern float DAT_00501520;
-extern float DAT_00501524;
-extern float DAT_00501528;
-extern ConfigKey DAT_00500d38[];       // 8 keys of data/extras/ai_<n>.ini
-extern float DAT_00500cf8, DAT_00500d04, DAT_00500d10, DAT_00500d14, DAT_00500d18, DAT_00500d1c;
-extern float DAT_00500d78[][3];        // skill multipliers per difficulty
+extern float g_resetTimeAir;             // stuck times in seconds (0x501518..0x501528)
+extern float g_resetTimeJam;  // 0x50151c
+extern float g_resetTimeOutOfTrack;  // 0x501520
+extern float g_resetTimeIllegal1;  // 0x501524
+extern float g_resetTimeIllegal2;  // 0x501528
+extern ConfigKey g_aiKeys[];       // 8 keys of data/extras/ai_<n>.ini [0x500d38]
+extern float g_aiOversteeringStrength, g_aiBrakingHardness, g_aiSlowDownHardness, g_aiSlowDownStart, g_aiBrakingStart, g_aiBrakingEnd;  // 0x500cf8, 0x500d04, 0x500d10, 0x500d14, 0x500d18, 0x500d1c
+extern float g_aiSkillMultipliers[][3];        // skill multipliers per difficulty [0x500d78]
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
-void FUN_004b3dd0(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
+void ClosestPointOnSegment(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
 extern "C" void fun_00491e10();
 extern "C" void fun_0049fe70();
 extern "C" void fun_0049d720();
 #pragma comment(linker, "/alternatename:_fun_00491e10=?GetAiPath@Player@@QAEPAVAiPath@@XZ")
 #pragma comment(linker, "/alternatename:_fun_0049fe70=?At@AiPath@@QAEPAVAiSegment@@H@Z")
-#pragma comment(linker, "/alternatename:_fun_0049d720=?FUN_0049d720@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
+#pragma comment(linker, "/alternatename:_fun_0049d720=?DistanceToSegment@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
 extern "C" void fun_00414330();
 extern "C" void fun_004b3dd0();
 #pragma comment(linker, "/alternatename:_fun_00414330=?Sub@S414Vec3@@QBEXPAMPBM@Z")
-#pragma comment(linker, "/alternatename:_fun_004b3dd0=?FUN_004b3dd0@@YAXPBVVec3@@00PAV1@@Z")
+#pragma comment(linker, "/alternatename:_fun_004b3dd0=?ClosestPointOnSegment@@YAXPBVVec3@@00PAV1@@Z")
 extern "C" void fun_00419f00();
 extern "C" void __ftol();
 #pragma comment(linker, "/alternatename:_fun_00419f00=??HVec3@@QBE?AV0@ABV0@@Z")
@@ -112,7 +112,7 @@ void AIDriver::Reset()
 }
 
 // Helper keeps these three stores at their source position (flat stores sink above the zero stores).
-static __forceinline void StoreTuning345(float* t) { t[3] = DAT_00500cf8; t[4] = DAT_00500d10; t[5] = DAT_00500d14; }
+static __forceinline void StoreTuning345(float* t) { t[3] = g_aiOversteeringStrength; t[4] = g_aiSlowDownHardness; t[5] = g_aiSlowDownStart; }
 #pragma auto_inline(off)
 // FUNCTION: RALLYTROPHY 0x49bb80
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
@@ -121,9 +121,9 @@ static __forceinline void StoreTuning345(float* t) { t[3] = DAT_00500cf8; t[4] =
 // History: analysis/history/unk_49b8e0.md
 void AIDriver::Init()
 {
-    tuning[0] = DAT_00500d1c;
-    tuning[1] = DAT_00500d04;
-    tuning[2] = DAT_00500d18;
+    tuning[0] = g_aiBrakingEnd;
+    tuning[1] = g_aiBrakingHardness;
+    tuning[2] = g_aiBrakingStart;
     unk558 = 0;
     scanIndex = 0;
     stuckState = 0;
@@ -154,7 +154,7 @@ void AIDriver::Init()
     unk168 = 0;
     StoreTuning345(tuning);
     Config config;
-    config.Define(DAT_00500d38, 8);
+    config.Define(g_aiKeys, 8);
     char number[32];
     int id = player->carModel;
     _itoa(id, number, 10);
@@ -230,7 +230,7 @@ void AIDriver::Update(float dt, int local)
     if (!local) {
         UpdateWander();
         if (unk114) {
-            int time = DAT_00501450->m_time;
+            int time = g_netRace->m_time;
             if (time > 10000) {
                 unk114 = 0;
             } else {
@@ -242,7 +242,7 @@ void AIDriver::Update(float dt, int local)
         UpdateTractionLimits();
         // 2026-12-18 (iteration 271): FUN_0049e3d0 is UpdatePredictedTarget (previous line `FUN_0049e3d0();`: commit da8e196).
         UpdatePredictedTarget();
-        FUN_0049d060();
+        UpdatePedals();
         SetCarSteering(steer);
         SetCarPedals();
         UpdateStuck();
@@ -350,7 +350,7 @@ float AIDriver::UpdatePathTarget()
     // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
     // lines (commit f1e7bcc): `FUN_004b3dd0(POS, (Vec3*)seg->a, &A, &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[0]), &B,
     // &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[1]), &C, &nearest);`.
-    FUN_004b3dd0(POS, &seg->a->position, &A, &nearest);
+    ClosestPointOnSegment(POS, &seg->a->position, &A, &nearest);
     A = nearest - *POS;
     A.y = 0.0f;
     AiVec3 B;
@@ -358,7 +358,7 @@ float AIDriver::UpdatePathTarget()
     B.z = seg->control[1].z - seg->control[0].z;
     B.y = 0.0f;
     float len1 = B.Length();
-    FUN_004b3dd0(POS, &seg->control[0], &B, &nearest);
+    ClosestPointOnSegment(POS, &seg->control[0], &B, &nearest);
     B = nearest - *POS;
     B.y = 0.0f;
     AiVec3 C;
@@ -366,7 +366,7 @@ float AIDriver::UpdatePathTarget()
     C.z = seg->b->position.z - seg->control[1].z;
     C.y = 0.0f;
     float len2 = C.Length();
-    FUN_004b3dd0(POS, &seg->control[1], &C, &nearest);
+    ClosestPointOnSegment(POS, &seg->control[1], &C, &nearest);
     C = nearest - *POS;
     C.y = 0.0f;
     AiVec3 D;
@@ -662,7 +662,7 @@ static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
 // throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
 // History: analysis/history/unk_49b8e0.md
-void AIDriver::FUN_0049d060()
+void AIDriver::UpdatePedals()
 {
     AiPath* path = player->GetAiPath();
     int idx = SegmentIndex(player);
@@ -743,7 +743,7 @@ void AIDriver::FUN_0049d060()
             }
         }
     }
-    if (DAT_0050132c == 0) {
+    if (g_difficulty == 0) {
         float cap = 1.0f - DAT_00500d20;
         if (cap < throttle) {
             throttle = cap;
@@ -812,7 +812,7 @@ void AIDriver::FindNearestSegment(int full)
             if (index >= path->m_segments.size()) {
                 index -= path->m_segments.size();
             }
-            float d = FUN_0049d720(&pos, path->At(index));
+            float d = DistanceToSegment(&pos, path->At(index));
             if (d < best) {
                 best = d;
                 bestIndex = index;
@@ -822,12 +822,12 @@ void AIDriver::FindNearestSegment(int full)
         if (previous < 0) {
             previous += path->m_segments.size();
         }
-        if (FUN_0049d720(&pos, path->At(previous)) < best) {
+        if (DistanceToSegment(&pos, path->At(previous)) < best) {
             bestIndex = previous;
         }
     } else {
         for (unsigned i = 0; i < player->GetAiPath()->m_segments.size(); i++) {
-            float d = FUN_0049d720(&pos, player->GetAiPath()->m_segments[i]);
+            float d = DistanceToSegment(&pos, player->GetAiPath()->m_segments[i]);
             if (d < best) {
                 best = d;
                 bestIndex = i;
@@ -844,7 +844,7 @@ void AIDriver::FindNearestSegment(int full)
 // 0x414330, Vec3 the inline Length() whose sqrt is recomputed per use); the original probably had one class. Not steering.
 // Distance from `point` to the segment's three-part polyline: node a -> unk28[0] -> unk28[1] -> node b.
 // History: analysis/history/unk_49b8e0.md
-float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
+float AIDriver::DistanceToSegment(Vec3* point, AiSegment* seg)
 {
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
     // nearest;`.
@@ -857,17 +857,17 @@ float AIDriver::FUN_0049d720(Vec3* point, AiSegment* seg)
     // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir,
     // (Vec3*)&nearest);`, `dir = *(ScenePoint*)point - nearest;`.
     dir = seg->control[0] - seg->a->position;
-    FUN_004b3dd0(point, &seg->a->position, &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->a->position, &dir, &nearest);
     dir = *point - nearest;
     float best = dir.Length();
     dir = seg->control[1] - seg->control[0];
-    FUN_004b3dd0(point, &seg->control[0], &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->control[0], &dir, &nearest);
     dir = *point - nearest;
     if (dir.Length() < best) {
         best = dir.Length();
     }
     dir = seg->b->position - seg->control[1];
-    FUN_004b3dd0(point, &seg->control[1], &dir, &nearest);
+    ClosestPointOnSegment(point, &seg->control[1], &dir, &nearest);
     dir = *point - nearest;
     if (dir.Length() < best) {
         best = dir.Length();
@@ -1289,8 +1289,8 @@ float AIDriver::UpdatePredictedTarget()
     float dCur;
     float dNext;
     do {
-        dCur = FUN_0049d720(&p, cur);
-        dNext = FUN_0049d720(&p, next);
+        dCur = DistanceToSegment(&p, cur);
+        dNext = DistanceToSegment(&p, next);
         if (dCur > dNext) {
             prev = cur;
             cur = next;
@@ -1313,7 +1313,7 @@ float AIDriver::UpdatePredictedTarget()
     v0.z = u0->z - cur->a->position.z;
     v0.y = 0.0f;
     float len0 = v0.Length();
-    FUN_004b3dd0(&p, &cur->a->position, &v0, &n);
+    ClosestPointOnSegment(&p, &cur->a->position, &v0, &n);
     // 2026-12-23 (iteration 317): Vec3::operator- and Vec3::Length() for v0, v1, v2 and the gap (y is 0). Previous lines: commit ee7ce195.
     v0 = n - p;
     v0.y = 0.0f;
@@ -1322,7 +1322,7 @@ float AIDriver::UpdatePredictedTarget()
     v1.z = u1->z - u0->z;
     v1.y = 0.0f;
     float len1 = v1.Length();
-    FUN_004b3dd0(&p, u0, &v1, &n);
+    ClosestPointOnSegment(&p, u0, &v1, &n);
     v1 = n - p;
     v1.y = 0.0f;
     AiVec3 v2;
@@ -1333,7 +1333,7 @@ float AIDriver::UpdatePredictedTarget()
     v2.z = cur->b->position.z - u1->z;
     v2.y = 0.0f;
     float len2 = v2.Length();
-    FUN_004b3dd0(&p, u1, &v2, &n);
+    ClosestPointOnSegment(&p, u1, &v2, &n);
     v2 = n - p;
     v2.y = 0.0f;
 
@@ -1694,11 +1694,11 @@ void AIDriver::UpdateStuckState(float dt)
                 return;
             }
         }
-        if (stuckState == 1 && DAT_00501518 * 1000.0f < stuckTime
-            || stuckState == 2 && DAT_0050151c * 1000.0f < stuckTime
-            || stuckState == 3 && DAT_00501520 * 1000.0f < stuckTime
-            || (float)stuckState == 4000.0f && (stuckTime > DAT_00501524 || rough != 0 && stuckTime > DAT_00501528)) {
-            DAT_00501450->Slot13(player);
+        if (stuckState == 1 && g_resetTimeAir * 1000.0f < stuckTime
+            || stuckState == 2 && g_resetTimeJam * 1000.0f < stuckTime
+            || stuckState == 3 && g_resetTimeOutOfTrack * 1000.0f < stuckTime
+            || (float)stuckState == 4000.0f && (stuckTime > g_resetTimeIllegal1 || rough != 0 && stuckTime > g_resetTimeIllegal2)) {
+            g_netRace->Slot13(player);
             stuckCooldown = 1000.0f;
         }
     }
@@ -1708,17 +1708,17 @@ void AIDriver::UpdateStuckState(float dt)
 // SetSkill: copies the three skill multipliers of a difficulty.
 void AIDriver::SetSkill(int stage)
 {
-    skill[0] = DAT_00500d78[stage][0];
-    skill[1] = DAT_00500d78[stage][1];
-    skill[2] = DAT_00500d78[stage][2];
+    skill[0] = g_aiSkillMultipliers[stage][0];
+    skill[1] = g_aiSkillMultipliers[stage][1];
+    skill[2] = g_aiSkillMultipliers[stage][2];
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0
 void AIDriver::UpdateWander()
 {
-    int difficulty = DAT_0050132c;
+    int difficulty = g_difficulty;
     if (unk124 == unk12c) {
-        int n = DAT_00500db8[difficulty][0];
+        int n = g_aiWanderAmplitudes[difficulty][0];
         unk12c = (rand() % (2 * n) - n) * 0.01f + 1.0f;
     } else if (unk12c > unk124) {
         unk124 += 0.0001f;
@@ -1726,7 +1726,7 @@ void AIDriver::UpdateWander()
         unk124 -= 0.0001f;
     }
     if (unk128 == unk130) {
-        int n = DAT_00500db8[difficulty][2];
+        int n = g_aiWanderAmplitudes[difficulty][2];
         unk130 = (rand() % (2 * n) - n) * 0.01f + 1.0f;
     } else if (unk130 > unk128) {
         unk128 += 0.0001f;

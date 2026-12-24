@@ -281,7 +281,7 @@ ConfigKey TyreKeys[270] = {
     { "Dyn29ZFriction", 3 },
     { "Dyn29XFriction", 3 },};
 
-extern char DAT_005093f8[];            // scratch buffer for the set number
+extern char g_tireSetNumberText[];            // scratch buffer for the set number [0x5093f8]
 
 static inline int Bal(int a) { return a + 1; }
 static __forceinline void Put3(float* d, const TyreF3& r, const float* k)
@@ -328,7 +328,7 @@ void Car::LoadTyreDynamics(int value)
     unsigned int checksum[5] = { 0x660b, 0xe153, 0x8cb3, 0xb053, 0x080e };
     v->setup.value[0] = value;
     PathString path("data/global/dynamics/tire");
-    path.Add(itoa(value, DAT_005093f8, 10));
+    path.Add(itoa(value, g_tireSetNumberText, 10));
     path.Add("dynamics.ini");
     Config config;
     config.Define(TyreKeys, 270);

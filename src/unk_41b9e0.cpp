@@ -30,7 +30,7 @@
 extern float DAT_004e1348;
 
 // Compiler-generated $E initialiser and atexit registration of this global.
-HashMap DAT_00508510;
+HashMap g_edgePairs;  // 0x508510
 
 extern float DAT_004e138c;
 extern double DAT_004e1438; // 0.9999
@@ -127,7 +127,7 @@ inline void Rot(float* o, const float* p, const float* m)
 }
 
 extern float DAT_004e1348;
-extern HashMap DAT_00508510;
+extern HashMap g_edgePairs;  // 0x508510
 // 2026-12-22 (iteration 288): 0x41ba60 is CarBody::PlaneMask (defined below); CollideWith's cells go through VertMask. Old line:
 #if 0
 extern unsigned int __cdecl FUN_0041ba60(const float* planes, const float* p);   // plane outcode
@@ -405,7 +405,7 @@ void CarBody::Reset()
     Z3(torque2);
     dt = 0;
     src14c.Init(&local);
-    FUN_0041c540();
+    IntegrateRotation();
     contactCount = 0;
 }
 
@@ -529,7 +529,7 @@ void CarBody::UpdateDerived()
 // Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
 // A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
 // History: analysis/history/unk_41c390.md
-void CarBody::FUN_0041c540()
+void CarBody::IntegrateRotation()
 {
     ScenePoint w = angVel;
     ScenePoint off;
@@ -973,7 +973,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             ColModel* model = attach->p;
             model->Transform(&local.Row(0).x, &position.x);
             model->ClearInts();
-            DAT_00508510.Init();
+            g_edgePairs.Init();
             int result = 0;
             Tri* A = head;
             Tri3 ta, tb;
@@ -1022,16 +1022,16 @@ int CarBody::Collide(TriCollector* q, int unused)
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[0]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[0]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[1]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[1]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (DAT_00508510.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
-                                    DAT_00508510.Insert((unsigned int)m, (int)A->e[2]);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < DAT_004e1348) {
+                                    g_edgePairs.Insert((unsigned int)m, (int)A->e[2]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
                             }
@@ -1338,7 +1338,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     ColModel* tm = attach->p;
     tm->Transform(local.m, &position.x);
     tm->ClearInts();
-    DAT_00508510.Init();
+    g_edgePairs.Init();
     // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
     Tri* A = head;
     CShape ta, tb;
@@ -1392,19 +1392,19 @@ int CarBody::CollideWith(CarBody* other, int flag)
                         RECORD(DotGroupYZ)
                     }
                     tb.Init(b0, b1, b2, Bn, B->d);
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[0]) == 0 &&
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
                         tb.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[0]);
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotGroupXZ)
                     }
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[1]) == 0 &&
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
                         tb.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[1]);
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotGroupXZ)
                     }
-                    if (DAT_00508510.Find((unsigned int)B, (int)A->e[2]) == 0 &&
+                    if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
                         tb.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
-                        DAT_00508510.Insert((unsigned int)B, (int)A->e[2]);
+                        g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotGroupXZ)
                     }
                 }

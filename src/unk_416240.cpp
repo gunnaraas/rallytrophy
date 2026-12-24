@@ -40,8 +40,8 @@ struct SfxRec {            // sound table entry (stride 0x20) in the Game object
     float nearDist;        // +0x18
     float farDist;         // +0x1c
 };
-extern int DAT_0050143c;
-extern char DAT_00508440[];   // _itoa scratch buffer
+extern int g_effectsVolume;  // 0x50143c
+extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
 // first appends out of line, then appends expanded around _Grow (0x402980) / _Eos (0x402960) calls, and the
@@ -51,9 +51,9 @@ extern char DAT_00508440[];   // _itoa scratch buffer
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
 
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
-static inline T_56b0b0* Snd() { return DAT_0056b0b0; }   // the sound system, at every use in LoadSoundFiles
+static inline T_56b0b0* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 // fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
-static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)DAT_0056b0c8 + 0x139490))[i]; }
+static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))[i]; }
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
@@ -149,7 +149,7 @@ void Stage::LoadSoundFiles()
                 src[i].is3D = true;
                 src[i].loop = true;
                 src[i].SetSample(Snd()->LoadSample(path.c_str()));
-                src[i].SetVolume(r->volume * DAT_0050143c / 100);
+                src[i].SetVolume(r->volume * g_effectsVolume / 100);
                 src[i].SetRange(r->nearDist, r->farDist);
                 pos.y = pos.y + r->height;
                 src[i].SetPosition(&pos);

@@ -5,7 +5,7 @@
 #ifndef UNK_43F9E0_H
 #define UNK_43F9E0_H
 
-extern ConfigKey DAT_004f8f58[];       // racemenu.ini keys (26 entries, LoadLayout)
+extern ConfigKey g_raceMenuKeys[];       // racemenu.ini keys (26 entries, LoadLayout) [0x4f8f58]
 
 class RaceOptionsMenu : public MenuScreen {
 public:

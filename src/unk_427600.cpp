@@ -29,8 +29,8 @@
 // ---- Group H2a ----
 
 // ---- from group draft H2b ----
-extern int DAT_0050132c, DAT_00501330, DAT_00501334, DAT_00501458;
-extern int DAT_004f6b04[6];            // text ids of the six items
+extern int g_difficulty, g_arcadeLapsOption, g_playerCount, g_arcadeMode;  // 0x50132c, 0x501330, 0x501334, 0x501458
+extern int g_gameSettingsTextIds[6];            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
 extern float DAT_004e1568;   // 54.0f
 extern float DAT_004e156c;   // 142.0f
@@ -151,9 +151,9 @@ public:
         H2c_ITEM(i)->SetTopLeft(H2c_Corner(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
         H2c_ITEM(i)->SetBottomRight(H2c_Corner(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
     } while (0)
-extern ConfigKey DAT_004f6b20[];       // gamesettingsmenu.ini key table (24 keys)
-extern int DAT_00501458;
-extern int DAT_00501464;
+extern ConfigKey g_gameSettingsMenuKeys[];       // gamesettingsmenu.ini key table (24 keys) [0x4f6b20]
+extern int g_arcadeMode;  // 0x501458
+extern int g_gameMode;  // 0x501464
 
 // FUNCTION: RALLYTROPHY 0x427630
 GameScreen11A4::GameScreen11A4()
@@ -207,29 +207,29 @@ int GameScreen11A4::Run(MenuGame* game)
 {
     Setup(game);
     unk1d0 = 1;
-    if ((DAT_00501458 && DAT_005014c9) || (!DAT_00501458 && DAT_005014c8)) {
+    if ((g_arcadeMode && g_arcadeExpertUnlocked) || (!g_arcadeMode && g_expertUnlocked)) {
         unk1d0 = 2;
     }
-    if (DAT_0050132c > unk1d0) {
-        DAT_0050132c = unk1d0;
+    if (g_difficulty > unk1d0) {
+        g_difficulty = unk1d0;
     }
-    if (m_selected == 2 && !DAT_00501458) {
+    if (m_selected == 2 && !g_arcadeMode) {
         m_selected = 1;
     }
-    if (m_selected == 1 && DAT_00501464 == 3) {
+    if (m_selected == 1 && g_gameMode == 3) {
         m_selected = 0;
     }
-    if (m_selected == 3 && DAT_00501464 != 0) {
+    if (m_selected == 3 && g_gameMode != 0) {
         m_selected = 0;
     }
-    if (m_selected == 0 && DAT_00501458) {
+    if (m_selected == 0 && g_arcadeMode) {
         m_selected = 1;
     }
     int result = Frame();
-    if (DAT_00501458) {
-        DAT_00501468 = DAT_004f6af8[DAT_00501330];
+    if (g_arcadeMode) {
+        g_lapCount = g_arcadeLapCounts[g_arcadeLapsOption];
     } else {
-        DAT_00501468 = 1;
+        g_lapCount = 1;
     }
     return result;
 }
@@ -245,37 +245,37 @@ int GameScreen11A4::Frame()
     int done = 0;
     HudPoint mouse;
     LoadLayout();
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     int clicked = 0;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
         m_game->Update();
-        mouse = *(HudPoint*)&DAT_0057ba00;
+        mouse = *(HudPoint*)&g_mouseX;
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             int hit = HitTest(mouse, 0, 5);
             if (hit != -1) {
                 m_selected = hit;
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 5) {
                 done = 1;
                 continue;
@@ -294,18 +294,18 @@ int GameScreen11A4::Frame()
             m_selected = hit;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
             m_game->Play(0);
         }
         m_selected += dir;
-        int net = DAT_00501464;
-        int mode = DAT_00501458;
+        int net = g_gameMode;
+        int mode = g_arcadeMode;
         for (;;) {
             int step = dir;
             if (hit != -1 && dir == 0) {
@@ -338,10 +338,10 @@ int GameScreen11A4::Frame()
             m_selected = 0;
         }
         int lr = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             lr = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             lr++;
         }
         if (dir != 0) {
@@ -350,22 +350,22 @@ int GameScreen11A4::Frame()
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+            g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[5]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[5]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_items[3]->enabled) {
+            if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_items[3]->enabled) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[4]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
@@ -392,105 +392,105 @@ int GameScreen11A4::Frame()
         if (lr != 0) {
             switch (m_selected) {
             case 2:
-                AdjustValue(&DAT_00501330, lr, 0, 2);
+                AdjustValue(&g_arcadeLapsOption, lr, 0, 2);
                 break;
             case 1:
-                AdjustValue(&DAT_0050132c, lr, 0, unk1d0);
+                AdjustValue(&g_difficulty, lr, 0, unk1d0);
                 break;
             case 0:
-                AdjustValue(&DAT_00501334, lr, 1, 6);
+                AdjustValue(&g_playerCount, lr, 1, 6);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->vf38(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            switch (DAT_00501464) {
+            text->SetColorObj(Color(g_menuTitleColor));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            switch (g_gameMode) {
             case 2:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x37), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x36), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(DAT_0056b0ac, DAT_004e1568 * DAT_0056aea8, DAT_004e156c * DAT_0056aeac, GetText(0x35), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             float y = H2b_firstY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 6; i++) {
                 if (i == 2) {
-                    if (!DAT_00501458) {
+                    if (!g_arcadeMode) {
                         continue;
                     }
                 } else if (i == 1) {
-                    if (DAT_00501464 == 3) {
+                    if (g_gameMode == 3) {
                         continue;
                     }
                 } else if (i == 3) {
-                    if (DAT_00501464) {
+                    if (g_gameMode) {
                         continue;
                     }
                 } else if (i == 0) {
-                    if (DAT_00501458) {
+                    if (g_arcadeMode) {
                         continue;
                     }
                 }
                 int selected = (i == m_selected);
                 Color col;
-                col.value = selected ? DAT_00508c0c : DAT_00508c04;
+                col.value = selected ? g_menuSelectedColor : g_menuItemColor;
                 if (i == 5) {
                     y = H2b_backY * sy;
                 }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f6b04[i]), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
                 HudPoint pos;
-                pos.x = DAT_00508bd8 * DAT_0056aea8;
+                pos.x = DAT_00508bd8 * g_screenScaleX;
                 pos.y = y;
                 switch (i) {
                 case 2:
-                    DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, DAT_00501330, 0, 2);
+                    DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_arcadeLapsOption, 0, 2);
                     break;
                 case 1:
-                    pos.x = DAT_004e1578 * DAT_0056aea8;
-                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, DAT_0050132c, 0, unk1d0);
+                    pos.x = DAT_004e1578 * g_screenScaleX;
+                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_difficulty, 0, unk1d0);
                     break;
                 case 0:
-                    DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, DAT_00501334 - 1, 0, 5);
+                    DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, g_playerCount - 1, 0, 5);
                     break;
                 }
                     y += H2b_step * sy;
             }
             int n = 4;
-            if (DAT_00501464 == 1) {
+            if (g_gameMode == 1) {
                 n = 3;
-            } else if (DAT_00501464 == 3) {
+            } else if (g_gameMode == 3) {
                 n = 2;
-            } else if (DAT_00501464 == 2) {
+            } else if (g_gameMode == 2) {
                 n = 3;
             }
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
-            DAT_0056b0c8->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
-            DAT_0056b0c8->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,
-                                                    (H2b_listW + 24.0f) * DAT_0056aea8, (H2b_step - 6.0f) * DAT_0056aeac, 2);
+            g_game->DrawBarSteps(DAT_004e1578 * g_screenScaleX, H2b_firstY * g_screenScaleY,
+                                                    (H2b_listW + 24.0f) * g_screenScaleX, (H2b_step - 6.0f) * g_screenScaleY, 2);
             DrawCursor(mouse);
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
     DeleteItemRects();
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -506,7 +506,7 @@ void GameScreen11A4::LoadLayout()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f6b20, 0x18);
+    config.Define(g_gameSettingsMenuKeys, 0x18);
     H2c_String path("data/menu/gamesettingsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H2c_NEW("PlayersText_UpperLeft", "PlayersText_LowerRight");
@@ -524,7 +524,7 @@ void GameScreen11A4::LoadLayout()
     H2c_PUSH("LapsArrow1_UpperLeft", "LapsArrow1_LowerRight");
     H2c_PUSH("LapsArrow2_UpperLeft", "LapsArrow2_LowerRight");
     int i;
-    if (DAT_00501458) {
+    if (g_arcadeMode) {
         for (i = 1; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 4; i++)
@@ -533,7 +533,7 @@ void GameScreen11A4::LoadLayout()
         ((H2c_UIRect*)m_items[6])->SetEnabled(0);
         ((H2c_UIRect*)m_items[7])->SetEnabled(0);
     }
-    if (DAT_00501464 == 3) {
+    if (g_gameMode == 3) {
         for (i = 2; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 2; i++)
@@ -542,11 +542,11 @@ void GameScreen11A4::LoadLayout()
         ((H2c_UIRect*)m_items[8])->SetEnabled(0);
         ((H2c_UIRect*)m_items[9])->SetEnabled(0);
     }
-    if (DAT_00501464) {
+    if (g_gameMode) {
         H2c_RAISE(4);
         ((H2c_UIRect*)m_items[3])->SetEnabled(0);
     }
-    if (!DAT_00501458) {
+    if (!g_arcadeMode) {
         for (i = 3; i < 5; i++)
             H2c_RAISE(i);
         ((H2c_UIRect*)m_items[2])->SetEnabled(0);

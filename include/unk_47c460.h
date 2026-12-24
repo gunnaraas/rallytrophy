@@ -37,7 +37,7 @@ public:
     Particle* head;                    // 0x00
     std::vector<Particle*> blocks;     // 0x04 (allocator byte), first 0x08, last 0x0c, end 0x10
 };
-extern ParticlePool DAT_0056ae90;
+extern ParticlePool g_particlePool;  // 0x56ae90
 
 // Sprite vertex (0x2c bytes); arrays of it go through the EH vector
 // constructor iterator (empty ctor folds to 0x490ad0, empty dtor to 0x402c90).

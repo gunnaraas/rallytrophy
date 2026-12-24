@@ -27,7 +27,7 @@ CameraPreset CameraTable::presets[9];
 
 // The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
 // 2026-12-24 (iteration 338): was a CameraOffset struct beside an invented empty object (CameraEmpty). Previous lines: commit 4b5812f9.
-Vec3 DAT_00508c98;
+Vec3 g_inCarCameraLookAt;  // 0x508c98
 
 // ---- G1 helpers ----
 
@@ -163,9 +163,9 @@ ViewManager::ViewManager()
     prevZone = 0;
     zoneCount = 0;
     ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
-    DAT_00508c98.x = 0.0f;
-    DAT_00508c98.y = -0.1f;
-    DAT_00508c98.z = 10.0f;
+    g_inCarCameraLookAt.x = 0.0f;
+    g_inCarCameraLookAt.y = -0.1f;
+    g_inCarCameraLookAt.z = 10.0f;
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
@@ -197,7 +197,7 @@ void ViewManager::SetTarget(Car* car, Stage* s)
 void ViewManager::PlaceCamera()
 {
     CarBody* body = target->body;
-    FUN_004578c0((float*)&eye, (float*)&look);
+    GetPresetPosition((float*)&eye, (float*)&look);
     Vec3* pos = &body->position;
     G1_Set(smoothEye, eye - *pos);
     G1_Set(smoothLook, look - *pos);
@@ -246,7 +246,7 @@ void ViewManager::UpdateFollowCamera(float dt)
     CarBody* body = target->body;
     if (!autoZone || !zone) {
         Vec3 e, l;
-        FUN_004578c0((float*)&e, (float*)&l);
+        GetPresetPosition((float*)&e, (float*)&l);
         float stiffness = CameraTable::presets[view].stiffness;
         dt = (float)pow(stiffness, dt);
         dt = 1.0f - dt;
@@ -1114,7 +1114,7 @@ struct G3CameraView {
 // Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
 // and the first product of look[2] in a named temporary.
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_004578c0(float* eye, float* look)
+void ViewManager::GetPresetPosition(float* eye, float* look)
 {
     // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
     G3CameraCar* car;
@@ -1246,9 +1246,9 @@ void LoadCameraPresets()
     G3_LOAD(7);
     G3_LOAD(8);
     G3_LOAD(9);
-    DAT_00508c98.x = CameraTable::presets[6].lookAt.x;
-    DAT_00508c98.y = CameraTable::presets[6].lookAt.y;
-    DAT_00508c98.z = CameraTable::presets[6].lookAt.z;
+    g_inCarCameraLookAt.x = CameraTable::presets[6].lookAt.x;
+    g_inCarCameraLookAt.y = CameraTable::presets[6].lookAt.y;
+    g_inCarCameraLookAt.z = CameraTable::presets[6].lookAt.z;
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
@@ -1260,7 +1260,7 @@ void LoadCameraPresets()
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
 // History: analysis/history/unk_4563e0.md
-void ViewManager::FUN_00458150(void* viewport)
+void ViewManager::SetInCarCamera(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
     // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
@@ -1268,7 +1268,7 @@ void ViewManager::FUN_00458150(void* viewport)
     CameraTable::presets[6].position = *pos;
     CameraTable::presets[6].lookAt = *pos;
     // fakematch (resolved 2026-12-24): x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
-    CameraTable::presets[6].lookAt += DAT_00508c98;
+    CameraTable::presets[6].lookAt += g_inCarCameraLookAt;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

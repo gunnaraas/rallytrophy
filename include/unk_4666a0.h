@@ -117,7 +117,7 @@ struct SurfaceZone {
 class SoundStage {
 public:
     SurfaceZone* FindZone(const float* position);  // 0x416980: zone under a point, or null
-    int FUN_00417e60(const Vec3* position, float radius);   // 0x417e60: a stage object within the radius
+    int NearSphere(const Vec3* position, float radius);   // 0x417e60: a stage object within the radius
     SurfaceSound* SoundForSpeed(int surface);               // 0x4161c0
     SurfaceSound* SoundForSpeed2(int surface);              // 0x4161e0
     SurfaceSound* SoundForSlip(int surface);                // 0x416200

@@ -13,6 +13,6 @@ SampleHolder::SampleHolder() : sample(0)
 SampleHolder::~SampleHolder()
 {
     if (sample != 0)
-        DAT_0056b0b0->ReleaseSample((Sample*)sample);
+        g_soundSystem->ReleaseSample((Sample*)sample);
 }
 

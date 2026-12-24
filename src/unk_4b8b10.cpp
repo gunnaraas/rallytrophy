@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include "unk_4b8b10.h"
 
-extern int DAT_00573bc0[];
+extern int g_reciprocalSqrtTable[];  // 0x573bc0
 extern unsigned short __cdecl SaveSceneControlWord();          // original: FUN_004a7da0 (GetFpuControlWord)
 extern void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
 
@@ -404,7 +404,7 @@ void MeshModel::Refresh()
                     d->vertex->normal += d->nrmB * w;
                     float* nn = &d->vertex->position.x + 3; float q = nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2];
                     int bits = *(int*)&q;
-                    int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
+                    int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
                     r &= 0x7fffffff;
                     float inv = *(float*)&r;
                     d->vertex->normal *= inv;

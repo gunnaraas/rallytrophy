@@ -16,9 +16,9 @@
 #include <string>
 
 /* Globals */
-extern char DAT_0056b300[0x400]; /* game install directory */
-extern HKEY DAT_0056b0a8;        /* HKLM\Software\Bugbear\Rally Trophy */
-extern char DAT_00501634[];      /* "HDPath" */
+extern char g_installPath[0x400]; /* game install directory */  // 0x56b300
+extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0x56b0a8
+extern char g_hdPathValueName[];      /* "HDPath" */  // 0x501634
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
@@ -570,7 +570,7 @@ private:
 };
 #endif
 
-extern char DAT_0057b9f4; /* quit requested */
+extern char g_quitRequested; /* quit requested */  // 0x57b9f4
 
 int PumpMessages(int wait); /* pumps window messages; 0 once the game should quit */
 
@@ -614,30 +614,30 @@ public:
 };
 
 /* winmain.cpp */
-extern CommandLine* DAT_0056b0c4;
-extern int DAT_0056b998;  /* "setup" on the command line: only show the setup dialog */
-extern char DAT_00501471; /* "/s" */
-extern char DAT_00501472; /* "/r" */
-extern HICON DAT_0056b98c;
-extern Array<AdapterEntry> DAT_0056b968; /* display adapters (setup dialog) */
-extern HANDLE DAT_0056b960, DAT_0056b964; /* setup dialog images */
-int FUN_004a2270(void);
-BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
-extern int DAT_0056b984;           /* selected adapter */
-extern int DAT_0056b988;           /* selected sound device */
-extern int DAT_0056b0f8;           /* setup dialog: advanced options enabled */
+extern CommandLine* g_commandLine;  // 0x56b0c4
+extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */  // 0x56b998
+extern char g_sessionScores; /* "/s" */  // 0x501471
+extern char g_relayRace; /* "/r" */  // 0x501472
+extern HICON g_appIcon;  // 0x56b98c
+extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */  // 0x56b968
+extern HANDLE g_setupImage1, g_setupImage0; /* setup dialog images */  // 0x56b960, 0x56b964
+int SelectSavedDevice(void);
+BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
+extern int g_selectedAdapter;           /* selected adapter */  // 0x56b984
+extern int g_selectedSoundDevice;           /* selected sound device */  // 0x56b988
+extern int g_setupAdvancedOptions;           /* setup dialog: advanced options enabled */  // 0x56b0f8
 const char* GetLanguageName(int index);  /* language name */
 // WinMain-owned subsystem objects (roles observed from their constructors and
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
-extern T_56b0b0* DAT_0056b0b0;
+extern T_56b0b0* g_soundSystem;  // 0x56b0b0
 // 2026-12-18 (iteration 269): renamed to ControllerInput (previous line `extern T_56b0b4* DAT_0056b0b4;`: commit 403cd46).
-extern ControllerInput* DAT_0056b0b4;
-extern NetSession* DAT_0056b0b8;
-extern T_56b0bc* DAT_0056b0bc;
+extern ControllerInput* g_controllerInput;  // 0x56b0b4
+extern NetSession* g_netSession;  // 0x56b0b8
+extern T_56b0bc* g_keyboardInput;  // 0x56b0bc
 // 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
-extern MouseInput* DAT_0056b0c0;
-extern RenderPluginLoader* DAT_0056b980;
+extern MouseInput* g_mouseInput;  // 0x56b0c0
+extern RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
 void FreeLanguageTexts(void);
 void FillDisplayModeCombo(HWND dialog);
 void FillRefreshAndAntialiasCombos(HWND dialog);
@@ -648,8 +648,8 @@ void PlayJoWooDLogo(void);
 void PlayIntroVideo(void);
 void FreeArchiveCaches(void);
 unsigned short GetFpuControlWord(void);
-extern RenderDevice* DAT_0056b0ac; /* active renderer device */
-extern void* DAT_0056b0fc[0x40];   /* file data loaded by LoadShaderFile */
+extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
+extern void* g_shaderFiles[0x40];   /* file data loaded by LoadShaderFile */  // 0x56b0fc
 // Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
 #define SETTINGS_MAGIC 0x20011015
 struct Settings {
@@ -672,22 +672,22 @@ struct Settings {
     int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
     int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
 };
-extern Settings DAT_0056b8c8;
-extern int DAT_0056b990;
+extern Settings g_settings;  // 0x56b8c8
+extern int g_settingsMissing;  // 0x56b990
 bool FileExists(const char* name); /* file exists */
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);
-extern LARGE_INTEGER DAT_00501530; /* performance counter frequency */
-extern int DAT_0056b0ec, DAT_0056b0f0, DAT_0056b0f4;
-extern int DAT_005015bc[5], DAT_005015d0[5], DAT_005015e4[5], DAT_005015f8[5], DAT_0050160c[5], DAT_00501620[5];
+extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
+extern int g_frameLimitDebt, DAT_0056b0f0, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4
+extern int g_viewDistanceByLevel[5], g_trackDetailByLevel[5], g_reflectionByLevel[5], g_effectDetailByLevel[5], g_playerDetailByLevel[5], g_opponentDetailByLevel[5];  // 0x5015bc, 0x5015d0, 0x5015e4, 0x5015f8, 0x50160c, 0x501620
 // Option blocks saved in the progress file (initialised data in .data).
-extern int DAT_00501300[0x41];  /* player profile ("Player 1" at +0x38) */
-extern int DAT_00501408, DAT_0050140c, DAT_00501410, DAT_00501414;
-extern int DAT_00501418[8];     /* detail settings ([0]-[5] set by AutoDetectDetail) */
-extern int DAT_00501438[6];
-extern int DAT_00501478, DAT_0050147c, DAT_00501480;
-extern int DAT_00501498[0x16];  /* [18]-[21] look like unlock bitmasks */
+extern int g_playerProfile[0x41];  /* player profile ("Player 1" at +0x38) */  // 0x501300
+extern int g_forceFeedbackEnabled, g_forceLevel, g_forceSensitivity, g_forceDeadZone;  // 0x501408, 0x50140c, 0x501410, 0x501414
+extern int g_detailSettings[8];     /* detail settings ([0]-[5] set by AutoDetectDetail) */  // 0x501418
+extern int g_soundVolumes[6];  // 0x501438
+extern int g_paceNotesEnabled, g_speechEnabled, g_qualifyRequired;  // 0x501478, 0x50147c, 0x501480
+extern int g_unlockState[0x16];  /* [18]-[21] look like unlock bitmasks */  // 0x501498
 
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
@@ -707,20 +707,20 @@ struct Progress {
     int unk1c0;               // 0x1c0
     int unk1c4;               // 0x1c4
 };
-extern Progress DAT_0056b700;
-extern int DAT_0056b994;
+extern Progress g_progress;  // 0x56b700
+extern int g_progressInvalid;  // 0x56b994
 void LoadProgressFile(const char* name);
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
 void LoadShaderFile(const char* name, int slot);
 void SaveSettingsFile(const char* name, int flag);
 void AutoDetectDetail(void);
-int FUN_004a1fe0(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
+int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
-extern HWND DAT_0056b0cc;          /* game window */
-extern float DAT_0056aea8, DAT_0056aeac; /* screen size relative to 1024x768 */
-extern int DAT_005012e0, DAT_005012e8, DAT_005012ec;
-extern int DAT_005015b0[], DAT_00501590[];
+extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
+extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
+extern int DAT_005012e0, g_cubeReflections, g_standardReflections;  // 0x5012e8, 0x5012ec
+extern int g_sampleRates[], g_voiceCounts[];  // 0x5015b0, 0x501590
 void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
@@ -788,22 +788,22 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-extern int DAT_00501454;
-extern unsigned char DAT_00501473;
-extern unsigned short DAT_004f2c10[256];
+extern int g_networkGame;  // 0x501454
+extern unsigned char g_dataCorrupted;  // 0x501473
+extern unsigned short g_crcTable[256];  // 0x4f2c10
 
 /* language.cpp: languages and the game's text table */
-extern char* DAT_005074e0[0x1a3]; /* texts of the current language */
-extern int DAT_00507b70[20];      /* language ids (PRIMARYLANGID) */
-extern std::string DAT_00507bc0[20]; /* language initials */
-extern std::string DAT_00507d00[20]; /* language names */
-extern ConfigKey DAT_004f2598[];     /* keys of language.ini */
-extern int DAT_00507e44;          /* texts loaded */
-extern char DAT_005070e0[0x400];  /* line buffer for loading texts */
-extern char DAT_00507e84[];       /* current statement */
-extern int DAT_00508284;          /* parse position */
-extern int DAT_00508288;          /* parse buffer size */
-extern char* DAT_0050828c;        /* parse buffer */
+extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0
+extern int g_languageIds[20];      /* language ids (PRIMARYLANGID) */  // 0x507b70
+extern std::string g_languageInitials[20]; /* language initials */  // 0x507bc0
+extern std::string g_languageNames[20]; /* language names */  // 0x507d00
+extern ConfigKey g_languageKeys[];     /* keys of language.ini */  // 0x4f2598
+extern int g_textsLoaded;          /* texts loaded */  // 0x507e44
+extern char g_textLine[0x400];  /* line buffer for loading texts */  // 0x5070e0
+extern char g_statement[];       /* current statement */  // 0x507e84
+extern int g_parsePos;          /* parse position */  // 0x508284
+extern int g_parseBufferSize;          /* parse buffer size */  // 0x508288
+extern char* g_parseBuffer;        /* parse buffer */  // 0x50828c
 const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
@@ -813,11 +813,11 @@ int ReadStatement(void);
 int ReadWord(char* word);
 unsigned short __stdcall SaveFpuControlWord(void);
 void LoadLanguageList(void);
-extern char DAT_0056ae78[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */
-extern unsigned char DAT_0056b0d8[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */
-extern char DAT_0056b1fc[];            /* product key typed into the key dialog */
-extern char DAT_00501774[];            /* "ERROR" */
-extern char DAT_00501cd4[];            /* invalid key message */
+extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
+extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
+extern char g_typedProductKey[];            /* product key typed into the key dialog */  // 0x56b1fc
+extern char g_errorTitle[];            /* "ERROR" */  // 0x501774
+extern char g_invalidKeyMessage[];            /* invalid key message */  // 0x501cd4
 const char* GetProductKey(void);
 int ValidateProductKey(const char* key);     /* validates a product key */
 int PromptProductKey(HINSTANCE instance);
@@ -825,9 +825,9 @@ void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
 /* unk_4b7390.cpp */
-extern unsigned char DAT_0057ba28[0x100]; /* key states, indexed by virtual-key code */
-extern int DAT_0057ba20, DAT_0057ba24;
-extern int DAT_0057bc58;
+extern unsigned char g_keyPressed[0x100]; /* key states, indexed by virtual-key code */  // 0x57ba28
+extern int g_leftButtonPressed, g_rightButtonPressed;  // 0x57ba20, 0x57ba24
+extern int g_keyRepeatEnabled;  // 0x57bc58
 void SetKeyRepeatEnabled(int value);
 
 // Frame timer on top of timeGetTime. The first instance raises the multimedia

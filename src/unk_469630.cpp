@@ -137,7 +137,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
             memcpy(target->matrixA, src->matrixA, 64);
             memcpy(target->matrixB, src->matrixB, 64);
         }
-        v->shadow->Prepare(DAT_0056b0ac, view, context, target, 1);
+        v->shadow->Prepare(g_renderDevice, view, context, target, 1);
     }
     if (v->cubeMap && visible) {
         Draw459270(view, context);
@@ -251,7 +251,7 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 {
     CarRenderView* v = (CarRenderView*)this;
     if (v->shadow) {
-        v->shadow->Render(DAT_0056b0ac, view);
+        v->shadow->Render(g_renderDevice, view);
     }
 }
 
@@ -439,23 +439,23 @@ void Car::DrawGauges()
     int gear = TEX->gear;
 #endif
     Sprite* base;
-    if (!DAT_00501310) {
-        base = DAT_0056b0c8->meters;
-    } else if (DAT_00501300[0]) {
+    if (!g_gaugesEnabled) {
+        base = g_game->meters;
+    } else if (g_playerProfile[0]) {
         base = metersMph;
     } else {
         base = metersKmh;
     }
-    Sprite* needles = DAT_0056b0c8->indicators;
-    Sprite* gear = DAT_0056b0c8->gearFonts;
+    Sprite* needles = g_game->indicators;
+    Sprite* gear = g_game->gearFonts;
     Vec2 pos[4];
     Vec2 uv[4];
     Color color;
     color.value = 0xffffffff;
     float sx, sy, fh, fw;
-    int iw = DAT_0056b0ac->m_width;
+    int iw = g_renderDevice->m_width;
     fw = (float)iw;
-    int ih = DAT_0056b0ac->m_height;
+    int ih = g_renderDevice->m_height;
     fh = (float)ih;
     sx = fw / 1024.0f;
     sy = fh / 768.0f;
@@ -464,9 +464,9 @@ void Car::DrawGauges()
     pos[0].y = pos[1].y = sy * dashPos.y;
     pos[2].y = pos[3].y = (256.0f + dashPos.y) * sy;
     // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)base);`: commit d3332be).
-    DAT_0056b0ac->vf35(base);
+    g_renderDevice->vf35(base);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawRect(pos, color, 1.0f, 1.0f);
+    g_renderDevice->DrawRect(pos, color, 1.0f, 1.0f);
     int ge = drivetrain.GetEngagedGear() + 1;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
@@ -488,10 +488,10 @@ void Car::DrawGauges()
         pos[i].y += ty;
     }
     // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)gear);`: commit d3332be).
-    DAT_0056b0ac->vf35(gear);
+    g_renderDevice->vf35(gear);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
-    if (!DAT_00501310) {
+    g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
+    if (!g_gaugesEnabled) {
         return;
     }
     {
@@ -514,9 +514,9 @@ void Car::DrawGauges()
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 0.5f;
         // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)needles);`: commit d3332be).
-        DAT_0056b0ac->vf35(needles);
+        g_renderDevice->vf35(needles);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
         float rpm = drivetrain.GetSmoothedRpm() / overlayRpmMax;
         if (*(int*)&rpm < 0) {
             rpm = 0.0f;
@@ -535,7 +535,7 @@ void Car::DrawGauges()
         uv[0].y = uv[1].y = 0.5f;
         uv[2].y = uv[3].y = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     }
 }
 

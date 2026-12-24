@@ -77,7 +77,7 @@ ConfigKey SMA_Keys[12] = {
 // ---- from group draft V2 ----
 
 // ---- from group draft V3 ----
-extern char DAT_005070b0[];            // global text buffer appended first to every stage's surface string
+extern char g_emptyString[];            // global text buffer appended first to every stage's surface string [0x5070b0]
 
 // A view of std::string whose assign(const char*) is expanded by hand at two sites (VC6 spends a small inline budget
 // per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
@@ -136,11 +136,11 @@ static float SMD_TUNEX = 598.0f;    // 0x4f9f9c: tune cell x
 static float SMD_TUNEY = 552.0f;    // 0x4f9fa0: tune cell y
 static float SMD_PITCH = 42.0f;     // 0x4f9fa4: row pitch
 static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
-extern int DAT_0050145c;
+extern int g_damageEnabled;  // 0x50145c
 
 
 // ---- from group draft V5 ----
-extern int DAT_0050145c;
+extern int g_damageEnabled;  // 0x50145c
 typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 
 // ---- Group SM-E: Frame ----
@@ -166,7 +166,7 @@ struct SME_WarpPoint {
 
 
 // ---- from group draft V6 ----
-#define SMF_STR(off) (*(std::string*)((BYTE*)DAT_0056b0c8 + (off)))
+#define SMF_STR(off) (*(std::string*)((BYTE*)g_game + (off)))
 
 // A std::string whose constructor stays out of line (_Tidy, 0x402700) while its destructor is expanded inline.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -201,18 +201,18 @@ extern const int SMH_PartSprite[7]; // 0x4f9d0c
 
 
 // ---- from group draft V9 ----
-extern int DAT_00501334;               // human player count
+extern int g_playerCount;               // human player count [0x501334]
 // 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30]; the old text follows.
 // struct SMI_Name {
 //     char text[30];
 // };
 // extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
-extern int DAT_0050145c;
-extern int DAT_00501458;
+extern int g_damageEnabled;  // 0x50145c
+extern int g_arcadeMode;  // 0x501458
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
 static float SMI_TITLEY = 142.0f; // 0x4f9f88
 static float SMI_RALLYY = 630.0f; // 0x4f9f90
-extern int DAT_004f9ca8[];             // tab text ids {120, 121, 122, 124, 23, 30}
+extern int g_rallyTabTextIds[];             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
@@ -337,7 +337,7 @@ void ServiceMenu::Setup(MenuGame* game)
     std::string path = base;
     path += "/textures/infomap.tga";
     infoMap.texture = new Texture(path.c_str(), 0x841, 1);
-    infoMap.texture->Upload(DAT_0056b0ac);
+    infoMap.texture->Upload(g_renderDevice);
     for (int i = 0; i < stageCount; i++) {
         path = base;
         path += "/textures/RTMStage";
@@ -345,7 +345,7 @@ void ServiceMenu::Setup(MenuGame* game)
         path += number;
         path += ".tga";
         stageSprites[i].texture = new Texture(path.c_str(), 0x841, 1);
-        stageSprites[i].texture->Upload(DAT_0056b0ac);
+        stageSprites[i].texture->Upload(g_renderDevice);
     }
 }
 
@@ -367,37 +367,37 @@ void ServiceMenu::Release()
 // FUNCTION: RALLYTROPHY 0x446b00
 void ServiceMenu::LoadTextures(MenuGame* game)
 {
-    overlay = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageRepair.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage
+    overlay = new LoadingScreen(g_renderDevice, "data/menu/ImageRepair.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage
     damageIcons.texture = new Texture("data/menu/damageicons.tga", 0x841, 1);
-    damageIcons.texture->Upload(DAT_0056b0ac);
+    damageIcons.texture->Upload(g_renderDevice);
     damageBar.texture = new Texture("data/menu/damagebar.tga", 0x841, 1);
-    damageBar.texture->Upload(DAT_0056b0ac);
+    damageBar.texture->Upload(g_renderDevice);
     tuneSelectors.texture = new Texture("data/menu/tuneselectors.tga", 0x841, 1);
-    tuneSelectors.texture->Upload(DAT_0056b0ac);
+    tuneSelectors.texture->Upload(g_renderDevice);
     partSprites[0].texture = new Texture("data/menu/tyres.tga", 0x841, 1);
-    partSprites[0].texture->Upload(DAT_0056b0ac);
+    partSprites[0].texture->Upload(g_renderDevice);
     partSprites[1].texture = new Texture("data/menu/body.tga", 0x841, 1);
-    partSprites[1].texture->Upload(DAT_0056b0ac);
+    partSprites[1].texture->Upload(g_renderDevice);
     partSprites[2].texture = new Texture("data/menu/gearbox.tga", 0x841, 1);
-    partSprites[2].texture->Upload(DAT_0056b0ac);
+    partSprites[2].texture->Upload(g_renderDevice);
     partSprites[3].texture = new Texture("data/menu/engine.tga", 0x841, 1);
-    partSprites[3].texture->Upload(DAT_0056b0ac);
+    partSprites[3].texture->Upload(g_renderDevice);
     partSprites[4].texture = new Texture("data/menu/driveshaft.tga", 0x841, 1);
-    partSprites[4].texture->Upload(DAT_0056b0ac);
+    partSprites[4].texture->Upload(g_renderDevice);
     partSprites[5].texture = new Texture("data/menu/brakes.tga", 0x841, 1);
-    partSprites[5].texture->Upload(DAT_0056b0ac);
+    partSprites[5].texture->Upload(g_renderDevice);
     partSprites[6].texture = new Texture("data/menu/suspension.tga", 0x841, 1);
-    partSprites[6].texture->Upload(DAT_0056b0ac);
+    partSprites[6].texture->Upload(g_renderDevice);
     partSprites[7].texture = new Texture("data/menu/steering.tga", 0x841, 1);
-    partSprites[7].texture->Upload(DAT_0056b0ac);
+    partSprites[7].texture->Upload(g_renderDevice);
     repairSprite.texture = new Texture("data/menu/repair.tga", 0x841, 1);
-    repairSprite.texture->Upload(DAT_0056b0ac);
+    repairSprite.texture->Upload(g_renderDevice);
     tuneSprite.texture = new Texture("data/menu/tune.tga", 0x841, 1);
-    tuneSprite.texture->Upload(DAT_0056b0ac);
+    tuneSprite.texture->Upload(g_renderDevice);
     startRace.texture = new Texture("data/menu/startrace.tga", 0x841, 1);
-    startRace.texture->Upload(DAT_0056b0ac);
+    startRace.texture->Upload(g_renderDevice);
     loadSprite.texture = new Texture("data/menu/load.tga", 0x841, 1);
-    loadSprite.texture->Upload(DAT_0056b0ac);
+    loadSprite.texture->Upload(g_renderDevice);
 }
 
 // FUNCTION: RALLYTROPHY 0x446fc0
@@ -453,7 +453,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     rally = rallyNo;
     stage = stageNo;
     Config config;
-    config.Define(DAT_004f9d68, 0x42);
+    config.Define(g_rallyInfoKeys, 0x42);
     char b1[0x20];
     char b2[0x20];
     char b3[0x20];
@@ -472,7 +472,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int k = stageNo + i;
         stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
         std::string section("Stage");
-        if (DAT_00501458) {
+        if (g_arcadeMode) {
             _itoa(k + 1 - firstArcade, b1, 10);
             _itoa(k + 1 - firstArcade, b2, 10);
         } else {
@@ -490,7 +490,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         if (rallyNo == 0 && k == 5) {
             len = 4.8f;
         }
-        if (DAT_00501300[0]) {
+        if (g_playerProfile[0]) {
             len *= 0.6213712f;
         }
         double d = len;
@@ -500,7 +500,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
-        if (DAT_00501300[0]) {
+        if (g_playerProfile[0]) {
             stageLengths[i] += GetText(0xf);
         } else {
             stageLengths[i] += GetText(0xe);
@@ -518,7 +518,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
-        ((C_Str*)&stageSurfaces[i])->AssignOut(DAT_005070b0);
+        ((C_Str*)&stageSurfaces[i])->AssignOut(g_emptyString);
         if (amount1 > 0) {
             _itoa(amount1, b2, 10);
             ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
@@ -659,34 +659,34 @@ int ServiceMenu::Frame()
 {
     int done = 0;
     HudPoint mouse;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     BuildRects();
     int first = 1;
     int wait = 0;
     while (PumpMessages(wait) && !done && !picked) {
         int hit;
-        if (DAT_00501454) {
-            DAT_00501450->ServiceNetwork();
+        if (g_networkGame) {
+            g_netRace->ServiceNetwork();
         }
-        mouse = *(HudPoint*)&DAT_0057ba00;
+        mouse = *(HudPoint*)&g_mouseX;
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             hit = HitTest(mouse, 0, 5);
             if (hit != -1) {
                 m_selected = hit;
             }
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
@@ -701,9 +701,9 @@ int ServiceMenu::Frame()
                     m_game->Play(0);
                 }
                 m_selected = hit;
-                if (DAT_0057ba20) {
-                    DAT_0057ba20 = 0;
-                    DAT_0057ba24 = 0;
+                if (g_leftButtonPressed) {
+                    g_leftButtonPressed = 0;
+                    g_rightButtonPressed = 0;
                     activate = 1;
                 }
                 if (mode == 1) {
@@ -721,9 +721,9 @@ int ServiceMenu::Frame()
                         m_game->Play(0);
                     }
                     stageRow = row;
-                    if (DAT_0057ba20) {
-                        DAT_0057ba20 = 0;
-                        DAT_0057ba24 = 0;
+                    if (g_leftButtonPressed) {
+                        g_leftButtonPressed = 0;
+                        g_rightButtonPressed = 0;
                         activate = 1;
                     }
                 }
@@ -736,9 +736,9 @@ int ServiceMenu::Frame()
                         m_game->Play(0);
                     }
                     tuneRow = row;
-                    if (DAT_0057ba20) {
-                        DAT_0057ba20 = 0;
-                        DAT_0057ba24 = 0;
+                    if (g_leftButtonPressed) {
+                        g_leftButtonPressed = 0;
+                        g_rightButtonPressed = 0;
                         activate = 1;
                     }
                 }
@@ -751,9 +751,9 @@ int ServiceMenu::Frame()
                         m_game->Play(0);
                     }
                     repairRow = row;
-                    if (DAT_0057ba20) {
-                        DAT_0057ba20 = 0;
-                        DAT_0057ba24 = 0;
+                    if (g_leftButtonPressed) {
+                        g_leftButtonPressed = 0;
+                        g_rightButtonPressed = 0;
                         activate = 1;
                     }
                 }
@@ -764,30 +764,30 @@ int ServiceMenu::Frame()
                 hit = HitTest(mouse, tuneRectFirst, tuneRectFirst + 4);
                 if (hit != -1) {
                     tune[tuneRow] = hit - tuneRectFirst;
-                    if (DAT_0057ba20) {
-                        DAT_0057ba20 = 0;
-                        DAT_0057ba24 = 0;
+                    if (g_leftButtonPressed) {
+                        g_leftButtonPressed = 0;
+                        g_rightButtonPressed = 0;
                         activate = 1;
                     }
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             back = 1;
         }
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             activate = 1;
         }
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             vert = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             vert--;
         }
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             horiz = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             horiz++;
         }
         if (vert != 0) {
@@ -803,7 +803,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                 mode = 0;
             } else if (mode == 2) {
                 int idx = rowRectFirst;
@@ -817,7 +817,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                 mode = 1;
             }
         } else if (activate) {
@@ -825,7 +825,7 @@ int ServiceMenu::Frame()
                 switch (m_selected) {
                 case 3:
                     m_game->slots.Run(m_game);
-                    DAT_0056b0bc->ClearKeys();
+                    g_keyboardInput->ClearKeys();
                     continue;
                 case 4:
                     m_game->Play(1);
@@ -844,7 +844,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                     break;
                 }
                 }
@@ -857,8 +857,8 @@ int ServiceMenu::Frame()
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                        DAT_0056b0c0->SetPosition(
-                            (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
+                        g_mouseInput->SetPosition(
+                            (Vec2*)&SME_WarpPoint(cx * g_screenScaleX, (SMD_TUNEY + 16.0f) * g_screenScaleY));
                     } else {
                         m_game->Play(3);
                     }
@@ -880,15 +880,15 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                 }
             }
         } else if (vert) {
             if (mode == 0) {
                 m_game->Play(0);
                 int hidden;
-                int career = DAT_00501464;
-                int net = DAT_00501454;
+                int career = g_gameMode;
+                int net = g_networkGame;
                 for (;;) {
                     hidden = 0;
                     m_selected += vert;
@@ -897,7 +897,7 @@ int ServiceMenu::Frame()
                     } else if (m_selected > 5) {
                         m_selected = 0;
                     }
-                    if (DAT_00501458 && !DAT_00501454 && (m_selected == 1 || m_selected == 2)) {
+                    if (g_arcadeMode && !g_networkGame && (m_selected == 1 || m_selected == 2)) {
                         hidden = 1;
                     } else {
                         if (!career && !net) {
@@ -908,7 +908,7 @@ int ServiceMenu::Frame()
                             hidden = 1;
                         }
                     }
-                    if (net && m_selected == 2 && !DAT_0050145c) {
+                    if (net && m_selected == 2 && !g_damageEnabled) {
                         continue;
                     }
                     if (!hidden) {
@@ -920,7 +920,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 0: {
@@ -936,7 +936,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                     break;
                 }
                 case 1: {
@@ -952,7 +952,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                     m_game->Play(0);
                     break;
                 }
@@ -969,7 +969,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, cy * DAT_0056aeac));
+                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScaleX, cy * g_screenScaleY));
                     m_game->Play(0);
                     break;
                 }
@@ -983,38 +983,38 @@ int ServiceMenu::Frame()
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    DAT_0056b0c0->SetPosition(
-                        (Vec2*)&SME_WarpPoint(cx * DAT_0056aea8, (SMD_TUNEY + 16.0f) * DAT_0056aeac));
+                    g_mouseInput->SetPosition(
+                        (Vec2*)&SME_WarpPoint(cx * g_screenScaleX, (SMD_TUNEY + 16.0f) * g_screenScaleY));
                 }
             }
         }
         if (mode == 2) {
-            float x = DAT_0057ba00;
-            float lo = SMD_TUNEX * DAT_0056aea8;
+            float x = g_mouseX;
+            float lo = SMD_TUNEX * g_screenScaleX;
             if (x < lo) {
                 x = lo;
             } else {
-                float hi = (SMD_TUNEX + 400.0f) * DAT_0056aea8;
+                float hi = (SMD_TUNEX + 400.0f) * g_screenScaleX;
                 if (x > hi) {
                     x = hi;
                 }
             }
-            float y = (SMD_TUNEY + 16.0f) * DAT_0056aeac;
+            float y = (SMD_TUNEY + 16.0f) * g_screenScaleY;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition((Vec2*)&SME_WarpPoint(x, y));
+            g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(x, y));
         }
         RecalcTimeLeft();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
 #endif
         Draw(0);
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     DeleteItemRects();
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -1030,9 +1030,9 @@ struct SMF_Rally { std::string a[12]; std::string b[12]; std::string c[12]; BYTE
 void ServiceMenu::DrawInfo()
 {
     SMF_Str unused;
-    float x = DAT_0056aea8 * 339.0f;
+    float x = g_screenScaleX * 339.0f;
     WrappedGlyphFont* text = m_game->smallText;
-    float y = DAT_0056aeac * 262.0f;
+    float y = g_screenScaleY * 262.0f;
     HudPoint uv[4];
     HudPoint pos[4];
     Color color;
@@ -1041,89 +1041,89 @@ void ServiceMenu::DrawInfo()
         for (i = 0; i < stageCount; i++) {
             bool selected = (stageRow == i);
             if (selected) {
-                pos[0].x = pos[3].x = DAT_0056aea8 * 602.0f;
+                pos[0].x = pos[3].x = g_screenScaleX * 602.0f;
                 uv[0].x = uv[3].x = 0.0f;
                 uv[1].x = uv[2].x = 1.0f;
                 uv[0].y = uv[1].y = 0.0f;
                 uv[2].y = uv[3].y = 1.0f;
-                pos[1].x = pos[2].x = DAT_0056aea8 * 1001.0f;
+                pos[1].x = pos[2].x = g_screenScaleX * 1001.0f;
                 color.value = 0xffffffff;
-                pos[0].y = pos[1].y = DAT_0056aeac * 239.0f;
-                pos[2].y = pos[3].y = DAT_0056aeac * 551.0f;
-                DAT_0056b0ac->vf35(&stageSprites[i]);
+                pos[0].y = pos[1].y = g_screenScaleY * 239.0f;
+                pos[2].y = pos[3].y = g_screenScaleY * 551.0f;
+                g_renderDevice->vf35(&stageSprites[i]);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-                color.value = DAT_00508c0c;
+                g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+                color.value = g_menuSelectedColor;
             } else {
-                color.value = DAT_00508c04;
+                color.value = g_menuItemColor;
             }
             text->color.value = color.value;
-            text->Print(DAT_0056b0ac, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
-            y = DAT_0056aeac * 42.0f + y;
+            text->Print(g_renderDevice, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 42.0f + y;
         }
         int sel = stageRow;
-        y = DAT_0056aeac * 212.0f;
-        x = DAT_0056aea8 * 785.0f;
+        y = g_screenScaleY * 212.0f;
+        x = g_screenScaleX * 785.0f;
         x = x - text->GetWidth(stageTimes[sel].c_str(), 0);
         color.value = 0xff000000;
         text->color.value = color.value;
-        text->Print(DAT_0056b0ac, x, y, stageTimes[sel].c_str(), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 985.0f;
+        text->Print(g_renderDevice, x, y, stageTimes[sel].c_str(), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 985.0f;
         x = x - text->GetWidth(stageLengths[sel].c_str(), 0);
-        text->Print(DAT_0056b0ac, x, y, stageLengths[sel].c_str(), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 550.0f;
-        x = DAT_0056aea8 * 608.0f;
-        text->Print(DAT_0056b0ac, x, y, GetText(0xfe), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 999.0f - text->GetWidth(GetText(0xf9), 0);
-        text->Print(DAT_0056b0ac, x, y, GetText(0xf9), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 200.0f;
+        text->Print(g_renderDevice, x, y, stageLengths[sel].c_str(), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 550.0f;
+        x = g_screenScaleX * 608.0f;
+        text->Print(g_renderDevice, x, y, GetText(0xfe), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 999.0f - text->GetWidth(GetText(0xf9), 0);
+        text->Print(g_renderDevice, x, y, GetText(0xf9), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 200.0f;
         text = m_game->rankText;
-        x = DAT_0056aea8 * 601.0f;
+        x = g_screenScaleX * 601.0f;
         text->color.value = 0xff000000;
-        text->Print(DAT_0056b0ac, x, y, GetText(0x72), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 806.0f;
-        text->Print(DAT_0056b0ac, x, y, GetText(0xfa), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 580.0f;
-        x = DAT_0056aea8 * 613.0f;
-        text->Print(DAT_0056b0ac, x, y, stageSurfaces[sel].c_str(), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 995.0f - text->GetWidth(stageNames[sel].c_str(), 0);
-        text->Print(DAT_0056b0ac, x, y, stageNames[sel].c_str(), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 613.0f;
+        text->Print(g_renderDevice, x, y, GetText(0x72), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 806.0f;
+        text->Print(g_renderDevice, x, y, GetText(0xfa), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 580.0f;
+        x = g_screenScaleX * 613.0f;
+        text->Print(g_renderDevice, x, y, stageSurfaces[sel].c_str(), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 995.0f - text->GetWidth(stageNames[sel].c_str(), 0);
+        text->Print(g_renderDevice, x, y, stageNames[sel].c_str(), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 613.0f;
         int rally1 = rally + 1;
-        y = DAT_0056aeac * 620.0f;
+        y = g_screenScaleY * 620.0f;
         int stage1 = stage + sel + 1;
-        text->Print(DAT_0056b0ac, x, y, GetText(0xff), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 15.0f + y;
+        text->Print(g_renderDevice, x, y, GetText(0xff), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 15.0f + y;
         
-        x = DAT_0056aea8 * 32.0f + x;
-        text->Print(DAT_0056b0ac, x, y, ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].a[stage1].c_str(), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 15.0f + y;
-        text->Print(DAT_0056b0ac, x, y, ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].c[stage1].c_str(), 0, 1.0f, 1.0f);
-        y = DAT_0056aeac * 15.0f + y;
-        text->Print(DAT_0056b0ac, x, y, GetText(0x138 + *((BYTE*)DAT_0056b0c8 + rally1 * 1512 + stage1 + 0x3bf3)),
+        x = g_screenScaleX * 32.0f + x;
+        text->Print(g_renderDevice, x, y, ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].a[stage1].c_str(), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 15.0f + y;
+        text->Print(g_renderDevice, x, y, ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].c[stage1].c_str(), 0, 1.0f, 1.0f);
+        y = g_screenScaleY * 15.0f + y;
+        text->Print(g_renderDevice, x, y, GetText(0x138 + *((BYTE*)g_game + rally1 * 1512 + stage1 + 0x3bf3)),
                     0, 1.0f, 1.0f);
-        std::string& extra = ((SMF_Rally*)((BYTE*)DAT_0056b0c8 + 0x39a4))[rally1].b[stage1];
+        std::string& extra = ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].b[stage1];
         if (extra.size() > 0) {
-            y = DAT_0056aeac * 30.0f + y;
-            x = x - DAT_0056aea8 * 32.0f;
-            text->Print(DAT_0056b0ac, x, y, GetText(0x100), 0, 1.0f, 1.0f);
-            y = DAT_0056aeac * 15.0f + y;
-            x = DAT_0056aea8 * 32.0f + x;
-            text->Print(DAT_0056b0ac, x, y, extra.c_str(), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 30.0f + y;
+            x = x - g_screenScaleX * 32.0f;
+            text->Print(g_renderDevice, x, y, GetText(0x100), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 15.0f + y;
+            x = g_screenScaleX * 32.0f + x;
+            text->Print(g_renderDevice, x, y, extra.c_str(), 0, 1.0f, 1.0f);
         }
     } else {
-        pos[0].x = pos[3].x = DAT_0056aea8 * 602.0f;
+        pos[0].x = pos[3].x = g_screenScaleX * 602.0f;
         uv[0].x = uv[3].x = 0.0f;
         uv[1].x = uv[2].x = 1.0f;
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 1.0f;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 1001.0f;
+        pos[1].x = pos[2].x = g_screenScaleX * 1001.0f;
         color.value = 0xffffffff;
-        pos[0].y = pos[1].y = DAT_0056aeac * 239.0f;
-        pos[2].y = pos[3].y = DAT_0056aeac * 551.0f;
-        DAT_0056b0ac->vf35(&infoMap);
+        pos[0].y = pos[1].y = g_screenScaleY * 239.0f;
+        pos[2].y = pos[3].y = g_screenScaleY * 551.0f;
+        g_renderDevice->vf35(&infoMap);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
@@ -1149,8 +1149,8 @@ void ServiceMenu::DrawTune()
 {
     std::string unused;
     WrappedGlyphFont* lil = m_game->smallText;
-    float x = DAT_0056aea8 * 339.0f;
-    float y = DAT_0056aeac * 262.0f;
+    float x = g_screenScaleX * 339.0f;
+    float y = g_screenScaleY * 262.0f;
     HudPoint uv[4];
     HudPoint pos[4];
     Color color(0xFFFFFFFF);
@@ -1160,10 +1160,10 @@ void ServiceMenu::DrawTune()
     uv[1].x = uv[2].x = 1.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].x = pos[3].x = DAT_0056aea8 * 684.0f;
-    pos[1].x = pos[2].x = DAT_0056aea8 * 943.0f;
-    pos[0].y = pos[1].y = DAT_0056aeac * 266.0f;
-    pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
+    pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
+    pos[1].x = pos[2].x = g_screenScaleX * 943.0f;
+    pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
+    pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     if (mode > 0) {
         static const int G_names[5] = { 126, 127, 128, 129, 130 };
         static const int G_icon[5] = { 0, 2, 6, 5, 7 };
@@ -1171,72 +1171,72 @@ void ServiceMenu::DrawTune()
         static const int G_left[5] = { 0, 140, 142, 144, 146 };
         static const int G_right[5] = { 0, 141, 143, 145, 147 };
         color = Color(0xFFFFFFFF);
-        DAT_0056b0ac->vf35(&partSprites[G_icon[tuneRow]]);
+        g_renderDevice->vf35(&partSprites[G_icon[tuneRow]]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
             bool selected = tuneRow == i;
-            color.value = selected ? DAT_00508c0c : DAT_00508c04;
+            color.value = selected ? g_menuSelectedColor : g_menuItemColor;
             lil->color.value = color.value;
-            lil->Print(DAT_0056b0ac, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
-            y = DAT_0056aeac * 42.0f + y;
+            lil->Print(g_renderDevice, x, y, GetText(G_names[i]), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 42.0f + y;
         }
-        DAT_0056b0ac->vf35(&damageIcons);
+        g_renderDevice->vf35(&damageIcons);
         color = Color(0xFFFFFFFF);
-        x = DAT_0056aea8 * 601.0f;
-        y = DAT_0056aeac * 248.0f;
+        x = g_screenScaleX * 601.0f;
+        y = g_screenScaleY * 248.0f;
         for (i = 0; i < 5; i++) {
             if (tune[i] != tuneOrig[i]) {
                 pos[0].x = pos[3].x = x;
                 pos[0].y = pos[1].y = y;
-                pos[1].x = pos[2].x = DAT_0056aea8 * 32.0f + x;
-                pos[2].y = pos[3].y = DAT_0056aeac * 65.0f + y;
+                pos[1].x = pos[2].x = g_screenScaleX * 32.0f + x;
+                pos[2].y = pos[3].y = g_screenScaleY * 65.0f + y;
                 uv[0].x = uv[3].x = 0.0f;
                 uv[0].y = uv[1].y = 0.0f;
                 uv[1].x = uv[2].x = 0.5f;
                 uv[2].y = uv[3].y = 0.5f;
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
             }
-            y = DAT_0056aeac * 42.0f + y;
+            y = g_screenScaleY * 42.0f + y;
         }
-        x = DAT_0056aea8 * 600.0f;
-        y = DAT_0056aeac * 551.0f;
+        x = g_screenScaleX * 600.0f;
+        y = g_screenScaleY * 551.0f;
         pos[0].x = pos[3].x = x;
         pos[0].y = pos[1].y = y;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 402.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
+        pos[1].x = pos[2].x = g_screenScaleX * 402.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 22.0f + y;
         uv[0].x = uv[3].x = 0.0f;
         uv[0].y = uv[1].y = 0.0f;
         uv[1].x = uv[2].x = 0.779296875f;
         uv[2].y = uv[3].y = 0.28125f;
-        DAT_0056b0ac->vf35(&damageBar);
+        g_renderDevice->vf35(&damageBar);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-        pos[0].x = pos[3].x = x - DAT_0056aea8;
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        pos[0].x = pos[3].x = x - g_screenScaleX;
         pos[0].y = pos[1].y = y;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 403.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 32.0f + y;
+        pos[1].x = pos[2].x = g_screenScaleX * 403.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 32.0f + y;
         uv[0].x = uv[3].x = 0.0f;
         uv[0].y = uv[1].y = 0.5f;
         uv[1].x = uv[2].x = 0.787109375f;
         uv[2].y = uv[3].y = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         // selector marker for the original tuning
-        x = ((float)tuneOrig[tuneRow] * 80.0f + 601.0f) * DAT_0056aea8;
-        y = DAT_0056aeac * 551.0f;
+        x = ((float)tuneOrig[tuneRow] * 80.0f + 601.0f) * g_screenScaleX;
+        y = g_screenScaleY * 551.0f;
         pos[0].x = pos[3].x = x;
         pos[0].y = pos[1].y = y;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
+        pos[1].x = pos[2].x = g_screenScaleX * 128.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 35.0f + y;
         uv[0].x = uv[3].x = 0.0f;
         uv[0].y = uv[1].y = 0.0f;
         uv[1].x = uv[2].x = 0.5f;
         uv[2].y = uv[3].y = 0.5f;
-        DAT_0056b0ac->vf35(&tuneSelectors);
+        g_renderDevice->vf35(&tuneSelectors);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         if (mode > 1) {
             uv[0].x = uv[3].x = 0.0f;
             uv[0].y = uv[1].y = 0.5f;
@@ -1249,88 +1249,88 @@ void ServiceMenu::DrawTune()
             uv[2].y = uv[3].y = 0.5f;
         }
         int row = tuneRow;
-        x = ((float)tune[row] * 80.0f + 601.0f) * DAT_0056aea8;
-        y = DAT_0056aeac * 551.0f;
+        x = ((float)tune[row] * 80.0f + 601.0f) * g_screenScaleX;
+        y = g_screenScaleY * 551.0f;
         pos[0].x = pos[3].x = x;
         pos[0].y = pos[1].y = y;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 128.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 35.0f + y;
+        pos[1].x = pos[2].x = g_screenScaleX * 128.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 35.0f + y;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         WrappedGlyphFont* bigText = m_game->rankText;
-        y = DAT_0056aeac * 580.0f;
+        y = g_screenScaleY * 580.0f;
         color.value = 0xFF000000;
         bigText->color.value = color.value;
         if (tuneRow == 0) {
             for (i = 0; i < 5; i++) {
-                x = ((float)i * 80.0f + 641.0f) * DAT_0056aea8;
+                x = ((float)i * 80.0f + 641.0f) * g_screenScaleX;
                 const char* text = GetText(G_values[i]);
                 float half = bigText->GetWidth(text, 0) * 0.5f;
-                bigText->Print(DAT_0056b0ac, x - half, y, text, 0, 1.0f, 1.0f);
+                bigText->Print(g_renderDevice, x - half, y, text, 0, 1.0f, 1.0f);
             }
         } else {
             const char* left = GetText(G_left[tuneRow]);
             const char* right = GetText(G_right[tuneRow]);
-            bigText->Print(DAT_0056b0ac, DAT_0056aea8 * 617.0f, y, left, 0, 1.0f, 1.0f);
-            x = DAT_0056aea8 * 985.0f - bigText->GetWidth(right, 0);
-            bigText->Print(DAT_0056b0ac, x, y, right, 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, g_screenScaleX * 617.0f, y, left, 0, 1.0f, 1.0f);
+            x = g_screenScaleX * 985.0f - bigText->GetWidth(right, 0);
+            bigText->Print(g_renderDevice, x, y, right, 0, 1.0f, 1.0f);
         }
-        lil->scaleX = DAT_0056aea8 * 0.75f;
-        lil->scaleY = DAT_0056aeac * 0.75f;
-        lil->SetColorObj(Color(DAT_00508c04));
-        x = DAT_0056aea8 * 804.0f;
-        y = DAT_0056aeac * 192.0f;
-        lil->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 604.0f;
-        lil->Print(DAT_0056b0ac, x, y, GetText(0x77), 0, 1.0f, 1.0f);
-        lil->SetColorObj(Color(DAT_00508c04));
+        lil->scaleX = g_screenScaleX * 0.75f;
+        lil->scaleY = g_screenScaleY * 0.75f;
+        lil->SetColorObj(Color(g_menuItemColor));
+        x = g_screenScaleX * 804.0f;
+        y = g_screenScaleY * 192.0f;
+        lil->Print(g_renderDevice, x, y, GetText(0x73), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 604.0f;
+        lil->Print(g_renderDevice, x, y, GetText(0x77), 0, 1.0f, 1.0f);
+        lil->SetColorObj(Color(g_menuItemColor));
         int cost = tuneTime[row];
-        lil->scaleX = DAT_0056aea8 * 1.5f;
-        lil->scaleY = DAT_0056aeac * 1.5f;
+        lil->scaleX = g_screenScaleX * 1.5f;
+        lil->scaleY = g_screenScaleY * 1.5f;
         itoa(cost, buf, 10);
-        y = DAT_0056aeac * 200.0f;
-        x = DAT_0056aea8 * 785.0f;
+        y = g_screenScaleY * 200.0f;
+        x = g_screenScaleX * 785.0f;
         x = x - lil->GetWidth(buf, 0);
-        lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
+        lil->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
         itoa(timeLeft, buf, 10);
-        x = DAT_0056aea8 * 985.0f;
+        x = g_screenScaleX * 985.0f;
         x = x - lil->GetWidth(buf, 0);
         if (timeLeft < cost && tune[row] == tuneOrig[row]) {
             lil->SetColor(ColorArg(0xFFD14A4F));
         } else {
-            lil->SetColorObj(Color(DAT_00508c04));
+            lil->SetColorObj(Color(g_menuItemColor));
         }
-        lil->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
-        lil->SetScale(DAT_0056aea8, DAT_0056aeac);
-        lil->SetColorObj(Color(DAT_00508c04));
+        lil->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
+        lil->SetScale(g_screenScaleX, g_screenScaleY);
+        lil->SetColorObj(Color(g_menuItemColor));
         bigText->wrapping = 1;
-        x = DAT_0056aea8 * 608.0f;
-        y = DAT_0056aeac * 606.0f;
-        bigText->wrapLineHeight = (float)bigText->lineHeight * DAT_0056aeac;
-        bigText->wrapWidth = DAT_0056aea8 * 387.0f;
+        x = g_screenScaleX * 608.0f;
+        y = g_screenScaleY * 606.0f;
+        bigText->wrapLineHeight = (float)bigText->lineHeight * g_screenScaleY;
+        bigText->wrapWidth = g_screenScaleX * 387.0f;
         switch (row) {
         case 0:
-            bigText->Print(DAT_0056b0ac, x, y, GetText(393), 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, x, y, GetText(393), 0, 1.0f, 1.0f);
             break;
         case 1:
-            bigText->Print(DAT_0056b0ac, x, y, GetText(390), 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, x, y, GetText(390), 0, 1.0f, 1.0f);
             break;
         case 2:
-            bigText->Print(DAT_0056b0ac, x, y, GetText(396), 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, x, y, GetText(396), 0, 1.0f, 1.0f);
             break;
         case 3:
-            bigText->Print(DAT_0056b0ac, x, y, GetText(400), 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, x, y, GetText(400), 0, 1.0f, 1.0f);
             break;
         case 4:
-            bigText->Print(DAT_0056b0ac, x, y, GetText(404), 0, 1.0f, 1.0f);
+            bigText->Print(g_renderDevice, x, y, GetText(404), 0, 1.0f, 1.0f);
             break;
         }
         bigText->wrapping = 0;
     } else {
         color = Color(0xFFFFFFFF);
-        DAT_0056b0ac->vf35(&tuneSprite);
+        g_renderDevice->vf35(&tuneSprite);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
@@ -1341,43 +1341,43 @@ void ServiceMenu::DrawTune()
 void ServiceMenu::DrawRepair()
 {
     WrappedGlyphFont* text = m_game->smallText;
-    float x = DAT_0056aea8 * 339.0f;
-    float y = DAT_0056aeac * 262.0f;
+    float x = g_screenScaleX * 339.0f;
+    float y = g_screenScaleY * 262.0f;
     HudPoint uv[4];
     HudPoint pos[4];
     Color col;
     char buf[32];
-    pos[0].x = pos[3].x = DAT_0056aea8 * 684.0f;
+    pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
     uv[0].x = uv[3].x = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[1].x = pos[2].x = DAT_0056aea8 * 943.0f;
-    pos[0].y = pos[1].y = DAT_0056aeac * 266.0f;
-    pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
+    pos[1].x = pos[2].x = g_screenScaleX * 943.0f;
+    pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
+    pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     if (mode > 0) {
         int i;
         col.value = -1;
-        DAT_0056b0ac->vf35(&partSprites[SMH_PartSprite[repairRow]]);
+        g_renderDevice->vf35(&partSprites[SMH_PartSprite[repairRow]]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
             bool selected = (repairRow == i);
-            col.value = selected ? DAT_00508c0c : DAT_00508c04;
+            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
             text->color.value = col.value;
-            text->Print(DAT_0056b0ac, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
-            y = DAT_0056aeac * 42.0f + y;
+            text->Print(g_renderDevice, x, y, GetText(SMH_PartText[i]), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 42.0f + y;
         }
-        DAT_0056b0ac->vf35(&damageIcons);
-        x = DAT_0056aea8 * 601.0f;
+        g_renderDevice->vf35(&damageIcons);
+        x = g_screenScaleX * 601.0f;
         col.value = -1;
-        y = DAT_0056aeac * 248.0f;
+        y = g_screenScaleY * 248.0f;
         for (i = 0; i < 7; i++) {
             if (damage[i] > 0.0f) {
                 pos[0].x = pos[3].x = x;
-                pos[1].x = pos[2].x = DAT_0056aea8 * 32.0f + x;
+                pos[1].x = pos[2].x = g_screenScaleX * 32.0f + x;
                 pos[0].y = pos[1].y = y;
-                pos[2].y = pos[3].y = DAT_0056aeac * 65.0f + y;
+                pos[2].y = pos[3].y = g_screenScaleY * 65.0f + y;
                 int level;
                 if (repair[i]) {
                     level = 0;
@@ -1401,83 +1401,83 @@ void ServiceMenu::DrawRepair()
                 uv[1].x = uv[2].x = u + 0.5f;
                 uv[2].y = uv[3].y = v + 0.5f;
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
             }
-            y = DAT_0056aeac * 42.0f + y;
+            y = g_screenScaleY * 42.0f + y;
         }
         float d = damage[repairRow];
         if (repair[repairRow]) {
             d = 0.0f;
         }
-        x = DAT_0056aea8 * 600.0f;
+        x = g_screenScaleX * 600.0f;
         uv[0].x = uv[3].x = 0.0f;
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 0.28125f;
-        y = DAT_0056aeac * 551.0f;
+        y = g_screenScaleY * 551.0f;
         pos[0].x = pos[3].x = x;
         pos[1].y = y;
         uv[2].x = d * 0.779296875f;
         *(volatile float*)&pos[0].y = y; // fakematch: volatile store keeps this copy behind the uv[2].x fst, as in the original
         uv[1].x = d * 0.779296875f;
-        pos[1].x = pos[2].x = (d * DAT_0056aea8) * 402.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 22.0f + y;
-        DAT_0056b0ac->vf35(&damageBar);
+        pos[1].x = pos[2].x = (d * g_screenScaleX) * 402.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 22.0f + y;
+        g_renderDevice->vf35(&damageBar);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
-        pos[0].x = pos[3].x = x - DAT_0056aea8;
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        pos[0].x = pos[3].x = x - g_screenScaleX;
         pos[0].y = pos[1].y = y;
         uv[0].x = uv[3].x = 0.0f;
         uv[0].y = uv[1].y = 0.5f;
         uv[1].x = uv[2].x = 0.787109375f;
         uv[2].y = uv[3].y = 1.0f;
-        pos[1].x = pos[2].x = DAT_0056aea8 * 403.0f + x;
-        pos[2].y = pos[3].y = DAT_0056aeac * 32.0f + y;
+        pos[1].x = pos[2].x = g_screenScaleX * 403.0f + x;
+        pos[2].y = pos[3].y = g_screenScaleY * 32.0f + y;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         col.value = 0xff000000;
         WrappedGlyphFont* text2 = m_game->rankText;
-        y = DAT_0056aeac * 580.0f;
+        y = g_screenScaleY * 580.0f;
         text2->color.value = col.value;
-        x = DAT_0056aea8 * 607.0f;
-        text2->Print(DAT_0056b0ac, x, y, "0%", 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 995.0f - text2->GetWidth("100%", 0);
-        text2->Print(DAT_0056b0ac, x, y, "100%", 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 801.0f - text2->GetWidth(GetText(0x74), 0) * 0.5f;
-        text2->Print(DAT_0056b0ac, x, y, GetText(0x74), 0, 1.0f, 1.0f);
-        text->scaleX = DAT_0056aea8 * 0.75f;
-        text->scaleY = DAT_0056aeac * 0.75f;
-        x = DAT_0056aea8 * 804.0f;
-        y = DAT_0056aeac * 192.0f;
-        text->SetColorObj(Color(DAT_00508c04));
-        text->Print(DAT_0056b0ac, x, y, GetText(0x73), 0, 1.0f, 1.0f);
-        x = DAT_0056aea8 * 604.0f;
-        text->Print(DAT_0056b0ac, x, y, GetText(0x76), 0, 1.0f, 1.0f);
-        text->scaleX = DAT_0056aea8 * 1.5f;
-        text->scaleY = DAT_0056aeac * 1.5f;
-        text->SetColorObj(Color(DAT_00508c04));
+        x = g_screenScaleX * 607.0f;
+        text2->Print(g_renderDevice, x, y, "0%", 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 995.0f - text2->GetWidth("100%", 0);
+        text2->Print(g_renderDevice, x, y, "100%", 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 801.0f - text2->GetWidth(GetText(0x74), 0) * 0.5f;
+        text2->Print(g_renderDevice, x, y, GetText(0x74), 0, 1.0f, 1.0f);
+        text->scaleX = g_screenScaleX * 0.75f;
+        text->scaleY = g_screenScaleY * 0.75f;
+        x = g_screenScaleX * 804.0f;
+        y = g_screenScaleY * 192.0f;
+        text->SetColorObj(Color(g_menuItemColor));
+        text->Print(g_renderDevice, x, y, GetText(0x73), 0, 1.0f, 1.0f);
+        x = g_screenScaleX * 604.0f;
+        text->Print(g_renderDevice, x, y, GetText(0x76), 0, 1.0f, 1.0f);
+        text->scaleX = g_screenScaleX * 1.5f;
+        text->scaleY = g_screenScaleY * 1.5f;
+        text->SetColorObj(Color(g_menuItemColor));
         int cost = repairTime[repairRow];
         itoa(cost, buf, 10);
-        y = DAT_0056aeac * 200.0f;
-        x = DAT_0056aea8 * 785.0f;
+        y = g_screenScaleY * 200.0f;
+        x = g_screenScaleX * 785.0f;
         x -= text->GetWidth(buf, 0);
-        text->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
         int left = timeLeft;
         if (left < cost && !repair[repairRow]) {
             text->SetColor(ColorArg(0xffd14a4f));
         } else {
-            text->SetColorObj(Color(DAT_00508c04));
+            text->SetColorObj(Color(g_menuItemColor));
         }
         itoa(left, buf, 10);
-        x = DAT_0056aea8 * 985.0f;
+        x = g_screenScaleX * 985.0f;
         x -= text->GetWidth(buf, 0);
-        text->Print(DAT_0056b0ac, x, y, buf, 0, 1.0f, 1.0f);
-        text->SetScale(DAT_0056aea8, DAT_0056aeac);
-        text->SetColorObj(Color(DAT_00508c04));
+        text->Print(g_renderDevice, x, y, buf, 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->SetColorObj(Color(g_menuItemColor));
     } else {
         col.value = -1;
-        DAT_0056b0ac->vf35(&repairSprite);
+        g_renderDevice->vf35(&repairSprite);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-        DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+        g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
     }
 }
 
@@ -1493,14 +1493,14 @@ void ServiceMenu::DrawSavePage()
     uv[1].x = uv[2].x = 1.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].x = pos[3].x = DAT_0056aea8 * 684.0f;
-    pos[1].x = pos[2].x = DAT_0056aea8 * 943.0f;
-    pos[0].y = pos[1].y = DAT_0056aeac * 266.0f;
-    pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
+    pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
+    pos[1].x = pos[2].x = g_screenScaleX * 943.0f;
+    pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
+    pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     white.value = -1;
-    DAT_0056b0ac->vf35(&loadSprite);
+    g_renderDevice->vf35(&loadSprite);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x44ae60
@@ -1515,14 +1515,14 @@ void ServiceMenu::DrawContinuePage()
     uv[1].x = uv[2].x = 1.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].x = pos[3].x = DAT_0056aea8 * 684.0f;
-    pos[1].x = pos[2].x = DAT_0056aea8 * 943.0f;
-    pos[0].y = pos[1].y = DAT_0056aeac * 266.0f;
-    pos[2].y = pos[3].y = DAT_0056aeac * 522.0f;
+    pos[0].x = pos[3].x = g_screenScaleX * 684.0f;
+    pos[1].x = pos[2].x = g_screenScaleX * 943.0f;
+    pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
+    pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     white.value = -1;
-    DAT_0056b0ac->vf35(&startRace);
+    g_renderDevice->vf35(&startRace);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x44afd0
@@ -1546,8 +1546,8 @@ void ServiceMenu::BuildRects()
         a.y = i * SMD_PITCH + shift + top;
         b.y = (i + 1) * SMD_PITCH + shift + top;
         rect = (UIRect*)new A_Rect(a, b);
-        if (((i == 1 || i == 2) && DAT_00501458 && !DAT_00501454) || ((DAT_00501464 || DAT_00501454) && i == 3) ||
-            (DAT_00501454 && i == 2 && !DAT_0050145c) || (i == 2 && (DAT_00501464 == 3 || DAT_00501464 == 2))) {
+        if (((i == 1 || i == 2) && g_arcadeMode && !g_networkGame) || ((g_gameMode || g_networkGame) && i == 3) ||
+            (g_networkGame && i == 2 && !g_damageEnabled) || (i == 2 && (g_gameMode == 3 || g_gameMode == 2))) {
             rect->enabled = 0;
             shift -= SMD_PITCH;
         }
@@ -1594,47 +1594,47 @@ void ServiceMenu::BuildRects()
 void ServiceMenu::Draw(int skipPresent)
 {
     WrappedGlyphFont* text = m_game->smallText;
-    if (DAT_0056b0ac->BeginScene()) {
-        DAT_0056b0ac->vf38(0);
-        overlay->Draw(DAT_0056b0ac, 0);
-        text->scaleX = DAT_0056aea8 * 2.0f;
-        text->SetColorObj(Color(DAT_00508bfc));
-        text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, SMI_TITLEX * DAT_0056aea8, SMI_TITLEY * DAT_0056aeac, GetText(0x75), 0, 1.0f,
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->vf38(0);
+        overlay->Draw(g_renderDevice, 0);
+        text->scaleX = g_screenScaleX * 2.0f;
+        text->SetColorObj(Color(g_menuTitleColor));
+        text->scaleY = g_screenScaleY * 2.0f;
+        text->Print(g_renderDevice, SMI_TITLEX * g_screenScaleX, SMI_TITLEY * g_screenScaleY, GetText(0x75), 0, 1.0f,
                     1.0f);
-        text->scaleX = DAT_0056aea8 * 3.0f;
-        text->SetColorObj(Color(DAT_00508bfc));
-        text->scaleY = DAT_0056aeac * 3.0f;
-        float x = DAT_0056b0ac->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
-        text->Print(DAT_0056b0ac, x, SMI_RALLYY * DAT_0056aeac, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
-        text->SetScale(DAT_0056aea8, DAT_0056aeac);
-        x = DAT_0056aea8 * 54.0f;
-        float y = DAT_0056aeac * 262.0f;
+        text->scaleX = g_screenScaleX * 3.0f;
+        text->SetColorObj(Color(g_menuTitleColor));
+        text->scaleY = g_screenScaleY * 3.0f;
+        float x = g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
+        text->Print(g_renderDevice, x, SMI_RALLYY * g_screenScaleY, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
+        x = g_screenScaleX * 54.0f;
+        float y = g_screenScaleY * 262.0f;
         for (int i = 0; i < 6; i++) {
-            int f464 = DAT_00501464;
-            if (DAT_00501458 && !DAT_00501454 && (i == 1 || i == 2)) {
+            int f464 = g_gameMode;
+            if (g_arcadeMode && !g_networkGame && (i == 1 || i == 2)) {
                 continue;
             }
-            if (f464 || DAT_00501454) {
+            if (f464 || g_networkGame) {
                 if (i == 3) {
                     continue;
                 }
-                if (DAT_00501454 && i == 2 && !DAT_0050145c) {
+                if (g_networkGame && i == 2 && !g_damageEnabled) {
                     continue;
                 }
-                if ((DAT_00501464 == 3 || DAT_00501464 == 2) && i == 2) {
+                if ((g_gameMode == 3 || g_gameMode == 2) && i == 2) {
                     continue;
                 }
             }
             if (i == 5) {
-                y = DAT_0056aeac * 610.0f;
+                y = g_screenScaleY * 610.0f;
             }
             Color col;
             bool selected = m_selected == i;
-            col.value = selected ? DAT_00508c0c : DAT_00508c04;
+            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
             text->color.value = col.value;
-            text->Print(DAT_0056b0ac, x, y, GetText(DAT_004f9ca8[i]), 0, 1.0f, 1.0f);
-            y = DAT_0056aeac * 42.0f + y;
+            text->Print(g_renderDevice, x, y, GetText(g_rallyTabTextIds[i]), 0, 1.0f, 1.0f);
+            y = g_screenScaleY * 42.0f + y;
         }
         switch (m_selected) {
         case 0:
@@ -1653,18 +1653,18 @@ void ServiceMenu::Draw(int skipPresent)
             DrawContinuePage();
             break;
         }
-        if (DAT_00501334 > 1) {
-            text->SetScale(DAT_0056aea8 * 0.75f, DAT_0056aeac * 0.75f);
+        if (g_playerCount > 1) {
+            text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
             text->color.value = 0x99000000;
-            text->Printf(DAT_0056b0ac, DAT_0056aea8 * 58.0f, DAT_0056aeac * 184.0f, "%s %i: %s", GetText(0x94),
-                         player + 1, DAT_00501338[player]);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 184.0f, "%s %i: %s", GetText(0x94),
+                         player + 1, g_playerNames[player]);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        DrawCursor(*DAT_0056b0c0->GetPosition());
-        DAT_0056b0ac->EndScene();
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
         if (skipPresent != 1) {
-            DAT_0056b0ac->Present();
+            g_renderDevice->Present();
         }
     }
 }

@@ -295,9 +295,9 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // original: DrawCellB
@@ -321,20 +321,20 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x438700
 void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 {
     Color white(0xffffffff);
-    float w = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
+    float w = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
     DrawCellA(x, y, w, h, white, selected && value > 0);
-    DrawBar(x + w, y, D_SLIDERW * DAT_0056aea8 - w, DAT_0056aeac * 32.0f, value);
-    DrawCellB(D_SLIDERW * DAT_0056aea8 + x, y, w, h, white, selected && value < 100);
+    DrawBar(x + w, y, D_SLIDERW * g_screenScaleX - w, g_screenScaleY * 32.0f, value);
+    DrawCellB(D_SLIDERW * g_screenScaleX + x, y, w, h, white, selected && value < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
@@ -347,15 +347,15 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
     if (enabled)
         col = color;
     else
-        col = DAT_00508c04;
-    float aw = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
+        col = g_menuItemColor;
+    float aw = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
     float right = x + w;
     DrawCellA(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
     text->color.value = col.value;
-    text->Print(DAT_0056b0ac, x, y, label->c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, label->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
     DrawCellB(right, y, aw, h, white, enabled && value < hi);
 }
@@ -370,16 +370,16 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     HudPoint uv[4];
     HudPoint pos[4];
     color.value = -1;
-    other.value = selected ? DAT_00508c0c : DAT_00508c04;
-    float w = DAT_0056aea8 * 32.0f;
-    float h = DAT_0056aeac * 32.0f;
-    DrawCellA(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon > a);
+    other.value = selected ? g_menuSelectedColor : g_menuItemColor;
+    float w = g_screenScaleX * 32.0f;
+    float h = g_screenScaleY * 32.0f;
+    DrawCellA(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon > a);
     x = w + x;
     float off = (32.0f - cell->height) * 0.5f;
     pos[0].x = pos[3].x = x;
-    pos[0].y = pos[1].y = DAT_0056aeac * off + y;
-    pos[1].x = pos[2].x = DAT_0056aea8 * cell->width + x;
-    pos[2].y = pos[3].y = (off + cell->height) * DAT_0056aeac + y;
+    pos[0].y = pos[1].y = g_screenScaleY * off + y;
+    pos[1].x = pos[2].x = g_screenScaleX * cell->width + x;
+    pos[2].y = pos[3].y = (off + cell->height) * g_screenScaleY + y;
     uv[0].x = uv[3].x = cell->uv[0].x;
     uv[0].y = uv[1].y = cell->uv[0].y;
     uv[1].x = uv[2].x = cell->uv[1].x;
@@ -387,11 +387,11 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
 #if 0 // 2026-12-19 (iteration 273): SpriteCell::texture is a Sprite* (include/unk_43d770.h). Old line:
     DAT_0056b0ac->vf35((Sprite*)cell->texture);
 #endif
-    DAT_0056b0ac->vf35(cell->texture);
+    g_renderDevice->vf35(cell->texture);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-    x = DAT_0056aea8 * cell->width + x;
-    DrawCellB(x, DAT_0056aeac * 5.0f + y, w, h, color, selected && icon < b);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    x = g_screenScaleX * cell->width + x;
+    DrawCellB(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon < b);
 }
 
 static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int hi)
@@ -492,15 +492,15 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     Color white;
     Color col;
     white.value = -1;
-    col.value = selected ? DAT_00508c0c : DAT_00508c04;
-    float sx = DAT_0056aea8 * 32.0f;
-    float sy = DAT_0056aeac * 32.0f;
+    col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+    float sx = g_screenScaleX * 32.0f;
+    float sy = g_screenScaleY * 32.0f;
     float right = x + w;
     DrawCellA(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
     text->color.value = col.value;
-    text->Print(DAT_0056b0ac, x, y, value->c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, value->c_str(), 0, 1.0f, 1.0f);
     G_Point tmp;
     HudPoint_Default(&tmp);
     DrawCellB(right, y, sx, sy, white, selected && current < hi);
@@ -561,14 +561,14 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 #if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
     DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
 #endif
-    DAT_0056b0ac->vf35((Sprite*)m_game->GetMenuItems());
+    g_renderDevice->vf35((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;
     uv[1].x = uv[2].x = fill;
     uv[2].y = uv[3].y = 0.5f;
     pos[1].x = pos[2].x = fill * w + x;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }

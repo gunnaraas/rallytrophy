@@ -1,9 +1,9 @@
 // Triangle/sphere sweep code (0x4b3470..0x4b4090). 2026-12-14 (iteration 173): split from unk_4b3050.cpp: own TU, segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
 #define DrawContext SessionDrawContextView
-#define DAT_00581de4 SessionDAT_00581de4
+#define g_drawContext SessionDAT_00581de4
 #include "unk_4b3050.h"
 #undef DrawContext
-#undef DAT_00581de4
+#undef g_drawContext
 #include "unk_4b7a40.h"
 #include "unk_4ba440.h"
 #include <math.h>
@@ -130,7 +130,7 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 // is a plain statement, and the direction components are read into locals z,y,x before lengthSq.
 // Closest point to `point` on the segment from `start` to `start + dir`.
 // History: analysis/history/unk_4b3050.md
-void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
+void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
     // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
     // 2026-12-15 (iteration 225): Vec3 and ScenePoint are one class now, so the casts are gone; the references stay as the readable names.
@@ -156,7 +156,7 @@ void __cdecl FUN_004b3dd0(const Vec3* point, const Vec3* start, const Vec3* dir,
     }
 }
 
-extern int DAT_00502418[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i
+extern int g_projectionAxes[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i [0x502418]
 
 // FUNCTION: RALLYTROPHY 0x4b3ee0
 // Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a)
@@ -177,11 +177,11 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
     }
     int u, v;
     if (FloatBits(n[axis]) > 0) {
-        u = DAT_00502418[axis][0];
-        v = DAT_00502418[axis][1];
+        u = g_projectionAxes[axis][0];
+        v = g_projectionAxes[axis][1];
     } else {
-        u = DAT_00502418[axis][1];
-        v = DAT_00502418[axis][0];
+        u = g_projectionAxes[axis][1];
+        v = g_projectionAxes[axis][0];
     }
     float pu = p[u] - a[u];
     float pv = p[v] - a[v];

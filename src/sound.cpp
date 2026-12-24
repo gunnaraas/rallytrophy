@@ -235,8 +235,8 @@ DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, i
     m_driver = AIL_open_digital_driver(rate, bits, channels, 0);
     if (m_driver) {
         BinkSetSoundSystem(BinkOpenMiles, (unsigned long)m_driver);
-        if (AIL_HWND() != DAT_0056b0cc) {
-            AIL_set_DirectSound_HWND(m_driver, DAT_0056b0cc);
+        if (AIL_HWND() != g_gameWindow) {
+            AIL_set_DirectSound_HWND(m_driver, g_gameWindow);
         }
         if (wanted) {
             HPROVIDER provider = wanted->provider;
@@ -256,7 +256,7 @@ DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, i
             }
         }
         if (m_provider) {
-            AIL_set_3D_speaker_type(m_provider, DAT_00500478[speakers]);
+            AIL_set_3D_speaker_type(m_provider, g_speakerTypes[speakers]);
             AllocateVoices();
             return wanted;
         }
@@ -462,8 +462,8 @@ Sample* T_56b0b0::ReleaseSample(Sample* sample)
 // Miles end-of-sample callback for 2D voices.
 static void __stdcall OnSampleEndCallback(HSAMPLE handle)
 {
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->OnSampleEnd(handle);
+    if (g_soundSystem) {
+        g_soundSystem->OnSampleEnd(handle);
     }
 }
 
@@ -471,8 +471,8 @@ static void __stdcall OnSampleEndCallback(HSAMPLE handle)
 // Miles end-of-sample callback for 3D voices.
 static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle)
 {
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->On3DSampleEnd(handle);
+    if (g_soundSystem) {
+        g_soundSystem->On3DSampleEnd(handle);
     }
 }
 
@@ -877,7 +877,7 @@ void T_56b0b0::Update()
             }
         }
     } else {
-        DAT_00569e70 = m_audible.m_count;
+        g_audibleSourceCount = m_audible.m_count;
         int k = 0;
         for (node = m_audible.m_head; node; node = node->next) {
             SoundSource* source = node->data;
@@ -905,20 +905,20 @@ void T_56b0b0::Update()
             if (source->minDistance != oldMin) {
                 source->flags |= SOUND_CHANGED_DISTANCES;
             }
-            DAT_00569e74[k++] = source;
-            source->priority = gain + DAT_00500438[source->priorityClass & 0xf];
+            g_audibleSources[k++] = source;
+            source->priority = gain + g_priorityBias[source->priorityClass & 0xf];
         }
-        qsort(DAT_00569e74, DAT_00569e70, sizeof(SoundSource*), ComparePriority);
+        qsort(g_audibleSources, g_audibleSourceCount, sizeof(SoundSource*), ComparePriority);
         int i;
-        for (i = m_voices3DCount; i < DAT_00569e70; i++) {
-            SoundSource* source = DAT_00569e74[i];
+        for (i = m_voices3DCount; i < g_audibleSourceCount; i++) {
+            SoundSource* source = g_audibleSources[i];
             Stop3D(source);
             if (source->loop) {
                 source->culled = 1;
             }
         }
         for (i = 0; i < m_voices3DCount; i++) {
-            SoundSource* source = DAT_00569e74[i];
+            SoundSource* source = g_audibleSources[i];
             if (source->state == 1 || source->culled) {
                 Play3D(source);
                 source->state = 0;
@@ -995,7 +995,7 @@ void T_56b0b0::SetStreamVolume(int volume)
 void T_56b0b0::LoadSpeech(int index)
 {
     if (!m_disabled) {
-        char* name = DAT_00500328[index];
+        char* name = g_speechFiles[index];
         int length = strlen(name);
         const char* language = GetLanguageInitials(GetLanguage());
         name[length - 7] = language[0];
@@ -1098,7 +1098,7 @@ void T_56b0b0::PlayNextSpeech(int lock)
                 AIL_set_sample_file(voice->handle, item.sample->data, 0);
             }
             HSAMPLE handle = voice->handle;
-            AIL_set_sample_volume(handle, DAT_00501440 * 127 / 100);
+            AIL_set_sample_volume(handle, g_speechVolume * 127 / 100);
             voice->sample = item.sample;
             voice->active = 1;
             voice->unk4 = 0;

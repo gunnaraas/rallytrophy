@@ -1,0 +1,460 @@
+address,name,type,evidence
+0x417e60,SoundStage::NearSphere,function,name of the definition
+0x41c540,CarBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
+0x41c540,PhysBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
+0x41c540,U40A850Body::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
+0x41c540,W5_Body::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
+0x4204f0,CarBody::PointVel,function,name of the definition
+0x4204f0,F_Body::PointVel,function,name of the definition
+0x4204f0,G_Body::PointVel,function,name of the definition
+0x4204f0,RespBody::PointVel,function,name of the definition
+0x4204f0,WheelBody::PointVel,function,name of the definition
+0x425e50,RunCredits,function,main loop of the credits screen
+0x4327d0,G9_Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
+0x4327d0,ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
+0x4360c0,Game::DrawFlag,function,draws one 64 x 16 cell of the flags atlas
+0x436250,Game::RunConfirmDialog,function,"question / Yes / No loop, returns 1 for Yes"
+0x437770,Game::FrameConfirmDialog,function,"one frame of the same dialog, -1 while open"
+0x437cc0,Game::DrawBarStep,function,draws one cell of a bar
+0x437e20,Game::DrawBarSteps,function,draws count cells down a column
+0x44d260,C_Profile::SaveSlot,function,name of the definition
+0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
+0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt)
+0x4701b0,BuildColourLuts,function,name of the definition
+0x481e20,NetRace::RetireFlaggedPlayers,function,retires players flagged longer than the limit
+0x485400,HostSendSettings,function,name of the definition
+0x486f80,RaceMode::DrawWrongWay,function,"text 0x118 ""WRONG WAY !"""
+0x48cca0,RaceMode::DrawGameOver,function,"text 0x166 ""Game Over!"""
+0x48fb10,GhostRace::UpdateStandings,function,rebuilds the standings around the local player
+0x48fe40,RecordTable::SetDefaults,function,fills every record with its default
+0x490050,RecordTable::InsertStageRecord,function,inserts by the +0x54 total time
+0x4901b0,RecordTable::InsertLapRecord,function,inserts by the +0x58 lap time
+0x490310,RecordTable::InsertRallyRecord,function,inserts into the rally list of a mode
+0x490470,RecordTable::LoadRecords,function,reads highscores.hs
+0x491c10,BuildSampleSlopes,function,slopes between two player samples
+0x4989c0,T_56b0b0::OpenOutput,function,name of the definition
+0x49d060,AIDriver::UpdatePedals,function,sets throttle and brake
+0x49d720,AIDriver::DistanceToSegment,function,distance of the car to an AI path segment
+0x4a0420,AIDriver::AvoidObstacles,function,loops over the obstacles
+0x4a0e60,AIDriver::ObstacleDistance,function,distance to an obstacle along the way
+0x4a1050,AIDriver::ObstacleSideDistance,function,side distance to the obstacle's corners
+0x4a1fe0,RunSetup,function,loads the renderer and shows the setup dialog
+0x4a2270,SelectSavedDevice,function,"finds the saved adapter, mode and sound device"
+0x4a2440,SetupDlgProc,function,dialog procedure of the setup dialog
+0x4a5f70,AtEnd,function,name of the definition
+0x4a5fc0,Tell,function,name of the definition
+0x4ad1d0,BoxesOverlap,function,separating axis test of two oriented boxes
+0x4b3dd0,ClosestPointOnSegment,function,clamps the projection of p on a + t * dir
+0x4b6f90,KeyboardHookProc,function,passed to SetWindowsHookEx(WH_KEYBOARD)
+0x4b7c80,DrawContext::CullViews,function,name of the definition
+0x4b8160,DrawContext::DrawViews,function,name of the definition
+0x4b82f0,DrawContext::BeginQueue,function,name of the definition
+0x4c2414,wcslen,function,C runtime
+0x4ce290,_stricmp,function,C runtime
+0x4f2598,g_languageKeys,ConfigKey[],ConfigKey table of language.ini
+0x4f2c10,g_crcTable,unsigned short[256],CRC-16 table
+0x4f3198,g_stageIniKeys,ConfigKey[],ConfigKey table (0x11d) of the stage ini
+0x4f3a80,g_stageTimesKeys,ConfigKey[],ConfigKey table (0x1a) of data/stagetimes<N>.ini
+0x4f3b50,g_waterfallKeys,ConfigKey[],ConfigKey table of waterfall.ini
+0x4f3b70,g_riverKeys,ConfigKey[],ConfigKey table of river1.ini and river2.ini
+0x4f3b80,g_lakeKeys,ConfigKey[],ConfigKey table of lake.ini
+0x4f3ba0,g_waterLoopPath,char[],"""data/global/effects/water_loop1000.tga"", digits patched"
+0x4f3bc8,g_cpuFtcSplitKey,char[],"""CPUFTCSplit0"", digit patched"
+0x4f3bd8,g_cpuSplitKey,char[],"""CPUSplit0"", digit patched"
+0x4f6048,g_minSplitTriangles,int,fewest triangles a node is split at
+0x4f6078,g_carInfoKeys,const char*[],ConfigKey table (11) of the car info file
+0x4f60d0,g_carMenuKeys,ConfigKey[],ConfigKey table of the car menu
+0x4f6150,g_carOrder,int[],"car indexes in list order {0, 1, 2, ...}"
+0x4f64c8,g_controlMenuKeys,ConfigKey[],ConfigKey table of the controls menu
+0x4f6998,g_gameMenuTextIds,int[5],text ids of the five game mode entries
+0x4f69b0,g_gameMenuKeys,ConfigKey[],ConfigKey table of the game mode menu (ChampionshipText ...)
+0x4f6af8,g_arcadeLapCounts,int[],"{3, 6, 9}"
+0x4f6b04,g_gameSettingsTextIds,int[6],text ids of the six game settings entries
+0x4f6b20,g_gameSettingsMenuKeys,while (0) ConfigKey[],ConfigKey table of the game settings menu
+0x4f6e18,g_graphicsMenuKeys,ConfigKey[],ConfigKey table of the graphics menu (ViewDistanceText ...)
+0x4f7548,g_rowValueTextIds,int[],text ids by stage - 1 of the value row
+0x4f7618,g_mainMenuKeys,while (0) ConfigKey[],ConfigKey table of the main menu
+0x4f76e8,g_soundsKeys,ConfigKey[],ConfigKey table of 3dsounds.ini
+0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
+0x4f7bc8,g_opponentCarClasses,int[][5],car class of each opponent by difficulty
+0x4f7c08,g_arcadeTyreDynamics,int[][2],tyre dynamics id of each arcade stage
+0x4f7c30,g_opponents,G8_Opponent[][5],name and icon of each opponent by difficulty
+0x4f8d14,g_rallyOptionTextIds,int[],text ids by the lobby's rally option [3]
+0x4f8d24,g_ghostModeTextIds,int[],text ids by ghost mode
+0x4f8d2c,g_damageTextIds,int[],text ids by damage option
+0x4f8d34,g_carsTextIds,int[],text ids by cars option
+0x4f8d44,g_kickoutTexts,const char*[],texts by the lobby's kickout option
+0x4f8da0,g_optionsMenuKeys,ConfigKey[],ConfigKey table of data/menu/optionsmenu.ini
+0x4f8f1c,g_continueBackTextIds,int[2],text ids of Continue and Back
+0x4f8f58,g_raceMenuKeys,ConfigKey[],ConfigKey table of data/extras/racemenu.ini
+0x4f92c8,g_trackInfoKeys,ConfigKey[],"ConfigKey table of info.ini, track selection's copy"
+0x4f94d8,g_rallyMenuKeys,while (0) ConfigKey[],ConfigKey table of the rally menu
+0x4f9ca8,g_rallyTabTextIds,int[],text ids of the six tabs
+0x4f9d68,g_rallyInfoKeys,ConfigKey[],"ConfigKey table of info.ini, rally screen's copy"
+0x4fa2e4,g_relayCipherKey,DWORD[],cipher key of relay.sav
+0x4fa330,g_soundMenuKeys,while (0) ConfigKey[],ConfigKey table of the sound menu
+0x4fb0f8,g_carClasses,CarClassRow[],"car class table, 12 bytes per row"
+0x4fb130,g_carIniChecksums,unsigned int[],expected checksums of the car ini files
+0x4fb188,g_engineIniChecksums,unsigned int[],expected checksums of the engine ini files
+0x4fb1e0,g_tiresIniChecksums,unsigned int[],expected checksums of the tyre ini files
+0x4fe7a0,g_commandNames,const char*[8],"network command names, first ""connect"""
+0x4fe7c0,g_rallyTable,RallyEntry[54],per-rally table of the network lobby
+0x4ff054,g_championshipPoints,int[],"10, 6, 4, 3, 2, 1 by place"
+0x4ff068,g_tyreDynamicsIds,int[],read by RaceMode::GetTyreDynamicsId (rally * 10 + stage)
+0x4ff078,g_replayButtonColumns,int[],atlas column of each replay button
+0x4ff344,g_recordVersion20010823,int,record file version 0x20010823
+0x4ff348,g_recordVersion20011129,int,record file version 0x20011129
+0x4ff34c,g_recordVersion20020111,int,record file version 0x20020111
+0x4ff350,g_recordVersion,int,current record file version 0x20020122
+0x4ff354,g_carClassRemap,int[],car class remap for older record files
+0x4ff3d4,g_recordCipherKey,DWORD[],cipher key of the record table
+0x4ff3e8,g_cpuKeys,ConfigKey[],ConfigKey table of data/settings/cpu<N>.ini
+0x4ff5b8,g_cpuIniPath,char[],"""data/settings/cpu01.ini"", digits patched"
+0x4ff5d0,g_trackRateKey,char[],"""Track1Rate1"", digits patched"
+0x4ff5dc,g_opponentReflectionLimit,int[],reflection cap by opponent detail
+0x4ff5f0,g_opponentEffectLimit,int[],effect cap by opponent detail
+0x4ffaac,g_nextScreenshot,int,number in ScreenShots/rally_%i.tga
+0x4ffab0,g_videoKeys,ConfigKey[],ConfigKey table with VideoOutFps
+0x4ffab8,g_cameraViews,int[],camera view ids the camera key cycles through
+0x4ffb68,g_inputActions,InputAction[37],InputAction table (37) given to DirectInput's action map
+0x500130,g_inputKeys,ConfigKey[],ConfigKey table of input.ini
+0x5001a0,g_inputBufferSize,int,input.ini key BufferSize
+0x5001a4,g_axisMinValue,int,input.ini key AxisMinValue
+0x5001a8,g_axisMaxValue,int,input.ini key AxisMaxValue
+0x500328,g_speechFiles,char*[],speech file names
+0x500438,g_priorityBias,float[],priority bias of the sound sources
+0x500478,g_speakerTypes,int[],Miles speaker type per setting
+0x500cf8,g_aiOversteeringStrength,float,base of AIDriver tuning [3]; ai_<n>.ini OversteeringStrength is added
+0x500d04,g_aiBrakingHardness,float,"base of tuning [1], BrakingHardness"
+0x500d10,g_aiSlowDownHardness,float,"base of tuning [4], SlowDownHardness"
+0x500d14,g_aiSlowDownStart,float,"base of tuning [5], SlowDownStart"
+0x500d18,g_aiBrakingStart,float,"base of tuning [2], BrakingStart"
+0x500d1c,g_aiBrakingEnd,float,"base of tuning [0], BrakingEnd"
+0x500d38,g_aiKeys,ConfigKey[],ConfigKey table of data/extras/ai_<n>.ini
+0x500d78,g_aiSkillMultipliers,float[][3],skill factors by difficulty
+0x500db8,g_aiWanderAmplitudes,int[][6],steering wander by difficulty
+0x500e98,g_aiAvoidDistance,float,base avoidance distance
+0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
+0x5012e4,g_renderToTexture,int,render-to-texture support found at start
+0x5012e8,g_cubeReflections,int,the cube map reflection shader validates
+0x5012ec,g_standardReflections,int,the standard reflection shader validates
+0x5012f4,g_alphaBlendingOff,int,"""Alpha Blending"" is off"
+0x5012f8,g_drawDistance,float,View Distance * 400 + 100
+0x501300,g_playerProfile,int[0x41],int[0x41] options block of the player profile
+0x501304,g_ghostCarEnabled,int,"profile option ""Ghost Car"""
+0x501308,g_mirrorEnabled,int,race menu option for the mirror
+0x50130c,g_nameTagsEnabled,int,"profile option [3], gates RaceMode::DrawNameTags"
+0x501310,g_gaugesEnabled,int,profile option that shows the gauges
+0x501314,g_ghostMode,int,ghost option of the time trial menu
+0x501318,g_damageEffects,int,"menu option ""Damage Effects"""
+0x50131c,g_wildlifeEnabled,int,"profile option [7] ""Wildlife"", gates the animals"
+0x501320,g_availableCars,int,"menu option ""Available Cars"""
+0x501324,g_kickoutTime,int,"menu option ""Kickout Time"", index of the lag limit table"
+0x501328,g_selectedCamera,int,camera view index chosen by the camera key
+0x50132c,g_difficulty,int,"0 Novice, 1 Intermediate, 2 Expert (menu texts)"
+0x501330,g_arcadeLapsOption,int,index into the arcade lap counts
+0x501334,g_playerCount,int,number of local players
+0x501338,g_playerNames,char[6][30],names of the local players
+0x5013ec,g_playerIcons,int[6],flag icon index of each local player
+0x501408,g_forceFeedbackEnabled,int,"controls menu, force feedback on / off"
+0x50140c,g_forceLevel,int,"controls menu ""Force"" slider"
+0x501410,g_forceSensitivity,int,controls menu sensitivity slider
+0x501414,g_forceDeadZone,int,controls menu dead zone slider
+0x501418,g_detailSettings,int[8],eight detail sliders in graphics menu order ([0] View Distance ... [7] Fog)
+0x50141c,g_trackDetail,int,"detail setting [1], ""Track Detail"""
+0x501420,g_opponentDetail,int,"detail setting [2], ""Opponent Detail"""
+0x501424,g_playerDetail,int,"detail setting [3], ""Player Detail"""
+0x501428,g_effectDetail,int,"detail setting [4], ""Effect Detail"""
+0x50142c,g_reflectionDetail,int,"detail setting [5], ""Reflections"""
+0x501434,g_fogEnabled,int,"detail setting [7], ""Fog"""
+0x501438,g_soundVolumes,int[6],"[0] Engine, [1] Sound Effects, [2] Speech, [3] Ingame Music, [4] Menu Music"
+0x50143c,g_effectsVolume,int,"sound volume [1], ""Sound Effects"""
+0x501440,g_speechVolume,int,"sound volume [2], ""Speech"""
+0x501444,g_ingameMusicVolume,int,"sound volume [3], ""Ingame Music"""
+0x501448,g_menuMusicVolume,int,"sound volume [4], ""Menu Music"""
+0x501450,g_netRace,class NetRace*,NetRace* / RaceMode* of the running race
+0x501450,g_netRace_,H6Race*,"same address, declared H6Race* in this file only"
+0x501454,g_networkGame,int,set to 1 only on the network path
+0x501458,g_arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
+0x50145c,g_damageEnabled,int,"1 in the championship branch, 0 in arcade; gates car damage"
+0x501464,g_gameMode,int,"0 Championship, 1 Single Rally, 2 Single Stage, 3 Time Trial (menu choice)"
+0x501468,g_lapCount,int,"laps of the race, ""N/M"" lap counter"
+0x50146c,g_replaySpeed,int,"1 normal, 2 paused, 3 slow, 4 fast"
+0x501470,g_demoMode,BYTE,demo / attract mode
+0x501471,g_sessionScores,char,"""/s"" on the command line; data/highscores/sessionscores.hs"
+0x501472,g_relayRace,char,"""/r"" on the command line; SaveGame::LoadRelay / savegame/relay.sav"
+0x501473,g_dataCorrupted,unsigned char,set when a config file's CRC is wrong; blocks the records
+0x501478,g_paceNotesEnabled,int,"game settings menu ""Pace Notes"""
+0x50147c,g_speechEnabled,int,sound menu toggle; every comment's QueueSpeech is gated by it
+0x501480,g_qualifyRequired,int,"when set, a place below 3 or 6 ends the championship"
+0x501488,g_steeringExponent,float,input.ini SteeringExponent
+0x50148c,g_throttleExponent,float,input.ini ThrottleExponent
+0x501490,g_brakeExponent,float,input.ini BrakeExponent
+0x501498,g_unlockState,int[0x16],block of unlock counters saved in options.cfg
+0x50149c,g_unlockedArcadeRallies,int,unlock counter clamping the arcade rally choice
+0x5014b0,g_unlockedArcadeStages,int[],unlock counters clamping the arcade stage choice
+0x5014c8,g_expertUnlocked,BYTE,unlocks Expert; gates the car mask of the time trial
+0x5014c9,g_arcadeExpertUnlocked,BYTE,the arcade counterpart of the expert unlock
+0x5014cc,g_unlockedCars,DWORD,"bit mask of cars, ANDed into the car selection"
+0x5014d0,g_unlockedArcadeCars,DWORD,the arcade bit mask of cars
+0x5014d4,g_carMaskByDifficulty,DWORD[],car mask indexed by the difficulty
+0x5014d8,g_intermediateCarMask,DWORD,element [1] of the car masks by difficulty
+0x5014e0,g_availableCarMasks,int[],"car mask per ""Available Cars"" setting"
+0x50150c,g_cpuGapsNovice,float,game ini key CPUGapsNovice
+0x501510,g_cpuGapsIntermediate,float,game ini key CPUGapsIntermediate
+0x501514,g_cpuGapsExpert,float,game ini key CPUGapsExpert
+0x501518,g_resetTimeAir,float,game ini key ResetTimeAir
+0x50151c,g_resetTimeJam,float,game ini key ResetTimeJam
+0x501520,g_resetTimeOutOfTrack,float,game ini key ResetTimeOutOfTrack
+0x501524,g_resetTimeIllegal1,float,game ini key ResetTimeIllegal1
+0x501528,g_resetTimeIllegal2,float,game ini key ResetTimeIllegal2
+0x501530,g_performanceFrequency,LARGE_INTEGER,QueryPerformanceFrequency
+0x501590,g_voiceCounts,int[],voice count per setting
+0x5015b0,g_sampleRates,int[],sample rate per setting
+0x5015bc,g_viewDistanceByLevel,int[5],AutoDetectDetail's View Distance
+0x5015d0,g_trackDetailByLevel,int[5],AutoDetectDetail's Track Detail
+0x5015e4,g_reflectionByLevel,int[5],AutoDetectDetail's Reflections
+0x5015f8,g_effectDetailByLevel,int[5],AutoDetectDetail's Effect Detail
+0x50160c,g_playerDetailByLevel,int[5],AutoDetectDetail's Player Detail
+0x501620,g_opponentDetailByLevel,int[5],AutoDetectDetail's Opponent Detail
+0x501634,g_hdPathValueName,char[],"""HDPath"""
+0x501774,g_errorTitle,char[],"""ERROR"""
+0x501cd4,g_invalidKeyMessage,char[],message shown for an invalid key
+0x501ce4,g_archiveSignature,char[],signature compared at the start of an archive
+0x501d10,g_archiveXorTable,unsigned int[256],256-entry XOR table of the archive index
+0x502134,g_zlibVersion,const char[],zlib version string passed to inflateInit
+0x502418,g_projectionAxes,int[3][2],axis pairs of the triangle projection
+0x502430,g_nextAxis,int[3],"{1, 2, 0}"
+0x50243c,g_messageLoopRunning,int,cleared on WM_QUIT
+0x502470,g_drawStamp,int,frame stamp of the draw contexts
+0x5070b0,g_emptyString,char[],"one zero byte, used wherever an empty text is assigned"
+0x5070b8,g_loadLevelText,char[],_itoa buffer for the load screen level
+0x5070d8,g_loadTextX,float,x of the load screen text
+0x5070dc,g_loadTextY,float,y of the load screen text
+0x5070e0,g_textLine,char[0x400],line buffer of the text loader
+0x5074e0,g_texts,char*[0x1a3],the loaded texts (GetText)
+0x507b6c,g_currentLanguage,int,language of the loaded texts
+0x507b70,g_languageIds,int[20],id per language of language.ini
+0x507bc0,g_languageInitials,std::string[20],initials per language
+0x507d00,g_languageNames,std::string[20],names of the languages in language.ini
+0x507e40,g_languageCount,int,number of languages
+0x507e44,g_textsLoaded,int,the texts are loaded
+0x507e7c,g_statementPos,int,write position in the current statement
+0x507e80,g_statementLength,int,length of the current statement
+0x507e84,g_statement,char[],current statement of the config parser
+0x508284,g_parsePos,int,read position in the parse buffer
+0x508288,g_parseBufferSize,int,File::GetSize of the parsed file
+0x50828c,g_parseBuffer,char*,contents of the parsed file
+0x5082d0,g_paceNoteCells,HudVec2[32],cell corners of the pace note atlas
+0x5083d0,g_paceNoteSize,HudVec2,64 x 64 size of a pace note
+0x5083d8,g_paceNoteOrigin,HudVec2,origin of the pace note strip
+0x5083e0,g_waterAnimationRate,float,lake.ini FxAnimSpeed
+0x5083e8,g_waterSpeed2,EffectUV,lake.ini Fx2UVSpeed
+0x5083f0,g_waterSpeed1,EffectUV,lake.ini Fx1UVSpeed
+0x5083f8,g_waterScale,EffectUV,lake.ini FxUVScale
+0x508400,g_river2Speed,EffectUV,river2.ini Fx1UVSpeed
+0x508408,g_river2Scale,EffectUV,river2.ini Fx1UVScale
+0x508410,g_river1Speed,EffectUV,river1.ini Fx1UVSpeed
+0x508418,g_river1Scale,EffectUV,river1.ini Fx1UVScale
+0x508420,g_waterfallSpeed2,EffectUV,waterfall.ini Fx2UVSpeed
+0x508428,g_waterfallSpeed1,EffectUV,waterfall.ini Fx1UVSpeed
+0x508430,g_waterfallScale2,EffectUV,waterfall.ini Fx2UVScale
+0x508438,g_waterfallScale1,EffectUV,waterfall.ini Fx1UVScale
+0x508440,g_stageNumberText,char[],_itoa buffer for the stage number in Stage::Load's paths
+0x508480,g_loadSpanColBlocks,LoadSpan,progress span while the collision blocks load
+0x508488,g_loadSpanBlocks,LoadSpan,progress span while its blocks load
+0x508490,g_loadSpanObjects,LoadSpan,progress span while the model's objects load
+0x5084e4,g_resetStageNumberText,char[],_itoa buffer for the stage number in data/reset
+0x5084f4,g_propStageNumberText,char[],_itoa buffer for the stage number in PropStage::Load
+0x508500,g_walkTriangles,Tri*,triangles of the collision model walk
+0x508504,g_colModelVertexCount,int,vertices of all collision models
+0x508508,g_colModelTriangleCount,int,triangles of all collision models
+0x50850c,g_colModelIntCount,int,index ints of all collision models
+0x508510,g_edgePairs,struct HashMap,vertex pairs of the edges of a collision model
+0x50892c,g_opaqueBlack,DWORD,"0xff000000, set by the file's initialiser"
+0x508930,g_creditColors,Color[4],colours of the credit lines
+0x508940,g_creditScroll,float,scroll position of the credits
+0x508944,g_visibleCredits,CreditLine*[25],credit lines on screen
+0x5089a8,g_nextCredit,int,next credit line to show
+0x5089b0,g_creditLines,std::vector<CreditLine*>,credit lines read from the credits file
+0x5089c0,g_creditFlagCount,int,number of credit flags
+0x5089c4,g_creditTextLength,int,bytes in the credit text
+0x5089c8,g_creditFlags,char[16],flag array of the credits
+0x5089d8,g_creditText,char[256],text of the credits file
+0x508be0,g_demoIndex,int,"demo to play next, cycles 0..2"
+0x508be8,g_leaderColor,DWORD,standings colour of the first line
+0x508bec,g_notStartedColor,DWORD,standings colour of a player that has not started
+0x508bf0,g_localPlayerColor,DWORD,standings colour of the local player
+0x508bf4,g_splitBehindColor,DWORD,"colour of a ""+"" split difference"
+0x508bf8,g_splitAheadColor,DWORD,"colour of a ""-"" split difference"
+0x508bfc,g_menuTitleColor,DWORD,colour of the menu titles
+0x508c04,g_menuItemColor,DWORD,colour of every unselected menu entry
+0x508c08,g_menuUnavailableColor,Color,colour of menu entries that cannot be chosen
+0x508c0c,g_menuSelectedColor,DWORD,colour of the selected menu entry
+0x508c14,g_infoTextColor,TA_Black,"0xff000000, colour of the rally info texts"
+0x508c98,g_inCarCameraLookAt,Vec3,copy of preset 6's lookAt
+0x508d94,g_bumperCameraX,float,car->bumperLoc.x
+0x508d98,g_bumperCameraY,float,car->bumperLoc.y
+0x508d9c,g_bumperCameraZ,float,car->bumperLoc.z
+0x508db4,g_interiorCameraX,float,car->interiorLoc.x
+0x508db8,g_interiorCameraY,float,car->interiorLoc.y
+0x508dbc,g_interiorCameraZ,float,car->interiorLoc.z
+0x508f5c,g_inverseGravity,float,1 / 9.81
+0x508f60,g_carsCreated,int,"count of cars built, incremented by Car's constructor"
+0x5093f8,g_tireSetNumberText,char[],itoa buffer for the set number in data/global/dynamics/tire
+0x509418,g_physicsRate,float,physics steps per second
+0x50941c,g_physicsStep,float,seconds per physics step (1 / rate)
+0x509500,g_shadowPlane0Normal,Vec3,first projection plane
+0x50950c,g_shadowPlane0Dist,float,its distance
+0x509510,g_shadowPlane1Normal,Vec3,second projection plane
+0x50951c,g_shadowPlane1Dist,float,its distance
+0x509520,g_shadowPlane2Normal,Vec3,third projection plane
+0x50952c,g_shadowPlane2Dist,float,its distance
+0x509540,g_shadowAxisYScaled,Vec3,scaled y axis of the shadow view
+0x509550,g_shadowAxisXScaled,Vec3,scaled x axis of the shadow view
+0x509560,g_shadowAxisY,Vec3,y axis of the shadow view
+0x509570,g_shadowAxisX,Vec3,x axis of the shadow view
+0x509580,g_shadowLightToObject,SceneTransform,inverse of the object to light matrix
+0x5095c0,g_shadowCarWorld,SceneTransform,the car's world matrix in the shadow pass
+0x509600,g_shadowObjectToLight,SceneTransform,object to light matrix of the shadow pass
+0x509640,g_shadowViewInverse,SceneTransform,inverse of the shadow view matrix
+0x509680,g_shadowView,SceneTransform,view matrix of the shadow pass
+0x5096a0,g_shadowViewForward,Vec3,row 2 of the shadow view matrix
+0x5096b0,g_shadowViewPosition,Vec3,position row of the shadow view matrix
+0x5096d4,g_shadowScaleY,float,0.5 / half height
+0x5096d8,g_shadowScaleX,float,0.5 / half width
+0x5096dc,g_shadowHalfHeight,float,half height of the shadow map view
+0x5096e0,g_shadowHalfWidth,float,half width of the shadow map view
+0x561af8,g_shadowLightR,float,red part of the ambient light the lookup tables are built from
+0x561afc,g_shadowLightG,float,green part
+0x561b00,g_shadowLightB,float,blue part
+0x561b04,g_shadowLightAverage,float,average of the three
+0x561b78,g_uvOffsets8,float[],"u, v pairs in steps of 1/8"
+0x561b98,g_uvOffsets16,float[],"u, v pairs in steps of 1/16"
+0x561bb8,g_uvOffsets32,float[],"u, v pairs in steps of 1/32"
+0x561c38,g_uvCells8,float[],"u, v origins of an 8 x 8 atlas"
+0x561cb8,g_uvCells16,float[],"u, v origins of a 16 x 16 atlas"
+0x561ec0,g_rotationTable,float[],1024 cos / sin pairs
+0x563f58,g_inverseFadeRemainder,float,1 / (1 - kFadeFraction)
+0x563f5c,g_inverseFadeFraction,float,1 / kFadeFraction
+0x564718,g_randomName,char[],buffer of RandomName
+0x56473c,g_gridPlayers,Player*[],Player* array sorted for the grid order
+0x564754,g_compareSplitColumn,int,split column ComparePlayers1884 sorts by
+0x564758,g_serviceProvider,GUID,GUID of the chosen DirectPlay service provider
+0x564f68,g_connectArgument,char[],argument of the connect command
+0x565368,g_callbackSession,NetSession*,NetSession set in its constructor for the static DirectPlay callbacks
+0x565370,g_replayHeaderOut,ReplayHeader,replay header being written
+0x565390,g_replayHeaderIn,ReplayHeader,replay header read back
+0x5653fc,g_timeText,char[],text buffer of the time formatter
+0x56541c,g_hudText,char[],vsprintf buffer of FormatHudText
+0x565458,g_splitDeltaPos,ScreenPoint,screen position in DrawSplitDelta
+0x565460,g_barsLeftSize,ScreenPoint,size of the image in DrawBarsLeft
+0x565468,g_barsLeftPos,ScreenPoint,position in DrawBarsLeft
+0x565470,g_barsSize,ScreenPoint,size of the image in DrawBars
+0x565478,g_barsPos,ScreenPoint,position in DrawBars
+0x565480,g_distancePos,ScreenPoint,screen position of the distance and lap counters
+0x565488,g_stageTimePos,ScreenPoint,screen position of the running stage time
+0x565490,g_sortedPlayerCount,int,element count of the qsort over the sorted players
+0x565494,g_sortedPlayers,Player*[],Player* array sorted by qsort for the standings
+0x5654e8,g_ghostCompareSplitColumn,int,split column CompareSplits sorts by
+0x565508,g_gameOverVariant,int,"passed to DrawGameOver: 1 ""top 3"", 2 ""top 6"" text"
+0x565510,g_candidateInstances,DeviceInstance[],DeviceInstance of each candidate device
+0x569d90,g_candidateDevices,IDirectInputDevice8A*[],DirectInput devices without a mapping yet
+0x569e10,g_deviceMapped,int,a device was mapped for this player
+0x569e18,g_rotationAxisRanges,AxisCalibration[3],AnalogRX/RY/RZAxisRange of input.ini
+0x569e30,g_axisRanges,AxisCalibration[3],AnalogX/Y/ZAxisRange of input.ini
+0x569e58,g_inputIniLoaded,bool,input.ini has been read
+0x569e59,g_configureUiInGame,bool,the configure UI is drawn by the game
+0x569e5a,g_forceDigitalSteering,bool,input.ini key ForceDigitalSteering
+0x569e5b,g_overrideRanges,bool,input.ini key OverrideRanges
+0x569e5c,g_directInput,IDirectInput8A*,IDirectInput8*
+0x569e60,g_candidateCount,int,number of candidate devices
+0x569e64,g_deviceCount,int,devices collected by CollectDevice
+0x569e68,g_enumeratedPlayer,int,player being enumerated
+0x569e6c,g_playerNameSuffix,char[],appended to each player's name (empty)
+0x569e70,g_audibleSourceCount,int,number of audible sources
+0x569e74,g_audibleSources,SoundSource*[],sound sources heard this frame
+0x56ae78,g_productKey,char[20],decoded product key
+0x56ae90,g_particlePool,ParticlePool,pool every particle effect takes its particles from
+0x56aea8,g_screenScaleX,float,set to device width / 1024
+0x56aeac,g_screenScaleY,float,set to device height / 768
+0x56aeb0,g_debugOverlay,DebugOverlay,debug overlay text object
+0x56b0a8,g_registryKey,HKEY,registry key of the game
+0x56b0ac,g_renderDevice,RenderDevice*,RenderDevice* taken from the selected adapter in OpenWindowAndCreateSubsystems; all drawing goes through it
+0x56b0b0,g_soundSystem,T_56b0b0*,"WinMain's new T_56b0b0, the Miles sound system"
+0x56b0b4,g_controllerInput,ControllerInput*,"InputConfig*, the DirectInput controllers"
+0x56b0b4,g_controllerInput_,InputConfig*,"same address, second declaration in this file only"
+0x56b0b8,g_netSession,NetSession*,NetSession* the menus and NetRace use
+0x56b0bc,g_keyboardInput,T_56b0bc*,"T_56b0bc*: installs the keyboard hook, ClearKeys"
+0x56b0c0,g_mouseInput,MouseInput*,WinMain's new MouseInput
+0x56b0c4,g_commandLine,CommandLine*,CommandLine* of WinMain
+0x56b0c8,g_game,Game*,"set by Game's constructor, cleared by its destructor"
+0x56b0cc,g_gameWindow,HWND,HWND created by WinMain
+0x56b0d0,g_raceLoopTime,int,sum of the race loop's time steps (ms)
+0x56b0d8,g_productKeyBlob,unsigned char[20],product key block stored in the registry
+0x56b0ec,g_frameLimitDebt,int,time owed by the frame limiter
+0x56b0f4,g_frameLimiterReady,int,the frame limiter has its frequency
+0x56b0f8,g_setupAdvancedOptions,int,the setup dialog's advanced options state
+0x56b0fc,g_shaderFiles,void*[0x40],shader files of the renderer
+0x56b1fc,g_typedProductKey,char[],text typed into the product key dialog
+0x56b300,g_installPath,char[0x400],install path stored in the registry as HDPath
+0x56b700,g_progress,Progress,Progress read from and written to data/options.cfg
+0x56b8c8,g_settings,Settings,Settings read from and written to data/device.cfg
+0x56b960,g_setupImage1,HANDLE,"setup dialog image, resource 0x6b"
+0x56b964,g_setupImage0,HANDLE,"setup dialog image, resource 0x6a"
+0x56b968,g_adapterEntries,Array<AdapterEntry>,Array<AdapterEntry> filled from the renderer plug-in
+0x56b980,g_renderPluginLoader,RenderPluginLoader*,WinMain's new RenderPluginLoader
+0x56b984,g_selectedAdapter,int,index into the adapter entries
+0x56b988,g_selectedSoundDevice,int,index into the sound devices
+0x56b98c,g_appIcon,HICON,HICON of the window class
+0x56b990,g_settingsMissing,int,set when device.cfg gives no settings; forces the setup dialog
+0x56b994,g_progressInvalid,int,set when options.cfg is not valid; runs AutoDetectDetail
+0x56b998,g_setupOnly,int,"""setup"" on the command line"
+0x56bbb8,g_archiveSignatureLength,unsigned int,strlen of the archive signature
+0x56bbc0,g_reciprocalTable,unsigned int[4096],reciprocal lookup table
+0x56fbc0,g_sqrtTable,unsigned int[4096],square root lookup table
+0x573bc0,g_reciprocalSqrtTable,int[],1 / sqrt table
+0x577bcc,g_wrappedText,unsigned short[],text buffer of the word wrap
+0x579bd0,g_textPen,HudPoint,pen position of the text output
+0x579bd4,g_textPenY,float,y of the pen position
+0x579bd8,g_printfText,char[0x400],vsprintf buffer of Printf
+0x579fd8,g_printfWideText,unsigned short[0x400],its wide copy
+0x57a7d8,g_printText,unsigned short[0x400],wide text buffer of Print
+0x57b95c,g_modelLoadFlags,int,flags of the model being loaded
+0x57b980,g_identityMatrix,BYTE[],filled by InitIdentityMatrix 0x4b5360
+0x57b9c0,g_projectedAxisY,int,second axis of the triangle projection
+0x57b9c4,g_projectedAxisX,int,first axis of the triangle projection
+0x57b9c8,g_otherTriangleC,const float*,third vertex of the second triangle
+0x57b9cc,g_otherTriangleB,const float*,second vertex of the second triangle
+0x57b9d0,g_otherTriangleA,const float*,first vertex of the second triangle
+0x57b9d8,g_message,MSG,MSG of the message pump
+0x57b9f4,g_quitRequested,char,set when the window closes; every menu loop tests it
+0x57ba00,g_mouseX,float,cursor x written by the mouse hook
+0x57ba04,g_mouseY,float,cursor y written by the mouse hook
+0x57ba08,g_mouseHook,HHOOK,HHOOK of SetWindowsHookEx(WH_MOUSE)
+0x57ba0c,g_mouseHookUsers,int,reference count of the mouse hook
+0x57ba10,g_leftButtonDown,int,left button held
+0x57ba14,g_leftButtonReleased,int,set on WM_LBUTTONUP
+0x57ba18,g_rightButtonDown,int,right button held
+0x57ba1c,g_rightButtonReleased,int,set on WM_RBUTTONUP
+0x57ba20,g_leftButtonPressed,int,"set by the mouse hook on WM_LBUTTONDOWN, cleared by its readers"
+0x57ba24,g_rightButtonPressed,int,set by the mouse hook on WM_RBUTTONDOWN
+0x57ba28,g_keyPressed,unsigned char[0x100],"byte per virtual key, set by the keyboard hook on key down, cleared by ClearKeys"
+0x57ba35,g_keyPressedReturn,unsigned char,element VK_RETURN (0x0d) of the key-pressed array
+0x57ba43,g_keyPressedEscape,unsigned char,element VK_ESCAPE (0x1b) of the key-pressed array
+0x57ba48,g_keyPressedSpace,unsigned char,element VK_SPACE (0x20) of the key-pressed array
+0x57ba4d,g_keyPressedLeft,unsigned char,element VK_LEFT (0x25) of the key-pressed array
+0x57ba4e,g_keyPressedUp,unsigned char,element VK_UP (0x26) of the key-pressed array
+0x57ba4f,g_keyPressedRight,unsigned char,element VK_RIGHT (0x27) of the key-pressed array
+0x57ba50,g_keyPressedDown,unsigned char,element VK_DOWN (0x28) of the key-pressed array
+0x57ba58,g_keyPressedDigits,BYTE[],elements '0'.. (0x30) of the key-pressed array
+0x57bb28,g_keyStates,unsigned char[0x100],"byte per virtual key: 0x80 held, bit 0 toggled"
+0x57bc58,g_keyRepeatEnabled,int,lets the hook report repeats
+0x57bc5c,g_textInputEnabled,int,lets the hook queue characters
+0x57bc60,g_keyboardHookUsers,int,reference count of the keyboard hook
+0x57bc64,g_keyboardHook,HHOOK,HHOOK of SetWindowsHookEx(WH_KEYBOARD)
+0x57bc68,g_keysDownCount,int,keys held down
+0x57bda0,g_drawQueue,DrawQueue,queue flushed with the device after the views
+0x57bdb0,g_savedRenderStateB,int,render state 0xb saved before the views are drawn
+0x581de4,g_drawContext,DrawContext*,DrawContext* being drawn
+0x581de8,g_segment,SegmentInfoGlobal,the tested segment of the sky visibility query

@@ -7,10 +7,10 @@
 #include <string.h>
 // Archive-index cache supporting File's archive-backed lookup.
 
-extern char DAT_005070b0[];                // empty name of a fresh cache
+extern char g_emptyString[];                // empty name of a fresh cache [0x5070b0]
 extern unsigned int DAT_004e2ce4;          // filebuf::openprot
-extern unsigned int DAT_00501d10[256];     // XOR key table
-extern const char DAT_00502134[];          // zlib version string
+extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
+extern const char g_zlibVersion[];          // zlib version string [0x502134]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
@@ -23,9 +23,9 @@ static std::vector<FileArchiveCache*> g_archiveCaches;
 // (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern unsigned int DAT_004e2ce4; // filebuf::openprot
-extern unsigned int DAT_0056bbb8; // length of the archive signature
-extern unsigned int DAT_00501d10[256]; // XOR key table
-extern char DAT_00501ce4[];            // archive signature
+extern unsigned int g_archiveSignatureLength; // length of the archive signature [0x56bbb8]
+extern unsigned int g_archiveXorTable[256]; // XOR key table [0x501d10]
+extern char g_archiveSignature[];            // archive signature [0x501ce4]
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
 // Exact VC6 reset helper kept out of file.cpp so its caller retains the original EH model.
@@ -34,7 +34,7 @@ extern "C" int inflateEnd(FileZStream* state);
 // original: FUN_004a4b10
 FileArchiveCache::FileArchiveCache()
 {
-    m_name = DAT_005070b0;
+    m_name = g_emptyString;
     m_entryCount = 0;
     m_entries = 0;
 }
@@ -143,8 +143,8 @@ bool File::Open(const char* name, int mode)
     }
     m_encrypted = true;
     char signature[0x100];
-    Read(signature, DAT_0056bbb8);
-    if (memcmp(signature, DAT_00501ce4, DAT_0056bbb8) != 0) {
+    Read(signature, g_archiveSignatureLength);
+    if (memcmp(signature, g_archiveSignature, g_archiveSignatureLength) != 0) {
         throw file_error(name, "Invalid file");
     }
     return true;
@@ -203,7 +203,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         int total = cache->m_entryCount * sizeof(ArchiveEntry);
                         unsigned char* bytes = (unsigned char*)cache->m_entries;
                         for (int i = 0; i < total; i++) {
-                            bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                            bytes[i] ^= (unsigned char)g_archiveXorTable[i & 0xff];
                         }
                         index = g_archiveCaches.size();
                         g_archiveCaches.insert(g_archiveCaches.end(), cache);
@@ -245,7 +245,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         m_zstream.avail_in = 0;
                         m_zstream.avail_out = 0;
                         m_zextra = 0;
-                        inflateInit_(&m_zstream, DAT_00502134, sizeof(FileZStream));
+                        inflateInit_(&m_zstream, g_zlibVersion, sizeof(FileZStream));
                     }
                 } else {
                     m_stream->close();
@@ -306,7 +306,7 @@ int ArchiveHasEntry(const char* name)
                     int total = cache->m_entryCount * sizeof(ArchiveEntry);
                     unsigned char* bytes = (unsigned char*)cache->m_entries;
                     for (int i = 0; i < total; i++) {
-                        bytes[i] ^= (unsigned char)DAT_00501d10[i & 0xff];
+                        bytes[i] ^= (unsigned char)g_archiveXorTable[i & 0xff];
                     }
                     index = g_archiveCaches.size();
                     g_archiveCaches.insert(g_archiveCaches.end(), cache);
@@ -443,7 +443,7 @@ int File::AtEnd()
     }
     int pos = m_position + (m_cursor - m_windowSize);
     if (m_encrypted) {
-        pos -= DAT_0056bbb8;
+        pos -= g_archiveSignatureLength;
     }
     return (unsigned int)pos >= (unsigned int)m_size;
 }
@@ -467,7 +467,7 @@ int File::Tell()
     }
     int pos = m_cursor - m_windowSize + m_position;
     if (m_encrypted) {
-        pos -= DAT_0056bbb8;
+        pos -= g_archiveSignatureLength;
     }
     return pos;
 }
@@ -530,7 +530,7 @@ void File::Refill()
         if (m_encrypted) {
             for (int i = 0; i < m_windowSize; i++) {
                 unsigned char c = buf[i];
-                buf[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
+                buf[i] = c ^ (unsigned char)g_archiveXorTable[(start + i) & 0xff];
             }
         }
         return;
@@ -551,7 +551,7 @@ void File::Refill()
             unsigned char* pk = m_packed;
             for (int i = 0; i < count; i++) {
                 unsigned char c = pk[i];
-                pk[i] = c ^ (unsigned char)DAT_00501d10[(start + i) & 0xff];
+                pk[i] = c ^ (unsigned char)g_archiveXorTable[(start + i) & 0xff];
             }
         }
     }

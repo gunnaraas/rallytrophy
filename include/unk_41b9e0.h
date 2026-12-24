@@ -158,7 +158,7 @@ public:
     virtual ~CarBody();                 // 0x41bd70
     void SetScale(DV3 s);               // 0x420490 (ScaleBody::SetScale(x, y, z); the caller passes a copy)
     void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
-    void FUN_0041c540();                // 0x41c540
+    void IntegrateRotation();                // 0x41c540
 #if 0 // 2026-12-19 (iteration 272): named (evidence at the definitions, src/unk_41b9e0.cpp); 0x41fc60's first argument is the Car (Car::ApplyCarCollisions passes
       // `this`; the body reads Car::damageSpeedMin and calls Car::AddContact), null from the prop collision code. Old lines:
     int FUN_0041d7d0(CarBody* other, int flag); // 0x41d7d0: body-vs-body collision

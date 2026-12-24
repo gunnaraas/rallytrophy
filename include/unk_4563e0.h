@@ -26,6 +26,6 @@ public:
 // 0x457b10 overwrites them with the Camera7 vector.
 // 2026-12-24 (iteration 338): a Vec3 like the vectors it is added to; its empty constructor and destructor are the static initialiser 0x456450 behind the
 // preset table's (it was a struct CameraOffset beside an empty stand-in object). Previous lines: commit 4b5812f9.
-extern Vec3 DAT_00508c98;
+extern Vec3 g_inCarCameraLookAt;  // 0x508c98
 
 #endif

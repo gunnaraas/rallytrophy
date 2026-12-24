@@ -221,12 +221,12 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 #include "unk_411600.h"
 #include "rallytrophy.h"
 
-extern ConfigKey DAT_004f3198[];     // 0x11d keys
-extern ConfigKey DAT_004f3a80[];     // 0x1a keys
-extern float DAT_004e13a8, DAT_004e13a0, DAT_0050150c, DAT_00501510, DAT_00501514;
-extern int DAT_00501464, DAT_00501460, DAT_0050132c;
-extern char DAT_004f3bd8[];          // "CPUSplit0": the digit at [8] is patched in the loop
-extern char DAT_004f3bc8[];          // "CPUFTCSplit0": digit at [11]
+extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
+extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
+extern float DAT_004e13a8, DAT_004e13a0, g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
+extern int g_gameMode, DAT_00501460, g_difficulty;  // 0x501464, 0x50132c
+extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
+extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
 // fakematch: 2026-12-19 (iteration 273): Raw2 / Raw3 are unused (only Raw4 copies the SplashColor vectors). Retiring them settles the LoadConfig
 // 0x411600 symbol-count tie that the StageSign step (include/unk_40a7b0.h, the unk_40a850.h include dropped above) moved. Old lines:
@@ -376,7 +376,7 @@ void StageConfigLoader::LoadConfig(const char* path)
     const int* r_;
     ConfigVector3 fog;
     Config cfg;
-    cfg.Define(DAT_004f3198, 0x11d);
+    cfg.Define(g_stageIniKeys, 0x11d);
     cfg.Load(path, true, false, 0);
     CP2(animalSpeed, cfg.GetVector2("AnimalSpeed"));
     animalAnimationSpeed = cfg.GetFloat("AnimalAnimationSpeed");
@@ -671,10 +671,10 @@ void StageConfigLoader::LoadConfig(const char* path)
     AppS(name, "data/stagetimes");
     AppS(name, buf);
     AppS(name, ".ini");
-    cfg.Define(DAT_004f3a80, 0x1a);
+    cfg.Define(g_stageTimesKeys, 0x1a);
     cfg.Load(name.c_str(), true, false, 0);
-    int level = DAT_0050132c;
-    if (DAT_00501464 == 3 || DAT_00501454 != 0)
+    int level = g_difficulty;
+    if (g_gameMode == 3 || g_networkGame != 0)
         level = 1;
     int i;
     if (DAT_00501460) {
@@ -685,20 +685,20 @@ void StageConfigLoader::LoadConfig(const char* path)
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {
-            DAT_004f3bc8[11] = (char)(i + '0');
+            g_cpuFtcSplitKey[11] = (char)(i + '0');
             v = cfg.GetVector3("CPUFTCSplit0");
             switch (level) {
             case 0:
                 cpuSplitMs[i] = RoundF(v.values[0] * 1000.0f);
-                { float q = DAT_0050150c * v.values[0]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = g_cpuGapsNovice * v.values[0]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             case 2:
                 cpuSplitMs[i] = RoundF(v.values[2] * 1000.0f);
-                { float q = DAT_00501514 * v.values[2]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = g_cpuGapsExpert * v.values[2]; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             default:
                 cpuSplitMs[i] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1]; q = q * DAT_00501510; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = v.values[1]; q = q * g_cpuGapsIntermediate; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             }
         }
@@ -710,20 +710,20 @@ void StageConfigLoader::LoadConfig(const char* path)
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {
-            DAT_004f3bd8[8] = (char)(i + '0');
+            g_cpuSplitKey[8] = (char)(i + '0');
             v = cfg.GetVector3("CPUSplit0");
             switch (level) {
             case 0:
                 cpuSplitMs[i] = RoundF(v.values[0] * 1000.0f);
-                { float q = v.values[0] * DAT_0050150c; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = v.values[0] * g_cpuGapsNovice; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             case 2:
                 cpuSplitMs[i] = RoundF(v.values[2] * 1000.0f);
-                { float q = v.values[2] * DAT_00501514; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = v.values[2] * g_cpuGapsExpert; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             default:
                 cpuSplitMs[i] = RoundF(v.values[1] * 1000.0f);
-                { float q = v.values[1] * DAT_00501510; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
+                { float q = v.values[1] * g_cpuGapsIntermediate; q = q * 1000.0f; cpuSplitScaledMs[i] = RoundF(q); }
                 break;
             }
         }

@@ -60,7 +60,7 @@ __forceinline const char* PlaceStr::Chars6()
     return ptr + 6;
 }
 
-extern int DAT_0050143c;   // sound volume percent
+extern int g_effectsVolume;   // sound volume percent [0x50143c]
 
 static ConfigKey AmbientKeys[0x1b] = {   // 0x4f56f0
     { "AmbientSound", 0 }, { "AmbientVolume", 1 }, { "NumberOfEvents", 1 },
@@ -115,7 +115,7 @@ struct StageSurfaceSounds {
 #define SURF_SET(SET, KIND)                                                         \
     fx = cfg.GetString(KIND);                                                       \
     if (fx.length() > 1) {                                                          \
-        SET.sample = DAT_0056b0b0->LoadSample((base.Str() + fx).c_str());           \
+        SET.sample = g_soundSystem->LoadSample((base.Str() + fx).c_str());           \
     }                                                                               \
     SET.pitchRange = *(V2*)&cfg.GetVector2(KIND "PitchRange");                      \
     SET.pitchMinMax = *(V2*)&cfg.GetVector2(KIND "PitchMinMax");                    \
@@ -375,8 +375,8 @@ void Stage::LoadSounds()
         int vol = cfg.GetInt("AmbientVolume");
         SoundSource* amb = new SoundSource;
         FLD(SoundSource*, 0x15f8) = amb;
-        amb->SetSample(DAT_0056b0b0->LoadSample(path.c_str()));
-        amb->SetVolume(DAT_0050143c * vol / 100);
+        amb->SetSample(g_soundSystem->LoadSample(path.c_str()));
+        amb->SetVolume(g_effectsVolume * vol / 100);
         amb->loop = true;
         int n = cfg.GetInt("NumberOfEvents");
         FLD(int, 0x1600) = n;
@@ -388,7 +388,7 @@ void Stage::LoadSounds()
             Event1Delay[5] = Event1File[5];
             path.AssignOut("data/soundfx/", strlen("data/soundfx/"));
             path.AppendCString(cfg.GetString(Event1File));
-            Sample* smp = DAT_0056b0b0->LoadSample(path.c_str());
+            Sample* smp = g_soundSystem->LoadSample(path.c_str());
             AmbientSound* e = &FLD(AmbientSound*, 0x15fc)[i];
             e->eventSample = smp; // 2026-12-15 (iteration 237): was `*(Sample**)((unsigned char*)e + 0x70) = smp;`
             e->SetSample(smp);
@@ -426,7 +426,7 @@ SoundHolder416000::SoundHolder416000()
 {
 }
 
-extern int DAT_0050143c;
+extern int g_effectsVolume;  // 0x50143c
 
 // FUNCTION: RALLYTROPHY 0x416010
 // 2026-12-15 (iteration 237): Stage member (was StageSounds::PlayAll: ambientTrack / pointCount / points)
@@ -436,7 +436,7 @@ void Stage::PlayAll()
     int n;
     int c;
     if (ambientTrack != 0)
-        DAT_0056b0b0->Play(ambientTrack);
+        g_soundSystem->Play(ambientTrack);
     c = pointCount;
     if (0 < c) {
         p = sounds24d4;
@@ -454,13 +454,13 @@ void Stage::PlayAll()
 void Stage::StopAll()
 {
     if (ambientTrack != 0)
-        DAT_0056b0b0->Stop(ambientTrack);
+        g_soundSystem->Stop(ambientTrack);
     int n1 = ambientCount;
     if (0 < n1) {
         AmbientSound* p = ambient;
         int i = n1;
         do {
-            DAT_0056b0b0->Stop(p);
+            g_soundSystem->Stop(p);
             p++;
             i--;
         } while (i != 0);
@@ -490,8 +490,8 @@ void Stage::UpdateAmbient(int dt)
             if (a->timer < 0) {
                 int t = FloatToInt((((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxTime - a->minTime) + a->minTime) * 1000.0f);
                 a->timer += t;
-                a->SetVolume(DAT_0050143c * FloatToInt(((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxVol - a->minVol) + a->minVol) / 100);
-                DAT_0056b0b0->Play(a);
+                a->SetVolume(g_effectsVolume * FloatToInt(((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxVol - a->minVol) + a->minVol) / 100);
+                g_soundSystem->Play(a);
             }
             i++;
             off += 0x88;

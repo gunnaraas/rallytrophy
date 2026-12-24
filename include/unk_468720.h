@@ -6,11 +6,11 @@
 #define UNK_468720_H
 
 // Stuck-detection thresholds in seconds (floats in .data).
-extern float DAT_00501518;             // 5.0: state 1 (no wheel touches the ground, not airborne)
-extern float DAT_0050151c;             // 1.0: state 2
-extern float DAT_00501520;             // 2.0: state 3
-extern float DAT_00501524;             // 2.0: state 4 (a wheel sits on a stuck-surface)
-extern float DAT_00501528;             // 0.1: state 4 with a blocking surface
+extern float g_resetTimeAir;             // 5.0: state 1 (no wheel touches the ground, not airborne) [0x501518]
+extern float g_resetTimeJam;             // 1.0: state 2 [0x50151c]
+extern float g_resetTimeOutOfTrack;             // 2.0: state 3 [0x501520]
+extern float g_resetTimeIllegal1;             // 2.0: state 4 (a wheel sits on a stuck-surface) [0x501524]
+extern float g_resetTimeIllegal2;             // 0.1: state 4 with a blocking surface [0x501528]
 
 // A checkpoint of the stage (0x48 bytes at Stage+0xa0c); the Checkpoint of unk_481390.h shows only
 // its tail. A pass needs the car inside the sphere (centre, radius^2) and between the two planes.

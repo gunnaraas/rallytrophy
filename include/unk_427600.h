@@ -6,8 +6,8 @@
 #ifndef UNK_427600_H
 #define UNK_427600_H
 
-extern int DAT_00501330;               // read by Run: index into DAT_004f6af8 when DAT_00501458
-extern int DAT_004f6af8[];             // per-index value Run stores into DAT_00501468
+extern int g_arcadeLapsOption;               // read by Run: index into DAT_004f6af8 when DAT_00501458 [0x501330]
+extern int g_arcadeLapCounts[];             // per-index value Run stores into DAT_00501468 [0x4f6af8]
 
 class GameScreen11A4 : public MenuScreen {
 public:

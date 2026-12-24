@@ -8,7 +8,7 @@
 #include "unk_479170.h"
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
 
-extern int DAT_00501428; // render quality, 2 = high
+extern int g_effectDetail; // render quality, 2 = high [0x501428]
 extern float DAT_004e1b9c;
 
 // std::string layout with _Grow(n, true) expanded inline, as the original constructor has it.
@@ -66,7 +66,7 @@ struct SkStr {
 // therefore sits after it in this file. See study/FINDINGS.md.
 SkidMarks::SkidMarks()
 {
-    int q = DAT_00501428;
+    int q = g_effectDetail;
     quality = q;
     capacity = 0x80 >> (2 - q);
     cur = seg - 1;                 // one before seg[0]: the ring advances before it writes

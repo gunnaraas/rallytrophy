@@ -168,7 +168,7 @@ struct H3c_RectVector {
 #pragma comment(linker, "/alternatename:?Construct@H3c_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
 typedef char H3c_RectVectorLayoutCheck[sizeof(H3c_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 
-extern ConfigKey DAT_004f6e18[];
+extern ConfigKey g_graphicsMenuKeys[];  // 0x4f6e18
 
 // Inline-budget ballast (as B3_Nop in unk_43f9e0.cpp): VC6 spends its inline budget from the last call site
 // backwards, so these shift which push_back sites expand and how deeply.
@@ -236,8 +236,8 @@ void MenuScreen2A8::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float xs = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float ys = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float xs = g_renderDevice->GetWidth() * 0.0009765625f;
+    float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x4d);
     textScaleX = xs * 32.0f;
     unk40 = -1;
@@ -287,14 +287,14 @@ void MenuScreen2A8::Setup(MenuGame* game)
     LoadLayout();
 }
 
-extern int DAT_005012e4;               // nonzero: the device can render into textures
+extern int g_renderToTexture;               // nonzero: the device can render into textures [0x5012e4]
 extern int DAT_005012f0;
-extern int DAT_005012f4;               // render state 0xb (set when detail [6] is off)
+extern int g_alphaBlendingOff;               // render state 0xb (set when detail [6] is off) [0x5012f4]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
 extern float DAT_004e15a8;   // 54.0f
 extern float DAT_004e15ac;   // 142.0f
 extern float DAT_004e15a0;   // 520.0f
-extern float DAT_005012f8;             // draw distance
+extern float g_drawDistance;             // draw distance [0x5012f8]
 
 // original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
@@ -307,21 +307,21 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
 {
     // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
     // 2026-12-23 (iteration 332): if / else. Previous line (commit b86f1ed4): `DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1;`.
-    if (*DAT_0056b0ac->GetCaps() & 4) { // bit 2: render-to-texture support
-        DAT_005012e4 = 1;
+    if (*g_renderDevice->GetCaps() & 4) { // bit 2: render-to-texture support
+        g_renderToTexture = 1;
     } else {
-        DAT_005012e4 = 0;
+        g_renderToTexture = 0;
     }
-    DAT_005012f4 = DAT_00501418[6] == 0;
-    DAT_0056b0ac->SetRenderState(0xb, DAT_005012f4);
+    g_alphaBlendingOff = g_detailSettings[6] == 0;
+    g_renderDevice->SetRenderState(0xb, g_alphaBlendingOff);
     DAT_005012f0 = 0;
-    float distance = DAT_00501418[0] * 0.01f;
-    DAT_005012f8 = distance * 400.0f + 100.0f;
-    if (!DAT_005012ec && DAT_00501418[5] >= 1) {
-        DAT_00501418[5] = 0;
+    float distance = g_detailSettings[0] * 0.01f;
+    g_drawDistance = distance * 400.0f + 100.0f;
+    if (!g_standardReflections && g_detailSettings[5] >= 1) {
+        g_detailSettings[5] = 0;
     }
-    if (!DAT_005012e8 && DAT_00501418[5] >= 2) {
-        DAT_00501418[5] = 0;
+    if (!g_cubeReflections && g_detailSettings[5] >= 2) {
+        g_detailSettings[5] = 0;
     }
 }
 
@@ -330,9 +330,9 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
-    if (DAT_005012e8) {
+    if (g_cubeReflections) {
         unk4a4 = 2;
-    } else if (DAT_005012ec) {
+    } else if (g_standardReflections) {
         unk4a4 = 1;
     } else {
         unk4a4 = 0;
@@ -359,12 +359,12 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 int MenuScreen2A8::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -375,25 +375,25 @@ int MenuScreen2A8::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 9; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 8) {
                 done = 1;
             } else {
@@ -403,10 +403,10 @@ int MenuScreen2A8::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -426,20 +426,20 @@ int MenuScreen2A8::Frame()
         }
         for (int i = 0; i < 9; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = *(HudPoint*)&g_mouseX;
             if (m_items[9]->Contains(mouse)) {
                 dir--;
             }
@@ -496,41 +496,41 @@ int MenuScreen2A8::Frame()
         if (dir != 0 && (unsigned)m_selected <= 7) {
             switch (m_selected) {
             case 0:
-                AdjustVolume(&DAT_00501418[0], dir * 10);
+                AdjustVolume(&g_detailSettings[0], dir * 10);
                 break;
             case 1:
-                AdjustValue(&DAT_00501418[1], dir, 0, 3);
+                AdjustValue(&g_detailSettings[1], dir, 0, 3);
                 break;
             case 7:
-                AdjustValue(&DAT_00501418[2], dir, 0, 4);
+                AdjustValue(&g_detailSettings[2], dir, 0, 4);
                 break;
             case 6:
-                AdjustValue(&DAT_00501418[3], dir, 0, 4);
+                AdjustValue(&g_detailSettings[3], dir, 0, 4);
                 break;
             case 5:
-                AdjustValue(&DAT_00501418[4], dir, 0, 2);
+                AdjustValue(&g_detailSettings[4], dir, 0, 2);
                 break;
             case 2:
-                Toggle(&DAT_00501418[6], dir);
+                Toggle(&g_detailSettings[6], dir);
                 break;
             case 3:
-                Toggle(&DAT_00501418[7], dir);
+                Toggle(&g_detailSettings[7], dir);
                 break;
             case 4:
-                AdjustValue(&DAT_00501418[5], dir, 0, unk4a4);
+                AdjustValue(&g_detailSettings[5], dir, 0, unk4a4);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->vf38(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, DAT_004e15a8 * DAT_0056aea8, DAT_004e15ac * DAT_0056aeac, GetText(0x3c), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(g_menuTitleColor));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, DAT_004e15a8 * g_screenScaleX, DAT_004e15ac * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
@@ -538,52 +538,52 @@ int MenuScreen2A8::Frame()
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 LoopSclQ sc;
-                if (selected) { col.v = DAT_00508c0c; sc.x = 1.0f; sc.y = 1.0f; }
-                else { col.v = DAT_00508c04; sc.x = 1.0f; sc.y = 1.0f; }
+                if (selected) { col.v = g_menuSelectedColor; sc.x = 1.0f; sc.y = 1.0f; }
+                else { col.v = g_menuItemColor; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
-                pos.x = DAT_004e15a0 * DAT_0056aea8;
+                pos.x = DAT_004e15a0 * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawSlider(pos.x, pos.y, DAT_00501418[0], m_selected == 0);
+                    DrawSlider(pos.x, pos.y, g_detailSettings[0], m_selected == 0);
                     break;
                 case 1:
-                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, DAT_00501418[1], 0, 3);
+                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, g_detailSettings[1], 0, 3);
                     break;
                 case 7:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, DAT_00501418[2], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, g_detailSettings[2], 0, 4);
                     break;
                 case 6:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, DAT_00501418[3], 0, 4);
+                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, g_detailSettings[3], 0, 4);
                     break;
                 case 5:
-                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, DAT_00501418[4], 0, 2);
+                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, g_detailSettings[4], 0, 2);
                     break;
                 case 2:
-                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, DAT_00501418[6], 0, 1);
+                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, g_detailSettings[6], 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, DAT_00501418[7], 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detailSettings[7], 0, 1);
                     break;
                 case 4:
-                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, DAT_00501418[5], 0, unk4a4);
+                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detailSettings[5], 0, unk4a4);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -598,7 +598,7 @@ void MenuScreen2A8::LoadLayout()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f6e18, 0x32);
+    config.Define(g_graphicsMenuKeys, 0x32);
     PinnedString path("data/menu/graphicsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H3c_ADD("ViewDistanceText_UpperLeft", "ViewDistanceText_LowerRight");

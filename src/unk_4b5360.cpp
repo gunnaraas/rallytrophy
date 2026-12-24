@@ -9,7 +9,7 @@ void InitIdentityMatrix()
     FV3 c = {0,0,1};
     FV3 b = {0,1,0};
     FV3 a = {1,0,0};
-    ((BasisMatrix*)DAT_0057b980)->SetBasis(a,b,c);
+    ((BasisMatrix*)g_identityMatrix)->SetBasis(a,b,c);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5430

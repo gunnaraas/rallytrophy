@@ -24,10 +24,10 @@ static CarBody* s_body; // 0x563fd8
 extern const float DAT_004e22c0; // pooled 1.0f (the damping base)
 extern const float DAT_004e22b8;
 extern const float DAT_004e22bc;
-extern float DAT_00561ec0[1024 * 2];
-extern float DAT_00561bb8[]; // uv tables
-extern float DAT_00561b98[];
-extern float DAT_00561cb8[];
+extern float g_rotationTable[1024 * 2];  // 0x561ec0
+extern float g_uvOffsets32[]; // uv tables [0x561bb8]
+extern float g_uvOffsets16[];  // 0x561b98
+extern float g_uvCells16[];  // 0x561cb8
 
 // FUNCTION: RALLYTROPHY 0x47c460
 CarParticles::CarParticles()
@@ -279,8 +279,8 @@ void CarParticles::Update(float dt)
             p->velocity.y = dt * p->gravity + p->velocity.y;
             p->rotation = dt * p->spin + p->rotation;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -366,10 +366,10 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (DAT_00561ec0[idx * 2] * p->size);
-            a += *up * (DAT_00561ec0[idx * 2 + 1] * p->size);
-            b = *right * -(DAT_00561ec0[idx * 2 + 1] * p->size);
-            b += *up * (DAT_00561ec0[idx * 2] * p->size);
+            a = *right * (g_rotationTable[idx * 2] * p->size);
+            a += *up * (g_rotationTable[idx * 2 + 1] * p->size);
+            b = *right * -(g_rotationTable[idx * 2 + 1] * p->size);
+            b += *up * (g_rotationTable[idx * 2] * p->size);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -401,17 +401,17 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
             float u0, v0, cell;
             int row = p->frame >> 4;
             if (row < 9) {
-                u0 = DAT_00561bb8[col * 2];
+                u0 = g_uvOffsets32[col * 2];
                 cell = 0.03125f;
-                v0 = DAT_00561bb8[col * 2 + 1];
+                v0 = g_uvOffsets32[col * 2 + 1];
             } else {
                 col = p->frame & 3;
-                u0 = DAT_00561b98[col * 2];
-                v0 = DAT_00561b98[col * 2 + 1];
+                u0 = g_uvOffsets16[col * 2];
+                v0 = g_uvOffsets16[col * 2 + 1];
                 cell = 0.0625f;
             }
-            v[0].u = v[3].u = u0 + DAT_00561cb8[row * 2];
-            v[0].v = v[1].v = v0 + DAT_00561cb8[row * 2 + 1];
+            v[0].u = v[3].u = u0 + g_uvCells16[row * 2];
+            v[0].v = v[1].v = v0 + g_uvCells16[row * 2 + 1];
             v[1].u = v[2].u = v[3].u + cell;
             v[2].v = v[3].v = v[1].v + cell;
             device->DrawQuad(v, texture, depth);
@@ -459,11 +459,11 @@ Particle* CarParticles::SpawnCoreA(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     float h = s_wheel->tireRadius;
     local.y -= h;
@@ -616,11 +616,11 @@ Particle* CarParticles::SpawnCoreB(float rate)
     if ((rand() & 0xff) >= chance) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     float h = s_wheel->TireRadius();
     local.y -= h;
@@ -765,12 +765,12 @@ Particle* CarParticles::SpawnCoreC(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     Vec3 local = s_wheel->position;
     float h = s_wheel->tireRadius;
     local.y -= h;
@@ -878,11 +878,11 @@ Particle* CarParticles::SpawnCoreD(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
@@ -999,11 +999,11 @@ Particle* CarParticles::SpawnCoreE(float rate)
     if (!(rr < chance * rate)) {
         return 0;
     }
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;

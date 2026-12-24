@@ -19,12 +19,12 @@ static Wheel* s_wheel;   // 0x563f40
 static CarBody* s_body; // 0x563f3c
 
 struct SinCos { float cos, sin; };
-extern SinCos DAT_00561ec0[1024]; // cos at +0, sin at +4
-extern float DAT_00561bb8[];
-extern float DAT_00561b98[];
-extern float DAT_00561b78[];
+extern SinCos g_rotationTable[1024]; // cos at +0, sin at +4 [0x561ec0]
+extern float g_uvOffsets32[];  // 0x561bb8
+extern float g_uvOffsets16[];  // 0x561b98
+extern float g_uvOffsets8[];  // 0x561b78
 extern const float DAT_004e2178[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125
-extern float DAT_00561cb8[];
+extern float g_uvCells16[];  // 0x561cb8
 extern float DAT_00561ca0[];
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
@@ -121,8 +121,8 @@ void CarEmitterB::Update(float dt)
             particles = p;
             p->age += dt + dt;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -194,12 +194,12 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * DAT_00561ec0[idx].cos);
+            a = *right * (p->size * g_rotationTable[idx].cos);
             float sineSizeA = p->size;
-            a += *up * (sineSizeA * DAT_00561ec0[idx].sin);
+            a += *up * (sineSizeA * g_rotationTable[idx].sin);
             float sineSizeB = p->size;
-            b = *right * -(sineSizeB * DAT_00561ec0[idx].sin);
-            b += *up * (p->size * DAT_00561ec0[idx].cos);
+            b = *right * -(sineSizeB * g_rotationTable[idx].sin);
+            b += *up * (p->size * g_rotationTable[idx].cos);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -230,11 +230,11 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
             int col = p->frame & 3;
             int row = p->frame >> 4;
             if (row == 0x13 || row == 0x15) {
-                v[0].u = v[3].u = DAT_00561ca0[0] + DAT_00561b78[col * 2];
-                v[0].v = v[1].v = DAT_00561ca0[1] + DAT_00561b78[col * 2 + 1];
+                v[0].u = v[3].u = DAT_00561ca0[0] + g_uvOffsets8[col * 2];
+                v[0].v = v[1].v = DAT_00561ca0[1] + g_uvOffsets8[col * 2 + 1];
             } else {
-                v[0].u = v[3].u = DAT_00561b98[col * 2] + DAT_00561cb8[row * 2];
-                v[0].v = v[1].v = DAT_00561b98[col * 2 + 1] + DAT_00561cb8[row * 2 + 1];
+                v[0].u = v[3].u = g_uvOffsets16[col * 2] + g_uvCells16[row * 2];
+                v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
             }
             
             v[1].u = v[2].u = v[3].u + DAT_004e2178[row - 0x11];
@@ -350,13 +350,13 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     float alpha = (float)n1 * 0.0017578124534f;
     alpha = (float)r * 0.0020703123882f + alpha;
     alpha = alpha * 0.5f;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
     int ab = *(volatile int*)&age;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
@@ -475,13 +475,13 @@ float CarEmitterB::SpawnCore2(float a, float b)
     }
     float mix = n0 * C2_mixA;
     mix = r * C2_mixB + mix;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 3.5f;
@@ -580,13 +580,13 @@ float CarEmitterB::SpawnCore3(float a, float b)
     }
     float mix = n0 * C3_mixA;
     mix = r * C3_mixB + mix;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;
@@ -686,13 +686,13 @@ float CarEmitterB::SpawnCore4(float a, float b)
     }
     float alpha = c0 * 0.0013476562f;
     alpha = 0.0025390624f * m2 + alpha;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 1.0f;
@@ -786,13 +786,13 @@ float CarEmitterB::SpawnCore5(float a, float b)
     }
     float alpha = c0 * 0.0013476562f;
     alpha = 0.0025390624f * m2 + alpha;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
+    Particle* p = g_particlePool.head;
     Particle* nx = p->next;
     int ab = *(volatile int*)&b;
-    DAT_0056ae90.head = nx;
+    g_particlePool.head = nx;
     *(int*)&p->age = ab;
     p->unk0 = 0;
     p->lifetime = 2.0f;

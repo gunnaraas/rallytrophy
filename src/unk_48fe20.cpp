@@ -6,13 +6,13 @@
 #include <string.h>
 #include <windows.h>
 
-extern char DAT_005070b0[];            // default player name
-extern int DAT_004ff344;               // file versions: 0x20010823
-extern int DAT_004ff348;               // 0x20011129
-extern int DAT_004ff34c;               // 0x20020111
-extern int DAT_004ff350;               // 0x20020122 (current)
-extern int DAT_004ff354[];             // car class remap for the older file versions
-extern DWORD DAT_004ff3d4[];           // cipher key
+extern char g_emptyString[];            // default player name [0x5070b0]
+extern int g_recordVersion20010823;               // file versions: 0x20010823 [0x4ff344]
+extern int g_recordVersion20011129;               // 0x20011129 [0x4ff348]
+extern int g_recordVersion20020111;               // 0x20020111 [0x4ff34c]
+extern int g_recordVersion;               // 0x20020122 (current) [0x4ff350]
+extern int g_carClassRemap[];             // car class remap for the older file versions [0x4ff354]
+extern DWORD g_recordCipherKey[];           // cipher key [0x4ff3d4]
 
 // The file cipher (XXTEA over dwords); an empty class in the original (this is unused).
 class Cipher {
@@ -27,14 +27,14 @@ public:
 RecordTable::RecordTable()
 {
     dirty = 0;
-    FUN_0048fe40();
+    SetDefaults();
 }
 
 // FUNCTION: RALLYTROPHY 0x48fe40
 // Plain indexing; the byte pointer at unk1f declared before the memset anchors the strength-reduced loop pointer at
 // +0x1f.
 // History: analysis/history/unk_48fe20.md
-void RecordTable::FUN_0048fe40()
+void RecordTable::SetDefaults()
 {
     SYSTEMTIME now;
     GetSystemTime(&now);
@@ -57,7 +57,7 @@ void RecordTable::FUN_0048fe40()
                     ScoreRecord* record = (ScoreRecord*)records + ((base + h) * 23 + k) * 10 + e;
                     char* p = &record->unk1f;
                     memset(record, 0, sizeof(ScoreRecord));
-                    strcpy(record->name, DAT_005070b0);
+                    strcpy(record->name, g_emptyString);
                     record->date = now;
                     p[-1] = 0;
                     p[0] = car;
@@ -104,7 +104,7 @@ RecordEntry* RecordTable::GetRecord(int a, int b, int c, int d)
 // Insert by the 0x54 time into the list of the stage and the list of the car class.
 // Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE.
 // History: analysis/history/unk_48fe20.md
-int RecordTable::FUN_00490050(ScoreRecord* record, int a, int b)
+int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
 {
     int result = 0;
     int list = !a ? 0 : a * 11 + 2;
@@ -134,7 +134,7 @@ int RecordTable::FUN_00490050(ScoreRecord* record, int a, int b)
 // Insert by the 0x58 time.
 // Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE.
 // History: analysis/history/unk_48fe20.md
-int RecordTable::FUN_004901b0(ScoreRecord* record, int a, int b)
+int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
 {
     int result = 0;
     int list = !a ? 0 : a * 11 + 2;
@@ -164,7 +164,7 @@ int RecordTable::FUN_004901b0(ScoreRecord* record, int a, int b)
 // Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE. Insert by
 // the 0x58 time, without the +3 list offset.
 // History: analysis/history/unk_48fe20.md
-int RecordTable::FUN_00490310(ScoreRecord* record, int a, int b)
+int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 {
     int result = 0;
     int list = (!a ? 0 : a * 11 + 2) + b;
@@ -207,7 +207,7 @@ struct OldScoreRecord {
 // RT_REC(base + h, k, e) is written out at each use (no cached locals); the rank is read into an int first:
 // `int n = counts[c]; *RT_REC(.., c + 1, n) = record; counts[c]++;` (picks esi for the slot reload).
 // History: analysis/history/unk_48fe20.md
-void RecordTable::FUN_00490470(const char* file)
+void RecordTable::LoadRecords(const char* file)
 {
     if (!File::Exists(file)) {
         dirty = 1;
@@ -217,13 +217,13 @@ void RecordTable::FUN_00490470(const char* file)
     stream.Open(file, 0x81);
     int magic;
     stream.Read(&magic, 4);
-    if (magic == DAT_004ff350) {
+    if (magic == g_recordVersion) {
         stream.Read(this, 0x133440);
         Cipher cipher;
-        cipher.Decrypt((DWORD*)this, DAT_004ff3d4, 0x4cd10);
-    } else if (magic == DAT_004ff34c) {
+        cipher.Decrypt((DWORD*)this, g_recordCipherKey, 0x4cd10);
+    } else if (magic == g_recordVersion20020111) {
         dirty = 1;
-    } else if (magic == DAT_004ff348) {
+    } else if (magic == g_recordVersion20011129) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
             int base = !g ? 0 : g * 11 + 2;
@@ -235,13 +235,13 @@ void RecordTable::FUN_00490470(const char* file)
                             stream.Read(&skipped, 0x60);
                         } else {
                             stream.Read(RT_REC(base + h, k, e), 0x60);
-                            RT_REC(base + h, k, e)->unk1e = DAT_004ff354[(char)RT_REC(base + h, k, e)->unk1e];
+                            RT_REC(base + h, k, e)->unk1e = g_carClassRemap[(char)RT_REC(base + h, k, e)->unk1e];
                         }
                     }
                 }
             }
         }
-    } else if (magic == DAT_004ff344) {
+    } else if (magic == g_recordVersion20010823) {
         dirty = 1;
         for (int g = 0; g < 5; g++) {
             int base = !g ? 0 : g * 11 + 2;
@@ -254,7 +254,7 @@ void RecordTable::FUN_00490470(const char* file)
                     if (g == 0 || h < 8) {
                         ScoreRecord record;
                         memcpy(record.name, old.name, 0x1e);
-                        record.unk1e = DAT_004ff354[old.carClass];
+                        record.unk1e = g_carClassRemap[old.carClass];
                         record.unk1f = old.unk24;
                         record.date = old.date;
                         memcpy(record.splits, old.splits, sizeof(old.splits));
@@ -280,11 +280,11 @@ void RecordTable::Save(const char* file)
     if (dirty) {
         File stream;
         stream.Open(file, 0x82);
-        stream.Write(&DAT_004ff350, 4);
+        stream.Write(&g_recordVersion, 4);
         BYTE* copy = new BYTE[0x133440];
         memcpy(copy, this, 0x133440);
         Cipher cipher;
-        cipher.Encrypt((DWORD*)copy, DAT_004ff3d4, 0x4cd10);
+        cipher.Encrypt((DWORD*)copy, g_recordCipherKey, 0x4cd10);
         stream.Write(copy, 0x133440);
         delete copy;
         stream.Close();

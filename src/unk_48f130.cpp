@@ -16,7 +16,7 @@ ReplayRace::ReplayRace()
     unk7a8 = 0;
     tickCount = 0;
     m_data = 0;
-    DAT_00501450 = (NetRace*)this;
+    g_netRace = (NetRace*)this;
 }
 
 // FUNCTION: RALLYTROPHY 0x48f180
@@ -40,7 +40,7 @@ void ReplayRace::Slot4(int)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], g_identityMatrix);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();
     }
@@ -150,7 +150,7 @@ void RaceMode::ResetFlaggedPlayers()
                     if (j != i && !m_players[j]->flagged) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (FUN_004ad1d0(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
+                        if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                             goto next;
                         }
                     }

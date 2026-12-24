@@ -167,8 +167,8 @@ public:
     NetRace* net;                      // 0x188: network session serviced every frame (may be null)
 };
 
-extern float DAT_0057ba00, DAT_0057ba04;
+extern float g_mouseX, g_mouseY;  // 0x57ba00, 0x57ba04
 class MouseInput;
-extern DWORD DAT_00508bfc, DAT_00508c04, DAT_00508c0c;
+extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bfc, 0x508c04, 0x508c0c
 
 #endif

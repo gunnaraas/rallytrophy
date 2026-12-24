@@ -10,7 +10,7 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
 #pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
 extern float DAT_004e134c, DAT_004e1348;
-extern Tri* DAT_00508500;
+extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
 #if 0
@@ -41,8 +41,8 @@ void TriCollector::Walk(TriNode* n)
                 int c = n->count;
                 do {
                     int k = *ip;
-                    if (DAT_00508500[k].id < limit) {
-                        Tri* t = &DAT_00508500[k];
+                    if (g_walkTriangles[k].id < limit) {
+                        Tri* t = &g_walkTriangles[k];
                         int s = t->sel;
                         if (IN_BOX(t, s))
                             { Tri* hit = t; hits.push_back(hit); }
@@ -63,7 +63,7 @@ void TriCollector::Gather(TriMesh* m)
 {
     TriNode* root = m->root;
     if (root != 0) {
-        DAT_00508500 = m->tris;
+        g_walkTriangles = m->tris;
         Walk(root->child);
         Walk(root->sibling);
         return;

@@ -12450,3 +12450,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   (`#define SQR(x) ((x) * (x))`, a parenthesised dot product), which would give such parentheses naturally at every use. Worth testing on the open functions: one macro for all uses, not parentheses at single spots.
 - CameraPreset::lookAt / position and DAT_00508c98 are Vec3, three casts gone, no initializer added.
 - Leads: loadtyredynamics_338_whole_vectors.patch, barycentricweights_338_no_reads.patch, caremitterc_render_338_dotxzy.patch.
+
+## Iteration 338, fifth part (451 names) (2026-12-24)
+
+- 407 globals and 44 functions named by evidence (5868 uses): analysis/globals.csv has address, name, type and evidence. Most used: g_renderDevice (1008), g_screenScaleX / Y, g_game, g_mouseInput, g_soundSystem, g_keyPressed.
+  Only code changed; comments keep the old names, the declarations carry the address.
+- Tools: reloccheck.embedded_address reads globals.csv (also for relocset, ehcheck, insdiff, x87check, linkcheck). A swapped pair of globals in RunConfirmDialog is still reported (2 definite), as are two swapped addresses in the csv (175).
+  A NEW GLOBAL NAME NEEDS A ROW in globals.csv, otherwise the relocation check loses its address.
+- Merging a workspace made before this commit: run the rename script on the base copy and on the workspace first, then merge.
+- Left: 34 data names with weak evidence, 30 functions (empty, folded, thunks). 108 read-only constants (439 uses) are plain literals and still DAT_004e....
+- C_Profile::SaveSlot (src/unk_44ea60.cpp) is SaveGame::SaveSlot: a wrong-class method that phantoms.py misses (no address on the line).

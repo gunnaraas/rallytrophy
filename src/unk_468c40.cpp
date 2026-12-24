@@ -90,10 +90,10 @@ void Car::BuildVisibleParts(DrawContext* context)
             int visible = 1;
             if (!v->v1c738) {
                 visible = 1;
-            } else if (!DAT_00501454 && !DAT_00501458 && DAT_00501464 != 3 && DAT_0050132c == 2) {
+            } else if (!g_networkGame && !g_arcadeMode && g_gameMode != 3 && g_difficulty == 2) {
                 visible = 0;
             }
-            if (!DAT_00501450->GetStageValue())
+            if (!g_netRace->GetStageValue())
                 visible = 0;
             SetVisible(v->part1f18, visible);
         }

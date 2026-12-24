@@ -36,11 +36,11 @@ void CShape::Init(float* a, float* b, float* c, float* normal, float planeDist)
     CopyBits(n, normal);
     d = -planeDist;
 }
-extern int DAT_0057b9c0,DAT_0057b9c4;
+extern int g_projectedAxisY,g_projectedAxisX;  // 0x57b9c0, 0x57b9c4
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
 // 0x4e1b30 = double 9.999999747378752e-6; 0x4e1344 holds the empty string.
 extern int DAT_004e29b8;
-extern const float *DAT_0057b9c8,*DAT_0057b9cc,*DAT_0057b9d0;
+extern const float *g_otherTriangleC,*g_otherTriangleB,*g_otherTriangleA;  // 0x57b9c8, 0x57b9cc, 0x57b9d0
 static __forceinline int FloatBits(float f) { return *(int*)&f; }
 static __forceinline float Dot(const float* a,const float* b) {return (a[2]*b[2]+a[1]*b[1])+a[0]*b[0];}
 // Same dot as an accumulated sum (z, then y, then x); VC6 orders the x87 operands of its products differently.
@@ -101,7 +101,7 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     if((float)*(int*)&y>x) {axis=1;x=y;} if((float)*(int*)&z>x) axis=2;
     float aa,bb,cc,xx0,xx1,dd,ee,ff,yy0,yy1;
     float p0=t->v[0][axis],p1=t->v[1][axis],p2=t->v[2][axis];
-    DAT_0057b9d0=a;DAT_0057b9cc=b;DAT_0057b9c8=c;
+    g_otherTriangleA=a;g_otherTriangleB=b;g_otherTriangleC=c;
     if (pv1>0.0f) { aa=p2; bb=(p0-p2)*v2; cc=(p1-p2)*v2; xx0=v2-v0; xx1=v2-v1; }
     else if (pv2>0.0f) { aa=p1; bb=(p0-p1)*v1; cc=(p2-p1)*v1; xx0=v1-v0; xx1=v1-v2; }
     else if (v1*v2>0.0f || v0!=0.0f) { aa=p0; bb=(p1-p0)*v0; cc=(p2-p0)*v0; xx0=v0-v1; xx1=v0-v2; }
@@ -135,17 +135,17 @@ int TriangleProjection::Coplanar()
     Vec3 absolute;
     absolute.x=(float)fabs(n[0]);absolute.y=(float)fabs(n[1]);absolute.z=(float)fabs(n[2]);
     if(absolute.x>absolute.y) {
-        if(absolute.x>absolute.z) {DAT_0057b9c4=1;DAT_0057b9c0=2;}
-        else {DAT_0057b9c4=0;DAT_0057b9c0=1;}
+        if(absolute.x>absolute.z) {g_projectedAxisX=1;g_projectedAxisY=2;}
+        else {g_projectedAxisX=0;g_projectedAxisY=1;}
     } else {
-        DAT_0057b9c4=0;DAT_0057b9c0=1;
-        if(!(absolute.z>absolute.y)) DAT_0057b9c0=2;
+        g_projectedAxisX=0;g_projectedAxisY=1;
+        if(!(absolute.z>absolute.y)) g_projectedAxisY=2;
     }
     if(Edges(v[0],v[1])) return true;
     if(Edges(v[1],v[2])) return true;
     if(Edges(v[2],v[0])) return true;
-    if(Point(v[0],DAT_0057b9d0,DAT_0057b9cc,DAT_0057b9c8)) return true;
-    return Point(DAT_0057b9d0,v[0],v[1],v[2])!=0;
+    if(Point(v[0],g_otherTriangleA,g_otherTriangleB,g_otherTriangleC)) return true;
+    return Point(g_otherTriangleA,v[0],v[1],v[2])!=0;
 }
 #define EDGE_TEST(U,V) \
     bx=U[ix]-V[ix];by=U[iy]-V[iy];cx=a[ix]-U[ix];cy=a[iy]-U[iy]; \
@@ -156,18 +156,18 @@ int TriangleProjection::Coplanar()
 // FUNCTION: RALLYTROPHY 0x4b6140
 int TriangleProjection::Edges(const float* a,const float* b)
 {
-    int ix=DAT_0057b9c4,iy=DAT_0057b9c0;
+    int ix=g_projectedAxisX,iy=g_projectedAxisY;
     float ax=b[ix]-a[ix],ay=b[iy]-a[iy];
     float bx,by,cx,cy,f,d;
-    EDGE_TEST(DAT_0057b9d0,DAT_0057b9cc)
-    EDGE_TEST(DAT_0057b9cc,DAT_0057b9c8)
-    EDGE_TEST(DAT_0057b9c8,DAT_0057b9d0)
+    EDGE_TEST(g_otherTriangleA,g_otherTriangleB)
+    EDGE_TEST(g_otherTriangleB,g_otherTriangleC)
+    EDGE_TEST(g_otherTriangleC,g_otherTriangleA)
     return 0;
 }
 // FUNCTION: RALLYTROPHY 0x4b64e0
 int TriangleProjection::Point(const float* p,const float* a,const float* b,const float* c)
 {
-    int iy=DAT_0057b9c0,ix=DAT_0057b9c4;
+    int iy=g_projectedAxisY,ix=g_projectedAxisX;
     float x=b[iy]-a[iy],y=-(b[ix]-a[ix]);
     float d=(-x*a[ix]-y*a[iy])+y*p[iy]+x*p[ix];
     x=c[iy]-b[iy];y=-(c[ix]-b[ix]);

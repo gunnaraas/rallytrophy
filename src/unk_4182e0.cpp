@@ -14,7 +14,7 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
 // 2026-12-14 (iteration 173): segment 0x4182d1..0x418750 only (TriNode); TriCollector/SweepQuery moved to unk_418760.cpp.
 // BoundsNode (0x4182e0..0x418430), split off unk_416f30.cpp.
-extern int DAT_004f6048;
+extern int g_minSplitTriangles;  // 0x4f6048
 extern float DAT_004e138c;
 
 extern "C" void* fun_004c1276(int bytes);
@@ -24,7 +24,7 @@ float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
 #pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
 extern float DAT_004e134c, DAT_004e1348;
-extern Tri* DAT_00508500;
+extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
 #if 0
@@ -87,7 +87,7 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 // History: analysis/history/unk_416f30.md
 bool BoundsNode::Split(const TriMesh* mesh)
 {
-    if (count < DAT_004f6048)
+    if (count < g_minSplitTriangles)
         return false;
     ScenePoint ext;
     ext = max;

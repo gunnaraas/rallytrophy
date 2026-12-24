@@ -53,17 +53,17 @@ void SoundSource::Reset()
 // FUNCTION: RALLYTROPHY 0x49b6e0
 SoundSource::~SoundSource()
 {
-    if (DAT_0056b0b0) {
-        DAT_0056b0b0->RemoveSource(this);
+    if (g_soundSystem) {
+        g_soundSystem->RemoveSource(this);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x49b730
 void SoundSource::Play()
 {
-    if (DAT_0056b0b0) {
+    if (g_soundSystem) {
         if (!is3D) {
-            DAT_0056b0b0->Play(this);
+            g_soundSystem->Play(this);
         } else {
             state = 1;
         }
@@ -73,9 +73,9 @@ void SoundSource::Play()
 // FUNCTION: RALLYTROPHY 0x49b760
 void SoundSource::Stop()
 {
-    if (DAT_0056b0b0) {
+    if (g_soundSystem) {
         if (!is3D) {
-            DAT_0056b0b0->Stop(this);
+            g_soundSystem->Stop(this);
         } else {
             state = 2;
         }

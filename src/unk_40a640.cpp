@@ -217,7 +217,7 @@ void StageSign::Step(int dt)
         // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
         float* boxA = &holderA->box.a.x;
         float* boxB = &holderB->box.a.x;
-        if (!FUN_004ad1d0(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
+        if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
         car->stageRef.applied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
         if (it->flagged != 0 || !a->CollideWith(b, 1)) continue;
@@ -356,7 +356,7 @@ void StageSign::Step(int dt)
             c->Respond(0, st, 1);
             c->Integrate();
         }
-        c->FUN_0041c540();
+        c->IntegrateRotation();
         c->Damp(0.1f, 0.15f);
         float a1 = c->vel.x, a2 = c->vel.y;
         // 2026-12-23 (iteration 319): b / dv / dw are Vec3 (same bytes). Previous lines: commit 73a3db46.

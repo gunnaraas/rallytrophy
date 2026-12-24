@@ -49,7 +49,7 @@ from collections import Counter, defaultdict, deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match import ROOT  # noqa: E402
-from reloccheck import survey  # noqa: E402
+from reloccheck import embedded_address, survey  # noqa: E402  (embedded_address knows analysis/globals.csv)
 
 BASE = 0x400000
 XC_A, XC_Z = 0x4F2000, 0x4F2484  # __xc_a (start of .data), __xc_z; the C initializers __xi_a follow at 0x4f2488
@@ -227,6 +227,8 @@ class Program:
             m = None if n.startswith(("$", "??_C@", "__real@")) else EMBEDDED.search(n.lstrip("@_?").split("@")[0])
             if m:
                 seeds.setdefault(key, int(m.group(1), 16))
+            elif not n.startswith(("$", "??_C@", "__real@")) and embedded_address(n):  # a name of analysis/globals.csv
+                seeds.setdefault(key, embedded_address(n))
         queue, done = deque((k, a) for k, a in seeds.items() if k in everything), set()
         while queue:
             key, a = queue.popleft()

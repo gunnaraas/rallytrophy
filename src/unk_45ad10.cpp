@@ -38,7 +38,7 @@ extern float DAT_004e1c28;
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static const float W3_kGravity = 9.81f;
-static float DAT_00508f5c = 1.0f / W3_kGravity;
+static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 
 // FUNCTION: RALLYTROPHY 0x45ad10
 // SYMBOL: _$E19
@@ -392,14 +392,14 @@ struct W4_CarView {
 // Stage+0xa00 as a float (rally length used for the stage distance); include/unk_481390.h's Stage does not declare it.
 struct W4_StageLength { BYTE pad[0xa00]; float length; };
 
-extern int DAT_0050145c;
+extern int g_damageEnabled;  // 0x50145c
 
 // ---- W5 helpers ----
 #include <stddef.h>
 
 // The two scale factors the tyre code reads (src/unk_46c2c0.cpp): PhysicsStep is their only writer.
-float DAT_00509418;                    // 0x509418: Car+0x1380
-float DAT_0050941c;                    // 0x50941c: Car+0x137c
+float g_physicsRate;                    // 0x509418: Car+0x1380
+float g_physicsStep;                    // 0x50941c: Car+0x137c
 
 // 2026-12-15 (iteration 205): W5_Mat is the real RawMatrix. Its old text:
 // struct W5_Mat {
@@ -1368,10 +1368,10 @@ void Car::EndFrame()
                 if (n < 0)
                     n = 3;
             }
-            if (DAT_0050145c) {
+            if (g_damageEnabled) {
                 float limit = 0.8f;
-                if (DAT_00501454 == 0 && DAT_00501464 != 3) {
-                    switch (DAT_0050132c) {
+                if (g_networkGame == 0 && g_gameMode != 3) {
+                    switch (g_difficulty) {
                     case 0:
                         limit = 0.9f;
                         break;
@@ -1419,8 +1419,8 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
-                    if (!finished && !DAT_00501454 && !DAT_00501458 && !DAT_00501464
-                        && DAT_00501450->m_localPlayers.size() == 1) {
+                    if (!finished && !g_networkGame && !g_arcadeMode && !g_gameMode
+                        && g_netRace->m_localPlayers.size() == 1) {
                         int n = 0;
                         if (damageLatch[0])
                             n++;
@@ -1562,8 +1562,8 @@ void Car::PhysicsStep(float dt)
     Vec3 gravity(0.0f, -weight, 0.0f);
     float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores
     float step = this->dt; // fakematch: see rate
-    DAT_0050941c = step;
-    DAT_00509418 = rate;
+    g_physicsStep = step;
+    g_physicsRate = rate;
     this->blk1498.saved[0] = ((int*)&b->src14c)[0];
     this->blk1498.saved[1] = ((int*)&b->src14c)[1];
     this->blk1498.saved[2] = ((int*)&b->src14c)[2];
@@ -1646,7 +1646,7 @@ void Car::PhysicsStep(float dt)
     }
     b->Integrate();
     int wasAirborne = this->airborne == 0;
-    b->FUN_0041c540();
+    b->IntegrateRotation();
     CollectNearbyGeometry();
     // 2026-12-19 (iteration 275): CarBody::Collide (previous line `this->airborne = b->FUN_0041ca70(&this->vec1464, 0);`: commit 495f1c4).
     this->airborne = b->Collide(&this->vec1464, 0);
@@ -1663,7 +1663,7 @@ void Car::PhysicsStep(float dt)
         // 2026-12-15 (iteration 232): was `*(RawMatrix*)b->local.m = this->mat14a8;` (RawMatrix is SceneTransform now).
         b->local = this->mat14a8;
         b->UpdateDerived();
-        b->FUN_0041c540();
+        b->IntegrateRotation();
         b->Damp(this->stepA, this->stepB);
         if (wasAirborne) {
             delta.x *= 0.05f;

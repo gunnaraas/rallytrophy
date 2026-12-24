@@ -21,8 +21,8 @@
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "unk_45e480.h"              // Car (2026-12-15, iteration 244: the player's car; its body is CarBody)
 
-extern int DAT_00501454, DAT_00501458, DAT_0050131c;
-extern char DAT_005084f4[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it)
+extern int g_networkGame, g_arcadeMode, g_wildlifeEnabled;  // 0x501454, 0x501458, 0x50131c
+extern char g_propStageNumberText[];            // _itoa scratch buffer (stage number; only PropStage::Load uses it) [0x5084f4]
 // 2026-12-15 (iteration 228): these stage-side stand-ins are gone: ModelBlob is ModelFile (include/unk_4af950.h), AnimalObj is MeshSetLoader
 // (include/unk_401cf0.h), PropVirt a SceneNode, StageCheckpointLookup::Nearest Stage::NearestCheckpoint, MeshContainer::At MeshList::At (include/mesh_list.h).
 #if 0
@@ -56,7 +56,7 @@ struct StageCheckpointLookup { void* Nearest(const float* pos, int flag); };    
 struct MeshContainer { unsigned char* At(int i); };                                    // 0x4a6800 (thiscall, ret 4)
 
 #endif
-extern int DAT_004f6048;
+extern int g_minSplitTriangles;  // 0x4f6048
 extern float DAT_004e138c;
 
 // 2026-12-23 (iteration 319): Reserve(vector<void*>&, n) retired (its one use is groundTrace.hits.reserve). Previous line: commit 73a3db46.
@@ -282,10 +282,10 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 void Stage::Load()
 {
     owned13a4 = 0;
-    if (DAT_00501454 == 0 && DAT_00501458 == 0 && DAT_0050131c != 0) {
+    if (g_networkGame == 0 && g_arcadeMode == 0 && g_wildlifeEnabled != 0) {
         std::string path = name;
         path += "data/stage";
-        path += _itoa(stageCount, DAT_005084f4, 10);
+        path += _itoa(stageCount, g_propStageNumberText, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;

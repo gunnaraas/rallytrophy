@@ -19,7 +19,7 @@ extern "C" void __cdecl fun_004bd000(void*);
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-#define SHADOW_DEVICE ((ShadowDevice*)DAT_0056b0ac)
+#define SHADOW_DEVICE ((ShadowDevice*)g_renderDevice)
 
 // FUNCTION: RALLYTROPHY 0x46fdf0
 // SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
@@ -306,19 +306,19 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, f
 // History: analysis/history/unk_46fdf0.md
 void BuildColourLuts(const Vec3* light)
 {
-    DAT_00561af8 = light->x;
-    DAT_00561afc = light->y;
-    DAT_00561b04 = (light->y + light->y + light->x) * (1.0f / 3.0f);
-    DAT_00561b00 = light->z;
+    g_shadowLightR = light->x;
+    g_shadowLightG = light->y;
+    g_shadowLightAverage = (light->y + light->y + light->x) * (1.0f / 3.0f);
+    g_shadowLightB = light->z;
     Vec3 dim;
     float c;
     int i;
     dim.x = light->x * 0.9f;
     dim.y = light->y * 0.9f;
     dim.z = light->z * 0.9f;
-    BuildLut(g_shadowLutR, DAT_00561af8, dim.x, c, i);
-    BuildLut(g_shadowLutG, DAT_00561afc, dim.y, c, i);
-    BuildLut(g_shadowLutB, DAT_00561b00, dim.z, c, i);
+    BuildLut(g_shadowLutR, g_shadowLightR, dim.x, c, i);
+    BuildLut(g_shadowLutG, g_shadowLightG, dim.y, c, i);
+    BuildLut(g_shadowLutB, g_shadowLightB, dim.z, c, i);
 }
 
 // original: FUN_004703c0
@@ -393,7 +393,7 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
     spriteA.texture = tex;
     int w = size;
     int h = size;
-    if (DAT_005012e4) {
+    if (g_renderToTexture) {
         spriteA.unk18 = 1;
         spriteA.unk24 = 1;
         Sprite::SetColor(spriteA.unk40, 0, 0, 0, 1.0f);
@@ -561,11 +561,11 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         // Keep the source products in the target's observed z/y/x accumulator order.
         float dt = DotFromZ(fwd, dir);
         if (dt <= 0.0f) {
-            DAT_00509500 = fwd;
+            g_shadowPlane0Normal = fwd;
             c = lead->position;
             c += fwd * (boxMax.z + kMargin);
         } else {
-            DAT_00509500 = -fwd;
+            g_shadowPlane0Normal = -fwd;
             c = lead->position;
             c += fwd * (boxMin.z - kMargin);
         }
@@ -576,32 +576,32 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
-        DAT_0050950c = DotXZY(DAT_00509500, c);
+        g_shadowPlane0Dist = DotXZY(g_shadowPlane0Normal, c);
 
         const Vec3& up = lead->world.Row(1);
         float ut = DotFromZ(up, dir);
         if (ut <= 0.0f) {
-            DAT_00509510 = up;
+            g_shadowPlane1Normal = up;
             c = lead->position;
             c += up * (boxMax.y + kMargin);
         } else {
-            DAT_00509510 = -up;
+            g_shadowPlane1Normal = -up;
             c = lead->position;
             c += up * (boxMin.y - kMargin);
         }
-        DAT_0050951c = DotFromZ(DAT_00509510, c);
+        g_shadowPlane1Dist = DotFromZ(g_shadowPlane1Normal, c);
 
         float rt = DotFromZ(right, LightRow(2));
         if (rt <= 0.0f) {
-            DAT_00509520 = right;
+            g_shadowPlane2Normal = right;
             c = lead->position;
             c += right * (boxMax.x + kMargin);
         } else {
-            DAT_00509520 = -right;
+            g_shadowPlane2Normal = -right;
             c = lead->position;
             c += right * (boxMin.x - kMargin);
         }
-        DAT_0050952c = DotFromZ(DAT_00509520, c);
+        g_shadowPlane2Dist = DotFromZ(g_shadowPlane2Normal, c);
         Vec3 lo = boxMin;
         Vec3 hi = boxMax;
 
@@ -621,11 +621,11 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         half.y *= 0.5f;
         half.z *= 0.5f;
         X87Xform(&g_shadowSphere.centre.x, &half.x, lead->world.m);
-        DAT_005095c0 = lead->world;
-        DAT_00509680.right = lightRight;
-        DAT_00509680.up = LightRow(1);
-        DAT_00509680.forward = LightRow(2);
-        DAT_00509680.position = g_shadowSphere.centre;
+        g_shadowCarWorld = lead->world;
+        g_shadowView.right = lightRight;
+        g_shadowView.up = LightRow(1);
+        g_shadowView.forward = LightRow(2);
+        g_shadowView.position = g_shadowSphere.centre;
         // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
         // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum). Old lines:
 #if 0
@@ -638,9 +638,9 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
         DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
 #endif
-        SetAffineColumn(DAT_00509680);
-        SetInverse(DAT_00509640, DAT_00509680);
-        DAT_00509600.Multiply(&lead->world, &DAT_00509640);
+        SetAffineColumn(g_shadowView);
+        SetInverse(g_shadowViewInverse, g_shadowView);
+        g_shadowObjectToLight.Multiply(&lead->world, &g_shadowViewInverse);
 
         Vec3 corners[8];
         corners[0].x = corners[1].x = corners[4].x = corners[5].x = lo.x;
@@ -653,21 +653,21 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         float maxY = 0.0f;
         for (int j = 0; j < 8; j++) {
             Vec3 t;
-            X87Xform(&t.x, &corners[j].x, DAT_00509600.m);
+            X87Xform(&t.x, &corners[j].x, g_shadowObjectToLight.m);
             if (fabs(t.x) > maxX)
                 maxX = (float)fabs(t.x);
             if (fabs(t.y) > maxY)
                 maxY = (float)fabs(t.y);
         }
-        DAT_005096e0 = maxX * 1.01f;
+        g_shadowHalfWidth = maxX * 1.01f;
         g_shadowSphere.radius = lead->boundsA.d;
-        DAT_00509570 = lightRight;
-        DAT_005096dc = maxY * 1.01f;
-        DAT_005096d8 = 0.5f / DAT_005096e0;
-        DAT_005096d4 = 0.5f / DAT_005096dc;
-        DAT_00509560 = -LightRow(1);
-        DAT_00509550 = DAT_00509570 * DAT_005096d8;
-        DAT_00509540 = DAT_00509560 * DAT_005096d4;
+        g_shadowAxisX = lightRight;
+        g_shadowHalfHeight = maxY * 1.01f;
+        g_shadowScaleX = 0.5f / g_shadowHalfWidth;
+        g_shadowScaleY = 0.5f / g_shadowHalfHeight;
+        g_shadowAxisY = -LightRow(1);
+        g_shadowAxisXScaled = g_shadowAxisX * g_shadowScaleX;
+        g_shadowAxisYScaled = g_shadowAxisY * g_shadowScaleY;
 
         // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*). Old lines:
 #if 0
@@ -700,12 +700,12 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         flags &= 0xfe;
         mesh->vertexCount = g_shadowVertexCount;
         mesh->primitiveCount = g_shadowTriangleCount;
-        DAT_00509680.right = DAT_00509570;
-        DAT_00509680.up = -DAT_00509560;
+        g_shadowView.right = g_shadowAxisX;
+        g_shadowView.up = -g_shadowAxisY;
         __asm {
-            mov ecx, offset DAT_00509680
-            mov edx, offset DAT_00509680 + 0x10
-            mov eax, offset DAT_00509680 + 0x20
+            mov ecx, offset g_shadowView
+            mov edx, offset g_shadowView + 0x10
+            mov eax, offset g_shadowView + 0x20
             fld dword ptr [ecx+4]
             fmul dword ptr [edx+8]
             fld dword ptr [ecx+8]
@@ -756,10 +756,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509640.m[11] = 0.0f;
             DAT_00509640.m[15] = 1.0f;
 #endif
-        SetAffineColumn(DAT_00509680);
-        DAT_00509680.position = g_shadowSphere.centre;
-        SetInverse(DAT_00509640, DAT_00509680);
-        *(Quad4*)spriteB.unk60 = *(Quad4*)&DAT_00561af8;
+        SetAffineColumn(g_shadowView);
+        g_shadowView.position = g_shadowSphere.centre;
+        SetInverse(g_shadowViewInverse, g_shadowView);
+        *(Quad4*)spriteB.unk60 = *(Quad4*)&g_shadowLightR;
         spriteB.unk60[0] *= 0.9f;
         spriteB.unk40[0] = 0.0f;
         spriteB.unk40[1] = 0.0f;
@@ -776,7 +776,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         spriteB.unk60[2] *= 0.9f;
         spriteB.unk24 = 1;
         spriteB.unk60[3] *= 0.9f;
-        if (DAT_005012e4)
+        if (g_renderToTexture)
             RenderToTexture(lead);
         else
             RasteriseSoftware(lead);
@@ -859,12 +859,12 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
     SHADOW_DEVICE->GetViewport(&vx, &vy, &vw, &vh);
     SceneTransform proj;
     memset(&proj, 0, sizeof(proj));
-    proj.m[0] = 1.0f / DAT_005096e0;
-    proj.m[5] = 1.0f / DAT_005096dc;
+    proj.m[0] = 1.0f / g_shadowHalfWidth;
+    proj.m[5] = 1.0f / g_shadowHalfHeight;
     proj.m[10] = 1.0f / 99.0f;
     proj.m[14] = -1.0f / 99.0f;
     proj.m[15] = 1.0f;
-    DAT_005096b0 -= 10.0f * DAT_005096a0;
+    g_shadowViewPosition -= 10.0f * g_shadowViewForward;
     SHADOW_DEVICE->SetRenderState(1, 2);
     SHADOW_DEVICE->Slot37();
     SHADOW_DEVICE->Slot38(0);
@@ -876,8 +876,8 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
         SHADOW_DEVICE->SetRenderState(5, 0);
         SHADOW_DEVICE->Slot42(8);
         SHADOW_DEVICE->Slot24(1);
-        SHADOW_DEVICE->SetWorldMatrix(DAT_005095c0.m, 0);
-        SHADOW_DEVICE->SetViewMatrix(DAT_00509680.m, 0);
+        SHADOW_DEVICE->SetWorldMatrix(g_shadowCarWorld.m, 0);
+        SHADOW_DEVICE->SetViewMatrix(g_shadowView.m, 0);
         SHADOW_DEVICE->SetOrtho(proj.m, 1.0f, 1.0f, 100.0f, 1);
         SHADOW_DEVICE->SetMaterial(&spriteB);
         DrawCaster(lead);
@@ -1065,9 +1065,9 @@ static const float kTwo = 2.0f;          // 0x4e1b44
 // History: analysis/history/unk_46fdf0.md
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
-    DAT_00509600.Multiply(&obj->world, &DAT_00509640);
+    g_shadowObjectToLight.Multiply(&obj->world, &g_shadowViewInverse);
     // 2026-12-23 (iteration 331): g_origin 0x5095b0 is row 3 of DAT_00509580, so SetInverse writes it (previous lines: commit 76852f8d).
-    SetInverse(DAT_00509580, DAT_00509600);
+    SetInverse(g_shadowLightToObject, g_shadowObjectToLight);
     ShadowSurface* surf = surface;
     int half = surf->size >> 1;
     // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
@@ -1083,8 +1083,8 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
 #endif
     float h = (float)half;
     float t = (float)half - kTwo;
-    float a = t / DAT_005096e0;
-    float b = t / DAT_005096dc;
+    float a = t / g_shadowHalfWidth;
+    float b = t / g_shadowHalfHeight;
 #if 0 // 2026-12-22 (iteration 296): the scale / shift block names the global matrix's entries directly (same operations). Old lines
       // (commit 130df80), the first seven:
     m[0] *= a;
@@ -1095,13 +1095,13 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     m[5] *= b;
     m[9] *= b;
 #endif
-    DAT_00509600.m[0] *= a;
-    DAT_00509600.m[4] *= a;
-    DAT_00509600.m[8] *= a;
-    DAT_00509600.m[12] *= a;
-    DAT_00509600.m[1] *= b;
-    DAT_00509600.m[5] *= b;
-    DAT_00509600.m[9] *= b;
+    g_shadowObjectToLight.m[0] *= a;
+    g_shadowObjectToLight.m[4] *= a;
+    g_shadowObjectToLight.m[8] *= a;
+    g_shadowObjectToLight.m[12] *= a;
+    g_shadowObjectToLight.m[1] *= b;
+    g_shadowObjectToLight.m[5] *= b;
+    g_shadowObjectToLight.m[9] *= b;
 #if 0 // 2026-12-21 (iteration 285): the one-use temp m13Scaled dropped; the y row scale and the translation are written as the
       // scale-then-shift they are (identical bytes: VC6 forwards the m[13] store into the `+= h`). Old lines (commit 58c078a):
     float m13Scaled = -(b * m[13]);
@@ -1113,10 +1113,10 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     m[12] += h;
     m[13] += h;
 #endif
-    DAT_00509600.m[13] = -(b * DAT_00509600.m[13]);
-    DAT_00509600.m[12] += h;
-    DAT_00509600.m[13] += h;
-    float* m = DAT_00509600.m;
+    g_shadowObjectToLight.m[13] = -(b * g_shadowObjectToLight.m[13]);
+    g_shadowObjectToLight.m[12] += h;
+    g_shadowObjectToLight.m[13] += h;
+    float* m = g_shadowObjectToLight.m;
     MeshNode* node = obj->meshes.At(0);
     g_scanline = surf->bits;
     g_pitch = surf->pitch;

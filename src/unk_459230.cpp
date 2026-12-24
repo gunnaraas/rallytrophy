@@ -86,10 +86,10 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     if (!car->target) {
         return;
     }
-    EnvDevice* device = (EnvDevice*)DAT_0056b0ac;
+    EnvDevice* device = (EnvDevice*)g_renderDevice;
     int vx, vy, vw, vh;
     device->GetViewport(&vx, &vy, &vw, &vh);
-    ((EnvDevice*)DAT_0056b0ac)->BeginFrame();
+    ((EnvDevice*)g_renderDevice)->BeginFrame();
     // 2026-12-15 (iteration 236): lv was a MirrorView and the view an EnvCamera: both are the Camera (local at 0x20, world at 0x60);
     // the composition 0x4b55e0 is SceneTransform::Multiply (was LightViewEnv::Concat) and b is a SceneTransform (was EnvBuf).
     Camera lv;
@@ -128,9 +128,9 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     ctx->FUN_004b8310(0);
 #endif
     s_context.Slot1(0);
-    int oldTarget = ((EnvDevice*)DAT_0056b0ac)->GetRenderState(0xb);
+    int oldTarget = ((EnvDevice*)g_renderDevice)->GetRenderState(0xb);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
-    DAT_0056b0ac->SetRenderState(0xb, 1);
+    g_renderDevice->SetRenderState(0xb, 1);
     int count = 1;
     unsigned start = 0;
     int frame = car->frame;
@@ -148,9 +148,9 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         count = 1;
     }
     for (unsigned face = start; face < 6; face += count) {
-        ((EnvDevice*)DAT_0056b0ac)->BeginFace(car->target, face, 1, 1);
+        ((EnvDevice*)g_renderDevice)->BeginFace(car->target, face, 1, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
-        DAT_0056b0ac->vf24(2);
+        g_renderDevice->vf24(2);
         Vec3 fwd, up;
         switch (face) {
         case 0:
@@ -230,25 +230,25 @@ void Car::Draw459270(Camera* view, DrawContext* context)
         lv.local.Multiply(&b);
         lv.world = lv.local;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).
-        DAT_0056b0ac->vf48(lv.world.m, 1);
+        g_renderDevice->vf48(lv.world.m, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);`: commit f85f30c).
-        DAT_0056b0ac->vf51(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
+        g_renderDevice->vf51(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);`: commit f85f30c).
-        DAT_0056b0ac->SetRenderState(0xd, 0);
+        g_renderDevice->SetRenderState(0xd, 0);
         // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-        s_context.FUN_004b7c80(DAT_0056b0ac, &lv);
-        if (((EnvDevice*)DAT_0056b0ac)->BeginScene()) {
+        s_context.CullViews(g_renderDevice, &lv);
+        if (((EnvDevice*)g_renderDevice)->BeginScene()) {
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-            stage->RenderSky(DAT_0056b0ac, &lv);
+            stage->RenderSky(g_renderDevice, &lv);
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
-            s_context.FUN_004b8160(DAT_0056b0ac, &lv);
-            ((EnvDevice*)DAT_0056b0ac)->EndScene();
+            s_context.DrawViews(g_renderDevice, &lv);
+            ((EnvDevice*)g_renderDevice)->EndScene();
         }
     }
-    ((EnvDevice*)DAT_0056b0ac)->EndFrame();
+    ((EnvDevice*)g_renderDevice)->EndFrame();
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);`: commit f85f30c).
-    DAT_0056b0ac->SetRenderState(0xb, oldTarget);
-    ((MirrorDevice*)DAT_0056b0ac)->SetViewport(vx, vy, vw, vh);
+    g_renderDevice->SetRenderState(0xb, oldTarget);
+    ((MirrorDevice*)g_renderDevice)->SetViewport(vx, vy, vw, vh);
     // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view). Old line:
 #if 0
     ((EnvContext*)context)->FUN_004b8340();

@@ -158,7 +158,7 @@ void MeshSet::Load(ModelFile* file)
 }
 
 
-extern int DAT_00573bc0[];
+extern int g_reciprocalSqrtTable[];  // 0x573bc0
 extern float DAT_004e1348, DAT_004e134c;
 
 static __forceinline int RoundF(float v)
@@ -278,7 +278,7 @@ void MeshSet::Interp(float t)
         d[5] = sp.Spline(q0.z, q1.z, q2.z, q3.z);
         float* e2 = e->dst; float q = e2[5]*e2[5] + e2[4]*e2[4] + e2[3]*e2[3];
         int bits = *(int*)&q;
-        int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
+        int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
         r &= 0x7fffffff;
         float inv = *(float*)&r;
         *(Vec3*)&e2[3] *= inv; // 2026-12-24 (iteration 338): the normal scaled as a Vec3

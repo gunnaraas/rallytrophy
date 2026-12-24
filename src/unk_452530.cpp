@@ -23,23 +23,23 @@
 // in ecx; this is never read.
 void Game::PlayVictoryVideo()
 {
-    BinkVideo* video = new BinkVideo("data/video/victory.bik", DAT_0056b0ac, 1);
+    BinkVideo* video = new BinkVideo("data/video/victory.bik", g_renderDevice, 1);
     int skip = 0;
     int first = 1;
-    DAT_0056b0ac->SetRenderState(1, 2);
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->SetRenderState(13, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(1, 2);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->SetRenderState(13, 0);
+    g_renderDevice->vf42(8);
     while (PumpMessages(0) && !skip) {
         if (first) {
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             first = 0;
-        } else if (DAT_0057ba20) {
+        } else if (g_leftButtonPressed) {
             goto pressed;
         }
-        if (DAT_0057ba28[0x1b] || DAT_0057ba28[0x0d] || DAT_0057ba28[0x20]) {
+        if (g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
         pressed:
             skip = 1;
         }
@@ -47,10 +47,10 @@ void Game::PlayVictoryVideo()
         if (r != -1) {
             if (r != 1) {
                 LimitFrameRate(500);
-            } else if (DAT_0056b0ac->BeginScene()) {
-                video->Render(DAT_0056b0ac);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+            } else if (g_renderDevice->BeginScene()) {
+                video->Render(g_renderDevice);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
         } else {
             skip = 1;
@@ -59,9 +59,9 @@ void Game::PlayVictoryVideo()
     if (video) {
         delete video;
     }
-    DAT_0056b0bc->ClearKeys();
-    DAT_0057ba20 = 0;
-    DAT_0057ba24 = 0;
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
 }
 
 // 2026-12-15 (iteration 235): CaptionFont was a view of the font (WrappedGlyphFont, include/glyph_font.h): shadow / shadowX / shadowY
@@ -99,55 +99,55 @@ void Game::ShowCountryVideo(int n)
 {
     char path[24] = "data/video/country1.bik";
     path[18] = (char)(n + '0');
-    BinkVideo* video = new BinkVideo(path, DAT_0056b0ac, 0);
-    LoadingScreen* image = new LoadingScreen(DAT_0056b0ac, "data/menu/ImageCountryVideo.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    BinkVideo* video = new BinkVideo(path, g_renderDevice, 0);
+    LoadingScreen* image = new LoadingScreen(g_renderDevice, "data/menu/ImageCountryVideo.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
     image->SetBlend(5, 6);
     WrappedGlyphFont* smallFont = smallText;
     WrappedGlyphFont* bigFont = text1390c0;
-    smallFont->SetScale(DAT_0056aea8, DAT_0056aeac);
-    bigFont->SetScale(DAT_0056aea8, DAT_0056aeac);
+    smallFont->SetScale(g_screenScaleX, g_screenScaleY);
+    bigFont->SetScale(g_screenScaleX, g_screenScaleY);
     smallFont->color.value = 0xffffffff;
     bigFont->color.value = 0xff000000;
     bigFont->wrapping = 1;
-    bigFont->wrapLineHeight = bigFont->lineHeight * DAT_0056aeac;
-    bigFont->wrapWidth = DAT_0056aea8 * 780.0f;
+    bigFont->wrapLineHeight = bigFont->lineHeight * g_screenScaleY;
+    bigFont->wrapWidth = g_screenScaleX * 780.0f;
     int skip = 0;
     int first = 1;
-    DAT_0056b0ac->SetRenderState(1, 2);
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->SetRenderState(13, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(1, 2);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->SetRenderState(13, 0);
+    g_renderDevice->vf42(8);
     const char* caption1 = GetText(n + 0xb4);
     const char* caption2 = GetText(n + 0xb9);
-    float x1 = DAT_0056aea8 * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
-    float y1 = DAT_0056aeac * 414.0f;
-    float x2 = DAT_0056aea8 * 122.0f;
+    float x1 = g_screenScaleX * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
+    float y1 = g_screenScaleY * 414.0f;
+    float x2 = g_screenScaleX * 122.0f;
     float y2;
-    *(volatile float*)&y2 = DAT_0056aeac * 465.0f;
+    *(volatile float*)&y2 = g_screenScaleY * 465.0f;
     while (PumpMessages(0) && !skip) {
-        DAT_0056b0c8->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`
+        g_game->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`
         if (first) {
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             first = 0;
-        } else if (DAT_0057ba20) {
+        } else if (g_leftButtonPressed) {
             goto pressed;
         }
-        if (DAT_0057ba28[0x1b] || DAT_0057ba28[0x0d] || DAT_0057ba28[0x20]) {
+        if (g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
         pressed:
             skip = 1;
         }
-        if (!(video->Update() - 1) && DAT_0056b0ac->m_active && DAT_0056b0ac->BeginScene()) {
-            video->Render(DAT_0056b0ac);
-            image->Draw(DAT_0056b0ac, 0);
-            smallFont->Print(DAT_0056b0ac, x1, y1, caption1, 0, 1.0f, 1.0f);
-            int width = DAT_0056b0ac->m_width;
-            smallFont->Print(DAT_0056b0ac, width * 0.5f - smallFont->GetWidth(GetText(0x117), 0) * 0.5f,
-                         DAT_0056aeac * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
-            bigFont->Print(DAT_0056b0ac, x2, y2, caption2, 0, 1.0f, 1.0f);
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+        if (!(video->Update() - 1) && g_renderDevice->m_active && g_renderDevice->BeginScene()) {
+            video->Render(g_renderDevice);
+            image->Draw(g_renderDevice, 0);
+            smallFont->Print(g_renderDevice, x1, y1, caption1, 0, 1.0f, 1.0f);
+            int width = g_renderDevice->m_width;
+            smallFont->Print(g_renderDevice, width * 0.5f - smallFont->GetWidth(GetText(0x117), 0) * 0.5f,
+                         g_screenScaleY * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
+            bigFont->Print(g_renderDevice, x2, y2, caption2, 0, 1.0f, 1.0f);
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
     }
     bigFont->wrapping = 0;
@@ -157,9 +157,9 @@ void Game::ShowCountryVideo(int n)
     if (video) {
         delete video;
     }
-    DAT_0056b0bc->ClearKeys();
-    DAT_0057ba20 = 0;
-    DAT_0057ba24 = 0;
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

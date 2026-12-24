@@ -35,7 +35,7 @@ ScreenPoint DAT_005654f0(768.0f, 96.0f);
 // FUNCTION: RALLYTROPHY 0x48f6c0
 GhostRace::GhostRace()
 {
-    DAT_00501450 = (NetRace*)this;
+    g_netRace = (NetRace*)this;
     showStandings = 0;
 }
 
@@ -110,7 +110,7 @@ void GhostRace::Slot4(int mode)
     showStandings = 0;
     standingsSplit = 0;
     DeleteGhost();
-    if (!mode && DAT_00501464 == 3 && DAT_00501304) {
+    if (!mode && g_gameMode == 3 && g_ghostCarEnabled) {
         LoadReplay();
     }
     intro = 0;
@@ -118,7 +118,7 @@ void GhostRace::Slot4(int mode)
     Car* car = player->car;
     m_time = -3000;
     car->FUN_0048e660();
-    car->PlaceAt(&m_stage->starts[player->startSlot], DAT_0057b980);
+    car->PlaceAt(&m_stage->starts[player->startSlot], g_identityMatrix);
     car->SetReplayMode(0);
     player->ResetRaceState();
     if (!mode) {
@@ -128,7 +128,7 @@ void GhostRace::Slot4(int mode)
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
         ghostCar->FUN_0048e660();
-        ghostCar->PlaceAt(&m_stage->starts[m_ghost->startSlot], DAT_0057b980);
+        ghostCar->PlaceAt(&m_stage->starts[m_ghost->startSlot], g_identityMatrix);
         ghostCar->SetReplayMode(2);
         m_ghost->ResetRaceState();
     }
@@ -178,7 +178,7 @@ void GhostRace::Draw()
     Player* local = m_localPlayer;
     int split = local->splitsPassed;
     if (split != standingsSplit) {
-        FUN_0048fb10();
+        UpdateStandings();
     }
     if (split > 0) {
         int time = local->splitTimes[split];
@@ -197,38 +197,38 @@ void GhostRace::Draw()
 // a derived induction variable, set up after the count test and stepped after the pointer, as in the original.
 // Rebuilds the standings when the local player passes a split: the leader
 // and the players around the local one, with their time differences.
-void GhostRace::FUN_0048fb10()
+void GhostRace::UpdateStandings()
 {
     Player* local = m_localPlayer;
     int split = local->splitsPassed;
     standingsSplit = split;
-    if (DAT_00501464 == 3) {
-        RecordTable* table = &DAT_0056b0c8->records;
+    if (g_gameMode == 3) {
+        RecordTable* table = &g_game->records;
         RecordEntry* record = table->GetRecordSkip3(unk28 - 1, unk2c - 1, 0, 0);
         splitTime = record->splits[split];
         return;
     }
     showStandings = 1;
-    DAT_00565490 = 0;
+    g_sortedPlayerCount = 0;
     unsigned int i;
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->splitsPassed >= split) {
-            DAT_00565494[DAT_00565490++] = player;
+            g_sortedPlayers[g_sortedPlayerCount++] = player;
         }
     }
-    DAT_005654e8 = split - 1;
-    qsort(DAT_00565494, DAT_00565490, 4, CompareSplits);
-    int count = DAT_00565490;
+    g_ghostCompareSplitColumn = split - 1;
+    qsort(g_sortedPlayers, g_sortedPlayerCount, 4, CompareSplits);
+    int count = g_sortedPlayerCount;
     int rank;
     for (rank = 1; rank - 1 < count; rank++) {
-        if (DAT_00565494[rank - 1] == m_localPlayer) break;
+        if (g_sortedPlayers[rank - 1] == m_localPlayer) break;
     }
     int ref = 0;
     if (rank == 1) {
         ref = rank;
     }
-    splitTime = DAT_00565494[ref]->splitTimes[split];
+    splitTime = g_sortedPlayers[ref]->splitTimes[split];
     unk7ac = rank;
     int shown = count < 6 ? count : 6;
     entryCount = shown;
@@ -246,13 +246,13 @@ void GhostRace::FUN_0048fb10()
             m_entries[k].rank = count + k - 5;
         }
     }
-    Player* leader = DAT_00565494[0];
+    Player* leader = g_sortedPlayers[0];
     m_entries[0].player = leader;
     m_entries[0].rank = 1;
     FormatTime(leader->splitTimes[split], m_entries[0].time);
     int best = leader->splitTimes[split];
     for (k = 1; k < 6; k++) {
-        Player* player = DAT_00565494[m_entries[k].rank - 1];
+        Player* player = g_sortedPlayers[m_entries[k].rank - 1];
         m_entries[k].player = player;
         FormatTimeDelta(player->splitTimes[split] - best, m_entries[k].time);
     }
@@ -265,9 +265,9 @@ int CompareSplits(const void* a, const void* b)
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
     int result = 0;
-    if (right->splitTimes[DAT_005654e8 + 1] < left->splitTimes[DAT_005654e8 + 1]) {
+    if (right->splitTimes[g_ghostCompareSplitColumn + 1] < left->splitTimes[g_ghostCompareSplitColumn + 1]) {
         result = 1;
-    } else if (left->splitTimes[DAT_005654e8 + 1] < right->splitTimes[DAT_005654e8 + 1]) {
+    } else if (left->splitTimes[g_ghostCompareSplitColumn + 1] < right->splitTimes[g_ghostCompareSplitColumn + 1]) {
         result = -1;
     }
     return result;

@@ -13,7 +13,7 @@ void __cdecl FUN_004b3470(float*, float*, float*, float*, Vec3Slot*);
 // 2026-12-22 (iteration 288): the weights are a Vec3 (Car::SunFactor's declaration already writes them into a Vec3). Previous line
 // (commit 616d4ef): `void __cdecl BarycentricWeights(float*, float*, float*, float*, Vec3Slot*); // 0x4b3470`.
 void __cdecl BarycentricWeights(float*, float*, float*, float*, Vec3*); // 0x4b3470
-void __cdecl FUN_004b3dd0(const Vec3*, const Vec3*, const Vec3*, Vec3*);
+void __cdecl ClosestPointOnSegment(const Vec3*, const Vec3*, const Vec3*, Vec3*);
 extern "C" float __cdecl fun_004b3800(float*, float*, float*, float*, float*);
 extern "C" char __cdecl fun_004b3ee0(float*, float*, float*, float*, float*);
 extern "C" char __cdecl fun_004b4090(float*, float*, float, float*, float*, float*, float*);

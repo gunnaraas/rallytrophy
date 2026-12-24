@@ -88,13 +88,13 @@ extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long par
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
 void FUN_004a4ae0();
-extern int DAT_00500478[]; // Miles speaker type per Settings::speakers
+extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
 struct SoundSource;
-extern int DAT_00501440;   // speech volume, percent
-extern float DAT_00500438[]; // priority bias per SoundSource::priorityClass
-extern int DAT_00569e70;     // number of sources in DAT_00569e74
-extern SoundSource* DAT_00569e74[]; // audible 3D sources sorted by priority
-extern char* DAT_00500328[]; // speech file names, "data/speech/left1_eng.wav", ...
+extern int g_speechVolume;   // speech volume, percent [0x501440]
+extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]
+extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
+extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
+extern char* g_speechFiles[]; // speech file names, "data/speech/left1_eng.wav", ... [0x500328]
 
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").
 struct DeviceInfo {
@@ -324,7 +324,7 @@ public:
     void Startup();  // 0x498860
     void Shutdown(); // 0x498950
     // Opens sound output; returns the device actually used.
-    DeviceInfo* FUN_004989c0(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
+    DeviceInfo* OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers);
     void AllocateVoices(); // 0x498b20
     void ReleaseVoices();  // 0x498e10
     Sample* LoadSample(const char* name); // 0x498ec0

@@ -7,6 +7,7 @@ first) with the original's field at the same place and compares targets: the ori
 or call/jump destination (REL32) against the built symbol + stored addend, resolved
   local        absolute symbols, labels/jump tables inside the function itself
   name         names embedding an address (DAT_/PTR_/FUN_/LAB_/s_/u_/FLOAT_/DOUBLE_..._xxxxxxxx)
+               and the renamed ones listed in analysis/globals.csv (name -> address)
   import       __imp_ operands vs the original's API (SecuROM sites through analysis/api_callsites.csv)
   marker       functions marked // FUNCTION|NONMATCHING: RALLYTROPHY 0x... (exact COFF name from build/obj)
   content      string literals and __real@ float constants: their bytes vs the original's bytes at the target
@@ -42,7 +43,28 @@ EMBEDDED = re.compile(r"^(?:DAT|PTR|FUN|LAB|FLOAT|DOUBLE|UNK|s|u|thunk_FUN|switc
 def embedded_address(symbol):
     """Address in a Ghidra-style name: _DAT_0057ba20, ?DAT_0057ba20@@3HA (not a scope: _?axis@?BE@??FUN_x@...)."""
     m = EMBEDDED.match(re.match(r"[_?]*([^@?]*)", symbol).group(1))
-    return int(m.group(1), 16) if m else None
+    return int(m.group(1), 16) if m else NAMED.get(qualified(symbol))
+
+
+def qualified(symbol):
+    """Source name of a COFF symbol: ?g_game@@3PAVGame@@A -> g_game, ?DrawFlag@Game@@QAE... -> Game::DrawFlag, _g_x -> g_x."""
+    m = re.match(r"\?(\w+)@((?:\w+@)*)@", symbol)
+    if m:
+        return "::".join([s for s in m.group(2).split("@") if s][::-1] + [m.group(1)])
+    m = re.fullmatch(r"[_@](\w+?)(?:\$S\d+|@\d+)?", symbol)
+    return m.group(1) if m else None
+
+
+def named_addresses():
+    """{source name: address} of analysis/globals.csv: placeholders (DAT_/FUN_) that have a real name now."""
+    out = {}
+    with open(os.path.join(ROOT, "analysis", "globals.csv"), newline="") as f:
+        for row in csv.DictReader(f):
+            assert out.setdefault(row["name"], int(row["address"], 16)) == int(row["address"], 16), row["name"]
+    return out
+
+
+NAMED = named_addresses()
 
 
 assert embedded_address("?DAT_0057ba20@@3HA") == 0x57ba20 and embedded_address("_PTR_LAB_00401000_004e5000") == 0x4e5000

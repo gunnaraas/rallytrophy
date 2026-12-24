@@ -32,7 +32,7 @@ public:
     ~TA_Black() {}
     DWORD value;
 };
-TA_Black DAT_00508c14(0xff000000);
+TA_Black g_infoTextColor(0xff000000);  // 0x508c14
 
 
 // ---- from group draft W2 ----
@@ -48,7 +48,7 @@ inline int TSB_FloatToInt(float f)
 
 
 // ---- from group draft W3 ----
-extern char DAT_005070b0[];            // global empty text buffer
+extern char g_emptyString[];            // global empty text buffer [0x5070b0]
 
 // ---- Group TS-C: Setup ----
 // The temporary of `section + "text"` whose destructor the original calls out of line (_Tidy(true), 0x402700).
@@ -155,8 +155,8 @@ struct TC_Local {
 
 
 // ---- from group draft W4 ----
-extern ConfigKey DAT_004f9d68[];       // info.ini keys (66 entries, table 0x4f92c8)
-extern char DAT_005070b0[];            // empty text buffer
+extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
+extern char g_emptyString[];            // empty text buffer [0x5070b0]
 void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
@@ -377,7 +377,7 @@ static const float TSE_SLIDE_MS = 400.0f;
                    ((items)[sel]->GetBottomRight().x - (items)[sel]->GetTopLeft().x) * 0.5f;                          \
         float cy = (items)[sel]->GetTopLeft().y +                                                                    \
                    ((items)[sel]->GetBottomRight().y - (items)[sel]->GetTopLeft().y) * 0.5f;                          \
-        DAT_0056b0c0->SetPosition((Vec2*)&TSE_WarpPoint(cx * (sx), cy * (sy)));                                      \
+        g_mouseInput->SetPosition((Vec2*)&TSE_WarpPoint(cx * (sx), cy * (sy)));                                      \
     } while (0)
 
 
@@ -586,7 +586,7 @@ typedef char TSG_RectVectorLayoutCheck[sizeof(TSG_RectVector) == sizeof(std::vec
         rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
         ((TSG_RectVector*)&m_items)->PushBackExpanded(rect); \
     } while (0)
-extern ConfigKey DAT_004f94d8[];       // rallymenu.ini key table (16 keys)
+extern ConfigKey g_rallyMenuKeys[];       // rallymenu.ini key table (16 keys) [0x4f94d8]
 
 // Layout values of the 1024x768 design space (0x4e1878, 0x4e187c, 0x4e188c). VC6 moves a literal to the right operand of
 // a commutative multiply; the original multiplies literal * scale, so they are plain (non-const) globals here.
@@ -661,8 +661,8 @@ void TrackSelectMenu::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     TC_S(title).AssignA(GetText(0x101));
     selection = -1;
     textScaleX = sx * 32.0f;
@@ -676,10 +676,10 @@ void TrackSelectMenu::Setup(MenuGame* game)
     TC_S(labels[2]).AssignA(GetText(0xfb));
     TC_S(labels[3]).AssignA(GetText(0xfe));
     TC_S(labels[4]).AssignA(GetText(0xff));
-    TC_S(labels[5]).AssignA(DAT_005070b0);
+    TC_S(labels[5]).AssignA(g_emptyString);
     for (int r = 0; r < rallyCount; r++) {
         Config config;
-        config.Define(DAT_004f92c8, 0x42);
+        config.Define(g_trackInfoKeys, 0x42);
         char number[32];
         char amountText[32];
         _itoa(r + 1, number, 10);
@@ -703,7 +703,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             _itoa(k + 1, number, 10);
             TC_S(section).AppendA(number);
             std::string key;
-            TC_S(info->lengthText[k]).AssignB(DAT_005070b0);
+            TC_S(info->lengthText[k]).AssignB(g_emptyString);
             TC_ASSIGN_PLUS(key, section, "Length")
             info->length[k] = config.GetFloat(key.c_str());
             if (r == 0 && k == 5) {
@@ -722,7 +722,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
             int type = config.GetInt(key.c_str());
             TC_ASSIGN_PLUS(key, section, "Surface1Amount")
             int amount = config.GetInt(key.c_str());
-            TC_S(info->surfaceText[k]).AssignB(DAT_005070b0);
+            TC_S(info->surfaceText[k]).AssignB(g_emptyString);
             if (amount > 0) {
                 _itoa(amount, amountText, 10);
                 TC_S(info->surfaceText[k]).AssignB(amountText);
@@ -740,9 +740,9 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 TC_S(info->surfaceText[k]).AppendD("% ");
                 TC_S(info->surfaceText[k]).AppendD(GetText(type + 0xf1));
             }
-            TC_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
+            TC_S(info->recordSpeed[k]).AssignC(g_emptyString);
             info->stageInfo[k] = 0;
-            if (!DAT_00501454) {
+            if (!g_networkGame) {
                 info->stageInfo[k] = new Sprite;
                 TC_ASSIGN_PLUS(full, path, "/textures/StageInfo")
                 _itoa(k + 1, number, 10);
@@ -750,7 +750,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
                 TC_S(full).AppendD(".tga");
                 Sprite* sp = info->stageInfo[k];
                 sp->texture = new Texture(full.c_str(), 0x841, 0);
-                sp->texture->Upload(DAT_0056b0ac);
+                sp->texture->Upload(g_renderDevice);
                 sp->unk28 = 3;
                 sp->unk30 = 3;
                 sp->unk40[0] = 1.0f;
@@ -779,17 +779,17 @@ void TrackSelectMenu::Setup(MenuGame* game)
             }
         }
         info->photo = 0;
-        if (!DAT_00501454) {
+        if (!g_networkGame) {
             info->photo = new Sprite;
             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoWire.tga", 0, std::string::npos);
             Sprite* sp = info->photo;
             sp->texture = new Texture(full.c_str(), 0x841, 0);
-            sp->texture->Upload(DAT_0056b0ac);
+            sp->texture->Upload(g_renderDevice);
             TC_S(full).AssignStr(*TC_STR(path) + "/textures/InfoPhotoFull.tga", 0, std::string::npos);
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);`: commit d3332be).
             sp->texture2 = new Texture(full.c_str(), 0x841, 0);
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
-            sp->texture2->Upload(DAT_0056b0ac);
+            sp->texture2->Upload(g_renderDevice);
             sp->unk40[0] = 1.0f;
             sp->unk40[1] = 1.0f;
             sp->unk40[2] = 1.0f;
@@ -813,11 +813,11 @@ void TrackSelectMenu::Setup(MenuGame* game)
             sp->unk50[3] = 0;
         }
     }
-    if (!DAT_00501454) {
+    if (!g_networkGame) {
         trackBook = new Sprite;
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
-        sp->texture->Upload(DAT_0056b0ac);
+        sp->texture->Upload(g_renderDevice);
         sp->unk60[0] = 1.0f;
         sp->unk60[1] = 1.0f;
         sp->unk60[2] = 1.0f;
@@ -846,7 +846,7 @@ void TrackSelectMenu::LoadRallyData()
 {
     for (int r = 0; r < rallyCount; r++) {
         Config config;
-        config.Define(DAT_004f92c8, 0x42);
+        config.Define(g_trackInfoKeys, 0x42);
         char text[32]; // itoa digits, then the formatted time / speed
         _itoa(r + 1, text, 10);
         TC_Local path("data/tracks/track");
@@ -865,7 +865,7 @@ void TrackSelectMenu::LoadRallyData()
             if (r == 0 && k == 5) {
                 km = 4.8f;
             }
-            if (DAT_00501300[0]) {
+            if (g_playerProfile[0]) {
                 km *= 0.6213712f;
             }
             double d = km;
@@ -880,14 +880,14 @@ void TrackSelectMenu::LoadRallyData()
             digits[2] = "0123456789"[tenth];
             TD_Str& lengthText = TD_S(info->lengthText[k]);
             lengthText.AssignB(digits);
-            if (DAT_00501300[0]) {
+            if (g_playerProfile[0]) {
                 lengthText.AppendA(" ");
                 lengthText.AppendA(GetText(0xf));
             } else {
                 lengthText.AppendA(GetText(0xe));
             }
             TD_Record* record = (TD_Record*)TD_Records(m_game)->GetRecordSkip3(r, k, 0, 0);
-            int time = DAT_00501458 ? record->arcadeTime : record->time;
+            int time = g_arcadeMode ? record->arcadeTime : record->time;
             FormatTime(time, text);
             TD_Str& recordTime = TD_S(info->recordTime[k]);
             recordTime.AssignB(text);
@@ -895,7 +895,7 @@ void TrackSelectMenu::LoadRallyData()
             speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
             int unitText;
-            if (DAT_00501300[0]) {
+            if (g_playerProfile[0]) {
                 unitText = 0xd;
                 speed *= 0.6213712f;
                 topSpeed *= 0.6213712f;
@@ -914,7 +914,7 @@ void TrackSelectMenu::LoadRallyData()
                 TD_S(info->recordSpeed[k]).AppendD(" ");
                 TD_S(info->recordSpeed[k]).AppendD(GetText(unitText));
             } else {
-                TD_S(info->recordSpeed[k]).AssignC(DAT_005070b0);
+                TD_S(info->recordSpeed[k]).AssignC(g_emptyString);
             }
             TD_S(info->recordTopSpeed[k]).AssignC(record->name);
             info->carClass[k] = record->car;
@@ -958,13 +958,13 @@ void TrackSelectMenu::Release()
 // original: FUN_00443580 (never reads this)
 int TrackSelectMenu::GetRallyCount()
 {
-    if (DAT_00501454) {
+    if (g_networkGame) {
         return 5;
     }
     int unlocked;
-    if (DAT_00501458) {
-        if (DAT_00501464 == 0) {
-            switch (DAT_0050132c) {
+    if (g_arcadeMode) {
+        if (g_gameMode == 0) {
+            switch (g_difficulty) {
             case 0:
                 return 3;
             case 1:
@@ -973,11 +973,11 @@ int TrackSelectMenu::GetRallyCount()
                 return 5;
             }
         }
-        unlocked = DAT_00501498[1];
-        if (DAT_00501464 == 2) {
+        unlocked = g_unlockState[1];
+        if (g_gameMode == 2) {
             return unlocked;
         }
-        switch (DAT_0050132c) {
+        switch (g_difficulty) {
         case 0:
             if (unlocked > 3) {
                 return 3;
@@ -991,14 +991,14 @@ int TrackSelectMenu::GetRallyCount()
         }
         return unlocked;
     }
-    if (DAT_00501464 == 0) {
-        return (DAT_0050132c != 0) + 4;
+    if (g_gameMode == 0) {
+        return (g_difficulty != 0) + 4;
     }
-    unlocked = DAT_00501498[0];
-    if (DAT_00501464 == 3) {
+    unlocked = g_unlockState[0];
+    if (g_gameMode == 3) {
         return unlocked;
     }
-    if (DAT_0050132c == 0 && unlocked > 4) {
+    if (g_difficulty == 0 && unlocked > 4) {
         return 4;
     }
     return unlocked;
@@ -1009,10 +1009,10 @@ int TrackSelectMenu::GetRallyCount()
 int TrackSelectMenu::GetStageCount(int rally1)
 {
     int count;
-    if (DAT_00501454) {
+    if (g_networkGame) {
         return rally[rally1 - 1].numExpert;
     }
-    switch (DAT_0050132c) {
+    switch (g_difficulty) {
     case 1:
         count = rally[rally1 - 1].numIntermediate;
         break;
@@ -1023,12 +1023,12 @@ int TrackSelectMenu::GetStageCount(int rally1)
         count = rally[rally1 - 1].numNovice;
         break;
     }
-    int unlocked = DAT_00501498[rally1 + 1];
-    if (DAT_00501464 == 2) {
+    int unlocked = g_unlockState[rally1 + 1];
+    if (g_gameMode == 2) {
         if (unlocked < count) {
             return unlocked;
         }
-    } else if (DAT_00501464 == 3) {
+    } else if (g_gameMode == 3) {
         return unlocked;
     }
     return count;
@@ -1038,11 +1038,11 @@ int TrackSelectMenu::GetStageCount(int rally1)
 // original: FUN_004436b0
 int TrackSelectMenu::GetArcadeStageCount(int rally1)
 {
-    if (DAT_00501454) {
+    if (g_networkGame) {
         return rally[rally1 - 1].numArcade;
     }
-    if (DAT_00501464 >= 2) {
-        return DAT_00501498[rally1 + 6];
+    if (g_gameMode >= 2) {
+        return g_unlockState[rally1 + 6];
     }
     return rally[rally1 - 1].numArcade;
 }
@@ -1100,13 +1100,13 @@ public:
 int TrackSelectMenu::Run()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     float sy;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     animStartTick = timeGetTime();
     slideDir = 0;
@@ -1129,11 +1129,11 @@ int TrackSelectMenu::Run()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && DAT_00501464 >= 2) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= 2) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = 1;
@@ -1141,23 +1141,23 @@ int TrackSelectMenu::Run()
                 m_selected = 1;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
+            if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
+            if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 2) {
                 m_game->Play(1);
                 picked = 1;
@@ -1168,10 +1168,10 @@ int TrackSelectMenu::Run()
             }
         }
         int vert = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             vert = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             vert--;
         }
         if (vert != 0) {
@@ -1184,16 +1184,16 @@ int TrackSelectMenu::Run()
                 m_selected = 3;
                 vert = 0;
             }
-            if (m_selected == 1 && DAT_00501464 < 2) {
+            if (m_selected == 1 && g_gameMode < 2) {
                 m_selected = vert + 1;
             }
             TSE_WARP(m_items, m_selected, sx, sy);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
+        if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
-                if (DAT_00501464 >= 2) {
+                if (g_gameMode >= 2) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
                     slideDir = -1;
                 }
@@ -1204,7 +1204,7 @@ int TrackSelectMenu::Run()
             m_selected = 0;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition()) && DAT_00501464 >= 2) {
+        if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= 2) {
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
@@ -1218,24 +1218,24 @@ int TrackSelectMenu::Run()
             m_selected = 1;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 2) {
+        if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        if (m_items[3]->Contains(*DAT_0056b0c0->GetPosition()) && m_selected != 3) {
+        if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
             m_selected = 3;
             m_game->Play(0);
         }
         int horiz = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             horiz = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             horiz++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = *(HudPoint*)&g_mouseX;
             if (m_items[4]->Contains(mouse)) {
                 horiz--;
             }
@@ -1288,21 +1288,21 @@ int TrackSelectMenu::Run()
                 break;
             }
         }
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->vf38(0);
             m_game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, TSE_TITLEX * DAT_0056aea8, TSE_TITLEY * DAT_0056aeac, GetText(0x101), 0, 1.0f,
+            text->SetColorObj(Color(g_menuTitleColor));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, TSE_TITLEX * g_screenScaleX, TSE_TITLEY * g_screenScaleY, GetText(0x101), 0, 1.0f,
                         1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             DrawTrackBook();
             ((TSE_View*)this)->DrawRallyV(*(TSE_RallyInfo*)&rally[curRally]);
             double yd = TSE_LISTY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
-                if (DAT_00501464 < 2 && i == 1) {
+                if (g_gameMode < 2 && i == 1) {
                     y = TSE_STEP * sy + y;
                     continue;
                 }
@@ -1310,14 +1310,14 @@ int TrackSelectMenu::Run()
                 bool selected = (m_selected == i);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
                 std::string buf;
                 char number[32];
                 switch (i) {
                 case 0:
-                    text->Print(DAT_0056b0ac, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curRally + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1327,7 +1327,7 @@ int TrackSelectMenu::Run()
                     DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curRally, 0, availableRallies - 1);
                     break;
                 case 1:
-                    text->Print(DAT_0056b0ac, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curStage - lo + 1, number, 10);
                     ((TSE_Str*)&buf)->AssignInline(number);
@@ -1338,17 +1338,17 @@ int TrackSelectMenu::Run()
                     break;
                 case 2:
                     y = TSE_STEP * sy + y;
-                    text->Print(DAT_0056b0ac, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 case 3:
                     y = TSE_BACKY * sy;
                     x = TSE_LISTX * sx;
-                    text->Print(DAT_0056b0ac, x, y, backText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, backText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = TSE_STEP * sy + y;
             }
-            text->color.value = DAT_00508c14.value;
+            text->color.value = g_infoTextColor.value;
             // fakematch: scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
             float* scale = &text->scaleX;
@@ -1356,26 +1356,26 @@ int TrackSelectMenu::Run()
             float oldY = scale[1];
             scale[0] = oldX * 0.85f;
             scale[1] = 0.85f * oldY;
-            text->Print(DAT_0056b0ac, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->scaleX = oldX;
             text->scaleY = oldY;
-            if (m_selected != 0 && DAT_00501464 >= 2) {
+            if (m_selected != 0 && g_gameMode >= 2) {
                 DrawDetails();
             } else {
                 DrawDescription();
             }
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
-            DAT_0056b0c8->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
-            DAT_0056b0c8->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
     if (mode) {
@@ -1383,7 +1383,7 @@ int TrackSelectMenu::Run()
     } else {
         lastStage = curStage - lo;
     }
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -1407,16 +1407,16 @@ void TrackSelectMenu::DrawDetails()
     float sx;
     float y2;
     float x;
-    sx = DAT_0056b0ac->GetWidth() * (1.0f / 1024.0f);
-    sy = DAT_0056b0ac->GetHeight() * (1.0f / 768.0f);
+    sx = g_renderDevice->GetWidth() * (1.0f / 1024.0f);
+    sy = g_renderDevice->GetHeight() * (1.0f / 768.0f);
     WrappedGlyphFont* text = m_game->rankText;
-    text->SetColor(DAT_00508c14.value);
+    text->SetColor(g_infoTextColor.value);
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
         x = TF_X1 * sx;
-        text->Print(DAT_0056b0ac, x, y, labels[i].c_str(), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, labels[i].c_str(), 0, 1.0f, 1.0f);
         x = TF_X2 * sx;
-        text->Print(DAT_0056b0ac, x, y, labels[i + 4].c_str(), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, labels[i + 4].c_str(), 0, 1.0f, 1.0f);
         p1 = 0;
         p2 = 0;
         switch (i) {
@@ -1425,7 +1425,7 @@ void TrackSelectMenu::DrawDetails()
             y2 = TF_LINE * sy + y;
             x = (TF_INDENT + TF_X2) * sx;
             p2 = &r->stageName[curStage];
-            text->Print(DAT_0056b0ac, x, y2, r->recordTime[curStage].c_str(), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, x, y2, r->recordTime[curStage].c_str(), 0, 1.0f, 1.0f);
             std::string& ts = r->recordTopSpeed[curStage];
             dy = 15.0f * sy;
             y2 = y2 + dy;
@@ -1433,20 +1433,20 @@ void TrackSelectMenu::DrawDetails()
             s = 160.0f / text->GetWidth(ts.c_str(), 0);
             if (s > 1.0f)
                 s = 1.0f;
-            text->SetScaleX(DAT_0056aea8 * s);
+            text->SetScaleX(g_screenScaleX * s);
             x = (TF_INDENT + TF_X2) * sx;
-            text->Print(DAT_0056b0ac, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
-            text->SetScaleX(DAT_0056aea8);
+            text->Print(g_renderDevice, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
+            text->SetScaleX(g_screenScaleX);
             y2 = dy + y2;
             const char* ct = GetText(0x138 + r->carClass[curStage]);
-            text->Print(DAT_0056b0ac, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
             if (r->recordSpeed[curStage].size() > 0) {
                 y2 = 30.0f * sy + y2;
                 x = TF_X2 * sx;
-                text->Print(DAT_0056b0ac, x, y2, GetText(0x100), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, x, y2, GetText(0x100), 0, 1.0f, 1.0f);
                 y2 = dy + y2;
                 x = (TF_INDENT + TF_X2) * sx;
-                text->Print(DAT_0056b0ac, x, y2, r->recordSpeed[curStage].c_str(), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, x, y2, r->recordSpeed[curStage].c_str(), 0, 1.0f, 1.0f);
             }
             break;
         }
@@ -1466,11 +1466,11 @@ void TrackSelectMenu::DrawDetails()
         yt = TF_LINE * sy + y;
         if (p1) {
             x = (TF_INDENT + TF_X1) * sx;
-            text->Print(DAT_0056b0ac, x, yt, p1->c_str(), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, x, yt, p1->c_str(), 0, 1.0f, 1.0f);
         }
         if (p2) {
             x = (TF_INDENT + TF_X1) * sx;
-            text->Print(DAT_0056b0ac, x, yt, p2->c_str(), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, x, yt, p2->c_str(), 0, 1.0f, 1.0f);
         }
         y = TF_ROW * sy + y;
     }
@@ -1505,17 +1505,17 @@ public:
 // FUNCTION: RALLYTROPHY 0x4450e0
 void TrackSelectMenu::DrawDescription()
 {
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     WrappedGlyphFont* font = m_game->rankText;
-    font->SetColor(DAT_00508c14.value);
+    font->SetColor(g_infoTextColor.value);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;
     font->wrapping = 1;
     font->wrapLineHeight = font->lineHeight * sy;
     font->wrapWidth = TSG_DESC_W * sx;
     const char* s = rally[curRally].description.c_str();
-    font->Print(DAT_0056b0ac, x, y, s, 0, 1.0f, 1.0f);
+    font->Print(g_renderDevice, x, y, s, 0, 1.0f, 1.0f);
     font->wrapping = 0;
 }
 
@@ -1527,7 +1527,7 @@ void TrackSelectMenu::BuildRects()
 {
     Config config;
     UIRect* rect;
-    config.Define(DAT_004f94d8, 0x10);
+    config.Define(g_rallyMenuKeys, 0x10);
     TSG_String path("data/menu/rallymenu.ini");
     config.Load(path.c_str(), true, false, 0);
     TSG_ADD("CountryText_UpperLeft", "CountryText_LowerRight");
@@ -1553,8 +1553,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     else if (a < 0.0f)
         a = 0.0f;
     TF_Color color(1.0f, 1.0f, 1.0f, a);
-    DAT_0056b0ac->vf35(info.photo);
-    pos[0].x = TF_PHOTOX * DAT_0056aea8;
+    g_renderDevice->vf35(info.photo);
+    pos[0].x = TF_PHOTOX * g_screenScaleX;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
     uv[0].y = 0.0f;
@@ -1563,16 +1563,16 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    pos[0].y = TF_PHOTOY * DAT_0056aeac;
-    pos[1].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
-    pos[1].y = DAT_0056aeac * TF_PHOTOY;
-    pos[2].x = (TF_PHOTOX + 512.0f) * DAT_0056aea8;
-    pos[2].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
-    pos[3].x = DAT_0056aea8 * TF_PHOTOX;
-    pos[3].y = (TF_PHOTOY + 256.0f) * DAT_0056aeac;
+    pos[0].y = TF_PHOTOY * g_screenScaleY;
+    pos[1].x = (TF_PHOTOX + 512.0f) * g_screenScaleX;
+    pos[1].y = g_screenScaleY * TF_PHOTOY;
+    pos[2].x = (TF_PHOTOX + 512.0f) * g_screenScaleX;
+    pos[2].y = (TF_PHOTOY + 256.0f) * g_screenScaleY;
+    pos[3].x = g_screenScaleX * TF_PHOTOX;
+    pos[3].y = (TF_PHOTOY + 256.0f) * g_screenScaleY;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
-    DAT_0056b0ac->vf35(info.stageInfo[curStage]);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    g_renderDevice->vf35(info.stageInfo[curStage]);
     a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
     if (a > 1.0f)
         a = 1.0f;
@@ -1584,7 +1584,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
         a = 0.0f;
     color = TF_Color(1.0f, 1.0f, 1.0f, a);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
@@ -1597,27 +1597,27 @@ void TrackSelectMenu::DrawTrackBook()
     HudPoint pos[4];
     HudPoint uv[4];
     TSB_Color color;
-    DAT_0056b0ac->vf35(trackBook);
-    pos[0].x = TSB_BookX * DAT_0056aea8;
+    g_renderDevice->vf35(trackBook);
+    pos[0].x = TSB_BookX * g_screenScaleX;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
-    pos[0].y = TSB_BookY * DAT_0056aeac;
+    pos[0].y = TSB_BookY * g_screenScaleY;
     uv[0].y = 0.0f;
     uv[0].x = 0.0f;
     uv[1].x = 1.0f;
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    float right = (TSB_BookX + 512.0f) * DAT_0056aea8;
+    float right = (TSB_BookX + 512.0f) * g_screenScaleX;
     pos[1].x = right;
     *(DWORD*)&pos[2].x = *(DWORD*)&right;
-    pos[1].y = DAT_0056aeac * TSB_BookY;
-    float bottom = (TSB_BookY + 256.0f) * DAT_0056aeac;
+    pos[1].y = g_screenScaleY * TSB_BookY;
+    float bottom = (TSB_BookY + 256.0f) * g_screenScaleY;
     pos[2].y = bottom;
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
-    pos[3].x = DAT_0056aea8 * TSB_BookX;
+    pos[3].x = g_screenScaleX * TSB_BookX;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445e50

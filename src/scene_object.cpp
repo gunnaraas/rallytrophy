@@ -4,7 +4,7 @@
 typedef char SceneNameSizeCheck[sizeof(SceneName) == sizeof(std::string) ? 1 : -1];
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
-extern int DAT_00502470;
+extern int g_drawStamp;  // 0x502470
 unsigned short __cdecl SaveSceneControlWord(); // original: FUN_004a7da0
 void __cdecl RestoreSceneControlWord(unsigned short word); // original: FUN_004a7d90
 
@@ -172,7 +172,7 @@ void SceneNode::SetFlag04(int on)
 // original: FUN_004b3030
 int SceneNode::IsCurrent()
 {
-    return stamp == DAT_00502470;
+    return stamp == g_drawStamp;
 }
 
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view);

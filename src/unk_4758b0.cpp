@@ -139,8 +139,8 @@ void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, 
 
 extern const float kHalfPi; // 0x4e1b28
 extern const float kEight; // 0x4e2048 (8.0f)
-extern int DAT_00501428;
-extern int DAT_0050142c;
+extern int g_effectDetail;  // 0x501428
+extern int g_reflectionDetail;  // 0x50142c
 
 // FUNCTION: RALLYTROPHY 0x475c00
 void Sky::Render(SkyDevice* device, Camera* camera)
@@ -161,9 +161,9 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     int ih = device->height;
     float h = (float)ih;
     float k = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)DAT_0056b0ac)->GetAspect() * w;
+    float y = ((SkyDevice*)g_renderDevice)->GetAspect() * w;
     int vx, vy, vw, vh;
-    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
+    ((SkyDevice*)g_renderDevice)->GetViewport(&vx, &vy, &vw, &vh);
     float ar = w / h;
     y = (float)vw / vh / ar * y;
     float hx = k * scale * 0.5f;
@@ -293,7 +293,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     float g = 1.0f - a;
     device->Slot38(0);
     prev = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)DAT_0056b0ac)->GetAspect() * prev;
+    float y = ((SkyDevice*)g_renderDevice)->GetAspect() * prev;
 #if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,
       // screenW/screenH, portW/portH, cx/cy, w0/h0 keep the two slots swapped; wide/high give the original's). Old lines:
     int vx, vy, vw, vh;
@@ -302,7 +302,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     y = (float)vw / vh / ar * y;
 #endif
     int vx, vy, wide, high;
-    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &wide, &high);
+    ((SkyDevice*)g_renderDevice)->GetViewport(&vx, &vy, &wide, &high);
     float ar = w / h;
     y = (float)wide / high / ar * y;
     float px = clip.x / w;
@@ -310,7 +310,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
     float phase = (px + py) * 3.1415927f;
     Vec2 quad[4];
     int last = layerCount - 1;
-    if (!(DAT_00501428 && DAT_0050142c) && last > 1) {
+    if (!(g_effectDetail && g_reflectionDetail) && last > 1) {
         last = 1;
     }
     Color color;

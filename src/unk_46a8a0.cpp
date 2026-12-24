@@ -162,7 +162,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     endRatio = config.GetFloat("EndRatio");
     gearing = -1;
     idleRpm = config.GetFloat("IdleRpm");
-    float powerScale = DAT_0056b0c8->torqueMultiplier;
+    float powerScale = g_game->torqueMultiplier;
     torqueMax = config.GetFloat("TorqueMax") * powerScale;
     curvePoints = config.GetInt("TorqueCurveParams");
     engineFriction = config.GetFloat("EngineFriction");

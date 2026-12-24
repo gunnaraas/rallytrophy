@@ -10,14 +10,14 @@
 #include "unk_4018f0.h"
 
 extern int __cdecl atexit(void (__cdecl *callback)(void));
-extern float DAT_005070d8, DAT_005070dc;
+extern float g_loadTextX, g_loadTextY;  // 0x5070d8, 0x5070dc
 extern const char* GetText(int index);   // text by index
-extern char DAT_005070b8[];                   // scratch buffer filled by _itoa
-extern float DAT_005070d8, DAT_005070dc;
+extern char g_loadLevelText[];                   // scratch buffer filled by _itoa [0x5070b8]
+extern float g_loadTextX, g_loadTextY;  // 0x5070d8, 0x5070dc
 extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
 
 class Game; // the one definition is include/unk_4303e0.h
-extern Game* DAT_0056b0c8;
+extern Game* g_game;  // 0x56b0c8
 // 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
 // include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
 // unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
@@ -41,8 +41,8 @@ static __forceinline int RoundF(float v)
 // FUNCTION: RALLYTROPHY 0x403230
 void InitDat5070d8()
 {
-    DAT_005070d8 = 32.0f;
-    DAT_005070dc = 600.0f;
+    g_loadTextX = 32.0f;
+    g_loadTextY = 600.0f;
 }
 
 void __cdecl Noop403260();
@@ -94,20 +94,20 @@ LoadScreen::~LoadScreen()
 // colorA[3] stored through volatile pins "pop edi" after the colorA stores, before wrapV.
 void LoadScreen::Init(int level)
 {
-    _itoa(level, DAT_005070b8, 10);
+    _itoa(level, g_loadLevelText, 10);
     PathText path;
     path.AssignGrow("data/menu/LoadingT");
-    path.AppendCall(DAT_005070b8);
+    path.AppendCall(g_loadLevelText);
     path.AppendCall(".tga");
-    back = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
+    back = new SpriteB(g_renderDevice, path.c_str(), 1, 1);
     path.AssignInline("data/menu/LoadingT");
-    path.AppendInline(DAT_005070b8);
+    path.AppendInline(g_loadLevelText);
     path.AppendInline("C.tga");
-    front = new SpriteB(DAT_0056b0ac, path.c_str(), 1, 1);
+    front = new SpriteB(g_renderDevice, path.c_str(), 1, 1);
     front->SetBlend(5, 6);
     quad = new SpriteA;
     quad->res = new Res403("data/menu/loadpattern.tga", 0x841, 1);
-    quad->res->Load(DAT_0056b0ac);
+    quad->res->Load(g_renderDevice);
     SpriteA* q = quad;
     q->f9c = 2;
     q->blendSrc = 5;
@@ -171,7 +171,7 @@ void LoadScreen::Draw(float t)
     int now = DAT_0059b2f8();
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
         if ((unsigned)(now - lastLevel) > 0x96) {
-            if (DAT_00501454) {
+            if (g_networkGame) {
                 int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
                 if (v < 0)
                     v = 0;
@@ -180,22 +180,22 @@ void LoadScreen::Draw(float t)
 #if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
                 *(int*)(DAT_00501450->session + 0x17ec) = v;
 #endif
-                DAT_00501450->m_localPlayer->unk17ec = v;
-                DAT_00501450->SendByte((BYTE)v);
+                g_netRace->m_localPlayer->unk17ec = v;
+                g_netRace->SendByte((BYTE)v);
             }
             lastLevel = now;
         }
 #if 0 // 2026-12-15 (iteration 244): GameView retired (Game::Update)
         ((GameView*)DAT_0056b0c8)->FUN_00432c00();
 #endif
-        DAT_0056b0c8->Update();
+        g_game->Update();
         lastDraw = now;
-        if ((char)DAT_0056b0ac->m_active) {
+        if ((char)g_renderDevice->m_active) {
             Pt403 pos[4];
             Pt403 uv[4];
             Color white(0xffffffff);
-            float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-            float sy = DAT_0056b0ac->GetHeight() * 0.0013020833721384406f;
+            float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+            float sy = g_renderDevice->GetHeight() * 0.0013020833721384406f;
             uv[2].x = t;
             uv[1].x = t;
             pos[0].x = 0;
@@ -215,24 +215,24 @@ void LoadScreen::Draw(float t)
                 pos[i].x *= sx;
                 pos[i].y *= sy;
             }
-            if (DAT_0056b0ac->BeginScene()) {
-                DAT_0056b0ac->SetRenderState(5, 0);
-                DAT_0056b0ac->vf42(8);
-                DAT_0056b0ac->vf38(0);
-                back->Draw(DAT_0056b0ac, 0);
+            if (g_renderDevice->BeginScene()) {
+                g_renderDevice->SetRenderState(5, 0);
+                g_renderDevice->vf42(8);
+                g_renderDevice->vf38(0);
+                back->Draw(g_renderDevice, 0);
                 ((float*)front)[0xf] = t * scale + offset;
-                front->Draw(DAT_0056b0ac, 0);
-                DAT_0056b0ac->vf35((Sprite*)quad);
+                front->Draw(g_renderDevice, 0);
+                g_renderDevice->vf35((Sprite*)quad);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
                 // fakematch (resolved 2026-12-24, iteration 338: with SetScale no local is needed. Previous lines: commit 4b5812f9): 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).
                 font->color = white;
                 font->SetScale(sx, sy);
-                font->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+                font->Print(g_renderDevice, g_loadTextX * sx, g_loadTextY * sy, text.c_str(), 0, 1.0f, 1.0f);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
         }
     }

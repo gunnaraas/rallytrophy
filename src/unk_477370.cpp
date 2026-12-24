@@ -18,9 +18,9 @@ static ParticleBody* s_body; // 0x561b60
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
-extern float DAT_00561ec0[]; // (cos, sin) pairs
-extern float DAT_00561b78[];
-extern float DAT_00561c38[];
+extern float g_rotationTable[]; // (cos, sin) pairs [0x561ec0]
+extern float g_uvOffsets8[];  // 0x561b78
+extern float g_uvCells8[];  // 0x561c38
 
 static const float kAtlasStep = 0.125f;  // 0x4e2094
 static const float kDampBase = 0.35f;    // 0x4e2098
@@ -121,8 +121,8 @@ void WheelSpray::Update(float dt)
             p->next = particles;
             particles = p;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -167,10 +167,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * DAT_00561ec0[idx * 2]);
-            a += *up * (p->size * DAT_00561ec0[idx * 2 + 1]);
-            b = *right * -(p->size * DAT_00561ec0[idx * 2 + 1]);
-            b += *up * (p->size * DAT_00561ec0[idx * 2]);
+            a = *right * (p->size * g_rotationTable[idx * 2]);
+            a += *up * (p->size * g_rotationTable[idx * 2 + 1]);
+            b = *right * -(p->size * g_rotationTable[idx * 2 + 1]);
+            b += *up * (p->size * g_rotationTable[idx * 2]);
             Vec3 c, d;
             c.x = a.x + b.x;
             c.y = a.y + b.y;
@@ -200,8 +200,8 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             v[3].color = p->color;
             int col = p->frame & 3;
             int row = p->frame >> 4;
-            v[0].u = v[3].u = DAT_00561b78[col * 2] + DAT_00561c38[row * 2];
-            v[0].v = v[1].v = DAT_00561b78[col * 2 + 1] + DAT_00561c38[row * 2 + 1];
+            v[0].u = v[3].u = g_uvOffsets8[col * 2] + g_uvCells8[row * 2];
+            v[0].v = v[1].v = g_uvOffsets8[col * 2 + 1] + g_uvCells8[row * 2 + 1];
             double atlasU = kAtlasStep;
             atlasU += v[3].u;
             v[1].u = v[2].u = (float)atlasU;
@@ -324,11 +324,11 @@ void WheelSpray::SpawnCore(float scale, float age)
         }
         float r = (float)(rand() & 0xff) * 0.00390625f;
         if (r < t * 0.5f) {
-            if (!DAT_0056ae90.head) {
-                DAT_0056ae90.Grow();
+            if (!g_particlePool.head) {
+                g_particlePool.Grow();
             }
-            Particle* p = DAT_0056ae90.head;
-            DAT_0056ae90.head = p->next;
+            Particle* p = g_particlePool.head;
+            g_particlePool.head = p->next;
             Vec3 world;
             const Vec3* trans = &s_body->position;
             const float* matrix = s_body->local.m;

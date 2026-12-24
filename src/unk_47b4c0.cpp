@@ -94,8 +94,8 @@ void CarEmitterC::Update(float dt)
             particles = p;
             p->velocity.y = g + p->velocity.y;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -137,7 +137,7 @@ inline void Set(Vec3& a, const Vec3& b)
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
 
-extern float DAT_00561bb8[]; // sprite atlas tables
+extern float g_uvOffsets32[]; // sprite atlas tables [0x561bb8]
 extern float DAT_00561d78[];
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
@@ -205,7 +205,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     EffectVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
-    v[0].u = v[3].u = DAT_00561d78[0] + DAT_00561bb8[0];
+    v[0].u = v[3].u = DAT_00561d78[0] + g_uvOffsets32[0];
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -218,7 +218,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[3].normal.x = 0;
     v[3].normal.y = 0;
     v[3].normal.z = 0;
-    v[0].v = v[1].v = DAT_00561d78[1] + DAT_00561bb8[1];
+    v[0].v = v[1].v = DAT_00561d78[1] + g_uvOffsets32[1];
     v[1].u = v[2].u = v[3].u + DAT_004e225c;
     v[2].v = v[3].v = v[1].v + DAT_004e225c;
     const float* view = (const float*)device->GetViewMatrix();
@@ -374,11 +374,11 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
         return;
     }
     budget -= cost;
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     p->age = age;
     p->lifetime = 1.0f;
     Set(p->position, origin);

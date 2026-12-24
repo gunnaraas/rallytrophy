@@ -16,7 +16,7 @@
 template class std::basic_string<char>;
 
 extern void* __cdecl PoolAlloc(unsigned int bytes); // 0x4c1276 (operator new)
-extern int DAT_0050132c, DAT_00501464, DAT_00501458, DAT_00501468, DAT_0050145c;
+extern int g_difficulty, g_gameMode, g_arcadeMode, g_lapCount, g_damageEnabled;  // 0x50132c, 0x501464, 0x501458, 0x501468, 0x50145c
 #include "loading_replay.h"
 // 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
 // RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
@@ -205,12 +205,12 @@ bool ReplayFiles::Load(int index)
         {
             f->Read(this, 0x70);
             int t6e = unk6e;
-            DAT_0050132c = difficulty;
-            DAT_00501464 = unk30;
-            DAT_00501468 = unk34;
-            DAT_00501458 = t6e;
-            DAT_0050145c = unk6c;
-            SetReplayValues(DAT_00501450, rally, value);
+            g_difficulty = difficulty;
+            g_gameMode = unk30;
+            g_lapCount = unk34;
+            g_arcadeMode = t6e;
+            g_damageEnabled = unk6c;
+            SetReplayValues(g_netRace, rally, value);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
             NetRace* race = DAT_00501450;
@@ -256,7 +256,7 @@ bool ReplayFiles::Load(int index)
             }
             race->FUN_0048f600(f);
 #endif
-            RaceMode* race = DAT_00501450;
+            RaceMode* race = g_netRace;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
                 // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy" (SaveGame passes an ini path, src/unk_44d260.cpp).
@@ -364,8 +364,8 @@ public:
     BYTE unk1a5c[0x1a6c - 0x1a5c];
     int unk1a6c;                       // 0x1a6c
 };
-extern H6Race* DAT_00501450_;
-extern int DAT_0050132c, DAT_00501454, DAT_00501458, DAT_0050145c, DAT_00501464, DAT_00501468;
+extern H6Race* g_netRace_;  // 0x501450
+extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMode, g_lapCount;  // 0x50132c, 0x501454, 0x501458, 0x50145c, 0x501464, 0x501468
 extern char* __cdecl FUN_004c1902(int value, char* buf, int radix); // _itoa
 
 // std::string seen through its layout; each site is pinned to the expansion depth the compiler used there.
@@ -465,7 +465,7 @@ struct H6Str {
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
-    H6Player* player = DAT_00501450_->player;
+    H6Player* player = g_netRace_->player;
     if (player == 0)
         return false;
     char num[2];
@@ -480,8 +480,8 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
-    H6Race* race = DAT_00501450_;
-    H6Player* pl = DAT_00501450_->player;
+    H6Race* race = g_netRace_;
+    H6Player* pl = g_netRace_->player;
     if (pl == 0)
         return false;
     H6Str s("savegame/champ", 'B');
@@ -500,7 +500,7 @@ bool ReplayFiles::SaveChamp(void)
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
-    H6Player* player = DAT_00501450_->player;
+    H6Player* player = g_netRace_->player;
     if (player == 0)
         return false;
     File* f = new File(filename, 0x82);
@@ -510,47 +510,47 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    rally = DAT_00501450_->unk28;
-    value = DAT_00501450_->unk2c;
-    difficulty = DAT_0050132c;
-    unk30 = DAT_00501464;
-    unk34 = DAT_00501468;
-    unk6c = DAT_0050145c != 0;
+    rally = g_netRace_->unk28;
+    value = g_netRace_->unk2c;
+    difficulty = g_difficulty;
+    unk30 = g_gameMode;
+    unk34 = g_lapCount;
+    unk6c = g_damageEnabled != 0;
     GetSystemTime(&date);
-    strcpy(driver, DAT_00501450_->player->name);
+    strcpy(driver, g_netRace_->player->name);
     carClass = player->unk2c;
-    if (DAT_00501454 != 0)
+    if (g_networkGame != 0)
         unk6d = 1;
-    if (DAT_00501458 != 0)
+    if (g_arcadeMode != 0)
         unk6e = 1;
     empty = 0;
     if (unk6d != 0 || unk6e != 0) {
         int n;
-        if (DAT_00501450_->first == 0)
+        if (g_netRace_->first == 0)
             n = 0;
         else
-            n = DAT_00501450_->last - DAT_00501450_->first;
+            n = g_netRace_->last - g_netRace_->first;
         otherPlayers = n - 1;
     }
     f->Write(this, 0x70);
-    H6Player* local = DAT_00501450_->player;
+    H6Player* local = g_netRace_->player;
     WriteState(local, f);
     if (otherPlayers != 0) {
         for (int i = 0;; i++) {
             int n;
-            if (DAT_00501450_->first == 0)
+            if (g_netRace_->first == 0)
                 n = 0;
             else
-                n = DAT_00501450_->last - DAT_00501450_->first;
+                n = g_netRace_->last - g_netRace_->first;
             if (i >= n)
                 break;
             // shortcut: volatile read keeps the original's second load of the vector start
-            H6Player* p = (H6Player*)(*(int* volatile*)&DAT_00501450_->first)[i];
+            H6Player* p = (H6Player*)(*(int* volatile*)&g_netRace_->first)[i];
             if (p != local)
                 WriteState(p, f);
         }
     }
-    DAT_00501450_->stage->Save(f);
+    g_netRace_->stage->Save(f);
     f->Close();
     delete f;
     return true;

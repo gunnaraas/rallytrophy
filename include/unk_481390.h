@@ -18,7 +18,7 @@
 // A car's rigid body: one definition, include/unk_41b9e0.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT; the two lines above describe that earlier state).
 #include "unk_41b9e0.h"
 #include "vec3.h" // 2026-12-15 (iteration 231): before Obstacle / AIDriver, whose unk0 / unkd4 are Vec3 members (the include further down is the same guarded file)
-int FUN_004ad1d0(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
+int BoxesOverlap(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;
 class File;
@@ -80,7 +80,7 @@ public:
     void SetCarPedals();
     float SteerToAxis(float steer);
     void FindNearestSegment(int full);
-    float FUN_0049d720(Vec3* point, class AiSegment* segment);
+    float DistanceToSegment(Vec3* point, class AiSegment* segment);
     float ProportionalSteer(float unused);
     void UpdateStuck();
     // 2026-12-18 (iteration 268): FUN_0049f1f0 is CanOvertake (previous line `int FUN_0049f1f0(Player* other);`: commit fcea41e).
@@ -90,7 +90,7 @@ public:
     void UpdateWander();
     // Defined in the other parts of the AI driver module.
     float UpdatePathTarget();
-    void FUN_0049d060();
+    void UpdatePedals();
     // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget and FUN_0049e3d0 UpdatePredictedTarget (previous lines
     // `float FUN_0049d970();` / `float FUN_0049e3d0();`: commit da8e196). Evidence at the definitions (src/unk_49b8e0.cpp).
     float UpdateLookAheadTarget();     // 0x49d970: steering target a speed-dependent distance (5..36) along the racing line; sets steerOffset
@@ -98,9 +98,9 @@ public:
     void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
     void ScanObstacles();
-    void FUN_004a0420();
-    float FUN_004a0e60(Obstacle* ob, Vec3* unused);
-    float FUN_004a1050(Obstacle* ob, Vec3* dir, int side);
+    void AvoidObstacles();
+    float ObstacleDistance(Obstacle* ob, Vec3* unused);
+    float ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side);
     void BuildObstacleCorners(Obstacle* ob, class CarBody* src);
     int unk0;
     std::vector<Player*> listeners;    // 0x04
@@ -791,13 +791,13 @@ class RecordTable {
 public:
     RecordTable();                     // 0x48fe20
     ~RecordTable();                    // 0x48e660 (empty, folded; called out of line)
-    void FUN_0048fe40();               // 0x48fe40: fill every record with its default
+    void SetDefaults();               // 0x48fe40: fill every record with its default
     RecordEntry* GetRecordSkip3(int a, int b, int c, int d);   // 0x48ffd0: record (group a, stage b, rank c, class d) + 3
     RecordEntry* GetRecord(int a, int b, int c, int d);   // 0x490010: the same without the +3
-    int FUN_00490050(ScoreRecord* record, int a, int b);   // insert by the +0x54 time
-    int FUN_004901b0(ScoreRecord* record, int a, int b);   // insert by the +0x58 time
-    int FUN_00490310(ScoreRecord* record, int a, int mode);
-    void FUN_00490470(const char* file);   // load
+    int InsertStageRecord(ScoreRecord* record, int a, int b);   // insert by the +0x54 time
+    int InsertLapRecord(ScoreRecord* record, int a, int b);   // insert by the +0x58 time
+    int InsertRallyRecord(ScoreRecord* record, int a, int mode);
+    void LoadRecords(const char* file);   // load
     void Save(const char* file);   // save when dirty
 
     BYTE records[0x133440];            // 0x00: 23 * 10 records per (group, stage) list
@@ -891,8 +891,8 @@ public:
 };
 #endif
 class Game;                            // include/unk_4303e0.h
-extern Game* DAT_0056b0c8;
-extern class NetRace* DAT_00501450;    // the network race mode
+extern Game* g_game;  // 0x56b0c8
+extern class NetRace* g_netRace;    // the network race mode [0x501450]
 
 // One network sample of a remote car (0x5c bytes; the first dword is its
 // timestamp). Arrays of it go through the EH vector constructor iterator; the
@@ -933,7 +933,7 @@ public:
 };
 
 // 0x491c10 (cdecl): derive the interpolation slopes between two samples.
-void FUN_00491c10(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
+void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
 
 // A race participant (0x1a88 bytes; ctors 0x4909b0, 0x490ae0, 0x490b90,
 // 0x490c30, dtor 0x490ee0). Only the fields this module touches are named.
@@ -1298,7 +1298,7 @@ public:
     void DrawSliderRight(float x, float y, float w, float h, Color color, int flag);
     void DrawSliderBar(float x, float y, float w, float h, int n);
     void DrawSlider(float x, float y, int a, int b);
-    void FUN_00486f80();
+    void DrawWrongWay();
     void DrawPlayerStatus();
     int WaitingScreen(int unused);
     int RallySummary(int unused);      // result screen 1 (rally summary)
@@ -1335,7 +1335,7 @@ public:
     int GetStageValue();               // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
     int NameMenu(int reset);           // 0x48bd10
-    int FUN_0048cca0(int unused, int variant); // 0x48cca0
+    int DrawGameOver(int unused, int variant); // 0x48cca0
     int OptionsMenu(bool init);       // 0x48d7f0
     int InGameMenu(int reset);       // 0x489300
     void AdjustVolume(int* value, int delta); // 0x48ee00: adds delta to a 0..100 volume (does not use this)
@@ -1380,13 +1380,13 @@ void FormatSessionTime(int time, char* text); // 0x486be0
 int CompareByStageTime(const void* a, const void* b); // 0x485a50
 int CompareByTotal(const void* a, const void* b);        // 0x485ad0
 int CompareBy1a54(const void* a, const void* b);         // 0x485b50
-extern int DAT_004ff054[];
-extern int DAT_004ff068[];
-extern DWORD DAT_00508bf0;
-extern int DAT_004ff078[];
-extern int DAT_00501464;
+extern int g_championshipPoints[];  // 0x4ff054
+extern int g_tyreDynamicsIds[];  // 0x4ff068
+extern DWORD g_localPlayerColor;  // 0x508bf0
+extern int g_replayButtonColumns[];  // 0x4ff078
+extern int g_gameMode;  // 0x501464
 extern int DAT_004ff130[];
-extern char DAT_0056541c[];
+extern char g_hudText[];  // 0x56541c
 
 // Race messages (type byte 0 = race, 1 = player; then a sub-type).
 #pragma pack(push, 1)
@@ -1539,7 +1539,7 @@ public:
     void DrawEntry(float x, float y, int kind); // 0x484190
     void BuildStandings();
     void ServiceNetwork();             // 0x4831c0
-    void FUN_00481e20();
+    void RetireFlaggedPlayers();
     void AddUnk8c0(int value);         // 0x482a40
     void SendUpdate();                 // 0x4839a0
     void DrawPingIcons();
@@ -1574,7 +1574,7 @@ public:
     int m_nextMessage;                 // 0xb1c
 };
 
-extern int DAT_00501304;
+extern int g_ghostCarEnabled;  // 0x501304
 
 // Replay race mode (vtable 0x4e2690, module 0x48f130): plays back a recorded
 // race. m_data is a buffer read from the replay file (Load).
@@ -1604,13 +1604,13 @@ public:
     virtual void Slot10(int a, int b); // 0x48fd30
     virtual void Slot11(int a, int b); // 0x48fd90
     virtual void Draw();               // 0x48faa0
-    void FUN_0048fb10();               // 0x48fb10: rebuilds the standings around the local player
+    void UpdateStandings();               // 0x48fb10: rebuilds the standings around the local player
 
     int tickCount;                     // 0x844
     int splitTime;                     // 0x848: time of the reference split
 };
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
-extern int DAT_005654e8;
+extern int g_ghostCompareSplitColumn;  // 0x5654e8
 // Single-player race mode (0x4807d0-0x48138f, vtable 0x4e23ac).
 class SingleRace : public RaceMode {
 public:
@@ -1629,29 +1629,29 @@ public:
     int warmupTicks;                   // 0x848: ticks since the start, running at 10 and canStart
 };
 
-extern char DAT_00564718[];            // RandomName buffer
-extern int DAT_00564754;               // column compared by ComparePlayers1884
-extern Player* DAT_0056473c[];         // grid order buffer
-extern int DAT_00565490;               // players sorted by stage time
-extern Player* DAT_00565494[];
+extern char g_randomName[];            // RandomName buffer [0x564718]
+extern int g_compareSplitColumn;               // column compared by ComparePlayers1884 [0x564754]
+extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
+extern int g_sortedPlayerCount;               // players sorted by stage time [0x565490]
+extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 int ComparePlayers1884(const void* a, const void* b);
 int ComparePlayersStanding(const void* a, const void* b);
 int ComparePlayersTotal(const void* a, const void* b);
-extern int DAT_00501468;               // stage count of the rally?
-extern BYTE DAT_0057b980[];            // passed to Car::FUN_0045cc30
-extern int DAT_00501458;               // race option (draws with 0x487b50 instead of 0x487920)
+extern int g_lapCount;               // stage count of the rally? [0x501468]
+extern BYTE g_identityMatrix[];            // passed to Car::FUN_0045cc30 [0x57b980]
+extern int g_arcadeMode;               // race option (draws with 0x487b50 instead of 0x487920) [0x501458]
 // Race session loop state (0x493650).
-extern int DAT_004ffab8[];             // camera view per DAT_00501328
-extern int DAT_00501328;               // selected camera (0..5)
-extern int DAT_0050132c;               // difficulty class (1 / 2) selecting the award thresholds
-extern int DAT_00501434;
-extern int DAT_0050146c;               // replay speed: 1 normal, 2 paused, 3 slow, 4 fast
-extern BYTE DAT_00501470;              // demo / attract mode
-extern int DAT_004ffaac;               // next screenshot number
-extern int DAT_005654fc, DAT_00565500, DAT_00565504, DAT_00565508;
-extern int DAT_0056b0d0;               // accumulated race-loop time (ms)
+extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
+extern int g_selectedCamera;               // selected camera (0..5) [0x501328]
+extern int g_difficulty;               // difficulty class (1 / 2) selecting the award thresholds [0x50132c]
+extern int g_fogEnabled;  // 0x501434
+extern int g_replaySpeed;               // replay speed: 1 normal, 2 paused, 3 slow, 4 fast [0x50146c]
+extern BYTE g_demoMode;              // demo / attract mode [0x501470]
+extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
+extern int DAT_005654fc, DAT_00565500, DAT_00565504, g_gameOverVariant;  // 0x565508
+extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
 extern int DAT_004e2424[];             // lag limit (ms) per DAT_00501324 setting
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
@@ -1745,7 +1745,7 @@ public:
     void SelectView(int view);       // 0x456780: select the camera view (-1 = automatic)
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
-    void FUN_00458150(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
+    void SetInCarCamera(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
 #if 0 // 2026-12-15 (iteration 236): Camera::UpdateBasis
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
 #endif
@@ -1757,7 +1757,7 @@ public:
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
 #endif
     void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)
-    void FUN_004578c0(float* eye, float* look); // 0x4578c0: preset offsets for the current view
+    void GetPresetPosition(float* eye, float* look); // 0x4578c0: preset offsets for the current view
     Car* target;                       // 0x1cc: the followed Car
     Stage* stage;                      // 0x1d0
     int view;                          // 0x1d4: camera preset 0..8 (6 = mounted, 7 = fallback, 8 = automatic)
@@ -1848,21 +1848,21 @@ public:
 #if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
 #endif
-    void FUN_004b7c80(class RenderDevice* device, Camera* view); // 0x4b7c80
+    void CullViews(class RenderDevice* device, Camera* view); // 0x4b7c80
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
 #endif
 #if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
 #endif
-    void FUN_004b8160(class RenderDevice* device, Camera* view); // 0x4b8160
+    void DrawViews(class RenderDevice* device, Camera* view); // 0x4b8160
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
 #endif
 #if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
     void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
 #endif
-    void FUN_004b82f0(class RenderDevice* device, Camera* view); // 0x4b82f0
+    void BeginQueue(class RenderDevice* device, Camera* view); // 0x4b82f0
     // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
     // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
     // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing
@@ -1904,7 +1904,7 @@ public:
     float unk18c;
     float unk190;
 };
-extern DrawContext* DAT_00581de4;
+extern DrawContext* g_drawContext;  // 0x581de4
 
 // The 0x7c-byte control state of the followed car (ctor 0x458700): include/unk_458700.h.
 #include "unk_458700.h"

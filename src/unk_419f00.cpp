@@ -61,7 +61,7 @@ public:
 
 extern "C" void fun_004bd000(void* p);
 extern float DAT_004e134c, DAT_004e1348;
-extern int DAT_00508504, DAT_00508508, DAT_0050850c;
+extern int g_colModelVertexCount, g_colModelTriangleCount, g_colModelIntCount;  // 0x508504, 0x508508, 0x50850c
 
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {
@@ -371,9 +371,9 @@ ColModel::ColModel(void* meshp, int)
     delete table;
     delete remap;
     ClearInts();
-    DAT_00508504 += nVerts;
-    DAT_00508508 += nTris;
-    DAT_0050850c += nInts;
+    g_colModelVertexCount += nVerts;
+    g_colModelTriangleCount += nTris;
+    g_colModelIntCount += nInts;
     ComputeSel();
 }
 

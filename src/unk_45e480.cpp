@@ -31,19 +31,19 @@
 //    0x402960 _Eos, 0x403ba0 append, 0x4bcf30 reserve, 0x409130 operator+) are out of line while the late ones are
 //    expanded; CarString, PathString and PtrVec write each site the way the original has it.
 
-extern int DAT_00508f60;               // number of cars created so far (1 << n marks the parts of a car)
+extern int g_carsCreated;               // number of cars created so far (1 << n marks the parts of a car) [0x508f60]
 extern int DAT_005012f0;
-extern int DAT_00501428;
-extern int DAT_0050145c;
+extern int g_effectDetail;  // 0x501428
+extern int g_damageEnabled;  // 0x50145c
 // 2026-12-23 (iteration 320): the material change shared by the four "#E1" lamp arms and the "#E" arm of the constructor. The original loads
 // all operands into registers before the stores, as for an inline function's arguments; the function itself is inferred, not proved.
 // 2026-12-23 (iteration 324): SetLampMaterial is replaced by one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above the constructor; the
 // original's store order comes out of those. Previous lines: commit 56a4a7e1.
 extern const float DAT_004e1c38;       // 0.008: size passed to the window / lamp glow objects
-extern CarClassRow DAT_004fb0f8[];     // the car class table (12 bytes per row)
-extern unsigned int DAT_004fb130[];    // car.ini checksum per car model
-extern unsigned int DAT_004fb188[];    // engine.ini checksum
-extern unsigned int DAT_004fb1e0[];    // tires.ini checksum
+extern CarClassRow g_carClasses[];     // the car class table (12 bytes per row) [0x4fb0f8]
+extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model [0x4fb130]
+extern unsigned int g_engineIniChecksums[];    // engine.ini checksum [0x4fb188]
+extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum [0x4fb1e0]
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
 inline float PassFloat(float v)
@@ -385,7 +385,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
     int i;
-    DAT_00508f60++;
+    g_carsCreated++;
     ownsCaches = 0;
     DEBUG_LOG("create car");
     damaged = 0;
@@ -394,7 +394,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     slot = f;
     DEBUG_LOG("detail level");
     if (a) {
-        modelCache = (CarModelCache*)((BYTE*)DAT_0056b0c8 + 0x139424);
+        modelCache = (CarModelCache*)((BYTE*)g_game + 0x139424);
         textureCache = a;
     } else {
         ownsCaches = 1;
@@ -403,7 +403,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         textureCache = new CarTextureCache;
         mc->grouped = 1;               // 2026-12-15 (iteration 239): was mc->flag0 (ModelCacheState::grouped)
     }
-    int detail = DAT_004fb0f8[c].kind;
+    int detail = g_carClasses[c].kind;
     if (detail >= 2 && !(g & 1)) {
         detail = 1;
     }
@@ -511,9 +511,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     dir.AppendOut(number, strlen(number));
     dir.AppendInline("/");
     DEBUG_LOG("load settings");
-    LoadCarIni(CarPath(dir, "car.ini").c_str(), DAT_004fb130[b]);
-    drivetrain.LoadConfig(CarPath(dir, "engine.ini").c_str(), DAT_004fb188[b]);
-    LoadTiresIni(CarPath(dir, "tires.ini").c_str(), DAT_004fb1e0[b]);
+    LoadCarIni(CarPath(dir, "car.ini").c_str(), g_carIniChecksums[b]);
+    drivetrain.LoadConfig(CarPath(dir, "engine.ini").c_str(), g_engineIniChecksums[b]);
+    LoadTiresIni(CarPath(dir, "tires.ini").c_str(), g_tiresIniChecksums[b]);
     DEBUG_LOG("load materials");
     LoadTextures(dir);
     CtorPathString modelPath = JoinPath(dir, "model.bmf");
@@ -559,7 +559,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelObject* part = modelFile.parts[i];
-        part->id = 1 << DAT_00508f60;
+        part->id = 1 << g_carsCreated;
         const char* name = NullStr::Get();
         if (part->name.ptr) {
             name = part->name.ptr;
@@ -681,7 +681,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
 
     // ---- phase F: assemble the car from the parts ----
-    CarClassRow* row = &DAT_004fb0f8[model];
+    CarClassRow* row = &g_carClasses[model];
     if (bodyLod && row->noLod) {
         bodyPart = bodyLod;
     }
@@ -724,7 +724,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             body->SetCollision(part);
         }
     }
-    if (crashPart && !row->noLod && DAT_0050145c) {
+    if (crashPart && !row->noLod && g_damageEnabled) {
         // 2026-12-15 (iteration 237): MeshModel::SetDeformSource on the body's first mesh; the view lines were
         // `SnapObject* bodyObject = (SnapObject*)body; SnapMesh* m = bodyObject->meshes.At(0); ((MeshView*)m)->Link(...)`
         FirstMeshNode(body)->SetDeformSource(FirstMeshNode(crashPart));
@@ -736,10 +736,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         if (trunkPart) {
             trunkCrash = new ModelObject(trunkPart);
         }
-        if (trunkCrash && trunkCrashPart && DAT_0050145c) {
+        if (trunkCrash && trunkCrashPart && g_damageEnabled) {
             FirstMeshNode(trunkCrash)->SetDeformSource(FirstMeshNode(trunkCrashPart));
         }
-        if (hoodCrash && hoodCrashPart && DAT_0050145c) {
+        if (hoodCrash && hoodCrashPart && g_damageEnabled) {
             FirstMeshNode(hoodCrash)->SetDeformSource(FirstMeshNode(hoodCrashPart));
         }
     }
@@ -832,7 +832,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     Set3f(&so->color.x, shadowTint.x, shadowTint.y, shadowTint.z);
     Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->f174 = 1.0f;
-    so->id = ~(1 << DAT_00508f60) & 0x7f;
+    so->id = ~(1 << g_carsCreated) & 0x7f;
     shadow = so;
     // fakematch: 2026-12-23 (iteration 325): color134 is the fourth float of the colour (as in Set4f). Written through a pointer to the colour, the store
     // gets an alias edge from Set4f's fourth store, which the original's order needs. Previous line: `so->color134 = 0;` (commit f872774b).
@@ -883,10 +883,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         wipers->AttachTo(body);
     }
     ResetControls();
-    if (!(flags & 2) && DAT_0056b0ac->vf76(0x12) && slot != 0) {
+    if (!(flags & 2) && g_renderDevice->vf76(0x12) && slot != 0) {
         ParallelShadow* ro = new ParallelShadow;
         reflection = (PolyObject*)ro;
-        ro->Create((ShadowEngine*)DAT_0056b0ac, row->shadowSize);
+        ro->Create((ShadowEngine*)g_renderDevice, row->shadowSize);
     }
     float skidWidth = tireWidth;
     for (i = 0; i < 4; i++) {
@@ -906,7 +906,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     switch (kind) {
     case 2:
         a18 = 5;
-        if (DAT_0056b0ac->vf76(1) && DAT_0056b0ac->vf76(3)) {
+        if (g_renderDevice->vf76(1) && g_renderDevice->vf76(3)) {
             i54 = 1;
             t1 = 3;
             v14 = 0;
@@ -915,11 +915,11 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             t1 = 4;
             lampOpacity = alphaA;
         }
-        t2 = DAT_0056b0ac->vf76(0xb) ? 0xb : 0xc;
+        t2 = g_renderDevice->vf76(0xb) ? 0xb : 0xc;
         break;
     case 1:
         a18 = 10;
-        if (DAT_0056b0ac->vf76(6) && DAT_0056b0ac->vf76(8)) {
+        if (g_renderDevice->vf76(6) && g_renderDevice->vf76(8)) {
             i54 = 6;
             t1 = 8;
             v14 = 0;
@@ -928,7 +928,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             t1 = 9;
             lampOpacity = alphaA;
         }
-        t2 = DAT_0056b0ac->vf76(0xd) ? 0xd : 0xe;
+        t2 = g_renderDevice->vf76(0xd) ? 0xd : 0xe;
         c1c = 0x100;
         break;
     case 0:
@@ -959,7 +959,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         windowSetFlags = 0;
     }
     bool nightCar = slot == 2;
-    if (!(flags & 1) && DAT_004fb0f8[model].kind == 2 && DAT_00501428 == 2) {
+    if (!(flags & 1) && g_carClasses[model].kind == 2 && g_effectDetail == 2) {
         nightCar = true;
     }
     if (lamp0.on) {
@@ -1083,25 +1083,25 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             int lampTex;
             switch (kind) {
             case 0:
-                if (DAT_0056b0ac->vf76(0x13)) {
+                if (g_renderDevice->vf76(0x13)) {
                     lampTex = 0x13;
                 } else {
                     continue;
                 }
                 break;
             case 1:
-                if (DAT_0056b0ac->vf76(0x15)) {
+                if (g_renderDevice->vf76(0x15)) {
                     lampTex = 0x15;
-                } else if (DAT_0056b0ac->vf76(0x17)) {
+                } else if (g_renderDevice->vf76(0x17)) {
                     lampTex = 0x17;
                 } else {
                     continue;
                 }
                 break;
             case 2:
-                if (DAT_0056b0ac->vf76(0x14)) {
+                if (g_renderDevice->vf76(0x14)) {
                     lampTex = 0x14;
-                } else if (DAT_0056b0ac->vf76(0x16)) {
+                } else if (g_renderDevice->vf76(0x16)) {
                     lampTex = 0x16;
                 } else {
                     continue;
@@ -1174,7 +1174,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         meshes.AddFlagged(hoodCrash->FirstMesh());
     }
     DEBUG_LOG("add to batch cache");
-    if (kind != 1 && (row->noLod || !DAT_0050145c)) {
+    if (kind != 1 && (row->noLod || !g_damageEnabled)) {
         if (body) {
             modelCache->Release(body);
         }
@@ -2154,7 +2154,7 @@ void Car::LoadTextures(const std::string& dir)
     }
 
     if (v->shadowMode == 2) {
-        CarEnvironment* environment = ((CarClock*)DAT_0056b0ac)->environment;
+        CarEnvironment* environment = ((CarClock*)g_renderDevice)->environment;
         Texture* cube = (Texture*)new Texture("CubeMap");
         v->cubeMap = cube;
         environment->SetTexture(cube, 0x80, 0);

@@ -62,8 +62,8 @@ U40A850Query::U40A850Query()
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in unk_4303e0.h).
 // 2026-12-15 (iteration 200): the members of the former HudGameView now live in GameView (include/unk_481390.h):
 //     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
-static HudVec2 DAT_005083d8(512.0f, 100.0f);
-static HudVec2 DAT_005083d0(64.0f, 64.0f);
+static HudVec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
+static HudVec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
 // FUNCTION: RALLYTROPHY 0x40b120
 // SYMBOL: _$E18
@@ -81,7 +81,7 @@ void Anchor40b170();
 // SYMBOL: _$E25
 void Anchor40b190();
 
-static HudVec2 DAT_005082d0[32] = {
+static HudVec2 g_paceNoteCells[32] = {  // 0x5082d0
     HudVec2(0.0f, 0.0f),
     HudVec2(0.25f, 0.0f),
     HudVec2(0.5f, 0.0f),
@@ -129,7 +129,7 @@ U40B480::~U40B480()
 {
     int i = 0;
     do {
-        if (slot[i] != -1) DAT_0056b0b0->ReleaseSpeech(slot[i]);
+        if (slot[i] != -1) g_soundSystem->ReleaseSpeech(slot[i]);
         i++;
     } while (i < 4);
 }
@@ -158,8 +158,8 @@ void TrailQueue::Push(int corner, int t)
     int i = head;
     time[i] = t;
     used[i] = 1;
-    quad[i][0] = quad[i][6] = DAT_005082d0[corner].x;
-    quad[i][1] = quad[i][3] = DAT_005082d0[corner].y;
+    quad[i][0] = quad[i][6] = g_paceNoteCells[corner].x;
+    quad[i][1] = quad[i][3] = g_paceNoteCells[corner].y;
     float dx = quad[i][0];
     quad[i][2] = quad[i][4] = dx + DAT_004e13a4;
     float dy = quad[i][1];
@@ -208,7 +208,7 @@ void TrailQueue::Draw(int now)
             }
         }
     }
-    if (alive == 0 || DAT_00501478 == 0) return;
+    if (alive == 0 || g_paceNotesEnabled == 0) return;
     __int64 wideTotal = (unsigned int)total;
     float s = (float)wideTotal * DAT_004e13a8;
     if (s < DAT_004e1348) s = 1.0f;
@@ -216,30 +216,30 @@ void TrailQueue::Draw(int now)
     float h;
     HudPoint uv[4];
     float step;
-    height = ((int*)DAT_0056b0ac)[1];
+    height = ((int*)g_renderDevice)[1];
     dimension = height;
     float ys = (float)dimension * DAT_004e1358;
-    width = ((int*)DAT_0056b0ac)[2];
+    width = ((int*)g_renderDevice)[2];
     dimension = width;
     float xs = (float)dimension * DAT_004e1354;
-    uv[0].y = uv[1].y = DAT_005083d8.y * xs;
-    uv[2].y = uv[3].y = (DAT_005083d0.y + DAT_005083d8.y) * xs;
+    uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;
+    uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
     float fade = (s - DAT_004e1348) * DAT_004f2ffc;
-    float offset = (DAT_005083d0.x * s + fade) * DAT_004e138c;
-    float y = DAT_005083d8.x - offset;
+    float offset = (g_paceNoteSize.x * s + fade) * DAT_004e138c;
+    float y = g_paceNoteOrigin.x - offset;
     y *= ys;
-    h = DAT_005083d0.x * ys;
+    h = g_paceNoteSize.x * ys;
     step = DAT_004f2ffc * ys + h;
-    DAT_0056b0ac->vf38(0);
-    Sprite* spr = DAT_0056b0c8->paceNotes;
-    DAT_0056b0ac->vf35(spr);
+    g_renderDevice->vf38(0);
+    Sprite* spr = g_game->paceNotes;
+    g_renderDevice->vf35(spr);
     unsigned i = head;
     for (int n = 4; n; n--) {
         if (used[i]) {
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
-            DAT_0056b0ac->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
+            g_renderDevice->DrawTexturedQuad(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }
         i = (i + 1) & 3;

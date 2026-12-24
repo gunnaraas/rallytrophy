@@ -57,15 +57,15 @@ struct ClockI { BYTE pad[0x24]; int time; };
 // History: analysis/history/unk_46fa80.md
 void WaterAnimator::Update()
 {
-    int now = ((ClockI*)DAT_0056b0ac)->time;
+    int now = ((ClockI*)g_renderDevice)->time;
     *(int*)&stamp = now;
-    float t = (float)(DAT_0056b0d0 & 0xffff);
+    float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
     Texture* tex = owner->textures[frame];
     // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&mesh->material->unk04 = tex;`: commit d3332be).
     mesh->material->texture2 = tex;
-    Vec2 d1 = (velocity1 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
-    Vec2 d2 = (velocity2 * (float)(DAT_0056b0d0 & 0xffff)) / 65536.0f;
+    Vec2 d1 = (velocity1 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
+    Vec2 d2 = (velocity2 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
     EffectVertex* v = mesh->vertices;
     int n = mesh->vertexCount;
     for (int i = 0; i < n; i++, v++) {

@@ -174,14 +174,14 @@ void ReplayMenu::Setup(MenuGame* game)
     if (m_state) {
         return;
     }
-    float x = FA1_LEFT * DAT_0056aea8;
+    float x = FA1_LEFT * g_screenScaleX;
     m_game = game;
     m_state = 1;
-    float y = FA1_TOP * DAT_0056aeac;
+    float y = FA1_TOP * g_screenScaleY;
     labels[0].text = GetText(0x19f);
     labels[0].x = x;
     labels[0].y = y;
-    y = FA1_BACKY * DAT_0056aeac;
+    y = FA1_BACKY * g_screenScaleY;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
@@ -204,43 +204,43 @@ int ReplayMenu::Frame()
     HudPoint mouse;
     int done = 0;
     std::string unused;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     int first = 1;
     RefreshRecords();
     int wait = 0;
     while (PumpMessages(wait) && !done && !picked) {
         int hit;
         m_game->Update();
-        mouse = *(HudPoint*)&DAT_0057ba00;
+        mouse = *(HudPoint*)&g_mouseX;
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             hit = HitTest(mouse, 0, 9);
             if (hit != -1) {
                 m_selected = hit;
             }
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
         int dir = 0;
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             if (m_selected <= 1) {
                 done = 1;
                 continue;
             }
             m_selected = 0;
             dir = 1;
-        } else if (DAT_0057ba28[VK_RETURN]) {
+        } else if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 1) {
                 done = 1;
                 continue;
@@ -253,7 +253,7 @@ int ReplayMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+                g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (FA2_STORE->Load(m_selected - 2)) {
                     m_game->Play(1);
@@ -262,9 +262,9 @@ int ReplayMenu::Frame()
                 }
             }
         }
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir++;
-        } else if (DAT_0057ba28[VK_UP]) {
+        } else if (g_keyPressed[VK_UP]) {
             dir--;
         }
         hit = HitTest(mouse, 0, 9);
@@ -293,16 +293,16 @@ int ReplayMenu::Frame()
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DAT_0056b0c0->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+            g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
                 float cx = m_items[2]->GetTopLeft().x +
@@ -310,7 +310,7 @@ int ReplayMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                DAT_0056b0c0->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+                g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
@@ -325,12 +325,12 @@ int ReplayMenu::Frame()
         Slot3(0);
 #endif
         Draw(0);
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }
@@ -380,34 +380,34 @@ void ReplayMenu::DrawField(int k)
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
-    Color color(DAT_00508c04);
+    Color color(g_menuItemColor);
     ReplayRecord* rec = &records[k];
     char buf[0x20];
     char dateBuf[0x20];
     if (rec->empty) {
         return;
     }
-    float x = DAT_0056aea8 * 485.0f;
-    float y = DAT_0056aeac * 598.0f;
+    float x = g_screenScaleX * 485.0f;
+    float y = g_screenScaleY * 598.0f;
     FA3_L.AssignA(GetText(0x9a));
     FA3_L.AppendA(": ");
     text->color.value = color.value;
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(rec->driver, 0);
-    text->Print(DAT_0056b0ac, x, y, rec->driver, 0, 1.0f, 1.0f);
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(rec->driver, 0);
+    text->Print(g_renderDevice, x, y, rec->driver, 0, 1.0f, 1.0f);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
     FA3_L.AssignA(GetText(0x61));
     FA3_L.AppendA(": ");
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     FA3_L.AssignA(GetText(0x138 + rec->carClass));
-    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
+    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
     FA3_L.AssignA(GetText(0xf9));
     FA3_L.AppendA(": ");
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     FA3_L.AssignB(GetText(0xb4 + rec->rally));
     FA3_L.AppendA(" ");
     BYTE flag = rec->unk6e;
@@ -423,33 +423,33 @@ void ReplayMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     FA3_L.AppendA(buf);
-    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
+    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
     FA3_L.AssignB(GetText(0x1a0));
     FA3_L.AppendD(": ");
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (rec->unk6d) {
         FA3_L.AssignC(GetText(0x1a2));
     } else {
         FA3_L.AssignC(GetText(0x1a1));
     }
-    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(left.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = DAT_0056aeac * 18.0f + y;
-    x = DAT_0056aea8 * 485.0f;
+    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    y = g_screenScaleY * 18.0f + y;
+    x = g_screenScaleX * 485.0f;
     FA3_L.AssignC(GetText(0x171));
     FA3_L.AppendD(": ");
     text->color.value = color.value;
-    text->Print(DAT_0056b0ac, x, y, left.c_str(), 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     GetDateFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     FA3_R.AssignC(dateBuf);
     GetTimeFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     FA3_R.AppendC(" / ");
     FA3_R.AppendC(dateBuf);
-    x = FA3_RIGHT * DAT_0056aea8 - text->GetWidth(right.c_str(), 0);
-    text->Print(DAT_0056b0ac, x, y, right.c_str(), 0, 1.0f, 1.0f);
+    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
+    text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x44cf80
@@ -472,44 +472,44 @@ void ReplayMenu::Draw(int skipPresent)
     MenuGame* game = m_game;
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
-    if (DAT_0056b0ac->BeginScene()) {
-        DAT_0056b0ac->vf38(0);
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->vf38(0);
         game->DrawVideo(0);
-        text->SetColorObj(Color(DAT_00508bfc));
-        text->scaleX = DAT_0056aea8 * 2.0f;
-        text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, FA1_TITLEX * DAT_0056aea8, FA1_TITLEY * DAT_0056aeac, GetText(0x19e), 0, 1.0f, 1.0f);
-        text->SetScale(DAT_0056aea8, DAT_0056aeac);
+        text->SetColorObj(Color(g_menuTitleColor));
+        text->scaleX = g_screenScaleX * 2.0f;
+        text->scaleY = g_screenScaleY * 2.0f;
+        text->Print(g_renderDevice, FA1_TITLEX * g_screenScaleX, FA1_TITLEY * g_screenScaleY, GetText(0x19e), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {
             int sel = (i == m_selected);
             Color col;
-            col.value = sel ? DAT_00508c0c : DAT_00508c04;
+            col.value = sel ? g_menuSelectedColor : g_menuItemColor;
             text->color.value = col.value;
             float x, y;
             if (i < 2) {
                 y = labels[i].y;
                 x = labels[i].x;
-                text->Print(DAT_0056b0ac, x, y, labels[i].text.c_str(), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, x, y, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             } else {
-                x = FA1_COLX * DAT_0056aea8;
-                y = ((i - 2) * FA1_PITCH + FA1_ROWY) * DAT_0056aeac;
+                x = FA1_COLX * g_screenScaleX;
+                y = ((i - 2) * FA1_PITCH + FA1_ROWY) * g_screenScaleY;
                 if (records[i - 2].empty)
-                    text->Print(DAT_0056b0ac, x, y, GetText(0x27), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else
-                    text->Print(DAT_0056b0ac, x, y, records[i - 2].label, 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, records[i - 2].label, 0, 1.0f, 1.0f);
             }
         }
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        DAT_0056b0c8->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        DrawCursor(*DAT_0056b0c0->GetPosition());
-        DAT_0056b0ac->EndScene();
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
         if (skipPresent != 1) {
-            DAT_0056b0ac->Present();
+            g_renderDevice->Present();
         }
     }
 }

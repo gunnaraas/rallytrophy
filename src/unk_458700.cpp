@@ -14,9 +14,9 @@
 
 extern float DAT_004e13e0;             // 1000000.0f
 extern float DAT_004e1bac, DAT_004e1bb0, DAT_004e1bb4, DAT_004e1bb8, DAT_004e1bbc, DAT_004e1bc0; // input ramp rates
-extern int DAT_00501308;               // mirror enabled
-extern int DAT_0050130c;
-extern int DAT_00501310;               // HUD gauges enabled
+extern int g_mirrorEnabled;               // mirror enabled [0x501308]
+extern int g_nameTagsEnabled;  // 0x50130c
+extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
 
 // FUNCTION: RALLYTROPHY 0x458700
 CarInput::CarInput(HWND window, void* unused)
@@ -34,17 +34,17 @@ CarInput::CarInput(HWND window, void* unused)
     effect70 = 0;
     effect74 = 0;
     effect78 = 0;
-    if (DAT_0056b0b4) {
-        DAT_0056b0b4->Refresh();
-        if (DAT_00501408) {
-            int saturation = 10000 - DAT_00501410 * 70;
-            DAT_0056b0b4->SetForceGain(0x400, DAT_0050140c * 100);
-            DAT_0056b0b4->SetSaturation(saturation);
-            DAT_0056b0b4->SetDeadZone(DAT_00501414 * 25);
-            effect70 = DAT_0056b0b4->CreateEffect(0x400, 4, 1);
-            effect6c = DAT_0056b0b4->CreateEffect(0x400, 8, 1);
-            effect74 = DAT_0056b0b4->CreateEffect(0x400, 0x40, 1);
-            effect78 = DAT_0056b0b4->CreateEffect(0x400, 0x40, 1);
+    if (g_controllerInput) {
+        g_controllerInput->Refresh();
+        if (g_forceFeedbackEnabled) {
+            int saturation = 10000 - g_forceSensitivity * 70;
+            g_controllerInput->SetForceGain(0x400, g_forceLevel * 100);
+            g_controllerInput->SetSaturation(saturation);
+            g_controllerInput->SetDeadZone(g_forceDeadZone * 25);
+            effect70 = g_controllerInput->CreateEffect(0x400, 4, 1);
+            effect6c = g_controllerInput->CreateEffect(0x400, 8, 1);
+            effect74 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
+            effect78 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
         }
     }
     Reset();
@@ -65,8 +65,8 @@ CarInput::~CarInput()
     if (effect78) {
         effect78->Stop();
     }
-    if (DAT_0056b0b4) {
-        DAT_0056b0b4->Unacquire();
+    if (g_controllerInput) {
+        g_controllerInput->Unacquire();
     }
     if (device) {
         delete device;
@@ -203,19 +203,19 @@ void CarInput::RequestCameraChange()
 // FUNCTION: RALLYTROPHY 0x458a70
 void CarInput::ToggleMirror()
 {
-    DAT_00501308 = !DAT_00501308;
+    g_mirrorEnabled = !g_mirrorEnabled;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a90
 void CarInput::FUN_00458a90()
 {
-    DAT_0050130c ^= 1;
+    g_nameTagsEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458aa0
 void CarInput::ToggleGauges()
 {
-    DAT_00501310 ^= 1;
+    g_gaugesEnabled ^= 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458ab0
@@ -236,7 +236,7 @@ void CarInput::UpdateDemo()
 {
     step = 0;
     gearRequest = -10;
-    if (DAT_0056b0b4 && DAT_0056b0b4->Poll(this, 1)) {
+    if (g_controllerInput && g_controllerInput->Poll(this, 1)) {
         if (effect70) {
             effect70->Start();
         }
@@ -342,7 +342,7 @@ Car* car = carPtr;
     }
     step = 0;
     gearRequest = -10;
-    if (DAT_0056b0b4) {
+    if (g_controllerInput) {
         bool fireA = false;
         bool fireB = false;
         timerA -= dtMs;
@@ -438,7 +438,7 @@ Car* car = carPtr;
                 effect78->SetParameters(rumble, period * 2, 0);
             }
         }
-        if (DAT_0056b0b4->Poll(this, 1)) {
+        if (g_controllerInput->Poll(this, 1)) {
             if (effect70) {
                 effect70->Start();
             }

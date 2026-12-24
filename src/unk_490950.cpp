@@ -19,11 +19,11 @@
 #include "unk_441370.h"
 #include "unk_4303e0.h"
 
-extern ConfigKey DAT_004ff3e8[];       // 58 keys of data/settings/cpuNN.ini
-extern char DAT_004ff5b8[];            // "data/settings/cpu01.ini" (digits patched)
-extern char DAT_004ff5d0[];            // "Track1Rate1" (digits patched)
+extern ConfigKey g_cpuKeys[];       // 58 keys of data/settings/cpuNN.ini [0x4ff3e8]
+extern char g_cpuIniPath[];            // "data/settings/cpu01.ini" (digits patched) [0x4ff5b8]
+extern char g_trackRateKey[];            // "Track1Rate1" (digits patched) [0x4ff5d0]
 extern int DAT_00501460;
-extern int DAT_0050132c;
+extern int g_difficulty;  // 0x50132c
 
 // File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
 // in unk_4303e0.h, 0x20 bytes each) that Car's constructor takes as its set-up block.
@@ -159,21 +159,21 @@ Player::Player(PlayerKind kind, int index)
     local = 0;
     roundState = 3;
     aiTable = new float[50];
-    DAT_004ff5b8[0x11] = '0' + index / 10;
-    DAT_004ff5b8[0x12] = '0' + index % 10;
+    g_cpuIniPath[0x11] = '0' + index / 10;
+    g_cpuIniPath[0x12] = '0' + index % 10;
     Config config;
-    config.Define(DAT_004ff3e8, 58);
-    config.Load(DAT_004ff5b8, true, false, 0);
+    config.Define(g_cpuKeys, 58);
+    config.Load(g_cpuIniPath, true, false, 0);
     strcpy(name, config.GetString("Name"));
     unk20 = config.GetInt("Nationality");
     if (DAT_00501460) {
-        switch (DAT_0050132c) {
+        switch (g_difficulty) {
         case 0: carModel = config.GetInt("CarModelFTCNovice"); break;
         case 2: carModel = config.GetInt("CarModelFTCExpert"); break;
         default: carModel = config.GetInt("CarModelFTCIntermediate"); break;
         }
     } else {
-        switch (DAT_0050132c) {
+        switch (g_difficulty) {
         case 0: carModel = config.GetInt("CarModelNovice"); break;
         case 2: carModel = config.GetInt("CarModelExpert"); break;
         default: carModel = config.GetInt("CarModelIntermediate"); break;
@@ -193,10 +193,10 @@ Player::Player(PlayerKind kind, int index)
     float* rate;
     int t;
     for (t = 0, rate = ai + 10; t < 5; t++) {
-        DAT_004ff5d0[5] = '1' + t;
+        g_trackRateKey[5] = '1' + t;
         for (int r = 0; r < 8; r++, rate++) {
-            DAT_004ff5d0[10] = '1' + r;
-            *rate = config.GetFloat(DAT_004ff5d0);
+            g_trackRateKey[10] = '1' + r;
+            *rate = config.GetFloat(g_trackRateKey);
         }
     }
     config.Close();
@@ -234,14 +234,14 @@ void Player::SetRetired(int retire, int time)
     }
 }
 
-extern int DAT_00501420;
-extern int DAT_00501424;
-extern int DAT_00501428;
-extern int DAT_0050142c;
-extern int DAT_004ff5dc[];
-extern int DAT_004ff5f0[];
-extern int DAT_00501454;
-extern int DAT_00501458;
+extern int g_opponentDetail;  // 0x501420
+extern int g_playerDetail;  // 0x501424
+extern int g_effectDetail;  // 0x501428
+extern int g_reflectionDetail;  // 0x50142c
+extern int g_opponentReflectionLimit[];  // 0x4ff5dc
+extern int g_opponentEffectLimit[];  // 0x4ff5f0
+extern int g_networkGame;  // 0x501454
+extern int g_arcadeMode;  // 0x501458
 
 // FUNCTION: RALLYTROPHY 0x491130
 // Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
@@ -252,22 +252,22 @@ void Player::CreateCar()
     if (car || roundState == 3) {
         return;
     }
-    if (DAT_00501458 && !DAT_00501454) {
+    if (g_arcadeMode && !g_networkGame) {
         ai = new AIDriver(this);
     }
 
     int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
-    int a = DAT_00501428, b = DAT_0050142c, mode = 0, flag = 1, index;
+    int a = g_effectDetail, b = g_reflectionDetail, mode = 0, flag = 1, index;
     CarTextureCache* setup;
     if (isLocal) {
-        index = DAT_00501424;
-        setup = &DAT_0056b0c8->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
+        index = g_playerDetail;
+        setup = &g_game->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
         mode = 1;
     } else {
-        index = DAT_00501420;
-        if (b > DAT_004ff5dc[index]) b = DAT_004ff5dc[index];
-        if (a > DAT_004ff5f0[index]) a = DAT_004ff5f0[index];
-        setup = &DAT_0056b0c8->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
+        index = g_opponentDetail;
+        if (b > g_opponentReflectionLimit[index]) b = g_opponentReflectionLimit[index];
+        if (a > g_opponentEffectLimit[index]) a = g_opponentEffectLimit[index];
+        setup = &g_game->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
     }
     if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, carModel, index, b, flag, a, mode);
@@ -414,7 +414,7 @@ int Player::GetStageTime()
 // Convert the biased field in two steps (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt`.
 // Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
 // History: analysis/history/unk_490950.md
-void FUN_00491c10(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
+void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
 {
     float dt = to->time - from->time;
     float inv = 1.0f / dt;
@@ -508,9 +508,9 @@ int Player::HandleMessage(const void* data, int size)
         splitTimes[1 + msg->stage] = msg->time;
         splitsPassed = msg->stage + 1;
         unk1a20 = distance;
-        Stage* stage = DAT_00501450->m_stage;
+        Stage* stage = g_netRace->m_stage;
         int perSection = stage->sectionCount;
-        int total = DAT_00501468 * perSection;
+        int total = g_lapCount * perSection;
         if (splitsPassed % perSection == 0) {
             int sections = laps;
             int delta = msg->time;
@@ -685,13 +685,13 @@ void Player::InterpolateInput(int t)
     }
     if (next) {
         if (!samples.interpolating || samples.timeFrom != latest || samples.timeTo != nextTime) {
-            FUN_00491c10(&samples, cur, next, 1);
+            BuildSampleSlopes(&samples, cur, next, 1);
             samples.timeFrom = latest;
             samples.timeTo = nextTime;
             samples.interpolating = 1;
         }
     } else if (samples.timeTo != before || samples.timeFrom != latest) {
-        FUN_00491c10(&samples, prev, cur, 0);
+        BuildSampleSlopes(&samples, prev, cur, 0);
         short word = cur->unkc;
         samples.timeFrom = latest;
         samples.timeTo = before;

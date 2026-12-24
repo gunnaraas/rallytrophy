@@ -42,7 +42,7 @@ public:
     Z6_Entry table[32];                // 0x5b10
     int unk5c10;                       // 0x5c10
 };
-#define Z6_DATA ((Z6_GameData*)DAT_0056b0c8)
+#define Z6_DATA ((Z6_GameData*)g_game)
 // 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
 // struct Z6_MenuView {
 //     BYTE unk0[0x2df4];
@@ -63,11 +63,11 @@ struct C4_Icon {
 };
 #endif
 
-extern int DAT_004f8d14[];             // text ids by m_rallyInfo[3]
-extern int DAT_004f8d24[];             // by m_ghostMode
-extern int DAT_004f8d2c[];             // by m_damage
-extern int DAT_004f8d34[];             // by m_cars
-extern const char* DAT_004f8d44[];     // by m_option4 (filled by the ctor, 0x43a3c0)
+extern int g_rallyOptionTextIds[];             // text ids by m_rallyInfo[3] [0x4f8d14]
+extern int g_ghostModeTextIds[];             // by m_ghostMode [0x4f8d24]
+extern int g_damageTextIds[];             // by m_damage [0x4f8d2c]
+extern int g_carsTextIds[];             // by m_cars [0x4f8d34]
+extern const char* g_kickoutTexts[];     // by m_option4 (filled by the ctor, 0x43a3c0) [0x4f8d44]
 // ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
 // 2026-12-23 (iteration 321): the std::string stand-ins below are gone: LobbyScreen::Draw uses std::string itself, and VC6 then makes the
 // original's inline / call choice at every row. Old text:
@@ -150,7 +150,7 @@ LobbyScreen::LobbyScreen()
     unk24 = 0;
     unk28 = 0;
     m_selected = 1;
-    DAT_004f8d44[0] = GetText(0x28);
+    g_kickoutTexts[0] = GetText(0x28);
 }
 
 // FUNCTION: RALLYTROPHY 0x43a420
@@ -204,8 +204,8 @@ void LobbyScreen::Setup(MenuGame* game)
     unk28->unk18 = 5;
     unk28->unk1c = 6;
     unk28->unk24 = 2;
-    unk24->texture->Upload(DAT_0056b0ac);
-    unk28->texture->Upload(DAT_0056b0ac);
+    unk24->texture->Upload(g_renderDevice);
+    unk28->texture->Upload(g_renderDevice);
     Begin(game);
 }
 
@@ -253,11 +253,11 @@ int LobbyScreen::Frame()
     int wait = 0;
     int quit = 0;
     HudPoint mouse;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     Layout();
     int finished = 0;
-    DAT_0056b0bc->ClearKeys();
+    g_keyboardInput->ClearKeys();
     int first = 1;
     unk2c = 0;
     int entered = 0;
@@ -266,8 +266,8 @@ int LobbyScreen::Frame()
         m_game->Update();
         NetRace* n = net;
         n->ServiceNetwork();
-        mouse = *(HudPoint*)&DAT_0057ba00;
-        if (!entered && DAT_0056b0b8->GetStatus() == 1) {
+        mouse = *(HudPoint*)&g_mouseX;
+        if (!entered && g_netSession->GetStatus() == 1) {
             Player* player = n->m_localPlayer;
             entered = 1;
             player->Lock();
@@ -275,8 +275,8 @@ int LobbyScreen::Frame()
             int unk = Z6_DATA->unk5c10;
             player->carModel = cls + 1;
             player->unk24 = unk;
-            player->SetName(DAT_00501338[0]);
-            player->unk20 = DAT_005013ec[0];
+            player->SetName(g_playerNames[0]);
+            player->unk20 = g_playerIcons[0];
             player->Unlock();
             n->SendPlayerInfo();
             if (n->m_host) {
@@ -285,11 +285,11 @@ int LobbyScreen::Frame()
                 n->SendState(1);
             }
         }
-        if (DAT_0056b0b8->GetStatus() == 1) {
+        if (g_netSession->GetStatus() == 1) {
             int cls = Z6_DATA->table[Z6_DATA->index].value;
             int bit = 1 << cls;
-            int cars = DAT_0056b0b8->m_cars;
-            if (!(DAT_005014e0[cars] & bit)) {
+            int cars = g_netSession->m_cars;
+            if (!(g_availableCarMasks[cars] & bit)) {
                 n->SendState(1);
                 n->ServiceNetwork();
                 joined = 1;
@@ -299,31 +299,31 @@ int LobbyScreen::Frame()
         }
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             int hit = HitTest(mouse, 0, 2);
             if (hit != -1) {
                 m_selected = hit;
             }
         }
-        if (DAT_0057ba43) {
+        if (g_keyPressedEscape) {
             if (m_game->ConfirmExit(this)) {
                 quit = 1;
             }
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba35) {
+        if (g_keyPressedReturn) {
             switch (m_selected) {
             case 0:
                 if (unk2c == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
-                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
-                    DAT_0056b0bc->ClearKeys();
+                    g_game->menu.Run((MenuGame*)g_game, net);
+                    g_keyboardInput->ClearKeys();
                 }
                 break;
             case 1:
@@ -337,7 +337,7 @@ int LobbyScreen::Frame()
                         } else {
                             m_game->Play(3);
                         }
-                    } else if (DAT_0056b0b8->GetStatus() == 1 && entered) {
+                    } else if (g_netSession->GetStatus() == 1 && entered) {
                         m->SendState(2);
                         unk2c = 1;
                     }
@@ -362,10 +362,10 @@ int LobbyScreen::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba50) {
+        if (g_keyPressedDown) {
             dir = 1;
         }
-        if (DAT_0057ba4e) {
+        if (g_keyPressedUp) {
             dir--;
         }
         if (dir != 0) {
@@ -380,7 +380,7 @@ int LobbyScreen::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            SetCursorPos((int)(cx * DAT_0056aea8), (int)(cy * DAT_0056aeac));
+            SetCursorPos((int)(cx * g_screenScaleX), (int)(cy * g_screenScaleY));
         }
         int hit = HitTest(mouse, 0, 2);
         if (hit != -1 && dir == 0) {
@@ -389,24 +389,24 @@ int LobbyScreen::Frame()
             }
             m_selected = hit;
         }
-        if (DAT_0057ba20) {
+        if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[2]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[2]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[0]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
-                    DAT_0056b0c8->menu.Run((MenuGame*)DAT_0056b0c8, net);
+                    g_game->menu.Run((MenuGame*)g_game, net);
                 }
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_items[1]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (unk2c == 0) {
                     NetRace* m2 = net;
@@ -418,16 +418,16 @@ int LobbyScreen::Frame()
                         } else {
                             m_game->Play(3);
                         }
-                    } else if (DAT_0056b0b8->GetStatus() == 1 && entered) {
+                    } else if (g_netSession->GetStatus() == 1 && entered) {
                         m2->SendState(2);
                         unk2c = 1;
                     }
                 }
             }
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
         Slot3(0);
 #endif
@@ -452,31 +452,31 @@ void LobbyScreen::BuildRects()
     HudPoint uv[4];
     HudPoint pos[4];
     Color white;
-    float x = DAT_0056aea8 * 47.0f;
-    float y = DAT_0056aeac * 355.0f;
+    float x = g_screenScaleX * 47.0f;
+    float y = g_screenScaleY * 355.0f;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
     pos[0].x = pos[3].x = x;
     pos[0].y = pos[1].y = y;
-    pos[1].x = pos[2].x = DAT_0056aea8 * 896.0f + x;
-    pos[2].y = pos[3].y = DAT_0056aeac * 256.0f + y;
+    pos[1].x = pos[2].x = g_screenScaleX * 896.0f + x;
+    pos[2].y = pos[3].y = g_screenScaleY * 256.0f + y;
     white.value = -1;
-    DAT_0056b0ac->vf35(unk24);
+    g_renderDevice->vf35(unk24);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
-    float w = DAT_0056aea8; w *= 512.0f;
-    float h = DAT_0056aeac; h *= 256.0f;
-    float x2 = DAT_0056aea8 * 432.0f;
-    float y2 = DAT_0056aeac * 205.0f;
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    float w = g_screenScaleX; w *= 512.0f;
+    float h = g_screenScaleY; h *= 256.0f;
+    float x2 = g_screenScaleX * 432.0f;
+    float y2 = g_screenScaleY * 205.0f;
     pos[0].x = pos[3].x = x2;
     pos[0].y = pos[1].y = y2;
     pos[1].x = pos[2].x = w + x2;
     pos[2].y = pos[3].y = h + y2;
-    DAT_0056b0ac->vf35(unk28);
+    g_renderDevice->vf35(unk28);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
-    DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
+    g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 #include "hud_pair.h"
@@ -590,32 +590,32 @@ void LobbyScreen::Draw(int noPresent)
 {
     WrappedGlyphFont* big = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
-    big->SetScale(DAT_0056aea8, DAT_0056aeac);
-    float x0 = DAT_0056aea8 * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
-    float colA = DAT_0056aea8 * 88.0f, colB = DAT_0056aea8 * 345.0f, colC = DAT_0056aea8 * 630.0f, colD = DAT_0056aea8 * 880.0f, colE = DAT_0056aea8 * 920.0f;
-    float rowTop = DAT_0056aeac * 362.0f, lineH = DAT_0056aeac * 32.0f, rowH = DAT_0056aeac * 20.0f, rowBot = DAT_0056aeac * 585.0f;
-    float colF = DAT_0056aea8 * 450.0f;
-    float rowY = DAT_0056aeac * 210.0f;
+    big->SetScale(g_screenScaleX, g_screenScaleY);
+    float x0 = g_screenScaleX * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
+    float colA = g_screenScaleX * 88.0f, colB = g_screenScaleX * 345.0f, colC = g_screenScaleX * 630.0f, colD = g_screenScaleX * 880.0f, colE = g_screenScaleX * 920.0f;
+    float rowTop = g_screenScaleY * 362.0f, lineH = g_screenScaleY * 32.0f, rowH = g_screenScaleY * 20.0f, rowBot = g_screenScaleY * 585.0f;
+    float colF = g_screenScaleX * 450.0f;
+    float rowY = g_screenScaleY * 210.0f;
     std::string line;
     m_game->UpdateVideo();
-    if (DAT_0056b0ac->BeginScene()) {
-        DAT_0056b0ac->vf38(0);
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->vf38(0);
         m_game->DrawVideo(0);
-        text->SetColorObj(Color(DAT_00508bfc));
-        text->scaleX = DAT_0056aea8 * 2.0f;
-        text->scaleY = DAT_0056aeac * 2.0f;
-        text->Print(DAT_0056b0ac, LL_TitleX * DAT_0056aea8, LL_TitleY * DAT_0056aeac, GetText(0x12d), 0, 1.0f, 1.0f);
-        text->SetScale(DAT_0056aea8, DAT_0056aeac);
+        text->SetColorObj(Color(g_menuTitleColor));
+        text->scaleX = g_screenScaleX * 2.0f;
+        text->scaleY = g_screenScaleY * 2.0f;
+        text->Print(g_renderDevice, LL_TitleX * g_screenScaleX, LL_TitleY * g_screenScaleY, GetText(0x12d), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
         BuildRects();
         Color white(0xffffffff);
         text->SetColorObj(white);
-        text->Print(DAT_0056b0ac, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colB, rowTop, GetText(0x61), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colC, rowTop, GetText(0x132), 0, 1.0f, 1.0f);
-        text->Print(DAT_0056b0ac, colE - text->GetWidth(GetText(0x131), 0), rowTop, GetText(0x131), 0, 1.0f,
+        text->Print(g_renderDevice, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, colB, rowTop, GetText(0x61), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, colC, rowTop, GetText(0x132), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, colE - text->GetWidth(GetText(0x131), 0), rowTop, GetText(0x131), 0, 1.0f,
                     1.0f);
         count = 0;
-        if (DAT_0056b0b8->GetStatus() == 1) {
+        if (g_netSession->GetStatus() == 1) {
             // Snapshot the players under the session lock.
             net->Lock();
             count = net->m_players.size();
@@ -634,8 +634,8 @@ void LobbyScreen::Draw(int noPresent)
             net->Unlock();
             big->SetColor(ColorArg(0xff000000));
             float ly = rowTop + lineH;
-            big->scaleX = DAT_0056aea8 * 1.5f;
-            big->scaleY = DAT_0056aeac * 1.5f;
+            big->scaleX = g_screenScaleX * 1.5f;
+            big->scaleY = g_screenScaleY * 1.5f;
             for (int k = 0; k < count; k++) {
                 LobbyEntry* e = &entries[k];
 #if 0 // 2026-12-19 (iteration 273): the icon is the player-name screen's cell (Game::playerName.cells at Game + 0x14cc + 0x248 = 0x1714 =
@@ -643,8 +643,8 @@ void LobbyScreen::Draw(int noPresent)
                 C4_Icon* icon = &((C4_Icon*)DAT_0056b0c8)[e->unk20 + 0xd3];
                 DAT_0056b0ac->vf35(icon->sprite);
 #endif
-                SpriteCell* icon = &DAT_0056b0c8->playerName.cells[e->unk20];
-                DAT_0056b0ac->vf35(icon->texture);
+                SpriteCell* icon = &g_game->playerName.cells[e->unk20];
+                g_renderDevice->vf35(icon->texture);
                 HudPoint uv[4];
                 HudPoint pos[4];
                 Color col(0xffffffff);
@@ -666,75 +666,75 @@ void LobbyScreen::Draw(int noPresent)
                 uv[1].y = icon->uv[0].y;
                 uv[3].x = icon->uv[0].x;
                 uv[3].y = icon->uv[1].y;
-                float x1 = DAT_0056aea8 * icon->width * 0.5f;
-                float hh = DAT_0056aeac * icon->height * 0.5f; // original: rounded to a float slot before + ly
+                float x1 = g_screenScaleX * icon->width * 0.5f;
+                float hh = g_screenScaleY * icon->height * 0.5f; // original: rounded to a float slot before + ly
                 pos[0].x = pos[3].x = x0;
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
                 pos[2].y = pos[3].y = hh + ly;
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-                DAT_0056b0ac->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
-                big->Print(DAT_0056b0ac, colA, ly, e->name, 0, 1.0f, 1.0f);
-                big->Printf(DAT_0056b0ac, colD, ly, "%i", e->ping);
+                g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                big->Print(g_renderDevice, colA, ly, e->name, 0, 1.0f, 1.0f);
+                big->Printf(g_renderDevice, colD, ly, "%i", e->ping);
                 // 2026-12-23 (iteration 318): the state text chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690
                 // (`const char* s; if (...) s = GetText(..); else s = GetText(..);`): the original's push id / shared GetText
                 // before the 1.0 arguments. Previous lines: commit 66df2da8.
                 const char* state;
                 if (e->state == 2) {
-                    big->Print(DAT_0056b0ac, colB, ly, GetText(e->unk28 + 0x138), 0, 1.0f, 1.0f);
+                    big->Print(g_renderDevice, colB, ly, GetText(e->unk28 + 0x138), 0, 1.0f, 1.0f);
                     state = GetText(0x130);
                 } else {
                     state = GetText(0x12f);
                 }
-                big->Print(DAT_0056b0ac, colC, ly, state, 0, 1.0f, 1.0f);
+                big->Print(g_renderDevice, colC, ly, state, 0, 1.0f, 1.0f);
                 ly += lineH;
             }
-            big->SetScale(DAT_0056aea8, DAT_0056aeac);
+            big->SetScale(g_screenScaleX, g_screenScaleY);
             // Session description, one "label: value" line per row.
             line = GetText(0x19);
             line += ": ";
-            line += GetText(RallyInfo(DAT_0056b0b8, 0) + 0xb4);
-            big->Print(DAT_0056b0ac, colF, rowY, line.c_str(), 0, 1.0f, 1.0f);
+            line += GetText(RallyInfo(g_netSession, 0) + 0xb4);
+            big->Print(g_renderDevice, colF, rowY, line.c_str(), 0, 1.0f, 1.0f);
             float y = rowY + rowH;
             line = GetText(0x133);
             line += ": ";
-            if (RallyInfo(DAT_0056b0b8, 2)) {
+            if (RallyInfo(g_netSession, 2)) {
                 line += GetText(0x2a);
                 line += " ";
             }
-            line += GetText(DAT_004f8d14[RallyInfo(DAT_0056b0b8, 3)]);
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            line += GetText(g_rallyOptionTextIds[RallyInfo(g_netSession, 3)]);
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x1a);
             line += ": ";
             char buf[32];
-            itoa(RallyInfo(DAT_0056b0b8, 1), buf, 10);
+            itoa(RallyInfo(g_netSession, 1), buf, 10);
             line += buf;
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11a);
             line += ": ";
-            line += GetText(DAT_004f8d24[GhostMode(DAT_0056b0b8)]);
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            line += GetText(g_ghostModeTextIds[GhostMode(g_netSession)]);
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x119);
             line += ": ";
-            line += GetText(DAT_004f8d2c[Damage(DAT_0056b0b8)]);
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            line += GetText(g_damageTextIds[Damage(g_netSession)]);
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11c);
             line += ": ";
-            line += GetText(DAT_004f8d34[Cars(DAT_0056b0b8)]);
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            line += GetText(g_carsTextIds[Cars(g_netSession)]);
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11b);
             line += ": ";
-            line += DAT_004f8d44[Option4(DAT_0056b0b8)];
-            big->Print(DAT_0056b0ac, colF, y, line.c_str(), 0, 1.0f, 1.0f);
+            line += g_kickoutTexts[Option4(g_netSession)];
+            big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }
 
         // Connection status, centred.
-        int connection = DAT_0056b0b8->GetStatus();
+        int connection = g_netSession->GetStatus();
         const char* status = 0;
         switch (connection) {
         case -1:
@@ -744,7 +744,7 @@ void LobbyScreen::Draw(int noPresent)
             status = GetText(0x120);
             break;
         case 1:
-            if (IsJoined(DAT_0056b0b8)) {
+            if (IsJoined(g_netSession)) {
                 if (!IsHost(net)) {
                     status = GetText(0x11e);
                 } else {
@@ -757,45 +757,45 @@ void LobbyScreen::Draw(int noPresent)
         }
         // 2026-12-22 (iteration 304): one local, updated in place, as in the original (previous lines: commit 9fb7134f).
         // 2026-12-23 (iteration 321): one expression (raw insdiff 261 -> 129 lines, measured, not traced). Previous lines: commit 2339871e.
-        float x = DAT_0056aea8 * 512.0f - text->GetWidth(status, 0) * 0.5f;
-        text->Print(DAT_0056b0ac, x, rowBot, status, 0, 1.0f, 1.0f);
+        float x = g_screenScaleX * 512.0f - text->GetWidth(status, 0) * 0.5f;
+        text->Print(g_renderDevice, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
-        float bx = DAT_0056aea8 * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
-        float by = DAT_0056aeac * 262.0f;
+        float bx = g_screenScaleX * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
+        float by = g_screenScaleY * 262.0f;
         // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
-        DAT_0056b0c8->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
+        g_game->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
             int selected = (j == Selected(this));
             Color col;
-            col.value = selected ? DAT_00508c0c : DAT_00508c04;
+            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
             text->SetColorObj(col);
             switch (j) {
             case 0:
-                text->Print(DAT_0056b0ac, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);
                 break;
             case 1:
                 if (IsHost(net)) {
-                    text->Print(DAT_0056b0ac, bx, by, GetText(ReadyText(this, 0x7d)), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, bx, by, GetText(ReadyText(this, 0x7d)), 0, 1.0f, 1.0f);
                 } else {
-                    text->Print(DAT_0056b0ac, bx, by, GetText(ReadyText(this, 0x17)), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, bx, by, GetText(ReadyText(this, 0x17)), 0, 1.0f, 1.0f);
                 }
                 break;
             case 2:
-                by = LL_BackY * DAT_0056aeac;
-                text->Print(DAT_0056b0ac, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
+                by = LL_BackY * g_screenScaleY;
+                text->Print(g_renderDevice, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }
-            by += DAT_0056aeac * 42.0f;
+            by += g_screenScaleY * 42.0f;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        DrawCursor(*DAT_0056b0c0->GetPosition());
-        DAT_0056b0ac->EndScene();
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
         if (noPresent != 1) {
-            DAT_0056b0ac->Present();
+            g_renderDevice->Present();
         }
     }
-    big->SetScale(DAT_0056aea8, DAT_0056aeac);
+    big->SetScale(g_screenScaleX, g_screenScaleY);
 }
 
 // FUNCTION: RALLYTROPHY 0x43c560

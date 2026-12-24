@@ -14,9 +14,9 @@
 #include "float_to_int.h"
 
 struct SinCos { float cos, sin; };
-extern SinCos DAT_00561ec0[1024]; // sin/cos table
-extern float DAT_00561b98[]; // 2x2 sprite offsets
-extern float DAT_00561cb8[]; // 8x8 sprite cell origins
+extern SinCos g_rotationTable[1024]; // sin/cos table [0x561ec0]
+extern float g_uvOffsets16[]; // 2x2 sprite offsets [0x561b98]
+extern float g_uvCells16[]; // 8x8 sprite cell origins [0x561cb8]
 
 static const float kDamp = 0.1f;                      // 0x4e20f0
 static const float kFadeAt = 0.2f;                    // 0x4e20f4
@@ -123,8 +123,8 @@ void ExhaustSmoke::Update(float dt)
             particles = p;
             p->age = (dt + dt) + p->age;
         } else {
-            p->next = DAT_0056ae90.head;
-            DAT_0056ae90.head = p;
+            p->next = g_particlePool.head;
+            g_particlePool.head = p;
         }
         p = next;
     }
@@ -167,8 +167,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
-            a = *right * (p->size * DAT_00561ec0[idx].cos) + *up * (p->size * DAT_00561ec0[idx].sin);
-            b = *right * (-p->size * DAT_00561ec0[idx].sin) + *up * (p->size * DAT_00561ec0[idx].cos);
+            a = *right * (p->size * g_rotationTable[idx].cos) + *up * (p->size * g_rotationTable[idx].sin);
+            b = *right * (-p->size * g_rotationTable[idx].sin) + *up * (p->size * g_rotationTable[idx].cos);
             v[0].position = (p->position - a) + b;
             v[1].position = (p->position + a) + b;
             v[2].position = (p->position + a) - b;
@@ -179,8 +179,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
             v[3].color = p->color;
             int col = p->frame & 3;
             int row = p->frame >> 4;
-            v[0].u = v[3].u = DAT_00561b98[col * 2] + DAT_00561cb8[row * 2];
-            v[0].v = v[1].v = DAT_00561b98[col * 2 + 1] + DAT_00561cb8[row * 2 + 1];
+            v[0].u = v[3].u = g_uvOffsets16[col * 2] + g_uvCells16[row * 2];
+            v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
             v[1].u = v[2].u = v[3].u + 0.0625f;
             v[2].v = v[3].v = v[1].v + 0.0625f;
             device->DrawQuad(v, texture, depth);
@@ -205,11 +205,11 @@ extern "C" void __cdecl RT_Smoke_Scale(void);
 // History: analysis/history/unk_478020.md
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
-    if (!DAT_0056ae90.head) {
-        DAT_0056ae90.Grow();
+    if (!g_particlePool.head) {
+        g_particlePool.Grow();
     }
-    Particle* p = DAT_0056ae90.head;
-    DAT_0056ae90.head = p->next;
+    Particle* p = g_particlePool.head;
+    g_particlePool.head = p->next;
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     float r3 = rand() * kInv32767;

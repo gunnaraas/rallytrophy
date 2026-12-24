@@ -72,40 +72,40 @@ void StoreInstallPath(void)
 {
     int i;
 
-    DAT_0056b300[0] = 0;
-    GetModuleFileNameA(0, DAT_0056b300, sizeof(DAT_0056b300));
+    g_installPath[0] = 0;
+    GetModuleFileNameA(0, g_installPath, sizeof(g_installPath));
 
-    for (i = strlen(DAT_0056b300) - 1; i > 0; i--) {
-        if (DAT_0056b300[i] == '/' || DAT_0056b300[i] == '\\') {
+    for (i = strlen(g_installPath) - 1; i > 0; i--) {
+        if (g_installPath[i] == '/' || g_installPath[i] == '\\') {
             break;
         }
     }
     if (i > 0) {
-        DAT_0056b300[i] = 0;
+        g_installPath[i] = 0;
     }
 
-    SetRegistryString(DAT_0056b0a8, DAT_00501634, DAT_0056b300);
+    SetRegistryString(g_registryKey, g_hdPathValueName, g_installPath);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1b40
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showCommand)
 {
     srand(timeGetTime());
-    RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Bugbear\\Rally Trophy", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &DAT_0056b0a8, NULL);
+    RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Bugbear\\Rally Trophy", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &g_registryKey, NULL);
     StoreInstallPath();
     if (commandLine && (!_stricmp(commandLine, "setup") || !_stricmp(commandLine, "-setup"))) {
-        DAT_0056b998 = 1;
+        g_setupOnly = 1;
     }
     CoInitializeEx(NULL, 0);
-    DAT_0056b0c4 = new CommandLine(commandLine);
-    for (int i = 0; i < DAT_0056b0c4->GetCount(); i++) {
-        if (!_stricmp(DAT_0056b0c4->GetArg(i), "/s")) {
-            DAT_00501471 = 1;
-        } else if (!_stricmp(DAT_0056b0c4->GetArg(i), "/r")) {
-            DAT_00501472 = 1;
+    g_commandLine = new CommandLine(commandLine);
+    for (int i = 0; i < g_commandLine->GetCount(); i++) {
+        if (!_stricmp(g_commandLine->GetArg(i), "/s")) {
+            g_sessionScores = 1;
+        } else if (!_stricmp(g_commandLine->GetArg(i), "/r")) {
+            g_relayRace = 1;
         }
     }
-    DAT_0056b98c = LoadIconA(instance, MAKEINTRESOURCE(0x66));
+    g_appIcon = LoadIconA(instance, MAKEINTRESOURCE(0x66));
     SaveFpuControlWord();
 
     try {
@@ -114,18 +114,18 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
             LoadLanguageList();
             LoadSettingsFile("data/device.cfg");
             LoadProgressFile("data/options.cfg");
-            if (!DAT_0056b998 && !(DAT_0056b0d8[0] & 1) && !PromptProductKey(instance)) {
+            if (!g_setupOnly && !(g_productKeyBlob[0] & 1) && !PromptProductKey(instance)) {
                 return -1;
             }
-            int result = FUN_004a1fe0(instance);
-            if (DAT_0056b998) {
+            int result = RunSetup(instance);
+            if (g_setupOnly) {
                 if (result == 1) {
                     SaveSettingsFile("data/device.cfg", 1);
                 }
             } else if (result == -1) {
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
-            } else if (result == 1 && DAT_0056b980->SelectDevice(DAT_0056b968[DAT_0056b984].adapter) && OpenWindowAndCreateSubsystems(instance)) {
-                if (DAT_0056b994) {
+            } else if (result == 1 && g_renderPluginLoader->SelectDevice(g_adapterEntries[g_selectedAdapter].adapter) && OpenWindowAndCreateSubsystems(instance)) {
+                if (g_progressInvalid) {
                     AutoDetectDetail();
                 }
                 SaveSettingsFile("data/device.cfg", 1);
@@ -186,8 +186,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
     }
     ShutdownSubsystems();
     CoUninitialize();
-    if (DAT_0056b0c4) {
-        delete DAT_0056b0c4;
+    if (g_commandLine) {
+        delete g_commandLine;
     }
     return 0;
 }
@@ -196,24 +196,24 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 // Loads the renderer plugin, lists its adapters (preselecting the saved display
 // mode) and runs the setup dialog unless the saved settings can be used as is.
 // Returns 1 to start the game, -1 if no plugin could be loaded.
-int FUN_004a1fe0(HINSTANCE instance)
+int RunSetup(HINSTANCE instance)
 {
-    DAT_0056b980 = new RenderPluginLoader();
-    DAT_0056b0b0 = new T_56b0b0();
-    if (!DAT_0056b980->LoadPlugin("device/bbdx8.dll")) {
+    g_renderPluginLoader = new RenderPluginLoader();
+    g_soundSystem = new T_56b0b0();
+    if (!g_renderPluginLoader->LoadPlugin("device/bbdx8.dll")) {
         return -1;
     }
-    AdapterNode* node = DAT_0056b980->FUN_00403c90()->m_head;
-    int width = DAT_0056b8c8.width;
-    int height = DAT_0056b8c8.height;
-    int bpp = DAT_0056b8c8.bpp;
+    AdapterNode* node = g_renderPluginLoader->FUN_00403c90()->m_head;
+    int width = g_settings.width;
+    int height = g_settings.height;
+    int bpp = g_settings.bpp;
     while (node) {
         AdapterEntry entry;
-        entry.antialias = DAT_0056b8c8.antialias;
+        entry.antialias = g_settings.antialias;
         entry.adapter = node->data;
         entry.modeIndex = 0;
         entry.mode = 0;
-        entry.refresh = DAT_0056b8c8.refresh;
+        entry.refresh = g_settings.refresh;
         std::vector<DisplayMode*>* modes = entry.adapter->GetModes();
         for (unsigned int i = 0; i < modes->size(); i++) {
             DisplayMode* mode = (*modes)[i];
@@ -226,17 +226,17 @@ int FUN_004a1fe0(HINSTANCE instance)
         if (!entry.mode && !modes->empty()) {
             entry.mode = (*modes)[0];
         }
-        DAT_0056b968.Add(entry);
+        g_adapterEntries.Add(entry);
         node = node->next;
     }
 
     int result = 1;
-    if (DAT_0056b990 || DAT_0056b998 || !FUN_004a2270()) {
-        DAT_0056b964 = LoadImageA(instance, MAKEINTRESOURCE(0x6a), 0, 0, 0, 0);
-        DAT_0056b960 = LoadImageA(instance, MAKEINTRESOURCE(0x6b), 0, 0, 0, 0);
-        result = DialogBoxParamA(instance, MAKEINTRESOURCE(0x65), NULL, FUN_004a2440, 0) != IDCANCEL;
-        DeleteObject(DAT_0056b964);
-        DeleteObject(DAT_0056b960);
+    if (g_settingsMissing || g_setupOnly || !SelectSavedDevice()) {
+        g_setupImage0 = LoadImageA(instance, MAKEINTRESOURCE(0x6a), 0, 0, 0, 0);
+        g_setupImage1 = LoadImageA(instance, MAKEINTRESOURCE(0x6b), 0, 0, 0, 0);
+        result = DialogBoxParamA(instance, MAKEINTRESOURCE(0x65), NULL, SetupDlgProc, 0) != IDCANCEL;
+        DeleteObject(g_setupImage0);
+        DeleteObject(g_setupImage1);
     }
     return result;
 }
@@ -249,14 +249,14 @@ int FUN_004a1fe0(HINSTANCE instance)
 // indexed it with the loop's j, and the guard jump then never went to the early return. The device scan is the dialog's (`devices[i]`, no iterator, no `snd`).
 // Found by trying the sibling's structure (not computed). Previous lines: commit 64e2ee8e.
 // History: analysis/history/winmain.md
-int FUN_004a2270(void)
+int SelectSavedDevice(void)
 {
     bool deviceFound = false;
-    std::vector<DeviceInfo>& devices = DAT_0056b0b0->m_devices;
+    std::vector<DeviceInfo>& devices = g_soundSystem->m_devices;
     for (unsigned int i = 0; i < devices.size(); i++) {
-        if (!strcmp(devices[i].name, DAT_0056b8c8.device)) {
+        if (!strcmp(devices[i].name, g_settings.device)) {
             deviceFound = true;
-            DAT_0056b988 = i;
+            g_selectedSoundDevice = i;
         }
     }
     if (!deviceFound) {
@@ -264,9 +264,9 @@ int FUN_004a2270(void)
     }
 
     bool adapterFound = false;
-    for (int j = 0; j < DAT_0056b968.m_count; j++) {
-        if (!memcmp(DAT_0056b968[j].adapter->GetGuid(), &DAT_0056b8c8.adapter, sizeof(GUID))) {
-            DAT_0056b984 = j;
+    for (int j = 0; j < g_adapterEntries.m_count; j++) {
+        if (!memcmp(g_adapterEntries[j].adapter->GetGuid(), &g_settings.adapter, sizeof(GUID))) {
+            g_selectedAdapter = j;
             adapterFound = true;
             break;
         }
@@ -275,13 +275,13 @@ int FUN_004a2270(void)
         return 0;
     }
 
-    int width = DAT_0056b8c8.width;
-    int height = DAT_0056b8c8.height;
-    int bpp = DAT_0056b8c8.bpp;
-    int refresh = DAT_0056b8c8.refresh;
-    int antialias = DAT_0056b8c8.antialias;
+    int width = g_settings.width;
+    int height = g_settings.height;
+    int bpp = g_settings.bpp;
+    int refresh = g_settings.refresh;
+    int antialias = g_settings.antialias;
     bool modeFound = false;
-    std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
+    std::vector<DisplayMode*>* modes = g_adapterEntries[g_selectedAdapter].adapter->GetModes();
     for (unsigned int k = 0; k < modes->size(); k++) {
         DisplayMode* mode = (*modes)[k];
         if (mode->width == width && mode->height == height && mode->bpp == bpp) {
@@ -304,40 +304,40 @@ int FUN_004a2270(void)
 // Keep declaration order, but initialize found after binding devices: VC6
 // assigns stack slots by declaration and schedules stores by assignment.
 // Setup dialog: adapter, display mode, sound device and quality options.
-BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
         int item;
-        DAT_0056b0f8 = 0;
+        g_setupAdvancedOptions = 0;
         SendDlgItemMessageA(dialog, 1000, CB_RESETCONTENT, 0, 0);
 
         bool found;
-        std::vector<DeviceInfo>& devices = DAT_0056b0b0->m_devices;
+        std::vector<DeviceInfo>& devices = g_soundSystem->m_devices;
         found = false;
         unsigned int i;
         for (i = 0; i < devices.size(); i++) {
             item = SendDlgItemMessageA(dialog, 0x3f2, CB_ADDSTRING, 0, (LPARAM)devices[i].name);
             SendDlgItemMessageA(dialog, 0x3f2, CB_SETITEMDATA, item, i);
-            if (!strcmp(devices[i].name, DAT_0056b8c8.device)) {
+            if (!strcmp(devices[i].name, g_settings.device)) {
                 found = true;
-                DAT_0056b988 = i;
+                g_selectedSoundDevice = i;
             }
         }
         if (!found) {
-            DAT_0056b988 = DAT_0056b0b0->m_default;
+            g_selectedSoundDevice = g_soundSystem->m_default;
         }
 
-        for (i = 0; (int)i < DAT_0056b968.m_count; i++) {
-            item = SendDlgItemMessageA(dialog, 1000, CB_ADDSTRING, 0, (LPARAM)DAT_0056b968[i].adapter->GetName());
+        for (i = 0; (int)i < g_adapterEntries.m_count; i++) {
+            item = SendDlgItemMessageA(dialog, 1000, CB_ADDSTRING, 0, (LPARAM)g_adapterEntries[i].adapter->GetName());
             SendDlgItemMessageA(dialog, 1000, CB_SETITEMDATA, item, i);
-            if (!memcmp(DAT_0056b968[i].adapter->GetGuid(), &DAT_0056b8c8.adapter, sizeof(GUID))) {
-                DAT_0056b984 = i;
+            if (!memcmp(g_adapterEntries[i].adapter->GetGuid(), &g_settings.adapter, sizeof(GUID))) {
+                g_selectedAdapter = i;
             }
         }
-        SendDlgItemMessageA(dialog, 1000, CB_SETCURSEL, DAT_0056b984, 0);
-        SendDlgItemMessageA(dialog, 0x3f2, CB_SETCURSEL, DAT_0056b988, 0);
-        SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, DAT_0056b8c8.unk7c != 0, 0);
-        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, DAT_0056b8c8.unk7d != 0, 0);
+        SendDlgItemMessageA(dialog, 1000, CB_SETCURSEL, g_selectedAdapter, 0);
+        SendDlgItemMessageA(dialog, 0x3f2, CB_SETCURSEL, g_selectedSoundDevice, 0);
+        SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, g_settings.unk7c != 0, 0);
+        SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
 
         item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
         SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 0);
@@ -347,14 +347,14 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 2);
         item = SendDlgItemMessageA(dialog, 0x3f6, CB_ADDSTRING, 0, (LPARAM)"4 Speakers");
         SendDlgItemMessageA(dialog, 0x3f6, CB_SETITEMDATA, item, 3);
-        SendDlgItemMessageA(dialog, 0x3f6, CB_SETCURSEL, DAT_0056b8c8.speakers, 0);
+        SendDlgItemMessageA(dialog, 0x3f6, CB_SETCURSEL, g_settings.speakers, 0);
         item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"11 khz");
         SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 0);
         item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"22 khz");
         SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 1);
         item = SendDlgItemMessageA(dialog, 0x404, CB_ADDSTRING, 0, (LPARAM)"44 khz");
         SendDlgItemMessageA(dialog, 0x404, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x404, CB_SETCURSEL, DAT_0056b8c8.sampleRate, 0);
+        SendDlgItemMessageA(dialog, 0x404, CB_SETCURSEL, g_settings.sampleRate, 0);
         item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"8");
         SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 0);
         item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"16");
@@ -371,7 +371,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 6);
         item = SendDlgItemMessageA(dialog, 0x406, CB_ADDSTRING, 0, (LPARAM)"64");
         SendDlgItemMessageA(dialog, 0x406, CB_SETITEMDATA, item, 7);
-        SendDlgItemMessageA(dialog, 0x406, CB_SETCURSEL, DAT_0056b8c8.voices, 0);
+        SendDlgItemMessageA(dialog, 0x406, CB_SETCURSEL, g_settings.voices, 0);
         item = SendDlgItemMessageA(dialog, 0x3ed, CB_ADDSTRING, 0, (LPARAM)"High (32 Bits)");
         SendDlgItemMessageA(dialog, 0x3ed, CB_SETITEMDATA, item, 1);
         item = SendDlgItemMessageA(dialog, 0x3ed, CB_ADDSTRING, 0, (LPARAM)"Medium (16 Bits)");
@@ -384,30 +384,30 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(dialog, 0x3ee, CB_SETITEMDATA, item, 1);
         item = SendDlgItemMessageA(dialog, 0x3ee, CB_ADDSTRING, 0, (LPARAM)"Anisotropic");
         SendDlgItemMessageA(dialog, 0x3ee, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x3ee, CB_SETCURSEL, DAT_0056b8c8.textureFilter, 0);
+        SendDlgItemMessageA(dialog, 0x3ee, CB_SETCURSEL, g_settings.textureFilter, 0);
         item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"None");
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 0);
         item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"Nearest");
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 1);
         item = SendDlgItemMessageA(dialog, 0x3ef, CB_ADDSTRING, 0, (LPARAM)"Linear");
         SendDlgItemMessageA(dialog, 0x3ef, CB_SETITEMDATA, item, 2);
-        SendDlgItemMessageA(dialog, 0x3ef, CB_SETCURSEL, DAT_0056b8c8.mipFilter, 0);
+        SendDlgItemMessageA(dialog, 0x3ef, CB_SETCURSEL, g_settings.mipFilter, 0);
 
         for (int k = 0; k < GetLanguageCount(); k++) {
             item = SendDlgItemMessageA(dialog, 0x3f3, CB_ADDSTRING, 0, (LPARAM)GetLanguageName(k));
             SendDlgItemMessageA(dialog, 0x3f3, CB_SETITEMDATA, item, k);
         }
-        if (DAT_0056b8c8.language >= GetLanguageCount()) {
-            DAT_0056b8c8.language = 0;
+        if (g_settings.language >= GetLanguageCount()) {
+            g_settings.language = 0;
         }
-        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(DAT_0056b8c8.language));
+        SendDlgItemMessageA(dialog, 0x3f3, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)GetLanguageName(g_settings.language));
         if (GetLanguageCount() < 2) {
             EnableWindow(GetDlgItem(dialog, 0x3f3), FALSE);
             EnableWindow(GetDlgItem(dialog, 0x40d), FALSE);
         }
 
         int quality;
-        switch (DAT_0056b8c8.textureQuality) {
+        switch (g_settings.textureQuality) {
         case 0:
             quality = 1;
             break;
@@ -420,22 +420,22 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         }
         SendDlgItemMessageA(dialog, 0x3ed, CB_SETCURSEL, quality, 0);
 
-        SendMessageA(dialog, WM_SETICON, ICON_BIG, (LPARAM)DAT_0056b98c);
-        SendMessageA(dialog, WM_SETICON, ICON_SMALL, (LPARAM)DAT_0056b98c);
-        SendDlgItemMessageA(dialog, 0x3fb, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b964);
-        SendDlgItemMessageA(dialog, 0x3fc, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)DAT_0056b960);
+        SendMessageA(dialog, WM_SETICON, ICON_BIG, (LPARAM)g_appIcon);
+        SendMessageA(dialog, WM_SETICON, ICON_SMALL, (LPARAM)g_appIcon);
+        SendDlgItemMessageA(dialog, 0x3fb, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage0);
+        SendDlgItemMessageA(dialog, 0x3fc, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM)g_setupImage1);
         FillDisplayModeCombo(dialog);
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
-            DAT_0056b8c8.unk7c = SendDlgItemMessageA(dialog, 0x3eb, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            DAT_0056b8c8.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            DAT_0056b8c8.adapter = *DAT_0056b968[DAT_0056b984].adapter->GetGuid();
-            memset(DAT_0056b8c8.device, 0, sizeof(DAT_0056b8c8.device));
-            strcpy(DAT_0056b8c8.device, DAT_0056b0b0->m_devices[DAT_0056b988].name);
-            DAT_0056b8c8.width = DAT_0056b968[DAT_0056b984].mode->width;
-            DAT_0056b8c8.height = DAT_0056b968[DAT_0056b984].mode->height;
-            DAT_0056b8c8.bpp = DAT_0056b968[DAT_0056b984].mode->bpp;
+            g_settings.unk7c = SendDlgItemMessageA(dialog, 0x3eb, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.adapter = *g_adapterEntries[g_selectedAdapter].adapter->GetGuid();
+            memset(g_settings.device, 0, sizeof(g_settings.device));
+            strcpy(g_settings.device, g_soundSystem->m_devices[g_selectedSoundDevice].name);
+            g_settings.width = g_adapterEntries[g_selectedAdapter].mode->width;
+            g_settings.height = g_adapterEntries[g_selectedAdapter].mode->height;
+            g_settings.bpp = g_adapterEntries[g_selectedAdapter].mode->bpp;
             EndDialog(dialog, 1);
             return TRUE;
         } else if (LOWORD(wParam) == IDCANCEL) {
@@ -448,23 +448,23 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             ShellExecuteA(dialog, "open", "iexplore.exe", "http://www.bugbear.fi/", NULL, SW_SHOWNORMAL);
             return TRUE;
         } else if (LOWORD(wParam) == 0x3fd) {
-            DAT_0056b0f8 = !DAT_0056b0f8;
-            EnableWindow(GetDlgItem(dialog, 0x3ed), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3ef), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3ee), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3f4), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3f5), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3fe), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x400), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x3ff), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x400), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x401), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x402), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x403), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x409), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x404), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x40b), DAT_0056b0f8);
-            EnableWindow(GetDlgItem(dialog, 0x406), DAT_0056b0f8);
+            g_setupAdvancedOptions = !g_setupAdvancedOptions;
+            EnableWindow(GetDlgItem(dialog, 0x3ed), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3ef), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3ee), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3f4), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3f5), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3fe), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x400), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x3ff), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x400), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x401), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x402), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x403), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x409), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x404), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x40b), g_setupAdvancedOptions);
+            EnableWindow(GetDlgItem(dialog, 0x406), g_setupAdvancedOptions);
         } else if (HIWORD(wParam) == CBN_SELENDOK) {
             int selected = SendMessageA((HWND)lParam, CB_GETCURSEL, 0, 0);
             int data = SendMessageA((HWND)lParam, CB_GETITEMDATA, selected, 0);
@@ -473,50 +473,50 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
             }
             switch (LOWORD(wParam)) {
             case 1000:
-                if (data != DAT_0056b984) {
-                    DAT_0056b984 = data;
+                if (data != g_selectedAdapter) {
+                    g_selectedAdapter = data;
                     FillDisplayModeCombo(dialog);
                     return TRUE;
                 }
                 break;
             case 0x3f2:
-                DAT_0056b988 = data;
+                g_selectedSoundDevice = data;
                 return TRUE;
             case 0x3f6:
-                DAT_0056b8c8.speakers = data;
+                g_settings.speakers = data;
                 return TRUE;
             case 0x3e9: {
-                std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
-                DAT_0056b968[DAT_0056b984].modeIndex = data;
-                DAT_0056b968[DAT_0056b984].mode = (*modes)[data];
+                std::vector<DisplayMode*>* modes = g_adapterEntries[g_selectedAdapter].adapter->GetModes();
+                g_adapterEntries[g_selectedAdapter].modeIndex = data;
+                g_adapterEntries[g_selectedAdapter].mode = (*modes)[data];
                 FillRefreshAndAntialiasCombos(dialog);
                 return TRUE;
             }
             case 0x3f4:
-                DAT_0056b968[DAT_0056b984].refresh = data;
-                DAT_0056b8c8.refresh = data;
+                g_adapterEntries[g_selectedAdapter].refresh = data;
+                g_settings.refresh = data;
                 return TRUE;
             case 0x3f5:
-                DAT_0056b968[DAT_0056b984].antialias = data;
-                DAT_0056b8c8.antialias = data;
+                g_adapterEntries[g_selectedAdapter].antialias = data;
+                g_settings.antialias = data;
                 return TRUE;
             case 0x3ed:
-                DAT_0056b8c8.textureQuality = data;
+                g_settings.textureQuality = data;
                 return TRUE;
             case 0x3ee:
-                DAT_0056b8c8.textureFilter = data;
+                g_settings.textureFilter = data;
                 return TRUE;
             case 0x3ef:
-                DAT_0056b8c8.mipFilter = data;
+                g_settings.mipFilter = data;
                 return TRUE;
             case 0x3f3:
-                DAT_0056b8c8.language = data;
+                g_settings.language = data;
                 return TRUE;
             case 0x404:
-                DAT_0056b8c8.sampleRate = data;
+                g_settings.sampleRate = data;
                 return TRUE;
             case 0x406:
-                DAT_0056b8c8.voices = data;
+                g_settings.voices = data;
                 break;
             }
             return TRUE;
@@ -531,7 +531,7 @@ BOOL CALLBACK FUN_004a2440(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
 void FillDisplayModeCombo(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3e9, CB_RESETCONTENT, 0, 0);
-    std::vector<DisplayMode*>* modes = DAT_0056b968[DAT_0056b984].adapter->GetModes();
+    std::vector<DisplayMode*>* modes = g_adapterEntries[g_selectedAdapter].adapter->GetModes();
     unsigned int i = 0;
     DisplayMode** first = modes->begin();
     for (; i < modes->size(); i++) {
@@ -540,7 +540,7 @@ void FillDisplayModeCombo(HWND dialog)
         sprintf(text, "%ld x %ld x %ld", mode->width, mode->height, mode->bpp);
         int item = SendDlgItemMessageA(dialog, 0x3e9, CB_ADDSTRING, 0, (LPARAM)text);
         SendDlgItemMessageA(dialog, 0x3e9, CB_SETITEMDATA, item, i);
-        if (mode == DAT_0056b968[DAT_0056b984].mode) {
+        if (mode == g_adapterEntries[g_selectedAdapter].mode) {
             SendDlgItemMessageA(dialog, 0x3e9, CB_SETCURSEL, item, 0);
         }
     }
@@ -554,9 +554,9 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
 {
     SendDlgItemMessageA(dialog, 0x3f4, CB_RESETCONTENT, 0, 0);
     SendDlgItemMessageA(dialog, 0x3f5, CB_RESETCONTENT, 0, 0);
-    DisplayMode* mode = DAT_0056b968[DAT_0056b984].mode;
-    int refresh = DAT_0056b968[DAT_0056b984].refresh;
-    int antialias = DAT_0056b968[DAT_0056b984].antialias;
+    DisplayMode* mode = g_adapterEntries[g_selectedAdapter].mode;
+    int refresh = g_adapterEntries[g_selectedAdapter].refresh;
+    int antialias = g_adapterEntries[g_selectedAdapter].antialias;
     int selectedRefresh = 0;
     int selectedAntialias = 0;
     int selected = 0;
@@ -594,10 +594,10 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
             }
         }
     }
-    DAT_0056b968[DAT_0056b984].refresh = selectedRefresh;
-    DAT_0056b8c8.refresh = selectedRefresh;
-    DAT_0056b968[DAT_0056b984].antialias = selectedAntialias;
-    DAT_0056b8c8.antialias = selectedAntialias;
+    g_adapterEntries[g_selectedAdapter].refresh = selectedRefresh;
+    g_settings.refresh = selectedRefresh;
+    g_adapterEntries[g_selectedAdapter].antialias = selectedAntialias;
+    g_settings.antialias = selectedAntialias;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3390
@@ -605,52 +605,52 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
 // loads the shaders and creates the input, sound and game subsystems.
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
-    DAT_0056b0ac = DAT_0056b968[DAT_0056b984].adapter;
-    if (DAT_0056b0ac->GetCaps()[1] & 8) {
+    g_renderDevice = g_adapterEntries[g_selectedAdapter].adapter;
+    if (g_renderDevice->GetCaps()[1] & 8) {
         DAT_005012e0 = 1;
     }
     HCURSOR cursor = LoadCursorA(NULL, IDC_ARROW);
     int flags = 0;
-    if (DAT_0056b8c8.unk7c) {
+    if (g_settings.unk7c) {
         flags = 1;
     }
-    DAT_0056b0cc = DAT_0056b0ac->OpenWindow(instance, "Rally Trophy", DAT_0056b98c, cursor,
-        DAT_0056b968[DAT_0056b984].mode, DAT_0056b8c8.refresh, DAT_0056b8c8.antialias, flags);
-    if (!DAT_0056b0cc) {
-        DAT_0056b0ac->Release();
+    g_gameWindow = g_renderDevice->OpenWindow(instance, "Rally Trophy", g_appIcon, cursor,
+        g_adapterEntries[g_selectedAdapter].mode, g_settings.refresh, g_settings.antialias, flags);
+    if (!g_gameWindow) {
+        g_renderDevice->Release();
         flags &= ~1;
-        DAT_0056b8c8.unk7c = 0;
-        DAT_0056b0cc = DAT_0056b0ac->OpenWindow(instance, "Rally Trophy", DAT_0056b98c, cursor,
-            DAT_0056b968[DAT_0056b984].mode, DAT_0056b8c8.refresh, DAT_0056b8c8.antialias, flags);
-        if (!DAT_0056b0cc) {
-            DAT_0056b0ac->Release();
+        g_settings.unk7c = 0;
+        g_gameWindow = g_renderDevice->OpenWindow(instance, "Rally Trophy", g_appIcon, cursor,
+            g_adapterEntries[g_selectedAdapter].mode, g_settings.refresh, g_settings.antialias, flags);
+        if (!g_gameWindow) {
+            g_renderDevice->Release();
             MessageBoxA(NULL, "Cannot open display mode", "Rally Trophy Error", MB_ICONINFORMATION);
             return false;
         }
     }
 
-    DeviceInfo* wanted = &DAT_0056b0b0->m_devices[DAT_0056b988];
-    DeviceInfo* device = DAT_0056b0b0->OpenOutput(DAT_005015b0[DAT_0056b8c8.sampleRate], 16, 2, 4,
-        DAT_00501590[DAT_0056b8c8.voices], wanted, DAT_0056b8c8.speakers);
+    DeviceInfo* wanted = &g_soundSystem->m_devices[g_selectedSoundDevice];
+    DeviceInfo* device = g_soundSystem->OpenOutput(g_sampleRates[g_settings.sampleRate], 16, 2, 4,
+        g_voiceCounts[g_settings.voices], wanted, g_settings.speakers);
     if (device != wanted) {
-        memset(DAT_0056b8c8.device, 0, sizeof(DAT_0056b8c8.device));
+        memset(g_settings.device, 0, sizeof(g_settings.device));
         if (device) {
-            strcpy(DAT_0056b8c8.device, device->name);
+            strcpy(g_settings.device, device->name);
         }
     }
 
-    DAT_0056b0ac->SetRenderState(6, DAT_0056b8c8.textureQuality);
-    DAT_0056b0ac->SetRenderState(7, DAT_0056b8c8.textureFilter);
-    DAT_0056b0ac->SetRenderState(8, DAT_0056b8c8.mipFilter);
-    int value = DAT_0056b8c8.mipFilter ? 12 : 0;
-    DAT_0056b0ac->SetRenderState(9, value);
-    DAT_0056aea8 = DAT_0056b0ac->GetWidth() / 1024.0f;
-    DAT_0056aeac = DAT_0056b0ac->GetHeight() / 768.0f;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
-    DAT_0056b0ac->vf38(0);
+    g_renderDevice->SetRenderState(6, g_settings.textureQuality);
+    g_renderDevice->SetRenderState(7, g_settings.textureFilter);
+    g_renderDevice->SetRenderState(8, g_settings.mipFilter);
+    int value = g_settings.mipFilter ? 12 : 0;
+    g_renderDevice->SetRenderState(9, value);
+    g_screenScaleX = g_renderDevice->GetWidth() / 1024.0f;
+    g_screenScaleY = g_renderDevice->GetHeight() / 768.0f;
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
+    g_renderDevice->vf38(0);
 
-    memset(DAT_0056b0fc, 0, sizeof(DAT_0056b0fc));
+    memset(g_shaderFiles, 0, sizeof(g_shaderFiles));
     LoadShaderFile("data/shaders/BodyAlphaCube.sha", 1);
     LoadShaderFile("data/shaders/BodyConstCube.sha", 2);
     LoadShaderFile("data/shaders/WindowAlphaCube.sha", 3);
@@ -676,24 +676,24 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     LoadShaderFile("data/shaders/DirtConstStandard.sha", 23);
     LoadShaderFile("data/shaders/Lake.sha", 24);
 
-    if ((DAT_0056b0ac->vf76(1) && DAT_0056b0ac->vf76(3) && DAT_0056b0ac->vf76(11)) ||
-        (DAT_0056b0ac->vf76(2) && DAT_0056b0ac->vf76(4) && DAT_0056b0ac->vf76(12))) {
-        DAT_005012e8 = 1;
+    if ((g_renderDevice->vf76(1) && g_renderDevice->vf76(3) && g_renderDevice->vf76(11)) ||
+        (g_renderDevice->vf76(2) && g_renderDevice->vf76(4) && g_renderDevice->vf76(12))) {
+        g_cubeReflections = 1;
     }
-    if ((DAT_0056b0ac->vf76(6) && DAT_0056b0ac->vf76(8) && DAT_0056b0ac->vf76(13)) ||
-        (DAT_0056b0ac->vf76(7) && DAT_0056b0ac->vf76(9) && DAT_0056b0ac->vf76(14))) {
-        DAT_005012ec = 1;
+    if ((g_renderDevice->vf76(6) && g_renderDevice->vf76(8) && g_renderDevice->vf76(13)) ||
+        (g_renderDevice->vf76(7) && g_renderDevice->vf76(9) && g_renderDevice->vf76(14))) {
+        g_standardReflections = 1;
     }
 
-    DAT_0056b0bc = new T_56b0bc();
+    g_keyboardInput = new T_56b0bc();
 // 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (rallytrophy.h) (previous line `DAT_0056b0c0 = new T_56b0c0();`: commit 495f1c4).
-    DAT_0056b0c0 = new MouseInput();
+    g_mouseInput = new MouseInput();
     SetKeyRepeatEnabled(1);
-    LoadLanguageTexts(DAT_0056b8c8.language);
+    LoadLanguageTexts(g_settings.language);
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); the new-expression renamed (previous text: commit 403cd46).
-    DAT_0056b0b4 = new ControllerInput(DAT_0056b0cc, 1);
-    DAT_0056b0b8 = new NetSession();
-    DAT_0056b0b8->FUN_0048e660();
+    g_controllerInput = new ControllerInput(g_gameWindow, 1);
+    g_netSession = new NetSession();
+    g_netSession->FUN_0048e660();
     return true;
 }
 
@@ -705,8 +705,8 @@ void LoadShaderFile(const char* name, int slot)
     file.Open(name, 0x81);
     void* data = operator new(file.GetSize());
     file.Read(data, file.GetSize());
-    DAT_0056b0fc[slot] = data;
-    DAT_0056b0ac->LoadFileData(name, data, file.GetSize(), slot);
+    g_shaderFiles[slot] = data;
+    g_renderDevice->LoadFileData(name, data, file.GetSize(), slot);
 }
 
 // Shuts down the game's subsystems and frees loaded files.
@@ -717,42 +717,42 @@ void LoadShaderFile(const char* name, int slot)
 void ShutdownSubsystems(void)
 {
     for (int i = 0; i < 0x40; i++) {
-        if (DAT_0056b0fc[i]) {
-            operator delete(DAT_0056b0fc[i]);
+        if (g_shaderFiles[i]) {
+            operator delete(g_shaderFiles[i]);
         }
     }
-    if (DAT_0056b0bc) {
-        delete DAT_0056b0bc;
+    if (g_keyboardInput) {
+        delete g_keyboardInput;
     }
-    DAT_0056b0bc = 0;
-    if (DAT_0056b0c0) {
-        delete DAT_0056b0c0;
+    g_keyboardInput = 0;
+    if (g_mouseInput) {
+        delete g_mouseInput;
     }
-    DAT_0056b0c0 = 0;
-    if (DAT_0056b0b4) {
-        delete DAT_0056b0b4;
+    g_mouseInput = 0;
+    if (g_controllerInput) {
+        delete g_controllerInput;
     }
-    DAT_0056b0b4 = 0;
-    if (DAT_0056b0b0) {
-        delete DAT_0056b0b0;
+    g_controllerInput = 0;
+    if (g_soundSystem) {
+        delete g_soundSystem;
     }
-    DAT_0056b0b0 = 0;
-    if (DAT_0056b0ac) {
-        DAT_0056b0ac->Release();
-        DAT_0056b0ac = 0;
+    g_soundSystem = 0;
+    if (g_renderDevice) {
+        g_renderDevice->Release();
+        g_renderDevice = 0;
     }
-    if (DAT_0056b980) {
+    if (g_renderPluginLoader) {
         // fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
         // `delete DAT_0056b980` keeps the pointer in esi and copies it to ecx (3 bytes off).
-        RenderPluginLoader* loader = DAT_0056b980;
-        DAT_0056b980->~RenderPluginLoader();
+        RenderPluginLoader* loader = g_renderPluginLoader;
+        g_renderPluginLoader->~RenderPluginLoader();
         operator delete(loader);
-        DAT_0056b980 = 0;
+        g_renderPluginLoader = 0;
     }
-    if (DAT_0056b0b8) {
-        delete DAT_0056b0b8;
+    if (g_netSession) {
+        delete g_netSession;
     }
-    DAT_0056b0b8 = 0;
+    g_netSession = 0;
     FreeLanguageTexts();
     FreeArchiveCaches();
     GetFpuControlWord();
@@ -763,19 +763,19 @@ void ShutdownSubsystems(void)
 // Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
 void PlayBugbearLogo(void)
 {
-    BinkVideo* video = new BinkVideo("data/video/bugbear.bik", DAT_0056b0ac, 1);
+    BinkVideo* video = new BinkVideo("data/video/bugbear.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     while (PumpMessages(0) && !done) {
         if (first) {
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             first = 0;
         }
-        if (DAT_0057ba20 || DAT_0057ba28[VK_ESCAPE] || DAT_0057ba28[VK_RETURN] || DAT_0057ba28[VK_SPACE]) {
+        if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE]) {
             done = 1;
         }
         switch (video->Update()) {
@@ -783,10 +783,10 @@ void PlayBugbearLogo(void)
             done = 1;
             break;
         case 1:
-            if (DAT_0056b0ac->m_active && DAT_0056b0ac->BeginScene()) {
-                video->Render(DAT_0056b0ac);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+            if (g_renderDevice->m_active && g_renderDevice->BeginScene()) {
+                video->Render(g_renderDevice);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
             break;
         default:
@@ -797,9 +797,9 @@ void PlayBugbearLogo(void)
     if (video) {
         delete video;
     }
-    DAT_0056b0bc->ClearKeys();
-    DAT_0057ba20 = 0;
-    DAT_0057ba24 = 0;
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3ca0
@@ -807,27 +807,27 @@ void PlayBugbearLogo(void)
 void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
-    if (DAT_0056b0b8->IsLobbied()) {
+    if (g_netSession->IsLobbied()) {
         game->RunNetworkGame();
     } else {
         PlayJoWooDLogo();
-        if (!DAT_0057b9f4) {
+        if (!g_quitRequested) {
             PlayBugbearLogo();
-            if (!DAT_0057b9f4) {
+            if (!g_quitRequested) {
                 PlayIntroVideo();
-                if (!DAT_0057b9f4) {
-                    LoadingScreen* loading = new LoadingScreen(DAT_0056b0ac, "data/menu/loading0.tga", 0, 1);
-                    DAT_0056b0ac->SetRenderState(5, 0);
-                    DAT_0056b0ac->vf42(8);
-                    DAT_0056b0ac->BeginScene();
-                    DAT_0056b0ac->vf38(0);
-                    loading->Draw(DAT_0056b0ac, 0);
-                    DAT_0056b0ac->EndScene();
-                    DAT_0056b0ac->Present();
+                if (!g_quitRequested) {
+                    LoadingScreen* loading = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1);
+                    g_renderDevice->SetRenderState(5, 0);
+                    g_renderDevice->vf42(8);
+                    g_renderDevice->BeginScene();
+                    g_renderDevice->vf38(0);
+                    loading->Draw(g_renderDevice, 0);
+                    g_renderDevice->EndScene();
+                    g_renderDevice->Present();
                     if (loading) {
                         delete loading;
                     }
-                    if (!DAT_0057b9f4) {
+                    if (!g_quitRequested) {
                         game->Run();
                     }
                 }
@@ -844,19 +844,19 @@ void RunGameFlow(const char* commandLine)
 // Plays the JoWooD logo video (same loop as FUN_004a3b10, plus unused cycle counts).
 void PlayJoWooDLogo(void)
 {
-    BinkVideo* video = new BinkVideo("data/video/jowood.bik", DAT_0056b0ac, 1);
+    BinkVideo* video = new BinkVideo("data/video/jowood.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     while (PumpMessages(0) && !done) {
         if (first) {
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             first = 0;
         }
-        if (DAT_0057ba20 || DAT_0057ba28[VK_ESCAPE] || DAT_0057ba28[VK_RETURN] || DAT_0057ba28[VK_SPACE]) {
+        if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE]) {
             done = 1;
         }
         switch (video->Update()) {
@@ -865,10 +865,10 @@ void PlayJoWooDLogo(void)
             break;
         case 1:
             Timer::GetCycles();
-            if (DAT_0056b0ac->m_active && DAT_0056b0ac->BeginScene()) {
-                video->Render(DAT_0056b0ac);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+            if (g_renderDevice->m_active && g_renderDevice->BeginScene()) {
+                video->Render(g_renderDevice);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
             Timer::GetCycles();
             break;
@@ -880,28 +880,28 @@ void PlayJoWooDLogo(void)
     if (video) {
         delete video;
     }
-    DAT_0056b0bc->ClearKeys();
-    DAT_0057ba20 = 0;
-    DAT_0057ba24 = 0;
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3fe0
 // Plays the intro video (same loop as FUN_004a3b10).
 void PlayIntroVideo(void)
 {
-    BinkVideo* video = new BinkVideo("data/video/intro.bik", DAT_0056b0ac, 1);
+    BinkVideo* video = new BinkVideo("data/video/intro.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     while (PumpMessages(0) && !done) {
         if (first) {
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             first = 0;
         }
-        if (DAT_0057ba20 || DAT_0057ba28[VK_ESCAPE] || DAT_0057ba28[VK_RETURN] || DAT_0057ba28[VK_SPACE]) {
+        if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE]) {
             done = 1;
         }
         switch (video->Update()) {
@@ -909,10 +909,10 @@ void PlayIntroVideo(void)
             done = 1;
             break;
         case 1:
-            if (DAT_0056b0ac->m_active && DAT_0056b0ac->BeginScene()) {
-                video->Render(DAT_0056b0ac);
-                DAT_0056b0ac->EndScene();
-                DAT_0056b0ac->Present();
+            if (g_renderDevice->m_active && g_renderDevice->BeginScene()) {
+                video->Render(g_renderDevice);
+                g_renderDevice->EndScene();
+                g_renderDevice->Present();
             }
             break;
         default:
@@ -923,9 +923,9 @@ void PlayIntroVideo(void)
     if (video) {
         delete video;
     }
-    DAT_0056b0bc->ClearKeys();
-    DAT_0057ba20 = 0;
-    DAT_0057ba24 = 0;
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a4170
@@ -960,11 +960,11 @@ int PromptProductKey(HINSTANCE instance)
             accepted = 0;
             break;
         }
-        if (ValidateProductKey(DAT_0056b1fc)) {
+        if (ValidateProductKey(g_typedProductKey)) {
             accepted = 1;
             break;
         }
-        MessageBoxA(NULL, DAT_00501cd4, DAT_00501774, MB_ICONHAND | MB_SYSTEMMODAL);
+        MessageBoxA(NULL, g_invalidKeyMessage, g_errorTitle, MB_ICONHAND | MB_SYSTEMMODAL);
     }
     StoreProductKey(accepted);
     return accepted;
@@ -975,18 +975,18 @@ int PromptProductKey(HINSTANCE instance)
 // first xor byte records whether the key was accepted.
 void StoreProductKey(int keyAccepted)
 {
-    DAT_0056b0d8[0] = rand() & 0xfe;
-    DAT_0056b0d8[5] = rand() & 0xfe;
-    DAT_0056b0d8[10] = rand() & 0xfe;
-    DAT_0056b0d8[15] = rand() & 0xfe;
+    g_productKeyBlob[0] = rand() & 0xfe;
+    g_productKeyBlob[5] = rand() & 0xfe;
+    g_productKeyBlob[10] = rand() & 0xfe;
+    g_productKeyBlob[15] = rand() & 0xfe;
     if (keyAccepted) {
-        DAT_0056b0d8[0] |= 1;
+        g_productKeyBlob[0] |= 1;
     }
     for (int i = 0; i < 4; i++) {
-        DAT_0056b0d8[1 + i] = (DAT_0056b1fc[i] - i * 7 - 0x6e) ^ DAT_0056b0d8[0];
-        DAT_0056b0d8[6 + i] = (DAT_0056b1fc[5 + i] ^ DAT_0056b0d8[5]) - i * 13 + 0x5f;
-        DAT_0056b0d8[11 + i] = (DAT_0056b1fc[10 + i] - i * 23 - 0x4c) ^ DAT_0056b0d8[10];
-        DAT_0056b0d8[16 + i] = (DAT_0056b1fc[15 + i] ^ DAT_0056b0d8[15]) - i * 54 + 0x16;
+        g_productKeyBlob[1 + i] = (g_typedProductKey[i] - i * 7 - 0x6e) ^ g_productKeyBlob[0];
+        g_productKeyBlob[6 + i] = (g_typedProductKey[5 + i] ^ g_productKeyBlob[5]) - i * 13 + 0x5f;
+        g_productKeyBlob[11 + i] = (g_typedProductKey[10 + i] - i * 23 - 0x4c) ^ g_productKeyBlob[10];
+        g_productKeyBlob[16 + i] = (g_typedProductKey[15 + i] ^ g_productKeyBlob[15]) - i * 54 + 0x16;
     }
 }
 
@@ -995,11 +995,11 @@ void StoreProductKey(int keyAccepted)
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
-        SetDlgItemTextA(dialog, 0x3f9, DAT_0056b1fc);
+        SetDlgItemTextA(dialog, 0x3f9, g_typedProductKey);
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
-            GetDlgItemTextA(dialog, 0x3f9, DAT_0056b1fc, MAX_PATH);
+            GetDlgItemTextA(dialog, 0x3f9, g_typedProductKey, MAX_PATH);
             EndDialog(dialog, 1);
             return TRUE;
         } else if (LOWORD(wParam) == IDCANCEL) {
@@ -1019,35 +1019,35 @@ void LoadSettingsFile(const char* name)
     if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Settings)) {
-            file.Read(&DAT_0056b8c8, sizeof(Settings));
-            if (DAT_0056b8c8.magic == SETTINGS_MAGIC) {
+            file.Read(&g_settings, sizeof(Settings));
+            if (g_settings.magic == SETTINGS_MAGIC) {
                 valid = true;
             }
         }
     }
     if (!valid) {
-        memset(&DAT_0056b8c8, 0, sizeof(Settings));
-        DAT_0056b8c8.magic = SETTINGS_MAGIC;
-        DAT_0056b8c8.width = 640;
-        DAT_0056b8c8.height = 480;
-        DAT_0056b8c8.bpp = 16;
-        DAT_0056b8c8.unk7c = 1;
-        DAT_0056b8c8.textureQuality = 0;
-        DAT_0056b8c8.textureFilter = 1;
-        DAT_0056b8c8.mipFilter = 1;
-        DAT_0056b8c8.antialias = 0;
-        DAT_0056b8c8.refresh = 0;
-        DAT_0056b8c8.speakers = 0;
-        DAT_0056b8c8.unk7d = 1;
-        DAT_0056b8c8.unk7e = 0;
-        DAT_0056b8c8.sampleRate = 1;
-        DAT_0056b8c8.voices = 1;
-        DAT_0056b990 = 1;
+        memset(&g_settings, 0, sizeof(Settings));
+        g_settings.magic = SETTINGS_MAGIC;
+        g_settings.width = 640;
+        g_settings.height = 480;
+        g_settings.bpp = 16;
+        g_settings.unk7c = 1;
+        g_settings.textureQuality = 0;
+        g_settings.textureFilter = 1;
+        g_settings.mipFilter = 1;
+        g_settings.antialias = 0;
+        g_settings.refresh = 0;
+        g_settings.speakers = 0;
+        g_settings.unk7d = 1;
+        g_settings.unk7e = 0;
+        g_settings.sampleRate = 1;
+        g_settings.voices = 1;
+        g_settingsMissing = 1;
         int lang = PRIMARYLANGID(GetUserDefaultLangID());
-        DAT_0056b8c8.language = 0;
+        g_settings.language = 0;
         for (int i = 1; i < GetLanguageCount(); i++) {
             if (GetLanguageId(i) == lang) {
-                DAT_0056b8c8.language = i;
+                g_settings.language = i;
                 break;
             }
         }
@@ -1059,9 +1059,9 @@ void LoadSettingsFile(const char* name)
 // Writes the 0x98-byte settings block to a file.
 void SaveSettingsFile(const char* name, int flag)
 {
-    DAT_0056b8c8.unk7e = flag != 0;
+    g_settings.unk7e = flag != 0;
     File file(name, 0x82);
-    file.Write(&DAT_0056b8c8, sizeof(DAT_0056b8c8));
+    file.Write(&g_settings, sizeof(g_settings));
     file.Close();
 }
 
@@ -1075,44 +1075,44 @@ void LoadProgressFile(const char* name)
     if (FileExists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Progress)) {
-            file.Read(&DAT_0056b700, sizeof(Progress));
-            if (DAT_0056b700.magic == PROGRESS_MAGIC) {
+            file.Read(&g_progress, sizeof(Progress));
+            if (g_progress.magic == PROGRESS_MAGIC) {
                 valid = true;
             }
         } else if (file.GetSize() == 0x1bc) {
-            file.Read(&DAT_0056b700, 0x1bc);
-            if (DAT_0056b700.magic == PROGRESS_MAGIC_OLD) {
-                DAT_0056b700.unk1bc = 1;
-                DAT_0056b700.unk1c0 = 1;
+            file.Read(&g_progress, 0x1bc);
+            if (g_progress.magic == PROGRESS_MAGIC_OLD) {
+                g_progress.unk1bc = 1;
+                g_progress.unk1c0 = 1;
                 valid = true;
             }
         }
     }
     if (!valid) {
         StoreProductKey(0);
-        DAT_0056b994 = 1;
+        g_progressInvalid = 1;
     } else {
-        memcpy(DAT_00501300, DAT_0056b700.player, sizeof(DAT_00501300));
-        DAT_00501408 = DAT_0056b700.unk108;
-        DAT_0050140c = DAT_0056b700.unk10c;
-        DAT_00501410 = DAT_0056b700.unk110;
-        DAT_00501414 = DAT_0056b700.unk114;
-        memcpy(DAT_00501418, DAT_0056b700.detail, sizeof(DAT_00501418));
-        memcpy(DAT_00501438, DAT_0056b700.unk138, sizeof(DAT_00501438));
-        memcpy(DAT_0056b0d8, DAT_0056b700.key, sizeof(DAT_0056b0d8));
-        memcpy(DAT_00501498, DAT_0056b700.unk164, sizeof(DAT_00501498));
-        DAT_00501478 = DAT_0056b700.unk1bc;
-        DAT_0050147c = DAT_0056b700.unk1c0;
-        DAT_00501480 = DAT_0056b700.unk1c4;
-        DAT_00501498[18] = 0x55;
-        DAT_00501498[19] = 0x15155;
-        DAT_00501498[20] = 0x155555;
-        DAT_00501498[21] = 0x3fffff;
+        memcpy(g_playerProfile, g_progress.player, sizeof(g_playerProfile));
+        g_forceFeedbackEnabled = g_progress.unk108;
+        g_forceLevel = g_progress.unk10c;
+        g_forceSensitivity = g_progress.unk110;
+        g_forceDeadZone = g_progress.unk114;
+        memcpy(g_detailSettings, g_progress.detail, sizeof(g_detailSettings));
+        memcpy(g_soundVolumes, g_progress.unk138, sizeof(g_soundVolumes));
+        memcpy(g_productKeyBlob, g_progress.key, sizeof(g_productKeyBlob));
+        memcpy(g_unlockState, g_progress.unk164, sizeof(g_unlockState));
+        g_paceNotesEnabled = g_progress.unk1bc;
+        g_speechEnabled = g_progress.unk1c0;
+        g_qualifyRequired = g_progress.unk1c4;
+        g_unlockState[18] = 0x55;
+        g_unlockState[19] = 0x15155;
+        g_unlockState[20] = 0x155555;
+        g_unlockState[21] = 0x3fffff;
         if (!ValidateProductKey(GetProductKey())) {
             StoreProductKey(0);
         }
     }
-    DAT_0056b1fc[MAX_PATH - 1] = 0;
+    g_typedProductKey[MAX_PATH - 1] = 0;
     file.Close();
 }
 
@@ -1120,21 +1120,21 @@ void LoadProgressFile(const char* name)
 // Saves the option blocks and product key blob to the progress file.
 void SaveProgressFile(const char* name)
 {
-    DAT_0056b700.magic = PROGRESS_MAGIC;
-    memcpy(DAT_0056b700.player, DAT_00501300, sizeof(DAT_00501300));
-    DAT_0056b700.unk108 = DAT_00501408;
-    DAT_0056b700.unk10c = DAT_0050140c;
-    DAT_0056b700.unk110 = DAT_00501410;
-    DAT_0056b700.unk114 = DAT_00501414;
-    memcpy(DAT_0056b700.detail, DAT_00501418, sizeof(DAT_00501418));
-    memcpy(DAT_0056b700.unk138, DAT_00501438, sizeof(DAT_00501438));
-    memcpy(DAT_0056b700.key, DAT_0056b0d8, sizeof(DAT_0056b0d8));
-    memcpy(DAT_0056b700.unk164, DAT_00501498, sizeof(DAT_00501498));
-    DAT_0056b700.unk1bc = DAT_00501478;
-    DAT_0056b700.unk1c0 = DAT_0050147c;
-    DAT_0056b700.unk1c4 = DAT_00501480;
+    g_progress.magic = PROGRESS_MAGIC;
+    memcpy(g_progress.player, g_playerProfile, sizeof(g_playerProfile));
+    g_progress.unk108 = g_forceFeedbackEnabled;
+    g_progress.unk10c = g_forceLevel;
+    g_progress.unk110 = g_forceSensitivity;
+    g_progress.unk114 = g_forceDeadZone;
+    memcpy(g_progress.detail, g_detailSettings, sizeof(g_detailSettings));
+    memcpy(g_progress.unk138, g_soundVolumes, sizeof(g_soundVolumes));
+    memcpy(g_progress.key, g_productKeyBlob, sizeof(g_productKeyBlob));
+    memcpy(g_progress.unk164, g_unlockState, sizeof(g_unlockState));
+    g_progress.unk1bc = g_paceNotesEnabled;
+    g_progress.unk1c0 = g_speechEnabled;
+    g_progress.unk1c4 = g_qualifyRequired;
     File file(name, 0x82);
-    file.Write(&DAT_0056b700, sizeof(Progress));
+    file.Write(&g_progress, sizeof(Progress));
     file.Close();
 }
 
@@ -1142,13 +1142,13 @@ void SaveProgressFile(const char* name)
 // Picks a detail level (0-4) from the renderer's capabilities and video memory.
 void AutoDetectDetail(void)
 {
-    if (DAT_0056b0ac) {
+    if (g_renderDevice) {
         DWORD memory;
-        DWORD caps = *DAT_0056b0ac->GetCaps();
+        DWORD caps = *g_renderDevice->GetCaps();
         int a = 0;
         int b = 0;
         int level = 0;
-        memory = DAT_0056b0ac->m_memory;
+        memory = g_renderDevice->m_memory;
         if (caps & 2) a = 1;
         if (caps & 4) b = 1;
         if (a && b && memory > 128) {
@@ -1162,12 +1162,12 @@ void AutoDetectDetail(void)
         } else if (memory > 40) {
             level = 1;
         }
-        DAT_00501418[0] = DAT_005015bc[level];
-        DAT_00501418[1] = DAT_005015d0[level];
-        DAT_00501418[5] = DAT_005015e4[level];
-        DAT_00501418[4] = DAT_005015f8[level];
-        DAT_00501418[3] = DAT_0050160c[level];
-        DAT_00501418[2] = DAT_00501620[level];
+        g_detailSettings[0] = g_viewDistanceByLevel[level];
+        g_detailSettings[1] = g_trackDetailByLevel[level];
+        g_detailSettings[5] = g_reflectionByLevel[level];
+        g_detailSettings[4] = g_effectDetailByLevel[level];
+        g_detailSettings[3] = g_playerDetailByLevel[level];
+        g_detailSettings[2] = g_opponentDetailByLevel[level];
     }
 }
 

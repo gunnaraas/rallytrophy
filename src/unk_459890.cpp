@@ -22,7 +22,7 @@
 #include "debug_log.h"
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
-extern int DAT_0050145c;               // damage enabled (0 in modes without damage)
+extern int g_damageEnabled;               // damage enabled (0 in modes without damage) [0x50145c]
 // 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
 // MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList. Old text:
 #if 0
@@ -202,7 +202,7 @@ void Car::ProcessContacts()
     if (contactCount == 0) {
         return;
     }
-    if (DAT_0050145c == 0 || (replayMode != 2 && player->unk30 != 0)) {
+    if (g_damageEnabled == 0 || (replayMode != 2 && player->unk30 != 0)) {
         contactCount = 0;
         return;
     }

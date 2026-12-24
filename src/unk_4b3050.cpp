@@ -2,10 +2,10 @@
 // clashes with scene_object.h's DrawContext view (class redefinition via unk_4b7a40.h). The sweep code 0x4b3470.. (pair 0x4b44a0) is unk_4b3470.cpp.
 // unk_481390.h carries a partial view of the draw context (and its global) under the same names as unk_4b7a40.h.
 #define DrawContext SessionDrawContextView
-#define DAT_00581de4 SessionDAT_00581de4
+#define g_drawContext SessionDAT_00581de4
 #include "unk_4b3050.h"
 #undef DrawContext
-#undef DAT_00581de4
+#undef g_drawContext
 #include "unk_4b7a40.h"
 #include "unk_4ba440.h"
 #include <math.h>
@@ -26,7 +26,7 @@ static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x
 // History: analysis/history/unk_4b3050.md
 unsigned int __fastcall SpecialsMask(SceneNode* node)
 {
-    DrawContext* ctx = DAT_00581de4;
+    DrawContext* ctx = g_drawContext;
     if (ctx == 0)
         return 0;
     SceneNode** it = ctx->specials.m_data;

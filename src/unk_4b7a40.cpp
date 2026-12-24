@@ -6,7 +6,7 @@
 #include "unk_4b7a40.h"
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): the culling frustum
 
-DrawQueue DAT_0057bda0;
+DrawQueue g_drawQueue;  // 0x57bda0
 
 // Item draw call: slot 6 of the scene node vtable.
 class DrawItem {
@@ -99,7 +99,7 @@ void DrawContext::CullViews(RenderDevice* device, int)
     specials.Clear();
     // 2026-12-20 (iteration 283): ViewFrustum (previous line `DAT_0057bc88.Init(device);`: commit 6fad110).
     s_cullFrustum.Init(device);
-    DAT_00502470++;
+    g_drawStamp++;
     for (int i = 0; i < roots.m_count; i++) {
         SceneNode* node = roots.m_data[i];
         SceneNode* stack[128];
@@ -116,7 +116,7 @@ void DrawContext::CullViews(RenderDevice* device, int)
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             solids.Add(node);
-                            node->stamp = DAT_00502470;
+                            node->stamp = g_drawStamp;
                         }
                     } else {
                         skip = 1;
@@ -126,14 +126,14 @@ void DrawContext::CullViews(RenderDevice* device, int)
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                 } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                     normals.Add(node);
-                    node->stamp = DAT_00502470;
+                    node->stamp = g_drawStamp;
                 }
                 break;
             case 2:
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
                 if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->boundsA, node->world.m, 25.0f)) {
                     specials.Add(node);
-                    node->stamp = DAT_00502470;
+                    node->stamp = g_drawStamp;
                 }
                 break;
             case 3:
@@ -145,12 +145,12 @@ void DrawContext::CullViews(RenderDevice* device, int)
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->boundsA)) {
                             normals.Add(node);
-                            node->stamp = DAT_00502470;
+                            node->stamp = g_drawStamp;
                         }
                     // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                     } else if (s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
                         normals.Add(node);
-                        node->stamp = DAT_00502470;
+                        node->stamp = g_drawStamp;
                     }
                 }
             }
@@ -187,7 +187,7 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     DAT_00581dc4.Fill(0, &zero);
     zero = 0;
     DAT_00581dd4.Fill(0, &zero);
-    DAT_0057bdb0 = device->Slot88(0xb);
+    g_savedRenderStateB = device->Slot88(0xb);
     device->Slota0(&unk188);
     if (unk178.mode) {
         device->Slot84(0xd, 1);
@@ -201,19 +201,19 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     device->SetMatrix(1);
     for (SceneNode** it = solids.m_data; it != solids.m_end; ++it) {
         if (*it)
-            (*it)->Draw(device, view, &DAT_0057bda0);
+            (*it)->Draw(device, view, &g_drawQueue);
     }
     for (SceneNode** nit = normals.m_data; nit != normals.m_end; ++nit) {
         if (*nit)
-            (*nit)->Draw(device, view, &DAT_0057bda0);
+            (*nit)->Draw(device, view, &g_drawQueue);
     }
-    DAT_0057bda0.Flush(device, 1);
+    g_drawQueue.Flush(device, 1);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b82f0
 void DrawContext::BeginQueue(DrawDevice* device, int unused)
 {
-    DAT_0057bda0.Begin(device);
+    g_drawQueue.Begin(device);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8310
@@ -226,7 +226,7 @@ void DrawContext::Slot1(void* view)
 // FUNCTION: RALLYTROPHY 0x4b8340
 void DrawContext::StampVisible()
 {
-    int stamp = DAT_00502470;
+    int stamp = g_drawStamp;
     SceneNode** p;
     for (p = solids.m_data; p != solids.m_end; p++)
         (*p)->stamp = stamp;

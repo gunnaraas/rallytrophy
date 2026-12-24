@@ -9,7 +9,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-extern int DAT_00501428; // graphics quality: 0 = effects off, 2 = high
+extern int g_effectDetail; // graphics quality: 0 = effects off, 2 = high [0x501428]
 
 // 2026-12-22 (iteration 302): macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
 // Previous lines: commit 00cef655 (`static const float kFixedScale = 3.9999390f;` ...).
@@ -87,7 +87,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 SnowFall::SnowFall(TextureLoader* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
-    if (DAT_00501428 == 2) {
+    if (g_effectDetail == 2) {
         box.z = box.x = 30.0f;
         box.y = 25.0f;
     } else {
@@ -228,7 +228,7 @@ struct SnowMatrix {
 // Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, vf51 args via plain locals.
 void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
-    if (DAT_00501428 == 0) {
+    if (g_effectDetail == 0) {
         return;
     }
     Vec3* cresult;

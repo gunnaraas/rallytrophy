@@ -87,7 +87,7 @@ void Effect::Clear()
     boundsA.b.x = boundsA.b.y = boundsA.b.z = 0.0f;
     particles = 0;
     if (p) {
-        Particle* head = DAT_0056ae90.head;
+        Particle* head = g_particlePool.head;
         Particle* next;
         do {
             next = p->next;
@@ -95,7 +95,7 @@ void Effect::Clear()
             head = p;
             p = next;
         } while (next);
-        DAT_0056ae90.head = head;
+        g_particlePool.head = head;
     }
 }
 

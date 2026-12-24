@@ -3,7 +3,7 @@
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
 // 0x4e138c = 0.5; DAT_00502430 is the cyclic index table {1, 2, 0}.
-extern int DAT_00502430[3];
+extern int g_nextAxis[3];  // 0x502430
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140
@@ -25,8 +25,8 @@ void Quat::Init(const SceneTransform* rot)
     unsigned int i = 0;
     if (m[5] > m[0]) i = 1;
     if (m[10] > m[i*5]) i = 2;
-    int j = DAT_00502430[i];
-    int k = DAT_00502430[j];
+    int j = g_nextAxis[i];
+    int k = g_nextAxis[j];
     s = (float)sqrt(((m[i*5] - m[j*5]) - m[k*5]) + 1.0f);
     q[i] = s * 0.5f;
     s = 0.5f / s;

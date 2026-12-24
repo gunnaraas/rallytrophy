@@ -22,7 +22,7 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 
-extern "C" void __fastcall FUN_00485400(void* host); // T_56b0b8::FUN_00485400 (thiscall)
+extern "C" void __fastcall HostSendSettings(void* host); // T_56b0b8::FUN_00485400 (thiscall)
 
 // ---- from group draft Z3 ----
 static const float B2_titleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
@@ -120,8 +120,8 @@ static float NS_BackY = 610.0f;
 void MenuScreenA48::Setup(MenuGame* game)
 {
     if (m_state) return;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     NS_TEXT(items[0].text).AssignA(GetText(0x119));
     NS_TEXT(items[1].text).AssignA(GetText(0x11a));
     NS_TEXT(items[2].text).AssignA(GetText(0x11c));
@@ -163,7 +163,7 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
     do {
         result = Frame();
     } while (result != -1);
-    if (DAT_00501454 && DAT_0056b0b8) FUN_00485400(DAT_0056b0b8);
+    if (g_networkGame && g_netSession) HostSendSettings(g_netSession);
     return -1;
 }
 
@@ -176,12 +176,12 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
 int MenuScreenA48::Frame()
 {
     int done = 0;
-    DAT_0056b0ac->SetRenderState(5, 0);
-    DAT_0056b0ac->vf42(8);
+    g_renderDevice->SetRenderState(5, 0);
+    g_renderDevice->vf42(8);
     int clicked = 0;
-    float sx = DAT_0056b0ac->GetWidth() * 0.0009765625f;
-    float sy = DAT_0056b0ac->GetHeight() * 0.0013020834f;
-    DAT_0056b0bc->ClearKeys();
+    float sx = g_renderDevice->GetWidth() * 0.0009765625f;
+    float sy = g_renderDevice->GetHeight() * 0.0013020834f;
+    g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     int first = 1;
     int wait = 0;
@@ -192,25 +192,25 @@ int MenuScreenA48::Frame()
         m_game->Update();
         if (first) {
             first = 0;
-            DAT_0056b0bc->ClearKeys();
-            DAT_0057ba20 = 0;
-            DAT_0057ba24 = 0;
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             for (int i = 0; i < 5; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+                if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
             }
         }
-        if (DAT_0057ba28[VK_ESCAPE]) {
+        if (g_keyPressed[VK_ESCAPE]) {
             done = 1;
         }
-        if (!DAT_0056b0ac->m_active) {
-            wait = (int)DAT_0056b0ac;
+        if (!g_renderDevice->m_active) {
+            wait = (int)g_renderDevice;
             continue;
         }
         wait = 0;
-        if (DAT_0057ba28[VK_RETURN]) {
+        if (g_keyPressed[VK_RETURN]) {
             if (m_selected == 4) {
                 done = 1;
             } else {
@@ -220,10 +220,10 @@ int MenuScreenA48::Frame()
             continue;
         }
         int dir = 0;
-        if (DAT_0057ba28[VK_DOWN]) {
+        if (g_keyPressed[VK_DOWN]) {
             dir = 1;
         }
-        if (DAT_0057ba28[VK_UP]) {
+        if (g_keyPressed[VK_UP]) {
             dir--;
         }
         if (dir != 0) {
@@ -243,20 +243,20 @@ int MenuScreenA48::Frame()
         }
         for (int i = 0; i < 5; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            if (m_selected != i && m_items[i]->Contains(*DAT_0056b0c0->GetPosition())) {
+            if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
             }
         }
         dir = 0;
-        if (DAT_0057ba28[VK_LEFT]) {
+        if (g_keyPressed[VK_LEFT]) {
             dir = -1;
         }
-        if (DAT_0057ba28[VK_RIGHT]) {
+        if (g_keyPressed[VK_RIGHT]) {
             dir++;
         }
-        if (DAT_0057ba20) {
-            HudPoint mouse = *(HudPoint*)&DAT_0057ba00;
+        if (g_leftButtonPressed) {
+            HudPoint mouse = *(HudPoint*)&g_mouseX;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[6]->Contains(mouse)) {
@@ -270,69 +270,69 @@ int MenuScreenA48::Frame()
         if (dir != 0 && (unsigned)m_selected <= 3) {
             switch (m_selected) {
             case 0:
-                Toggle(&DAT_00501318, dir);
+                Toggle(&g_damageEffects, dir);
                 break;
             case 1:
-                Toggle(&DAT_00501314, dir);
+                Toggle(&g_ghostMode, dir);
                 break;
             case 2:
-                AdjustValue(&DAT_00501320, dir, 0, 3);
+                AdjustValue(&g_availableCars, dir, 0, 3);
                 break;
             case 3:
-                AdjustValue(&DAT_00501324, dir, 0, 6);
+                AdjustValue(&g_kickoutTime, dir, 0, 6);
                 break;
             }
         }
         MenuGame* game = m_game;
         game->UpdateVideo();
-        if (DAT_0056b0ac->BeginScene()) {
-            DAT_0056b0ac->vf38(0);
+        if (g_renderDevice->BeginScene()) {
+            g_renderDevice->vf38(0);
             game->DrawVideo(0);
-            text->SetColorObj(Color(DAT_00508bfc));
-            text->scaleX = DAT_0056aea8 * 2.0f;
-            text->scaleY = DAT_0056aeac * 2.0f;
-            text->Print(DAT_0056b0ac, B2_titleX * DAT_0056aea8, B2_titleY * DAT_0056aeac, GetText(0x3f), 0, 1.0f, 1.0f);
-            text->SetScale(DAT_0056aea8, DAT_0056aeac);
+            text->SetColorObj(Color(g_menuTitleColor));
+            text->scaleX = g_screenScaleX * 2.0f;
+            text->scaleY = g_screenScaleY * 2.0f;
+            text->Print(g_renderDevice, B2_titleX * g_screenScaleX, B2_titleY * g_screenScaleY, GetText(0x3f), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = DAT_00508c0c; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = DAT_00508c04; one.x = 1.0f; one.y = 1.0f; }
+                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
+                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;
-                text->Print(DAT_0056b0ac, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = B2_listX * DAT_0056aea8;
+                pos.x = B2_listX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501318, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_damageEffects, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501314, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_ghostMode, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501320, 0, 3);
+                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, g_availableCars, 0, 3);
                     break;
                 case 3:
-                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, DAT_00501324, 0, 6);
+                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, g_kickoutTime, 0, 6);
                     break;
                 }
             }
-            DAT_0056b0c8->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
+            g_game->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            DrawCursor(*DAT_0056b0c0->GetPosition());
-            DAT_0056b0ac->EndScene();
-            DAT_0056b0ac->Present();
+            DrawCursor(*g_mouseInput->GetPosition());
+            g_renderDevice->EndScene();
+            g_renderDevice->Present();
         }
-        DAT_0056b0bc->ClearKeys();
-        DAT_0057ba20 = 0;
-        DAT_0057ba24 = 0;
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
-    if (done || DAT_0057b9f4) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }

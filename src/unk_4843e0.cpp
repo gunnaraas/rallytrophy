@@ -5,7 +5,7 @@
 #include "rallytrophy.h"
 #include "dplay8.h"
 
-extern const char* DAT_004fe7a0[8]; // command names (first: "connect")
+extern const char* g_commandNames[8]; // command names (first: "connect") [0x4fe7a0]
 
 // FUNCTION: RALLYTROPHY 0x4843e0
 // original: FUN_004843e0
@@ -29,15 +29,15 @@ NetSession::NetSession()
     m_hostName[0] = 0;
     wcscpy(m_playerName, L"Default player");
     wcscpy(m_sessionName, L"Default Session");
-    m_ghostMode = DAT_00501314;
+    m_ghostMode = g_ghostMode;
     m_rally = 0;
-    m_damage = DAT_00501318;
-    m_cars = DAT_00501320;
-    m_option4 = DAT_00501324;
+    m_damage = g_damageEffects;
+    m_cars = g_availableCars;
+    m_option4 = g_kickoutTime;
     unk10 = 0;
     m_asyncOperation = 0;
     m_result = 0x80158480;
-    DAT_00565368 = this;
+    g_callbackSession = this;
     Initialize();
     ParseCommandLine();
 }
@@ -46,7 +46,7 @@ NetSession::NetSession()
 NetSession::~NetSession()
 {
     Release();
-    DAT_00565368 = 0;
+    g_callbackSession = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4844b0
@@ -93,7 +93,7 @@ HRESULT NetSession::Initialize()
     ServiceProviderInfo* info = providers;
     for (DWORD i = 0; i < count; info++, i++) {
         if (memcmp(&info->guid, &DAT_004e27f0, sizeof(GUID)) == 0) {
-            DAT_00564758 = info->guid;
+            g_serviceProvider = info->guid;
             m_providerFound = 1;
             break;
         }
@@ -101,9 +101,9 @@ HRESULT NetSession::Initialize()
     operator delete(providers);
     ProviderCaps providerCaps;
     providerCaps.size = sizeof(providerCaps);
-    peer->GetSPCaps(&DAT_00564758, &providerCaps, 0);
+    peer->GetSPCaps(&g_serviceProvider, &providerCaps, 0);
     providerCaps.systemBufferSize = 0;
-    peer->SetSPCaps(&DAT_00564758, &providerCaps, 0);
+    peer->SetSPCaps(&g_serviceProvider, &providerCaps, 0);
     return 0;
 }
 
@@ -114,31 +114,31 @@ void NetSession::ParseCommandLine()
 {
     int connect = 0;
     int host = 0;
-    for (int i = 0; i < DAT_0056b0c4->GetCount(); i++) {
-        int command = FindCommand(DAT_0056b0c4->GetArg(i));
+    for (int i = 0; i < g_commandLine->GetCount(); i++) {
+        int command = FindCommand(g_commandLine->GetArg(i));
         int hasArg = 0;
-        if (i + 1 < DAT_0056b0c4->GetCount()) {
-            if (FindCommand(DAT_0056b0c4->GetArg(i + 1)) == 8) {
+        if (i + 1 < g_commandLine->GetCount()) {
+            if (FindCommand(g_commandLine->GetArg(i + 1)) == 8) {
                 hasArg = 1;
             }
         }
         switch (command) {
         case 0:
             if (hasArg) {
-                const char* address = DAT_0056b0c4->GetArg(i + 1);
+                const char* address = g_commandLine->GetArg(i + 1);
                 int length = strlen(address);
-                memcpy(DAT_00564f68, address, length + 1);
+                memcpy(g_connectArgument, address, length + 1);
                 char* port = 0;
                 for (int j = 0; j < length; j++) {
-                    if (DAT_00564f68[j] == ':') {
-                        DAT_00564f68[j] = 0;
+                    if (g_connectArgument[j] == ':') {
+                        g_connectArgument[j] = 0;
                         if (j + 1 < length) {
-                            port = &DAT_00564f68[j + 1];
+                            port = &g_connectArgument[j + 1];
                         }
                         break;
                     }
                 }
-                CopyAnsiToWide(m_hostName, DAT_00564f68, -1);
+                CopyAnsiToWide(m_hostName, g_connectArgument, -1);
                 if (port) {
                     m_port = atoi(port);
                 }
@@ -151,7 +151,7 @@ void NetSession::ParseCommandLine()
             break;
         case 1:
             if (hasArg) {
-                CopyAnsiToWide(m_playerName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_playerName, g_commandLine->GetArg(i + 1), -1);
                 i++;
             }
             break;
@@ -159,7 +159,7 @@ void NetSession::ParseCommandLine()
             m_host = 1;
             host = 1;
             if (hasArg) {
-                m_port = atoi(DAT_0056b0c4->GetArg(i + 1));
+                m_port = atoi(g_commandLine->GetArg(i + 1));
                 i++;
             }
             if (!m_port) {
@@ -168,15 +168,15 @@ void NetSession::ParseCommandLine()
             break;
         case 3:
             if (hasArg) {
-                CopyAnsiToWide(m_sessionName, DAT_0056b0c4->GetArg(i + 1), -1);
+                CopyAnsiToWide(m_sessionName, g_commandLine->GetArg(i + 1), -1);
                 i++;
             }
             break;
         case 4:
             if (hasArg) {
-                const char* name = DAT_0056b0c4->GetArg(i + 1);
+                const char* name = g_commandLine->GetArg(i + 1);
                 for (int rally = 0; rally < 54; rally++) {
-                    if (_stricmp(DAT_004fe7c0[rally].name, name) == 0) {
+                    if (_stricmp(g_rallyTable[rally].name, name) == 0) {
                         m_rally = rally;
                         break;
                     }
@@ -186,35 +186,35 @@ void NetSession::ParseCommandLine()
             break;
         case 5:
             if (hasArg) {
-                if (_stricmp(DAT_0056b0c4->GetArg(i + 1), "1") == 0) {
-                    DAT_00501314 = m_ghostMode = 1;
+                if (_stricmp(g_commandLine->GetArg(i + 1), "1") == 0) {
+                    g_ghostMode = m_ghostMode = 1;
                 } else {
-                    DAT_00501314 = m_ghostMode = 0;
+                    g_ghostMode = m_ghostMode = 0;
                 }
                 i++;
             }
             break;
         case 6:
             if (hasArg) {
-                if (_stricmp(DAT_0056b0c4->GetArg(i + 1), "0") == 0) {
-                    DAT_00501318 = m_damage = 0;
+                if (_stricmp(g_commandLine->GetArg(i + 1), "0") == 0) {
+                    g_damageEffects = m_damage = 0;
                 } else {
-                    DAT_00501318 = m_damage = 1;
+                    g_damageEffects = m_damage = 1;
                 }
                 i++;
             }
             break;
         case 7:
             if (hasArg) {
-                const char* cars = DAT_0056b0c4->GetArg(i + 1);
+                const char* cars = g_commandLine->GetArg(i + 1);
                 if (_stricmp(cars, "novice") == 0) {
-                    DAT_00501320 = m_cars = 0;
+                    g_availableCars = m_cars = 0;
                 } else if (_stricmp(cars, "intermediate") == 0) {
-                    DAT_00501320 = m_cars = 1;
+                    g_availableCars = m_cars = 1;
                 } else if (_stricmp(cars, "expert") == 0) {
-                    DAT_00501320 = m_cars = 2;
+                    g_availableCars = m_cars = 2;
                 } else if (_stricmp(cars, "all") == 0) {
-                    DAT_00501320 = m_cars = 3;
+                    g_availableCars = m_cars = 3;
                 }
                 i++;
             }
@@ -232,7 +232,7 @@ int NetSession::FindCommand(const char* name)
 {
     int i;
     for (i = 0; i < 8; i++) {
-        if (_stricmp(DAT_004fe7a0[i], name) == 0) {
+        if (_stricmp(g_commandNames[i], name) == 0) {
             break;
         }
     }
@@ -263,7 +263,7 @@ void NetSession::Close()
 // FUNCTION: RALLYTROPHY 0x484b20
 HRESULT NetSession::Release()
 {
-    DAT_00565368 = 0;
+    g_callbackSession = 0;
     if (m_peer) {
         m_peer->Close(0);
         m_peer->Release();
@@ -280,8 +280,8 @@ HRESULT NetSession::Release()
 // FUNCTION: RALLYTROPHY 0x484b70
 HRESULT __stdcall NetSession::PeerCallback(void* context, DWORD type, void* message)
 {
-    if (DAT_00565368) {
-        DAT_00565368->OnPeerMessage(type, message);
+    if (g_callbackSession) {
+        g_callbackSession->OnPeerMessage(type, message);
     }
     return 0;
 }
@@ -289,8 +289,8 @@ HRESULT __stdcall NetSession::PeerCallback(void* context, DWORD type, void* mess
 // FUNCTION: RALLYTROPHY 0x484b90
 HRESULT __stdcall NetSession::LobbyCallback(void* context, DWORD type, void* message)
 {
-    if (DAT_00565368) {
-        return DAT_00565368->OnLobbyMessage(type, message);
+    if (g_callbackSession) {
+        return g_callbackSession->OnLobbyMessage(type, message);
     }
     return 0;
 }
@@ -349,15 +349,15 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
             SettingsMessage* data = (SettingsMessage*)msg[3];
             if (data->type == 2) {
                 int rally = data->settings.rally;
-                DAT_00501314 = m_ghostMode = data->settings.ghostMode;
-                DAT_00501318 = m_damage = data->settings.damage;
-                DAT_00501320 = m_cars = data->settings.cars;
-                DAT_00501324 = m_option4 = data->settings.option4;
+                g_ghostMode = m_ghostMode = data->settings.ghostMode;
+                g_damageEffects = m_damage = data->settings.damage;
+                g_availableCars = m_cars = data->settings.cars;
+                g_kickoutTime = m_option4 = data->settings.option4;
                 m_rally = rally;
-                m_rallyInfo[0] = DAT_004fe7c0[rally].info[0];
-                m_rallyInfo[1] = DAT_004fe7c0[rally].info[1];
-                m_rallyInfo[2] = DAT_004fe7c0[rally].info[2];
-                m_rallyInfo[3] = DAT_004fe7c0[rally].info[3];
+                m_rallyInfo[0] = g_rallyTable[rally].info[0];
+                m_rallyInfo[1] = g_rallyTable[rally].info[1];
+                m_rallyInfo[2] = g_rallyTable[rally].info[2];
+                m_rallyInfo[3] = g_rallyTable[rally].info[3];
                 return 0;
             }
             m_race->OnReceive((Player*)msg[2], (const BYTE*)data, size);
@@ -436,15 +436,15 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
         SessionSettings* data = (SessionSettings*)settings->session.applicationData;
         if (data) {
             int rally = data->rally;
-            DAT_00501314 = m_ghostMode = data->ghostMode;
-            DAT_00501318 = m_damage = data->damage;
-            DAT_00501320 = m_cars = data->cars;
-            DAT_00501324 = m_option4 = data->option4;
+            g_ghostMode = m_ghostMode = data->ghostMode;
+            g_damageEffects = m_damage = data->damage;
+            g_availableCars = m_cars = data->cars;
+            g_kickoutTime = m_option4 = data->option4;
             m_rally = rally;
-            m_rallyInfo[0] = DAT_004fe7c0[rally].info[0];
-            m_rallyInfo[1] = DAT_004fe7c0[rally].info[1];
-            m_rallyInfo[2] = DAT_004fe7c0[rally].info[2];
-            m_rallyInfo[3] = DAT_004fe7c0[rally].info[3];
+            m_rallyInfo[0] = g_rallyTable[rally].info[0];
+            m_rallyInfo[1] = g_rallyTable[rally].info[1];
+            m_rallyInfo[2] = g_rallyTable[rally].info[2];
+            m_rallyInfo[3] = g_rallyTable[rally].info[3];
         }
         break;
     }
@@ -468,10 +468,10 @@ HRESULT NetSession::Start()
     if (host) {
         gcd_init(0x1f7);
     }
-    m_rallyInfo[0] = DAT_004fe7c0[m_rally].info[0];
-    m_rallyInfo[1] = DAT_004fe7c0[m_rally].info[1];
-    m_rallyInfo[2] = DAT_004fe7c0[m_rally].info[2];
-    m_rallyInfo[3] = DAT_004fe7c0[m_rally].info[3];
+    m_rallyInfo[0] = g_rallyTable[m_rally].info[0];
+    m_rallyInfo[1] = g_rallyTable[m_rally].info[1];
+    m_rallyInfo[2] = g_rallyTable[m_rally].info[2];
+    m_rallyInfo[3] = g_rallyTable[m_rally].info[3];
     PlayerInfo info;
     LobbyConnectSettings ls;
     SessionSettings ss;
@@ -485,7 +485,7 @@ HRESULT NetSession::Start()
     if (hr < 0) {
         return hr;
     }
-    hr = deviceAddress->SetSP(&DAT_00564758);
+    hr = deviceAddress->SetSP(&g_serviceProvider);
     if (hr < 0) {
         return hr;
     }
@@ -499,7 +499,7 @@ HRESULT NetSession::Start()
         if (hr < 0) {
             return hr;
         }
-        hr = hostAddress->SetSP(&DAT_00564758);
+        hr = hostAddress->SetSP(&g_serviceProvider);
         if (hr < 0) {
             return hr;
         }
@@ -521,7 +521,7 @@ HRESULT NetSession::Start()
     IDirectPlay8Address** devices = new IDirectPlay8Address*[1];
     ls.deviceAddresses = devices;
     devices[0] = deviceAddress;
-    ls.session.application = DAT_005012d0;
+    ls.session.application = g_applicationGuid;
     ls.session.maxPlayers = 6;
     ls.session.sessionName = m_sessionName;
     ss.rally = m_rally;
@@ -604,14 +604,14 @@ void NetSession::HostSendSettings()
         memset(&desc, 0, sizeof(desc));
         desc.size = sizeof(desc);
         desc.flags = 4;
-        desc.application = DAT_005012d0;
+        desc.application = g_applicationGuid;
         desc.maxPlayers = 6;
         desc.sessionName = m_sessionName;
         settings.rally = m_rally;
-        settings.ghostMode = DAT_00501314;
-        settings.damage = DAT_00501318;
-        settings.cars = DAT_00501320;
-        settings.option4 = DAT_00501324;
+        settings.ghostMode = g_ghostMode;
+        settings.damage = g_damageEffects;
+        settings.cars = g_availableCars;
+        settings.option4 = g_kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -623,10 +623,10 @@ void NetSession::HostSendSettings()
         message.type = 2;
         message.unk1 = 0;
         message.settings.rally = m_rally;
-        message.settings.ghostMode = DAT_00501314;
-        message.settings.damage = DAT_00501318;
-        message.settings.cars = DAT_00501320;
-        message.settings.option4 = DAT_00501324;
+        message.settings.ghostMode = g_ghostMode;
+        message.settings.damage = g_damageEffects;
+        message.settings.cars = g_availableCars;
+        message.settings.option4 = g_kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {
@@ -644,14 +644,14 @@ void NetSession::SetSessionDesc(DWORD maxPlayers)
         memset(&desc, 0, sizeof(desc));
         desc.size = sizeof(desc);
         desc.flags = 4;
-        desc.application = DAT_005012d0;
+        desc.application = g_applicationGuid;
         desc.maxPlayers = maxPlayers;
         desc.sessionName = m_sessionName;
         settings.rally = m_rally;
-        settings.ghostMode = DAT_00501314;
-        settings.damage = DAT_00501318;
-        settings.cars = DAT_00501320;
-        settings.option4 = DAT_00501324;
+        settings.ghostMode = g_ghostMode;
+        settings.damage = g_damageEffects;
+        settings.cars = g_availableCars;
+        settings.option4 = g_kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -670,10 +670,10 @@ void NetSession::ResendSettings()
         message.type = 2;
         message.unk1 = 0;
         message.settings.rally = m_rally;
-        message.settings.ghostMode = DAT_00501314;
-        message.settings.damage = DAT_00501318;
-        message.settings.cars = DAT_00501320;
-        message.settings.option4 = DAT_00501324;
+        message.settings.ghostMode = g_ghostMode;
+        message.settings.damage = g_damageEffects;
+        message.settings.cars = g_availableCars;
+        message.settings.option4 = g_kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {

@@ -58,7 +58,7 @@ public:
     unsigned int res;
 };
 
-extern ConfigKey DAT_004f92c8[];       // info.ini keys (66 entries, Setup)
+extern ConfigKey g_trackInfoKeys[];       // info.ini keys (66 entries, Setup) [0x4f92c8]
 
 class TrackSelectMenu : public MenuScreen {
 public:

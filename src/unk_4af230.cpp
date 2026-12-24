@@ -16,7 +16,7 @@
 #include <string>
 #include <stdexcept>
 
-extern int DAT_0057b95c;
+extern int g_modelLoadFlags;  // 0x57b95c
 struct BmfFileName { void* stream; std::string name; };
 static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -352,7 +352,7 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // 1219 B / 587 differing (orig 1227): the real constructor expands differently from the original's _Tidy + assign(s, n) calls. Kept.
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, CarList<Sprite*>* mats, int flags)
 {
-    DAT_0057b95c = flags;
+    g_modelLoadFlags = flags;
     Zero3(trackA);
     Zero3(trackB);
     Zero3(trackC);
@@ -380,7 +380,7 @@ ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* c
         throw file_error(Name(&file), message);
     }
 
-    while ((unsigned int)FUN_004a5fc0(&file) < tag.value) {
+    while ((unsigned int)Tell(&file) < tag.value) {
         chunk = ReadModelNamedValue(&file);
         if (chunk->name == "MATERIALLIST")
             ReadMaterialList(&file);
@@ -489,7 +489,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
             // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `result->unk04 = (int)textures->Load(texture2.c_str(), 0x40);`: commit d3332be).
             result->texture2 = textures->Load(texture2.c_str(), 0x40);
         }
-        if ((DAT_0057b95c & 1) && texture3 != "") {
+        if ((g_modelLoadFlags & 1) && texture3 != "") {
             ((InsStr*)&texture3)->InsReal(path.Str());
             result->unk08 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
         }
@@ -657,7 +657,7 @@ void ModelFile::ReadMesh(File* file)
     k = 1.0f / (float)sqrt(object->local.m[10]*object->local.m[10] + object->local.m[9]*object->local.m[9] + object->local.m[8]*object->local.m[8]);
     object->local.m[8] = k*object->local.m[8]; object->local.m[9] = k*object->local.m[9]; object->local.m[10] = k*object->local.m[10];
     Attach(object, record->value);
-    int start = FUN_004a5fc0(file);
+    int start = Tell(file);
     ModelNamedValue* chunk = ReadModelNamedValue(file);
     // 2026-12-17 (iteration 262): tag as a real ModelNamedValue copy tested through tag.name (was BmfTag through a cast): bytes
     // unchanged. Measured, not kept: the message as a real `std::string message(...)` 1282 B / 395 differing (orig 1328): _Tidy()
@@ -674,7 +674,7 @@ void ModelFile::ReadMesh(File* file)
         BStr message("BMF mesh chunk read failed");
         throw file_error(Name(file), *(std::string*)&message);
     }
-    tag.value += start - FUN_004a5fc0(file);
+    tag.value += start - Tell(file);
     SceneEntry* entry = ReadMeshChunk(file, tag.value);
     ((MeshModel*)entry)->Translate(&record->second.x);
     ((MeshModel*)entry)->Scale(&scale.x);
@@ -693,7 +693,7 @@ void ModelFile::ReadMesh(File* file)
 SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
     SceneEntry* e = new SceneEntry;
-    int start = FUN_004a5fc0(file);
+    int start = Tell(file);
     Vector3 center, min;
     ScenePoint max;
     int flags = ReadModelInt(file);
@@ -710,7 +710,7 @@ SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
         bounds->flags |= 1;
     if (flags & 2)
         bounds->flags |= 2;
-    while ((unsigned)(FUN_004a5fc0(file) - start) < size) {
+    while ((unsigned)(Tell(file) - start) < size) {
         ModelNamedValue* n = ReadModelNamedValue(file);
         if (n->name.compare("VERTEXLIST") == 0)
             ReadVertices(file, e);

@@ -31,7 +31,7 @@ SingleRace::SingleRace()
     unk7a8 = 0;
     unk844 = 0;
     warmupTicks = 0;
-    DAT_00501450 = (NetRace*)this; // the global is typed for NetRace in this header
+    g_netRace = (NetRace*)this; // the global is typed for NetRace in this header
 }
 
 // FUNCTION: RALLYTROPHY 0x480820
@@ -61,7 +61,7 @@ void SingleRace::Slot4(int mode)
     for (i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], DAT_0057b980);
+        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], g_identityMatrix);
         car->SetReplayMode(0);
         m_players[i]->segmentIndex = -1;
         m_players[i]->ResetRaceState();
@@ -213,7 +213,7 @@ void SingleRace::Slot6()
     }
     int last = count - 1;
     float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
-    int rally = DAT_00501468;
+    int rally = g_lapCount;
     float total = closing + stage->GetCheckpoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
@@ -280,7 +280,7 @@ void SingleRace::Slot6()
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
         ((int*)&player->stageTimes)[stage->stageCount] = rounded;
-        player->laps = DAT_00501468;
+        player->laps = g_lapCount;
         player->resultCount = stage->stageCount;
         player->unk30 = 1;
     }

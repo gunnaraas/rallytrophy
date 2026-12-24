@@ -8,16 +8,16 @@
 // the TU 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after it).
 
 
-unsigned char DAT_0057bb28[0x100];
-int DAT_0057bc60;
-HHOOK DAT_0057bc64;
-int DAT_0057bc68;
-int DAT_0057bc5c;
+unsigned char g_keyStates[0x100];  // 0x57bb28
+int g_keyboardHookUsers;  // 0x57bc60
+HHOOK g_keyboardHook;  // 0x57bc64
+int g_keysDownCount;  // 0x57bc68
+int g_textInputEnabled;  // 0x57bc5c
 
 // The original callback stores translated character input in a global deque.
 extern std::deque<unsigned char> g_keyboardCharacterQueue;
 
-LRESULT CALLBACK FUN_004b6f90(int code, WPARAM key, LPARAM flags);
+LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags);
 
 inline assertion_error::assertion_error(const std::string& what)
     : exception(""), m_message(what)
@@ -63,31 +63,31 @@ typedef void Generated_4b6e00();
 // original: FUN_004b6e10
 T_56b0bc::T_56b0bc()
 {
-    if (DAT_0057bc60 < 1) {
-        memset(DAT_0057bb28, 0, sizeof(DAT_0057bb28));
-        memset(DAT_0057ba28, 0, sizeof(DAT_0057ba28));
+    if (g_keyboardHookUsers < 1) {
+        memset(g_keyStates, 0, sizeof(g_keyStates));
+        memset(g_keyPressed, 0, sizeof(g_keyPressed));
 
         DWORD threadId = GetCurrentThreadId();
-        DAT_0057bc64 = SetWindowsHookExA(
-            WH_KEYBOARD, FUN_004b6f90, 0, threadId);
-        if (!DAT_0057bc64) {
+        g_keyboardHook = SetWindowsHookExA(
+            WH_KEYBOARD, KeyboardHookProc, 0, threadId);
+        if (!g_keyboardHook) {
             // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was assertion_error. Previous lines: commit acb60c81.
             throw std::runtime_error("Unable to hook keyboard");
         }
-        DAT_0057bc68 = 0;
+        g_keysDownCount = 0;
     }
-    DAT_0057bc60++;
+    g_keyboardHookUsers++;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6f60
 T_56b0bc::~T_56b0bc()
 {
-    DAT_0057bc60--;
-    if (DAT_0057bc60 == 0) {
-        if (DAT_0057bc64) {
-            UnhookWindowsHookEx(DAT_0057bc64);
+    g_keyboardHookUsers--;
+    if (g_keyboardHookUsers == 0) {
+        if (g_keyboardHook) {
+            UnhookWindowsHookEx(g_keyboardHook);
         }
-        DAT_0057bc64 = 0;
+        g_keyboardHook = 0;
     }
 }
 
@@ -97,28 +97,28 @@ T_56b0bc::~T_56b0bc()
 // OEM keys).
 // `int ch = vk` before `upper`; int constants for 'A'/'a'; the OEM cases `goto push` into the `if (ch)` block.
 // History: analysis/history/input.md
-LRESULT CALLBACK FUN_004b6f90(int code, WPARAM key, LPARAM flags)
+LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
 {
     if (code < 0) {
-        return CallNextHookEx(DAT_0057bc64, code, key, flags);
+        return CallNextHookEx(g_keyboardHook, code, key, flags);
     }
     unsigned vk = key & 0xff;
     if (flags & 0x80000000) {
-        unsigned char state = DAT_0057bb28[vk];
+        unsigned char state = g_keyStates[vk];
         if (state & 0x80) {
-            DAT_0057bc68--;
+            g_keysDownCount--;
         }
-        DAT_0057bb28[vk] = state & 0x7f;
-    } else if (DAT_0057bc58 || !(flags & 0x40000000)) {
-        unsigned char state = DAT_0057bb28[vk];
+        g_keyStates[vk] = state & 0x7f;
+    } else if (g_keyRepeatEnabled || !(flags & 0x40000000)) {
+        unsigned char state = g_keyStates[vk];
         if (!(state & 0x80)) {
-            DAT_0057bc68++;
+            g_keysDownCount++;
         }
-        DAT_0057bb28[vk] = (state ^ 1) | 0x80;
-        DAT_0057ba28[vk] = 1;
-        if (DAT_0057bc5c) {
+        g_keyStates[vk] = (state ^ 1) | 0x80;
+        g_keyPressed[vk] = 1;
+        if (g_textInputEnabled) {
             int ch = vk;
-            int upper = (DAT_0057bb28[VK_SHIFT] & 0x80) || DAT_0057bb28[VK_CAPITAL];
+            int upper = (g_keyStates[VK_SHIFT] & 0x80) || g_keyStates[VK_CAPITAL];
             if (vk >= 'A' && vk <= 'Z') {
                 ch = (upper ? int('A') : int('a')) + vk - 'A';
             } else if (vk < '0' || vk > '9') {
@@ -147,20 +147,20 @@ LRESULT CALLBACK FUN_004b6f90(int code, WPARAM key, LPARAM flags)
             }
         }
     }
-    return CallNextHookEx(DAT_0057bc64, code, key, flags);
+    return CallNextHookEx(g_keyboardHook, code, key, flags);
 }
 
 
 // FUNCTION: RALLYTROPHY 0x4b7390
 void T_56b0bc::ClearKeys()
 {
-    memset(DAT_0057ba28, 0, sizeof(DAT_0057ba28));
+    memset(g_keyPressed, 0, sizeof(g_keyPressed));
 }
 
 // FUNCTION: RALLYTROPHY 0x4b73b0
 void SetKeyRepeatEnabled(int value)
 {
-    DAT_0057bc58 = value;
+    g_keyRepeatEnabled = value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b73c0

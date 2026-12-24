@@ -12,17 +12,17 @@
 // Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
 const char* GetProductKey(void)
 {
-    DAT_0056ae78[4] = '-';
-    DAT_0056ae78[9] = '-';
-    DAT_0056ae78[14] = '-';
-    DAT_0056ae78[19] = 0;
+    g_productKey[4] = '-';
+    g_productKey[9] = '-';
+    g_productKey[14] = '-';
+    g_productKey[19] = 0;
     for (int i = 0; i < 4; i++) {
-        DAT_0056ae78[i] = (DAT_0056b0d8[1 + i] ^ DAT_0056b0d8[0]) + i * 7 + 0x6e;
-        DAT_0056ae78[5 + i] = (DAT_0056b0d8[6 + i] + i * 13 - 0x5f) ^ DAT_0056b0d8[5];
-        DAT_0056ae78[10 + i] = (DAT_0056b0d8[11 + i] ^ DAT_0056b0d8[10]) + i * 23 + 0x4c;
-        DAT_0056ae78[15 + i] = (DAT_0056b0d8[16 + i] + i * 54 - 0x16) ^ DAT_0056b0d8[15];
+        g_productKey[i] = (g_productKeyBlob[1 + i] ^ g_productKeyBlob[0]) + i * 7 + 0x6e;
+        g_productKey[5 + i] = (g_productKeyBlob[6 + i] + i * 13 - 0x5f) ^ g_productKeyBlob[5];
+        g_productKey[10 + i] = (g_productKeyBlob[11 + i] ^ g_productKeyBlob[10]) + i * 23 + 0x4c;
+        g_productKey[15 + i] = (g_productKeyBlob[16 + i] + i * 54 - 0x16) ^ g_productKeyBlob[15];
     }
-    return DAT_0056ae78;
+    return g_productKey;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a18d0
@@ -30,21 +30,21 @@ const char* GetProductKey(void)
 // milliseconds once more than 1 ms is owed and carries the overshoot forward.
 void LimitFrameRate(int microseconds)
 {
-    if (!DAT_0056b0f4) {
-        DAT_0056b0f4 = 1;
-        QueryPerformanceFrequency(&DAT_00501530);
+    if (!g_frameLimiterReady) {
+        g_frameLimiterReady = 1;
+        QueryPerformanceFrequency(&g_performanceFrequency);
     }
-    DAT_0056b0ec += microseconds;
-    int owed = DAT_0056b0ec - DAT_0056b0f0;
+    g_frameLimitDebt += microseconds;
+    int owed = g_frameLimitDebt - DAT_0056b0f0;
     if (owed > 1000) {
         LARGE_INTEGER start, end;
-        DAT_0056b0ec = owed;
+        g_frameLimitDebt = owed;
         QueryPerformanceCounter(&start);
-        Sleep(DAT_0056b0ec / 1000);
+        Sleep(g_frameLimitDebt / 1000);
         QueryPerformanceCounter(&end);
-        end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / DAT_00501530.QuadPart;
-        DAT_0056b0f0 = end.LowPart - DAT_0056b0ec;
-        DAT_0056b0ec %= 1000;
+        end.QuadPart = (unsigned __int64)((end.QuadPart - start.QuadPart) * 1000000) / g_performanceFrequency.QuadPart;
+        DAT_0056b0f0 = end.LowPart - g_frameLimitDebt;
+        g_frameLimitDebt %= 1000;
     }
 }
 
@@ -54,9 +54,9 @@ void LimitFrameRate(int microseconds)
 #include "unk_47c460.h"
 
 // 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
-DebugOverlay DAT_0056aeb0;
+DebugOverlay g_debugOverlay;  // 0x56aeb0
 ScenePoint g_unusedPoint;                // empty constructor and destructor
-ParticlePool DAT_0056ae90;
+ParticlePool g_particlePool;  // 0x56ae90
 
 // FUNCTION: RALLYTROPHY 0x4a1760
 // SYMBOL: _$E21

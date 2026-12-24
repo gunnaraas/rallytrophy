@@ -36,7 +36,7 @@ typedef struct ShadowPlane ClipPlane;
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
-extern float DAT_00561af8, DAT_00561afc, DAT_00561b00, DAT_00561b04;
+extern float g_shadowLightR, g_shadowLightG, g_shadowLightB, g_shadowLightAverage;  // 0x561af8, 0x561afc, 0x561b00, 0x561b04
 extern BYTE g_shadowLutR[256];         // 0x5619f8
 extern BYTE g_shadowLutG[256];         // 0x5618f8
 extern BYTE g_shadowLutB[256];         // 0x5617f8
@@ -280,25 +280,25 @@ struct ShadowMeshNodeRaw {
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).
-extern Vec3 DAT_00509500;              // clip plane 0 normal, distance at 0x50950c
-extern float DAT_0050950c;
-extern Vec3 DAT_00509510;              // clip plane 1, distance at 0x50951c
-extern float DAT_0050951c;
-extern Vec3 DAT_00509520;              // clip plane 2, distance at 0x50952c
-extern float DAT_0050952c;
-extern Vec3 DAT_00509540;
-extern Vec3 DAT_00509550;
-extern Vec3 DAT_00509560;
-extern Vec3 DAT_00509570;
-extern Vec3 DAT_005096a0, DAT_005096b0;
-extern SceneTransform DAT_005095c0;
-extern SceneTransform DAT_00509600;
-extern SceneTransform DAT_00509640;
-extern SceneTransform DAT_00509680;
-extern float DAT_005096d4;
-extern float DAT_005096d8;
-extern float DAT_005096dc, DAT_005096e0;
-extern int DAT_005012e4;                // nonzero: the device can render into textures
+extern Vec3 g_shadowPlane0Normal;              // clip plane 0 normal, distance at 0x50950c [0x509500]
+extern float g_shadowPlane0Dist;  // 0x50950c
+extern Vec3 g_shadowPlane1Normal;              // clip plane 1, distance at 0x50951c [0x509510]
+extern float g_shadowPlane1Dist;  // 0x50951c
+extern Vec3 g_shadowPlane2Normal;              // clip plane 2, distance at 0x50952c [0x509520]
+extern float g_shadowPlane2Dist;  // 0x50952c
+extern Vec3 g_shadowAxisYScaled;  // 0x509540
+extern Vec3 g_shadowAxisXScaled;  // 0x509550
+extern Vec3 g_shadowAxisY;  // 0x509560
+extern Vec3 g_shadowAxisX;  // 0x509570
+extern Vec3 g_shadowViewForward, g_shadowViewPosition;  // 0x5096a0, 0x5096b0
+extern SceneTransform g_shadowCarWorld;  // 0x5095c0
+extern SceneTransform g_shadowObjectToLight;  // 0x509600
+extern SceneTransform g_shadowViewInverse;  // 0x509640
+extern SceneTransform g_shadowView;  // 0x509680
+extern float g_shadowScaleY;  // 0x5096d4
+extern float g_shadowScaleX;  // 0x5096d8
+extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
+extern int g_renderToTexture;                // nonzero: the device can render into textures [0x5012e4]
 
 // The same memory as the structured views ProjectMeshes uses.
 struct ShadowPlane {
@@ -333,7 +333,7 @@ extern int g_pitch;                    // 0x509538
 extern BYTE* g_scanline;               // 0x50953c
 
 // Shadow transform statics used by the rasteriser.
-extern SceneTransform DAT_00509580;
+extern SceneTransform g_shadowLightToObject;  // 0x509580
 extern Vec3 g_lightDir;                // 0x5095a0
 extern Vec3 g_origin;                  // 0x5095b0
 extern ProjVertex g_proj[0x4000];      // 0x5096f8

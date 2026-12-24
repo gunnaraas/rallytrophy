@@ -188,11 +188,11 @@ extern DrawFill DAT_00581dd4;
 #if 0 // 2026-12-20 (iteration 283): file-scope in src/unk_4b7a40.cpp (s_cullFrustum). Old line (6fad110):
 extern DrawFrustum DAT_0057bc88;
 #endif
-extern DrawQueue DAT_0057bda0;
+extern DrawQueue g_drawQueue;  // 0x57bda0
 class DrawContext;
-extern DrawContext* DAT_00581de4;
-extern int DAT_00502470;
-extern int DAT_0057bdb0;
+extern DrawContext* g_drawContext;  // 0x581de4
+extern int g_drawStamp;  // 0x502470
+extern int g_savedRenderStateB;  // 0x57bdb0
 
 // A float with an empty destructor (gives the constructor one unwind state).
 // 2026-12-15 (iteration 219): retired by the corrected layout below (DrawWord / DrawParams); no user left.

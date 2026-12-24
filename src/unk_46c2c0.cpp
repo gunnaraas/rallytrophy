@@ -32,8 +32,8 @@ typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, slipB) == 0x28c ? 1 : -1];
 typedef char AssertBodyCentre[offsetof(WheelBody, centre) == 0x224 ? 1 : -1];
 typedef char AssertBodyTorque[offsetof(WheelBody, torque) == 0x1f0 ? 1 : -1];
-extern float DAT_00509418;             // runtime friction scale (.data, written elsewhere)
-extern float DAT_0050941c;             // runtime relaxation scale
+extern float g_physicsRate;             // runtime friction scale (.data, written elsewhere) [0x509418]
+extern float g_physicsStep;             // runtime relaxation scale [0x50941c]
 static const float kMinLoad = 0.01f;   // 0x4e1edc
 static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
 static const float kLoadScale = 0.001f;    // 0x4e1ee4
@@ -367,7 +367,7 @@ void Wheel::UpdateForces()
         slipA = slipSpeed0;
 
         // Slip ratio: direct at speed, relaxed (first order) below the stiction speed.
-        float blendSpeed; blendSpeed = Abs(lonVel) * DAT_0050941c; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
+        float blendSpeed; blendSpeed = Abs(lonVel) * g_physicsStep; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
         float slipRatio;
         if (!(blendSpeed < 1.0f)) {
             slipRatio = slipSpeed0 / fabs(lonVel);
@@ -376,7 +376,7 @@ void Wheel::UpdateForces()
             if (((*(int*)&lastLonVel ^ *(int*)&lonVel) & 0x80000000) != 0) {
                 lonSlipState = lonSlipState * -0.7f;
             }
-            float dd = ((lonVel - wheelSpeed) - Abs(lonVel) * lonSlipState); dd = dd * DAT_0050941c; dd = dd * lonRelaxRate; lonSlipState = dd + lonSlipState;
+            float dd = ((lonVel - wheelSpeed) - Abs(lonVel) * lonSlipState); dd = dd * g_physicsStep; dd = dd * lonRelaxRate; lonSlipState = dd + lonSlipState;
             if (lonSlipState > 10.0f) {
                 lonSlipState = 10.0f;
             } else if (lonSlipState < -10.0f) {
@@ -390,7 +390,7 @@ void Wheel::UpdateForces()
         float slipRatioN = slipRatio * stiffLat / (Load() * peakLon);
 
         // Lateral slip tangent, relaxed in the same way.
-        latSlipState = (latVel - latSlipState * Abs(lonVel)) * latRelaxRate * DAT_0050941c + latSlipState;
+        latSlipState = (latVel - latSlipState * Abs(lonVel)) * latRelaxRate * g_physicsStep + latSlipState;
         if (blendSpeed < 1.0f) {
             float target = latVel / (fabs(lonVel) + 0.01f);
             latSlipState = (1.0f - blendSpeed) * target + latSlipState * blendSpeed; // the original's double is (double)0.01f
@@ -481,8 +481,8 @@ void Wheel::UpdateForces()
 
         // Static friction at very low speed: pull the sliding velocity to zero, limited by the car's inertia.
         if (blendSpeed < 1.0f) {
-            bool latStick = (float)fabs(latVel * DAT_00509418) < peakLat2 * 9.81f;
-            float lonSlipForce = slipSpeed0 * DAT_00509418; // computed before the limit in the original
+            bool latStick = (float)fabs(latVel * g_physicsRate) < peakLat2 * 9.81f;
+            float lonSlipForce = slipSpeed0 * g_physicsRate; // computed before the limit in the original
             bool lonStick = (float)fabs(lonSlipForce) < peakLon * 9.81f;
             if (latStick || lonStick) {
                 Vec3 slip, dir;
@@ -512,11 +512,11 @@ void Wheel::UpdateForces()
                 float effInv = body->InvMass() + Dot(axis, dir);
                 float k = Load() * len / (body->Mass() * effInv * 9.81f);
                 if (latStick) {
-                    latForce = latForce * blendSpeed - Dot(dir, lat) * (1.0f - blendSpeed) * k * DAT_00509418;
+                    latForce = latForce * blendSpeed - Dot(dir, lat) * (1.0f - blendSpeed) * k * g_physicsRate;
                 }
                 if (lonStick) {
-                    float r2 = (float)fabs(slipSpeed0 * DAT_00509418) / (peakLon * 9.81f);
-                    float y = Dot(dir, lon) * k * DAT_00509418;
+                    float r2 = (float)fabs(slipSpeed0 * g_physicsRate) / (peakLon * 9.81f);
+                    float y = Dot(dir, lon) * k * g_physicsRate;
                     lonForce = r2 * lonForce + (1.0f - r2) * y;
                 }
             }

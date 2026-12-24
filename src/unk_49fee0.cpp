@@ -7,8 +7,8 @@
 #include "scene_object.h"
 #include <math.h>
 
-extern int DAT_0050132c;               // difficulty class
-extern float DAT_00500e98;             // base avoidance distance
+extern int g_difficulty;               // difficulty class [0x50132c]
+extern float g_aiAvoidDistance;             // base avoidance distance [0x500e98]
 extern float DAT_004e134c;
 extern float DAT_004e1348;
 extern "C" void* dat_004de1d8;
@@ -55,7 +55,7 @@ void AIDriver::CheckObstacles()
     if (v.Length() > DAT_004e134c) {
         ScanObstacles();
         if (obstacleCount)
-            FUN_004a0420();
+            AvoidObstacles();
         else
             unk164 = 0;
     }
@@ -234,7 +234,7 @@ static inline void ScaleVec(Vec3& v, float k)
 // `float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
 // Function-scope RotMatrix (empty dtor, EH state 0) re-initialised by the out-of-line 0x4b5760; `up` is block-local.
 // History: analysis/history/unk_49fee0.md
-void AIDriver::FUN_004a0420()
+void AIDriver::AvoidObstacles()
 {
     float best = 0.0f;
     float leftSum = 0.0f;
@@ -266,7 +266,7 @@ void AIDriver::FUN_004a0420()
         if (obstacles[i].valid) {
             Vec3 t(unkd4);
             t.y = 0.0f;
-            float r = FUN_004a0e60(&obstacles[i], &t);
+            float r = ObstacleDistance(&obstacles[i], &t);
             if (r != -1.0f) {
                 if (best < r) {
                     best = r;
@@ -307,7 +307,7 @@ void AIDriver::FUN_004a0420()
         float f;
         again = 0;
         int idx = scanIndex;
-        leftSum += FUN_004a1050(&obstacles[idx], &dir, 1);
+        leftSum += ObstacleSideDistance(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -327,7 +327,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
-                f = FUN_004a0e60(o, &dir);
+                f = ObstacleDistance(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -375,7 +375,7 @@ void AIDriver::FUN_004a0420()
     do {
         float f;
         again = 0;
-        rightSum += FUN_004a1050(&obstacles[scanIndex], &dir, 0);
+        rightSum += ObstacleSideDistance(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
@@ -395,7 +395,7 @@ void AIDriver::FUN_004a0420()
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
-                f = FUN_004a0e60(o, &dir);
+                f = ObstacleDistance(o, &dir);
                 calls++;
             }
             if (f >= 0.0f) {
@@ -454,11 +454,11 @@ void AIDriver::FUN_004a0420()
             unk110 = 0.0f;
         }
     }
-    float limit = DAT_00500e98;
-    if (DAT_0050132c == 0) {
-        limit = DAT_00500e98 + 0.15f;
-    } else if (DAT_0050132c == 1) {
-        limit = DAT_00500e98 + 0.03f;
+    float limit = g_aiAvoidDistance;
+    if (g_difficulty == 0) {
+        limit = g_aiAvoidDistance + 0.15f;
+    } else if (g_difficulty == 1) {
+        limit = g_aiAvoidDistance + 0.03f;
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
     if (limit < unk110) {
@@ -492,7 +492,7 @@ static inline void NormalizeXZ(Vec3* v)
 // y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
 // 2026-12-15 (iteration 243): `own` is the real CarBody (vel.z / vel.x, position): still exact.
 // History: analysis/history/unk_49fee0.md
-float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
+float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 {
     // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
@@ -583,7 +583,7 @@ float AIDriver::FUN_004a0e60(Obstacle* ob, Vec3* unused)
 // posCar`.
 // 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/unk_49fee0.md
-float AIDriver::FUN_004a1050(Obstacle* ob, Vec3* dir, int side)
+float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
 {
     // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];

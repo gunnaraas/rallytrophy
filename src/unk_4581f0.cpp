@@ -312,7 +312,7 @@ int Car::CollideWithCar(Car* other)
     if (q <= DAT_004e13a0) {
         ColHolder* boxA = a->attach;
         ColHolder* boxB = b->attach;
-        if (FUN_004ad1d0(&boxA->box.a.x, &boxB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
+        if (BoxesOverlap(&boxA->box.a.x, &boxB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
             // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
             if (a->CollideWith(b, 1)) {
                 stageRef.hits++;

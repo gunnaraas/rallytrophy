@@ -168,7 +168,7 @@ Checkpoint* Stage::GetCheckpoint(int index)
     return r;
 }
 
-extern char DAT_005084e4[];               // _itoa scratch buffer
+extern char g_resetStageNumberText[];               // _itoa scratch buffer [0x5084e4]
 // 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
 #if 0
 struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90
@@ -182,7 +182,7 @@ struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor a
 void Stage::LoadReset()
 {
     std::string path = name + "data/reset";   // 2026-12-23 (iteration 322): Stage::name is a std::string. Previous line: commit 0ef44b3d.
-    char* num = DAT_005084e4;
+    char* num = g_resetStageNumberText;
     _itoa(stageCount, num, 10);
     path += num;
     path += ".bin";

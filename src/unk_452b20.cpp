@@ -91,7 +91,7 @@ struct F_Body {
     BYTE unkac[0xb4 - 0xac];
     float unkb4;                       // 0xb4
     void ToWorld(Vec3* result, const Vec3* point) { F_Xform((float*)result, (const float*)point, matrix, pos); }
-    F_Vec* FUN_004204f0(F_Vec* out, const Vec3* point); // 0x4204f0 (the Vec3-returning member, hidden pointer spelled out)
+    F_Vec* PointVel(F_Vec* out, const Vec3* point); // 0x4204f0 (the Vec3-returning member, hidden pointer spelled out)
 };
 // The Car as the lamp-point code sees it.
 struct F_CarView {
@@ -113,7 +113,7 @@ struct F_CarView {
 
 // Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
 #define F_STORE(dst) \
-    { F_Vec* r = c->body->FUN_004204f0(&t, &w); H_Cp(dst, r); }
+    { F_Vec* r = c->body->PointVel(&t, &w); H_Cp(dst, r); }
 
 static __forceinline void H_Cp(F_Vec& d, const F_Vec* r) { d.x = r->x; d.y = r->y; d.z = r->z; }
 // Lever: operand/parameter order (l before a) decides which add operand VC6 fld's first; helper pins the p stores.
@@ -152,7 +152,7 @@ struct G_Body {
     float unkb4;                       // 0xb4
     BYTE unkb8[0x1cc - 0xb8];
     Vec3 velocity;                     // 0x1cc
-    Vec3 FUN_004204f0(const Vec3& point); // 0x4204f0: velocity of a world point
+    Vec3 PointVel(const Vec3& point); // 0x4204f0: velocity of a world point
 };
 
 // The Car members this function touches.
@@ -313,7 +313,7 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl4, V->body->FUN_004204f0(world) - V->ctrl4);
+        G_Copy(V->ctrl4, V->body->PointVel(world) - V->ctrl4);
         G_Mul(V->ctrl4, V->gain);
         G_AddRev(V->ctrl4, V->ctrl2);
     }
@@ -324,7 +324,7 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl3, V->body->FUN_004204f0(world) - V->ctrl3);
+        G_Copy(V->ctrl3, V->body->PointVel(world) - V->ctrl3);
         G_Mul(V->ctrl3, V->gain);
         G_AddRev(V->ctrl3, V->ctrl2);
     }
@@ -336,7 +336,7 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl5, V->body->FUN_004204f0(world) - V->ctrl5);
+        G_Copy(V->ctrl5, V->body->PointVel(world) - V->ctrl5);
         G_Mul(V->ctrl5, V->gain);
         G_AddRev(V->ctrl5, V->ctrl2);
         G_Mul(V->ctrl5, factor);
@@ -349,7 +349,7 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl6, V->body->FUN_004204f0(world) - V->ctrl6);
+        G_Copy(V->ctrl6, V->body->PointVel(world) - V->ctrl6);
         G_Mul(V->ctrl6, V->gain);
         G_AddRev(V->ctrl6, V->ctrl2);
         G_Mul(V->ctrl6, factor);

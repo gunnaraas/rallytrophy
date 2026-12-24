@@ -65,12 +65,12 @@
 
 extern float DAT_004e138c;
 
-extern float DAT_005012f8, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;
+extern float g_drawDistance, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;  // 0x5012f8
 extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
-extern char DAT_00508440[];            // _itoa scratch buffer
-extern int DAT_0050141c, DAT_00501458;
+extern char g_stageNumberText[];            // _itoa scratch buffer [0x508440]
+extern int g_trackDetail, g_arcadeMode;  // 0x50141c, 0x501458
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
-extern class Game* DAT_0056b0c8;
+extern class Game* g_game;  // 0x56b0c8
 extern const char* GetText(int index);   // text by index
 extern void __cdecl FUN_004c11f4_vec(void* p, unsigned size, int count, void (*ctor)(), void (*dtor)());
 extern unsigned short __cdecl SaveSceneControlWord();            // original: FUN_004a7da0
@@ -249,11 +249,11 @@ struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objec
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
-extern ConfigKey DAT_004f3b50[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4)
-extern ConfigKey DAT_004f3b70[];   // Fx1UVScale, Fx1UVSpeed (2)
-extern ConfigKey DAT_004f3b80[];   // FxAnimSpeed, FxUVScale, Fx1UVSpeed, Fx2UVSpeed (4)
+extern ConfigKey g_waterfallKeys[];   // Fx1UVScale, Fx1UVSpeed, Fx2UVScale, Fx2UVSpeed (4) [0x4f3b50]
+extern ConfigKey g_riverKeys[];   // Fx1UVScale, Fx1UVSpeed (2) [0x4f3b70]
+extern ConfigKey g_lakeKeys[];   // FxAnimSpeed, FxUVScale, Fx1UVSpeed, Fx2UVSpeed (4) [0x4f3b80]
 extern char DAT_004e1344[];
-extern "C" int __cdecl FUN_004ce290(const char* a, const char* b);   // case-insensitive compare
+extern "C" int __cdecl _stricmp(const char* a, const char* b);   // case-insensitive compare
 
 #define LOADER ((TextureLoader*)((BYTE*)this + 0xd4))
 
@@ -272,8 +272,8 @@ static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; 
 #endif
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
-static LoadSpan DAT_00508490(0.0f, 0.05f);
-static LoadSpan DAT_00508488(0.05f, 0.05f);
+static LoadSpan g_loadSpanObjects(0.0f, 0.05f);  // 0x508490
+static LoadSpan g_loadSpanBlocks(0.05f, 0.05f);  // 0x508488
 
 // Keys of the flare ini (0x4f3000, 51 entries).
 ConfigKey FlareKeys[51] = {
@@ -392,7 +392,7 @@ void Anchor40c800();
 
 // Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
 // objects with an empty constructor and destructor.
-static LoadSpan DAT_00508480(0.1f, 0.1f);
+static LoadSpan g_loadSpanColBlocks(0.1f, 0.1f);  // 0x508480
 static LoadSpan DAT_00508478(0.2f, 0.3f);
 static LoadSpan DAT_00508470(0.5f, 0.3f);
 static LoadSpan DAT_00508468(0.8f, 0.1f);
@@ -466,7 +466,7 @@ Stage::Stage(int a, int b, int c, int d)
     unsigned int n;
 
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
-    texCache.SetDetail(DAT_0050141c > 2 ? 2 : DAT_0050141c);
+    texCache.SetDetail(g_trackDetail > 2 ? 2 : g_trackDetail);
 
     loadingLabel = c;
     sounds24d4 = 0; pointCount = 0;
@@ -478,22 +478,22 @@ Stage::Stage(int a, int b, int c, int d)
     stageCount = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
-    _itoa(a, DAT_00508440, 10);
+    _itoa(a, g_stageNumberText, 10);
     std::string& root = name;
     root = "data/tracks/track";
-    root += DAT_00508440;
+    root += g_stageNumberText;
     root += "/";
     unsigned short fpcw = SaveSceneControlWord();
 
     // stage config: <root>data/stage<N>.txt
     std::string cfg(root);
     cfg += "data/stage";
-    cfg += _itoa(stageCount, DAT_00508440, 10);
+    cfg += _itoa(stageCount, g_stageNumberText, 10);
     cfg += ".txt";
     RAW->LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    unk130 = DAT_005012f8 * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    unk130 = g_drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -509,11 +509,11 @@ Stage::Stage(int a, int b, int c, int d)
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     std::string line;                                     // function-scope strings: destroyed at the end
     std::string text;
-    NetRace* net = DAT_00501450;
+    NetRace* net = g_netRace;
     int race = net->unk28;
     text += GetText(race + 0xb4);
     text += " - ";
-    if (DAT_00501458 == 0) {
+    if (g_arcadeMode == 0) {
         text += GetText(0x1a);
         text += " ";
         int stageNumber = net->unk2c;
@@ -525,7 +525,7 @@ Stage::Stage(int a, int b, int c, int d)
         text += GetText(0x1b);
         text += " ";
         int stageNumber = net->unk2c;
-        _itoa(stageNumber - ((StageRecordGameView*)DAT_0056b0c8)->records[race].best, num, 10);
+        _itoa(stageNumber - ((StageRecordGameView*)g_game)->records[race].best, num, 10);
         text += num;
     }
     text += "\n";
@@ -536,7 +536,7 @@ Stage::Stage(int a, int b, int c, int d)
     // model file names
     std::string stageModel(root);
     stageModel += "models/stage";
-    stageModel += _itoa(stageCount, DAT_00508440, 10);
+    stageModel += _itoa(stageCount, g_stageNumberText, 10);
     stageModel += ".bmf";
     std::string texDir(root);
     texDir += "textures/";
@@ -545,7 +545,7 @@ Stage::Stage(int a, int b, int c, int d)
 
     std::string skyModel(root);
     skyModel += "models/stage";
-    skyModel += _itoa(stageCount, DAT_00508440, 10);
+    skyModel += _itoa(stageCount, g_stageNumberText, 10);
     skyModel += "sky.bmf";
     ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&listc0, 0);
 
@@ -629,7 +629,7 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         sceneObjs.push_back(p);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508490, (float)(i + 1) / (float)(int)mf1.objects.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanObjects, (float)(i + 1) / (float)(int)mf1.objects.size()));
     }
 
     // model 1 list at +0x38
@@ -640,11 +640,11 @@ Stage::Stage(int a, int b, int c, int d)
         blockObjs[i]->SetFlag04(1);
         blockObjs[i]->RebuildTriangleCache();
         blockObjs[i]->id = 1;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508488, (float)(i + 1) / (float)(int)mf1.blocks.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
-    int lodMask = (DAT_0050141c > 2) ? 0 : 0x40;
+    int lodMask = (g_trackDetail > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
         SceneNode* node = mf1.parts[i];
         SceneNode* p = node;
@@ -752,7 +752,7 @@ Stage::Stage(int a, int b, int c, int d)
     // collision model (c.bmf)
     std::string colModel(root);
     colModel += "models/stage";
-    colModel += _itoa(stageCount, DAT_00508440, 10);
+    colModel += _itoa(stageCount, g_stageNumberText, 10);
     colModel += "c.bmf";
     ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, (CarList<Sprite*>*)&listac, 0);
 
@@ -763,7 +763,7 @@ Stage::Stage(int a, int b, int c, int d)
     for (i = 0; i < (int)mf3.blocks.size(); i++) {
         colBlocks.push_back((ModelObject*)mf3.blocks[i]);
         colBlocks[i]->SetFlag04(1);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(DAT_00508480, (float)(i + 1) / (float)(int)mf3.blocks.size()));
+        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColBlocks, (float)(i + 1) / (float)(int)mf3.blocks.size()));
     }
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
@@ -835,7 +835,7 @@ Stage::Stage(int a, int b, int c, int d)
     if (d != 0) {
         std::string ai(root);
         ai += "data/stage";
-        ai += _itoa(stageCount, DAT_00508440, 10);
+        ai += _itoa(stageCount, g_stageNumberText, 10);
         ai += ".ai";
         aiPath->Load(ai.c_str());
     }
@@ -877,10 +877,10 @@ static inline void ReleaseSample(const SoundSource* source)
 {
     if (source) {
         Sample* sample = source->sample;
-        DAT_0056b0b0->ReleaseSample(sample);
+        g_soundSystem->ReleaseSample(sample);
     }
 }
-static inline void ReleaseEvent(const AmbientSound& event) { DAT_0056b0b0->ReleaseSample(event.eventSample); }
+static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->ReleaseSample(event.eventSample); }
 // FUNCTION: RALLYTROPHY 0x40ebc0
 // The body deletes the owned objects in the original's order; the member destruction that follows is generated
 // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
@@ -1451,9 +1451,9 @@ void Stage::LoadEffect(int* p)
 #endif
     DynamicMesh* mesh = (DynamicMesh*)p;
     int kind = mesh->material->unkbc;
-    if (FUN_004ce290("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
-    else if (FUN_004ce290("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
-    else if (FUN_004ce290("water", mesh->material->name.c_str()) == 0) kind = 6;
+    if (_stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
+    else if (_stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
+    else if (_stricmp("water", mesh->material->name.c_str()) == 0) kind = 6;
 
     Sprite* m = mesh->material;
 
@@ -1463,12 +1463,12 @@ void Stage::LoadEffect(int* p)
             st.waterfallTex[1] = LOADER->Load("data/global/effects/waterfall_2.tga", 0x40);
             st.waterfallLoaded = 1;
             Config cfg;
-            cfg.Define(DAT_004f3b50, 4);
+            cfg.Define(g_waterfallKeys, 4);
             cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508438.x = v.values[0]; DAT_00508438.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVScale"); DAT_00508430.x = v.values[0]; DAT_00508430.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508428.x = v.values[0]; DAT_00508428.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_00508420.x = v.values[0]; DAT_00508420.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_waterfallScale1.x = v.values[0]; g_waterfallScale1.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx2UVScale"); g_waterfallScale2.x = v.values[0]; g_waterfallScale2.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterfallSpeed1.x = v.values[0]; g_waterfallSpeed1.y = v.values[1]; }
+            { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.values[0]; g_waterfallSpeed2.y = v.values[1]; }
         }
         m->unk98 = 0xf;
         Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1484,11 +1484,11 @@ void Stage::LoadEffect(int* p)
         m->texture2 = st.waterfallTex[1];
         float sx, sy, vx, vy;
         if (kind == 2) {
-            sx = DAT_00508438.x; sy = DAT_00508438.y;
-            vx = DAT_00508428.x; vy = DAT_00508428.y;
+            sx = g_waterfallScale1.x; sy = g_waterfallScale1.y;
+            vx = g_waterfallSpeed1.x; vy = g_waterfallSpeed1.y;
         } else {
-            sx = DAT_00508430.x; sy = DAT_00508430.y;
-            vx = DAT_00508420.x; vy = DAT_00508420.y;
+            sx = g_waterfallScale2.x; sy = g_waterfallScale2.y;
+            vx = g_waterfallSpeed2.x; vy = g_waterfallSpeed2.y;
         }
         mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
     } else {
@@ -1498,10 +1498,10 @@ void Stage::LoadEffect(int* p)
                 st.river1Tex[1] = LOADER->Load("data/global/effects/river1_2.tga", 0x40);
                 st.river1Loaded = 1;
                 Config cfg;
-                cfg.Define(DAT_004f3b70, 2);
+                cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river1.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508418.x = v.values[0]; DAT_00508418.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508410.x = v.values[0]; DAT_00508410.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river1Scale.x = v.values[0]; g_river1Scale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.values[0]; g_river1Speed.y = v.values[1]; }
             }
             m->unk98 = 0xf;
             Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1516,7 +1516,7 @@ void Stage::LoadEffect(int* p)
             m->texture = st.river1Tex[0];
             m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
-            sx = DAT_00508418.x; sy = DAT_00508418.y; vx = DAT_00508410.x; vy = DAT_00508410.y;
+            sx = g_river1Scale.x; sy = g_river1Scale.y; vx = g_river1Speed.x; vy = g_river1Speed.y;
             mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 5) {
             if (st.river2Loaded == 0) {
@@ -1524,10 +1524,10 @@ void Stage::LoadEffect(int* p)
                 st.river2Tex[1] = LOADER->Load("data/global/effects/river2_2.tga", 0x40);
                 st.river2Loaded = 1;
                 Config cfg;
-                cfg.Define(DAT_004f3b70, 2);
+                cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river2.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); DAT_00508408.x = v.values[0]; DAT_00508408.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_00508400.x = v.values[0]; DAT_00508400.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river2Scale.x = v.values[0]; g_river2Scale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.values[0]; g_river2Speed.y = v.values[1]; }
             }
             m->unk98 = 0xf;
             Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1542,27 +1542,27 @@ void Stage::LoadEffect(int* p)
             m->texture = st.river2Tex[0];
             m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
-            sx = DAT_00508408.x; sy = DAT_00508408.y; vx = DAT_00508400.x; vy = DAT_00508400.y;
+            sx = g_river2Scale.x; sy = g_river2Scale.y; vx = g_river2Speed.x; vy = g_river2Speed.y;
             mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
                 st.lakeLoaded = 1;
-                int len = strlen(DAT_004f3ba0);
+                int len = strlen(g_waterLoopPath);
                 Texture** slot = st.lakeFrames;
                 for (int i = 0; i < 0x20; i++) {
                     int lo = i % 10;
-                    DAT_004f3ba0[len - 6] = (char)(i / 10) + '0';
-                    DAT_004f3ba0[len - 5] = (char)lo + '0';
-                    slot[i] = LOADER->Load(DAT_004f3ba0, 0x40);
+                    g_waterLoopPath[len - 6] = (char)(i / 10) + '0';
+                    g_waterLoopPath[len - 5] = (char)lo + '0';
+                    slot[i] = LOADER->Load(g_waterLoopPath, 0x40);
                 }
                 st.lakeTex = st.lakeFrames[0];
                 Config cfg;
-                cfg.Define(DAT_004f3b80, 4);
+                cfg.Define(g_lakeKeys, 4);
                 cfg.Load("data/global/effects/lake.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); DAT_005083f8.x = v.values[0]; DAT_005083f8.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); DAT_005083f0.x = v.values[0]; DAT_005083f0.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); DAT_005083e8.x = v.values[0]; DAT_005083e8.y = v.values[1]; }
-                DAT_005083e0 = cfg.GetFloat("FxAnimSpeed");
+                { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); g_waterScale.x = v.values[0]; g_waterScale.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterSpeed1.x = v.values[0]; g_waterSpeed1.y = v.values[1]; }
+                { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterSpeed2.x = v.values[0]; g_waterSpeed2.y = v.values[1]; }
+                g_waterAnimationRate = cfg.GetFloat("FxAnimSpeed");
             }
             m->unk98 = 0xf;
             Sprite::SetColor(m->unk60, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1575,8 +1575,8 @@ void Stage::LoadEffect(int* p)
             Sprite::SetColor(m->unk40, 1.0f, 1.0f, 1.0f, 1.0f);
             m->unk38 = 0x18;
             m->texture2 = st.lakeTex;
-            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, DAT_005083e0,
-                                          (Vec2*)&DAT_005083f8, (Vec2*)&DAT_005083f0, (Vec2*)&DAT_005083e8);
+            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, g_waterAnimationRate,
+                                          (Vec2*)&g_waterScale, (Vec2*)&g_waterSpeed1, (Vec2*)&g_waterSpeed2);
         }
     }
 }

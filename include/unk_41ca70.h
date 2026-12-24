@@ -70,7 +70,7 @@ struct Tri3 {                   // 0x34-byte triangle helper (0x4b5920)
     float EdgeDist(const float* a, const float* b, float* out, float* nrm);       // 0x4b6800
 };
 
-extern struct HashMap DAT_00508510;   // edge-pair set (src/unk_41b9e0.cpp)
+extern struct HashMap g_edgePairs;   // edge-pair set (src/unk_41b9e0.cpp) [0x508510]
 
 // 2026-12-19 (iteration 276): ColBody was a view of the CarBody (include/unk_41b9e0.h): Collide 0x41ca70 is CarBody::Collide (pos =
 // position, ax / ay / az = local rows, box = attach, hits = elems, nHits = contactCount). Old text:

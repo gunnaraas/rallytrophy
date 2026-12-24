@@ -26,23 +26,23 @@
 #include "unk_4aa430.h"
 // Bitmap font helpers 0x4aa430-0x4aac50 (GetWidth/Measure/Load) plus tiny stubs.
 
-extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
+extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 extern float DAT_004e134c;
-extern float DAT_00579bd0;
-extern float DAT_00579bd4;
+extern float g_textPen;  // 0x579bd0
+extern float g_textPenY;  // 0x579bd4
 extern void __cdecl FUN_004aac00();
 
 
 void AnsiToWide(unsigned short* dst, const char* src, int len); // 0x4b7670: widen a string
-extern "C" size_t __cdecl FUN_004c2414(const unsigned short* s);   // wcslen
-extern unsigned short DAT_00577bcc[];
+extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
+extern unsigned short g_wrappedText[];  // 0x577bcc
 extern float DAT_004e134c, DAT_004e138c;
-extern float DAT_00579bd0;
-extern float DAT_00579bd4;
+extern float g_textPen;  // 0x579bd0
+extern float g_textPenY;  // 0x579bd4
 extern void __cdecl FUN_004aac00();
-static char DAT_00579bd8[0x400];            // formatted text of Printf
-static unsigned short DAT_00579fd8[0x400];  // its wide copy
-static unsigned short DAT_0057a7d8[0x400];  // wide copy of Print's text
+static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
+static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
+static unsigned short g_printText[0x400];  // wide copy of Print's text [0x57a7d8]
 
 // FUNCTION: RALLYTROPHY 0x4a9520
 // The two EH states before the Sprite unwinds come from the GlyphColor (0x120) and GlyphTail (0x148) members
@@ -100,8 +100,8 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 // FUNCTION: RALLYTROPHY 0x4a97a0
 void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy)
 {
-    AnsiToWide(DAT_0057a7d8, text, -1);
-    PrintWide(device, x, y, DAT_0057a7d8, flags, sx, sy);
+    AnsiToWide(g_printText, text, -1);
+    PrintWide(device, x, y, g_printText, flags, sx, sy);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a9740
@@ -109,9 +109,9 @@ void WrappedGlyphFont::Printf(RenderDevice* device, float x, float y, const char
 {
     va_list args;
     va_start(args, format);
-    vsprintf(DAT_00579bd8, format, args);
-    AnsiToWide(DAT_00579fd8, DAT_00579bd8, -1);
-    PrintWide(device, x, y, DAT_00579fd8, 0, 1.0f, 1.0f);
+    vsprintf(g_printfText, format, args);
+    AnsiToWide(g_printfWideText, g_printfText, -1);
+    PrintWide(device, x, y, g_printfWideText, 0, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a97f0
@@ -179,8 +179,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             }
         }
     }
-    DAT_00579bd0 = pen;
-    DAT_00579bd4 = baseY;
+    g_textPen = pen;
+    g_textPenY = baseY;
 }
 
 
@@ -190,8 +190,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
 // 2026-12-22 (iteration 288): position is a Vec3*. Previous line (commit 616d4ef): `void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale)`.
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
-    AnsiToWide(DAT_0057a7d8, name, -1);
-    DrawNameTagWide(device, camera, position, DAT_0057a7d8, scale);
+    AnsiToWide(g_printText, name, -1);
+    DrawNameTagWide(device, camera, position, g_printText, scale);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a9b40
@@ -292,8 +292,8 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
 // FUNCTION: RALLYTROPHY 0x4aa430
 float WrappedGlyphFont::GetWidth(const char* text, int raw)
 {
-    AnsiToWide(DAT_0057a7d8, text, -1);
-    return GetWidthW(DAT_0057a7d8, raw);
+    AnsiToWide(g_printText, text, -1);
+    return GetWidthW(g_printText, raw);
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa460
@@ -304,8 +304,8 @@ float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
     float maxW = 0.0f;
     float w = 0.0f;
-    for (unsigned i = 0; i < FUN_004c2414(text); i++) {
-        int notLast = i < FUN_004c2414(text) - 1;
+    for (unsigned i = 0; i < wcslen(text); i++) {
+        int notLast = i < wcslen(text) - 1;
         unsigned short c = text[i];
         if (c == ' ') {
             w += spaceW;
@@ -334,7 +334,7 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 {
     Vec2 size;
     size.x = 0.0f;
-    int n = (int)FUN_004c2414(text);
+    int n = (int)wcslen(text);
     size.y = 0.0f;
     size.x = DAT_004e134c;
     for (int i = 0; i < n; i++) {
@@ -359,8 +359,8 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 // FUNCTION: RALLYTROPHY 0x4aabd0
 void FUN_004aabd0()
 {
-    DAT_00579bd0 = 0;
-    DAT_00579bd4 = 0;
+    g_textPen = 0;
+    g_textPenY = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aabf0
@@ -416,7 +416,7 @@ struct QuadPoints {
 void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                                    const unsigned short* text, int flags, float sx, float sy)
 {
-    int n = (int)FUN_004c2414(text);
+    int n = (int)wcslen(text);
     if (n) {
         device->vf35(&sprite);
         QuadPoints quad; quad.Init(color);
@@ -442,28 +442,28 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                 float lw;
                 if (word + fa >= wrapWidth) {
                     word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-                    DAT_00577bcc[out++] = 10;
+                    for (int k = start; k < i; k++) g_wrappedText[out++] = text[k];
+                    g_wrappedText[out++] = 10;
                     start = i;
                     --i;
                     line = DAT_004e134c;
                 } else if (line + word >= wrapWidth) {
-                    DAT_00577bcc[out++] = 10;
+                    g_wrappedText[out++] = 10;
                     line = DAT_004e134c;
                 } else {
                     lw = line + word; word = 0.0f;
-                    for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
+                    for (int k = start; k < i; k++) g_wrappedText[out++] = text[k];
                     line = lw + fa;
-                    DAT_00577bcc[out++] = text[i];
+                    g_wrappedText[out++] = text[i];
                     start = i + 1;
                 }
             } else word += (float)advance;
         }
-        if (word + line >= wrapWidth) DAT_00577bcc[out++] = 10;
-        for (int k = start; k < i; k++) DAT_00577bcc[out++] = text[k];
-        DAT_00577bcc[out] = 0;
+        if (word + line >= wrapWidth) g_wrappedText[out++] = 10;
+        for (int k = start; k < i; k++) g_wrappedText[out++] = text[k];
+        g_wrappedText[out] = 0;
         wrapping = 0;
-        PrintWide(device, x, y, DAT_00577bcc, flags, sx, sy);
+        PrintWide(device, x, y, g_wrappedText, flags, sx, sy);
         wrapping = 1;
     }
 }

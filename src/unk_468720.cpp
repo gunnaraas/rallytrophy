@@ -57,10 +57,10 @@ void Car::DetectStuck(float dt)
     v->stuckTime = dt + v->stuckTime;
 check:
     int st = v->stuckState;
-    if ((st == 1 && v->stuckTime > DAT_00501518) || (st == 2 && v->stuckTime > DAT_0050151c)
-        || (st == 3 && v->stuckTime > DAT_00501520)
-        || (st == 4 && (v->stuckTime > DAT_00501524 || (soft && v->stuckTime > DAT_00501528))))
-        DAT_00501450->Slot13((Player*)v->player);
+    if ((st == 1 && v->stuckTime > g_resetTimeAir) || (st == 2 && v->stuckTime > g_resetTimeJam)
+        || (st == 3 && v->stuckTime > g_resetTimeOutOfTrack)
+        || (st == 4 && (v->stuckTime > g_resetTimeIllegal1 || (soft && v->stuckTime > g_resetTimeIllegal2))))
+        g_netRace->Slot13((Player*)v->player);
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
@@ -98,7 +98,7 @@ void Car::UpdateCheckpoints(int ms)
 {
     RaceCar* v = (RaceCar*)this;
     int sections = v->stage->sections;
-    int total = DAT_00501468 * sections;
+    int total = g_lapCount * sections;
     int passed = v->passed;
     if (passed < total) {
         RaceCheckpoint* cp = &v->stage->checkpoints[passed % sections];

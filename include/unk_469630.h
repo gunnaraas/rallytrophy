@@ -22,7 +22,7 @@ public:
     void SetCaster(void* caster, int index);                          // 0x472c40
 };
 
-extern int DAT_00501310;               // HUD gauges enabled
+extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
 
 // The shadow target embedded at Car+0x20f0.
 // 2026-12-15 (iteration 237): the body is the CarBody and the radius its SceneNode::boundsA.d (a float, as ShadowUpdater::Update takes it); old lines:

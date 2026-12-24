@@ -109,20 +109,20 @@ void Car::InitSounds(const std::string& dir)
         v->layer[i].source.SetRange(engineAtt.values[0], engineAtt.values[1]);
         v->layer[i + 4].source.SetRange(exhaustAtt.values[0], exhaustAtt.values[1]);
     }
-    if (DAT_0056b0b0) {
+    if (g_soundSystem) {
         NameString name;
         name.Assign(SoundPath(dir, config.GetString("EngineSound1")), 0, std::string::npos);
-        v->layer[1].source.SetSample(v->layer[1].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[1].source.SetSample(v->layer[1].sample = g_soundSystem->LoadSample(name.c_str()));
         name.Assign(SoundPath(dir, config.GetString("EngineSound2")), 0, std::string::npos);
-        v->layer[2].source.SetSample(v->layer[2].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[2].source.SetSample(v->layer[2].sample = g_soundSystem->LoadSample(name.c_str()));
         name.Assign(SoundPath(dir, config.GetString("EngineSound3")), 0, std::string::npos);
-        v->layer[3].source.SetSample(v->layer[3].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[3].source.SetSample(v->layer[3].sample = g_soundSystem->LoadSample(name.c_str()));
         name.Assign(SoundPath(dir, config.GetString("ExhaustSound1")), 0, std::string::npos);
-        v->layer[5].source.SetSample(v->layer[5].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[5].source.SetSample(v->layer[5].sample = g_soundSystem->LoadSample(name.c_str()));
         name.Assign(SoundPath(dir, config.GetString("ExhaustSound2")), 0, std::string::npos);
-        v->layer[6].source.SetSample(v->layer[6].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[6].source.SetSample(v->layer[6].sample = g_soundSystem->LoadSample(name.c_str()));
         name.Assign(SoundPath(dir, config.GetString("ExhaustSound3")), 0, std::string::npos);
-        v->layer[7].source.SetSample(v->layer[7].sample = DAT_0056b0b0->LoadSample(name.c_str()));
+        v->layer[7].source.SetSample(v->layer[7].sample = g_soundSystem->LoadSample(name.c_str()));
         COPY3(v->engineLoc, config.GetVector3("EngineLoc"));
         COPY3(v->exhaustLoc, config.GetVector3("ExhaustLoc"));
         COPYR(v->layer[1].range, config.GetVector3("EngineSound1Range"));
@@ -152,13 +152,13 @@ void Car::InitSounds(const std::string& dir)
         InitSlot(v, 2, idle, 0xe);
         InitSlot(v, 4, idle, 0xa);
         InitSlot(v, 3, idle, 0xa);
-        v->crashSample[0] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash1.wav");
-        v->crashSample[1] = DAT_0056b0b0->LoadSample("data/soundfx/window_smash2.wav");
-        v->crashSample[2] = DAT_0056b0b0->LoadSample("data/soundfx/light_smash.wav");
-        v->crashSample[3] = DAT_0056b0b0->LoadSample("data/soundfx/hard_crash1.wav");
-        v->crashSample[4] = DAT_0056b0b0->LoadSample("data/soundfx/hard_crash2.wav");
-        v->crashSample[5] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash1.wav");
-        v->crashSample[6] = DAT_0056b0b0->LoadSample("data/soundfx/soft_crash2.wav");
+        v->crashSample[0] = g_soundSystem->LoadSample("data/soundfx/window_smash1.wav");
+        v->crashSample[1] = g_soundSystem->LoadSample("data/soundfx/window_smash2.wav");
+        v->crashSample[2] = g_soundSystem->LoadSample("data/soundfx/light_smash.wav");
+        v->crashSample[3] = g_soundSystem->LoadSample("data/soundfx/hard_crash1.wav");
+        v->crashSample[4] = g_soundSystem->LoadSample("data/soundfx/hard_crash2.wav");
+        v->crashSample[5] = g_soundSystem->LoadSample("data/soundfx/soft_crash1.wav");
+        v->crashSample[6] = g_soundSystem->LoadSample("data/soundfx/soft_crash2.wav");
         InitCrash(v, 1, 3);
         InitCrash(v, 2, 1);
         InitCrash(v, 0, 2);
@@ -170,21 +170,21 @@ void Car::ReleaseSounds()
 {
     CarSoundView* v = (CarSoundView*)this;
     StopSounds();
-    if (DAT_0056b0b0) {
+    if (g_soundSystem) {
         int i;
         for (i = 0; i < 3; i++) {
-            DAT_0056b0b0->ReleaseSample(v->layer[i + 1].sample);
-            DAT_0056b0b0->ReleaseSample(v->layer[i + 5].sample);
+            g_soundSystem->ReleaseSample(v->layer[i + 1].sample);
+            g_soundSystem->ReleaseSample(v->layer[i + 5].sample);
             v->layer[i + 1].sample = 0;
             v->layer[i + 5].sample = 0;
         }
-        DAT_0056b0b0->ReleaseSample(v->crashSample[0]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[1]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[2]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[3]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[4]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[5]);
-        DAT_0056b0b0->ReleaseSample(v->crashSample[6]);
+        g_soundSystem->ReleaseSample(v->crashSample[0]);
+        g_soundSystem->ReleaseSample(v->crashSample[1]);
+        g_soundSystem->ReleaseSample(v->crashSample[2]);
+        g_soundSystem->ReleaseSample(v->crashSample[3]);
+        g_soundSystem->ReleaseSample(v->crashSample[4]);
+        g_soundSystem->ReleaseSample(v->crashSample[5]);
+        g_soundSystem->ReleaseSample(v->crashSample[6]);
     }
 }
 
@@ -200,8 +200,8 @@ void Car::StartSounds()
     for (i = 1; i <= 3; i++) {
         v->layer[i].source.SetVolume(0);
         v->layer[i + 4].source.SetVolume(0);
-        DAT_0056b0b0->AddSource(&v->layer[i].source);
-        DAT_0056b0b0->AddSource(&v->layer[i + 4].source);
+        g_soundSystem->AddSource(&v->layer[i].source);
+        g_soundSystem->AddSource(&v->layer[i + 4].source);
         v->layer[i].source.Play();
         v->layer[i + 4].source.Play();
     }
@@ -217,14 +217,14 @@ void Car::StartSounds()
     v->slot[4].surface = 0;
     v->slot[1].surface = 0;
     if (v->player->local) {
-        DAT_0056b0b0->AddSource(&v->slot[0].source);
-        DAT_0056b0b0->AddSource(&v->slot[2].source);
-        DAT_0056b0b0->AddSource(&v->slot[3].source);
-        DAT_0056b0b0->AddSource(&v->slot[4].source);
-        DAT_0056b0b0->AddSource(&v->slot[1].source);
-        DAT_0056b0b0->AddSource(&v->crash[1]);
-        DAT_0056b0b0->AddSource(&v->crash[0]);
-        DAT_0056b0b0->AddSource(&v->crash[2]);
+        g_soundSystem->AddSource(&v->slot[0].source);
+        g_soundSystem->AddSource(&v->slot[2].source);
+        g_soundSystem->AddSource(&v->slot[3].source);
+        g_soundSystem->AddSource(&v->slot[4].source);
+        g_soundSystem->AddSource(&v->slot[1].source);
+        g_soundSystem->AddSource(&v->crash[1]);
+        g_soundSystem->AddSource(&v->crash[0]);
+        g_soundSystem->AddSource(&v->crash[2]);
         v->slot[0].source.unk54 = 0;
         v->slot[0].source.Play();
         v->slot[0].source.SetVolume(0);
@@ -257,8 +257,8 @@ void Car::StopSounds()
         v->layer[i + 4].source.Stop();
     }
     for (i = 1; i <= 3; i++) {
-        DAT_0056b0b0->RemoveSource(&v->layer[i].source);
-        DAT_0056b0b0->RemoveSource(&v->layer[i + 4].source);
+        g_soundSystem->RemoveSource(&v->layer[i].source);
+        g_soundSystem->RemoveSource(&v->layer[i + 4].source);
     }
     if (v->player->local) {
         v->slot[0].source.Stop();
@@ -269,14 +269,14 @@ void Car::StopSounds()
         v->crash[1].Stop();
         v->crash[2].Stop();
         v->crash[0].Stop();
-        DAT_0056b0b0->RemoveSource(&v->slot[0].source);
-        DAT_0056b0b0->RemoveSource(&v->slot[2].source);
-        DAT_0056b0b0->RemoveSource(&v->slot[3].source);
-        DAT_0056b0b0->RemoveSource(&v->slot[4].source);
-        DAT_0056b0b0->RemoveSource(&v->slot[1].source);
-        DAT_0056b0b0->RemoveSource(&v->crash[1]);
-        DAT_0056b0b0->RemoveSource(&v->crash[0]);
-        DAT_0056b0b0->RemoveSource(&v->crash[2]);
+        g_soundSystem->RemoveSource(&v->slot[0].source);
+        g_soundSystem->RemoveSource(&v->slot[2].source);
+        g_soundSystem->RemoveSource(&v->slot[3].source);
+        g_soundSystem->RemoveSource(&v->slot[4].source);
+        g_soundSystem->RemoveSource(&v->slot[1].source);
+        g_soundSystem->RemoveSource(&v->crash[1]);
+        g_soundSystem->RemoveSource(&v->crash[0]);
+        g_soundSystem->RemoveSource(&v->crash[2]);
     }
 }
 
@@ -351,7 +351,7 @@ void Car::StopSounds()
             SurfaceSound* ref = v->slot[SRC].surface; \
             if (ref) { \
                 float x = XEXPR; \
-                float volume = SoundCurveA(x, ref) * DAT_00501438[0] * 0.01f; \
+                float volume = SoundCurveA(x, ref) * g_soundVolumes[0] * 0.01f; \
                 float pitch = SoundCurveB(x, ref); \
                 float f = (float)level * 0.00390625f; \
                 if (*(int*)&f < 0) \
@@ -385,12 +385,12 @@ void Car::UpdateSounds(int dt)
         for (i = 0; i < 8; i++) {
             CrashSlot* q = &v->crashSlot[i];
             if (q->id > 0 && q->timeout >= v->raceTime) {
-                DAT_0056b0b0->QueueSpeech(q->id, q->aux, 0);
+                g_soundSystem->QueueSpeech(q->id, q->aux, 0);
                 q->id = 0;
             }
         }
         if (v->replayMode != 2) {
-            if (DAT_0050147c) {
+            if (g_speechEnabled) {
                 if (v->flagA && v->raceTime - v->lastA > 5000) {
                     int id;
                     if ((rand() & 0xff) < 0x5c)
@@ -412,17 +412,17 @@ void Car::UpdateSounds(int dt)
                             id = 0x39;
                         else
                             id = rand() % 7 + 0x39;
-                        DAT_0056b0b0->QueueSpeech(id, 0, 0);
+                        g_soundSystem->QueueSpeech(id, 0, 0);
                         v->lastB = t;
                     }
                 }
             }
             int t = v->raceTime;
             if (t - v->lastC > 10000) {
-                if (v->stage->FUN_00417e60(&v->body->position, 80.0f)) {
+                if (v->stage->NearSphere(&v->body->position, 80.0f)) {
                     if ((rand() & 0xff) < 0x80) {
                         int r = rand() % 2;
-                        DAT_0056b0b0->QueueSpeech(r + 0x40, 2, 0);
+                        g_soundSystem->QueueSpeech(r + 0x40, 2, 0);
                     }
                     v->lastC = t;
                 }
@@ -431,27 +431,27 @@ void Car::UpdateSounds(int dt)
         if (v->light) {
             SoundSource* src = &v->crash[2];
             src->SetSample(v->crashSample[2]);
-            src->SetVolume(DAT_00501438[1] * 127 / 100);
+            src->SetVolume(g_soundVolumes[1] * 127 / 100);
             src->SetPosition((const Vector3*)&v->lightPos);
             src->Play();
         }
         if (v->window) {
             SoundSource* src = &v->crash[1];
             src->SetSample(v->crashSample[rand() & 1]);
-            src->SetVolume(DAT_00501438[1] * 127 / 100);
+            src->SetVolume(g_soundVolumes[1] * 127 / 100);
             src->SetPosition((const Vector3*)&v->windowPos);
             src->Play();
         }
         if (v->hard) {
             SoundSource* src = &v->crash[0];
             src->SetSample(v->crashSample[3 + (rand() & 1)]);
-            src->SetVolume(v->hardVolume * DAT_00501438[1] / 100);
+            src->SetVolume(v->hardVolume * g_soundVolumes[1] / 100);
             src->SetPosition((const Vector3*)&v->hardPos);
             src->Play();
         } else if (v->soft) {
             SoundSource* src = &v->crash[0];
             src->SetSample(v->crashSample[5 + (rand() & 1)]);
-            src->SetVolume(v->softVolume * DAT_00501438[1] / 100);
+            src->SetVolume(v->softVolume * g_soundVolumes[1] / 100);
             src->SetPosition((const Vector3*)&v->softPos);
             src->Play();
         }
@@ -481,7 +481,7 @@ void Car::UpdateSounds(int dt)
                 int rate = layer->sample->rate;
                 layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
-            layer->source.SetVolume(volume * DAT_00501438[0] / 100);
+            layer->source.SetVolume(volume * g_soundVolumes[0] / 100);
         }
         fade[0] = SoundRangeFade(rpm, &v->layer[5].range, v->layer[5].fade, 0, 1);
         fade[1] = SoundRangeFade(rpm, &v->layer[6].range, v->layer[6].fade, 1, 1);
@@ -494,7 +494,7 @@ void Car::UpdateSounds(int dt)
                 int rate = layer->sample->rate;
                 layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
             }
-            layer->source.SetVolume(volume * DAT_00501438[0] / 100);
+            layer->source.SetVolume(volume * g_soundVolumes[0] / 100);
         }
 
     }
@@ -678,7 +678,7 @@ void Car::UpdateSurfaceSound()
                         if (id < 14 || id > 15) {
                             done = &z->done[i];
                         }
-                        DAT_0056b0b0->QueueSpeech(id, 1, done);
+                        g_soundSystem->QueueSpeech(id, 1, done);
                     }
                 }
                 v->lastZone = z;

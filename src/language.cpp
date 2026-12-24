@@ -16,8 +16,8 @@
 // 2026-12-14 (TU split, iteration 172): merged unk_404ba0.cpp; the pair 0x404c40 ends the replay TU just before them) belong to this TU.
 #include "rallytrophy.h"
 
-extern int DAT_00507b6c;          /* current language */
-extern int DAT_00507e40;          /* language count */
+extern int g_currentLanguage;          /* current language */  // 0x507b6c
+extern int g_languageCount;          /* language count */  // 0x507e40
 
 // FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
@@ -27,13 +27,13 @@ extern int DAT_00507e40;          /* language count */
 void LoadLanguageList()
 {
     Config config;
-    config.Define(DAT_004f2598, 0x3d);
+    config.Define(g_languageKeys, 0x3d);
     config.Load("data/language/language.ini", true, false, 0);
-    DAT_00507e40 = config.GetInt("NumLanguages");
+    g_languageCount = config.GetInt("NumLanguages");
     char nameKey[] = "LanguageName00";
     char initialsKey[] = "LanguageInitials00";
     char idKey[] = "LanguageId00";
-    for (int i = 0; i < DAT_00507e40; i++) {
+    for (int i = 0; i < g_languageCount; i++) {
         int tens = (i + 1) / 10;
         int ones = (i + 1) % 10;
         nameKey[12] = '0' + tens;
@@ -42,9 +42,9 @@ void LoadLanguageList()
         initialsKey[17] = '0' + ones;
         idKey[10] = '0' + tens;
         idKey[11] = '0' + ones;
-        DAT_00507d00[i] = config.GetString(nameKey);
-        DAT_00507bc0[i] = config.GetString(initialsKey);
-        DAT_00507b70[i] = config.GetInt(idKey);
+        g_languageNames[i] = config.GetString(nameKey);
+        g_languageInitials[i] = config.GetString(initialsKey);
+        g_languageIds[i] = config.GetInt(idKey);
     }
     config.Close();
 }
@@ -52,32 +52,32 @@ void LoadLanguageList()
 // Loads the texts of a language from data/language/language_<name>.txt, one per line.
 void LoadLanguageTexts(int language)
 {
-    DAT_00507b6c = language;
+    g_currentLanguage = language;
     std::string path("data/language/language_");
-    path += DAT_00507d00[language].c_str();
+    path += g_languageNames[language].c_str();
     path += ".txt";
     File file;
     file.Open(path.c_str(), 0x81);
     for (int i = 0; i < 0x1a3; i++) {
-        file.ReadLine(DAT_005070e0, sizeof(DAT_005070e0));
-        int length = strlen(DAT_005070e0);
+        file.ReadLine(g_textLine, sizeof(g_textLine));
+        int length = strlen(g_textLine);
         if (length > 0) {
-            DAT_005074e0[i] = new char[length + 1];
-            strcpy(DAT_005074e0[i], DAT_005070e0);
+            g_texts[i] = new char[length + 1];
+            strcpy(g_texts[i], g_textLine);
         }
     }
     file.Close();
-    DAT_00507e44 = 1;
+    g_textsLoaded = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x4052f0
 // Frees the texts of the current language.
 void FreeLanguageTexts(void)
 {
-    if (DAT_00507e44) {
-        DAT_00507e44 = 0;
+    if (g_textsLoaded) {
+        g_textsLoaded = 0;
         for (int i = 0; i < 0x1a3; i++) {
-            delete DAT_005074e0[i];
+            delete g_texts[i];
         }
     }
 }
@@ -85,43 +85,43 @@ void FreeLanguageTexts(void)
 // FUNCTION: RALLYTROPHY 0x405330
 const char* GetLanguageName(int index)
 {
-    return DAT_00507d00[index].c_str();
+    return g_languageNames[index].c_str();
 }
 
 // FUNCTION: RALLYTROPHY 0x405350
 int GetLanguageCount(void)
 {
-    return DAT_00507e40;
+    return g_languageCount;
 }
 
 // FUNCTION: RALLYTROPHY 0x405360
 const char* GetLanguageInitials(int index)
 {
-    return DAT_00507bc0[index].c_str();
+    return g_languageInitials[index].c_str();
 }
 
 // FUNCTION: RALLYTROPHY 0x405380
 const char* GetText(int index)
 {
-    return DAT_005074e0[index];
+    return g_texts[index];
 }
 
 // FUNCTION: RALLYTROPHY 0x405390
 int GetLanguage(void)
 {
-    return DAT_00507b6c;
+    return g_currentLanguage;
 }
 
 // FUNCTION: RALLYTROPHY 0x4053a0
 int GetLanguageId(int index)
 {
-    return DAT_00507b70[index];
+    return g_languageIds[index];
 }
 
 // 2026-12-14 (TU split): defined after the functions: defined before FUN_00404d50 the TU changes its register allocation (ebp/ebx, 70 differing
 // bytes, as in iteration 167); the original lays the _$E initialisers out before the language code (0x404c80 < 0x404d50), unexplained.
-std::string DAT_00507d00[20];
-std::string DAT_00507bc0[20];
+std::string g_languageNames[20];  // 0x507d00
+std::string g_languageInitials[20];  // 0x507bc0
 
 // Compiler-generated static-init stubs of the two arrays above (vector ctor, atexit vector dtor);
 // the dummy declarations only anchor the match markers.

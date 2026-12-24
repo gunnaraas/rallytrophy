@@ -11,8 +11,8 @@
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
-static int DAT_00507e7c;          /* read position within the current statement */
-static int DAT_00507e80;          /* length of the current statement */
+static int g_statementPos;          /* read position within the current statement */  // 0x507e7c
+static int g_statementLength;          /* length of the current statement */  // 0x507e80
 
 // FUNCTION: RALLYTROPHY 0x4053e0
 // Word separators of the text format.
@@ -29,11 +29,11 @@ int IsSeparator(char c)
 void SkipComment(void)
 {
     char c = 0;
-    while (DAT_00508284 < DAT_00508288) {
+    while (g_parsePos < g_parseBufferSize) {
         if (c == '\n') {
             break;
         }
-        c = DAT_0050828c[DAT_00508284++];
+        c = g_parseBuffer[g_parsePos++];
     }
 }
 
@@ -41,21 +41,21 @@ void SkipComment(void)
 // Reads the next ';'-terminated statement into DAT_00507e84; returns its length.
 int ReadStatement(void)
 {
-    DAT_00507e7c = 0;
+    g_statementPos = 0;
     int started = 0;
     int length = 0;
-    while (DAT_00508284 < DAT_00508288) {
-        char c = DAT_0050828c[DAT_00508284++];
+    while (g_parsePos < g_parseBufferSize) {
+        char c = g_parseBuffer[g_parsePos++];
         if (c == ';') {
             if (started) {
                 goto done;
             }
         } else if (c != '#') {
             if (started) {
-                DAT_00507e84[length++] = c;
+                g_statement[length++] = c;
             } else if (!IsSeparator(c)) {
                 started = 1;
-                DAT_00507e84[length++] = c;
+                g_statement[length++] = c;
             }
         } else {
             SkipComment();
@@ -64,11 +64,11 @@ int ReadStatement(void)
             }
         }
     }
-    DAT_00507e80 = 0;
+    g_statementLength = 0;
     return 0;
 done:
-    DAT_00507e84[length] = 0;
-    DAT_00507e80 = length;
+    g_statement[length] = 0;
+    g_statementLength = length;
     return length;
 }
 
@@ -82,12 +82,12 @@ int __cdecl ReadWord(char* word)
     int length = 0;
     int started = 0;
     char c;
-    int i = DAT_00507e7c;
-    int end = DAT_00507e80;
-    if (DAT_00507e7c >= end) {
+    int i = g_statementPos;
+    int end = g_statementLength;
+    if (g_statementPos >= end) {
         return 0;
     }
-    char* p = &DAT_00507e84[DAT_00507e7c];
+    char* p = &g_statement[g_statementPos];
     while (*p) {
         c = *p;
         i++;
@@ -97,9 +97,9 @@ int __cdecl ReadWord(char* word)
         } else if (started) {
             break;
         }
-        p = &DAT_00507e84[i];
+        p = &g_statement[i];
     }
-    DAT_00507e7c = i;
+    g_statementPos = i;
     word[length] = 0;
     return length;
 }
@@ -148,16 +148,16 @@ struct ConfigStringErase {
 void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
-    int pos = DAT_00507e7c;
+    int pos = g_statementPos;
     // fakematch: discarded size() calls spend inline budget the original spent on something unknown (see above).
     m_entries.size();
     m_entries.size();
-    if (pos >= DAT_00507e80) {
+    if (pos >= g_statementLength) {
         throw file_error(m_filename, "missing string\n");
     }
     ((ConfigStringErase*)&entry->m_value)->Erase(0, std::string::npos);
-    while (DAT_00507e84[pos]) {
-        char c = DAT_00507e84[pos++];
+    while (g_statement[pos]) {
+        char c = g_statement[pos++];
         if (c == '"') {
             if (inQuote) {
                 return;
@@ -274,23 +274,23 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
         throw std::runtime_error(std::string("storage file not found") + filename);
     }
     File file(filename, 0x81);
-    DAT_00508288 = file.GetSize();
-    DAT_0050828c = new char[DAT_00508288];
-    file.Read(DAT_0050828c, DAT_00508288);
+    g_parseBufferSize = file.GetSize();
+    g_parseBuffer = new char[g_parseBufferSize];
+    file.Read(g_parseBuffer, g_parseBufferSize);
     if (verifyChecksum) {
         unsigned short crc = 0xdead;
-        unsigned char* current = (unsigned char*)DAT_0050828c;
-        for (int i = 0; i < DAT_00508288; i++) {
-            crc = (unsigned short)((crc << 8) ^ DAT_004f2c10[(crc >> 8) ^ *current++]);
+        unsigned char* current = (unsigned char*)g_parseBuffer;
+        for (int i = 0; i < g_parseBufferSize; i++) {
+            crc = (unsigned short)((crc << 8) ^ g_crcTable[(crc >> 8) ^ *current++]);
         }
         if (crc != expectedChecksum) {
-            if (DAT_00501454) {
+            if (g_networkGame) {
                 throw file_error(filename, "corrupted data\n");
             }
-            DAT_00501473 = 1;
+            g_dataCorrupted = 1;
         }
     }
-    DAT_00508284 = 0;
+    g_parsePos = 0;
     m_filename = filename;
     char word[1024];
     while (ReadStatement()) {
@@ -320,7 +320,7 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
     }
     // Preserve the original lifetime: the shared pointer is left dangling,
     // and parse/checksum exceptions do not free this raw buffer.
-    delete DAT_0050828c;
+    delete g_parseBuffer;
     if (requireAll) {
         return Validate();
     }

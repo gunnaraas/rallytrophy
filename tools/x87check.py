@@ -442,6 +442,7 @@ def obj_rodata(path):
 def obj_const(targets, exe_c, rodata):
     """Constant resolver for the object: __real@ literals, read-only data defined in the object
     and DAT_xxxxxx externs (read from the exe) via relocations."""
+    from reloccheck import embedded_address  # also knows the names of analysis/globals.csv
     def const(addr, nxt, ops):
         t = next((targets[k] for k in range(addr, nxt) if k in targets), "")
         if t.startswith("__real@"):
@@ -449,8 +450,8 @@ def obj_const(targets, exe_c, rodata):
         if t in rodata and re.search(r"[DQ]WORD PTR", ops):
             q = "QWORD" in ops
             return label(struct.unpack_from("<d" if q else "<f", rodata[t].ljust(8, b"\0"))[0], q)
-        m = re.search(r"\bDAT_([0-9a-f]{8})", t)  # _DAT_x or C++ ?DAT_x@@3MA
-        return exe_c(addr, nxt, ops, int(m.group(1), 16)) if m else "G"
+        va = embedded_address(t) if t else None  # _DAT_x, C++ ?DAT_x@@3MA, or a name in analysis/globals.csv
+        return exe_c(addr, nxt, ops, va) if va is not None else "G"
     return const
 
 

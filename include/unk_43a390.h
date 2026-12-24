@@ -19,8 +19,8 @@ public:
 #endif
 #endif
 
-extern int DAT_005014e0[];             // allowed-car-class masks, indexed by T_56b0b8::m_cars
-extern unsigned char DAT_0057ba35, DAT_0057ba43, DAT_0057ba4e, DAT_0057ba50;
+extern int g_availableCarMasks[];             // allowed-car-class masks, indexed by T_56b0b8::m_cars [0x5014e0]
+extern unsigned char g_keyPressedReturn, g_keyPressedEscape, g_keyPressedUp, g_keyPressedDown;  // 0x57ba35, 0x57ba43, 0x57ba4e, 0x57ba50
 
 // One lobby row (0x30 bytes, six of them), filled from the NetRace player vector by Draw.
 struct LobbyEntry {
