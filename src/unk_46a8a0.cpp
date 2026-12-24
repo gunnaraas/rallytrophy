@@ -109,9 +109,9 @@ Drivetrain::~Drivetrain()
 
 inline void SetRatio(Vec3* dst, const ConfigVector3& v)
 {
-    dst->x = v.values[0];
-    dst->y = v.values[1];
-    dst->z = v.values[2];
+    dst->x = v.x;
+    dst->y = v.y;
+    dst->z = v.z;
 }
 
 // FUNCTION: RALLYTROPHY 0x46a920
@@ -172,8 +172,8 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
         torqueKey[6] = (char)(i / 10 + '0');
         torqueKey[7] = (char)(i % 10 + '0');
         const ConfigVector2& v = config.GetVector2(torqueKey);
-        t.rpm = v.values[0];
-        t.torque = v.values[1];
+        t.rpm = v.x;
+        t.torque = v.y;
         curve[i].rpm = t.rpm;
         curve[i].torque = t.torque;
     }

@@ -10,9 +10,9 @@
 // A configuration vector as a point.
 inline void SetVector(Vec3& vector, const ConfigVector3& value)
 {
-    vector.x = value.values[0];
-    vector.y = value.values[1];
-    vector.z = value.values[2];
+    vector.x = value.x;
+    vector.y = value.y;
+    vector.z = value.z;
 }
 
 // 2026-12-24 (iteration 340): Car::InitSounds uses std::string (the stand-ins TmpString and NameString: commit 14e29c31).

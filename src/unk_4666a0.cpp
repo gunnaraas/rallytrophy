@@ -45,9 +45,9 @@ ConfigKey SoundKeys[25] = {
 
 static inline void SetSoundRange(SoundRange& range, const ConfigVector3& value)
 {
-    range.low = value.values[0];
-    range.rateDivisor = value.values[1];
-    range.high = value.values[2];
+    range.low = value.x;
+    range.rateDivisor = value.y;
+    range.high = value.z;
 }
 
 
@@ -101,8 +101,8 @@ void Car::InitSounds(const std::string& dir)
     ConfigVector2 engineAtt = config.GetVector2("EngineAttenuation");
     ConfigVector2 exhaustAtt = config.GetVector2("ExhaustAttenuation");
     for (i = 0; i < 4; i++) {
-        engineLayer[i].source.SetRange(engineAtt.values[0], engineAtt.values[1]);
-        exhaustLayer[i].source.SetRange(exhaustAtt.values[0], exhaustAtt.values[1]);
+        engineLayer[i].source.SetRange(engineAtt.x, engineAtt.y);
+        exhaustLayer[i].source.SetRange(exhaustAtt.x, exhaustAtt.y);
     }
     if (g_soundSystem) {
         std::string name;

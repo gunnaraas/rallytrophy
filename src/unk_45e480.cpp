@@ -1495,28 +1495,28 @@ unsigned int g_tiresIniChecksums[22] = {   // 0x4fb1e4, car models 1..22
 
 inline void Copy2(Vec2& dst, const ConfigVector2& c)
 {
-    dst.x = c.values[0];
-    dst.y = c.values[1];
+    dst.x = c.x;
+    dst.y = c.y;
 }
 
 inline void Copy3(Vec3& dst, const ConfigVector3& c)
 {
-    dst.x = c.values[0];
-    dst.y = c.values[1];
-    dst.z = c.values[2];
+    dst.x = c.x;
+    dst.y = c.y;
+    dst.z = c.z;
 }
 
 inline void Copy3(RawVec3& dst, const ConfigVector3& c)
 {
-    dst.x = c.values[0];
-    dst.y = c.values[1];
-    dst.z = c.values[2];
+    dst.x = c.x;
+    dst.y = c.y;
+    dst.z = c.z;
 }
 
 inline void Copy2(float* dst, const ConfigVector2& c)
 {
-    dst[0] = c.values[0];
-    dst[1] = c.values[1];
+    dst[0] = c.x;
+    dst[1] = c.y;
 }
 
 #define COPY2(dst, src) Copy2(dst, src)
@@ -1636,7 +1636,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     flare[3].radius = config.GetFloat("ReverseFlareRadius");
     flare[3].exponent = config.GetFloat("ReverseFlareSharpness");
     flare[3].bias = config.GetFloat("ReverseFlareAlphaMin");
-    Vec2 steer(*(const Vec2*)&config.GetVector2("SteeringSpeeds")); // copy-constructed: EH state 7 after the call
+    Vec2 steer(config.GetVector2("SteeringSpeeds")); // copy-constructed: EH state 7 after the call
     steeringSpeeds[0] = steer.x;
     steeringSpeeds[1] = steer.y;
     steeringLimit = config.GetFloat("SteeringLimit");
@@ -1784,8 +1784,8 @@ ConfigKey TireKeys[45] = {
 // 2026-12-24 (iteration 340): the message is a std::string and the records are filled through TyreF2 / TyreF3::operator= (the stand-ins
 // PathString and TmpString, the byte cursor and the discarded TireInlineBalance calls: commit 14e29c31).
 // original: FUN_004634e0
-static inline void SetTyre3(TyreF3& d, const ConfigVector3& c) { d.v[0] = c.values[0]; d.v[1] = c.values[1]; d.v[2] = c.values[2]; }
-static inline void SetTyre2(TyreF2& d, const ConfigVector2& c) { d.v[0] = c.values[0]; d.v[1] = c.values[1]; }
+static inline void SetTyre3(TyreF3& d, const ConfigVector3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
+static inline void SetTyre2(TyreF2& d, const ConfigVector2& c) { d.v[0] = c.x; d.v[1] = c.y; }
 // FUNCTION: RALLYTROPHY 0x4634e0
 // 2026-12-24 (iteration 341): the surface records are TyreSurface, copied as vectors (was a float cursor with raw offsets). Previous lines: commit a8c87605.
 // Probe history and relocation audit: docs/analysis/tire-config-loader.md.
@@ -2097,8 +2097,8 @@ void Car::AttachStage(Stage* stage, int)
     if (driveLight) {
         driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
     }
-    Sprite* smoke = stage->particlesBlended;
-    Sprite* dirt = stage->particlesAdditive;
+    Sprite* smoke = stage->particleSprites[1];
+    Sprite* dirt = stage->particleSprites[0];
     SetEffectTexture(&dust, smoke);
     SetEffectTexture(&spray, smoke);
     SetEffectTexture(&smokeB, smoke);
@@ -2109,7 +2109,7 @@ void Car::AttachStage(Stage* stage, int)
         memcpy(windowsMaterial->factorColor, stageRef.stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
     }
     if (windowRain) {
-        windowRain->sprite.texture = stage->particlesBlended->texture;
+        windowRain->sprite.texture = stage->particleSprites[1]->texture;
     }
     if (bodyRain) {
         bodyRain->texture = stage->WeatherMaterial();

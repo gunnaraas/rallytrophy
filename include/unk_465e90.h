@@ -12,8 +12,8 @@
 struct TyreF2 {
     TyreF2& operator=(const ConfigVector2& o)
     {
-        v[0] = o.values[0];
-        v[1] = o.values[1];
+        v[0] = o.x;
+        v[1] = o.y;
         return *this;
     }
     union {
@@ -24,9 +24,9 @@ struct TyreF2 {
 struct TyreF3 {
     TyreF3& operator=(const ConfigVector3& o)
     {
-        v[0] = o.values[0];
-        v[1] = o.values[1];
-        v[2] = o.values[2];
+        v[0] = o.x;
+        v[1] = o.y;
+        v[2] = o.z;
         return *this;
     }
     union {

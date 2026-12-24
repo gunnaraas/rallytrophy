@@ -209,11 +209,11 @@ void Config::ParseVector2(ConfigVector2Entry* entry)
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
-    entry->m_value.values[0] = (float)atof(word);
+    entry->m_value.x = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector2 value\n");
     }
-    entry->m_value.values[1] = (float)atof(word);
+    entry->m_value.y = (float)atof(word);
 }
 
 // FUNCTION: RALLYTROPHY 0x406390
@@ -223,15 +223,15 @@ void Config::ParseVector3(ConfigVector3Entry* entry)
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[0] = (float)atof(word);
+    entry->m_value.x = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[1] = (float)atof(word);
+    entry->m_value.y = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector3 value\n");
     }
-    entry->m_value.values[2] = (float)atof(word);
+    entry->m_value.z = (float)atof(word);
 }
 
 // FUNCTION: RALLYTROPHY 0x4067e0

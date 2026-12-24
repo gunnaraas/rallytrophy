@@ -772,8 +772,8 @@ void Game::CreateUiResources()
         record.height = config.GetFloat(G4_heightKey);
         record.volume = config.GetInt(G4_volumeKey);
         const ConfigVector2& att = config.GetVector2(G4_attenuationKey);
-        record.attenuation[0] = att.values[0];
-        record.attenuation[1] = att.values[1];
+        record.attenuation[0] = att.x;
+        record.attenuation[1] = att.y;
     }
     config.Close();
 

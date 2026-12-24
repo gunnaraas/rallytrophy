@@ -769,9 +769,13 @@ public:
     int m_assigned;     // 0x18: set after parsing a value
 };
 
+// 2026-12-24 (iteration 344): GetVector2 / GetVector3 return the game's own Vec2 / Vec3 (the menu layouts, the stage and the car files copy them as such). Included here and
+// not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them. Previous lines: commit 5a50847e.
+#include "vec2.h"
+#include "vec3.h"
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
-struct ConfigVector2 { ~ConfigVector2() {} float values[2]; };
-struct ConfigVector3 { ~ConfigVector3() {} float values[3]; };
+typedef Vec2 ConfigVector2;
+typedef Vec3 ConfigVector3;
 // 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 

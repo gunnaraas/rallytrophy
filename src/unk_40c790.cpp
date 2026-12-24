@@ -96,9 +96,9 @@ EffectUV g_waterfallScale1;  // 0x508438
 char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
 extern class Game* g_game;  // 0x56b0c8
-extern const char* GetText(int index);   // text by index
+// 2026-12-24 (iteration 344): GetText is declared by rallytrophy.h. Previous line: commit 5a50847e.
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-extern void DebugLogStub();
+// 2026-12-24 (iteration 344): DebugLogStub (no use in this file) removed. Previous line: commit 5a50847e.
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
@@ -284,7 +284,7 @@ ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
     { "Fx2UVSpeed", CONFIG_VECTOR2 },
 };
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-extern "C" int __cdecl _stricmp(const char* a, const char* b);   // case-insensitive compare
+// 2026-12-24 (iteration 344): _stricmp is declared by <string.h>. Previous line: commit 5a50847e.
 
 
 #if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
@@ -361,7 +361,7 @@ ConfigKey FlareKeys[51] = {
 };
 
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-extern "C" char* __cdecl _itoa(int value, char* buf, int radix);
+// 2026-12-24 (iteration 344): _itoa is declared by <stdlib.h>. Previous line: commit 5a50847e.
 
 #define ATP(p, T, off) (*(T*)((char*)(p) + (off)))
 
@@ -384,6 +384,7 @@ static __forceinline void SetF(float& d, float v) { d = v; }
 static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 #endif
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
 void Anchor40c790();
@@ -399,6 +400,7 @@ void Anchor40c7e0();
 // FUNCTION: RALLYTROPHY 0x40c800
 // SYMBOL: _$E25
 void Anchor40c800();
+#endif
 
 
 // Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
@@ -409,6 +411,7 @@ static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
 static LoadSpan g_loadSpanGridObjects(0.8f, 0.1f);  // 0x508468
 static LoadSpan g_loadSpanNodes(0.9f, 0.1f);  // 0x508460
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40c830
 // SYMBOL: _$E28
 void Anchor40c830();
@@ -448,6 +451,7 @@ void Anchor40c970();
 // FUNCTION: RALLYTROPHY 0x40c990
 // SYMBOL: _$E50
 void Anchor40c990();
+#endif
 
 // FUNCTION: RALLYTROPHY 0x40c9b0
 // Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
@@ -503,7 +507,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
     trackRecording = 0; checkpointCount = 0; checkpoints = 0; splitsPerLap = 0;
-    sky = 0; weatherEffect = 0; particlesAdditive = 0; particlesBlended = 0;
+    sky = 0; weatherEffect = 0; particleSprites[0] = 0; particleSprites[1] = 0;
     obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
@@ -591,8 +595,9 @@ Stage::Stage(int a, int b, int c, int d)
                         float dx = nx / len;
                         float dz = nz / len;
                         // 2026-12-24 (iteration 341): the row's y in a local: one inline site less, as StageScene's Color and Vec3 members (fogColor, fog) add two. Previous lines: commit 14e29c31.
-                        float up = light->local.Row(2).y;
-                        float k = 1.0f - up * up;
+                        // 2026-12-24 (iteration 344): read by element, as the row is written below: one Row() site less, which pays for SpanAt() in the
+                        // colBlocks loop (the constructor's inline total was 35002 of 35000 before the last c_str()). Previous lines: commit 5a50847e.
+                        float k = 1.0f - light->local.m[9] * light->local.m[9];
                         if (k <= 0.0f)
                             k = 0.0f;
                         float s = (float)sqrt(k);
@@ -604,9 +609,12 @@ Stage::Stage(int a, int b, int c, int d)
                         light->local.m[5] = 1.0f;
                         light->local.m[6] = 0.0f;
                         X87Cross(&light->local.Row(0).x, &light->local.Row(1).x, &light->local.Row(2).x);
-                        Scale(light->local.Row(0), 1.0f / Length3(light->local.Row(0)));
+                        // 2026-12-24 (iteration 344): the row named once: with Vec2 for StageScene::shadowRange / shadowScale the inline total was 35043. Previous lines: commit 5a50847e.
+                        Vec3& right = light->local.Row(0);
+                        Scale(right, 1.0f / Length3(right));
                         X87Cross(&light->local.Row(1).x, &light->local.Row(2).x, &light->local.Row(0).x);
-                        Scale(light->local.Row(1), 1.0f / Length3(light->local.Row(1)));
+                        Vec3& up = light->local.Row(1);
+                        Scale(up, 1.0f / Length3(up));
                     }
                 }
             } else if (((Light*)node)->kind == 2 && node->parent != 0) {
@@ -785,7 +793,8 @@ Stage::Stage(int a, int b, int c, int d)
             delete o;
         // fakematch: 2026-12-24 (iteration 343): without SpanAt here the constructor's inline total is 34986 before the last c_str() (the limit is
         // 35000; name.length() above, now of a real std::string, brought it to 35015).
-        loadingLabel->Draw((float)((int)(n + 1)) / (float)colBlocks.size() * g_loadSpanColModels.span + g_loadSpanColModels.start);
+        // 2026-12-24 (iteration 344): SpanAt() again, as the other bars (see `float k` at the light's row); the fakematch above is settled. Previous line: commit 5a50847e.
+        loadingLabel->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
@@ -853,6 +862,7 @@ Stage::Stage(int a, int b, int c, int d)
 }
 
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40eb80
 // SYMBOL: ??1StageScene@@QAE@XZ
 // Out-of-line copy of the inline StageScene destructor (the unwind thunks of Stage's constructor and destructor call
@@ -873,6 +883,7 @@ typedef void Generated_414420();
 // FUNCTION: RALLYTROPHY 0x414460
 // SYMBOL: ?size@?$vector@PAUCheckpoint@@V?$allocator@PAUCheckpoint@@@std@@@std@@QBEIXZ
 typedef void Generated_414460();
+#endif
 
 static inline void ReleaseSample(const SoundSource* source)
 {
@@ -916,11 +927,11 @@ Stage::~Stage()
     listac.DeleteAll();
     skyMaterials.DeleteAll();
     // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
-    if (particlesBlended) {
-        delete particlesBlended;
+    if (particleSprites[1]) {
+        delete particleSprites[1];
     }
-    if (particlesAdditive) {
-        delete particlesAdditive;
+    if (particleSprites[0]) {
+        delete particleSprites[0];
     }
     delete[] checkpoints;
     delete aiPath;
@@ -1349,6 +1360,7 @@ void Stage::ScanEffects()
     }
 }
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x4104c0
 // SYMBOL: _$E61
 void Anchor4104c0();
@@ -1376,6 +1388,7 @@ void Anchor410670();
 // FUNCTION: RALLYTROPHY 0x410700
 // SYMBOL: _$E106
 void Anchor410700();
+#endif
 ScenePoint g_unusedPoint0;
 ScenePoint g_unusedPoint1;
 ScenePoint g_unusedPoint2;
@@ -1388,6 +1401,7 @@ ScenePoint g_unusedPoint8;
 ScenePoint g_unusedPoint9;
 ScenePoint g_unusedPoint10;
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x410470
 // SYMBOL: _$E54
 void Anchor410470();
@@ -1447,6 +1461,7 @@ void Anchor4106c0();
 // FUNCTION: RALLYTROPHY 0x4106f0
 // SYMBOL: _$E104
 void Anchor4106f0();
+#endif
 
 // original: FUN_00410720
 // FUNCTION: RALLYTROPHY 0x410720
@@ -1477,10 +1492,10 @@ void Stage::LoadEffect(MeshChunk* mesh)
             Config cfg;
             cfg.Define(g_waterfallKeys, 4);
             cfg.Load("data/global/effects/waterfall.ini", true, false, 0);
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_waterfallScale1.x = v.values[0]; g_waterfallScale1.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVScale"); g_waterfallScale2.x = v.values[0]; g_waterfallScale2.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterfallSpeed1.x = v.values[0]; g_waterfallSpeed1.y = v.values[1]; }
-            { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.values[0]; g_waterfallSpeed2.y = v.values[1]; }
+            { const Vec2& v = cfg.GetVector2("Fx1UVScale"); g_waterfallScale1.x = v.x; g_waterfallScale1.y = v.y; }
+            { const Vec2& v = cfg.GetVector2("Fx2UVScale"); g_waterfallScale2.x = v.x; g_waterfallScale2.y = v.y; }
+            { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterfallSpeed1.x = v.x; g_waterfallSpeed1.y = v.y; }
+            { const Vec2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.x; g_waterfallSpeed2.y = v.y; }
         }
         m->materialSources = 0xf;
         Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1512,8 +1527,8 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 Config cfg;
                 cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river1.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river1Scale.x = v.values[0]; g_river1Scale.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.values[0]; g_river1Speed.y = v.values[1]; }
+                { const Vec2& v = cfg.GetVector2("Fx1UVScale"); g_river1Scale.x = v.x; g_river1Scale.y = v.y; }
+                { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.x; g_river1Speed.y = v.y; }
             }
             m->materialSources = 0xf;
             Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1538,8 +1553,8 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 Config cfg;
                 cfg.Define(g_riverKeys, 2);
                 cfg.Load("data/global/effects/river2.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVScale"); g_river2Scale.x = v.values[0]; g_river2Scale.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.values[0]; g_river2Speed.y = v.values[1]; }
+                { const Vec2& v = cfg.GetVector2("Fx1UVScale"); g_river2Scale.x = v.x; g_river2Scale.y = v.y; }
+                { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.x; g_river2Speed.y = v.y; }
             }
             m->materialSources = 0xf;
             Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1571,9 +1586,9 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 Config cfg;
                 cfg.Define(g_lakeKeys, 4);
                 cfg.Load("data/global/effects/lake.ini", true, false, 0);
-                { const ConfigVector2& v = cfg.GetVector2("FxUVScale"); g_waterScale.x = v.values[0]; g_waterScale.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterSpeed1.x = v.values[0]; g_waterSpeed1.y = v.values[1]; }
-                { const ConfigVector2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterSpeed2.x = v.values[0]; g_waterSpeed2.y = v.values[1]; }
+                { const Vec2& v = cfg.GetVector2("FxUVScale"); g_waterScale.x = v.x; g_waterScale.y = v.y; }
+                { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_waterSpeed1.x = v.x; g_waterSpeed1.y = v.y; }
+                { const Vec2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterSpeed2.x = v.x; g_waterSpeed2.y = v.y; }
                 g_waterAnimationRate = cfg.GetFloat("FxAnimSpeed");
             }
             m->materialSources = 0xf;
@@ -1646,18 +1661,22 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
 
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x414550
 // SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
 // string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
 typedef void Inst_414550();
+#endif
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void __cdecl StageLog(const char*, ...) {}
 
+#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x4144e0
 // SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
 // 2026-12-24 (iteration 343): the List's member (include/list.h). Previous lines: commit 8124cf5a.
 typedef void Generated_4144e0();
+#endif
 
 
 // 2026-12-24 (units): from here on the former src/unk_411170.cpp, the same object of the original (no ctype guard between them).
@@ -1828,16 +1847,20 @@ void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* contex
 // FUNCTION: RALLYTROPHY 0x4114c0
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
+// 2026-12-24 (iteration 344): S6Item is ColHolder (Stage::FillCells pushes it) and S6Inner the cell's TimedLists; the volatile read is gone from both
+// functions. Previous lines: commit 5a50847e.
 // History: analysis/history/unk_411170.md
 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)`,
 // `S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;`: commit 893319e).
 void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 {
-    S6Inner* in = (S6Inner*)&Cell(&pos->center.x)->lists;
-    for (int i = 0; i < in->Size(); i++) {
-        S6Item* it = in->Item(i);
-        if (pos->Contains(&it->x, it->r))
-            out->Gather(it->mesh);
+    TimedLists& lists = Cell(&pos->center.x)->lists;
+    for (int i = 0; i < (int)lists.c.size(); i++) {
+        ColHolder* holder = (ColHolder*)lists.c[i];
+        if (pos->Contains(&holder->box.c.x, holder->box.d)) {
+            TriMesh* mesh = (TriMesh*)holder->p;
+            out->Gather(mesh);
+        }
     }
 }
 
@@ -1849,21 +1872,21 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 // (include/model_object.h and scene_object.h gained declarations). Previous lines: commit 0d22901a
 void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
-    S6Inner* in = (S6Inner*)&Cell(&sph->center.x)->lists;
-    for (int i = 0; i < in->Size(); i++) {
-        S6Item* it = in->Item(i);
+    TimedLists& lists = Cell(&sph->center.x)->lists;
+    for (int i = 0; i < (int)lists.c.size(); i++) {
+        ColHolder* holder = (ColHolder*)lists.c[i];
         Vec3 d;
-        d.x = sph->center.x;
-        d.z = sph->center.z;
-        d.y = sph->center.y;
-        d.x -= it->x;
-        d.y -= it->y;
-        d.z -= it->z;
+        d = sph->center;
+        d.x -= holder->box.c.x;
+        d.y -= holder->box.c.y;
+        d.z -= holder->box.c.z;
         float dist2 = d.z * d.z + d.x * d.x;
         float r = sph->radius;
-        r += it->r;
-        if (dist2 <= r * r)
-            out->Gather(it->mesh);
+        r += holder->box.d;
+        if (dist2 <= r * r) {
+            TriMesh* mesh = (TriMesh*)holder->p;
+            out->Gather(mesh);
+        }
     }
 }
 
@@ -1885,15 +1908,8 @@ extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 // Member copies of config vectors.
-static inline void CopyVector(Vec2& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
-static inline void CopyVector(Vec3& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
-static inline void CopyVector(Vec3& d, const ConfigVector3& s) { d.x = s.values[0]; d.y = s.values[1]; d.z = s.values[2]; }
-static inline void CopyVector(SceneDt8& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
-static inline void CopyVector(float* d, const ConfigVector2& s) { d[0] = s.values[0]; d[1] = s.values[1]; }
-static inline void SetColor(float* color, const ConfigVector4& value)
-{
-    Set4(color, value.values[0] * 0.003921569f, value.values[1] * 0.003921569f, value.values[2] * 0.003921569f, value.values[3] * 0.003921569f);
-}
+// 2026-12-24 (iteration 344): Config::GetVector2 / GetVector3 return Vec2 / Vec3: the overloads for the other types, and SetColor, are gone. Previous lines: commit 5a50847e.
+static inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 // 2026-12-24 (iteration 343): SndStr, NameStr and XS were the std::string, the CP2 / CP3 macros CopyVector. Previous lines: commit 8124cf5a.
 
 // Road surfaces, by the letter and digit of their keys in the stage ini.
@@ -1925,42 +1941,55 @@ enum StageSurface {
 // fakematch: 2026-12-24 (iteration 341): where the gap factor is applied with `time *= gap` the compiler loads the time first, as the original does;
 // in the first two cases of the FTC loop it loads the gap first, which is the plain product. The original's own spelling is not known.
 // 2026-12-24 (iteration 343): the strings are std::string; 6 bytes differ, only the tie above: exact with 5, 45, 46 or 57 more symbols before the function.
+// 2026-12-24 (iteration 344): EXACT with Vec2 / Vec3 for the config vectors. Two conditions, both traced:
+// - inline budget: 7473 nodes, and 7456 to 7582 give the original's calls. Vec3's constructor and operator= cost more than the stand-in's; the colours are written
+//   with Set4 directly (was SetColor) and the four Vec2 values of the scene by component.
+// - the symbol-count tie: exact when the symbol number of the first string literal mod 64 is 15, 16, 30 or 35. Settled by real cleanup: SceneDt4, SceneDt8, S6Item,
+//   S6Inner and the declarations that only carry a marker or repeat a header. Taking one of the 42 marker declarations out of its `#if 0` adds one symbol.
 void Stage::LoadConfig(const char* path)
 {
-    ConfigVector3 fog;
+    Vec3 fog;
     Config cfg;
     cfg.Define(g_stageIniKeys, STAGE_INI_KEY_COUNT);
     cfg.Load(path, true, false, 0);
-    CopyVector(scene.animalSpeed, cfg.GetVector2("AnimalSpeed"));
+    const Vec2& animalSpeed = cfg.GetVector2("AnimalSpeed");
+    scene.animalSpeed[0] = animalSpeed.x;
+    scene.animalSpeed[1] = animalSpeed.y;
     scene.animalAnimationSpeed = cfg.GetFloat("AnimalAnimationSpeed");
     scene.animalActivateDistance = cfg.GetFloat("AnimalActivateDistance");
     scene.animalScareDistance = cfg.GetFloat("AnimalScareDistance");
     scene.animalPropability = cfg.GetFloat("AnimalPropability");
     scene.weatherEffect = cfg.GetInt("WeatherEffect");
     scene.fogMode = cfg.GetInt("FogMode");
-    CopyVector(scene.fog, cfg.GetVector2("FogRange"));
+    const Vec2& fogRange = cfg.GetVector2("FogRange");
+    scene.fog.x = fogRange.x;
+    scene.fog.y = fogRange.y;
     scene.fog.z = cfg.GetFloat("FogDensity");
     fog = cfg.GetVector3("FogColor");
     scene.fogColor.a = 0;
-    scene.fogColor.r = (char)RoundF(fog.values[0]);
-    scene.fogColor.g = (char)RoundF(fog.values[1]);
-    scene.fogColor.b = (char)RoundF(fog.values[2]);
+    scene.fogColor.r = (char)RoundF(fog.x);
+    scene.fogColor.g = (char)RoundF(fog.y);
+    scene.fogColor.b = (char)RoundF(fog.z);
     scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
-    CopyVector(scene.skidMarkColor, cfg.GetVector3("SkidMarkColor"));
+    scene.skidMarkColor = cfg.GetVector3("SkidMarkColor");
     scene.skidMarkColor *= 0.003921569f;
-    CopyVector(scene.ambientColor, cfg.GetVector3("AmbientColor"));
+    scene.ambientColor = cfg.GetVector3("AmbientColor");
     scene.ambientColor *= 0.003921569f;
-    CopyVector(scene.meshTint, cfg.GetVector3("SunColorStatic"));
-    CopyVector(scene.lightColor, cfg.GetVector3("SunColorDynamic"));
+    scene.meshTint = cfg.GetVector3("SunColorStatic");
+    scene.lightColor = cfg.GetVector3("SunColorDynamic");
     scene.meshTint *= 0.003921569f;
     scene.lightColor *= 0.003921569f;
-    CopyVector(scene.shadowRange, cfg.GetVector2("ShadowRange"));
-    CopyVector(scene.shadowScale, cfg.GetVector2("ShadowScale"));
+    const Vec2& shadowRange = cfg.GetVector2("ShadowRange");
+    scene.shadowRange.x = shadowRange.x;
+    scene.shadowRange.y = shadowRange.y;
+    const Vec2& shadowScale = cfg.GetVector2("ShadowScale");
+    scene.shadowScale.x = shadowScale.x;
+    scene.shadowScale.y = shadowScale.y;
     ConfigVector4 col;
     col = cfg.GetVector4("ParticleColor");
-    SetColor(scene.particleColor.v, col);
+    Set4(scene.particleColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
     col = cfg.GetVector4("InteriorWindowColor");
-    SetColor(scene.interiorWindowColor.v, col);
+    Set4(scene.interiorWindowColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
     scene.lensFlare = cfg.GetInt("LensFlare");
     scene.lensFlareSettings = cfg.GetString("LensFlareSettings");
     scene.flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
@@ -2222,51 +2251,51 @@ void Stage::LoadConfig(const char* path)
     int i;
     if (g_race.ftcRace) {
         switch (level) {
-        case DIFFICULTY_NOVICE: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
-        case DIFFICULTY_EXPERT: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;
-        default: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
+        case DIFFICULTY_NOVICE: commentTimes = cfg.GetVector3("CommentTimesFTCNovice"); break;
+        case DIFFICULTY_EXPERT: commentTimes = cfg.GetVector3("CommentTimesFTCExpert"); break;
+        default: commentTimes = cfg.GetVector3("CommentTimesFTCIntermediate"); break;
         }
-        ConfigVector3 v;
+        Vec3 v;
         for (i = 0; i < 10; i++) {
             g_cpuFtcSplitKey[FTC_SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3("CPUFTCSplit0");
             switch (level) {
             case DIFFICULTY_NOVICE:
-                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.values[0] * g_cpuGapsNovice * 1000.0f);
+                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
+                aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
             case DIFFICULTY_EXPERT:
-                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.values[2] * g_cpuGapsExpert * 1000.0f);
+                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
+                aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
             default:
-                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
-                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
+                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             }
         }
     } else {
         switch (level) {
-        case DIFFICULTY_NOVICE: CopyVector(commentTimes, cfg.GetVector3("CommentTimesNovice")); break;
-        case DIFFICULTY_EXPERT: CopyVector(commentTimes, cfg.GetVector3("CommentTimesExpert")); break;
-        default: CopyVector(commentTimes, cfg.GetVector3("CommentTimesIntermediate")); break;
+        case DIFFICULTY_NOVICE: commentTimes = cfg.GetVector3("CommentTimesNovice"); break;
+        case DIFFICULTY_EXPERT: commentTimes = cfg.GetVector3("CommentTimesExpert"); break;
+        default: commentTimes = cfg.GetVector3("CommentTimesIntermediate"); break;
         }
-        ConfigVector3 v;
+        Vec3 v;
         for (i = 0; i < 10; i++) {
             g_cpuSplitKey[SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3("CPUSplit0");
             switch (level) {
             case DIFFICULTY_NOVICE:
-                aiBaseTimes[i] = RoundF(v.values[0] * 1000.0f);
-                { float time = v.values[0]; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
+                { float time = v.x; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             case DIFFICULTY_EXPERT:
-                aiBaseTimes[i] = RoundF(v.values[2] * 1000.0f);
-                { float time = v.values[2]; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
+                { float time = v.z; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             default:
-                aiBaseTimes[i] = RoundF(v.values[1] * 1000.0f);
-                { float time = v.values[1]; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
+                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
                 break;
             }
         }
@@ -2452,6 +2481,7 @@ void Stage::LoadConfig(const char* path)
 // with otherwise equal code `rings` is still in that batch.
 // (3) Ruled out with the budget forced: digit, texture cache and local-variable forms and 26 mixes (6 bytes at best); one glow helper 20 lines, a blend pair setter 28; the skid block as a loop over
 // sprites908 48 (its block border moves the Load call and the skid stores); the ring loop or one ring in an inline helper (no size gives the original's calls); region numbering as in functions of 100 blocks: 146.
+// 2026-12-24 (iteration 344, still 6): (1) above is merged: Config::GetVector2 / GetVector3 return Vec2 / Vec3 and the three getters are gone. operator+, SetupDlgProc and LoadConfig are exact.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";
@@ -2462,7 +2492,7 @@ void Stage::InitEnvironment(const std::string& dir)
     Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
 #endif
     // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
-    if (scene.HasLensFlare()) {
+    if (scene.lensFlare) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
         char locKey[18] = "Ring00ScaleLocRot";
@@ -2483,7 +2513,8 @@ void Stage::InitEnvironment(const std::string& dir)
         // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
         std::string layer(path);
         // 2026-12-24 (iteration 336): without the locals glow, and map in the loop. Previous lines: commit 8f43c1f6.
-        layer += config.GetString("GlowMap");
+        const char* glowMap = config.GetString("GlowMap");
+        layer += glowMap;
         float glowSize = config.GetFloat("GlowSize");
         this->sky->SetBase(layer.c_str(), &texCache, glowSize);
         for (int i = 0; i < rings; i++) {
@@ -2496,17 +2527,16 @@ void Stage::InitEnvironment(const std::string& dir)
             locKey[4] = kDigits[i / 10];
             locKey[5] = kDigits[i % 10];
             layer = path;
-            layer += config.GetString(mapKey);
-            const ConfigVector2& s2 = config.GetVector2(sizeKey);
-            ConfigVector2 size = { s2.values[0], s2.values[1] };
-            const ConfigVector3& l3 = config.GetVector3(locKey);
-            ConfigVector3 loc = { l3.values[0], l3.values[1], l3.values[2] };
+            const char* map = config.GetString(mapKey);
+            layer += map;
+            Vec2 size = config.GetVector2(sizeKey);
+            Vec3 loc = config.GetVector3(locKey);
             // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
             // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
-            this->sky->AddLayer(layer.c_str(), &texCache, size.values[0], size.values[1], loc.values[0], loc.values[1], loc.values[2]);
+            this->sky->AddLayer(layer.c_str(), &texCache, size.x, size.y, loc.x, loc.y, loc.z);
         }
     }
-    if (scene.GetWeatherEffect() != WEATHER_NONE) switch (scene.GetWeatherEffect()) {
+    if (scene.weatherEffect != WEATHER_NONE) switch (scene.weatherEffect) {
     case WEATHER_RAIN:
         weatherEffect = new RainEffect(&texCache, 0x400, 0x200);
         break;
@@ -2551,27 +2581,29 @@ void Stage::InitEnvironment(const std::string& dir)
     carEnvTex = texCache.Load(env.c_str(), 0x40);
     env = name;
     env += "textures/particles.tga";
-    SceneColor rc = scene.GetParticleColor();
-    particlesAdditive = new Sprite;
-    particlesAdditive->texture = texCache.Load(env.c_str(), 0x40);
-    particlesAdditive->materialSources = 0xd;
-    particlesAdditive->flags = 2;
-    particlesAdditive->srcBlend = 5;
-    particlesAdditive->destBlend = 2;
-    Sprite::SetColor(particlesAdditive->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(particlesAdditive->ambient, 0, 0, 0, 0);
-    particlesAdditive->alphaOp = 4;
+    SceneColor rc = scene.particleColor;
+    // 2026-12-24 (iteration 344): sprite9dc / sprite9e0 are an array (dirt, smoke). With Vec2 `size` copy-constructed the inline budget needs 1915 to 1918 nodes for both builds:
+    // the array gives 38 more, the names of the two maps above 10 (1916). Previous lines: commit 5a50847e.
+    particleSprites[0] = new Sprite;
+    particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);
+    particleSprites[0]->materialSources = 0xd;
+    particleSprites[0]->flags = 2;
+    particleSprites[0]->srcBlend = 5;
+    particleSprites[0]->destBlend = 2;
+    Sprite::SetColor(particleSprites[0]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particleSprites[0]->ambient, 0, 0, 0, 0);
+    particleSprites[0]->alphaOp = 4;
     // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
     // lines: commit d1a538c5.
-    particlesBlended = new Sprite;
-    particlesBlended->texture = particlesAdditive->texture;
-    particlesBlended->materialSources = 0xd;
-    particlesBlended->flags = 2;
-    particlesBlended->srcBlend = 5;
-    particlesBlended->destBlend = 6;
-    Sprite::SetColor(particlesBlended->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(particlesBlended->ambient, 0, 0, 0, 0);
-    particlesBlended->alphaOp = 4;
+    particleSprites[1] = new Sprite;
+    particleSprites[1]->texture = particleSprites[0]->texture;
+    particleSprites[1]->materialSources = 0xd;
+    particleSprites[1]->flags = 2;
+    particleSprites[1]->srcBlend = 5;
+    particleSprites[1]->destBlend = 6;
+    Sprite::SetColor(particleSprites[1]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particleSprites[1]->ambient, 0, 0, 0, 0);
+    particleSprites[1]->alphaOp = 4;
     Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
     sprite6b4.surfaceId = -1;
     sprite6b4.srcBlend = 2;

@@ -105,7 +105,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = new UIRect(*(const Vec2*)&config.GetVector2(ul), *(const Vec2*)&config.GetVector2(lr)))
+    (rect = new UIRect(config.GetVector2(ul), config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
