@@ -32,13 +32,7 @@
 struct H3a_Point {
     float x, y;
 };
-class H3a_Rect {
-public:
-    void SetTopLeft(H3a_Point p);       // 0x4295c0
-    void SetBottomRight(H3a_Point p);   // 0x4295d0
-    float left, top, right, bottom;
-    int enabled;
-};
+// 2026-12-24 (iteration 336): H3a_Rect was the UIRect (include/unk_450ee0.h). Previous lines: commit f36ec135.
 
 
 // ---- from group draft H3b ----
@@ -52,155 +46,26 @@ public:
 #pragma comment(linker, "/alternatename:??0H3c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0H3c_Rect@@QAE@UH3c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct H3c_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-    UIRect** CopyDeep(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            alloc.construct(out, *from);
-        return out;
-    }
-    void FillDeep(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            alloc.construct(out, value);
-    }
-    void DestroyInline(UIRect** from, UIRect** finish)
-    {
-        for (; from != finish; ++from)
-            alloc.destroy(from);
-    }
+// 2026-12-24 (iteration 336): H3c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // Keep the range operation separate, as std::fill is in the original header.
-    static void AssignRange(UIRect** from, UIRect** finish, UIRect* const& value)
-    {
-        for (; from != finish; ++from)
-            *from = value;
-    }
-    void PushBackFinal(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyDeep(first, pos, storage);
-            FillDeep(out, 1, value);
-            CopyInline(pos, last, out + 1);
-            DestroyInline(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + Size() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            CopyDeep(pos, last, pos + 1);
-            FillInline(last, 1 - (last - pos), value);
-            AssignRange(pos, last, value);
-            last += 1;
-        } else {
-            CopyInline(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            AssignRange(pos, pos + 1, value);
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@H3c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@H3c_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@H3c_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@H3c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@H3c_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@H3c_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char H3c_RectVectorLayoutCheck[sizeof(H3c_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 
 extern ConfigKey g_graphicsMenuKeys[];  // 0x4f6e18
 
 // Inline-budget ballast (as B3_Nop in unk_43f9e0.cpp): VC6 spends its inline budget from the last call site
 // backwards, so these shift which push_back sites expand and how deeply.
-static inline int H3c_Nop(int a) { return a + 1; }
-#define H3c_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), \
-                                     *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
-    } while (0)
+#include "hit_rects.h"
 
-#define H3c_ADD_PENULTIMATE(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((H3c_RectVector*)&m_items)->PushBackExpanded(rect); \
-    } while (0)
 
-#define H3c_ADD_FINAL(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((H3c_RectVector*)&m_items)->PushBackFinal(rect); \
-    } while (0)
 
 // FUNCTION: RALLYTROPHY 0x4295c0
-void H3a_Rect::SetTopLeft(H3a_Point p)
+void UIRect::SetTopLeft(HudPoint p)
 {
     left = p.x;
     top = p.y;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295d0
-void H3a_Rect::SetBottomRight(H3a_Point p)
+void UIRect::SetBottomRight(HudPoint p)
 {
     right = p.x;
     bottom = p.y;
@@ -594,40 +459,39 @@ int MenuScreen2A8::Frame()
 // Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
 // Local comparison and call audit: docs/analysis/graphics-menu-layout.md.
 // original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuScreen2A8::LoadLayout()
 {
     Config config;
     UIRect* rect;
     config.Define(g_graphicsMenuKeys, 0x32);
-    PinnedString path("data/menu/graphicsmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    H3c_ADD("ViewDistanceText_UpperLeft", "ViewDistanceText_LowerRight");
-    H3c_ADD("TrackDetailText_UpperLeft", "TrackDetailText_LowerRight");
-    H3c_ADD("AlphaBlendingText_UpperLeft", "AlphaBlendingText_LowerRight");
-    H3c_ADD("FogText_UpperLeft", "FogText_LowerRight");
-    H3c_ADD("ReflectionsText_UpperLeft", "ReflectionsText_LowerRight");
-    H3c_ADD("EffectDetailText_UpperLeft", "EffectDetailText_LowerRight");
-    H3c_ADD("ShadowDetailText_UpperLeft", "ShadowDetailText_LowerRight");
-    H3c_ADD("OpponentDetailText_UpperLeft", "OpponentDetailText_LowerRight");
-    H3c_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    H3c_ADD("ViewDistanceArrow1_UpperLeft", "ViewDistanceArrow1_LowerRight");
-    H3c_ADD("ViewDistanceArrow2_UpperLeft", "ViewDistanceArrow2_LowerRight");
-    H3c_ADD("TrackDetailArrow1_UpperLeft", "TrackDetailArrow1_LowerRight");
-    H3c_ADD("TrackDetailArrow2_UpperLeft", "TrackDetailArrow2_LowerRight");
-    H3c_ADD("AlphaBlendingArrow1_UpperLeft", "AlphaBlendingArrow1_LowerRight");
-    H3c_ADD("AlphaBlendingArrow2_UpperLeft", "AlphaBlendingArrow2_LowerRight");
-    H3c_ADD("FogArrow1_UpperLeft", "FogArrow1_LowerRight");
-    H3c_ADD("FogArrow2_UpperLeft", "FogArrow2_LowerRight");
-    H3c_ADD("ReflectionsArrow1_UpperLeft", "ReflectionsArrow1_LowerRight");
-    H3c_ADD("ReflectionsArrow2_UpperLeft", "ReflectionsArrow2_LowerRight");
-    H3c_ADD("EffectDetailArrow1_UpperLeft", "EffectDetailArrow1_LowerRight");
-    H3c_ADD("EffectDetailArrow2_UpperLeft", "EffectDetailArrow2_LowerRight");
-    H3c_ADD("ShadowDetailArrow1_UpperLeft", "ShadowDetailArrow1_LowerRight");
-    H3c_Nop(1);
-    H3c_ADD("ShadowDetailArrow2_UpperLeft", "ShadowDetailArrow2_LowerRight");
-    H3c_Nop(1);
-    H3c_ADD_PENULTIMATE("OpponentDetailArrow1_UpperLeft", "OpponentDetailArrow1_LowerRight");
-    H3c_ADD_FINAL("OpponentDetailArrow2_UpperLeft", "OpponentDetailArrow2_LowerRight");
+    std::string filename("data/menu/graphicsmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceText");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailText");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingText");
+    ADD_HIT_RECT(rect, m_items, "FogText");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsText");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailText");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailText");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceArrow1");
+    ADD_HIT_RECT(rect, m_items, "ViewDistanceArrow2");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "TrackDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingArrow1");
+    ADD_HIT_RECT(rect, m_items, "AlphaBlendingArrow2");
+    ADD_HIT_RECT(rect, m_items, "FogArrow1");
+    ADD_HIT_RECT(rect, m_items, "FogArrow2");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsArrow1");
+    ADD_HIT_RECT(rect, m_items, "ReflectionsArrow2");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "EffectDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "ShadowDetailArrow2");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailArrow1");
+    ADD_HIT_RECT(rect, m_items, "OpponentDetailArrow2");
 }
 
 // FUNCTION: RALLYTROPHY 0x42c280

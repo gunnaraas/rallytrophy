@@ -64,7 +64,7 @@ public:
     ChunkList();                       // 0x405580 (folded with Config::Config)
     ~ChunkList();                      // 0x4b9b20
     void AddFlagged(struct MeshModel* model); // 0x4b9b50
-    std::vector<MeshChunk**> items;
+    std::vector<MeshChunk*> items;     // 2026-12-24 (iteration 336): the elements are the chunks (was MeshChunk**)
 };
 
 // Out-of-line vector<MeshChunk*>::insert(pos, n, x) (0x4bc680), same layout as the plain vector.
@@ -77,14 +77,14 @@ struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     MeshChunkVec chunks;                   // 0x30 (first at 0x34)
     int extraCount;                    // 0x40
-    int pad44;
-    float* extra;                      // 0x48: extraCount x 3 floats
-    int pad4c;
+    int polyCount;                     // 0x44
+    ScenePoint* extra;                 // 0x48: extraCount points
+    unsigned int* polys;               // 0x4c: polyCount records of 16 bytes (material, then three words)
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)
 
     MeshModel();                       // 0x4b8640
-    MeshModel& operator=(const MeshModel& o); // 0x4b8680
+    void operator=(const MeshModel& o); // 0x4b8680
     ~MeshModel();                      // 0x4b89f0
     void ComputeBounds();              // 0x4b8b10
     void ComputeBoundsAndSphere();     // 0x4b8c30

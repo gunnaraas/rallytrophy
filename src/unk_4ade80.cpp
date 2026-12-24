@@ -26,7 +26,7 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 {
     for (unsigned i = 0; i < objects.size(); ++i) {
         ModelObject* object = objects[i];
-        if (((CacheModelView*)object)->state == 1) Release(object);
+        if (object->type == 1) Release(object);
     }
 }
 
@@ -34,10 +34,10 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 // Adds every sub-mesh of every mesh of the object to the cache.
 void ModelCacheState::Release(ModelObject* object)
 {
-    CacheMeshList* meshes = &((CacheModelView*)object)->meshes;
+    MeshList* meshes = &object->meshes;
     for (int i = 0; i < meshes->Count(); ++i) {
-        MSSubList* mesh = meshes->At(i);
-        for (unsigned j = 0; j < mesh->subs.size(); ++j) Add(mesh->subs[j]);
+        MeshNode* mesh = meshes->At(i);
+        for (unsigned j = 0; j < mesh->chunks.size(); ++j) Add(mesh->chunks[j]);
     }
 }
 

@@ -3,16 +3,16 @@
 #ifndef LOAD_SCREEN_H
 #define LOAD_SCREEN_H
 #include <string>
-class SpriteA;
-class SpriteB;
+class Sprite;                          // 2026-12-24 (iteration 336): were the views SpriteA / SpriteB (commit f36ec135)
+class LoadingScreen;
 class WrappedGlyphFont;
 
 // The loading-screen object (size 0x34): ctor 0x403270, dtor 0x403380, init 0x4033f0, draw 0x403890.
 class LoadScreen {
 public:
-    SpriteA* quad;      // +0x00
-    SpriteB* back;      // +0x04
-    SpriteB* front;     // +0x08
+    Sprite* quad;       // +0x00: loadpattern.tga
+    LoadingScreen* back;  // +0x04: LoadingT<level>.tga
+    LoadingScreen* front; // +0x08: LoadingT<level>C.tga
     int lastDraw;       // +0x0c
     int lastLevel;      // +0x10
     std::string text;   // +0x14

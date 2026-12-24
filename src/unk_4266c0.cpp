@@ -7,6 +7,7 @@
 #include "rallytrophy.h"
 #include "unk_450ee0.h"
 #include "hud_prims.h"
+#include "hit_rects.h"
 #include "unk_4266c0.h"
 #include <vector>
 #include <math.h>
@@ -50,70 +51,7 @@ static float H1b_backY = 610.0f;       // 0x4e153c
 #pragma comment(linker, "/alternatename:??0H1c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0H1c_Rect@@QAE@UH1c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 
-struct H1c_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = SizeCall() + (1 < Size() ? SizeCall() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = Ucopy(first, pos, storage);
-            Ufill(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@H1c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@H1c_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@H1c_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@H1c_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@H1c_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@H1c_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char H1c_RectVectorLayoutCheck[sizeof(H1c_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
+// 2026-12-24 (iteration 336): H1c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 
 extern ConfigKey g_gameMenuKeys[];  // 0x4f69b0
 
@@ -349,29 +287,19 @@ int GameScreen2DD4::Frame()
 /* FUNCTION: RALLYTROPHY 0x4270c0 */
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
 // Local comparison and call audit: docs/analysis/game-mode-layout.md.
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void GameScreen2DD4::LoadLayout()
 {
     Config config;
-    config.Define(g_gameMenuKeys, 10);
-    PinnedString filename("data/menu/gamemodemenu.ini");
-    config.Load(filename.c_str(), 1, 0, 0);
-
     UIRect* rect;
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("ChampionshipText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("ChampionshipText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleRaceText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("SingleRaceText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("SingleStageText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("SingleStageText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TimeTrialText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("TimeTrialText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBack(rect);
-    rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("BackText_UpperLeft"),
-                      *(HudPoint*)&config.GetVector2("BackText_LowerRight"));
-    ((H1c_RectVector*)&m_items)->PushBackExpanded(rect);
+    config.Define(g_gameMenuKeys, 10);
+    std::string filename("data/menu/gamemodemenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "ChampionshipText");
+    ADD_HIT_RECT(rect, m_items, "SingleRaceText");
+    ADD_HIT_RECT(rect, m_items, "SingleStageText");
+    ADD_HIT_RECT(rect, m_items, "TimeTrialText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
 }
 
 // FUNCTION: RALLYTROPHY 0x4275d0

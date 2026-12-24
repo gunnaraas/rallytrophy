@@ -58,12 +58,6 @@ static const float H2b_listW = 350.0f;       // 0x4e1574
 // The HUD rectangle constructor (0x4390a0) as the loader calls it.
 // 2026-12-15 (iteration 203): H2c_Rect is HudRectNew in include/hud_prims.h.
 // A corner passed by value to the out-of-line UIRect setters.
-struct H2c_Corner {
-    H2c_Corner(float px, float py) { x = px; y = py; }
-    H2c_Corner(const H2c_Corner& other) { x = other.x; y = other.y; }
-    ~H2c_Corner() {}
-    float x, y;
-};
 // UIRect as the loader moves it: getters 0x4243d0/0x4243f0, out-of-line setters 0x4295c0/0x4295d0.
 // 2026-12-15 (iteration 229): the getters are the real UIRect::GetTopLeft / GetBottomRight (include/unk_450ee0.h) through the base
 // class. The setters 0x4295c0 / 0x4295d0 are phantoms until UIRect gets SetTopLeft / SetBottomRight (header change: they take the
@@ -80,16 +74,11 @@ public:
     int enabled;                       // 0x10
 };
 #endif
-class H2c_UIRect : public UIRect {
-public:
-    void SetTopLeft(H2c_Corner p);     // 0x4295c0 (phantom: UIRect member in the original)
-    void SetBottomRight(H2c_Corner p); // 0x4295d0 (phantom)
-    void SetEnabled(int e) { enabled = e; }
-};
+// 2026-12-24 (iteration 336): H2c_UIRect was the UIRect, H2c_Corner the HudPoint. Previous lines: commit f36ec135.
 // vector<UIRect*>::operator[] kept out of line (0x4242f0).
 class H2c_Items {
 public:
-    H2c_UIRect*& Get(int index);       // 0x4242f0
+    UIRect*& Get(int index);       // 0x4242f0
 };
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -148,8 +137,8 @@ public:
 #define H2c_ITEM(i) ((H2c_Items&)items).Get(i)
 #define H2c_RAISE(i) \
     do { \
-        H2c_ITEM(i)->SetTopLeft(H2c_Corner(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
-        H2c_ITEM(i)->SetBottomRight(H2c_Corner(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
+        H2c_ITEM(i)->SetTopLeft(HudPoint(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
+        H2c_ITEM(i)->SetBottomRight(HudPoint(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
     } while (0)
 extern ConfigKey g_gameSettingsMenuKeys[];       // gamesettingsmenu.ini key table (24 keys) [0x4f6b20]
 extern int g_arcadeMode;  // 0x501458
@@ -529,29 +518,29 @@ void GameScreen11A4::LoadLayout()
             H2c_RAISE(i);
         for (i = 0; i < 4; i++)
             H2c_RAISE(i + 8);
-        ((H2c_UIRect*)m_items[0])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[6])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[7])->SetEnabled(0);
+        m_items[0]->SetEnabled(0);
+        m_items[6]->SetEnabled(0);
+        m_items[7]->SetEnabled(0);
     }
     if (g_gameMode == 3) {
         for (i = 2; i < 5; i++)
             H2c_RAISE(i);
         for (i = 0; i < 2; i++)
             H2c_RAISE(i + 10);
-        ((H2c_UIRect*)m_items[1])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[8])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[9])->SetEnabled(0);
+        m_items[1]->SetEnabled(0);
+        m_items[8]->SetEnabled(0);
+        m_items[9]->SetEnabled(0);
     }
     if (g_gameMode) {
         H2c_RAISE(4);
-        ((H2c_UIRect*)m_items[3])->SetEnabled(0);
+        m_items[3]->SetEnabled(0);
     }
     if (!g_arcadeMode) {
         for (i = 3; i < 5; i++)
             H2c_RAISE(i);
-        ((H2c_UIRect*)m_items[2])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[10])->SetEnabled(0);
-        ((H2c_UIRect*)m_items[11])->SetEnabled(0);
+        m_items[2]->SetEnabled(0);
+        m_items[10]->SetEnabled(0);
+        m_items[11]->SetEnabled(0);
     }
 }
 

@@ -96,24 +96,7 @@ struct StageSign {
     void SetRace(RaceMode* race, Stage* stage); // original: FUN_0040a830
     void Step(int dt);           // original: FUN_0040a850 (was U40A850Prop::Fn)
 };
-struct U40B4Elem4 { int v; U40B4Elem4(); ~U40B4Elem4(); };
-struct U40B4Elem8 { int v[2]; U40B4Elem8(); ~U40B4Elem8(); };
-struct U40B480 {
-    char slot[4];
-    // 2026-12-15 (iteration 219): the original's states 0/1 destroy empty-destructor members at this+0x14 and this+0x20 (12 bytes apart).
-#if 0
-    U40Empty m_unw;
-    U40Empty m_unw2;
-#endif
-    int unk04, unk08, unk0c, unk10;   // 0x04 (was `char pad4[0x14 - 4];`)
-    ScenePoint m_unw;            // 0x14
-    ScenePoint m_unw2;           // 0x20
-    ~U40B480(); // original: FUN_0040b480
-};
-struct U40B4E0 {
-    U40B4Elem4 e4[4];  // v = -1 after ctor
-    U40B4Elem8 e8[16];
-    U40B4E0();  // original: FUN_0040b4e0
-    void Init(); // original: FUN_0040b560
-};
+// 2026-12-24 (iteration 336): U40B480 is SurfaceZone (include/surface_zone.h). Previous lines: commit f36ec135.
+#include "surface_zone.h"
+// 2026-12-24 (iteration 336): U40B4E0 was the TrailQueue (include/unk_40b560.h). Previous lines: commit f36ec135.
 #endif

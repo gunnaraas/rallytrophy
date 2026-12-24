@@ -108,7 +108,7 @@ void MeshModel::Translate(const float* d)
             v->position.z = d[2] + v->position.z;
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int n = extraCount; n > 0; n--, p += 3) {
         p[0] = p[0] + d[0];
         p[1] = p[1] + d[1];
@@ -129,7 +129,7 @@ void MeshModel::Scale(const float* s)
             v->position.z = s[2] * v->position.z;
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int n = extraCount; n > 0; n--, p += 3) {
         p[0] = p[0] * s[0];
         p[1] = p[1] * s[1];
@@ -199,7 +199,7 @@ void MeshModel::Transform(const float* m)
             } while (n < (int)c->count);
         }
     }
-    float* p = extra;
+    float* p = &extra->x;
     for (int k = 0; k < extraCount; k++, p += 3) Xform(p, m);
 }
 
@@ -233,21 +233,7 @@ void MeshModel::LinkDeformVertices()
     }
 }
 
-#include <memory>
-void __cdecl StageFree(void* p);           // 0x4bd000
-struct ChunkVec {                          // std::vector<MeshChunk**> layout
-    std::allocator<int> allocator;
-    int* first;
-    int* last;
-    int* end;
-    void Insert(int* P, unsigned int M, const int& X);   // 0x4bc680 out of line
-    int* Ucopy(int* f, int* l, int* d);    // 0x424320
-    void Ufill(int* d, unsigned int n, const int* x); // 0x424350
-    void Destroy(int* f, int* l);          // 0x403130
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall();               // 0x414460 out of line
-};
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140
+// 2026-12-24 (iteration 336): ChunkVec was the std::vector. Previous lines: commit f36ec135.
 
 static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
 
@@ -324,7 +310,7 @@ void MeshModel::SetDeformSource(MeshModel* other)
         DeformVertex* d = l->verts;
         SceneVertex* sa = a->vertices;
         SceneVertex* sb = b->vertices;
-        { ChunkVec* v = (ChunkVec*)&deform; v->Insert(v->last, 1, *(int*)&l); }
+        deform.push_back(l);
         for (int n = 0; n < l->count; d++, sa++, sb++, n++) {
             d->dirty = 1;
             d->weight = 0;

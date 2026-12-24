@@ -24,7 +24,7 @@ static __forceinline void SubFrom(float* dst, const float* s)
 // Int-pun copies in forceinline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
 // is the wrong size.
 // History: analysis/history/unk_4b2530.md
-void CShape::Init(float* a, float* b, float* c, float* normal, float planeDist)
+void Tri3::Init(const float* a, const float* b, const float* c, const float* normal, float planeDist)
 {
     v[0] = a;
     v[1] = b;

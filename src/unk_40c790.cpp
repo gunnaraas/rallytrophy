@@ -125,7 +125,7 @@ struct StEntryVec : std::vector<StGridEntry*> {
 };
 #endif
 // 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
-#define RAW ((StStageRaw*)this)
+#include "unk_411600.h"
 
 
 // 2026-12-23 (iteration 319): StNetRaces retired: StageRecordGameView (include/stage_record.h), as RaceSession::Run. Previous lines: commit 73a3db46.
@@ -490,7 +490,7 @@ Stage::Stage(int a, int b, int c, int d)
     cfg += "data/stage";
     cfg += _itoa(stageCount, g_stageNumberText, 10);
     cfg += ".txt";
-    RAW->LoadConfig(cfg.c_str());
+    ((StageConfigLoader*)this)->LoadConfig(cfg.c_str()); // Stage::LoadConfig, defined on its view class
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
     unk130 = g_drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
@@ -791,7 +791,7 @@ Stage::Stage(int a, int b, int c, int d)
                 // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
                 throw std::runtime_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
             }
-            if (mesh->pad44 == 0) {
+            if (mesh->polyCount == 0) {
                 StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
                 throw std::runtime_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
             }
@@ -814,8 +814,8 @@ Stage::Stage(int a, int b, int c, int d)
     LoadReset();
     // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
     LoadSoundFiles();
-    RAW->Build();
-    RAW->Fill();
+    ((StageGrid*)this)->Build();     // Stage::Build and Stage::FillCells, defined on their view class
+    ((StageGrid*)this)->FillCells();
     ScanEffects();
     // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
     LoadSounds();
@@ -1059,7 +1059,7 @@ void StageGrid::FillCells()
             }
             for (i = 0; i < cell->records2c.size(); i++) {
                 float rd = diag;
-                NpfRec* obj = cell->records2c[i];
+                SurfaceZone* obj = cell->records2c[i];
                 rd += 25.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
@@ -1075,10 +1075,10 @@ void StageGrid::FillCells()
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
                         GridCell* c = &cells[cols * y + x];
-                        float dx = c->x; dx -= obj->pointA[0];
-                        float dy = c->z; dy -= obj->pointA[2];
+                        float dx = c->x; dx -= obj->position.x;
+                        float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
-                            ((StageVecs5*)&c->lists)->InsertBack5((int)obj);
+                            c->lists.PushE((int)obj);
                     }
             }
         }
@@ -1236,8 +1236,8 @@ void StageGrid::Build()
         Cell(&rec->position.x)->records48.push_back(rec);
     }
     for (i = 0; i < count2c; i++) {
-        NpfRec* rec = &records2c[i];
-        Cell(rec->pointA)->records2c.push_back(rec);
+        SurfaceZone* rec = &records2c[i];
+        Cell(&rec->position.x)->records2c.push_back(rec);
     }
 }
 #if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)

@@ -415,10 +415,10 @@ void Car::SetSuspensionPreset(int value)
     SetRate(v, 1, v->springTable[v->setup.value[2]]);
     SetRate(v, 2, v->damperTable[v->setup.value[2]]);
     SetRate(v, 3, v->damperTable[v->setup.value[2]]);
-    v->ApplyWheel(0);
-    v->ApplyWheel(1);
-    v->ApplyWheel(2);
-    v->ApplyWheel(3);
+    ApplyWheel(0);
+    ApplyWheel(1);
+    ApplyWheel(2);
+    ApplyWheel(3);
 }
 
 // original: FUN_00466590

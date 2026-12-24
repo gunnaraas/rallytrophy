@@ -273,10 +273,10 @@ void Car::RestoreSnapshot(int slot)
         if (mesh)
             mesh->Load(s->buffer[2], s->size[2]);
     }
-    c->ApplyWheel(0);
-    c->ApplyWheel(1);
-    c->ApplyWheel(2);
-    c->ApplyWheel(3);
+    ApplyWheel(0);
+    ApplyWheel(1);
+    ApplyWheel(2);
+    ApplyWheel(3);
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

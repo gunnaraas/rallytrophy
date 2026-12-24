@@ -51,120 +51,14 @@ public:
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class C_String {
-public:
-    C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~C_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-#pragma comment(linker, "/alternatename:?Tidy@C_String@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@C_String@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@C_String@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 #if 0
 #pragma comment(linker, "/alternatename:??0C_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0C_Rect@@QAE@UC_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 #endif
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct C_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            CopyInline(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define C_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBack(rect); \
-    } while (0)
-#define C_ADD_LAST(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBackExpanded(rect); \
-    } while (0)
+// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
+#include "hit_rects.h"
 extern ConfigKey g_soundMenuKeys[];   // soundmenu.ini key table (34 keys) [0x4fa330]
 
 // FUNCTION: RALLYTROPHY 0x450ee0
@@ -423,22 +317,23 @@ int SoundMenu::Frame()
 // C_RectVector pins the first eight insertions out of line and expands the ninth with the target's helper-call policy.
 // Local objcmp observations and measured alternatives: docs/analysis/sound-menu-layout.md.
 // original: FUN_00451c10 (thiscall; SoundMenu layout loader)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void SoundMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
     config.Define(g_soundMenuKeys, 0x22);
-    C_String path("data/extras/soundmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    C_ADD("EngineText_UpperLeft", "EngineText_LowerRight");
-    C_ADD("SoundEffectsText_UpperLeft", "SoundEffectsText_LowerRight");
-    C_ADD("SpeechText_UpperLeft", "SpeechText_LowerRight");
-    C_ADD("MusicText_UpperLeft", "MusicText_LowerRight");
-    C_ADD("MenuMusicText_UpperLeft", "MenuMusicText_LowerRight");
-    C_ADD("CommentsText_UpperLeft", "CommentsText_LowerRight");
-    C_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    C_ADD("EngineArrow1_UpperLeft", "EngineArrow1_LowerRight");
-    C_ADD_LAST("EngineArrow2_UpperLeft", "EngineArrow2_LowerRight");
+    std::string filename("data/extras/soundmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "EngineText");
+    ADD_HIT_RECT(rect, m_items, "SoundEffectsText");
+    ADD_HIT_RECT(rect, m_items, "SpeechText");
+    ADD_HIT_RECT(rect, m_items, "MusicText");
+    ADD_HIT_RECT(rect, m_items, "MenuMusicText");
+    ADD_HIT_RECT(rect, m_items, "CommentsText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(rect, m_items, "EngineArrow1");
+    ADD_HIT_RECT(rect, m_items, "EngineArrow2");
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

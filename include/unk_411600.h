@@ -170,7 +170,7 @@ public:
     char pad24b8[0x18];
 #endif
     char pad24b8[0x10];
-    NpfRec* npfRecs;                   // 0x24c8: speech records of stage<N>.npf
+    SurfaceZone* npfRecs;                   // 0x24c8: speech records of stage<N>.npf
     int npfCount;                      // 0x24cc
     int pointCount;                    // 0x24d0
     SoundSource* sounds24d4;           // 0x24d4: pointCount positional sounds (stage<N>.spf)

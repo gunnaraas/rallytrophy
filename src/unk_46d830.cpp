@@ -184,68 +184,68 @@ inline void CarRain::Respawn(CarDrop* drop)
 void CarRain::Init(RainScene* scene)
 {
     int z = 0;
-    WindowMeshData* body = (WindowMeshData*)z;
-    WindowMeshData* trunk = (WindowMeshData*)z;
-    WindowMeshData* hood = (WindowMeshData*)z;
+    MeshNode* body = (MeshNode*)z;
+    MeshNode* trunk = (MeshNode*)z;
+    MeshNode* hood = (MeshNode*)z;
     int i = z;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
             break;
         }
-        SceneObject* obj = scene->objects[i];
+        ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = NullStr::Get();
-            if (obj->name != 0) {
-                name = obj->name;
+            if (obj->name.ptr != 0) {
+                name = obj->name.ptr;
             }
             if (_stricmp(name, "rain_body") == 0) {
-                body = obj->source.GetMeshData(0);
-                memcpy(&savedBody, obj->matrix, sizeof(savedBody));
+                body = obj->meshes.At(0);
+                memcpy(&savedBody, &obj->local, sizeof(savedBody));
                 {
                     int* dst = (int*)&bodyPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
+                    dst[0] = *(int*)&obj->position.x;
+                    dst[1] = *(int*)&obj->position.y;
+                    dst[2] = *(int*)&obj->position.z;
                 }
             }
             if (_stricmp(name, "rain_hood") == 0) {
-                hood = obj->source.GetMeshData(0);
-                memcpy(&savedHood, obj->matrix, sizeof(savedHood));
+                hood = obj->meshes.At(0);
+                memcpy(&savedHood, &obj->local, sizeof(savedHood));
                 {
                     int* dst = (int*)&hoodPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
+                    dst[0] = *(int*)&obj->position.x;
+                    dst[1] = *(int*)&obj->position.y;
+                    dst[2] = *(int*)&obj->position.z;
                 }
             }
             if (_stricmp(name, "rain_trunk") == 0) {
-                trunk = obj->source.GetMeshData(0);
-                memcpy(&savedTrunk, obj->matrix, sizeof(savedTrunk));
+                trunk = obj->meshes.At(0);
+                memcpy(&savedTrunk, &obj->local, sizeof(savedTrunk));
                 {
                     int* dst = (int*)&trunkPos;
-                    dst[0] = obj->posX;
-                    dst[1] = obj->posY;
-                    dst[2] = obj->posZ;
+                    dst[0] = *(int*)&obj->position.x;
+                    dst[1] = *(int*)&obj->position.y;
+                    dst[2] = *(int*)&obj->position.z;
                 }
             }
         }
         i++;
     }
-    int n = body->vertexCount;
+    int n = body->extraCount;
     bodyCount = n;
     bodyVerts = new Vec3[n];
-    memcpy(bodyVerts, body->vertices, body->vertexCount * sizeof(Vec3));
+    memcpy(bodyVerts, body->extra, body->extraCount * sizeof(Vec3));
     if (trunk != 0) {
-        n = trunk->vertexCount;
+        n = trunk->extraCount;
         trunkCount = n;
         trunkVerts = new Vec3[n];
-        memcpy(trunkVerts, trunk->vertices, trunk->vertexCount * sizeof(Vec3));
+        memcpy(trunkVerts, trunk->extra, trunk->extraCount * sizeof(Vec3));
     }
     if (hood != 0) {
-        n = hood->vertexCount;
+        n = hood->extraCount;
         hoodCount = n;
         hoodVerts = new Vec3[n];
-        memcpy(hoodVerts, hood->vertices, hood->vertexCount * sizeof(Vec3));
+        memcpy(hoodVerts, hood->extra, hood->extraCount * sizeof(Vec3));
     }
     totalCount = bodyCount;
     totalCount += trunkCount;

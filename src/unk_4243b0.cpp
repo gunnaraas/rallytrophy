@@ -1,6 +1,7 @@
 // MenuScreen8DC (0x4243b0-0x424a?? excluding the big draw routine 0x424960) and small accessors.
 #include "nullstr.h"
 #include <string>
+#include "unk_495640.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -25,11 +26,7 @@
 extern float g_mouseX;  // 0x57ba00
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
 // 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
-class InputConfig {
-public:
-    void ConfigureDevices();           // 0x497d80
-};
-extern InputConfig* g_controllerInput_;  // 0x56b0b4
+// 2026-12-24 (iteration 336): InputConfig was the ControllerInput. Previous lines: commit f36ec135.
 
 // 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
 // (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
@@ -107,7 +104,7 @@ int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
     while (true) {
         int r = Frame();
         if (r == -1) break;
-        if (r == 0) g_controllerInput_->ConfigureDevices();
+        if (r == 0) g_controllerInput->ConfigureDevices();
     }
     return -1;
 }
@@ -134,66 +131,12 @@ public:
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class C_String {
-public:
-    C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~C_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call for the first four rectangles:
 // VC6 spends its inline budget per push_back site, so pinning them leaves the original's expansion of the last two.
 // The `items` reference is taken after the first new (C_ADDF). See study/FINDINGS.md.
-class C_Vec {
-public:
-    void insert(UIRect** pos, unsigned n, UIRect* const& x);
-    UIRect** end() { return last; }
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** unk;
-};
-#define C_NEW(rect, ul, lr) rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr))
-#define C_ADDI(rect, ul, lr) \
-    do { \
-        C_NEW(rect, ul, lr); \
-        ((C_Vec&)items).insert(((C_Vec&)items).end(), 1, rect); \
-    } while (0)
-#define C_ADDP(rect, ul, lr) \
-    do { \
-        C_NEW(rect, ul, lr); \
-        items.push_back(rect); \
-    } while (0)
-#define C_ADDF(rect, ul, lr) \
-    C_NEW(rect, ul, lr); \
-    std::vector<UIRect*>& items = m_items; \
-    ((C_Vec&)items).insert(((C_Vec&)items).end(), 1, rect)
-static inline int Bal(int a) { return a + 1; }
+// 2026-12-24 (iteration 336): C_Vec is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
+#include "hit_rects.h"
 
 struct C_Warp {
     C_Warp(float px, float py) { x = px; y = py; }
@@ -413,28 +356,28 @@ int MenuScreen8DC::Frame()
 // Three UIRect* locals (site 1 / 2-13 / 14) plus one discarded Bal(1) before the last site make the last two
 // push_backs inline. Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
 // History: analysis/history/unk_4243b0.md
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuScreen8DC::LoadLayout()
 {
     Config config;
-    UIRect* rb;
-    UIRect* rc;
-    UIRect* rd;
+    UIRect* rect;
+    UIRect* arrow1;
+    UIRect* arrow2;
     config.Define(g_controlMenuKeys, 0x1c);
-    C_String path("data/menu/controlmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    C_ADDF(rb, "ConfigureControllersText_UpperLeft", "ConfigureControllersText_LowerRight");
-    C_ADDI(rb, "ForceFeedbackStateText_UpperLeft", "ForceFeedbackStateText_LowerRight");
-    C_ADDI(rb, "ForceFeedbackLevelText_UpperLeft", "ForceFeedbackLevelText_LowerRight");
-    C_ADDI(rb, "SaturationLevelText_UpperLeft", "SaturationLevelText_LowerRight");
-    C_ADDP(rb, "DeadzoneLevelText_UpperLeft", "DeadzoneLevelText_LowerRight");
-    C_ADDP(rb, "BackText_UpperLeft", "BackText_LowerRight");
-    C_ADDP(rc, "ForceFeedbackStateArrow1_UpperLeft", "ForceFeedbackStateArrow1_LowerRight");
-    C_ADDP(rd, "ForceFeedbackStateArrow2_UpperLeft", "ForceFeedbackStateArrow2_LowerRight");
-    C_ADDP(rb, "ForceFeedbackLevelArrow1_UpperLeft", "ForceFeedbackLevelArrow1_LowerRight");
-    C_ADDP(rb, "ForceFeedbackLevelArrow2_UpperLeft", "ForceFeedbackLevelArrow2_LowerRight");
-    C_ADDP(rb, "SaturationLevelArrow1_UpperLeft", "SaturationLevelArrow1_LowerRight");
-    C_ADDP(rb, "SaturationLevelArrow2_UpperLeft", "SaturationLevelArrow2_LowerRight");
-    C_ADDP(rb, "DeadzoneLevelArrow1_UpperLeft", "DeadzoneLevelArrow1_LowerRight");
-    Bal(1);
-    C_ADDP(rb, "DeadzoneLevelArrow2_UpperLeft", "DeadzoneLevelArrow2_LowerRight");
+    std::string filename("data/menu/controlmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "ConfigureControllersText");
+    ADD_HIT_RECT(rect, m_items, "ForceFeedbackStateText");
+    ADD_HIT_RECT(rect, m_items, "ForceFeedbackLevelText");
+    ADD_HIT_RECT(rect, m_items, "SaturationLevelText");
+    ADD_HIT_RECT(rect, m_items, "DeadzoneLevelText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(arrow1, m_items, "ForceFeedbackStateArrow1");
+    ADD_HIT_RECT(arrow2, m_items, "ForceFeedbackStateArrow2");
+    ADD_HIT_RECT(rect, m_items, "ForceFeedbackLevelArrow1");
+    ADD_HIT_RECT(rect, m_items, "ForceFeedbackLevelArrow2");
+    ADD_HIT_RECT(rect, m_items, "SaturationLevelArrow1");
+    ADD_HIT_RECT(rect, m_items, "SaturationLevelArrow2");
+    ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow1");
+    ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow2");
 }

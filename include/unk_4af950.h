@@ -32,15 +32,15 @@ public:
     void ReadBlock(File*, unsigned int*); // 0x4b0a30
     void ReadHierarchy(File*);     // 0x4b0cd0
     void ReadMesh(File*);          // 0x4b0e90 (a hierarchy MESH node)
-    SceneEntry* ReadMeshChunk(File* file, unsigned int size); // 0x4b13c0 (the MODEL chunk inside a MESH node)
+    MeshModel* ReadMeshChunk(File* file, unsigned int size); // 0x4b13c0 (the MODEL chunk inside a MESH node)
     void ReadLight(File*);         // 0x4b1640
     void ReadCamera(File*);        // 0x4b18b0
     void ReadCamera2(File*);       // 0x4b19b0
-    void ReadBatch(File* file, SceneEntry* out);      // 0x4b1af0
-    void ReadBatchSmall(File* file, SceneEntry* out); // 0x4b1ec0
-    void ReadVertices(File* file, SceneEntry* out);   // 0x4b2290
-    void ReadPolylist(File* file, SceneEntry* out);   // 0x4b2330
-    void Attach(void* obj, int parent);               // 0x4b2530
+    void ReadBatch(File* file, MeshModel* out);      // 0x4b1af0
+    void ReadBatchSmall(File* file, MeshModel* out); // 0x4b1ec0
+    void ReadVertices(File* file, MeshModel* out);   // 0x4b2290
+    void ReadPolylist(File* file, MeshModel* out);   // 0x4b2330
+    void Attach(SceneNode* obj, int parent);               // 0x4b2530
 #if 0
     BmfTextures* textures;         // 0x00
 #endif
@@ -59,7 +59,7 @@ public:
     std::vector<ModelFilePart*> parts; // 0x28: the root nodes (Attach with no parent), read as model parts by the car, MeshSet::Load and the stage
 #endif
     std::vector<ModelObject*> parts;   // 0x28: the root nodes (Attach with no parent), read as model parts by the car, MeshSet::Load and the stage
-    std::vector<void*> blocks;     // 0x38
+    std::vector<SceneNode*> blocks; // 0x38
     std::vector<SceneNode*> objects; // 0x48: every node of the file (Attach; the users delete them through the virtual destructor)
     Vector3 trackA, trackB, trackC; // 0x58, 0x64, 0x70
     bool enabled;                  // 0x7c

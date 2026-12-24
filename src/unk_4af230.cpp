@@ -402,7 +402,7 @@ ModelFile::~ModelFile()
 void ModelFile::ReadMaterialList(File* file)
 {
     int count = ReadModelInt(file);
-    BmfPointerVector& refs = *(BmfPointerVector*)&materialRefs;
+    std::vector<void*>& refs = materialRefs;
     refs.reserve(count);
     while (count-- > 0) {
         ModelNamedValue* chunk = ReadModelNamedValue(file);
@@ -411,7 +411,7 @@ void ModelFile::ReadMaterialList(File* file)
             throw file_error(Name(file), message);
         }
         void* material = ReadMaterial(file);
-        refs.Insert(refs.end(), 1, material);
+        refs.push_back(material);
     }
 }
 
@@ -571,11 +571,11 @@ static __forceinline void BlkInsert(BlkVec* v, int* P, unsigned int M, const int
 // m_v38.push_back is an inlined vector::insert(end(), 1, x) with out-of-line Size() (BlkInsert, see StageInsert).
 void ModelFile::ReadBlock(File* file, unsigned int* size)
 {
-    SceneEntry* entry = ReadMeshChunk(file, (unsigned int)size);
-    size = (unsigned int*)new BmfObject;
-    ((BmfObject*)size)->name = "block";
-    ((BmfObject*)size)->meshes.Insert(entry, 0.0f);
-    unsigned int* dest = (unsigned int*)&((BmfObject*)size)->boundsA;
+    MeshModel* entry = ReadMeshChunk(file, (unsigned int)size);
+    size = (unsigned int*)new ModelObject;
+    ((ModelObject*)size)->name = "block";
+    ((ModelObject*)size)->meshes.Insert(entry, 0.0f);
+    unsigned int* dest = (unsigned int*)&((ModelObject*)size)->boundsA;
     unsigned int* src = (unsigned int*)entry;
     unsigned int u = src[1];
     dest[0] = src[0];
@@ -625,7 +625,7 @@ void ModelFile::ReadMesh(File* file)
 {
     ModelPartRecord* record = ReadModelPart(file);
     ReadModelInt(file);
-    BmfObject* object = new BmfObject;
+    ModelObject* object = new ModelObject;
     ((ModelRecordString*)&object->name)->Assign(*(std::string*)record, 0, std::string::npos);
     object->flags |= (unsigned char)ModelPartFlagsFromName(*(std::string*)record);
     object->position = *(ScenePoint*)&record->first;
@@ -645,7 +645,7 @@ void ModelFile::ReadMesh(File* file)
     object->boundsA.d = record->scalar;
     if (record->flags & 1) object->boundsA.flags |= 1;
     if (record->flags & 2) object->boundsA.flags |= 2;
-    EntryVec3 scale;
+    ScenePoint scale;
     float* m = object->local.m;
     double ls = sqrt(m[2]*m[2] + m[1]*m[1] + m[0]*m[0]); scale.x = (float)ls;
     double ls1 = sqrt(object->local.m[6]*object->local.m[6] + object->local.m[5]*object->local.m[5] + object->local.m[4]*object->local.m[4]); scale.y = (float)ls1;
@@ -675,10 +675,10 @@ void ModelFile::ReadMesh(File* file)
         throw file_error(Name(file), *(std::string*)&message);
     }
     tag.value += start - Tell(file);
-    SceneEntry* entry = ReadMeshChunk(file, tag.value);
-    ((MeshModel*)entry)->Translate(&record->second.x);
-    ((MeshModel*)entry)->Scale(&scale.x);
-    if (!(object->boundsA.flags & 3)) ((MeshModel*)entry)->ComputeBoundsAndSphere();
+    MeshModel* entry = ReadMeshChunk(file, tag.value);
+    entry->Translate(&record->second.x);
+    entry->Scale(&scale.x);
+    if (!(object->boundsA.flags & 3)) entry->ComputeBoundsAndSphere();
     object->meshes.Insert(entry, 0.0f);
     delete entry;
     Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
@@ -690,9 +690,9 @@ void ModelFile::ReadMesh(File* file)
 // The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
 // through its typed ScenePoint members (a plain field-wise copy that VC6 forwards).
 // History: analysis/history/unk_4b13c0.md
-SceneEntry* ModelFile::ReadMeshChunk(File* file, unsigned int size)
+MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
-    SceneEntry* e = new SceneEntry;
+    MeshModel* e = new MeshModel;
     int start = Tell(file);
     Vector3 center, min;
     ScenePoint max;
@@ -858,7 +858,7 @@ struct Batch2Vertex {
 // ReadBatchSmall keeps: with std::string there its file / ntris registers swap, 963 -> 964 B / 599), plus the same named colour
 // as ReadBatchSmall (tagged below). Without the named colour the u/v copies take the scratch registers one step later (86 B);
 // with the named colour and BatchStr, file and ntris swap ebx / ebp (601 B). The two together give the original's bytes.
-void ModelFile::ReadBatch(File* file, SceneEntry* out)
+void ModelFile::ReadBatch(File* file, MeshModel* out)
 {
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
@@ -900,7 +900,7 @@ void ModelFile::ReadBatch(File* file, SceneEntry* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->meshes.push_back(mesh);
+    out->chunks.push_back((MeshChunk*&)mesh); // the chunk view of the DynamicMesh
 }
 
 // FUNCTION: RALLYTROPHY 0x4b1ec0
@@ -914,7 +914,7 @@ void ModelFile::ReadBatch(File* file, SceneEntry* out)
 // 2026-12-17 (iteration 261): measured the real std::string message (ReadBatch's form): 964 / 963 B, 599 differing (file / ntris
 // swap ebx / ebp), so the BatchStr stand-in stays here.
 // 2026-12-17 (iteration 262): re-measured after ModelFile::ModelFile / ReadMesh took real ModelNamedValue tags: still 964 B / 599.
-void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
+void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
 {
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
@@ -950,24 +950,24 @@ void ModelFile::ReadBatchSmall(File* file, SceneEntry* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->meshes.push_back(mesh);
+    out->chunks.push_back((MeshChunk*&)mesh); // the chunk view of the DynamicMesh
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2290
-void ModelFile::ReadVertices(File* file, SceneEntry* out)
+void ModelFile::ReadVertices(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
-    EntryVec3* a = new EntryVec3[n];
-    out->verts = a;
-    out->count40 = n;
+    ScenePoint* a = new ScenePoint[n];
+    out->extra = a;
+    out->extraCount = n;
     file->Read(a, n * 12);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2330
-void ModelFile::ReadPolylist(File* file, SceneEntry* out)
+void ModelFile::ReadPolylist(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
-    out->count44 = n;
+    out->polyCount = n;
     int bytes = n << 4;
     unsigned int* p = (unsigned int*)operator new(bytes);
     out->polys = p;

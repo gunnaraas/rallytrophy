@@ -383,46 +383,7 @@ void Game::BuildFrontEnd()
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct G4_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void Tidy(bool built);             // 0x402700
-    unsigned int MaxSize() const;      // 0x402aa0
-    void Copy(unsigned int n);         // 0x402ab0
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (MaxSize() < n) {
-            std::_Xlen();
-        }
-        bool ok;
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) {
-                --Refcnt(ptr), Tidy(false);
-                ok = false;
-            } else {
-                Copy(n);
-                ok = true;
-            }
-        } else if (n == 0) {
-            Tidy(true);
-            ok = false;
-        } else {
-            if (31 < res || res < n) {
-                Tidy(true);
-                Copy(n);
-            }
-            ok = true;
-        }
-        if (ok) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-};
+// 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
 
 extern ConfigKey g_soundsKeys[];       // 3dsounds.ini keys (128 entries) [0x4f76e8]
 // The key names are patched in place with the record number (two digits at offsets 3 and 4).
@@ -582,7 +543,7 @@ void Game::CreateUiResources()
         G4_heightKey[4] = ones;
         G4_volumeKey[4] = ones;
         G4_attenuationKey[4] = ones;
-        ((G4_Str*)&record.file)->Assign(config.GetString(G4_fileKey));
+        record.file = config.GetString(G4_fileKey);
         record.height = config.GetFloat(G4_heightKey);
         record.volume = config.GetInt(G4_volumeKey);
         const ConfigVector2& att = config.GetVector2(G4_attenuationKey);
@@ -2130,100 +2091,31 @@ int Game::RunHighscores()
 #pragma comment(linker, "/alternatename:??0G10_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0G10_Rect@@QAE@UG10_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
-struct G10_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            Ufill(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@G10_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@G10_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@G10_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@G10_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@G10_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@G10_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char G10_RectVectorLayoutCheck[sizeof(G10_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define G10_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((G10_RectVector*)&rects)->PushBack(rect); \
-    } while (0)
-#define G10_ADD_LAST(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((G10_RectVector*)&rects)->PushBackExpanded(rect); \
-    } while (0)
+// 2026-12-24 (iteration 336): G10_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
+#include "hit_rects.h"
 extern ConfigKey g_mainMenuKeys[];   // mainmenu.ini key table (14 keys) [0x4f7618]
 
 /* FUNCTION: RALLYTROPHY 0x434e00 */
 // Exact 1572-byte match / 81 relocations. G10_RectVector pins six insert calls and the final inline prefix copy.
 // Local comparison and operand audit: docs/analysis/main-menu-layout.md.
 // original: FUN_00434e00 (thiscall; Game main-menu layout loader)
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void Game::LoadMainMenuLayout()
 {
     Config config;
     UIRect* rect;
     config.Define(g_mainMenuKeys, 0xe);
-    PinnedString path("data/extras/mainmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    G10_ADD("RallyText_UpperLeft", "RallyText_LowerRight");
-    G10_ADD("ArcadeText_UpperLeft", "ArcadeText_LowerRight");
-    G10_ADD("NetworkText_UpperLeft", "NetworkText_LowerRight");
-    G10_ADD("OptionsText_UpperLeft", "OptionsText_LowerRight");
-    G10_ADD("HighScoreText_UpperLeft", "HighScoreText_LowerRight");
-    G10_ADD("ReplayText_UpperLeft", "ReplayText_LowerRight");
-    G10_ADD_LAST("QuitText_UpperLeft", "QuitText_LowerRight");
+    std::string filename("data/extras/mainmenu.ini");
+    // fakematch: 2026-12-24 (iteration 336): the local for the name adds the last nodes of inline budget this loader needs.
+    const char* name = filename.c_str();
+    config.Load(name, true, false, 0);
+    ADD_HIT_RECT(rect, rects, "RallyText");
+    ADD_HIT_RECT(rect, rects, "ArcadeText");
+    ADD_HIT_RECT(rect, rects, "NetworkText");
+    ADD_HIT_RECT(rect, rects, "OptionsText");
+    ADD_HIT_RECT(rect, rects, "HighScoreText");
+    ADD_HIT_RECT(rect, rects, "ReplayText");
+    ADD_HIT_RECT(rect, rects, "QuitText");
 }
 
 // ---- Group G11 (draft GB) ----
@@ -2762,51 +2654,7 @@ struct G15_Point {
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct G15_Str {
-    G15_Str(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~G15_Str()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    static void Xlen();                // 0x4bd00b
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 336): G15_Str (unused) is retired. Previous lines: commit f36ec135.
 
 // ---- Group G16 (draft GG) ----
 

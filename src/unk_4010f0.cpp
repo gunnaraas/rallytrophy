@@ -20,14 +20,11 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-class Cipher_ {
-public:
-    void Encrypt(DWORD* data, DWORD* key, DWORD count);   // 0x4010f0
-    void Decrypt(DWORD* data, DWORD* key, DWORD count);   // 0x401180
-};
+// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
+#include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x4010f0
-void Cipher_::Encrypt(DWORD* data, DWORD* key, DWORD count)
+void Cipher::Encrypt(DWORD* data, DWORD* key, DWORD count)
 {
     if (count != 0) {
         DWORD z = data[count - 1];
@@ -45,7 +42,7 @@ void Cipher_::Encrypt(DWORD* data, DWORD* key, DWORD count)
 }
 
 // FUNCTION: RALLYTROPHY 0x401180
-void Cipher_::Decrypt(DWORD* data, DWORD* key, DWORD count)
+void Cipher::Decrypt(DWORD* data, DWORD* key, DWORD count)
 {
     if (count != 0) {
         for (DWORD sum = (int)(0x34 / count) * -0x61c88647 + 0xb54cda56; sum != 0; sum += 0x61c88647) {

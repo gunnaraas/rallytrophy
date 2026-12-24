@@ -179,7 +179,7 @@ public:
     virtual void vf61(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void vf62(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
-    virtual void vf64(class Mesh* mesh); // 0x100: draw a mesh
+    virtual void vf64(class DynamicMesh* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).

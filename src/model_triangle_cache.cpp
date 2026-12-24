@@ -220,7 +220,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera)
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
             if (material->kind1c == 1 && material->kind18 == 2) {
                 device->vf35((Sprite*)material);
-                device->vf64((Mesh*)chunk);
+                device->vf64((DynamicMesh*)chunk);
             } else {
                 device->DrawMesh((DynamicMesh*)chunk, 1);
             }

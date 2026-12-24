@@ -125,20 +125,20 @@ void Anchor40b1c0();
 void Anchor40b450();
 
 // FUNCTION: RALLYTROPHY 0x40b480
-U40B480::~U40B480()
+SurfaceZone::~SurfaceZone()
 {
     int i = 0;
     do {
-        if (slot[i] != -1) g_soundSystem->ReleaseSpeech(slot[i]);
+        if (sound[i] != -1) g_soundSystem->ReleaseSpeech(sound[i]);
         i++;
     } while (i < 4);
 }
 
 // FUNCTION: RALLYTROPHY 0x40b4e0
-U40B4E0::U40B4E0()
+TrailQueue::TrailQueue()
 {
-    for (int i=0;i<4;i++) e4[i].v=-1;
-    Init();
+    for (int i=0;i<4;i++) color[i].value = -1;
+    Clear();
 }
 
 
@@ -158,12 +158,12 @@ void TrailQueue::Push(int corner, int t)
     int i = head;
     time[i] = t;
     used[i] = 1;
-    quad[i][0] = quad[i][6] = g_paceNoteCells[corner].x;
-    quad[i][1] = quad[i][3] = g_paceNoteCells[corner].y;
-    float dx = quad[i][0];
-    quad[i][2] = quad[i][4] = dx + DAT_004e13a4;
-    float dy = quad[i][1];
-    quad[i][5] = quad[i][7] = dy + DAT_004e13a4;
+    quad[i][0].x = quad[i][3].x = g_paceNoteCells[corner].x;
+    quad[i][0].y = quad[i][1].y = g_paceNoteCells[corner].y;
+    float dx = quad[i][0].x;
+    quad[i][1].x = quad[i][2].x = dx + DAT_004e13a4;
+    float dy = quad[i][0].y;
+    quad[i][2].y = quad[i][3].y = dy + DAT_004e13a4;
     head = (head + 1) & 3;
 }
 

@@ -26,13 +26,7 @@ struct StageIntVec {                       // std::vector<int> layout (0x10 byte
 
 // Five vectors at 0x00..0x4f (ctor 0x40b8d0, dtor 0x40b930; both out of line). 0x40c280 is vector::insert(end(), 1, x)
 // of the 5th (the vector at 0x40).
-struct StageVecs5 {
-    BYTE pad[0x40];
-    StageIntVec v4;                        // 0x40
-    StageVecs5();                          // 0x40b8d0
-    ~StageVecs5();                         // 0x40b930
-    void InsertBack5(int x);               // 0x40c280
-};
+// 2026-12-24 (iteration 336): StageVecs5 was the TimedLists (include/unk_40b560.h). Previous lines: commit f36ec135.
 
 // The stage loader object: base vectors at 0x0c, own vectors at 0x60..0xa0 (ctor 0x40c520, dtor 0x40c5e0).
 // The head at 0x00 has an empty dtor (EH state 0); the own vectors are real std::vector<int> (no unwind states).
@@ -57,7 +51,7 @@ struct StGridEntry;
 // struct now). Previous lines: commit 73a3db46.
 class StageBase; class StageDerived; class SceneNode;   // include/unk_414750.h
 struct ColHolder;                      // include/unk_419f00.h
-struct Checkpoint; struct NpfRec;
+struct Checkpoint; struct SurfaceZone;
 struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
 class StageLoader : public StageHead {
 public:
@@ -67,7 +61,7 @@ public:
     std::vector<StageBase*> refs;          // 0x70: loose objects
     std::vector<ColHolder*> colModels;     // 0x80: collision models
     std::vector<Checkpoint*> records48;    // 0x90
-    std::vector<NpfRec*> records2c;        // 0xa0
+    std::vector<SurfaceZone*> records2c;        // 0xa0
     StageLoader();                         // 0x40c520
     ~StageLoader();                        // 0x40c5e0
 };
@@ -77,11 +71,21 @@ public:
 #if 0
 struct SampleDt { ~SampleDt() {} };   // empty-destructor members only reproduce the original unwind state 4
 #endif
-struct SampleDt { char pad[8]; ~SampleDt() {} };
+// 2026-12-24 (iteration 336): the five members are the pairs of the surface sound (SurfaceSound of include/unk_4666a0.h, SurfSlot of
+// src/unk_414fe0.cpp). Previous lines: commit f36ec135.
+struct SoundPair {
+    float x, y;
+    ~SoundPair() {}
+    void operator*=(const float& f) { x *= f; y *= f; }
+};
 class SampleHolder {
 public:
-    void* sample;
-    SampleDt d0, d1, d2, d3, d4;
+    Sample* sample;                // 0x00
+    SoundPair pitchRange;          // 0x04: speeds between which the rate goes from pitchMinMax.x to .y
+    SoundPair pitchMinMax;         // 0x0c
+    SoundPair volRange;            // 0x14
+    SoundPair volMinMax;           // 0x1c
+    SoundPair atten;               // 0x24: near and far distance
     SampleHolder();                // 0x40c6f0
     ~SampleHolder();               // 0x40c700
 };

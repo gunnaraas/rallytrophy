@@ -52,7 +52,6 @@ struct CHit {                   // 0x50-byte contact record (array at body+0x238
 #if 0
 Vec3 operator*(float k, const Vec3& v); // 0x420430
 #endif
-struct CPMask { static unsigned int Mask(const float* planes, const float* p); }; // 0x41ba60
 
 struct CPlane {                 // plane with empty ctor/dtor (eh vector ctor 0x4c11f4 / dtor 0x4c1116)
     Vec3 n;
@@ -61,14 +60,7 @@ struct CPlane {                 // plane with empty ctor/dtor (eh vector ctor 0x
     ~CPlane() {}
 };
 
-struct Tri3 {                   // 0x34-byte triangle helper (0x4b5920)
-    char data[0x34];
-    Tri3() {}
-    ~Tri3() {}
-    void Init(const float* a, const float* b, const float* c, const float* n, float d); // 0x4b5920
-    int Overlap(const float* a, const float* b, const float* c, const float* n, float d); // 0x4b59b0
-    float EdgeDist(const float* a, const float* b, float* out, float* nrm);       // 0x4b6800
-};
+// 2026-12-24 (iteration 336): Tri3 is in include/unk_41d7d0.h. Previous lines: commit f36ec135.
 
 extern struct HashMap g_edgePairs;   // edge-pair set (src/unk_41b9e0.cpp) [0x508510]
 

@@ -32,7 +32,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
     ~NpfRec();             // 0x40b480
 };
 #endif
-typedef char NpfRec_size_check[sizeof(NpfRec) == 0x2c ? 1 : -1];
+// 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
 struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
     std::string name;
     float height;          // +0x10
@@ -105,19 +105,19 @@ void Stage::LoadSoundFiles()
                 int count;
                 f.Read(&count, 4);
                 npfCount = count;
-                NpfRec* recs = new NpfRec[count];
+                SurfaceZone* recs = new SurfaceZone[count];
                 npfRecs = recs;
                 for (int i = 0; i < count; i++) {
-                    NpfRec* r = recs + i;
+                    SurfaceZone* r = recs + i;
                     for (int j = 0; j < 4; j++) {
                         int tmp;
                         f.Read(&tmp, 4);
-                        r->id[j] = (char)tmp;
+                        r->sound[j] = (char)tmp;
                         if (tmp != -1)
                             Snd()->LoadSpeech(tmp);
                     }
-                    f.Read(r->pointA, 0xc);
-                    f.Read(r->pointB, 0xc);
+                    f.Read(&r->position, 0xc);
+                    f.Read(&r->direction, 0xc);
                 }
             }
             f.Close();
@@ -167,20 +167,20 @@ void Stage::LoadSoundFiles()
 // History: analysis/history/unk_416240.md
 // 2026-12-15 (iteration 221): was S10Stage::FindZone (S10CellSub zones, soundPointCount); the object is the Stage, the cell an StCell whose
 // vector<int> lists.e (cell + 0x4c) holds the zone pointers, and the 0x24cc word is Stage::signCount.
-S10Zone* Stage::FindZone(float* p)
+SurfaceZone* Stage::FindZone(float* p)
 {
-    S10Zone* found = 0;
+    SurfaceZone* found = 0;
     TimedLists* lists = &Cell(p)->lists;
     if (npfCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
         float best = 1000000.0f;
         for (int i = 0; i < (int)lists->e.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};
-            const float* c = ((S10Zone*)lists->e[i])->pos;
+            const float* c = &((SurfaceZone*)lists->e[i])->position.x;
             float dx = q[0] - c[0];
             float dz = q[2] - c[2];
             float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = (S10Zone*)lists->e[i];
+                found = (SurfaceZone*)lists->e[i];
                 best = d2;
             }
         }

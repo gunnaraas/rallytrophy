@@ -131,7 +131,6 @@ struct CarSnapView {
 #endif
     BYTE unk1bd40[0x1bebc - 0x1bd40];
     BYTE unk1bebc[0x1c730 - 0x1bebc];
-    void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
     int flagA;                         // 0x1c730
     int flagB;                         // 0x1c734
     BYTE unk1c738[4];

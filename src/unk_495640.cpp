@@ -5,6 +5,7 @@
 // (sites listed in analysis/NOTES.md, iteration 268).
 #include "unk_495640.h"
 #include "rallytrophy.h"
+#include "texture.h"
 #include "dinput8.h"
 #include <math.h>
 #include <iostream.h>
@@ -1187,15 +1188,11 @@ class ConfigImage {
 public:
     virtual ~ConfigImage();
 };
-class Bitmap {
-public:
-    Bitmap(const char* name); // 0x4a7fd0
-    char data[0x68];
-};
+// 2026-12-24 (iteration 336): Bitmap was the Texture (include/texture.h). Previous lines: commit f36ec135.
 class ImageLoader {
 public:
     SLOTS(0, 0) SLOTS(0, 1) SLOTS(0, 2) SLOTS(0, 3) SLOTS(0, 4) SLOTS(0, 5) SLOTS(0, 6) SLOTS(0, 7)
-    virtual ConfigImage* Load(Bitmap* bitmap, int format, int width, int height, int flags); // 0x20
+    virtual ConfigImage* Load(Texture* bitmap, int format, int width, int height, int flags); // 0x20
     SLOTS(1, 9) SLOTS(1, 10) SLOTS(1, 11) SLOTS(1, 12) SLOTS(1, 13) SLOTS(1, 14) SLOTS(1, 15)
     virtual void* GetSurface(ConfigImage* image); // 0x40
 };
@@ -1229,7 +1226,7 @@ void ControllerInput::ConfigureDevices()
     ConfigImage* image = 0;
     void* target = 0;
     if (g_configureUiInGame) {
-        Bitmap* bitmap = new Bitmap("config");
+        Texture* bitmap = new Texture("config");
         ImageLoader* loader = ((RenderDeviceSlots*)g_renderDevice)->m_loader;
         image = loader->Load(bitmap, -3, 640, 480, 7);
         if (image) {

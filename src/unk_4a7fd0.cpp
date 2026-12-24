@@ -174,10 +174,10 @@ void Texture::EnableAlpha()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8490
-void Texture::SetState(int a, int b, int c)
+void Texture::CopyFrom(Texture* source, int x, int y)
 {
     if (device)
-        device->textures->SetState(this, a, b, c);
+        device->textures->CopyFrom(this, source, x, y);
 }
 
 // FUNCTION: RALLYTROPHY 0x4a84c0

@@ -12470,3 +12470,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   lines against 22 / 26. AddPoint, BarycentricWeights, ProjectMeshes, Prepare: no uniform form fits. Its inverse needs a real inline function with reference parameters.
 - CarEmitterC::Render: `DotXZY(a, b) = (a.x * b.x + a.z * b.z) + a.y * b.y` (ParallelShadow's text) for the three-step helper: 12 -> 8 lines, lead caremitterc_render_339_dotxzy_expr.patch.
 - The model scripts must skip symbol kinds 7 and 8 (doubles have a class of their own): auto.py corrected.
+
+## Iteration 339, second part (methods on the wrong class: 400 -> 211) (2026-12-24)
+
+- 189 definite phantoms fewer (400 -> 211 on the merged state), 161 undefined symbols fewer (1218 -> 1057; aliases 401 -> 259), about 1800 lines fewer. Stand-in views replaced by the real classes: Texture, Sprite, Stage, SampleHolder, std::string, std::vector,
+  UIRect, TimedLists, DynamicMesh, MeshModel, CStr. New headers: cstr.h, file_cipher.h, hit_rects.h, surface_zone.h. Base of the work: commit f36ec135.
+- LEVER: plain push_back or resize(0) on the real vector often matches where an expanded insert was written by hand. MeshModel::operator= also needed `!= 0` tests and no chunk local.
+- Symbol-count reactors flipped between the groups and were settled by retiring three classes without users: Coord (FUN_004a2440, LoadSlot), StModelFile (LoadConfig), WorldMatrix (SnowFall).
+- New tags: LAYOUT_POINT in hit_rects.h, a `name` local in 0x434e00.
+- Real type tried, bytes differ (undone): TextureLoader (InitEnvironment 6 -> 737), C_Item (0x424960), PtrVec (Car::Car, 61 bytes short), BlkVec (ReadBlock), CacheBatch, DrawVec, CreditVector, H4c_Vec, TSE_View, H2c_* (0x4286d0),
+  ModelBufferVector in UploadVertices, MeshChunkVec::Ins (0x4a6ac0, 3 bytes). About 55 string stand-ins tried directly: 3 converted, most others change size or need conversion by hand.
+- Open: MeshChunk -> DynamicMesh (2), StageGrid::Cell (1). The Release rows are folded bodies with correct declarations; SunMeshList is a documented fakematch.

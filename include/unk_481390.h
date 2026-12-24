@@ -590,13 +590,7 @@ public:
 
 // A by-value screen coordinate: a float wrapper with an (empty) destructor,
 // so the callee registers it for unwinding (0x48e4c0).
-class Coord {
-public:
-    Coord(float v_) { v = v_; }
-    ~Coord() {}
-    operator float() const { return v; }
-    float v;
-};
+// 2026-12-24 (iteration 336): Coord (no user left) is retired; its removal also settles the symbol-count ties of FUN_004a2440 and SaveGame::LoadSlot. Previous lines: commit f36ec135.
 
 inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
 {

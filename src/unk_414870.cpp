@@ -100,23 +100,7 @@ void Stage::AddPoint()
     }
 }
 
-struct CpCell {
-    BYTE unk0[0x30];
-    std::vector<Checkpoint*> cps;         // 0x30 (cell+0x3c)
-};
-struct CpSection {                        // a stage cell: the checkpoints that pass through it
-    BYTE unk0[0xc];
-    CpCell cell;                          // 0xc
-};
-struct CpTable {                          // the stage's checkpoint array (filled by LoadReset)
-    int count;                            // 0 (stage+0xa04)
-    Checkpoint* items;                    // 4 (stage+0xa08)
-};
-struct CpStage {
-    CpSection* Find(Vec3* p);             // 0x411080
-    BYTE unk0[0xa04];
-    CpTable table;                        // 0xa04
-};
+// 2026-12-24 (iteration 336): CpStage was the Stage, its CpCell the TimedLists of the grid cell (StageLoader::lists, include/unk_40c280.h). Previous lines: commit f36ec135.
 
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // FUNCTION: RALLYTROPHY 0x414dc0
@@ -127,27 +111,25 @@ struct CpStage {
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
     static TrackPoint def;
-    CpStage* st = (CpStage*)this;
-    CpSection* sec = st->Find(position);
-    CpCell* cell = &sec->cell;
-    int count = st->table.count;
-    if (count != 0 && cell->cps.size() != 0) {
+    TimedLists* lists = &Cell(&position->x)->lists;   // d holds the checkpoints that pass through the cell
+    int count = checkpointCount;
+    if (count != 0 && lists->d.size() != 0) {
         Checkpoint* best = 0;
         float bestD2 = 1000000000.0f;
-        for (int i = 0; i < (int)cell->cps.size(); i++) {
+        for (int i = 0; i < (int)lists->d.size(); i++) {
             float q[3] = {position->x, position->y, position->z};
-            const float* c = (const float*)&cell->cps[i]->position;
+            const float* c = (const float*)&((Checkpoint*)lists->d[i])->position;
             F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
             float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
             if (d2 < bestD2) {
                 bestD2 = d2;
-                best = cell->cps[i];
+                best = (Checkpoint*)lists->d[i];
             }
         }
         int idx = best->index - flag;
         if (idx < 0) idx = 0;
         else if (idx >= count) idx = count - 1;
-        return &st->table.items[idx];
+        return &((Checkpoint*)arra08)[idx];
     }
     def.index = 0; def.distance = 0;
     def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
@@ -162,9 +144,8 @@ Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 // FUNCTION: RALLYTROPHY 0x414fb0
 Checkpoint* Stage::GetCheckpoint(int index)
 {
-    CpStage* st = (CpStage*)this;
     Checkpoint* r = 0;
-    if (index >= 0 && index < st->table.count) r = &st->table.items[index];
+    if (index >= 0 && index < checkpointCount) r = &((Checkpoint*)arra08)[index];
     return r;
 }
 

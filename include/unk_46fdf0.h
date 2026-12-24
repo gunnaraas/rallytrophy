@@ -154,21 +154,9 @@ public:
 };
 
 // The locked pixels of the system-memory texture (4a84c0).
-struct ShadowSurface {
-    int size;                          // 0x00: edge length in pixels
-    int width;                         // 0x04
-    int pitch;                         // 0x08: bytes per row (the texture is square: the clear covers pitch * width bytes)
-    BYTE unkc[0x18 - 0xc];
-    BYTE* bits;                        // 0x18: first scanline
-};
 
 // View of the 0x68-byte texture object for its non-virtual methods.
-class ShadowTexture {
-public:
-    ShadowSurface* Lock();             // 0x4a84c0
-    void Unlock();                     // 0x4a8500
-    void CopyFrom(ShadowTexture* source, int x, int y); // 0x4a8490
-};
+// 2026-12-24 (iteration 336): ShadowTexture was the Texture, its locked pixels the VidImage. Previous lines: commit f36ec135.
 
 // The render target texture's first fields (0x18 and 0x1c are non-zero once the target exists).
 class ShadowTarget {
@@ -179,7 +167,7 @@ public:
 };
 
 // A vertex of a shadow caster mesh (0x2c bytes) and of the projected shadow mesh built from it.
-struct ShadowVertex {
+struct CasterVertex {
     float x, y, z;                     // 0x00
     float nx, ny, nz;                  // 0x0c: normal (input); the projection pushes the position out along it
     BYTE colour[4];                    // 0x18: input colour bytes, mapped through the colour LUTs on output
@@ -211,7 +199,7 @@ struct ShadowMeshInfo {
 };
 struct ShadowMesh {
     ShadowMeshInfo* info;              // 0x00
-    ShadowVertex* vertices;            // 0x04
+    CasterVertex* vertices;            // 0x04
     WORD* indices;                     // 0x08: 3 WORDs per triangle
     WORD vertexCount;                  // 0x0c
     WORD faceCount;                    // 0x0e: triangles
@@ -318,7 +306,7 @@ struct ShadowSphere {                  // 0x5096e4
 extern ShadowPlane g_shadowPlanes[3];  // 0x509500
 extern ShadowAxes g_shadowAxes;        // 0x509540
 extern int g_shadowVertexBase;         // 0x5096c0: next output vertex index
-extern ShadowVertex* g_shadowVertexOut; // 0x5096c4
+extern CasterVertex* g_shadowVertexOut; // 0x5096c4
 extern WORD* g_shadowIndexOut;         // 0x5096c8
 extern int g_shadowVertexCount;        // 0x5096cc
 extern int g_shadowTriangleCount;      // 0x5096d0
@@ -383,13 +371,13 @@ public:
 #endif
     ModelObject* casters[4];           // 0x124
     Sprite spriteA;                    // 0x134: the shadow texture ("ParallelShadow") as a material
-    ShadowSurface* surface;            // 0x208: locked system texture (software back end)
+    VidImage* surface;            // 0x208: locked system texture (software back end)
     Texture* sysTexture;               // 0x20c: system-memory texture ("sys")
 #if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
     ViewMat lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
 #endif
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
-    Mesh* mesh;                        // 0x250
+    DynamicMesh* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
     Sprite spriteB;                    // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
     BYTE is32bit;                      // 0x32c: the software path writes 32-bit pixels (formats 4 and 7)

@@ -49,7 +49,7 @@ extern "C" void fun_0049d720();
 #pragma comment(linker, "/alternatename:_fun_0049d720=?DistanceToSegment@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
 extern "C" void fun_00414330();
 extern "C" void fun_004b3dd0();
-#pragma comment(linker, "/alternatename:_fun_00414330=?Sub@S414Vec3@@QBEXPAMPBM@Z")
+#pragma comment(linker, "/alternatename:_fun_00414330=??GVec3@@QBE?AV0@ABV0@@Z")
 #pragma comment(linker, "/alternatename:_fun_004b3dd0=?ClosestPointOnSegment@@YAXPBVVec3@@00PAV1@@Z")
 extern "C" void fun_00419f00();
 extern "C" void __ftol();

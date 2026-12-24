@@ -83,7 +83,7 @@ WindowRain::WindowRain(int count)
     sprite.unk1c = 6;
     Sprite::SetColor(sprite.unk70, 0.0f, 0.0f, 0.0f, 0.0f);
     sprite.unk24 = 4;
-    unk8 = 0;
+    id = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x476a70
@@ -113,9 +113,9 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 }
 
 // FUNCTION: RALLYTROPHY 0x477080
-void WindowRain::vf6(RenderDevice* device, Camera* camera, int unused)
+void WindowRain::Draw(DrawDevice* device, void* view, DrawQueue* queue)
 {
-    Render(device, camera);
+    Render((RenderDevice*)device, (Camera*)view);
 }
 
 // Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
@@ -134,47 +134,31 @@ static __forceinline void SetVec(Vec3* v, float x, float y, float z)
 void WindowRain::Init(RainScene* scene)
 {
     int i = 0;
-    SceneObject* obj;
+    ModelObject* obj;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
             return;
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = obj->name ? obj->name : NullStr::Get();
+            const char* name = obj->name.ptr ? obj->name.ptr : NullStr::Get();
             if (_stricmp(name, "rain_window") == 0) {
                 break;
             }
         }
         ++i;
     }
-    int a = obj->posX;
-    int c = obj->posZ;
-    memcpy(matrix, obj->matrix, sizeof(matrix));
-    int b = obj->posY;
-    posY = b;
-    posX = a;
-    posZ = c;
-    WindowMeshData* md = obj->source.GetMeshData(0);
+    local = obj->local;
+    position = obj->position;
+    MeshNode* md = obj->meshes.At(0);
     if (md == 0) {
         return;
     }
-    int n = md->vertexCount;
+    int n = md->extraCount;
     if (n <= 0 || viewCount == 0) {
         return;
     }
-    bounds.w[0] = md->bounds.w[0];
-    bounds.w[1] = md->bounds.w[1];
-    bounds.w[2] = md->bounds.w[2];
-    bounds.w[3] = md->bounds.w[3];
-    bounds.w[4] = md->bounds.w[4];
-    bounds.w[5] = md->bounds.w[5];
-    bounds.w[6] = md->bounds.w[6];
-    bounds.w[7] = md->bounds.w[7];
-    bounds.w[8] = md->bounds.w[8];
-    bounds.w[9] = md->bounds.w[9];
-    bounds.w[10] = md->bounds.w[10];
-    flags = md->flags;
+    boundsA = md->bounds;
     spotCount = n;
     spots = new RainSpot[n];
     float r1 = viewSize.x * viewSize.x;
@@ -186,7 +170,7 @@ void WindowRain::Init(RainScene* scene)
     int j;
     for (j = 0; j < n; j++) {
         RainSpot* s = &spots[j];
-        const Vec3& v = md->vertices[j];
+        const Vec3& v = md->extra[j];
         Vec3* w = &s->world;
         w->x = v.x;
         w->y = v.y;

@@ -114,7 +114,6 @@ struct CarSetupView {
     BYTE unk123c[0x1500 - 0x123c];
     TyreSurface tyreScale[6];          // 0x1500: per tyre set
     TyreSurface tyreSurface[30];       // 0x1680: loaded surfaces
-    void ApplyWheel(int n);            // 0x45a7a0 (thiscall on the Car)
 };
 
 // 2026-12-15 (iteration 211): Car::SetGearingPreset, SetBalancePreset and SetSteeringPreset use Car members (setup[], drivetrain,

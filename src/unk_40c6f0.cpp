@@ -13,6 +13,6 @@ SampleHolder::SampleHolder() : sample(0)
 SampleHolder::~SampleHolder()
 {
     if (sample != 0)
-        g_soundSystem->ReleaseSample((Sample*)sample);
+        g_soundSystem->ReleaseSample(sample);
 }
 

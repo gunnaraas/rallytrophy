@@ -8,14 +8,8 @@ class RenderDevice;
 class Texture;
 
 // Heap string holder (a single char* ; same layout as CStr of unk_4bc680.h, which cannot be included here).
-class TextureName {
-public:
-    TextureName();                     // 0x40c6f0 (shared with other one-pointer constructors)
-    ~TextureName();                    // 0x4bc8b0
-    void Set(const char* text);        // 0x4bc8c0
-    const char* Get();                 // 0x4bc930
-    char* text;
-};
+// 2026-12-24 (iteration 336): TextureName was the CStr (include/cstr.h). Previous lines: commit f36ec135.
+#include "cstr.h"
 
 // Texture factory found at RenderDevice+0x20 (only the slots used so far are named).
 class VidDevice {
@@ -28,8 +22,8 @@ public:
     virtual void s5();
     virtual void s6();
     virtual Texture* MakeTexture(Texture* t, int fmt, int w, int h, int usage);  // 0x1c
-    virtual void* MakeSurface(Texture* t, int fmt, int w, int h, int usage);     // 0x20
-    virtual void SetState(Texture* t, int a, int b, int c);                      // 0x24
+    virtual Texture* MakeSurface(Texture* t, int fmt, int w, int h, int usage);     // 0x20
+    virtual void CopyFrom(Texture* t, Texture* source, int x, int y);           // 0x24
     virtual void MakeTextureFromImageDirect(Texture* t, VidImage* img, int flags); // 0x28
     virtual void Release(Texture* t);                                            // 0x2c
     virtual void s12();
@@ -54,10 +48,10 @@ public:
     void EnableAlpha();                // 0x4a82b0
     void CreateAlpha();                // 0x4a82d0
     void Upload(RenderDevice* device); // 0x4a8350
-    void SetState(int a, int b, int c); // 0x4a8490
+    void CopyFrom(Texture* source, int x, int y); // 0x4a8490: copies this texture's part of the source, from (x, y)
     VidImage* Lock();                  // 0x4a84c0: surface of the uploaded texture, or 0
     void Unlock();                     // 0x4a8500
-    TextureName name;                  // 0x04
+    CStr name;                         // 0x04
     int flags;                         // 0x08: 0x10 = mip chain, 2 = cube map, 0x100/0x200 = shrink, 0x400 = keep size
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = created from an image with a mip chain

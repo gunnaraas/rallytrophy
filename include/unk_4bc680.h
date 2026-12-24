@@ -27,12 +27,7 @@ struct QItem {
     QMatrixOwner* matrix; // 0x18 (null = identity)
 };
 
-class CStr {
-public:
-    ~CStr();                       // 0x4bc8b0
-    void Set(const char* s);       // 0x4bc8c0
-    const char* Get();             // 0x4bc930
-    char* p;
-};
+// 2026-12-24 (iteration 336): CStr moved to include/cstr.h. Previous lines: commit f36ec135.
+#include "cstr.h"
 
 #endif

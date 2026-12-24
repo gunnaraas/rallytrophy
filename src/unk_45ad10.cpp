@@ -1,6 +1,7 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
 // Merged from the work groups W3 (steering geometry, timing, SetBrake), W4 (PostUpdate, Update), W5 (PhysicsStep),
 // W6 (suspension, wheel contact, brakes) and W7 (Reset / PlaceOnTrack). File-local helpers keep their group prefix.
+#include "stage.h"   // the real Stage (Stage::CollectNearPoint), before unk_481390.h
 #include "unk_481390.h"
 #include "scene_object.h"
 #include "unk_4843e0.h"
@@ -856,23 +857,8 @@ public:
 //     BYTE data[0xa8];
 // };
 
-struct W7_Body {
-    BYTE unk0[0x14];
-    ScenePoint pos;                    // 0x14
-    Vec3 right;                        // 0x20: rotation rows 0x20 / 0x30 / 0x40, translation row 0x50
-    float w0;
-    ScenePoint up;                           // 0x30
-    float w1;
-    Vec3 fwd;                          // 0x40
-    float w2;
+// 2026-12-24 (iteration 336): W7_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
     // 2026-12-22 (iteration 309): the translation row as a Vec3, like the three rotation rows. Previous line: commit ce65cf7e.
-    Vec3 trans;                        // 0x50
-    float w3;
-    BYTE unk60[0xc4 - 0x60];
-    float margin;                      // 0xc4
-    BYTE unkc8[0x230 - 0xc8];
-    void ClearForces();                // 0x41be00
-};
 
 // 2026-12-15 (iteration 203): the file-local SceneSphere (ScenePoint center; float radius) is SceneSphere (scene_object.h).
 
@@ -915,7 +901,6 @@ struct W7_Stage {
 #if 0 // 2026-12-15 (iteration 233): TriCollector
     void Collect(CarTrace* query, SceneSphere* sphere); // 0x4114c0
 #endif
-    void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
 };
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
@@ -1125,7 +1110,7 @@ struct W7_Car {
 #endif
 struct W7_Car {
     BYTE unk0[0x24];
-    W7_Body* body;                     // 0x24
+    CarBody* body;                     // 0x24
     W7_Wheel wheel[4];                 // 0x28
     BYTE unkce8[0x14fc - 0xce8];       // 2026-12-15 (iteration 216): the query at 0x1430 is Car::vec1430 (CarTrace)
     W7_Stage* stage;                   // 0x14fc
@@ -2046,7 +2031,8 @@ static __forceinline void W7_Zero(Vec3& v)
 void Car::PlaceAt(StartPosition* start, void* world)
 {
     W7_Car* v = (W7_Car*)this;
-    W7_Body* body = v->body;
+    // 2026-12-24 (iteration 336): the CarBody (was the W7_Body view). Previous lines: commit f36ec135.
+    CarBody* body = this->body;
     int i;
     maxStrength = 0;
     stuckState = 0;
@@ -2069,7 +2055,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
     unk20a4 = 0;
     unk20a0 = 0;
     unk1f15c = 0;
-    ((TrailQueue*)&queue)->Clear();
+    queue.Clear();
     unk1f248 = 0;
     for (i = 0; i < 16; i++)
         ring16[i] = 0;
@@ -2106,15 +2092,15 @@ void Car::PlaceAt(StartPosition* start, void* world)
 
     ScenePoint pos = *(ScenePoint*)start;
     pos += *(ScenePoint*)&((SceneTransform*)world)->m[4];
-    memcpy(&body->right, world, 64);
-    body->trans = Vec3(0.0f, 0.0f, 0.0f);
-    body->pos = pos;
+    memcpy(&body->local.m[0], world, 64);
+    body->local.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
+    body->position = pos;
     SceneSphere sphere;
     ScenePoint top(pos);
     ScenePoint bottom(pos);
     bottom -= *(ScenePoint*)&((SceneTransform*)world)->m[4] * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
-    float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->margin;
+    float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->boundsA.d;
     sphere.radius = r;
     Vec3 mn;
     Vec3 mx;
@@ -2129,9 +2115,9 @@ void Car::PlaceAt(StartPosition* start, void* world)
     q->Reset();
     vec1430.SetSphere(&sphere);
     q->SetBox(mn, mx);
-    v->stage->Collect(q, &sphere);
+    stageRef.stage->CollectNearPoint(q, &sphere);
 
-    if (body->fwd.z >= 0.999f && body->up.y >= 0.999f && body->right.x >= 0.999f) {
+    if (body->local.m[10] >= 0.999f && body->local.m[5] >= 0.999f && body->local.m[0] >= 0.999f) {
         float best = W7_kRay + W7_kRay;
         float lowDrop = 0.0f;
         float h[4];
@@ -2140,14 +2126,14 @@ void Car::PlaceAt(StartPosition* start, void* world)
             Vec3 wp;
             {
                 const float* point = &v->wheel[i].local.x;
-                const float* matrix = (const float*)&body->right;
+                const float* matrix = (const float*)&body->local.m[0];
                 float* result = (float*)&wp;
                 W7_TRANSFORM();
             }
-            wp.x += body->pos.x;
-            wp.y += body->pos.y;
-            wp.z += body->pos.z;
-            ScenePoint dir(body->up);
+            wp.x += body->position.x;
+            wp.y += body->position.y;
+            wp.z += body->position.z;
+            ScenePoint dir(body->Up());
             W7_ScaleNegated(dir, W7_kRay);
             float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
             if (r < 1.0f) {
@@ -2167,7 +2153,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             }
         }
         if ((hit[0] || hit[1]) && (hit[2] || hit[3])) {
-            body->pos -= body->up * lowDrop;
+            body->position -= body->Up() * lowDrop;
             float front = 0.0f;
             float rear = 0.0f;
             float k = 2.0f;
@@ -2190,18 +2176,18 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 k *= 0.5f;
             }
             rear = rear * k;
-            body->fwd.x = 0;
-            body->right.x = 1.0f;
-            body->fwd.y = rear - front;
-            body->right.y = 0;
-            body->right.z = 0;
-            body->fwd.z = v->wheel[0].pos.z - v->wheel[2].pos.z;
-            float* a = &body->fwd.x;
-            const float* b = &body->right.x;
+            body->local.m[8] = 0;
+            body->local.m[0] = 1.0f;
+            body->local.m[9] = rear - front;
+            body->local.m[1] = 0;
+            body->local.m[2] = 0;
+            body->local.m[10] = v->wheel[0].pos.z - v->wheel[2].pos.z;
+            float* a = &body->local.m[8];
+            const float* b = &body->local.m[0];
             W7_Normalize(a);
-            float* dst = &body->up.x;
+            float* dst = &body->local.m[4];
             W7_CROSS();
-            W7_Normalize(&body->up.x);
+            W7_Normalize(&body->local.m[4]);
         }
     }
 
@@ -2211,14 +2197,14 @@ void Car::PlaceAt(StartPosition* start, void* world)
         Vec3 wp;
         {
             const float* point = &v->wheel[i].local.x;
-            const float* matrix = (const float*)&body->right;
+            const float* matrix = (const float*)&body->local.m[0];
             float* result = (float*)&wp;
             W7_TRANSFORM();
         }
-        wp.x += body->pos.x;
-        wp.y += body->pos.y;
-        wp.z += body->pos.z;
-        ScenePoint dir(body->up);
+        wp.x += body->position.x;
+        wp.y += body->position.y;
+        wp.z += body->position.z;
+        ScenePoint dir(body->Up());
         W7_ScaleNegated(dir, W7_kRay);
         float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
         if (r < best) {
@@ -2229,7 +2215,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 off = r * W7_kRay - rearStatic[setup[2]];
         }
     }
-    body->pos -= body->up * off;
+    body->position -= body->Up() * off;
 
     float rr = tireWidth;
     rr *= W7_kTyreScale;
@@ -2243,14 +2229,14 @@ void Car::PlaceAt(StartPosition* start, void* world)
         qp.y += rr;
         {
             const float* point = (const float*)&qp;
-            const float* matrix = (const float*)&v->body->right;
+            const float* matrix = (const float*)&this->body->Right();
             float* result = (float*)&wp;
             W7_TRANSFORM();
         }
-        wp.x += v->body->pos.x;
-        wp.y += v->body->pos.y;
-        wp.z += v->body->pos.z;
-        ScenePoint dir(v->body->up);
+        wp.x += this->body->position.x;
+        wp.y += this->body->position.y;
+        wp.z += this->body->position.z;
+        ScenePoint dir(this->body->Up());
         W7_ScaleNegated(dir, len);
         float r = q->Cast(rr, &wp.x, &dir.x, 0, 0);
         float dist = r * len;
@@ -2296,8 +2282,8 @@ void Car::PlaceAt(StartPosition* start, void* world)
             ScenePoint u(w->pos);
             u.y -= tireRadius - rr;
             {
-                const float* trans = (const float*)&v->body->pos;
-                const float* matrix = (const float*)&v->body->right;
+                const float* trans = (const float*)&this->body->position;
+                const float* matrix = (const float*)&this->body->Right();
                 const float* point = (const float*)&u;
                 float* result = (float*)&wp;
                 W7_TRANSFORM_ADD();
@@ -2316,7 +2302,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         }
     }
     CollectNearbyGeometry();
-    body->ClearForces();
+    body->Reset();
     dt = 0.01f;
     invDt = 100.0f;
     for (i = 0; i < 100; i++)
@@ -2324,7 +2310,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
     for (i = 0; i < 8; i++)
         steerHist[i] = 0;
     steerIndex = steerCount = 0;
-    body->ClearForces();
+    body->Reset();
     for (i = 0; i < 4; i++)
         wheel[i].Reset();
     drivetrain.ResetState();

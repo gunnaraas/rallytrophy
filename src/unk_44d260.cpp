@@ -84,31 +84,7 @@ extern int g_playerIcons[];             // player ids of the loaded slot [0x5013
 // and append (0x403ba0) are separate functions.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class FB2_Path {
-public:
-    FB2_Path(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~FB2_Path()
-    {
-        if (ptr == 0) {
-        } else if (Rc() == 0 || Rc() == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Rc();
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    unsigned char& Rc() { return ((unsigned char*)ptr)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    void Assign(const char* s, unsigned int n); // 0x404ba0
-    void Append(const char* s, unsigned int n); // 0x403ba0
-    void Add(const char* s) { Append(s, strlen(s)); }
-    void Set(const char* s) { Assign(s, strlen(s)); }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 336): FB2_Path (unused) is retired. Previous lines: commit f36ec135.
 
 static inline int Bal(int a) { return a + 1; }  // discarded calls: inline-budget ballast (see LoadSlot)
 
@@ -167,13 +143,8 @@ extern int g_playerIcons[];             // one dword per player [0x5013ec]
 extern DWORD g_relayCipherKey[];           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
-class FB3_Cipher {
-public:
-    FB3_Cipher() {}
-    ~FB3_Cipher() {}
-    void Encrypt(DWORD* data, DWORD* key, int count);   // 0x4010f0
-    void Decrypt(DWORD* data, DWORD* key, int count);   // 0x401180
-};
+// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
+#include "file_cipher.h"
 
 // The career body at SlotStore+0x6c as the relay code sees it.
 struct FB3_Body {
@@ -505,7 +476,7 @@ int SaveGame::LoadRelay()
         file->Read(buffer, size);
         file->Close();
         delete file;
-        FB3_Cipher cipher;
+        Cipher cipher;
         cipher.Decrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
     }
     FB3_Save* save = (FB3_Save*)this;
@@ -653,7 +624,7 @@ void SaveGame::SaveRelay(int level, bool advance)
         memcpy(out, &tmp, sizeof(FB3_Stats));
         out += sizeof(FB3_Stats);
     }
-    FB3_Cipher cipher;
+    Cipher cipher;
     cipher.Encrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
     file->Write(buffer, size);
     delete[] buffer;

@@ -15,13 +15,8 @@ extern int g_carClassRemap[];             // car class remap for the older file 
 extern DWORD g_recordCipherKey[];           // cipher key [0x4ff3d4]
 
 // The file cipher (XXTEA over dwords); an empty class in the original (this is unused).
-class Cipher {
-public:
-    Cipher() {}
-    ~Cipher() {}
-    void Encrypt(DWORD* data, DWORD* key, int count);   // 0x4010f0
-    void Decrypt(DWORD* data, DWORD* key, int count);   // 0x401180
-};
+// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
+#include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x48fe20
 RecordTable::RecordTable()

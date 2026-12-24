@@ -64,14 +64,9 @@ struct ModelNode {
 };
 
 // The texture list (+0xfa4) and the mesh root (+0xfa0) reloaded by FUN_00468c40.
-class ModelTextures {
-public:
-    void Upload(int arg);              // 0x4af180
-};
-class ModelRoot {
-public:
-    void Reload(int arg);              // 0x4ae1f0
-};
+// 2026-12-24 (iteration 336): ModelTextures was the TextureCacheState, ModelRoot the ModelCacheState. Previous lines: commit f36ec135.
+#include "texture_cache.h"
+#include "model_cache.h"
 
 struct ModelHolder {
     BYTE unk0[0xc];
@@ -117,8 +112,8 @@ struct CarModelView {
     CarBody* body;                     // 0x24
     ModelWheel wheel[4];               // 0x28
     BYTE unkce8[0x2b8];
-    ModelRoot* root;                   // 0xfa0
-    ModelTextures* textures;           // 0xfa4
+    ModelCacheState* models;                   // 0xfa0
+    TextureCacheState* textures;           // 0xfa4
     int texturesLoaded;                // 0xfa8
     ModelNode* liveNodes;              // 0xfac (materials in use; rewritten on damage)
     BYTE unkfb0[0x24];

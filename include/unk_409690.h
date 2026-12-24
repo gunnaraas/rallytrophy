@@ -33,27 +33,19 @@ struct BinkHandle {
 };
 
 // Typed view of the BinkVideo data (0xac bytes); BinkVideo itself stays opaque in rallytrophy.h.
-class VidSurface;
-class VidHolder;
-class VidTex;
+class Texture;
 class Sprite;
-// One of the four quad slots: the dtor sees a holder, FillVideoTextures a texture, Render a sprite.
-union VidSlot {
-    VidHolder* holder;
-    VidTex** tex;
-    Sprite* sprite;
-};
 struct BinkVideoLayout {
     int format;               // 0x00: texture/surface format picked by PickFormat
     int width;                // 0x04: video width (0x140 or 0x200)
     int height;               // 0x08
     int slotCount;            // 0x0c: number of live slots
-    VidSlot slots[4];         // 0x10
+    Sprite* slots[4];         // 0x10
     int srcWidth;             // 0x20: Bink summary width
     int srcHeight;            // 0x24: Bink summary height
     char pad2[0x9c - 0x28];
     BinkHandle* bink;         // 0x9c
-    VidSurface* surface;      // 0xa0: system-memory surface the frame is decoded into
+    Texture* surface;         // 0xa0: system-memory surface the frame is decoded into
     int copyFlags;            // 0xa4: BinkCopyToBuffer flags
     void* buffer;             // 0xa8
 };
@@ -63,24 +55,8 @@ class VidPoly {
 public:
     virtual ~VidPoly();
 };
-class VidHolder {
-public:
-    void BaseDtor();   // 0x4a86d0
-    VidPoly* a;
-};
 // Texture slice target (CopyFrom 0x4a8490, dirty flag at 0x50).
-class VidTex {
-public:
-    void CopyFrom(void* source, int x, int y); // 0x4a8490
-    BYTE unk0[0x50];
-    int dirty;         // 0x50
-};
-class VidSurface {
-public:
-    struct Lock_t { int size, width, pitch; BYTE unkc[0x18 - 0xc]; BYTE* bits; };
-    Lock_t* Lock();    // 0x4a84c0
-    void Unlock();     // 0x4a8500
-};
+// 2026-12-24 (iteration 336): VidTex, VidSurface and VidHolder were the Texture and the Sprite (include/texture.h, include/sprite.h). Previous lines: commit f36ec135.
 class VidEmpty {
 public:
     void Empty();      // 0x48e660 (empty, folded)

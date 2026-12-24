@@ -22,7 +22,7 @@
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageLoader;   // real classes (2026-12-15, iteration 193)
-struct S10Zone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
+struct SurfaceZone; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
 #include "unk_418570.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
 #include "unk_414330.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
@@ -88,14 +88,8 @@ struct PlaceObj;
 #if 0
 struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
 #endif
-struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
-    char id[4];
-    char pad4[0x10];
-    float pointA[3];       // 0x14
-    float pointB[3];       // 0x20
-    NpfRec() {}
-    ~NpfRec();             // 0x40b480
-};
+// 2026-12-24 (iteration 336): NpfRec is SurfaceZone (include/surface_zone.h). Previous lines: commit f36ec135.
+#include "surface_zone.h"
 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 // 2026-12-23 (iteration 323): StVec3 retired: Vec3. Previous lines: commit 1a3dffb7.
@@ -334,7 +328,7 @@ public:
     StageLoader* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
     SampleHolder* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
-    S10Zone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
+    SurfaceZone* FindZone(float* p);           // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
     // 2026-12-15 (iteration 228): not declared in the partial Stage of unk_481390.h (no other TU calls them): three more declarations there flip LoadConfig 0x411600 (6 bytes).
     // 2026-12-15 (iteration 228): the PropStage view is retired: these were its methods; `this` is the Stage (Load / Reset / NearSphere, src/unk_416f30.cpp).
@@ -538,7 +532,7 @@ public:
     StSign2c* signs24c8;                    // 0x24c8
     int signCount;                            // 0x24cc
 #endif
-    NpfRec* npfRecs;                        // 0x24c8: speech records of stage<N>.npf
+    SurfaceZone* npfRecs;                        // 0x24c8: speech records of stage<N>.npf
     int npfCount;                           // 0x24cc
     int pointCount;                            // 0x24d0
 #if 0 // 2026-12-15 (iteration 234): the positional sounds of stage<N>.spf are SoundSource (Stage::LoadSoundFiles)

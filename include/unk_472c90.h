@@ -42,16 +42,7 @@ struct QuerySphere {
 
 // The track's cell grid (the Update argument b): collects the surface triangles near a point
 // into a vector (0x411520, thiscall, ret 8).
-class TrackGrid {
-public:
-#if 0 // 2026-12-15 (iteration 233): CollTriVector
-    void CollectNear(TriVector* out, QuerySphere* sphere); // 0x411520
-#endif
-#if 0 // 2026-12-15 (iteration 233): SceneSphere
-    void CollectNear(CollTriVector* out, QuerySphere* sphere); // 0x411520
-#endif
-    void CollectNear(CollTriVector* out, SceneSphere* sphere); // 0x411520
-};
+// 2026-12-24 (iteration 336): TrackGrid was the Stage (Stage::CollectInSphere). Previous lines: commit f36ec135.
 
 // One rain splash on the ground (0x34 bytes; ctor 0x490ad0 is empty).
 struct RainSplash {
@@ -103,8 +94,8 @@ public:
     void InitDrops();                  // 0x4733d0
 
     Sprite* material;                  // 0x04
-    Mesh* dropMesh;                    // 0x08
-    Mesh* splashMesh;                  // 0x0c
+    DynamicMesh* dropMesh;                    // 0x08
+    DynamicMesh* splashMesh;                  // 0x0c
     int dropCount;                     // 0x10
     int dropDrawCount;                 // 0x14: drops processed per update
     int splashCount;                   // 0x18

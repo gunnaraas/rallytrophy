@@ -1341,7 +1341,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     g_edgePairs.Init();
     // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
     Tri* A = head;
-    CShape ta, tb;
+    Tri3 ta, tb;
     // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
     // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
     // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
@@ -1376,34 +1376,34 @@ int CarBody::CollideWith(CarBody* other, int flag)
                 float* b1 = &B->v[1]->x;
                 float* b2 = &B->v[2]->x;
                 float* Bn = &B->n.x;
-                if (ta.Test(b0, b1, b2, Bn, B->d)) {
+                if (ta.Overlap(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
                     Vec3 tmp;
-                    if ((int)*B->e[0] != gen && ta.Edge(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                    if ((int)*B->e[0] != gen && ta.EdgeDist(b0, b1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         *B->e[0] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[1] != gen && ta.Edge(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[1] != gen && ta.EdgeDist(b1, b2, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[1] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[2] != gen && ta.Edge(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
+                    if ((int)*B->e[2] != gen && ta.EdgeDist(b2, b0, (float*)&hit, (float*)&tmp) != DAT_004e1348) {
                         *B->e[2] = gen;
                         RECORD(DotGroupYZ)
                     }
                     tb.Init(b0, b1, b2, Bn, B->d);
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
-                        tb.Edge(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.EdgeDist(a0, a1, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotGroupXZ)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
-                        tb.Edge(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.EdgeDist(a1, a2, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotGroupXZ)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
-                        tb.Edge(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
+                        tb.EdgeDist(a2, a0, (float*)&hit, (float*)&tmp) < DAT_004e1348) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotGroupXZ)
                     }

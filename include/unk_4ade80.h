@@ -2,23 +2,15 @@
 #define UNK_4ADE80_H
 #include "unk_45e480.h"
 #include "unk_401cf0.h"
-class CacheMeshList : public MSMeshes {
-public:
-    int Count(); // 0x4a6840
-};
+// 2026-12-24 (iteration 336): CacheMeshList / CacheModelView were the ModelObject and its MeshList. Previous lines: commit f36ec135.
+#include "model_object.h"
+#include "model_triangle_cache.h"
 // Material fields the cache reads when grouping meshes.
 struct CacheMaterial {
     int unk00;
     int textured;                // 0x04: non-zero sets bit 1 of the group key
     BYTE unk08[0x9c - 8];
     unsigned renderFlags;        // 0x9c: bits 0x180 set bit 0 of the group key
-};
-// Typed view of a ModelObject as the cache reads it.
-struct CacheModelView {
-    int unk00;
-    int state;                   // 0x04: 1 = preload its meshes
-    BYTE unk08[0x124 - 8];
-    CacheMeshList meshes;  // 0x124
 };
 // Typed view of one mesh entry held by the cache (an MSSub).
 struct CacheMesh {

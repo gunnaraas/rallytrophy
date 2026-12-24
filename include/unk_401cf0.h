@@ -4,10 +4,6 @@
 #include <vector>
 #include "unk_4018f0.h"
 
-struct MSVert { float v[11]; };                    // 0x2c-byte model vertex: pos, normal at floats 3..5 (see loader)
-struct MSSub { BYTE a[4]; MSVert* verts; BYTE b[4]; unsigned short n; };   // verts 0x04, count 0x0c
-struct MSSubList { BYTE a[0x30]; std::vector<MSSub*> subs; };                  // vector at 0x30
-struct MSMeshes { BYTE a[8]; MSSubList* At(int i); };         // 0x4a6800
 // 2026-12-17 (iteration 254): MSPart was a view of ModelObject (copy ctor 0x4a6910, position 0x14, name 0x118, meshes 0x124); MeshSet::Load
 // uses the real class since iteration 253 and nothing else used the view. Old text:
 #if 0

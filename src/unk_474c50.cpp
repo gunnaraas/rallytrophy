@@ -118,14 +118,14 @@ SnowFall::SnowFall(TextureLoader* loader, int count_)
     material->unk20 = 2;
     material->unk24 = 2;
     material->unk84 = 0;
-    Mesh* m = new Mesh;
+    DynamicMesh* m = new DynamicMesh;
     m->material = material;
     mesh = m;
     m->vertices = new EffectVertex[n * 4];
     m->indices = new WORD[n * 6];
     mesh->unk24 = 0;
     int w = (WORD)count;
-    mesh->primitiveCount = w * 2;
+    mesh->triangleCount = w * 2;
     mesh->vertexCount = w * 4;
     WORD* idx = mesh->indices;
     for (int i = 0; i < n; i++) {
@@ -312,8 +312,8 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
             drawn++;
         }
     }
-    Mesh* m = mesh;
-    m->primitiveCount = drawn * 2;
+    DynamicMesh* m = mesh;
+    m->triangleCount = drawn * 2;
     m->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
     device->vf48((const float*)&camera->Right(), 1);

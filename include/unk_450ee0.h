@@ -19,6 +19,9 @@ public:
     HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
     HudPoint GetBottomRight();                     // 0x4243f0
     int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
+    void SetTopLeft(HudPoint point);               // 0x4295c0
+    void SetBottomRight(HudPoint point);           // 0x4295d0
+    void SetEnabled(int on) { enabled = on; }
     float left, top, right, bottom;
     int enabled;
 };

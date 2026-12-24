@@ -22,8 +22,8 @@ void Car::ReloadTextures(int a)
 {
     CarModelView* v = (CarModelView*)this;
     if (v->texturesLoaded) {
-        v->textures->Upload(a);
-        v->root->Reload(a);
+        v->textures->Upload((RenderDevice*)a);
+        v->models->Reload((RenderDevice*)a);
     }
 }
 

@@ -99,43 +99,44 @@ void LoadScreen::Init(int level)
     path.AssignGrow("data/menu/LoadingT");
     path.AppendCall(g_loadLevelText);
     path.AppendCall(".tga");
-    back = new SpriteB(g_renderDevice, path.c_str(), 1, 1);
+    back = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
     path.AssignInline("data/menu/LoadingT");
     path.AppendInline(g_loadLevelText);
     path.AppendInline("C.tga");
-    front = new SpriteB(g_renderDevice, path.c_str(), 1, 1);
+    front = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
     front->SetBlend(5, 6);
-    quad = new SpriteA;
-    quad->res = new Res403("data/menu/loadpattern.tga", 0x841, 1);
-    quad->res->Load(g_renderDevice);
-    SpriteA* q = quad;
-    q->f9c = 2;
-    q->blendSrc = 5;
-    q->blendDst = 6;
-    q->wrapU = 2;
-    q->colorA[0] = 1.0f;
-    q->colorA[1] = 1.0f;
-    q->colorA[2] = 1.0f;
-    *(volatile float*)&q->colorA[3] = 1.0f;
-    q->wrapV = 2;
-    q->colorB[0] = 1.0f;
-    q->colorB[1] = 1.0f;
-    q->colorB[2] = 1.0f;
-    q->colorB[3] = 1.0f;
+    // 2026-12-24 (iteration 336): the real Sprite and Texture. Previous lines (views SpriteA / Res403): commit f36ec135.
+    quad = new Sprite;
+    quad->texture = new Texture("data/menu/loadpattern.tga", 0x841, 1);
+    quad->texture->Upload(g_renderDevice);
+    Sprite* q = quad;
+    q->unk9c = 2;
+    q->unk18 = 5;
+    q->unk1c = 6;
+    q->unk20 = 2;
+    q->unk60[0] = 1.0f;
+    q->unk60[1] = 1.0f;
+    q->unk60[2] = 1.0f;
+    *(volatile float*)&q->unk60[3] = 1.0f;
+    q->unk24 = 2;
+    q->unk40[0] = 1.0f;
+    q->unk40[1] = 1.0f;
+    q->unk40[2] = 1.0f;
+    q->unk40[3] = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x403770
 void LoadScreen::Cleanup()
 {
-    SpriteB* b = back;
+    LoadingScreen* b = back;
     if (b)
         delete b;
-    SpriteB* f = front;
+    LoadingScreen* f = front;
     if (f)
         delete f;
-    SpriteA* q = quad;
+    Sprite* q = quad;
     if (q) {
-        delete q->res;
+        delete q->texture;
         q = quad;
         delete q;
     }
@@ -222,7 +223,7 @@ void LoadScreen::Draw(float t)
                 back->Draw(g_renderDevice, 0);
                 ((float*)front)[0xf] = t * scale + offset;
                 front->Draw(g_renderDevice, 0);
-                g_renderDevice->vf35((Sprite*)quad);
+                g_renderDevice->vf35(quad);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).

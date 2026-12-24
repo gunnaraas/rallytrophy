@@ -5,22 +5,8 @@
 #define UNK_469630_H
 
 // The ParallelShadow object at Car+0x20ec (vtable slot 5 renders it); only the entry points the car uses.
-class CarShadow {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-#if 0 // 2026-12-18 (iteration 267): the view is the Camera and the context the DrawContext (Car::DrawCar / RenderShadow pass them). Old lines:
-    virtual void Render(RenderDevice* device, int arg);              // 0x14 (slot 5)
-    void Prepare(RenderDevice* device, int a, void* context, void* caster, int flag); // 0x470940
-#endif
-    virtual void Render(RenderDevice* device, class Camera* view);   // 0x14 (slot 5)
-    void Prepare(RenderDevice* device, class Camera* view, class DrawContext* context, void* caster, int flag); // 0x470940
-    void SetLightMatrix(const float* m);                              // 0x472c20
-    void SetCaster(void* caster, int index);                          // 0x472c40
-};
+// 2026-12-24 (iteration 336): CarShadow was the ParallelShadow (include/unk_46fdf0.h). Previous lines: commit f36ec135.
+#include "unk_46fdf0.h"
 
 extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
 
@@ -88,12 +74,6 @@ struct RenderBody : public RenderMeshOwner {
 
 // Position and matrices of a body or of the caster copy at Car+0x1ff0 (also the per-wheel shadow lights at
 // Car+0x1f1c).
-struct RenderCaster {
-    BYTE unk0[0x14];
-    RawVec3 pos;                       // 0x14
-    float matrixA[16];                 // 0x20
-    float matrixB[16];                 // 0x60
-};
 
 // A node of the material list at Car+0xfac: next at +0, data at +8.
 struct MaterialData {
@@ -109,14 +89,8 @@ struct MaterialNode {
 };
 
 // A coloured part (Car+0x2074..0x207c): the scene object at +0xc decides whether it is current.
-struct ColourPart {
-    BYTE unk0[0xc];
-#if 0 // 2026-12-15 (iteration 237): SceneNode
-    SceneObject* scene;                // 0x0c
-#endif
-    SceneNode* scene;                  // 0x0c
-    void SetColour(float k);           // 0x4021b0
-};
+// 2026-12-24 (iteration 336): ColourPart was the MeshSet (its owner is the scene object at 0x0c). Previous lines: commit f36ec135.
+#include "mesh_set.h"
 
 // 2026-12-18 (iteration 267): retired: the object is the DrawContext and +0x160 its `specials` array (Car::DrawCar reads the first
 // light's SceneNode::world). Old text:
@@ -184,7 +158,7 @@ struct CarRenderView {
     BYTE unk1428[0x14fc - 0x1428];
     RenderStage* stage;                // 0x14fc
     BYTE unk1500[0x1f1c - 0x1500];
-    RenderCaster* light[4];            // 0x1f1c
+    ModelObject* light[4];             // 0x1f1c
     BYTE unk1f2c[0x1f68 - 0x1f2c];
 #if 0 // 2026-12-15 (iteration 237): ModelObject (Car::hoodCrash / trunkCrash)
     RenderMeshOwner* partA;            // 0x1f68
@@ -193,16 +167,16 @@ struct CarRenderView {
     ModelObject* partA;                // 0x1f68
     ModelObject* partB;                // 0x1f6c
     BYTE unk1f70[0x1ff0 - 0x1f70];
-    RenderCaster* caster;              // 0x1ff0
+    ModelObject* caster;               // 0x1ff0
     BYTE unk1ff4[0x2074 - 0x1ff4];
-    ColourPart* colourA;               // 0x2074
-    ColourPart* colourB;               // 0x2078
-    ColourPart* colourC;               // 0x207c
+    MeshSet* colourA;               // 0x2074
+    MeshSet* colourB;               // 0x2078
+    MeshSet* colourC;               // 0x207c
     BYTE unk2080[0x2098 - 0x2080];
     float colourScaleA;                // 0x2098
     float colourScaleB;                // 0x209c
     BYTE unk20a0[0x20ec - 0x20a0];
-    CarShadow* shadow;                 // 0x20ec
+    ParallelShadow* shadow;               // 0x20ec
 #if 0 // 2026-12-18 (iteration 265): the ShadowUpdater (16 bytes). Old lines:
     CarShadowTarget shadowTarget;      // 0x20f0
     BYTE unk20f1[0x1bce4 - 0x20f1];

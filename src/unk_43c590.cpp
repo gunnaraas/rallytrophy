@@ -36,7 +36,6 @@ static float M1_backY = 610.0f;          // 0x4e17c4
 // ---- from group draft Y2 ----
 // 2026-12-15 (iteration 203): M2_Screen2 / M2_Screen5 are gone: MenuScreen2A8::Run / MenuScreenA48::Run.
 // class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
-class M2_Screen4 { public: int Run(MenuGame*, NetRace*); };
 // class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
 extern "C" int __stdcall FUN_0042a210(int);
 
@@ -53,53 +52,11 @@ static float M3_titleY = 142.0f;   // 0x4e17c0
 
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class M4_String {
-public:
-    M4_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    M4_String(const char* s) : alloc(std::allocator<char>())
-    {
-        Tidy(false);
-        Assign(s);
-    }
-    ~M4_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);               // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);            // 0x402960
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 336): M4_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 
 extern ConfigKey g_optionsMenuKeys[];  // 0x4f8da0
 
-#define M4_ADD(upper, lower) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(upper), \
-                                    *(const HudPoint*)&config.GetVector2(lower)); \
-        std::vector<UIRect*>& v = m_items; \
-        v.insert(v.end(), rect); \
-    } while (0)
+#include "hit_rects.h"
 
 // FUNCTION: RALLYTROPHY 0x43c590
 MenuManager::MenuManager()
@@ -194,7 +151,8 @@ int MenuManager::Run(MenuGame* game, NetRace* session)
         case 1: raceOptions.Run(m_game, net); break;
         case 2: screen2a8.Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
-        case 4: ((M2_Screen4*)&screen8dc)->Run(m_game, net); break;
+        // 2026-12-24 (iteration 336): M2_Screen4::Run was MenuScreen8DC::Reset. Previous lines: commit f36ec135.
+        case 4: screen8dc.Reset(m_game, net); break;
         case 5: screena48.Run(m_game, net); break;
         }
     }
@@ -324,19 +282,20 @@ int MenuManager::Frame()
 // 2026-12-14 (iteration 190, relocset): the config path was the raw address (const char*)0x4f8efc; it is the pooled string literal "data/menu/optionsmenu.ini" (the original relocates there).
 // FUNCTION: RALLYTROPHY 0x43d1b0
 // Config-driven creation of the six top-level menu hit rectangles.
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuManager::BuildRects()
 {
     Config config;
     UIRect* rect;
     config.Define(g_optionsMenuKeys, 12);
-    M4_String path("data/menu/optionsmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    M4_ADD("RaceText_UpperLeft", "RaceText_LowerRight");
-    M4_ADD("GraphicsText_UpperLeft", "GraphicsText_LowerRight");
-    M4_ADD("SoundAndMusicText_UpperLeft", "SoundAndMusicText_LowerRight");
-    M4_ADD("ControlsText_UpperLeft", "ControlsText_LowerRight");
-    M4_ADD("MultiplayerText_UpperLeft", "MultiplayerText_LowerRight");
-    M4_ADD("BackText_UpperLeft", "BackText_LowerRight");
+    std::string filename("data/menu/optionsmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "RaceText");
+    ADD_HIT_RECT(rect, m_items, "GraphicsText");
+    ADD_HIT_RECT(rect, m_items, "SoundAndMusicText");
+    ADD_HIT_RECT(rect, m_items, "ControlsText");
+    ADD_HIT_RECT(rect, m_items, "MultiplayerText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
 }
 
 // FUNCTION: RALLYTROPHY 0x43d740

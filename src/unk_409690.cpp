@@ -131,8 +131,8 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     if (width == 0x140 && height == 0xf0) {
         vid()->slotCount = 2;
         Sprite* s0 = new Sprite;
-        vid()->slots[0].sprite = s0;
-        vid()->slots[1].sprite = new Sprite;
+        vid()->slots[0] = s0;
+        vid()->slots[1] = new Sprite;
         VidImage* img = new VidImage(0x100, 0x100, vid()->format);
         s0->texture = dev->MakeTextureFromImage(new Texture("AviLeft"), img, 0x15, 0);
         if (img) {
@@ -140,7 +140,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
             operator delete(img);
         }
         img = new VidImage(0x40, 0x100, vid()->format);
-        vid()->slots[1].sprite->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
+        vid()->slots[1]->texture = dev->MakeTextureFromImage(new Texture("AviRight"), img, 0x15, 0);
         if (img) {
             img->~VidImage();
             operator delete(img);
@@ -148,20 +148,20 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     } else if (width == 0x200 && height == 0x180) {
         vid()->slotCount = 4;
         Sprite* s0 = new Sprite;
-        vid()->slots[0].sprite = s0;
-        vid()->slots[1].sprite = new Sprite;
-        vid()->slots[2].sprite = new Sprite;
-        vid()->slots[3].sprite = new Sprite;
+        vid()->slots[0] = s0;
+        vid()->slots[1] = new Sprite;
+        vid()->slots[2] = new Sprite;
+        vid()->slots[3] = new Sprite;
         s0->texture = dev->MakeTexture(new Texture("avi0"), vid()->format, 0x100, 0x100, 0x15);
-        vid()->slots[1].sprite->texture = dev->MakeTexture(new Texture("avi1"), vid()->format, 0x100, 0x100, 0x15);
-        vid()->slots[2].sprite->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
-        vid()->slots[3].sprite->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
+        vid()->slots[1]->texture = dev->MakeTexture(new Texture("avi1"), vid()->format, 0x100, 0x100, 0x15);
+        vid()->slots[2]->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
+        vid()->slots[3]->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
     } else {
         throw ColLogicError(VidString("Unsupported video resolution", 0));
     }
     Texture* bt = new Texture("bink");
-    vid()->surface = (VidSurface*)bt;
-    vid()->surface = (VidSurface*)dev->MakeSurface(bt, vid()->format, width, vid()->srcHeight, 5);
+    vid()->surface = bt;
+    vid()->surface = dev->MakeSurface(bt, vid()->format, width, vid()->srcHeight, 5);
     switch (vid()->format) {
     case 1: case 5: vid()->copyFlags = 9; break;
     case 2: vid()->copyFlags = 10; break;
@@ -171,7 +171,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     default: throw ColLogicError(VidString("Invalid video format", 0));
     }
     for (int i = 0; i < vid()->slotCount; i++) {
-        Sprite* s = vid()->slots[i].sprite;
+        Sprite* s = vid()->slots[i];
         s->unk9c = 0xe;
         s->unk98 = 0xf;
         s->unk60[0] = 1.0f;
@@ -195,16 +195,13 @@ BinkVideo::~BinkVideo()
     BinkVideoLayout* self = (BinkVideoLayout*)this;
     int n = self->slotCount;
     if (n > 0) {
-        VidSlot* pp = self->slots;
+        Sprite** pp = self->slots;
         int m = n;
         do {
-            VidHolder* p = pp->holder;
-            if (p != 0 && p->a != 0) {
-                delete p->a;
-                if (pp->holder != 0) {
-                    p->BaseDtor();
-                    operator delete(p);
-                }
+            Sprite* p = *pp;
+            if (p != 0 && p->texture != 0) {
+                delete p->texture;
+                delete *pp;
             }
             pp++;
             m--;
@@ -217,7 +214,7 @@ BinkVideo::~BinkVideo()
         BK1(h);
         self->bink = 0;
     }
-    delete (VidPoly*)self->surface;
+    delete self->surface;
     operator delete(self->buffer);
 }
 
@@ -248,17 +245,17 @@ void BinkVideo::Render(RenderDevice* device)
         uv[0].y = uv[1].y = 0;
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
-        g_renderDevice->vf35(self->slots[0].sprite);
+        g_renderDevice->vf35(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[1].sprite);
+        g_renderDevice->vf35(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
-        if ((*self->slots[0].tex)->dirty == 0) {
+        if (self->slots[0]->texture->unk50 == 0) {
             FillVideoTextures(this);
         }
         pos[0].x = pos[3].x = 0;
@@ -269,26 +266,26 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
-        g_renderDevice->vf35(self->slots[0].sprite);
+        g_renderDevice->vf35(self->slots[0]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[1].sprite);
+        g_renderDevice->vf35(self->slots[1]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
-        g_renderDevice->vf35(self->slots[2].sprite);
+        g_renderDevice->vf35(self->slots[2]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
-        g_renderDevice->vf35(self->slots[3].sprite);
+        g_renderDevice->vf35(self->slots[3]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
@@ -309,9 +306,9 @@ int BinkVideo::Update()
         BK1(bink);
         if (bink->frameNum == bink->frames - 1)
             result = -1;
-        VidSurface* surface = self->surface;
-        VidSurface::Lock_t* lock = surface->Lock();
-        int failed = BK7(bink, lock->bits, lock->pitch, lock->width, 0, 0, self->copyFlags);
+        Texture* surface = self->surface;
+        VidImage* lock = surface->Lock();
+        int failed = BK7(bink, lock->data, lock->pitch, lock->height, 0, 0, self->copyFlags);
         surface->Unlock();
         BK1(bink);
         if (failed == 0) {
@@ -331,18 +328,18 @@ void __fastcall FillVideoTextures(BinkVideo* v)
     BinkVideoLayout* self = (BinkVideoLayout*)v;
     void* h = self->bink;
     BK1(h);
-    VidTex* first = *self->slots[0].tex;
-    void* src = self->surface;
+    Texture* first = self->slots[0]->texture;
+    Texture* src = self->surface;
     first->CopyFrom(src, 0, 0);
-    first->dirty = 1;
+    first->unk50 = 1;
     BK1(h);
-    (*self->slots[1].tex)->CopyFrom(src, 0x100, 0);
-    first->dirty = 1;
+    self->slots[1]->texture->CopyFrom(src, 0x100, 0);
+    first->unk50 = 1;
     BK1(h);
-    (*self->slots[2].tex)->CopyFrom(src, 0, 0x100);
-    first->dirty = 1;
+    self->slots[2]->texture->CopyFrom(src, 0, 0x100);
+    first->unk50 = 1;
     BK1(h);
-    (*self->slots[3].tex)->CopyFrom(src, 0x100, 0x100);
-    first->dirty = 1;
+    self->slots[3]->texture->CopyFrom(src, 0x100, 0x100);
+    first->unk50 = 1;
 }
 

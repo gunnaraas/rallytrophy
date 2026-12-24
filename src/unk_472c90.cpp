@@ -1,5 +1,6 @@
 // ViewMat::SetInverseOf and the Rain weather effect (0x472c90-0x47419f). Map:
 // analysis/range-46fdf0.md section 3.
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -52,14 +53,14 @@ RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
     material->unk24 = 4;
     material->unk84 = 0xf;
     int i;
-    Mesh* m = new Mesh;
+    DynamicMesh* m = new DynamicMesh;
     dropMesh = m;
     m->material = material;
     m->vertices = new EffectVertex[dropCount_ * 4];
     m->indices = new WORD[dropCount_ * 6];
     dropMesh->unk24 = 0;
     int w = (WORD)dropCount;
-    dropMesh->primitiveCount = w * 2;
+    dropMesh->triangleCount = w * 2;
     dropMesh->vertexCount = w * 4;
     WORD* idx = dropMesh->indices;
     for (i = 0; i < dropCount_; i++) {
@@ -94,14 +95,14 @@ RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
         v->v = 0;
         v++;
     }
-    m = new Mesh;
+    m = new DynamicMesh;
     m->material = material;
     splashMesh = m;
     m->vertices = new EffectVertex[splashCount_ * 4];
     m->indices = new WORD[splashCount_ * 6];
     splashMesh->unk24 = 0;
     w = (WORD)splashCount;
-    splashMesh->primitiveCount = w * 2;
+    splashMesh->triangleCount = w * 2;
     splashMesh->vertexCount = w * 4;
     idx = splashMesh->indices;
     for (i = 0; i < splashCount_; i++) {
@@ -338,7 +339,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         }
         p += 3;
     }
-    dropMesh->primitiveCount = drawn * 2;
+    dropMesh->triangleCount = drawn * 2;
     dropMesh->vertexCount = drawn * 4;
     device->vf46(world.m, 1);
     device->vf48((const float*)&camera->Right(), 1);
@@ -374,7 +375,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         if (s->delay < 0) {
             if (!searched) {
                 searched = true;
-                ((TrackGrid*)b)->CollectNear(Tris(), &sphere);
+                ((Stage*)b)->CollectInSphere((TriCollector*)&query, &sphere);
                 r = &query.tris;
                 if (r->size() > 0) {
                     found = true;
@@ -428,7 +429,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         // The original advances s here, so `continue` (no triangle found) keeps the same splash for the next count.
         s++;
     }
-    splashMesh->primitiveCount = shown * 2;
+    splashMesh->triangleCount = shown * 2;
     splashMesh->vertexCount = shown * 4;
     device->vf44(1);
     device->vf64(splashMesh);

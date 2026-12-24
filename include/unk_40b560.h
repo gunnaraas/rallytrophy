@@ -3,10 +3,12 @@
 #define UNK_40B560_H
 #include <vector>
 #include <string.h>
+#include "vec2.h"
 #include "color.h"                   // 2026-12-19 (iteration 277): TrailQueue::color
 
 class TrailQueue {
 public:
+    TrailQueue();                      // 0x40b4e0
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580
     void Draw(int now);                // 0x40b600
@@ -15,7 +17,8 @@ public:
     DWORD color[4];                    // 0x00: alpha is the top byte
 #endif
     Color color[4];                    // 0x00: alpha is the top byte (Color::a)
-    float quad[4][8];                  // 0x10: four corner (x,y) pairs per slot
+    // 2026-12-24 (iteration 336): Vec2 (the constructor builds 16 eight-byte elements). Previous lines: commit f36ec135.
+    Vec2 quad[4][4];                   // 0x10: the four corners of each slot
     int time[4];                       // 0x90
     char used[4];                      // 0xa0
     int head;                          // 0xa4
@@ -60,6 +63,7 @@ public:
     void InsertB(int ptr, float key);  // 0x40bd30
     void PushC(int v);                 // 0x40bf20
     void PushD(int v);                 // 0x40c0d0
+    void PushE(int v);                 // 0x40c280
     std::vector<TimedEntry> a, b;      // 0x00, 0x10
     std::vector<int> c, d, e;          // 0x20, 0x30, 0x40
 };

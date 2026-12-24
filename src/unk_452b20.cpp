@@ -78,33 +78,20 @@ inline void F_Set(Vec3& v, float x, float y, float z)
     v.z = z;
 }
 // A plain vector (copied as three dwords).
-struct F_Vec {
-    float x, y, z;
-};
 // The body as the lamp-point code sees it: the velocity of a point comes back through a hidden pointer.
-struct F_Body {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float matrix[3];                   // 0x20
-    BYTE unk2c[0xa8 - 0x2c];
-    float unka8;                       // 0xa8
-    BYTE unkac[0xb4 - 0xac];
-    float unkb4;                       // 0xb4
-    void ToWorld(Vec3* result, const Vec3* point) { F_Xform((float*)result, (const float*)point, matrix, pos); }
-    F_Vec* PointVel(F_Vec* out, const Vec3* point); // 0x4204f0 (the Vec3-returning member, hidden pointer spelled out)
-};
+// 2026-12-24 (iteration 336): F_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
 // The Car as the lamp-point code sees it.
 struct F_CarView {
     BYTE unk0[0x24];
-    F_Body* body;                      // 0x24
+    CarBody* body;                     // 0x24
     BYTE unk28[0x1018 - 0x28];
     Vec3 lamp0;                        // 0x1018
     Vec3 lamp1;                        // 0x1024
     BYTE unk1030[0x13a8 - 0x1030];
-    F_Vec point0;                      // 0x13a8
-    F_Vec point1;                      // 0x13b4
-    F_Vec point2;                      // 0x13c0
-    F_Vec point3;                      // 0x13cc
+    Vec3 point0;                       // 0x13a8
+    Vec3 point1;                       // 0x13b4
+    Vec3 point2;                       // 0x13c0
+    Vec3 point3;                       // 0x13cc
     BYTE unk13d8[0x203c - 0x13d8];
     Vec3 driverA;                      // 0x203c
     BYTE unk2048[0x20d0 - 0x2048];
@@ -113,9 +100,9 @@ struct F_CarView {
 
 // Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
 #define F_STORE(dst) \
-    { F_Vec* r = c->body->PointVel(&t, &w); H_Cp(dst, r); }
+    H_Cp(dst, c->body->PointVel(w))
 
-static __forceinline void H_Cp(F_Vec& d, const F_Vec* r) { d.x = r->x; d.y = r->y; d.z = r->z; }
+static __forceinline void H_Cp(Vec3& d, const Vec3& r) { d.x = r.x; d.y = r.y; d.z = r.z; }
 // Lever: operand/parameter order (l before a) decides which add operand VC6 fld's first; helper pins the p stores.
 static __forceinline void H_P(Vec3& p, const Vec3& l, const Vec3& a) { p.x = a.x + l.x; *(int*)&p.y = *(int*)&a.y; *(int*)&p.z = *(int*)&a.z; p.y += l.y; p.z += l.z; }
 /* FUNCTION: RALLYTROPHY 0x452b20 */
@@ -124,41 +111,29 @@ void Car::UpdatePointVelocities()
     F_CarView* c = (F_CarView*)this;
     Vec3 p;
     Vec3 w;
-    F_Set(p, 0.0f, 0.0f, c->body->unkb4);
-    F_Vec t;
-    c->body->ToWorld(&w, &p);
+    F_Set(p, 0.0f, 0.0f, c->body->boundsA.b.z);
+    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
     F_STORE(c->point1);
-    F_Set(p, 0.0f, 0.0f, c->body->unka8);
-    c->body->ToWorld(&w, &p);
+    F_Set(p, 0.0f, 0.0f, c->body->boundsA.a.z);
+    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
     F_STORE(c->point0);
     H_P(p, c->lamp0, c->driverB);
-    c->body->ToWorld(&w, &p);
+    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
     F_STORE(c->point2);
     H_P(p, c->lamp1, c->driverA);
-    c->body->ToWorld(&w, &p);
+    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
     F_STORE(c->point3);
 }
 
 // ---- G: Car springs (0x452eb0) ----
 
 // The body of a car (Car+0x24) as the spring update reads it.
-struct G_Body {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float mat[16];                     // 0x20: rotation rows 0x20/0x30/0x40, translation 0x50
-    BYTE unk60[0xa8 - 0x60];
-    float unka8;                       // 0xa8 (the second spring point's z; this was read from 0x88 until 2026-11-11)
-    BYTE unkac[0xb4 - 0xac];
-    float unkb4;                       // 0xb4
-    BYTE unkb8[0x1cc - 0xb8];
-    Vec3 velocity;                     // 0x1cc
-    Vec3 PointVel(const Vec3& point); // 0x4204f0: velocity of a world point
-};
+// 2026-12-24 (iteration 336): G_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
 
 // The Car members this function touches.
 struct G_Car {
     BYTE unk0[0x24];
-    G_Body* body;                      // 0x24
+    CarBody* body;                     // 0x24
     BYTE unk28[0x1018 - 0x28];
     Vec3 vec1018;                      // 0x1018
     Vec3 vec1024;                      // 0x1024
@@ -296,7 +271,7 @@ void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
-    Vec3 v(V->body->velocity);
+    Vec3 v(V->body->vel);
     float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
     float factor = 0.0f;
     if (sp2 > DAT_004e1ae8) {
@@ -307,9 +282,9 @@ void Car::UpdateSpringPoints(float dt)
         }
     }
     {
-        G_Set(p, 0.0f, 0.0f, V->body->unkb4);
-        const float* trans = V->body->pos;
-        const float* mat = V->body->mat;
+        G_Set(p, 0.0f, 0.0f, V->body->boundsA.b.z);
+        const float* trans = &V->body->position.x;
+        const float* mat = V->body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
@@ -318,9 +293,9 @@ void Car::UpdateSpringPoints(float dt)
         G_AddRev(V->ctrl4, V->ctrl2);
     }
     {
-        G_Set(p, 0.0f, 0.0f, V->body->unka8);
-        const float* trans = V->body->pos;
-        const float* mat = V->body->mat;
+        G_Set(p, 0.0f, 0.0f, V->body->boundsA.a.z);
+        const float* trans = &V->body->position.x;
+        const float* mat = V->body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
@@ -331,8 +306,8 @@ void Car::UpdateSpringPoints(float dt)
     {
         G_Copy(p, V->vec20d0);
         p += V->vec1018;
-        const float* trans = V->body->pos;
-        const float* mat = V->body->mat;
+        const float* trans = &V->body->position.x;
+        const float* mat = V->body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
@@ -344,8 +319,8 @@ void Car::UpdateSpringPoints(float dt)
     {
         G_Copy(p, V->vec203c);
         p += V->vec1024;
-        const float* trans = V->body->pos;
-        const float* mat = V->body->mat;
+        const float* trans = &V->body->position.x;
+        const float* mat = V->body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
@@ -378,18 +353,18 @@ void Car::UpdateSpringPoints(float dt)
         Vec3 a;
         Vec3 b;
         {
-            const float* mat = V->body->mat;
+            const float* mat = V->body->local.m;
             const float* in = (const float*)&V->vec12bc;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
-            const float* mat = V->body->mat;
+            const float* mat = V->body->local.m;
             const float* in = (const float*)&V->vec12c8;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
-        float d = G_DotV(b, V->body->velocity);
+        float d = G_DotV(b, V->body->vel);
         float s = d * (float)fabs(d) * 0.001f;
         V->follower1.Update(dt, G_DotC(a, V->ctrl9), a.y - s);
     }
@@ -397,18 +372,18 @@ void Car::UpdateSpringPoints(float dt)
         Vec3 a;
         Vec3 b;
         {
-            const float* mat = V->body->mat;
+            const float* mat = V->body->local.m;
             const float* in = (const float*)&V->vec12d4;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
-            const float* mat = V->body->mat;
+            const float* mat = V->body->local.m;
             const float* in = (const float*)&V->vec12e0;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
-        float d = G_DotV(b, V->body->velocity);
+        float d = G_DotV(b, V->body->vel);
         float s = d * (float)fabs(d) * 0.001f;
         V->follower0.Update(dt, G_DotC(a, V->ctrl3), a.y + s);
     }
@@ -1384,95 +1359,7 @@ struct LoadDriverView {
 // Tidy 0x402700, Grow 0x402980, Eos 0x402960, append 0x403ba0, max_size 0x402aa0, _Copy 0x402ab0.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct LoadDriverStr {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void AppendOut(const char* s, unsigned int n); // 0x403ba0
-    unsigned int MaxSize() const;      // 0x402aa0
-    void Copy(unsigned int n);         // 0x402ab0
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    // assign(const char*): _Grow and _Eos as calls
-    void AssignA(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    // assign(const char*): _Grow as a call, _Eos expanded
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    // assign(const char*): _Grow expanded (max_size and _Tidy as calls), _Eos as a call
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (MaxSize() < n) {
-            std::_Xlen();
-        }
-        bool ok;
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) {
-                --Refcnt(ptr), Tidy(false);
-                ok = false;
-            } else {
-                Copy(n);
-                ok = true;
-            }
-        } else if (n == 0) {
-            Tidy(true);
-            ok = false;
-        } else {
-            if (31 < res || res < n) {
-                Tidy(true);
-                Copy(n);
-            }
-            ok = true;
-        }
-        if (ok) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    // append(const char*): _Eos as a call
-    void AppendA(const char* s)
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            Eos(n);
-        }
-    }
-    // append(const char*): _Eos expanded
-    void AppendB(const char* s)
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = m + len, false)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            ptr[len = n] = 0;
-        }
-    }
-};
-#define LD_STR(s) ((LoadDriverStr*)&(s))
+// 2026-12-24 (iteration 336): LoadDriverStr is a real std::string now. Previous lines: commit f36ec135.
 
 static inline int Bal(int a) { return a; }
 struct LDRaw { char a; char* ptr; size_t len; size_t res; };
@@ -1786,56 +1673,13 @@ struct J_RainView {
     float pos1[3];                     // 0x1328
 };
 // An effect attached to the car body (non-virtual 0x4b2b30).
-struct J_Effect {
-    void SetParent(void* parent);      // 0x4b2b30
-};
+// 2026-12-24 (iteration 336): J_Effect::SetParent was SceneNode::AttachTo. Previous lines: commit f36ec135.
 
 // Directory copy for the rain loader. Force the normal cleanup inline while retaining
 // a real destructor for exception unwinding (matches the folded string dtor at 0x430720).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class J_Path2 {
-public:
-    J_Path2(const std::string& dir) : alloc(*(const std::allocator<char>*)&dir)
-    {
-        Tidy(false);
-        AssignString(dir, 0, std::string::npos);
-    }
-    ~J_Path2() { Free(); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    __forceinline void Free()          // std::string::_Tidy(true), expanded inline
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    void AssignString(const std::string& src, unsigned int pos, unsigned int n); // 0x4024f0
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void AddInline(const char* s)      // append(const char*) expanded inline around the out-of-line _Grow and _Eos
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = len + m, false)) {
-            char* dest = ptr + len;
-            memcpy(dest, s, m);
-            Eos(n);
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 336): J_Path2 is a real std::string now. Previous lines: commit f36ec135.
 
 // original: FUN_004560a0 (thiscall, loads rain_drop.bmf: the windscreen rain and the body rain)
 // FUNCTION: RALLYTROPHY 0x4560a0
@@ -1847,8 +1691,8 @@ void Car::LoadRainDrops(const std::string& dir)
     if (set1ff8 == 0) {
         return;
     }
-    J_Path2 path(dir);
-    path.AddInline("rain_drop.bmf");
+    std::string path(dir);
+    path.append("rain_drop.bmf");
     if (!FileExists(path.c_str())) {
         return;
     }
@@ -1870,12 +1714,12 @@ void Car::LoadRainDrops(const std::string& dir)
         }
         WindowRain* emitter = (WindowRain*)obj2004;
         emitter->Init((RainScene*)&file);
-        void* parent = body;
-        ((J_Effect*)emitter)->SetParent(parent);
+        CarBody* parent = body;
+        emitter->AttachTo(parent);
         CarRain* drops = new CarRain(0x20);
         obj2008 = (ModelObject*)drops;
         drops->Init((RainScene*)&file);
-        ((J_Effect*)drops)->SetParent(parent);
+        drops->AttachTo(parent);
         drops->SetBounds((CarBodyObject*)parent, (CarBodyObject*)trunkCrash, (CarBodyObject*)hoodCrash);
         for (int i = 0; i < (int)file.objects.size(); i++) {
             delete file.objects[i];

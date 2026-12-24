@@ -330,28 +330,8 @@ struct LightRec {
 
 // The queue at Car+0x1f160 (0xa8 bytes; ctor 0x40b4e0, push 0x40b580, flush 0x40b600): two arrays
 // with empty element ctor/dtor; the destructor is compiler-generated (0x4649f0).
-struct QueueId {
-    QueueId() {}
-    ~QueueId() {}
-    int v;
-};
-struct QueueEntry {
-    QueueEntry() {}
-    ~QueueEntry() {}
-    int id;
-    int time;
-};
-class CarEventQueue {
-public:
-    CarEventQueue();                   // 0x40b4e0
-    void Push(int id, int time);       // 0x40b580
-    void Flush(int time);              // 0x40b600
-    QueueId ids[4];                    // 0x00
-    QueueEntry entries[16];            // 0x10
-    BYTE unk90[0xa0 - 0x90];
-    int unka0;                         // 0xa0
-    int unka4;                         // 0xa4
-};
+// 2026-12-24 (iteration 336): CarEventQueue was the TrailQueue. Previous lines: commit f36ec135.
+#include "unk_40b560.h"
 
 // The glow parameters of one kind of light (car.ini: {Front,Rear,Brake,Reverse}Flare{Radius,Sharpness,AlphaMin}).
 struct FlareParams {
@@ -940,15 +920,15 @@ public:
     int replayMode;                    // 0x1befc
     unsigned int flags;                // 0x1bf00: arg g (bit 2: no sounds)
     SoundSource slotSound0;            // 0x1bf04: states 0x3b..0x42 (eight separate members)
-    SurfaceSound* slotSurface0;        // 0x1bf74
+    class SampleHolder* slotSurface0;        // 0x1bf74
     SoundSource slotSound1;            // 0x1bf78
-    SurfaceSound* slotSurface1;        // 0x1bfe8
+    class SampleHolder* slotSurface1;        // 0x1bfe8
     SoundSource slotSound2;            // 0x1bfec
-    SurfaceSound* slotSurface2;        // 0x1c05c
+    class SampleHolder* slotSurface2;        // 0x1c05c
     SoundSource slotSound3;            // 0x1c060
-    SurfaceSound* slotSurface3;        // 0x1c0d0
+    class SampleHolder* slotSurface3;        // 0x1c0d0
     SoundSource slotSound4;            // 0x1c0d4
-    SurfaceSound* slotSurface4;        // 0x1c144
+    class SampleHolder* slotSurface4;        // 0x1c144
     SoundSource crashSound0;           // 0x1c148 (hard)
     SoundSource crashSound1;           // 0x1c1b8 (window)
     SoundSource crashSound2;           // 0x1c228 (light)
@@ -1005,7 +985,7 @@ public:
     BYTE tracks;                       // 0x1f158: cleared by the constructor
     BYTE unk1f159[0x1f15c - 0x1f159];
     int unk1f15c;                      // 0x1f15c
-    CarEventQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0)
+    TrailQueue queue;                  // 0x1f160: state 0x49 (dtor 0x4649f0)
     int ring16[16];                    // 0x1f208: cleared by PlaceAt
     int unk1f248;                      // 0x1f248
     CarSlot12 crashSlot[8];            // 0x1f24c: first int cleared by Reset
@@ -1094,7 +1074,6 @@ typedef char Car_unk2074_check[CAR_OFFSET(colourA) == 0x2074 && CAR_OFFSET(noise
 typedef char Car_unk1f158_check[CAR_OFFSET(tracks) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(unk200c) == 0x200c ? 1 : -1];
 typedef char Car_stage_check[CAR_OFFSET(stageRef) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
-typedef char CarEventQueue_size_check[sizeof(CarEventQueue) == 0xa8 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];
 typedef char CarLamp_size_check[sizeof(CarLamp) == 0x10 ? 1 : -1];
 typedef char Wheel_size_check[sizeof(Wheel) == 0x330 ? 1 : -1];

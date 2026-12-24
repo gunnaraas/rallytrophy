@@ -142,7 +142,6 @@ struct WheelBody {
     float torque[3];                   // 0x1f0: accumulated torque
     BYTE unk1fc[0x224 - 0x1fc];
     float centre[3];                   // 0x224: centre of mass
-    Vec3 PointVel(const Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
 };
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).

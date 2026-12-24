@@ -10,19 +10,6 @@ class Camera;
 
 // Engine object base of the effects (vtable slots 0-9; ctor 0x4b2830, dtor
 // 0x4b29c0, defined in another module). Holds no fields of its own here.
-class EffectBase {
-public:
-    EffectBase();                      // 0x4b2830
-    virtual ~EffectBase();             // 0x4b29c0
-    virtual void vf1();                // 0x4b2c10
-    virtual void vf2();                // 0x48e660
-    virtual void vf3();                // 0x4b2d50
-    virtual void vf4();                // 0x4b2fc0
-    virtual void Render(RenderDevice* device, Camera* camera); // slot 5: 0x4b3000
-    virtual void vf6(RenderDevice* device, Camera* camera, int unused); // 0x4031e0 (0x477080 in WindowRain)
-    virtual void SetFlag04(int on);    // 0x4b3010
-    virtual int vf8();                 // 0x4890c0: return 1
-    virtual void Clear();              // slot 9: 0x4790e0 in Effect
-};
+// 2026-12-24 (iteration 336): WindowRain, its last user, derives from SceneNode: EffectBase is retired. Previous lines: commit f36ec135.
 
 #endif

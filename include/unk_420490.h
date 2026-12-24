@@ -98,29 +98,11 @@ public:
 // Inline constructor, out-of-line destructor (_Tidy(true), 0x402700).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class OutStr {
-public:
-    OutStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; }
-    ~OutStr() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 336): OutStr (unused) is retired. Previous lines: commit f36ec135.
 // Out-of-line constructor and destructor (the plain std::string layout).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class FullStr {
-public:
-    FullStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~FullStr() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 336): FullStr (unused) is retired. Previous lines: commit f36ec135.
 
 // Polymorphic parts owned by a stage entry. The holders are the 0xd4-byte sprite (ctor 0x4a8580): Free deletes their
 // textures, then the holder itself (`delete` runs the out-of-line sprite destructor 0x4a86d0).
@@ -234,15 +216,7 @@ public:
 
 
 // Ini reader used by StageScreen::LoadCars (ctor 0x405580, dtor 0x4055a0).
-struct IniFile {
-    BYTE unk0[0x14];
-    IniFile();                         // 0x405580
-    ~IniFile();                        // 0x4055a0
-    void Open(const char* tbl, int n); // 0x4076c0
-    const char* GetStr(const char* key); // 0x408170
-    int Find(const char* key);         // 0x407d50 (value text lands in the shared number buffer, see ReadValue)
-    bool Load(const char* path, bool a, bool b, int c); // 0x406ce0
-};
+// 2026-12-24 (iteration 336): IniFile was the Config (include/rallytrophy.h). Previous lines: commit f36ec135.
 // UI sprite item (0xa0 bytes, ctor 0x4a8580): texture handles at +0/+4, fixed colour/flag words.
 // 2026-12-20 (iteration 278): a view of the Sprite (0xd4 bytes: tex[0] / tex[1] = texture / texture2, f[i] the word at 8 + 4 * i), kept
 // for StageScreen::LoadCars 0x420db0 only (see the note there: typed through the Sprite it is 1 byte off).

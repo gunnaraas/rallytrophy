@@ -239,9 +239,7 @@ struct PtrVec {
     }
 };
 
-struct PtrVectorOps {
-    void Insert(Sprite** pos, unsigned int n, Sprite* const* value); // 0x4bc680 (vector::insert(pos, n, x))
-};
+// 2026-12-24 (iteration 336): PtrVectorOps (unused) is retired. Previous lines: commit f36ec135.
 // 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h); old text:
 #if 0
 struct MeshView {
@@ -2505,7 +2503,7 @@ typedef void Generated_4649c0();
 typedef void Generated_4649e0();
 
 // FUNCTION: RALLYTROPHY 0x4649f0
-// SYMBOL: ??1CarEventQueue@@QAE@XZ
+// SYMBOL: ??1TrailQueue@@QAE@XZ
 // Compiler-generated destructor of the 0xa8-byte queue at Car+0x1f160 (two element arrays with empty
 // destructors); the exception funclet for state 0x49 jumps here, the normal path inlines it.
 typedef void Generated_4649f0();

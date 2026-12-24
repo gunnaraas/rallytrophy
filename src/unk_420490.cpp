@@ -271,7 +271,7 @@ int StageScreen::Start(MenuGame* game, int index, NetRace* race)
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
 extern char* __cdecl FUN_004c1902(int v, char* buf, int radix); // _itoa
-extern const char* g_carInfoKeys[];  // 0x4f6078
+extern ConfigKey g_carInfoKeys[];  // 0x4f6078
 
 // 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
 #if 0
@@ -403,8 +403,8 @@ void StageScreen::LoadCars()
     if (i < n) {
         StageEntry* e = entries;
         do {
-            IniFile ini;
-            ini.Open((const char*)&g_carInfoKeys, 0xb);
+            Config ini;
+            ini.Define(g_carInfoKeys, 0xb);
             char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
             char buf[256];
             FUN_004c1902(i + 1, num, 10);
@@ -454,36 +454,36 @@ void StageScreen::LoadCars()
             S(d) += " Kg";
 #undef S
 #endif
-            e->s0 = ini.GetStr("Name");
-            e->s1 = ini.GetStr("FullName");
-            FUN_004c1902(ini.Find("Year"), buf, 10);
+            e->s0 = ini.GetString("Name");
+            e->s1 = ini.GetString("FullName");
+            FUN_004c1902(ini.GetInt("Year"), buf, 10);
             e->s2 = buf;
-            FUN_004c1902(ini.Find("EngineCyl"), buf, 10);
+            FUN_004c1902(ini.GetInt("EngineCyl"), buf, 10);
             e->s3 = buf;
             e->s3 += GetText(0x6f);
             e->s3 += " ";
-            FUN_004c1902(ini.Find("EngineCC"), buf, 10);
+            FUN_004c1902(ini.GetInt("EngineCC"), buf, 10);
             e->s3 += buf;
             e->s3 += GetText(0x70);
-            FUN_004c1902(ini.Find("Power"), buf, 10);
+            FUN_004c1902(ini.GetInt("Power"), buf, 10);
             e->s4 = buf;
             e->s4 += " ";
             e->s4 += GetText(0x14);
-            if (ini.Find("Transmission") == 0) {
+            if (ini.GetInt("Transmission") == 0) {
                 e->s5 = GetText(0x6d);
             } else {
                 e->s5 = GetText(0x6e);
             }
-            FUN_004c1902(ini.Find("Length"), buf, 10);
+            FUN_004c1902(ini.GetInt("Length"), buf, 10);
             e->a = buf;
             e->a += " mm";
-            FUN_004c1902(ini.Find("Width"), buf, 10);
+            FUN_004c1902(ini.GetInt("Width"), buf, 10);
             e->b = buf;
             e->b += " mm";
-            FUN_004c1902(ini.Find("Height"), buf, 10);
+            FUN_004c1902(ini.GetInt("Height"), buf, 10);
             e->c = buf;
             e->c += " mm";
-            FUN_004c1902(ini.Find("Weight"), buf, 10);
+            FUN_004c1902(ini.GetInt("Weight"), buf, 10);
             e->d = buf;
             e->d += " Kg";
             // 2026-12-20 (iteration 278): built through the UiItem view of the Sprite: typed through the Sprite the function is 1 byte
@@ -566,8 +566,8 @@ void StageScreen::RefreshUnits()
         char buf[32];
         char num[32];
         int v;
-        IniFile ini;
-        ini.Open((const char*)&g_carInfoKeys, 0xb);
+        Config ini;
+        ini.Define(g_carInfoKeys, 0xb);
         FUN_004c1902(i + 1, num, 10);                         // car number i + 1
         std::string dir("data/cars/car_");
         dir += num;
@@ -592,7 +592,7 @@ void StageScreen::RefreshUnits()
 #undef S
 #endif
 #define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.Find(key);                                  \
+        { v = ini.GetInt(key);                                  \
         if (g_playerProfile[0] != 0) v = (int)((float)v * K);    \
         FUN_004c1902(v, buf, 10);                             \
         SetText(e->field, buf);                               \
@@ -996,178 +996,38 @@ public:
 #endif
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class C_String {
-public:
-    C_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    ~C_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-void __cdecl StageConstruct(int* p, const int& v); // 0x403140 (std::_Construct, out of line in the original)
+// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
+// 2026-12-24 (iteration 336): StageInsert / LLVec (unused) are retired. Previous lines: commit f36ec135.
 
-// VC6 std::vector<int>::insert(iterator P, size_type M, const int& X) with the unreachable arms folded away.
-struct LLVec : StageIntVec { unsigned int SizeCall(); }; // 0x414460 out of line
-static __forceinline void StageInsert(LLVec* v, int* P, unsigned int M, const int& X)
-{
-    if ((unsigned int)(v->end - v->last) < M) {
-        int* f0 = v->first;
-        unsigned int n = v->Size() + (M < v->Size() ? v->Size() : M);
-        int* s = v->allocator.allocate(n, (void*)0);
-        int* q = s;
-        for (int* f = f0; f != P; ++f, ++q)
-            StageConstruct(q, *f);
-        StageConstruct(q, X);
-        ++q;
-        v->Ucopy(P, v->last, q);
-        v->Destroy(v->first, v->last);
-        StageFree(v->first);
-        int* e = s + n;
-        v->last = s + v->SizeCall() + M;
-        v->end = e;
-        v->first = s;
-    } else if ((unsigned int)(v->last - P) < M) {
-        v->Ucopy(P, v->last, P + M);
-        v->Ufill(v->last, M - (v->last - P), &X);
-        for (int* p = P; p != v->last; ++p)
-            *p = X;
-        v->last += M;
-    } else {
-        v->Ucopy(v->last - M, v->last, v->last);
-        int* d = v->last;
-        for (int* f = v->last - M; P != f; )
-            *--d = *--f;
-        for (int* p = P; p != P + M; ++p)
-            *p = X;
-        v->last += M;
-    }
-}
-
-#define C_ADD(ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        m_items.push_back(rect); \
-    } while (0)
+#include "hit_rects.h"
 
 // The vector view that matched the twin TrackSelectMenu::BuildRects 0x4451c0 (tools/twins.py): seven out-of-line
 // push_back calls, the eighth expanded.
-struct C_RectVector {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value); // 0x4bc680
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int SizeCall() const; // 0x414460
-    UIRect** Ucopy(UIRect* const* f, UIRect* const* l, UIRect** d); // 0x424320
-    void Ufill(UIRect** d, unsigned int n, UIRect* const& value); // 0x424350
-    void Destroy(UIRect** f, UIRect** l); // 0x403130
-    static void Construct(UIRect** p, UIRect* const& value); // 0x403140
-    UIRect** CopyInline(UIRect* const* from, UIRect* const* finish, UIRect** out)
-    {
-        for (; from != finish; ++out, ++from)
-            Construct(out, *from);
-        return out;
-    }
-    void FillInline(UIRect** out, unsigned int count, UIRect* const& value)
-    {
-        for (; 0 < count; --count, ++out)
-            Construct(out, value);
-    }
-    void PushBackExpanded(UIRect* const& value)
-    {
-        UIRect** pos = last;
-        if ((unsigned int)(end - last) < 1) {
-            unsigned int count = Size() + (1 < Size() ? Size() : 1);
-            UIRect** storage = alloc.allocate(count, (void*)0);
-            UIRect** out = CopyInline(first, pos, storage);
-            FillInline(out, 1, value);
-            Ucopy(pos, last, out + 1);
-            Destroy(first, last);
-            alloc.deallocate(first, end - first);
-            end = storage + count;
-            last = storage + SizeCall() + 1;
-            first = storage;
-        } else if ((unsigned int)(last - pos) < 1) {
-            Ucopy(pos, last, pos + 1);
-            Ufill(last, 1 - (last - pos), value);
-            for (UIRect** from = pos; from != last; ++from)
-                *from = value;
-            last += 1;
-        } else {
-            Ucopy(last - 1, last, last);
-            UIRect** to = last;
-            UIRect** from = last - 1;
-            while (pos != from)
-                *--to = *--from;
-            for (from = pos; from != pos + 1; ++from)
-                *from = value;
-            last += 1;
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?Insert@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?SizeCall@C_RectVector@@QBEIXZ=?size@?$vector@PAXV?$allocator@PAX@std@@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Ucopy@C_RectVector@@QAEPAPAVUIRect@@PBQAV2@0PAPAV2@@Z=?_Ucopy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEPAPAXPBQAX0PAPAX@Z")
-#pragma comment(linker, "/alternatename:?Ufill@C_RectVector@@QAEXPAPAVUIRect@@IABQAV2@@Z=?_Ufill@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAXIABQAX@Z")
-#pragma comment(linker, "/alternatename:?Destroy@C_RectVector@@QAEXPAPAVUIRect@@0@Z=?_Destroy@?$vector@PAXV?$allocator@PAX@std@@@std@@IAEXPAPAX0@Z")
-#pragma comment(linker, "/alternatename:?Construct@C_RectVector@@SAXPAPAVUIRect@@ABQAV2@@Z=?_Construct@std@@YAXPAPAXABQAX@Z")
-typedef char C_RectVectorLayoutCheck[sizeof(C_RectVector) == sizeof(std::vector<UIRect*>) ? 1 : -1];
-#define C_ADDR(rect, ul, lr) \
-    do { \
-        rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)); \
-        ((C_RectVector*)&m_items)->PushBack(rect); \
-    } while (0)
+// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x422fc0
 // original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: PushBack for sites 1-7, PushBackExpanded for the
 // 8th, three rect locals.
 // History: analysis/history/unk_420490.md
+// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void StageScreen::LoadLayout()
 {
     Config config;
-    UIRect* ra;
-    UIRect* rb;
-    UIRect* rc;
+    UIRect* rect;
+    UIRect* arrow1;
+    UIRect* arrow2;
     config.Define(g_carMenuKeys, 0x10);
-    C_String path("data/menu/carmenu.ini");
-    config.Load(path.c_str(), true, false, 0);
-    C_ADDR(ra, "CarSelectionText_UpperLeft", "CarSelectionText_LowerRight");
-    C_ADDR(ra, "TransmissionSelectionText_UpperLeft", "TransmissionSelectionText_LowerRight");
-    C_ADDR(ra, "ContinueText_UpperLeft", "ContinueText_LowerRight");
-    C_ADDR(ra, "BackText_UpperLeft", "BackText_LowerRight");
-    C_ADDR(rb, "CarSelectionArrow1_UpperLeft", "CarSelectionArrow1_LowerRight");
-    C_ADDR(rc, "CarSelectionArrow2_UpperLeft", "CarSelectionArrow2_LowerRight");
-    C_ADDR(ra, "TransmissionSelectionArrow1_UpperLeft", "TransmissionSelectionArrow1_LowerRight");
-    ra = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2("TransmissionSelectionArrow2_UpperLeft"), *(const HudPoint*)&config.GetVector2("TransmissionSelectionArrow2_LowerRight"));
-    ((C_RectVector*)&m_items)->PushBackExpanded(ra);
+    std::string filename("data/menu/carmenu.ini");
+    config.Load(filename.c_str(), true, false, 0);
+    ADD_HIT_RECT(rect, m_items, "CarSelectionText");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionText");
+    ADD_HIT_RECT(rect, m_items, "ContinueText");
+    ADD_HIT_RECT(rect, m_items, "BackText");
+    ADD_HIT_RECT(arrow1, m_items, "CarSelectionArrow1");
+    ADD_HIT_RECT(arrow2, m_items, "CarSelectionArrow2");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionArrow1");
+    ADD_HIT_RECT(rect, m_items, "TransmissionSelectionArrow2");
 }
 
 // A colour built from four float channels (each converted to a byte), with an empty destructor.

@@ -333,7 +333,7 @@ ParallelShadow::ParallelShadow()
     boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
-    Mesh* m = new Mesh;
+    DynamicMesh* m = new DynamicMesh;
     mesh = m;
     m->material = &spriteA;
     mesh->vertices = new EffectVertex[0x400];
@@ -448,7 +448,7 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
     if (!(flags & 3) && ready) {
         device->vf35(mesh->material);
         mesh->unk24 = 0;
-        mesh->unk18 = 0;
+        mesh->owner = 0;
         device->vf44(1);
         device->vf64(mesh);
     }
@@ -542,7 +542,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 {
     flags |= 1;
     if (ready) {
-        g_shadowVertexOut = (ShadowVertex*)mesh->vertices;
+        g_shadowVertexOut = (CasterVertex*)mesh->vertices;
         g_shadowIndexOut = mesh->indices;
         g_shadowVertexBase = 0;
         g_shadowVertexCount = 0;
@@ -699,7 +699,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             return;
         flags &= 0xfe;
         mesh->vertexCount = g_shadowVertexCount;
-        mesh->primitiveCount = g_shadowTriangleCount;
+        mesh->triangleCount = g_shadowTriangleCount;
         g_shadowView.right = g_shadowAxisX;
         g_shadowView.up = -g_shadowAxisY;
         __asm {
@@ -791,12 +791,12 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
     if (!sysTexture || !ready) {
         return;
     }
-    ShadowSurface* s = ((ShadowTexture*)sysTexture)->Lock();
+    VidImage* s = sysTexture->Lock();
     surface = s;
     if (!s) {
         return;
     }
-    memset(s->bits, 0xff, s->pitch * s->width);
+    memset(s->data, 0xff, s->pitch * s->height);
     unsigned r = FloatToInt(spriteB.unk60[0] * 255.0f);
     unsigned g = FloatToInt(spriteB.unk60[1] * 255.0f);
     unsigned b = FloatToInt(spriteB.unk60[2] * 255.0f);
@@ -840,8 +840,8 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
             RasteriseObject(casters[i]);
         }
     }
-    ((ShadowTexture*)sysTexture)->Unlock();
-    ((ShadowTexture*)spriteA.texture)->CopyFrom((ShadowTexture*)sysTexture, 0, 0);
+    sysTexture->Unlock();
+    spriteA.texture->CopyFrom(sysTexture, 0, 0);
 }
 
 // original: FUN_004717e0
@@ -1068,8 +1068,8 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     g_shadowObjectToLight.Multiply(&obj->world, &g_shadowViewInverse);
     // 2026-12-23 (iteration 331): g_origin 0x5095b0 is row 3 of DAT_00509580, so SetInverse writes it (previous lines: commit 76852f8d).
     SetInverse(g_shadowLightToObject, g_shadowObjectToLight);
-    ShadowSurface* surf = surface;
-    int half = surf->size >> 1;
+    VidImage* surf = surface;
+    int half = surf->width >> 1;
     // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
     // shift block, for the projections in the triangle loop that read the scaled matrix.
     // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
@@ -1118,7 +1118,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     g_shadowObjectToLight.m[13] += h;
     float* m = g_shadowObjectToLight.m;
     MeshNode* node = obj->meshes.At(0);
-    g_scanline = surf->bits;
+    g_scanline = surf->data;
     g_pitch = surf->pitch;
     for (unsigned i = 0; i < node->chunks.size(); i++) {
         MeshChunk* mesh = node->chunks[i];

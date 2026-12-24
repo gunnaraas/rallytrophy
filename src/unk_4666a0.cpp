@@ -1,4 +1,5 @@
 // Car sounds (0x4666a0-0x46871f, stub 0x4686f0). Map: analysis/range-4666a0.md section 2.
+#include "stage.h"             // 2026-12-24 (iteration 336): the Stage (was the SoundStage view)
 #include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -348,7 +349,7 @@ void Car::StopSounds()
             if (level > 0x100) \
                 level = 0x100; \
             v->slot[SRC].source.unk54 = level; \
-            SurfaceSound* ref = v->slot[SRC].surface; \
+            SampleHolder* ref = v->slot[SRC].surface; \
             if (ref) { \
                 float x = XEXPR; \
                 float volume = SoundCurveA(x, ref) * g_soundVolumes[0] * 0.01f; \
@@ -360,7 +361,7 @@ void Car::StopSounds()
                     f = 1.0f; \
                 v->slot[SRC].source.SetVolume(FloatToInt(f * volume)); \
                 v->slot[SRC].source.SetRate((int)((float)sample->rate * pitch)); \
-                v->slot[SRC].source.SetRange(v->slot[SRC].surface->nearDistance, v->slot[SRC].surface->farDistance); \
+                v->slot[SRC].source.SetRange(v->slot[SRC].surface->atten.x, v->slot[SRC].surface->atten.y); \
             } \
         } else { \
             v->slot[SRC].source.SetVolume(0); \
@@ -378,7 +379,7 @@ void Car::UpdateSounds(int dt)
 {
     CarSoundView* v = (CarSoundView*)this;
     int i;
-    SurfaceSound* entry;
+    SampleHolder* entry;
     Sample* sample;
     int own = v->player->local;
     if (own) {
@@ -419,7 +420,7 @@ void Car::UpdateSounds(int dt)
             }
             int t = v->raceTime;
             if (t - v->lastC > 10000) {
-                if (v->stage->NearSphere(&v->body->position, 80.0f)) {
+                if (v->stage->NearSphere(&v->body->position.x, 80.0f)) {
                     if ((rand() & 0xff) < 0x80) {
                         int r = rand() % 2;
                         g_soundSystem->QueueSpeech(r + 0x40, 2, 0);
@@ -592,11 +593,11 @@ void Car::UpdateSounds(int dt)
         sum6c *= inv;
         sum70 *= inv;
 
-        SURFACE_BLOCK(0, SoundForSpeed, v->body->velocity.Length(), 1)
-        SURFACE_BLOCK(1, SoundForSpeed2, v->body->velocity.LengthYZX(), 1)
-        SURFACE_BLOCK(2, SoundForSlip, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
+        SURFACE_BLOCK(0, GetRollSound, v->body->velocity.Length(), 1)
+        SURFACE_BLOCK(1, GetGroundSound, v->body->velocity.LengthYZX(), 1)
+        SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
         SURFACE_BLOCK(3, SoundForRoll, sum6c, sum6c > 0)
-        SURFACE_BLOCK(4, SoundForRoll2, (float)fabs(sum6c), sum6c < 0)
+        SURFACE_BLOCK(4, GetBrakeSound, (float)fabs(sum6c), sum6c < 0)
     }
 }
 
@@ -624,29 +625,29 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
 }
 
 // FUNCTION: RALLYTROPHY 0x4684b0
-float SoundCurveA(float x, const SurfaceSound* c)
+float SoundCurveA(float x, const SampleHolder* c)
 {
-    if (x > c->lo1) {
-        if (x > c->hi1) {
-            return c->val1b;
+    if (x > c->volRange.x) {
+        if (x > c->volRange.y) {
+            return c->volMinMax.y;
         }
-        float t = (x - c->lo1) / (c->hi1 - c->lo1);
-        return (1.0f - t) * c->val1a + t * c->val1b;
+        float t = (x - c->volRange.x) / (c->volRange.y - c->volRange.x);
+        return (1.0f - t) * c->volMinMax.x + t * c->volMinMax.y;
     }
-    return c->val1a;
+    return c->volMinMax.x;
 }
 
 // FUNCTION: RALLYTROPHY 0x468500
-float SoundCurveB(float x, const SurfaceSound* c)
+float SoundCurveB(float x, const SampleHolder* c)
 {
-    if (x > c->lo2) {
-        if (x > c->hi2) {
-            return c->val2b;
+    if (x > c->pitchRange.x) {
+        if (x > c->pitchRange.y) {
+            return c->pitchMinMax.y;
         }
-        float t = (x - c->lo1) / (c->hi2 - c->lo2);
-        return (1.0f - t) * c->val2a + t * c->val2b;
+        float t = (x - c->volRange.x) / (c->pitchRange.y - c->pitchRange.x);
+        return (1.0f - t) * c->pitchMinMax.x + t * c->pitchMinMax.y;
     }
-    return c->val2a;
+    return c->pitchMinMax.x;
 }
 
 static inline float LengthSquared(const Vec3& v)
@@ -660,14 +661,14 @@ void Car::UpdateSurfaceSound()
     CarSoundView* v = (CarSoundView*)this;
     int i;
     const Vec3* pos = &v->body->position;
-    SurfaceZone* z = v->stage->FindZone((const float*)&v->body->position);
+    SurfaceZone* z = v->stage->FindZone(&v->body->position.x);
     if (z && z != v->lastZone) {
         Vec3 d(*pos);
-        d -= *(const Vec3*)&z->x0;
+        d -= z->position;
         d.y = 0;
         if (LengthSquared(d) < 100.0f) {
             d.y = 0;
-            if ((float)fabs(d.x * z->dirX + d.y * z->dirY + d.z * z->dirZ) < 0.5f) {
+            if ((float)fabs(d.x * z->direction.x + d.y * z->direction.y + d.z * z->direction.z) < 0.5f) {
                 v->ring[v->ringHead] = z;
                 v->ringHead = (v->ringHead + 1) & 15;
                 for (i = 0; i < 4; i++) {

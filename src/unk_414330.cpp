@@ -41,8 +41,6 @@ ScenePoint ScenePoint::operator-(const ScenePoint& other) const
 {
     return ScenePoint(x - other.x, y - other.y, z - other.z);
 }
-// Callers that still use the POD view reach the same code.
-#pragma comment(linker, "/alternatename:?Sub@S414Vec3@@QBEXPAMPBM@Z=??GVec3@@QBE?AV0@ABV0@@Z")
 
 // FUNCTION: RALLYTROPHY 0x414360
 int Holder6b0::Func414360()

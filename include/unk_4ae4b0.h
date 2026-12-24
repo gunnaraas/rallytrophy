@@ -98,7 +98,7 @@ public:
     void Insert(iterator pos, int count, ModelUploadBuffer* const& buffer); // 0x4bc680
 };
 // Adds operations to the existing cache layout without changing its storage.
-class Mesh;
+class DynamicMesh;
 // 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
 // ModelCacheState::Reload calls them with its batch of cache entries). Old text:
 #if 0
@@ -130,17 +130,7 @@ struct ModelUploadCreateMessage {
     ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); Assign(s, strlen(s)); }
     ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }
 #endif
-struct ModelUploadCreateMessage : XStringRep {
-    ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : XStringRep(a) { Tidy(false); Assign(s, strlen(s)); }
-    ~ModelUploadCreateMessage() { TidyIn(true); }
-    void Tidy(bool built); // 0x402700
-    void Assign(const char* text, unsigned int count); // 0x404ba0
-#if 0 // 2026-12-17 (iteration 261): XStringRep's. Old lines:
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int size, capacity;
-#endif
-};
+// 2026-12-24 (iteration 336): ModelUploadCreateMessage (unused) is retired. Previous lines: commit f36ec135.
 // Mesh +0x28..+0x37: where the mesh's data landed in the shared vertex and index buffers.
 struct MeshBufferSlots {
     int vertexStart;                   // 0x28: first vertex in vertexBuffer

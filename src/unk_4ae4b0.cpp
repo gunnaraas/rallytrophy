@@ -54,7 +54,7 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         if (!buffer->Lock(0, 0, 0)) throw std::runtime_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
         for (unsigned int i = 0; i < meshList->size(); ++i) {
-            Mesh* mesh = (Mesh*)(*meshList)[i];
+            DynamicMesh* mesh = (DynamicMesh*)(*meshList)[i];
             *(int*)((char*)mesh + 0x28) = index;
             *(ModelUploadBuffer**)((char*)mesh + 0x30) = buffer;
             if (format & 0x20) {
@@ -125,19 +125,19 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
         std::vector<void*>& meshes = *meshList;
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
-            Mesh* mesh = (Mesh*)meshes[i];
-            MeshBufferSlots& slots = *(MeshBufferSlots*)mesh->unk28;
+            DynamicMesh* mesh = (DynamicMesh*)meshes[i];
+            MeshBufferSlots& slots = *(MeshBufferSlots*)&mesh->f28;
             slots.indexStart = index;
             slots.indexBuffer = buffer;
-            unsigned int n = mesh->primitiveCount * 3;
+            unsigned int n = mesh->triangleCount * 3;
             unsigned int bytes = n * 2;
             memcpy(destination, mesh->indices, bytes);
             destination += bytes;
             index += n;
         }
         if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock indexbuffer"));
-        ModelBufferVector& buffers = *(ModelBufferVector*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
-        buffers.Insert(buffers.end(), 1, buffer);
+        std::vector<ModelUploadBuffer*>& buffers = *(std::vector<ModelUploadBuffer*>*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
+        buffers.push_back(buffer);
     }
 }
 

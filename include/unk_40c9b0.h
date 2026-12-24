@@ -33,20 +33,8 @@ struct StModelCache {                  // Stage+0xf4 (0x3c bytes)
 #include "model_cache.h"
 typedef ModelCacheState StModelCache;  // Stage + 0xf4
 // 2026-12-15 (iteration 229): StModelFile is ModelFile (unk_4af950.h) except for the materials list: Stage's list98 / listac / listc0 are StList stand-ins (see NOTES iteration 229), so the view stays.
-struct StModelFile {                   // loaded .bmf (0x80 bytes, ctor 0x4af950, dtor 0x4afe20)
-    StModelFile(const char* path, const char* dir, StTexCache* cache, void* materials, int flag);
-    ~StModelFile();
-    BYTE a[0x28];
-    std::vector<void*> v28;            // 0x28 parts
-    std::vector<void*> v38;            // 0x38
-    std::vector<void*> v48;            // 0x48 objects
-    float bounds[9];                   // 0x58 .. 0x7c
-    int unk7c;                         // 0x7c (the original frame spaces the three model files 0x80 apart)
-};
-struct StCityLight {                   // 0x16c bytes
-    StCityLight(void* src, StTexCache* tc, Sprite* a, Sprite* b); // 0x46eec0
-    BYTE d[0x16c];
-};
+// 2026-12-24 (iteration 336): StModelFile (no user left) was the ModelFile (include/unk_4af950.h). Previous lines: commit f36ec135.
+// 2026-12-24 (iteration 336): StCityLight (unused) was the CityLight. Previous lines: commit f36ec135.
 // 2026-12-15 (iteration 239): StColModel is ColHolder (include/unk_419f00.h: ctor 0x41b7f0, Update 0x41b9e0) and StColTree its ColModel
 // (BuildTree 0x41b730); the Stage constructor includes unk_419f00.h. Old text:
 #if 0
@@ -110,37 +98,7 @@ struct StSceneObj2 { void Refresh(); };           // 0x4a6d30
 #if 0 // 2026-12-15 (iteration 237): SceneNode::Detach (the Stage constructor calls it on the node)
 struct StShow { void Show(); };                   // 0x4b2b90
 #endif
-struct StStageRaw {                    // Stage methods of other modules
-    void LoadConfig(const char* path); // 0x411600
+// 2026-12-24 (iteration 336): StStageRaw (LoadConfig, Build, Fill) was the StageConfigLoader and the StageGrid. Previous lines: commit f36ec135.
     // 2026-12-15 (iteration 220): Cell and ScanEffects are Stage members now (include/stage.h); old lines:
-#if 0
-    void* Cell(float* pos);            // 0x411080
-#endif
-#if 0 // 2026-12-15 (iteration 237): Stage::AddSplit / Stage::AddStart (include/stage.h)
-    void AddSplit(void* p);            // 0x4150b0
-    void AddStart(void* p);            // 0x414fe0
-#endif
-#if 0 // 2026-12-15 (iteration 234): Stage::LoadReset 0x414b20 (include/stage.h)
-    void F414b20();
-#endif
-#if 0 // 2026-12-15 (iteration 234): Stage::LoadSoundFiles 0x416260 (include/stage.h)
-    void F416260();
-#endif
-    void Build();                      // 0x40fcc0
-    void Fill();                       // 0x40f390
-#if 0
-    void ScanEffects();                // 0x410380
-#endif
-#if 0 // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370 (include/stage.h; StageSoundLoader view retired)
-    void F415370();
-#endif
-#if 0 // 2026-12-15 (iteration 234): Stage::InitEnvironment 0x4137c0 (include/stage.h)
-    void SetTextures(const std::string* dir); // 0x4137c0
-#endif
-#if 0 // 2026-12-15 (iteration 234): Stage::Load / Stage::Reset (include/stage.h; Stage::Stage calls them directly)
-    void LoadAnimals();                // 0x416f30
-    void Finish();                     // 0x417430
-#endif
-};
 // StAiPath (ctor 0x49f910, Load 0x49faf0) was the stand-in for AiPath (unk_481390.h); unused since iteration 193.
 #endif

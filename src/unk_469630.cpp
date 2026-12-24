@@ -114,28 +114,28 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
     }
     if (v->shadow) {
         float* wp;
-        RenderCaster** lp;
+        ModelObject** lp;
         int i;
         for (i = 0, lp = v->light, wp = &v->wheel[0].pos.z; i < 4; i++, lp++, wp += 0xcc) {
-            RenderCaster* light = *lp;
+            ModelObject* light = *lp;
             if (light) {
-                memcpy(light->matrixB, wp + 17, 64);
-                light->pos.x = wp[-2];
-                light->pos.y = wp[-1];
-                light->pos.z = wp[0];
+                memcpy(light->world.m, wp + 17, 64);
+                light->position.x = wp[-2];
+                light->position.y = wp[-1];
+                light->position.z = wp[0];
                 v->shadow->SetCaster(light, i);
             }
         }
         v->shadow->SetLightMatrix(context->specials.m_data[0]->world.m);
-        RenderCaster* target = (RenderCaster*)v->body;
+        ModelObject* target = v->body;
         if (v->caster) {
             target = v->caster;
-            RenderCaster* src = (RenderCaster*)v->body;
-            target->pos.x = src->pos.x;
-            target->pos.y = src->pos.y;
-            target->pos.z = src->pos.z;
-            memcpy(target->matrixA, src->matrixA, 64);
-            memcpy(target->matrixB, src->matrixB, 64);
+            ModelObject* src = v->body;
+            target->position.x = src->position.x;
+            target->position.y = src->position.y;
+            target->position.z = src->position.z;
+            memcpy(target->local.m, src->local.m, 64);
+            memcpy(target->world.m, src->world.m, 64);
         }
         v->shadow->Prepare(g_renderDevice, view, context, target, 1);
     }
@@ -202,18 +202,18 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
             d->diffuse[2] = 1.0f;
         }
         UpdateShadowTarget(view, context);
-        ColourPart* p = v->colourA;
-        if (p && p->scene->IsCurrent()) {
-            p->SetColour(v->colourScaleA);
+        MeshSet* p = v->colourA;
+        if (p && p->owner->IsCurrent()) {
+            p->Interp(v->colourScaleA);
         }
         p = v->colourB;
         if (p || v->colourC) {
-            if (p->scene->IsCurrent()) {
-                p->SetColour(v->colourScaleB);
+            if (p->owner->IsCurrent()) {
+                p->Interp(v->colourScaleB);
             } else {
                 p = v->colourC;
-                if (p->scene->IsCurrent()) {
-                    p->SetColour(v->colourScaleB);
+                if (p->owner->IsCurrent()) {
+                    p->Interp(v->colourScaleB);
                 }
             }
         }
@@ -559,7 +559,7 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
 // FUNCTION: RALLYTROPHY 0x46a850
 void Car::FlushMessageQueue()
 {
-    queue.Flush(raceTime);
+    queue.Draw(raceTime);
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

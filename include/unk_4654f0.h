@@ -36,26 +36,10 @@ struct CarWearData {
 #pragma pack(pop)
 
 // The replay/ghost recorder embedded in the Car at +0x1bed0 (methods are in the 0x4013xx range).
-class ReplayRecorder {
-public:
-    void Start(int mode);              // 0x401380
-    void Stop();                       // 0x4013b0
-    void Save(const char* name);       // 0x401920
-    void Load(const char* name);       // 0x401a40
-    BYTE data[0x2c];
-};
+// 2026-12-24 (iteration 336): ReplayRecorder was the RecPool (Car::recorder, include/unk_401000.h). Previous lines: commit f36ec135.
 
 // The part of the car body (Car+0x24) the state packet copies.
-struct StateBody {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14
-    float matrix[16];                  // 0x20 (rotation rows 0x10 apart, translation unused here)
-    BYTE unk60[0x14c - 0x60];
-    int rot0, rot1, rot2, rot3; // 0x14c
-    BYTE unk15c[0x19c - 0x15c];
-    int vel[6];                        // 0x19c
-    void UpdateDerived();               // 0x41c390: refresh the derived body state after SetState
-};
+// 2026-12-24 (iteration 336): StateBody was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
 
 // A wheel (Car+0x28 + n*0x330) as the state code sees it (the Wheel class is in unk_46c2c0.h).
 struct StateWheel {
@@ -115,7 +99,7 @@ struct StateSpring {
 // 2026-12-15 (iteration 202): the packet fields are crossed: packet clutch is Car+0x1340 (handbrake pedal), packet handbrake is Car+0xf80 (Drivetrain::clutch, Car+0xdb8+0x1c8).
 struct CarStateView {
     BYTE unk0[0x24];
-    StateBody* body;                   // 0x24
+    CarBody* body;                     // 0x24
     StateWheel wheel[4];               // 0x28
     BYTE unkce8[0xd00 - 0xce8];
     StateSpring spring[4];             // 0xd00
@@ -165,7 +149,7 @@ struct CarStateView {
 // The Car as the replay glue sees it.
 struct CarReplayView {
     BYTE unk0[0x1bed0];
-    ReplayRecorder recorder;           // 0x1bed0
+    RecPool recorder;                  // 0x1bed0
     int replayMode;                    // 0x1befc: 0 = off, 1 = record, 2 = play
 };
 
