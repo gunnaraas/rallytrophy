@@ -549,10 +549,10 @@ void GameScreen11A4::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x4293c0
 // SYMBOL: ?insert@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEPAPAVUIRect@@PAPAV3@ABQAV3@@Z
-// std::vector<UIRect*>::insert(it, x), instantiated by the rect pushes of 0x4286d0. Until that function is in this
-// file, the explicit instantiation below emits it.
+// std::vector<UIRect*>::insert(it, x), instantiated by the rect pushes of 0x4286d0.
+// Until that function calls std::vector directly (H2c_Vector), the explicit instantiation below emits it. VC6 cannot instantiate one member, so the
+// type descriptors of out_of_range (64 bytes of .data, from vector::at) come along; the original has none here.
 template class std::vector<UIRect*>;
-typedef void Generated_4293c0();
 
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 

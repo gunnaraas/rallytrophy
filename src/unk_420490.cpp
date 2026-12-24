@@ -202,6 +202,8 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
+// 2026-12-24 (iteration 345): nothing reads this copy.
+static char s_digits[] = "0123456789";  // 0x4f6068
 ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
     { "Name", CONFIG_STRING },
     { "FullName", CONFIG_STRING },
@@ -410,6 +412,25 @@ void StageScreen::Release()
 }
 
 // 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
+    { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionText_LowerRight", CONFIG_VECTOR2 },
+    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
+    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
+    { "BackText_UpperLeft", CONFIG_VECTOR2 },
+    { "BackText_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "CarSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
+    { "TransmissionSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
+};
 extern int g_carOrder[];  // 0x4f6150
 
 // FUNCTION: RALLYTROPHY 0x421e30
@@ -839,24 +860,6 @@ int StageScreen::Layout()
 #include <vector>
 #include <windows.h>
 #include <mmsystem.h>
-ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
-    { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
-    { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },
-    { "TransmissionSelectionText_UpperLeft", CONFIG_VECTOR2 },
-    { "TransmissionSelectionText_LowerRight", CONFIG_VECTOR2 },
-    { "ContinueText_UpperLeft", CONFIG_VECTOR2 },
-    { "ContinueText_LowerRight", CONFIG_VECTOR2 },
-    { "BackText_UpperLeft", CONFIG_VECTOR2 },
-    { "BackText_LowerRight", CONFIG_VECTOR2 },
-    { "CarSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
-    { "CarSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
-    { "CarSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
-    { "CarSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
-    { "TransmissionSelectionArrow1_UpperLeft", CONFIG_VECTOR2 },
-    { "TransmissionSelectionArrow1_LowerRight", CONFIG_VECTOR2 },
-    { "TransmissionSelectionArrow2_UpperLeft", CONFIG_VECTOR2 },
-    { "TransmissionSelectionArrow2_LowerRight", CONFIG_VECTOR2 },
-};
 static const float kPhotoX = 552.0f;   // 0x004e1488
 static const float kPhotoY = 146.0f;   // 0x004e148c
 static const float kBookX = 541.0f;   // 0x004e1490

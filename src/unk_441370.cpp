@@ -51,6 +51,8 @@ inline int TSB_FloatToInt(float f)
 // Sprite::SetColor and is exact. Previous lines: commit 1a8123d8.
 
 // ---- from group draft W4 ----
+// 2026-12-24 (iteration 345): an array (the original has three copies of this text; a literal would exist once).
+static char s_digits[] = "0123456789";  // 0x4f92b8
 ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
     { "NumberOfStages", CONFIG_INT },
     { "NumberOfNoviceStages", CONFIG_INT },
@@ -346,9 +348,9 @@ ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
 
 // Layout values of the 1024x768 design space (0x4e1878, 0x4e187c, 0x4e188c). VC6 moves a literal to the right operand of
 // a commutative multiply; the original multiplies literal * scale, so they are plain (non-const) globals here.
-static float TSG_DESC_Y = 450.0f;
-static float TSG_DESC_X = 575.0f;
-static float TSG_DESC_W = 365.0f;
+static const float TSG_DESC_Y = 450.0f;
+static const float TSG_DESC_X = 575.0f;
+static const float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
 // SYMBOL: _$E32
@@ -596,8 +598,8 @@ void TrackSelectMenu::LoadRallyData()
                 tenth = 9;
             }
             char digits[4] = "0.0";
-            digits[0] = "0123456789"[whole];
-            digits[2] = "0123456789"[tenth];
+            digits[0] = s_digits[whole];
+            digits[2] = s_digits[tenth];
             std::string& lengthText = info->lengthText[k];
             lengthText = digits;
             if (g_options.imperialUnits) {

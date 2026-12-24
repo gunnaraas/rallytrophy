@@ -29,6 +29,8 @@
 #include "unk_4303e0.h"
 
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
+// 2026-12-24 (iteration 345): an array: the literal "None" of the setup dialog is a second copy (0x501820).
+static char s_none[] = "None";  // 0x501588
 int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
 int g_sampleRates[3] = {11025, 22050, 44100};            // 0x5015b0
 int g_viewDistanceByLevel[5] = {0, 20, 30, 30, 40};      // 0x5015bc
@@ -616,7 +618,7 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
             selected = 1;
         }
     }
-    item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)"None");
+    item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)s_none);
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, 0);
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETCURSEL, item, 0);
     for (int samples = 2; samples <= 16; samples++) {

@@ -114,10 +114,10 @@ SoundMenu::~SoundMenu()
 // FUNCTION: RALLYTROPHY 0x451040
 // Mutable statics preserve the target's literal-first x87 loads for the row scale products. The ten NOPs after
 // the target ret 4 are alignment padding, outside the 998-byte function body.
-static float SMA_SetupListY = 262.0f;
-static float SMA_SetupListX = 54.0f;
-static float SMA_SetupStep = 42.0f;
-static float SMA_SetupBackY = 610.0f;
+static const float SMA_SetupListY = 262.0f;
+static const float SMA_SetupListX = 54.0f;
+static const float SMA_SetupStep = 42.0f;
+static const float SMA_SetupBackY = 610.0f;
 void SoundMenu::Setup(MenuGame* game)
 {
     if (m_state) {

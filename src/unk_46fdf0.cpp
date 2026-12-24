@@ -47,6 +47,7 @@ ShadowLight g_shadowLight;            // 0x561af8
 BYTE g_shadowLutR[256];               // 0x5619f8
 BYTE g_shadowLutG[256];               // 0x5618f8
 BYTE g_shadowLutB[256];               // 0x5617f8
+BYTE g_shadowLutA[256];               // 0x5616f8: nothing uses it (2026-12-24 (iteration 345))
 WORD g_shadowRemap[0x4000];           // 0x5596f8
 ProjVertex g_proj[0x4000];            // 0x5096f8
 Vec3 g_shadowCentre;                  // 0x5096e8
@@ -968,8 +969,8 @@ BYTE* g_scanline;                      // 0x50953c
 
 static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 
-static const float kFixedOne = 65536.0f; // 0x4e1ff4
-static const float kTwo = 2.0f;          // 0x4e1b44
+#define kFixedOne 65536.0f // 0x4e1ff4
+#define kTwo 2.0f          // 0x4e1b44
 
 // 2026-12-22 (iteration 296): a dot product summed z, y, x, the spelling of the exact sibling 0x41a890's PlaneD
 // (src/unk_419f00.cpp: `return a.z * n.z + a.y * n.y + a.x * n.x;`). RasteriseObject's g_origin is minus the

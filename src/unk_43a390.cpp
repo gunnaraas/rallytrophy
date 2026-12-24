@@ -520,14 +520,14 @@ public:
 #pragma comment(linker, "/alternatename:??0LL_Rect@@QAE@ULL_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
 // (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
-static float LL_TitleX = 54.0f;
-static float LL_TitleY = 142.0f;
-static float LL_Y = 262.0f;
-static float LL_Margin = 20.0f;
-static float LL_X = 54.0f;
-static float LL_Step = 42.0f;
-static float LL_BackY = 610.0f;
-static float LL_BackMargin = 10.0f;
+static const float LL_TitleX = 54.0f;
+static const float LL_TitleY = 142.0f;
+static const float LL_Y = 262.0f;
+#define LL_Margin 20.0f
+static const float LL_X = 54.0f;
+static const float LL_Step = 42.0f;
+static const float LL_BackY = 610.0f;
+#define LL_BackMargin 10.0f
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
 // Exact 557-byte match / 34 relocations; 12 calls and 18 float operands audited.

@@ -84,10 +84,10 @@ MenuScreen8DC::~MenuScreen8DC()
     Release();
 }
 
-static float M8_firstY = 262.0f;         // 0x4e14f4
-static float M8_textX = 54.0f;           // 0x4e14fc
-static float M8_step = 42.0f;            // 0x4e14f8
-static float M8_backY = 610.0f;          // 0x4e1510
+static const float M8_firstY = 262.0f;         // 0x4e14f4
+static const float M8_textX = 54.0f;           // 0x4e14fc
+static const float M8_step = 42.0f;            // 0x4e14f8
+static const float M8_backY = 610.0f;          // 0x4e1510
 
 // FUNCTION: RALLYTROPHY 0x424590
 void MenuScreen8DC::Setup(MenuGame* game)

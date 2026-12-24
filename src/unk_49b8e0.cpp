@@ -27,7 +27,14 @@ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 #endif
 
-extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
+// 2026-12-24 (iteration 345): a structure per difficulty (the table is aligned to 8 in the original, an array of int is not). Previous lines: commit f87e8a77.
+struct AIWander {
+    int steer;              // per cent of 1.0
+    int unk4;               // nothing reads it
+    int throttle;           // per cent of 1.0
+    int unkC, unk10, unk14; // nothing reads them
+};
+extern AIWander g_aiWander[];          // [0x500db8]
 extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
 extern float g_aiPathStep;             // 1.25 [0x500cfc]
 extern float g_aiNoviceThrottleCut;             // 0.2 [0x500d20]
@@ -70,7 +77,7 @@ float g_aiSkillMultipliers[5][3] = {   // 0x500d78
     {1.5f, 1.0f, 1.5f},
     {1.0f, 0.0f, 1.0f},
 };
-int g_aiWanderAmplitudes[3][6] = {   // 0x500db8: per enum Difficulty, per cent
+AIWander g_aiWander[3] = {   // 0x500db8: per enum Difficulty, per cent
     {90, 20, 90, 20, 5000, 10000},
     {25, 10, 25, 5, 8000, 14000},
     {15, 10, 15, 10, 10000, 20000},
@@ -1739,7 +1746,7 @@ void AIDriver::UpdateWander()
 {
     int difficulty = g_options.difficulty;
     if (steerWander == steerWanderTarget) {
-        int n = g_aiWanderAmplitudes[difficulty][0];
+        int n = g_aiWander[difficulty].steer;
         steerWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
     } else if (steerWanderTarget > steerWander) {
         steerWander += 0.0001f;
@@ -1747,7 +1754,7 @@ void AIDriver::UpdateWander()
         steerWander -= 0.0001f;
     }
     if (throttleWander == throttleWanderTarget) {
-        int n = g_aiWanderAmplitudes[difficulty][2];
+        int n = g_aiWander[difficulty].throttle;
         throttleWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
     } else if (throttleWanderTarget > throttleWander) {
         throttleWander += 0.0001f;

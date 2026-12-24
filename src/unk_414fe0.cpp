@@ -21,6 +21,8 @@
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): SndPath's shared std::string part
 #include <new>
 #include "unk_416260.h"
+#include "editor_note_icons.h"   // the tables 0x4f52c8..0x4f56ec
+#include "editor_stage_icons.h"
 
 struct F3 { float x, y, z; };
 

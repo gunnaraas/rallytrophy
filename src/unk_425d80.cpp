@@ -33,7 +33,8 @@ int g_nextCredit;  // 0x5089a8
 static int g_creditFlagCount;  // 0x5089c0
 static int g_creditTextLength;  // 0x5089c4
 static char g_creditFlags[16];  // 0x5089c8
-static char g_creditText[256];  // 0x5089d8
+// 2026-12-24 (iteration 345): 512 (was 256): nothing else uses the 256 bytes behind it.
+static char g_creditText[512];  // 0x5089d8
 extern char __fastcall FileReadByte(void* file);
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 

@@ -100,10 +100,12 @@ Game::~Game()
     delete replayStore;
 }
 
+extern char g_highscoresFile[];   // 0x4f75f0
+
 // FUNCTION: RALLYTROPHY 0x4309b0
 void Game::SaveHighscores()
 {
-    records.Save("data/highscores/highscores.hs");
+    records.Save(g_highscoresFile);
 }
 
 // ---- Group G2 ----
@@ -126,7 +128,7 @@ extern "C" void __fastcall FUN_004a95d0(void*);
 int g_startDemo;  // 0x508bdc
 int g_demoIndex;  // 0x508be0
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
-extern const ConfigKey G9_GameIniKeys[12];
+extern ConfigKey G9_GameIniKeys[12];
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // FUNCTION: RALLYTROPHY 0x4309d0
@@ -150,7 +152,7 @@ void Game::Run() {
     g_cpuGapsIntermediate = config.GetFloat("CPUGapsIntermediate");
     g_cpuGapsExpert = config.GetFloat("CPUGapsExpert");
     config.Close();
-    records.LoadRecords("data/highscores/highscores.hs");
+    records.LoadRecords(g_highscoresFile);
     CreateTextRenderers();
     CreateUiResources();
     BuildFrontEnd();
@@ -195,7 +197,7 @@ void Game::Run() {
     }
 G2_cleanup:
     StopMusic();
-    records.Save("data/highscores/highscores.hs");
+    records.Save(g_highscoresFile);
     ReleaseMenus(this);
     ReleaseFrontEnd();
     DeleteTextRenderers();
@@ -260,6 +262,8 @@ void Game::DeleteTextRenderers() {
 static float G3_firstY = 262.0f;         // 0x4f75d8
 static float G3_step = 42.0f;            // 0x4f75dc
 static float G3_textX = 54.0f;           // 0x4f75e0
+static float G17_titleX = 54.0f;       // 0x4f75e4
+static float G17_titleY = 142.0f;      // 0x4f75e8
 static float G3_backY = 610.0f;          // 0x4f75ec
 
 // Sets all four components of a colour quad (four consecutive stores through the pointer).
@@ -416,6 +420,8 @@ void Game::BuildFrontEnd()
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
 // 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
 
+char g_highscoresFile[] = "data/highscores/highscores.hs";  // 0x4f75f0
+char g_unusedText[] = " N";                                  // 0x4f7610: nothing reads it
 ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
     { "RallyText_UpperLeft", CONFIG_VECTOR2 },
     { "RallyText_LowerRight", CONFIG_VECTOR2 },
@@ -431,6 +437,14 @@ ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
     { "ReplayText_LowerRight", CONFIG_VECTOR2 },
     { "QuitText_UpperLeft", CONFIG_VECTOR2 },
     { "QuitText_LowerRight", CONFIG_VECTOR2 },
+};
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// game.ini keys (0x4f7688)
+ConfigKey G9_GameIniKeys[12] = {
+    { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
+    { "DefaultMusicVolume", CONFIG_INT },  { "ResetTimeAir", CONFIG_FLOAT },         { "ResetTimeJam", CONFIG_FLOAT },
+    { "ResetTimeOutOfTrack", CONFIG_FLOAT }, { "ResetTimeIllegal1", CONFIG_FLOAT },    { "ResetTimeIllegal2", CONFIG_FLOAT },
+    { "CPUGapsNovice", CONFIG_FLOAT },       { "CPUGapsIntermediate", CONFIG_FLOAT },  { "CPUGapsExpert", CONFIG_FLOAT },
 };
 ConfigKey g_soundsKeys[128] = {   // 0x4f76e8
     { "Sfx00File", CONFIG_STRING },
@@ -583,7 +597,9 @@ int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
 };
-int g_arcadeTyreDynamics[5][2] = {   // 0x4f7c08
+// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit f87e8a77.
+struct ArcadeRallyTyres { int leg[2]; };
+ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
     { 1, 1 },
     { 1, 3 },
     { 0, 0 },
@@ -616,6 +632,12 @@ static char G4_fileKey[] = "Sfx00File";
 static char G4_heightKey[] = "Sfx00Height";
 static char G4_volumeKey[] = "Sfx00Volume";
 static char G4_attenuationKey[] = "Sfx00Attenuation";
+// demo.ini keys (0x4f7ce0)
+static ConfigKey G9_DemoKeys[9] = {
+    { "Demo1Car", CONFIG_INT }, { "Demo1Track", CONFIG_INT }, { "Demo1Stage", CONFIG_INT },
+    { "Demo2Car", CONFIG_INT }, { "Demo2Track", CONFIG_INT }, { "Demo2Stage", CONFIG_INT },
+    { "Demo3Car", CONFIG_INT }, { "Demo3Track", CONFIG_INT }, { "Demo3Stage", CONFIG_INT },
+};
 
 // Sets all four components of a colour/scale quad of a sprite (inline in the original: four consecutive stores).
 static inline void G4_Quad(float* v, float f)
@@ -1270,7 +1292,7 @@ public:
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
 // 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit 6b33af1f.
-static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1][leg]; }
+static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
 // Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
@@ -1970,19 +1992,6 @@ public:
 // };
 //
 extern int g_carsCreated;  // 0x508f60
-// game.ini keys (0x4f7688)
-const ConfigKey G9_GameIniKeys[12] = {
-    { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
-    { "DefaultMusicVolume", CONFIG_INT },  { "ResetTimeAir", CONFIG_FLOAT },         { "ResetTimeJam", CONFIG_FLOAT },
-    { "ResetTimeOutOfTrack", CONFIG_FLOAT }, { "ResetTimeIllegal1", CONFIG_FLOAT },    { "ResetTimeIllegal2", CONFIG_FLOAT },
-    { "CPUGapsNovice", CONFIG_FLOAT },       { "CPUGapsIntermediate", CONFIG_FLOAT },  { "CPUGapsExpert", CONFIG_FLOAT },
-};
-// demo.ini keys (0x4f7ce0)
-static const ConfigKey G9_DemoKeys[9] = {
-    { "Demo1Car", CONFIG_INT }, { "Demo1Track", CONFIG_INT }, { "Demo1Stage", CONFIG_INT },
-    { "Demo2Car", CONFIG_INT }, { "Demo2Track", CONFIG_INT }, { "Demo2Stage", CONFIG_INT },
-    { "Demo3Car", CONFIG_INT }, { "Demo3Track", CONFIG_INT }, { "Demo3Stage", CONFIG_INT },
-};
 
 // original: FUN_00434300 (thiscall; the alternative entry used when T_56b0b8::FUN_004853d0() is set)
 // FUNCTION: RALLYTROPHY 0x434300
@@ -2026,7 +2035,7 @@ void Game::RunNetworkGame()
     net.m_rally = 1;
     net.m_stageNumber = 1;
     if (net.StartSession()) {
-        records.LoadRecords("data/highscores/highscores.hs");
+        records.LoadRecords(g_highscoresFile);
         CreateTextRenderers();
         CreateUiResources();
         BuildFrontEnd();
@@ -2173,7 +2182,7 @@ void Game::RunNetworkGame()
     done:
         net.CloseSession();
         StopMusic();
-        records.Save("data/highscores/highscores.hs");
+        records.Save(g_highscoresFile);
         ReleaseMenus(this);
         ReleaseFrontEnd();
         DeleteTextRenderers();
@@ -2865,8 +2874,6 @@ void Game::DrawConfirmBackground()
 
 
 // The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
-static float G17_titleX = 54.0f;       // 0x4f75e4
-static float G17_titleY = 142.0f;      // 0x4f75e8
 
 // FUNCTION: RALLYTROPHY 0x437040
 // Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the

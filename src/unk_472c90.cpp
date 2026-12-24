@@ -178,7 +178,7 @@ RainEffect::~RainEffect()
     delete splashMesh;
 }
 
-static const float kFixedScale = 3.9999390f; // 0x4e2008: 16383 * this = 65535
+#define kFixedScale 3.9999390f // 0x4e2008: 16383 * this = 65535
 
 // original: FUN_004733d0
 // FUNCTION: RALLYTROPHY 0x4733d0

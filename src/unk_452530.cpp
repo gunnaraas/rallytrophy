@@ -18,6 +18,10 @@
 #include "unk_4303e0.h"
 
 // original: FUN_00452530 (cdecl, no arguments)
+// 2026-12-24 (iteration 345): nothing reads this table. It lies between the strings of src/unk_450ee0.cpp and of this file; that it belongs here and not to
+// src/unk_452380.cpp is a guess.
+int g_unusedTable[24] = {0, 0, 0, 0, 0, 2, 2, 4, 10, 12, 16, 12, 14, 20, 21, 6, 17, 18, 0, 19, 0, 8, 15, 22};  // 0x4fa794
+
 // FUNCTION: RALLYTROPHY 0x452530
 // 2026-12-15 (iteration 240): was the free `void PlayVictoryVideo()`: the callers (Game::StartRace, Game::FUN_00433bc0) pass the Game
 // in ecx; this is never read.

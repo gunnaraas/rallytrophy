@@ -54,10 +54,10 @@ public:
 #endif
 #pragma comment(linker, "/alternatename:??0NR_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0NR_Rect@@QAE@UNR_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-static float NR_Y = 262.0f;
+static const float NR_Y = 262.0f;
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
-static float NR_X = 54.0f;
-static float NR_Step = 42.0f;
+static const float NR_X = 54.0f;
+static const float NR_Step = 42.0f;
 
 // FUNCTION: RALLYTROPHY 0x439170
 MenuScreenA48::MenuScreenA48()
@@ -79,7 +79,7 @@ MenuScreenA48::~MenuScreenA48()
 // NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
 // NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
 // NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
-static float NS_BackY = 610.0f;
+static const float NS_BackY = 610.0f;
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
 // Exact 1401-byte match / 64 relocations. First four assigns remain calls.

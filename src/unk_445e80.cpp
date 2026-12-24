@@ -219,8 +219,16 @@ struct SME_WarpPoint {
 // ---- from group draft V7 ----
 
 // ---- from group draft V8 ----
+// 2026-12-24 (iteration 343): in the order of the original, and not const: they lie in .data. The G_ tables were `static const` in the function
+// that reads them. Previous lines: commit 2be866bc.
+int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
+int G_names[5] = { 126, 127, 128, 129, 130 };  // 0x4f9cc0
+int G_icon[5] = { 0, 2, 6, 5, 7 };  // 0x4f9cd8
 int SMH_PartText[7] = {131, 127, 132, 133, 134, 128, 130};  // 0x4f9cf0
 int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
+int G_values[5] = { 135, 136, 137, 138, 139 };  // 0x4f9d28
+int G_left[5] = { 0, 140, 142, 144, 146 };  // 0x4f9d3c
+int G_right[5] = { 0, 141, 143, 145, 147 };  // 0x4f9d50
 // 2026-12-15 (iteration 235): was `#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))` (MenuGame::rankText).
 
 
@@ -233,7 +241,6 @@ int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
 static float SMI_TITLEY = 142.0f; // 0x4f9f88
 static float SMI_RALLYY = 630.0f; // 0x4f9f90
-int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
@@ -1185,11 +1192,6 @@ void ServiceMenu::DrawTune()
     pos[0].y = pos[1].y = g_screenScaleY * 266.0f;
     pos[2].y = pos[3].y = g_screenScaleY * 522.0f;
     if (mode > 0) {
-        static const int G_names[5] = { 126, 127, 128, 129, 130 };
-        static const int G_icon[5] = { 0, 2, 6, 5, 7 };
-        static const int G_values[5] = { 135, 136, 137, 138, 139 };
-        static const int G_left[5] = { 0, 140, 142, 144, 146 };
-        static const int G_right[5] = { 0, 141, 143, 145, 147 };
         color = Color(0xFFFFFFFF);
         g_renderDevice->SetMaterial(&partSprites[G_icon[tuneRow]]);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).

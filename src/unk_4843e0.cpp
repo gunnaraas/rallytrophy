@@ -456,8 +456,6 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
     return 0;
 }
 
-static const WCHAR kLobbyHostname[] = L"hostname";
-static const WCHAR kLobbyPort[] = L"port";
 // FUNCTION: RALLYTROPHY 0x484e70
 // Each branch has its own size/valueType locals (the host one inside its `if`); read settings->deviceAddresses[0] in
 // the test and the call. The rally info is indexed as plain DAT_004fe7c0[rally].info[k], like OnPeerMessage's copy.
@@ -482,9 +480,9 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
             IDirectPlay8Address* address = settings->hostAddress;
             if (address) {
                 size = 0x104;
-                address->GetComponentByName(kLobbyHostname, m_hostName, &size, &valueType);
+                address->GetComponentByName(L"hostname", m_hostName, &size, &valueType);
                 size = 4;
-                address->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
+                address->GetComponentByName(L"port", &m_port, &size, &valueType);
                 m_lobbied = 1;
                 unk18 = 1;
             }
@@ -493,7 +491,7 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
                 DWORD size;
                 DWORD valueType;
                 size = 4;
-                settings->deviceAddresses[0]->GetComponentByName(kLobbyPort, &m_port, &size, &valueType);
+                settings->deviceAddresses[0]->GetComponentByName(L"port", &m_port, &size, &valueType);
                 m_lobbied = 1;
                 unk18 = 1;
             }
@@ -561,7 +559,7 @@ HRESULT NetSession::Start()
         return hr;
     }
     if (host && m_port) {
-        hr = deviceAddress->AddComponent(kLobbyPort, &m_port, 4, 2);
+        hr = deviceAddress->AddComponent(L"port", &m_port, 4, 2);
         if (hr < 0) {
             return hr;
         }
@@ -574,12 +572,12 @@ HRESULT NetSession::Start()
         if (hr < 0) {
             return hr;
         }
-        hr = hostAddress->AddComponent(kLobbyHostname, m_hostName, (wcslen(m_hostName) + 1) * 2, 1);
+        hr = hostAddress->AddComponent(L"hostname", m_hostName, (wcslen(m_hostName) + 1) * 2, 1);
         if (hr < 0) {
             return hr;
         }
         if (m_port) {
-            hr = hostAddress->AddComponent(kLobbyPort, &m_port, 4, 2);
+            hr = hostAddress->AddComponent(L"port", &m_port, 4, 2);
             if (hr < 0) {
                 return hr;
             }

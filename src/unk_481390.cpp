@@ -26,6 +26,9 @@
 // file in the original, so it is the same TU.
 #include "debug_log.h"
 
+// 2026-12-24 (iteration 345): nothing reads it.
+int g_unusedNetworkRace = 1;  // 0x4fe6a0
+
 // 2026-12-24 (iteration 343): inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise (was declared in unk_481390.h).
 inline int ComparePlayersTotal(const void* a, const void* b);
 int ComparePlayers1884(const void* a, const void* b);      // these two are only used here as well

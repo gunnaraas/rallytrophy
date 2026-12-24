@@ -142,9 +142,9 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
     layerCount++;
 }
 
-extern const float kHalfPi; // 0x4e1b28
 extern const float kEight; // 0x4e2048 (8.0f)
 
+#define kHalfPi 1.5707964f  // 0x4e1b28
 // FUNCTION: RALLYTROPHY 0x475c00
 void Sky::Render(RenderDevice* device, Camera* camera)
 {
@@ -374,7 +374,6 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
 // SYMBOL: _$E27
 
 // Behind their use, as the other constants of this kind (kTwoPi, unk_478be0.cpp).
-extern const float kHalfPi = 1.5707964f;  // 0x4e1b28
 extern const float kEight = 8.0f;  // 0x4e2048
 
 // FUNCTION: RALLYTROPHY 0x476490
