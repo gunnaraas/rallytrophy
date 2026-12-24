@@ -88,12 +88,11 @@ extern "C" __declspec(dllimport) void* __stdcall BinkOpenMiles(unsigned long par
 extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, unsigned long param);
 
 extern "C" int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
-extern int g_speakerTypes[]; // Miles speaker type per Settings::speakers [0x500478]
 struct SoundSource;
 extern float g_priorityBias[]; // priority bias per SoundSource::priorityClass [0x500438]
 extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
-extern char* g_speechFiles[]; // speech file names, "data/speech/left1_eng.wav", ... [0x500328]
+// 2026-12-24 (iteration 344): g_speakerTypes and g_speechFiles are only used where they are defined (src/sound.cpp). Previous lines: commit 8124cf5a.
 
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").
 struct DeviceInfo {

@@ -619,7 +619,6 @@ struct Settings {
 };
 extern Settings g_settings;  // 0x56b8c8
 extern int g_settingsMissing;  // 0x56b990
-bool FileExists(const char* name); /* file exists */
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 void LoadSettingsFile(const char* name);

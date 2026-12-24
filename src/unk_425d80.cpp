@@ -24,22 +24,9 @@
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
 // 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.
-struct CreditVector : std::vector<CreditLine*> {
-    iterator Erase(iterator first, iterator last); // 0x484380
-    void Resize(unsigned int n, CreditLine* const& x = (CreditLine*)0)
-    {
-        if (size() < n) {
-            insert(end(), n - size(), x);
-        } else if (n < size()) {
-            iterator f = begin() + n;
-            Erase(f, end());
-            _Last = f;
-        }
-    }
-    void Reset() { Resize(0); }
-};
+// 2026-12-24 (iteration 344): CreditVector was std::vector<CreditLine*>: RunCredits is exact with resize(0) when the input is cleared by an inline
+// function (ClearInput, inferred): one inline site after the resize. Previous lines: commit 8124cf5a.
 static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
-#define CREDIT_RESET() ((CreditVector&)g_creditLines).Reset()
 float g_creditScroll;  // 0x508940
 CreditLine* g_visibleCredits[25];  // 0x508944
 int g_nextCredit;  // 0x5089a8
@@ -67,6 +54,13 @@ Color g_creditColors[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff00
 void __fastcall LoadCredits(int);
 // The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/unk_4acd60.h).
 
+static inline void ClearInput()
+{
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
+    g_keyboardInput->ClearKeys();
+}
+
 // original: FUN_00425e50 (credits screen main loop)
 // FUNCTION: RALLYTROPHY 0x425e50
 // Compute the ring index into a local first (`int idx = (slot + 1) % 25;`), then store via
@@ -93,9 +87,7 @@ void __fastcall RunCredits(MenuGame* game)
     while (PumpMessages(0) && !done) {
         if (first) {
             first = 0;
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
-            g_keyboardInput->ClearKeys();
+            ClearInput();
         }
         game->Update();
         if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE])
@@ -141,19 +133,14 @@ void __fastcall RunCredits(MenuGame* game)
             g_renderDevice->Present();
         }
     }
-    if (video) {
-        video->~BinkVideo();
-        operator delete(video);
-    }
+    delete video;
     delete text;
     for (unsigned i = 0; i < g_creditLines.size(); i++) {
-        operator delete(g_creditLines.begin()[i]->text);
-        operator delete(g_creditLines.begin()[i]);
+        delete[] g_creditLines[i]->text;
+        delete g_creditLines[i];
     }
-    CREDIT_RESET();
-    g_leftButtonPressed = 0;
-    g_rightButtonPressed = 0;
-    g_keyboardInput->ClearKeys();
+    g_creditLines.resize(0);
+    ClearInput();
 }
 void __stdcall AddCreditLine();
 

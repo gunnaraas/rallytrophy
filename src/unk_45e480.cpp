@@ -1834,14 +1834,9 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 // ===== LoadTextures (0x463940) =====
 
 // The Sprite of unk_481390.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
-// The out-of-line std::string::assign(const char*, size_t) (0x404ba0).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class SpriteName : public std::string {
-public:
-    void AssignN(const char* text, unsigned int n); // 0x404ba0
-    void Assign(const char* text) { AssignN(text, strlen(text)); }
-};
+// 2026-12-24 (iteration 344): SpriteName was std::string: `name = "flare brake"` has the original's calls when the flare and light sprites get their
+// texture through an inline setter (inferred, the name is ours; the two meter sprites are written directly). Previous lines: commit 8124cf5a.
+static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->texture = texture; }
 
 // 2026-12-23 (iteration 334): the FlareSprite / FlareBlend / FlareMaterial / FlareState views of Sprite are retired, LoadTextures uses the real
 // Sprite (sprite.h). Previous lines: commit 64e2ee8e
@@ -1869,8 +1864,6 @@ public:
 // makes the body large enough; it is 3 nodes above the lower limit and 340 below the upper one. Previous lines: commit 64e2ee8e
 // fakematch: 2026-12-24 (iteration 343): on the Car's own members (CarTextureView is gone) the body was 20 nodes under that lower limit (2411, needs 2431);
 // the arrays meters / lightTex, the locals `braking` and `interior` (as `lit` before them) and the `!= 0` tests supply them.
-// Lead: with the real `name = "flare brake"` for the SpriteName stand-in assign(text, 11) must stay a call there (share under 69) while the
-// ~string after windows_damaged is expanded (share 152 or more): the original spends about 190 nodes less between the two sites.
 // fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
 // last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
 // History: analysis/history/unk_45e480.md
@@ -1881,7 +1874,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareFront.tga";
     flareTex[0] = new Sprite;
-    flareTex[0]->texture = textureCache->Load(a.c_str(), 0x40);
+    SetSpriteTexture(flareTex[0], textureCache->Load(a.c_str(), 0x40));
     flareTex[0]->srcBlend = 2;
     flareTex[0]->destBlend = 2;
     flareTex[0]->materialSources = 0xb;
@@ -1894,7 +1887,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareRear.tga";
     flareTex[1] = new Sprite;
-    flareTex[1]->texture = textureCache->Load(a.c_str(), 0x40);
+    SetSpriteTexture(flareTex[1], textureCache->Load(a.c_str(), 0x40));
     flareTex[1]->srcBlend = 2;
     flareTex[1]->destBlend = 2;
     flareTex[1]->materialSources = 0xb;
@@ -1907,8 +1900,8 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareBrake.tga";
     flareTex[2] = new Sprite;
-    { SpriteName* nm = (SpriteName*)&flareTex[2]->name; nm->Assign("flare brake"); }
-    flareTex[2]->texture = textureCache->Load(a.c_str(), 0x40);
+    flareTex[2]->name = "flare brake";
+    SetSpriteTexture(flareTex[2], textureCache->Load(a.c_str(), 0x40));
     flareTex[2]->srcBlend = 2;
     flareTex[2]->destBlend = 2;
     Sprite::SetColor(flareTex[2]->emissive, 0, 0, 0, 0);
@@ -1922,7 +1915,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareReverse.tga";
     flareTex[3] = new Sprite;
-    flareTex[3]->texture = textureCache->Load(a.c_str(), 0x40);
+    SetSpriteTexture(flareTex[3], textureCache->Load(a.c_str(), 0x40));
     flareTex[3]->srcBlend = 2;
     flareTex[3]->destBlend = 2;
     Sprite::SetColor(flareTex[3]->emissive, 0, 0, 0, 0);
@@ -1941,7 +1934,7 @@ void Car::LoadTextures(const std::string& dir)
     Texture* braking = textureCache->Load(a.c_str(), 0x40);
     lightTex[1] = braking;
     sprite1be90 = new Sprite;
-    sprite1be90->texture = lit;
+    SetSpriteTexture(sprite1be90, lit);
     sprite1be90->srcBlend = 2;
     sprite1be90->destBlend = 2;
     Sprite::SetColor(sprite1be90->emissive, 1.0f, 1.0f, 1.0f, 1.0f);

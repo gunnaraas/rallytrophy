@@ -1117,6 +1117,9 @@ public:
     int GetRally() const { return m_rally; }
     int GetStage() const { return m_stageNumber; }
     void SetLocalPlayer(Player* player) { m_localPlayer = player; }
+    // 2026-12-24 (iteration 344): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    void SetCamera(class ViewManager* view) { m_camera = view; }
+    void SetDrawContext(class DrawContext* context) { m_drawContext = (int)context; }
     int m_rally;                       // 0x28
     int m_stageNumber;                 // 0x2c
     Stage* m_stage;                    // 0x30

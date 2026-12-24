@@ -1151,6 +1151,8 @@ struct LDStd : std::string {
 // 2026-12-24 (iteration 340): with std::string, Vec3 positions and SetZero(Vec3&) (so without LDStd and the Bal calls) every call is right and 10
 // bytes differ: the operand order of `len + n` and `ptr + len` in the last five appends. With the positions copied member by member the order is
 // right, but four inline sites are missing at the end.
+// 2026-12-24 (iteration 344): with one inferred inline call per optional set (its slot, the material list or Load) the sites are there with the
+// member-wise copies too, and the same 10 bytes differ: only the operand order is left (temporaries' numbers modulo 1024, as in LoadRallyData 0x442b20).
 // path is an LDStd (std::string subclass, Grow/Eos/AppendOut out of line); the swapped sites use the real
 // std::string assign/append.
 // History: analysis/history/unk_452b20.md

@@ -90,41 +90,15 @@ void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdec
 // FUNCTION: RALLYTROPHY 0x456480
 // SYMBOL: _$E26
 
-// The std::vector<int> of the ViewManager as the constructor expands vector::reserve inline (the STL source of
-// VC6): _Construct (0x403140) stays a call, _Destroy of the ints expands to nothing.
-void G1_ConstructInt(int* p, const int& v); // 0x403140 (std::_Construct, cdecl; out of line in the original)
-
-struct G1_IntVec {
-    std::allocator<int> allocator;
-    int* first;                        // 0x04
-    int* last;                         // 0x08
-    int* end;                          // 0x0c
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int Capacity() const { return first == 0 ? 0 : end - first; }
-    int* Ucopy(const int* f, const int* l, int* p)
-    {
-        for (; f != l; ++p, ++f)
-            G1_ConstructInt(p, *f);
-        return p;
-    }
-    void Destroy(int* f, int* l)
-    {
-        for (; f != l; ++f)
-            ;
-    }
-    void Reserve(unsigned int n)
-    {
-        if (Capacity() < n) {
-            int* s = allocator.allocate(n, (void*)0);
-            Ucopy(first, last, s);
-            Destroy(first, last);
-            allocator.deallocate(first, end - first);
-            end = s + n;
-            last = s + Size();
-            first = s;
-        }
-    }
-};
+// 2026-12-24 (iteration 344): G1_IntVec (and G1_ConstructInt) was std::vector<int>: hits.reserve is expanded as in the original when two inline calls
+// follow it, here the look-at point and its setter (inferred, the names are ours). Previous lines: commit 8124cf5a.
+static inline Vec3& GetInCarLookAt() { return g_inCarCameraLookAt; }
+static inline void SetPoint(Vec3& point, float x, float y, float z)
+{
+    point.x = x;
+    point.y = y;
+    point.z = z;
+}
 
 // FUNCTION: RALLYTROPHY 0x456490
 // SYMBOL: ??0ViewManager@@QAE@XZ
@@ -148,10 +122,8 @@ ViewManager::ViewManager()
     zone = 0;
     prevZone = 0;
     zoneCount = 0;
-    ((G1_IntVec*)&buffer.hits)->Reserve(0x400);
-    g_inCarCameraLookAt.x = 0.0f;
-    g_inCarCameraLookAt.y = -0.1f;
-    g_inCarCameraLookAt.z = 10.0f;
+    buffer.hits.reserve(0x400);
+    SetPoint(GetInCarLookAt(), 0.0f, -0.1f, 10.0f);
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z

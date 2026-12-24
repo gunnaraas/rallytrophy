@@ -155,6 +155,7 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
 // ---- from group draft V4 ----
 #include "hud_pair.h"
 #include "game_options.h"
+#include "game_state.h"
 #include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
@@ -489,7 +490,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int k = stageNo + i;
         stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
         std::string section("Stage");
-        if (g_race.arcadeMode) {
+        if (IsArcadeMode()) {
             _itoa(k + 1 - firstArcade, b1, 10);
             _itoa(k + 1 - firstArcade, b2, 10);
         } else {
@@ -506,7 +507,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         float len = config.GetFloat(key.c_str());
         if (!rallyNo && k == 5)
             len = 4.8f;
-        if (g_options.imperialUnits)
+        if (UseImperialUnits())
             len *= 0.6213712f;
                 int whole = FloatToInt((float)floor(len));
         int tenth = FloatToInt((float)((len - floor(len)) * 10.0));
@@ -514,7 +515,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
         stageLengths[i] = text;
-        if (g_options.imperialUnits)
+        if (UseImperialUnits())
             stageLengths[i] += GetText(0xf);
         else
             stageLengths[i] += GetText(0xe);
@@ -533,6 +534,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int amount1 = config.GetInt(key.c_str());
         // fakematch: 2026-12-24 (iteration 343): _Eos stays a call in this assignment (share 45, it needs 46): the three unbraced statements and
         // `!rallyNo` above keep the function 10 nodes smaller than the braced form with `rallyNo == 0`.
+        // 2026-12-24 (iteration 344): with IsArcadeMode and UseImperialUnits (include/game_state.h) again exact; any one pair of braces is still too much.
         stageSurfaces[i] = "";
         if (amount1 > 0) {
             _itoa(amount1, b2, 10);

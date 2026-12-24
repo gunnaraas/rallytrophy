@@ -145,6 +145,9 @@ struct TD_Record {
 // of two terminator stores ([ptr+n] for the original's [n+ptr]). Cause not found.
 // 2026-12-24 (iteration 343): with std::string at all three uses LoadRallyData 0x442b20 has the right size and calls and 2 bytes differ: the
 // base/index order of the terminator store in the last two assignments (recordSpeed = g_emptyString, recordTopSpeed = record->name).
+// 2026-12-24 (iteration 344): cause traced: the operand order goes by the number of the _Ptr temporary modulo 1024 (NOTES 300). Here the two temporaries get
+// 1013 and 1019, the original needs the first one at 1024 or more, so 11 to 19 more distinct expressions earlier in the function (about 400
+// forms and the symbol counts 1 to 63 tried, none exact).
 struct TD_Str {
     int alloc;
     char* ptr;

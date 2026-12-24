@@ -93,6 +93,8 @@ public:
 // a caller size 480 nodes smaller) for the original's ten calls; what they were is not known. H2c_Items (operator[]) is gone: plain items[i].
 // std::vector<UIRect*> (same layout) whose insert(pos, x) (0x4293c0) stays out of line: the original expands it only for
 // the last two rectangles.
+// 2026-12-24 (iteration 344): measured: with push_back everywhere and the IsArcadeMode / GetGameMode accessors all calls are right with 16 more inline
+// sites after the last push_back; accessors for the corner's x or y (12 or 24 sites) change the code.
 class H2c_Vector {
 public:
     UIRect** insert(UIRect** pos, UIRect* const& x); // 0x4293c0

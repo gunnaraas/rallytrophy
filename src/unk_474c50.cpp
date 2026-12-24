@@ -31,7 +31,6 @@ enum SnowNumbers {
 #define kHalf 0.5f
 #define kPointTwo 0.2f
 
-extern "C" long __cdecl _ftol(void);
 
 // 2026-12-22 (iteration 308): one vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes (src/unk_4766d0.cpp,
 // src/unk_46d830.cpp): the references give the original's six per-field induction pointers. Previous lines (hand-written field cursors and
@@ -93,7 +92,7 @@ static __forceinline void FillSnowVerts(SceneVertex* v, int n)
 // 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
 // the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
 // If it flips, the same loop written in the constructor is exact at +5 to +26.
-// 2026-12-24 (iteration 343): 4 bytes differ again, the same tie (one List template, fewer view classes): exact with 22 or 23 more symbols before the function.
+// 2026-12-24 (iteration 344): exact again: the unused _ftol and FileExists declarations and two declarations of sound.h that only sound.cpp needs are gone.
 SnowFall::SnowFall(TextureCacheState* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
