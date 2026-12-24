@@ -70,14 +70,7 @@
  // of a block of 32, axes.m[13] the first of the next) make the three invAxes sums equal with the text as it is. Ten fewer would do as well (computed). Tried: one shared Normalize(Vec3&), Dot forms by
  // reference with 0 to 39 dummies, no bw / cw references, y / z / k shared by the three normalisations: none.
  // 2026-12-23 (iteration 316): body unchanged (16 bytes, raw insdiff 22). The vertex loop's condition is computed: with the two numbering conditions of
-@@ -183,30 +188,23 @@
- // temporaries need numbers <= 1023 and right's >= 1024, now 1054 / 1056 and 1083 / 1085: 33 to 59 numbers fewer before them; (2) up.x and forward.x need numbers of the body's
- // own symbols (below 203, now 585 / 581), their y and z the late ones; (3) own symbols + 6 (mod 8), the two of (2) included. With (2) and (3) met by a diagnostic all twelve
- // inverse sums are right and only forward's length order is left. No source for (1) to (3) found. The DAT_ constants as literals (1.0 / 3.1415927f for the last): same bytes.
-+// 2026-12-24 (iteration 338, body unchanged, 16; about 230 compiles). LEAD E, not merged: lead D with two more row members, prod.position.Clear() and axes.up.Set(0, 1, 0), instead of
-+// `= Vec3(x, y, z)`. Traced (with Set for both): condition (1) of iteration 336 is met, forward's y / z temporaries are 1014 / 1016 and right's 1035 / 1037, so forward's length is summed as in
-+// the original; the six body / cam sums are right without dummies. Left: the term order of invProd.m[14], invAxes.m[13] and invAxes.m[14] (y, z, x wanted, the x term comes first).
-+// Condition (2) stands: up.x and forward.x below about 205, position.x and right.x late. No source found.
+@@ -195,27 +200,16 @@
  void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
  {
      SceneTransform invBody, invCam, prod, invProd;
@@ -110,7 +103,7 @@
          x = cam->world.m[4];
          z = cam->world.m[6];
      }
-@@ -215,9 +213,9 @@
+@@ -224,9 +218,9 @@
      z /= len;
  #if 0 // 2026-12-22 (iteration 293): the u offset is one variable, its angle part first and the clip translation added before
        // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
@@ -122,7 +115,7 @@
  
      X87XformT(&w.x, centre, body->local.m, &body->position.x);
      SceneTransform axes, invAxes, clip, q;
-@@ -228,64 +226,51 @@
+@@ -237,64 +231,51 @@
        // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
      Set3(dir, w - cam->position);
  #endif
@@ -219,7 +212,7 @@
      for (; i < (unsigned)meshes.size(); i++, it++) {
          ShadowMesh* m = *it;
          ShadowVertex* v = m->verts;
-@@ -299,7 +284,7 @@
+@@ -308,7 +289,7 @@
  #endif
              // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
              // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).

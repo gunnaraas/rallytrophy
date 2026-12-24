@@ -20,7 +20,11 @@ def an(n,src,so=SO,v3=V3):
     v.raw=len([x for x in difflib.unified_diff(r[0],r[1],lineterm='',n=0) if x[0] in '+-' and x[:3] not in('+++','---')]); v.prof=prof(r[0],r[1])
     ev=sim.load(f); live={}
     # link frees
-    v.ev=ev; v.ops=mk(ev); N=go(v.ops); bad=[i for i,e in enumerate(ev) if e[0]=='a' and e[1]!=3 and e[2]!='new' and int(e[2])!=N[i]]; v.bad=len(bad)
+    LATE[0]=None
+    v.ev=ev; v.ops=mk(ev); N=go(v.ops)
+    b0=[i for i,e in enumerate(ev) if e[0]=='a' and e[1] not in (3,7,8) and e[2]!='new' and int(e[2])!=N[i]]
+    if b0: LATE[0]=b0[0]-(ev[b0[0]-1][2]=='new'); LATE[1]=int(ev[b0[0]][2])-N[b0[0]]; N=go(v.ops)
+    v.late=tuple(LATE); bad=[i for i,e in enumerate(ev) if e[0]=='a' and e[1] not in (3,7,8) and e[2]!='new' and int(e[2])!=N[i]]; v.bad=len(bad)
     # products
     open(f+'2','w').write(''.join(l for l in open(f,errors='replace') if l[:2]!='@Y'))
     p=subprocess.run(['python3',R+'/tools/c2trace/show.py',f+'2','0','99999','107281cd'],capture_output=True,text=True).stdout.split('\n')
@@ -33,7 +37,7 @@ def an(n,src,so=SO,v3=V3):
     # source order in g for body/cam is x product last (y,z temps): map by code only for prod/axes; for body/cam take the /4 pair
     last={}
     for i,k in N.items():
-        if i!='g' and k is not None: last[k]=i
+        if i not in('g','l') and k is not None: last[k]=i
     v.X=[]; v.last=last
     for i in range(12):
         if i in (6,7,8,9,10,11):
@@ -49,6 +53,7 @@ def mk(ev):
     # link
     n1,e1,nt,et,G=0,32,64,96,128; free=[]; num={}; own={}
     for i,e in enumerate(ev):
+        if e[1] in (7,8): continue
         if e[0]=='f':
             j=own.get(e[2]); ops.append(('f',j,i)); 
             free.append(e[2])
@@ -65,9 +70,11 @@ def mk(ev):
                 x=n1;n1+=1
             own[x]=i; ops.append(('a',i,i))
     return ops
+LATE=[None,0]
 def go(ops,ins={}):
     n1,e1,nt,et,G=0,32,64,96,128; free=[]; N={}
-    for q,(k,x,_) in enumerate(ops):
+    for q,(k,x,i_) in enumerate(ops):
+        if LATE[0] is not None and i_>=LATE[0] and not N.get('l'): G+=LATE[1]; N['l']=1
         if q in ins:
             a,b=ins[q]
             for _ in range(a):

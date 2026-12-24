@@ -12460,3 +12460,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Merging a workspace made before this commit: run the rename script on the base copy and on the workspace first, then merge.
 - Left: 34 data names with weak evidence, 30 functions (empty, folded, thunks). 108 read-only constants (439 uses) are plain literals and still DAT_004e....
 - C_Profile::SaveSlot (src/unk_44ea60.cpp) is SaveGame::SaveSlot: a wrong-class method that phantoms.py misses (no address on the line).
+
+## Iteration 339, first part (the macro hypothesis is wrong; what parentheses do) (2026-12-24)
+
+- RULE (traced, list at c2 0x1070592f): c1xx emits a unary node (op 0x162) for a parenthesised float expression only if an operator is left inside: a product, a sum, a field address `pointer + offset`. Nothing for (x) on a local or
+  parameter, (p->x) at offset 0, or a constant field of a frame local. No instruction comes from it; it costs one temporary number, and a parenthesised memory operand gets depth 1, so it sorts before a plain one. If only y and z
+  are marked, the x term goes last. `(a).x` marks nothing, so a usual DOT3 macro adds only its outer pair.
+- CONTRADICTED: macros with parenthesised arguments (SQR, DOT3, LENGTH, SCALE) as the original's text. ShadowUpdater::Update: 625,680 simulated cases on leads E and A never leave fewer than 3 of 12 sums wrong; built forms 36 to 512
+  lines against 22 / 26. AddPoint, BarycentricWeights, ProjectMeshes, Prepare: no uniform form fits. Its inverse needs a real inline function with reference parameters.
+- CarEmitterC::Render: `DotXZY(a, b) = (a.x * b.x + a.z * b.z) + a.y * b.y` (ParallelShadow's text) for the three-step helper: 12 -> 8 lines, lead caremitterc_render_339_dotxzy_expr.patch.
+- The model scripts must skip symbol kinds 7 and 8 (doubles have a class of their own): auto.py corrected.
