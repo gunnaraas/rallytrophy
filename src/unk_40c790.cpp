@@ -384,23 +384,17 @@ static __forceinline void SetF(float& d, float v) { d = v; }
 static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 #endif
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
-void Anchor40c790();
 
 // FUNCTION: RALLYTROPHY 0x40c7b0
 // SYMBOL: _$E20
-void Anchor40c7b0();
 
 // FUNCTION: RALLYTROPHY 0x40c7e0
 // SYMBOL: _$E23
-void Anchor40c7e0();
 
 // FUNCTION: RALLYTROPHY 0x40c800
 // SYMBOL: _$E25
-void Anchor40c800();
-#endif
 
 
 // Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
@@ -411,47 +405,35 @@ static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
 static LoadSpan g_loadSpanGridObjects(0.8f, 0.1f);  // 0x508468
 static LoadSpan g_loadSpanNodes(0.9f, 0.1f);  // 0x508460
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40c830
 // SYMBOL: _$E28
-void Anchor40c830();
 
 // FUNCTION: RALLYTROPHY 0x40c850
 // SYMBOL: _$E30
-void Anchor40c850();
 
 // FUNCTION: RALLYTROPHY 0x40c880
 // SYMBOL: _$E33
-void Anchor40c880();
 
 // FUNCTION: RALLYTROPHY 0x40c8a0
 // SYMBOL: _$E35
-void Anchor40c8a0();
 
 // FUNCTION: RALLYTROPHY 0x40c8d0
 // SYMBOL: _$E38
-void Anchor40c8d0();
 
 // FUNCTION: RALLYTROPHY 0x40c8f0
 // SYMBOL: _$E40
-void Anchor40c8f0();
 
 // FUNCTION: RALLYTROPHY 0x40c920
 // SYMBOL: _$E43
-void Anchor40c920();
 
 // FUNCTION: RALLYTROPHY 0x40c940
 // SYMBOL: _$E45
-void Anchor40c940();
 
 // FUNCTION: RALLYTROPHY 0x40c970
 // SYMBOL: _$E48
-void Anchor40c970();
 
 // FUNCTION: RALLYTROPHY 0x40c990
 // SYMBOL: _$E50
-void Anchor40c990();
-#endif
 
 // FUNCTION: RALLYTROPHY 0x40c9b0
 // Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
@@ -862,28 +844,22 @@ Stage::Stage(int a, int b, int c, int d)
 }
 
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x40eb80
 // SYMBOL: ??1StageScene@@QAE@XZ
 // Out-of-line copy of the inline StageScene destructor (the unwind thunks of Stage's constructor and destructor call
 // it); the ten empty-destructor members reproduce the original unwind state 9 for the member at 0x7c.
 // 2026-12-24 (iteration 343): it is the implicit destructor of StageScene (include/unk_40c830.h) itself; the copy StageSceneOut is gone. Previous lines: commit 34835ac4.
-typedef void Generated_40eb80();
 
 // 2026-12-24 (iteration 343): the next three are vector members that Stage's constructor and destructor use; were Vec48::Clear, Vec24::Clear and DwordVec::Size in
 // unk_414330.cpp. Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x4143e0
 // SYMBOL: ??1?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAE@XZ
-typedef void Generated_4143e0();
 
 // FUNCTION: RALLYTROPHY 0x414420
 // SYMBOL: ??1?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAE@XZ
-typedef void Generated_414420();
 
 // FUNCTION: RALLYTROPHY 0x414460
 // SYMBOL: ?size@?$vector@PAUCheckpoint@@V?$allocator@PAUCheckpoint@@@std@@@std@@QBEIXZ
-typedef void Generated_414460();
-#endif
 
 static inline void ReleaseSample(const SoundSource* source)
 {
@@ -1360,35 +1336,26 @@ void Stage::ScanEffects()
     }
 }
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x4104c0
 // SYMBOL: _$E61
-void Anchor4104c0();
 
 // FUNCTION: RALLYTROPHY 0x4104f0
 // SYMBOL: _$E64
-void Anchor4104f0();
 
 // FUNCTION: RALLYTROPHY 0x410580
 // SYMBOL: _$E76
-void Anchor410580();
 
 // FUNCTION: RALLYTROPHY 0x4105b0
 // SYMBOL: _$E79
-void Anchor4105b0();
 
 // FUNCTION: RALLYTROPHY 0x410640
 // SYMBOL: _$E91
-void Anchor410640();
 
 // FUNCTION: RALLYTROPHY 0x410670
 // SYMBOL: _$E94
-void Anchor410670();
 
 // FUNCTION: RALLYTROPHY 0x410700
 // SYMBOL: _$E106
-void Anchor410700();
-#endif
 ScenePoint g_unusedPoint0;
 ScenePoint g_unusedPoint1;
 ScenePoint g_unusedPoint2;
@@ -1401,67 +1368,50 @@ ScenePoint g_unusedPoint8;
 ScenePoint g_unusedPoint9;
 ScenePoint g_unusedPoint10;
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x410470
 // SYMBOL: _$E54
-void Anchor410470();
 
 // FUNCTION: RALLYTROPHY 0x410480
 // SYMBOL: _$E56
-void Anchor410480();
 
 // FUNCTION: RALLYTROPHY 0x4104b0
 // SYMBOL: _$E59
-void Anchor4104b0();
 
 // FUNCTION: RALLYTROPHY 0x410500
 // SYMBOL: _$E66
-void Anchor410500();
 
 // FUNCTION: RALLYTROPHY 0x410530
 // SYMBOL: _$E69
-void Anchor410530();
 
 // FUNCTION: RALLYTROPHY 0x410540
 // SYMBOL: _$E71
-void Anchor410540();
 
 // FUNCTION: RALLYTROPHY 0x410570
 // SYMBOL: _$E74
-void Anchor410570();
 
 // FUNCTION: RALLYTROPHY 0x4105c0
 // SYMBOL: _$E81
-void Anchor4105c0();
 
 // FUNCTION: RALLYTROPHY 0x4105f0
 // SYMBOL: _$E84
-void Anchor4105f0();
 
 // FUNCTION: RALLYTROPHY 0x410600
 // SYMBOL: _$E86
-void Anchor410600();
 
 // FUNCTION: RALLYTROPHY 0x410630
 // SYMBOL: _$E89
-void Anchor410630();
 
 // FUNCTION: RALLYTROPHY 0x410680
 // SYMBOL: _$E96
-void Anchor410680();
 
 // FUNCTION: RALLYTROPHY 0x4106b0
 // SYMBOL: _$E99
-void Anchor4106b0();
 
 // FUNCTION: RALLYTROPHY 0x4106c0
 // SYMBOL: _$E101
-void Anchor4106c0();
 
 // FUNCTION: RALLYTROPHY 0x4106f0
 // SYMBOL: _$E104
-void Anchor4106f0();
-#endif
 
 // original: FUN_00410720
 // FUNCTION: RALLYTROPHY 0x410720
@@ -1661,22 +1611,16 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
 
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x414550
 // SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
 // string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
-typedef void Inst_414550();
-#endif
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void __cdecl StageLog(const char*, ...) {}
 
-#if 0 // markers of generated functions: the declarations are for the tools only
 // FUNCTION: RALLYTROPHY 0x4144e0
 // SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
 // 2026-12-24 (iteration 343): the List's member (include/list.h). Previous lines: commit 8124cf5a.
-typedef void Generated_4144e0();
-#endif
 
 
 // 2026-12-24 (units): from here on the former src/unk_411170.cpp, the same object of the original (no ctype guard between them).
@@ -3006,7 +2950,6 @@ const char* __cdecl StringNullstr()
 
 // FUNCTION: RALLYTROPHY 0x4147a0
 // SYMBOL: ??_GCpRecord@@UAEPAXI@Z
-typedef void Generated_4147a0();
 CpRecord::CpRecord() {}  // forces vtable + scalar deleting dtor emission
 CpRecord::~CpRecord() {}  // original: folded into 0x402c90
 
