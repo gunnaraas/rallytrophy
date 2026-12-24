@@ -10,14 +10,15 @@ SoundSource::SoundSource()
     Reset();
 }
 
-// fakematch: int-indexed store (VC6 schedules it after the sample/flag stores, like the original)
-static __forceinline void SetDistance(SoundSource* s, int k, float v)
+// Zeroes a vector.
+// 2026-12-24 (iteration 338): with both vectors cleared here the 0.1f pair needs no int-indexed store helper (fakematch resolved). Previous lines: commit 4b5812f9.
+static inline void Clear(Vector3& v)
 {
-    (&s->baseMinDistance)[k] = v;
+    v.x = v.y = v.z = 0.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b670
-// Exact: the 0.1f distance pair goes through the int-indexed SetDistance helper, which VC6 schedules after the
+// (Until iteration 338; see Clear above.) Exact: the 0.1f distance pair goes through the int-indexed SetDistance helper, which VC6 schedules after the
 // sample/flag stores like the original (constant member addresses are scheduled first).
 // History: analysis/history/unk_49b630.md
 void SoundSource::Reset()
@@ -30,11 +31,9 @@ void SoundSource::Reset()
     loopEnd = -1;
     baseMinDistance = 0.001f;
     nearDistance = 0.001f;
-    SetDistance(this, 1, 0.1f); // baseMaxDistance
-    SetDistance(this, 3, 0.1f); // farDistance
-    position.z = 0.0f;
-    position.y = 0.0f;
-    position.x = 0.0f;
+    baseMaxDistance = 0.1f;
+    farDistance = 0.1f;
+    Clear(position);
     loopStart = 0;
     volume = 0;
     rate = 0;
@@ -42,9 +41,7 @@ void SoundSource::Reset()
     rolloff = 0.0f;
     minDistance = -1.0f;
     maxDistance = -1.0f;
-    velocity.z = 0.0f;
-    velocity.y = 0.0f;
-    velocity.x = 0.0f;
+    Clear(velocity);
     flags = 0;
     playing = 0;
     culled = 0;

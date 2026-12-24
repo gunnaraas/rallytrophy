@@ -720,15 +720,16 @@ void Game::RenderVideo()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
-// fakematch: the volatile parameter forces the one reload of the argument the original does (steers the branch layout).
-void Game::DrawVideo(volatile int flag)
+// fakematch (resolved 2026-12-24, iteration 338): the volatile parameter is not needed when the reads are not named first. Previous lines: commit 4b5812f9.
+void Game::DrawVideo(int flag)
 {
-    int f = flag;
     int a = 2, b = 1;
-    if (f) { a = 5; b = 6; }
-    LoadingScreen* renderer = background;
-    renderer->SetBlend(a, b);
-    renderer->Draw(DAT_0056b0ac, 0);
+    if (flag) {
+        a = 5;
+        b = 6;
+    }
+    background->SetBlend(a, b);
+    background->Draw(DAT_0056b0ac, 0);
 }
 // 2026-12-16 (iteration 248): defined on Game (MenuGame is Game); the MenuGame form was:
 #if 0

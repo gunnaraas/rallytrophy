@@ -251,6 +251,15 @@ void Car::SetCockpitView(int cockpit)
     }
 }
 
+// Sets the four floats of a material colour.
+static inline void SetQuad(MaterialQuad& q, float a, float b, float c, float d)
+{
+    q.a = a;
+    q.b = b;
+    q.c = c;
+    q.d = d;
+}
+
 // FUNCTION: RALLYTROPHY 0x4693a0
 // Switches the car between the intact and the damaged model: on damage every live material (liveNodes) gets a fixed
 // flat-colour blend setup, otherwise the materials are restored from the saved copies (savedNodes, walked in step);
@@ -271,26 +280,16 @@ void Car::SetMaterialMode(int mode)
         while (live) {
             if (!saved) break;
             ModelMaterial* mat = live->data;
-            mat->quad40.a = 1.0f;
-            mat->quad40.b = 1.0f;
-            mat->quad40.c = 1.0f;
-            mat->quad40.d = 0;
-            *(volatile int*)&mat->unk9c = 2; // fakematch: keeps the flag test after the quad stores
+            SetQuad(mat->quad40, 1.0f, 1.0f, 1.0f, 0.0f);
+            // 2026-12-24 (iteration 338): the four colours through SetQuad: its reference stores keep the flag words in place (fakematch, a volatile store, resolved).
+            // Previous lines: commit 4b5812f9.
+            mat->unk9c = 2;
             mat->unk24 = 2;
             ModelMaterial* orig = saved->data;
-            mat->quad60.a = 0;
-            mat->quad60.b = 0;
-            mat->quad60.c = 0;
-            mat->quad60.d = 0;
-            mat->quad70.a = 1.0f;
-            mat->quad70.b = 1.0f;
-            mat->quad70.c = 1.0f;
-            mat->quad70.d = 1.0f;
+            SetQuad(mat->quad60, 0.0f, 0.0f, 0.0f, 0.0f);
+            SetQuad(mat->quad70, 1.0f, 1.0f, 1.0f, 1.0f);
             mat->unk38 = 0;
-            mat->quad50.a = 0;
-            mat->quad50.b = 0;
-            mat->quad50.c = 0;
-            mat->quad50.d = 0;
+            SetQuad(mat->quad50, 0.0f, 0.0f, 0.0f, 0.0f);
             mat->unk28 = 3;
             mat->unk20 = 4;
             mat->unk2c = 1;

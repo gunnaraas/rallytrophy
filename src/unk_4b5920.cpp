@@ -94,8 +94,8 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     float pv1=v1*v0,pv2=v2*v0;
     if(pv1>0 && pv2>0) return false;
     Vec3 direction;Cross((float*)&direction,t->n,normal);
-    float x=(float)fabs(direction.x),y=(float)fabs(direction.y);*(volatile float*)&y=y; // fakematch: volatile store holds the axis=0 init after the third fld
-    float z=(float)fabs(direction.z);
+    // fakematch (resolved 2026-12-24, iteration 338): fabsf; its own float parameter holds the axis=0 init back, the volatile store is gone. Previous lines: commit 4b5812f9.
+    float x=fabsf(direction.x),y=fabsf(direction.y),z=fabsf(direction.z);
     unsigned int axis=0;
     // Original converts the absolute-value float bit patterns to signed integers before comparison.
     if((float)*(int*)&y>x) {axis=1;x=y;} if((float)*(int*)&z>x) axis=2;

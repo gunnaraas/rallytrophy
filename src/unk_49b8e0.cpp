@@ -1170,11 +1170,12 @@ float AIDriver::UpdateLookAheadTarget()
         m = (1.0f - unk11c) * unk88 + pathWidth * unk11c;
         unk48.x = m * lateral.x + unk140.x;
     } else {
-        // fakematch: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
+        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member itself, in parentheses (redundant parentheses keep the value's own x87 copy, as the inline result did). Previous lines: commit 4b5812f9.
+        // Was: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
         // VC6 puts a named local before a memory operand whatever the sort key says and would load lateral.x first; an inline function's result is
         // a value, so pathWidth stays first, as in the original. Previous lines: commit 43e1adac.
-        unk48.x = PathWidth(this) * lateral.x + unk140.x;
-        m = PathWidth(this);
+        unk48.x = (pathWidth) * lateral.x + unk140.x;
+        m = pathWidth;
     }
     unk48.z = m * lateral.z + unk140.z;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
@@ -1344,8 +1345,8 @@ float AIDriver::UpdatePredictedTarget()
     float lenGap = gap.Length();
     // 2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and t2 at function scope: the shared-expression numbers of the
     // squares below decide which operand loads first, and they need these counts (NOTES). Previous lines: commit ee7ce195.
-    float total = len2 + len1;
-    total += len0;
+    // 2026-12-24 (iteration 338): the sum is one statement again; the scopes of spline and t2 stay. Previous lines: commit 4b5812f9.
+    float total = len0 + (len2 + len1);
     Vec3Slot* spline;
     float t2;
 
@@ -1519,9 +1520,8 @@ struct AiVelocity {
     AiVelocity(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
     float Length() const
     {
-        // 2026-12-23 (iteration 333): fakematch: the sum in a local (see CanOvertake).
-        float squared = x * x + y * y + z * z;
-        return (float)sqrt(squared);
+        // fakematch (resolved 2026-12-24, iteration 338): the sum in a local was sqrtf's own float parameter (see CanOvertake). Previous lines: commit 4b5812f9.
+        return sqrtf(x * x + y * y + z * z);
     }
     float x, y, z;
 };

@@ -1,0 +1,37 @@
+--- a/src/unk_4b3470.cpp
++++ b/src/unk_4b3470.cpp
+@@ -244,21 +244,8 @@
+     ab = vb;
+     ab -= va;
+     ScenePoint u;
+-    // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
+-    // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
+-    (void)ab.x;
+-    float inv = 1.0f / Length(ab);
+-    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
+-    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
+-    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
+-#if 0
+-    u.x = ab.x * inv;
+-    u.y = ab.y * inv;
+-    u.z = ab.z * inv;
+-#endif
+-    u[0] = ab[0] * inv;
+-    u[1] = ab[1] * inv;
+-    u[2] = ab[2] * inv;
++    u = ab;
++    u *= 1.0f / Length(ab);
+     ScenePoint ap;
+     ap = vp;
+     ap -= va;
+@@ -269,10 +256,6 @@
+     ac = vc;
+     ac -= va;
+     ac -= u * Dot(ac, u);
+-    // fakematch (2026-12-22, iteration 295): discarded reads; they name ac.x and then u.x, so u.x ranks above ac.x in the dot above
+-    // and below the inline-only ap.x in the first one (the original's x terms). No code is emitted for them.
+-    (void)ac.x;
+-    (void)u.x;
+     float r = Length(f) / Length(ac);
+     ScenePoint onBC = r * vc + (1.0f - r) * vb;
+     ScenePoint onAC = r * vc + (1.0f - r) * va;

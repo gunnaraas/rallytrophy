@@ -12440,3 +12440,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - WRONG EXCEPTION TYPE, fixed at 26 throws: the original throws std::runtime_error, ours threw logic_error / assertion_error. match.py could not see it (relocation). Left: ColLogicError (4).
 - /alternatename directives are ignored by the VC6 linker (LNK4044). The original links LIBCMT (/MT); with /MT 2070 of 2083 still match (LoadConfig and 12 $E stubs differ).
 - Link order = address order. Missing initializers: 0x403220, 0x4205a0, 0x427600, 0x43a390, 0x4a4c20, 0x4a7ee0, 0x4aabc0, 0x4b5350.
+
+## Iteration 338, fourth part (steering round two; the parentheses lever) (2026-12-24)
+
+- 19 steered forms replaced; 12 with natural code (CarLight::Render, SetMaterialMode, SoundSource::Reset, Stage::Reset, ExhaustSmoke, T_56b0b0::Update, LoadScreen::Draw, DrawVideo, AiVelocity::Length, Tri3::Overlap ...); 7 with a
+  simpler form that still steers through redundant parentheses and keeps a fakematch tag (Collide's ScaleEdge, StageSign::Step, PhysicsStep's LengthSq, UpdateSounds, UpdateLookAheadTarget, WriteState, FUN_004a0420).
+  The agent counted 178 -> 159 by its own filter, all 19 as resolved.
+- LEVER (found by trial, not traced): redundant parentheses around a float operand, or sqrtf / fabsf's own float parameter, give the value its own x87 copy like a named temp. Integers do not react. HYPOTHESIS: the original had macros
+  (`#define SQR(x) ((x) * (x))`, a parenthesised dot product), which would give such parentheses naturally at every use. Worth testing on the open functions: one macro for all uses, not parentheses at single spots.
+- CameraPreset::lookAt / position and DAT_00508c98 are Vec3, three casts gone, no initializer added.
+- Leads: loadtyredynamics_338_whole_vectors.patch, barycentricweights_338_no_reads.patch, caremitterc_render_338_dotxzy.patch.

@@ -820,16 +820,7 @@ static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const V
     hit++;
 }
 
-// Scales one edge of the box (a unit axis) by the box's width along it.
-// fakematch: 2026-12-23 (iteration 327): the width is assigned inside the first product. That leaves an x87 copy (op 162), which takes the integer
-// slot of cycle 28 as in the original, so that the EH state store follows `fmul st,st(1)` at 0x41cb0c.
-static __forceinline void ScaleEdge(Vec3& edge, const float& lo, const float& hi)
-{
-    float width;
-    edge.x *= (width = hi - lo);
-    edge.y *= width;
-    edge.z *= width;
-}
+// 2026-12-24 (iteration 338): the edges are scaled in Collide by Vec3's operator*= (was the ScaleEdge helper, its width assigned inside the first product). Previous lines: commit 4b5812f9.
 
 // Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (Extend above for one field). A macro: the edges'
 // fields have to be mentioned in Collide itself, then they are numbered before ScaleEdge's width and the width stays the first factor.
@@ -859,9 +850,10 @@ int CarBody::Collide(TriCollector* q, int unused)
     Vec3 ez = local.Row(2);
     Vec3 mn, mx;
     // 2026-12-23 (iteration 327): through ScaleEdge. Previous lines: commit f7c445ca.
-    ScaleEdge(ex, box.a.x, box.b.x);
-    ScaleEdge(ey, box.a.y, box.b.y);
-    ScaleEdge(ez, box.a.z, box.b.z);
+    // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes). Previous lines: commit 4b5812f9.
+    ex *= (box.b.x - box.a.x);
+    ey *= (box.b.y - box.a.y);
+    ez *= (box.b.z - box.a.z);
     Xform(&mn.x, &box.a.x, &local.Row(0).x, &position.x);
     mx = mn;
     // 2026-12-23 (iteration 327): one form for the nine edge components. Previous lines: commit f7c445ca.

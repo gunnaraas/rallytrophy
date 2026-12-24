@@ -1525,8 +1525,8 @@ static inline void W5_Copy(float* d, const Vec3& s) { d[0] = s.x; d[1] = s.y; d[
 static inline void W5_Set(Vec3& d, const float* s) { d.x = s[0]; d.y = s[1]; d.z = s[2]; }
 
 // Squared length, summed x, z, y as the original (VC6 canonicalises a plain one-expression sum to z, x, y).
-// fakematch: the (float)(double) round trip on x*x keeps x first at the speed2 site
-static inline float W5_LengthSq(const Vec3& v) { return (float)(double)(v.x * v.x) + v.z * v.z + v.y * v.y; }
+// fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the (float)(double) round trip on x*x; parentheses keep x first at the speed2 site. Previous lines: commit 4b5812f9.
+static inline float W5_LengthSq(const Vec3& v) { return (v.x * v.x) + v.z * v.z + v.y * v.y; }
 // fakematch: one-use named squares keep the x, z, y order at the normalise site
 static inline float W5_LengthSqN(const Vec3& v) { float a = v.x * v.x; float c = v.z * v.z; return v.y * v.y + (a + c); }
 

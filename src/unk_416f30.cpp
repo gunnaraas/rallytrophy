@@ -344,22 +344,24 @@ void Stage::Load()
 }
 
 
+// Zeroes a vector.
+static inline void Clear(Vec3& v)
+{
+    v.x = v.y = v.z = 0.0f;
+}
+
 // FUNCTION: RALLYTROPHY 0x417430
 // The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
 // the ptrs load.
 // History: analysis/history/unk_416f30.md
 void Stage::Reset()
 {
-    // fakematch: cx/cy/cz written through one 3-float view (a float* pair also works) put the cy store ahead of the
-    // ptrs._First load as in the original; plain member stores in any order stay 16 bytes off.
-    ScenePoint& c = vec1378;
-    c.y = 0;
+    // 2026-12-24 (iteration 338): the centre cleared as a whole vector at its place; the 3-float view (fakematch) is resolved. Previous lines: commit 4b5812f9.
     // 2026-12-18 (iteration 271): Stage's animal members named (previous lines `unk136c = -1;` / `unk1370 = 0;` / `unk1374 = 0;` / `unk139c = 0;`: commit da8e196).
     animalRecord = -1;
     animalTime = 0;
     animalActive = 0;
-    c.z = 0;
-    c.x = 0;
+    Clear(vec1378);
     animalDistance = 0;
     // 2026-12-23 (iteration 319): the collector's hit list (Stage::groundTrace). Previous line: `Reserve(ptrs13b8, 256);` (commit 73a3db46).
     // 2026-12-23 (iteration 323): through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original. Previous line: commit 1a3dffb7.

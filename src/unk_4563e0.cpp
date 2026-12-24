@@ -25,14 +25,9 @@
 // The nine camera presets (static array with an empty constructor and destructor).
 CameraPreset CameraTable::presets[9];
 
-// An empty static object: the constructor and the destructor are empty functions (0x456460, 0x456480).
-struct CameraEmpty {
-    CameraEmpty() {}
-    ~CameraEmpty() {}
-};
-CameraEmpty g_cameraEmpty;
-
-CameraOffset DAT_00508c98;
+// The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
+// 2026-12-24 (iteration 338): was a CameraOffset struct beside an invented empty object (CameraEmpty). Previous lines: commit 4b5812f9.
+Vec3 DAT_00508c98;
 
 // ---- G1 helpers ----
 
@@ -826,7 +821,7 @@ void ViewManager::UpdatePose(float dt)
         if (view == 8) {
             // Cockpit view: the head moves with the car's acceleration.
             CarBody* body = target->body;
-            Vec3 p = *(Vec3*)&CameraTable::presets[8].position;
+            Vec3 p = CameraTable::presets[8].position;
             p.x -= target->vec20b8.x * 0.024f;
             p.y -= target->vec20b8.y * 0.027f;
             p.z -= target->vec20b8.z * 0.024f;
@@ -880,7 +875,7 @@ void ViewManager::UpdatePose(float dt)
         if (view == 7) {
             // Mounted camera 2: fixed offset from the car.
             CarBody* body = target->body;
-            G2_P3 q = *(G2_P3*)CameraTable::presets[7].position;
+            Vec3 q = CameraTable::presets[7].position;
             const float* trans = &body->position.x;
             const float* mtx = body->local.m;
             const float* point = (const float*)&q;
@@ -1142,13 +1137,13 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
         {
             const float* trans = body->pos;
             const float* matrix = body->row0;
-            const float* point = CameraTable::presets[6].lookAt;
+            const float* point = &CameraTable::presets[6].lookAt.x;
             G3_TRANSFORM(point, matrix, eye, trans);
         }
         eye = (float*)body->pos;
         {
             const float* matrix = body->row0;
-            const float* point = CameraTable::presets[v->view].position;
+            const float* point = &CameraTable::presets[v->view].position.x;
             G3_TRANSFORM(point, matrix, look, eye);
         }
         return;
@@ -1177,13 +1172,13 @@ void ViewManager::FUN_004578c0(float* eye, float* look)
     right[2] = -fwd[0];
     right[0] = fwd[2];
 #define P CameraTable::presets[v->view]
-    eye[0] = right[0] * P.lookAt[0] + fwd[0] * P.lookAt[2] + body->pos[0];
-    eye[1] = P.lookAt[1] + body->pos[1];
-    eye[2] = right[2] * P.lookAt[0] + P.lookAt[2] * fwd[2] + body->pos[2];
-    look[0] = fwd[0] * P.position[2] + right[0] * P.position[0] + body->pos[0];
-    look[1] = P.position[1] + body->pos[1];
-    float fz = fwd[2] * P.position[2];
-    look[2] = fz + right[2] * P.position[0] + body->pos[2];
+    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->pos[0];
+    eye[1] = P.lookAt.y + body->pos[1];
+    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->pos[2];
+    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->pos[0];
+    look[1] = P.position.y + body->pos[1];
+    float fz = fwd[2] * P.position.z;
+    look[2] = fz + right[2] * P.position.x + body->pos[2];
 #undef P
 }
 
@@ -1232,13 +1227,13 @@ void LoadCameraPresets()
     do { \
         CameraPreset* p_ = &CameraTable::presets[n - 1]; \
         const ConfigVector3& a_ = config.GetVector3("Camera" #n "LookAt"); \
-        p_->lookAt[0] = a_.values[0]; \
-        p_->lookAt[1] = a_.values[1]; \
-        p_->lookAt[2] = a_.values[2]; \
+        p_->lookAt.x = a_.values[0]; \
+        p_->lookAt.y = a_.values[1]; \
+        p_->lookAt.z = a_.values[2]; \
         const ConfigVector3& b_ = config.GetVector3("Camera" #n "Position"); \
-        p_->position[0] = b_.values[0]; \
-        p_->position[1] = b_.values[1]; \
-        p_->position[2] = b_.values[2]; \
+        p_->position.x = b_.values[0]; \
+        p_->position.y = b_.values[1]; \
+        p_->position.z = b_.values[2]; \
         p_->stiffness = config.GetFloat("Camera" #n "Stiffness"); \
         p_->fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
     } while (0)
@@ -1251,9 +1246,9 @@ void LoadCameraPresets()
     G3_LOAD(7);
     G3_LOAD(8);
     G3_LOAD(9);
-    DAT_00508c98.x = CameraTable::presets[6].lookAt[0];
-    DAT_00508c98.y = CameraTable::presets[6].lookAt[1];
-    DAT_00508c98.z = CameraTable::presets[6].lookAt[2];
+    DAT_00508c98.x = CameraTable::presets[6].lookAt.x;
+    DAT_00508c98.y = CameraTable::presets[6].lookAt.y;
+    DAT_00508c98.z = CameraTable::presets[6].lookAt.z;
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
@@ -1269,11 +1264,11 @@ void ViewManager::FUN_00458150(void* viewport)
 {
     const Vec3* pos = (const Vec3*)viewport;
     // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
-    // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h. Previous lines: commit f36ec135.
-    *(Vec3*)CameraTable::presets[6].position = *pos;
-    *(Vec3*)CameraTable::presets[6].lookAt = *pos;
+    // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h (done in iteration 338). Previous lines: commit f36ec135.
+    CameraTable::presets[6].position = *pos;
+    CameraTable::presets[6].lookAt = *pos;
     // fakematch (resolved 2026-12-24): x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
-    *(Vec3*)CameraTable::presets[6].lookAt += *(Vec3*)&DAT_00508c98;
+    CameraTable::presets[6].lookAt += DAT_00508c98;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

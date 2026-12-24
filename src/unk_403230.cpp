@@ -226,13 +226,11 @@ void LoadScreen::Draw(float t)
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
                 DAT_0056b0ac->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
-                // fakematch: 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
+                // fakematch (resolved 2026-12-24, iteration 338: with SetScale no local is needed. Previous lines: commit 4b5812f9): 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).
-                WrappedGlyphFont* tr = font;
-                tr->color.value = white.value;
-                tr->scaleX = sx;
-                tr->scaleY = sy;
-                tr->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);
+                font->color = white;
+                font->SetScale(sx, sy);
+                font->Print(DAT_0056b0ac, DAT_005070d8 * sx, DAT_005070dc * sy, text.c_str(), 0, 1.0f, 1.0f);
                 DAT_0056b0ac->EndScene();
                 DAT_0056b0ac->Present();
             }

@@ -577,7 +577,8 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
     rec.e = p->unk1a50;
     memcpy(rec.block, p->block, 0x168);
     // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
-    rec.d = H6AT(float, p, 0x1a20);  // fakematch: raw cast is what makes VC6 emit the original fld (member form gives mov); 2026-12-15 *(float*)&p->unk1a20 also loses the match
+    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
+    rec.d = (p->unk1a20);
     rec.g = p->unk1a58;
     rec.h = p->unk1a14;
     rec.i = p->unk1a6c;

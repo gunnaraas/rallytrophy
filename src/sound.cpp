@@ -101,6 +101,14 @@ static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
 
 template class List<SoundSource*>;
 
+// Copies a position into a matrix row.
+static inline void CopyToRow(float* row, const Vector3& p)
+{
+    row[0] = p.x;
+    row[1] = p.y;
+    row[2] = p.z;
+}
+
 // FUNCTION: RALLYTROPHY 0x498360
 // qsort comparator: orders 3D sources by descending priority.
 int ComparePriority(const void* a, const void* b)
@@ -811,12 +819,10 @@ void T_56b0b0::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    // fakematch: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
+    // fakematch (resolved 2026-12-24, iteration 338): the copy is an inline helper, whose stores have those edges. Previous lines: commit 4b5812f9.
+    // Was: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
     // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
-    float* viewTranslation = m_view.m[3];
-    viewTranslation[0] = m_position.x;
-    viewTranslation[1] = m_position.y;
-    viewTranslation[2] = m_position.z;
+    CopyToRow(m_view.m[3], m_position);
     InvertRigid(m_view);
     while (m_audible.m_head) {
         m_audible.RemoveNode(m_audible.m_head);

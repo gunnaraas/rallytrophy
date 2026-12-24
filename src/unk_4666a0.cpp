@@ -580,13 +580,10 @@ void Car::UpdateSounds(int dt)
             SoundWheel* w = &v->wheel[i];
             if (w->active) {
                 sum68 += w->value;
-                // fakematch: the three loaded temps give the original's fld + faddp without fxch
-                float x64 = w->slipAngle;
-                sum64 += x64;
-                float x6c = w->lonSlipSpeed;
-                sum6c += x6c;
-                float x70 = w->latSlipSpeed;
-                sum70 += x70;
+                // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the three temps are the members in parentheses (redundant parentheses keep the value's own x87 copy). Previous lines: commit 4b5812f9.
+                sum64 += (w->slipAngle);
+                sum6c += (w->lonSlipSpeed);
+                sum70 += (w->latSlipSpeed);
                 n++;
             }
         }

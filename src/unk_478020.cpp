@@ -41,17 +41,23 @@ typedef void Generated_478050();
 // SYMBOL: _$E21
 typedef void Generated_478060();
 
+// Zeroes a vector.
+static inline void ClearVector(Vec3& v)
+{
+    v.x = 0.0f;
+    v.y = 0.0f;
+    v.z = 0.0f;
+}
+
 // FUNCTION: RALLYTROPHY 0x478080
 ExhaustSmoke::ExhaustSmoke()
 {
     boundsA.flags |= 1; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
     // 2026-12-15 (iteration 237): the sphere of the SceneNode bounds (was `int* q = unkb8; q[0..2] = 0; unkc4 = 20.0f;`); the centre is
     // cleared through a pointer as before (three member stores put the vptr store after them: 6 bytes)
-    // fakematch: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
-    float* q = &boundsA.c.x;
-    q[0] = 0;
-    q[1] = 0;
-    q[2] = 0;
+    // fakematch (resolved 2026-12-24, iteration 338): the centre is cleared as a Vec3 by ClearVector. Previous lines: commit 4b5812f9.
+    // Was: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
+    ClearVector(boundsA.c);
     boundsA.d = 20.0f;
 }
 

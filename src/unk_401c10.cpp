@@ -281,6 +281,6 @@ void MeshSet::Interp(float t)
         int r = DAT_00573bc0[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
         r &= 0x7fffffff;
         float inv = *(float*)&r;
-        e2[3] *= inv; e2[4] *= inv; e2[5] *= inv;
+        *(Vec3*)&e2[3] *= inv; // 2026-12-24 (iteration 338): the normal scaled as a Vec3
     }
 }

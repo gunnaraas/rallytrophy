@@ -8,8 +8,9 @@
 struct CameraPreset {
     CameraPreset() {}
     ~CameraPreset() {}
-    float lookAt[3];                   // 0x00: CameraNLookAt
-    float position[3];                 // 0x0c: CameraNPosition
+    // 2026-12-24 (iteration 338): the two vectors are Vec3 (were float[3]). Previous lines: commit 4b5812f9.
+    Vec3 lookAt;                       // 0x00: CameraNLookAt
+    Vec3 position;                     // 0x0c: CameraNPosition
     float stiffness;                   // 0x18: CameraNStiffness
     float fov;                         // 0x1c: CameraNFov (radians)
 };
@@ -23,7 +24,8 @@ public:
 
 // The Vec3 {0, -0.1, 10} the ViewManager constructor stores into three globals on every construction; the loader
 // 0x457b10 overwrites them with the Camera7 vector.
-struct CameraOffset { float x, y, z; };
-extern CameraOffset DAT_00508c98;
+// 2026-12-24 (iteration 338): a Vec3 like the vectors it is added to; its empty constructor and destructor are the static initialiser 0x456450 behind the
+// preset table's (it was a struct CameraOffset beside an empty stand-in object). Previous lines: commit 4b5812f9.
+extern Vec3 DAT_00508c98;
 
 #endif

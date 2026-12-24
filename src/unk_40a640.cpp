@@ -285,13 +285,13 @@ void StageSign::Step(int dt)
         s.z = mx.z - mn.z;
         // 2026-12-24 (iteration 335): was one line per member. Previous lines: commit e8b2e06c.
         s *= 0.5f;
-        // fakematch: 2026-12-24 (iteration 335): x's square is a step of its own: it leaves one x87 copy entry, so that the scheduling window
+        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): one expression; the parentheses around x's square leave the entry. Previous lines: commit 4b5812f9.
+        // Was: 2026-12-24 (iteration 335): x's square is a step of its own: it leaves one x87 copy entry, so that the scheduling window
         // ends between the load and the store of force.x below (comment above Step). Previous lines: commit e8b2e06c.
-        float rq = s.x * s.x;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf (one inline level) 1657 -> 1656 differing. Old line:
         float rad = (float)sqrt(rq);
 #endif
-        float rad = (float)sqrt(s.y * s.y + (s.z * s.z + rq));
+        float rad = (float)sqrt((s.x * s.x) + s.z * s.z + s.y * s.y);
         s += mn;
 #if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
         USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;

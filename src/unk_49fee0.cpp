@@ -224,10 +224,10 @@ void AIDriver::ScanObstacles()
 // reproduces it. fakematch: those two locals.
 static inline void ScaleVec(Vec3& v, float k)
 {
-    float y = v.y, z = v.z; // fakematch: operand order of the y/z products
-    v.x = v.x * k;
-    v.y = y * k;
-    v.z = z * k;
+    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy. Previous lines: commit 4b5812f9.
+    v.x = (v.x) * k;
+    v.y = (v.y) * k;
+    v.z = (v.z) * k;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0420
