@@ -37,6 +37,7 @@ the encrypted range, where nothing can be compared. No runtime function is also 
 **Resources.** 9 entries, taken from the user's own exe into `build/link/rsrc.res` and passed through CVTRES: equal after the link.
 
 **zlib.** The code at 0x4cf7b0..0x4d3daf is inflate 1.1.3 (version string at 0x4e36b9). It is the only library without a source or `.lib` here.
+2026-12-24: it has one now: `third_party/zlib-1.1.3` compiled with `/Od` is byte-exact, and linked as `zlib.lib` it has the original size (17920) and order.
 
 ## Comparison
 
@@ -46,7 +47,7 @@ the encrypted range, where nothing can be compared. No runtime function is also 
 |---|---:|---:|---:|
 | .text, the game's own code (bytes) | 770048 | 775228 | 775228 |
 | .text, runtime and import thunks | 75696 | 75540 | 75540 |
-| .text, zlib | 17920 | 0 | 0 |
+| .text, zlib (2026-12-24: 17920 in all columns) | 17920 | 0 | 0 |
 | .text, exception funclets | 49756 | 49840 | 49840 |
 | .rdata | 65854 | 64761 | 64761 |
 | .data, initialized part | 86191 | 82068 | 82068 |
@@ -89,7 +90,7 @@ Static data has no names in the map file, so the data order is measured on publi
 
 ## What remains for a program that could run
 
-1. zlib 1.1.3 (inflate part): without it the first packed file ends in an `int 3`.
+1. ~~zlib 1.1.3 (inflate part)~~ Done 2026-12-24: `third_party/zlib-1.1.3`, `tools/zlibcheck.py`.
 2. One storage for the mouse cursor (point 3 above).
 3. The 75 names that need an alias: give the declarations the real class or signature. Until then the link needs `stubs.obj`.
 4. The 4 throws of another type (point 2).
@@ -104,6 +105,6 @@ Static data has no names in the map file, so the data order is measured on publi
 2. The 35 places of the ordered link: inline or not (16 bodies), exception names, std::string access, and stand-ins for bodies
    the original has under another name, and 0x4b8580 (0x409690, 0x4096e0, 0x409700, 0x409720 are probably `ConfigValue<>`'s destructors, which we have as separate functions of the same four sizes; 0x40eb80, 0x4143e0, 0x414420).
 3. The 2 inexact functions.
-4. zlib with the original's compiler options, and the SDK import libraries of the original (16 objects by a newer implib: they decide the order inside the import tables).
+4. ~~zlib with the original's compiler options~~ (done 2026-12-24: `/Od`, linked as a library: 28 functions exact, same size and order), and the SDK import libraries of the original (16 objects by a newer implib: they decide the order inside the import tables).
 5. All data in source, in the original's order, with the unused tables (0x500e9c..0x5012d0).
 6. The time stamp, and the sections SecuROM added: the comparison target is the linker's output, which only the protected file is left of; 20 KB of its .text are stored encrypted and its import calls redirected.

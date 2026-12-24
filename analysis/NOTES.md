@@ -12612,3 +12612,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   16 more own symbols (diagnosis only), all nine sums of invBody, invCam and invProd come out right on lead E; the up and forward sums of invAxes are left: they need y / z keys numbered before x, z before y. No natural text found.
 - Guess at the cause: invBody and invProd are computed and never read, so the original had code here that VC6 removed as dead; it cannot be read from the binary. Do not retry without evidence of that code. A new form can be judged with one traced compile and s5.py.
 - Leads: shadowupdate_342_E_refreshed.patch (21 bytes, natural text), shadowupdate_342_model/ (scripts; paths need fixing), shadowupdate_342_model_auto.patch.
+
+## Iteration 342, fifth part (zlib 1.1.3 is byte-exact) (2026-12-24)
+
+- The game's inflate code (0x4cf7b0..0x4d3da3) is zlib 1.1.3 compiled with /Od, no optimisation: from the unmodified official source (third_party/zlib-1.1.3, download approved by the user) all 28 functions are exact, with their jump tables and data (tools/zlibcheck.py).
+  Linked as a library it has the original's size and member order: inflate, infblock, adler32, zutil, infcodes, inftrees, infutil, inffast. These functions are not in the total of 2110: they are library code.
+- link.py: 67 stand-ins left (60 alias, 7 folded), none that breaks.

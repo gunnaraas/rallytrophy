@@ -42,7 +42,7 @@ OUT = os.path.join(ROOT, "build", "link")
 TOOLS = os.path.join(ROOT, "tools")
 SYSTEM = ["dxguid", "winmm", "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "uuid"]
 RUNTIME = ["libcpmt", "libcimt", "libcmt", "oldnames"]
-ZLIB = 0x4CF7B0                # inflate 1.1.3, not a VC6 library
+ZLIB = 0x4CF7B0                # inflate 1.1.3, compiled by zlibcheck.py
 FUNCLETS = 0x4D3DB0            # .text$x (exception funclets), behind the last import thunk of the original
 PRODUCTS = {(0xB, 8966): "C++ units, cl 8966", (0xA, 8966): "C units, cl 8966", (0xA, 8047): "library C", (0xB, 8047): "library C++",
             (0xE, 7299): "assembler", (0x19, 9210): "import libraries (new SDK)", (0x4, 8447): "import libraries (VC6)",
@@ -247,7 +247,8 @@ def prepare(P, groups):
                     "/FIXED:NO", "/OPT:REF", "/OPT:ICF", "/STACK:0x%x,0x%x" % tuple(original.memory[:2]),
                     "/HEAP:0x%x,0x%x" % tuple(original.memory[2:]),
                     "/NODEFAULTLIB:LIBC", "/NODEFAULTLIB:LIBCP", "/NODEFAULTLIB:LIBCI"] + objects + middle +
-                   [wine_path(GAMEDATA), "rsrc.res"] + [n + ".lib" for n in SYSTEM + RUNTIME] + ["wsock32.lib", "stubs.obj"])
+                   [wine_path(GAMEDATA), "rsrc.res"] + [n + ".lib" for n in SYSTEM + RUNTIME] + ["wsock32.lib", "stubs.obj",
+                   wine_path(os.path.join(linkcheck.ZLIB_OBJECTS, "zlib.lib"))])
 
 
 def run(tag, output, lines):
@@ -512,7 +513,7 @@ def main(argv):
     show = lambda group, lines: [print("      " + line) for line in lines] if wanted & {"all", group} else None
     os.makedirs(OUT, exist_ok=True)
     open(os.path.join(OUT, "link.log"), "w").close()
-    steps = ["mkimplib.py"] + ([] if "--no-data" in argv else ["mkdata.py"])
+    steps = ["mkimplib.py", "zlibcheck.py"] + ([] if "--no-data" in argv else ["mkdata.py"])
     for r, step in [(subprocess.Popen([sys.executable, "-I", os.path.join(TOOLS, s)], stdout=subprocess.PIPE, text=True), s) for s in steps]:
         text = r.communicate()[0]
         if r.returncode:
@@ -561,7 +562,7 @@ def main(argv):
             library = min(a for a, m_ in layout.library if m_.startswith("libcpmt"))
             funclets = text + int(re.search(r"0001:([0-9a-f]+) [0-9a-f]+H \.text\$x", open(
                 os.path.join(OUT, layout.tag + ".map"), encoding="latin1").read())[1], 16)
-            zlib = 0
+            zlib = funclets - layout.publics.get("_inflateReset", funclets)
         relocs = [r for r in image.relocations() if r < (END if layout is None else 1 << 31)]
         return [library - text, funclets - library - zlib, zlib, image.used(text, rdata) - funclets,
                 image.used(rdata, data) - rdata, image.used(data, data + s[".data"][2]) - data,
@@ -572,7 +573,7 @@ def main(argv):
     for layout in (units, ordered):
         layout.breakers = [s[1] for s in stubs if s[0] == "break"]
     columns = [sizes(original, None), sizes(images["RallyTrophy"], units), sizes(images["ordered"], ordered)]
-    for i, label in enumerate((".text: the game's own code", ".text: runtime libraries and thunks", ".text: zlib (no library here)",
+    for i, label in enumerate((".text: the game's own code", ".text: runtime libraries and thunks", ".text: zlib 1.1.3 (third_party)",
                                ".text: exception funclets", ".rdata", ".data, initialized part", ".data with .bss (original: page-rounded)",
                                ".rsrc", "address fields the linker filled in")):
         row(label, *(c[i] for c in columns))

@@ -68,6 +68,8 @@ They expect locally supplied game files and toolchain components; see
   original contains inlined x87 `__asm` helpers the build lacks.
 - [`numdiff.py`](numdiff.py): list instruction pairs of NONMATCHING functions that differ only in one number;
   finds wrong field offsets, struct sizes and constants in the source (many hits are only a different pointer anchor).
+- [`zlibcheck.py`](zlibcheck.py): compiles `third_party/zlib-1.1.3` (`/Od`) into `build/zlib/zlib.lib` and compares its
+  code, jump tables and data with the original (2 s; all 28 functions exact). `link.py` runs it.
 - [`x87check.py`](x87check.py): `--exact [--part I/N]` checks every byte-exact function
   for wrong or swapped float globals and literals, which `match.py` masks (x87 operands
   resolved, plus the symbolic comparison); ends with a SUMMARY line of functions checked,

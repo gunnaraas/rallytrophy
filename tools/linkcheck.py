@@ -8,7 +8,7 @@ together. This reads the object of every source under src/ (run match.py first) 
                    import       functions of a DLL (with / without an import library in toolchain/vc98/lib)
                    library      in a VC6 .lib of the toolchain under exactly this name
                    lib-alias    library code we call by an invented name (needs the real declaration)
-                   lib-missing  statically linked library code without a .lib here (zlib)
+                   lib-missing  statically linked library code without a .lib here (zlib, until zlibcheck.py has built it)
                    alias        a function of ours that is defined under another name, class or signature
                    folded       the same, but the address holds a linker-folded body: the real name is not known from it
                    no-body      the original address is known, nothing in src/ defines it
@@ -62,6 +62,8 @@ LIBDIR = os.path.join(ROOT, "toolchain", "vc98", "lib")
 # LIBCMT, not LIBC (cl's default): the original's CRT bodies are the multithreaded ones.
 CRT_LIBS = ["libcpmt", "libcimt", "libcmt", "oldnames"]  # in the order of the original's .text
 SYSTEM_LIBS = ["kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "winmm", "wsock32", "uuid", "dxguid"]
+ZLIB_OBJECTS = os.path.join(ROOT, "build", "zlib")  # from zlibcheck.py; their order in the original:
+ZLIB_UNITS = ["inflate", "infblock", "adler32", "zutil", "infcodes", "inftrees", "infutil", "inffast"]
 GAMEDATA = os.path.join(ROOT, "build", "gamedata.obj")  # made by mkdata.py
 OUT_LIBS = os.path.join(ROOT, "build", "implib")        # made by mkimplib.py
 EMBEDDED = re.compile(r"(?i)(?:fun|func|dat|ptr|lab|noop|float|double)_?(?:\w*?_)?(?:00)?([45][0-9a-f]{5})(?![0-9a-f])")
@@ -280,6 +282,7 @@ def classify_undefined(P):
     from phantoms import marker_map, object_findings, text_findings
     crt = {n: lib for lib in reversed(CRT_LIBS) for n in library_symbols(lib)}
     system = {n: lib for lib in reversed(SYSTEM_LIBS) for n in library_symbols(lib)}
+    system.update({s[0]: "zlib" for o in zlib_objects() for s in o.syms.values() if s[4] == 2 and s[2] > 0})
     markers = marker_map()
     phantom = {re.search(r"undefined (\S+?),? ", f[7]).group(1)
                for f in object_findings(markers, text_findings(markers)[1])[0]}
@@ -557,11 +560,17 @@ def helper_object(aliases, stubs):
     return coff_object([(".text", 0x60000020, b"\xc3", [])], [(n, 0, 1, 0x20, 2) for n in stubs], aliases)
 
 
+def zlib_objects():
+    """zlibcheck.py's objects, if they have been built"""
+    paths = [os.path.join(ZLIB_OBJECTS, u + ".obj") for u in ZLIB_UNITS]
+    return [Obj(open(p, "rb").read(), p) for p in paths if os.path.exists(p)]
+
+
 def run_link(P, where, tag, extra):
     """Run LINK.EXE with a map file; the image is DIR/<tag>.image and must never be run. Returns the unresolved symbols."""
     lines = ["/nologo", "/FORCE", f"/MAP:{tag}.map", f"/OUT:{tag}.image", "/SUBSYSTEM:WINDOWS", "/OPT:REF", "/OPT:ICF",
              "/INCREMENTAL:NO", "/NODEFAULTLIB:LIBC", "/NODEFAULTLIB:LIBCP", "/NODEFAULTLIB:LIBCI"]
-    lines += ["Z:" + o.path.replace("/", "\\") for o in P.order] + extra
+    lines += ["Z:" + o.path.replace("/", "\\") for o in P.order + zlib_objects()] + extra
     lines += [n + ".lib" for n in CRT_LIBS + SYSTEM_LIBS if os.path.exists(os.path.join(LIBDIR, n + ".lib"))]
     with open(os.path.join(where, tag + ".rsp"), "w") as f:
         f.write("\n".join(lines))
