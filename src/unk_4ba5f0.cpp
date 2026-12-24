@@ -7,8 +7,6 @@
 #include <string.h>
 
 #include "unk_4ba440_x87.h"
-extern float DAT_004e134c;
-extern float DAT_004e1348;
 
 // FUNCTION: RALLYTROPHY 0x4ba5f0
 ShadowObject::~ShadowObject()
@@ -72,9 +70,9 @@ void ViewFrustum::Init(RenderDevice* device)
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;
         T->d = q;
-        if (T->normal.x < DAT_004e134c) idx[i] = 0; else idx[i] = 3;
-        if (T->normal.y < DAT_004e134c) idx[i+6] = 1; else idx[i+6] = 4;
-        if (T->normal.z < DAT_004e134c) idx[i+12] = 2; else idx[i+12] = 5;
+        if (T->normal.x < 0.0f) idx[i] = 0; else idx[i] = 3;
+        if (T->normal.y < 0.0f) idx[i+6] = 1; else idx[i+6] = 4;
+        if (T->normal.z < 0.0f) idx[i+12] = 2; else idx[i+12] = 5;
     }
     farD = -planes[1].d;
     nearD = planes[0].d;

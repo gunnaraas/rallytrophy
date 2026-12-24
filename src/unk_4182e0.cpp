@@ -15,7 +15,6 @@
 // 2026-12-14 (iteration 173): segment 0x4182d1..0x418750 only (TriNode); TriCollector/SweepQuery moved to unk_418760.cpp.
 // BoundsNode (0x4182e0..0x418430), split off unk_416f30.cpp.
 extern int g_minSplitTriangles;  // 0x4f6048
-extern float DAT_004e138c;
 
 extern "C" void* fun_004c1276(int bytes);
 extern "C" void fun_004bd000(void* p);
@@ -23,7 +22,6 @@ extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float*
 float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
 #pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
-extern float DAT_004e134c, DAT_004e1348;
 extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
@@ -58,7 +56,7 @@ BoundsNode::~BoundsNode()
 int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 {
     int sh = axis * 4;
-    float mid = (max[axis] + min[axis]) * DAT_004e138c;
+    float mid = (max[axis] + min[axis]) * 0.5f;
     int n = 0;
     int i = count;
     Tri* tris = mesh->tris;

@@ -21,9 +21,7 @@ static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
 // original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
-extern const float DAT_004e22c0; // pooled 1.0f (the damping base)
-extern const float DAT_004e22b8;
-extern const float DAT_004e22bc;
+static const float kDampingBase = 1.0f;   // 0x004e22c0
 extern float g_rotationTable[1024 * 2];  // 0x561ec0
 extern float g_uvOffsets32[]; // uv tables [0x561bb8]
 extern float g_uvOffsets16[];  // 0x561b98
@@ -237,7 +235,7 @@ static const float D_k256 = 256.0f, D_lo0 = 1.0f, D_hi0 = 5.0f, D_lo1 = 5.0f, D_
 // Ages, moves and recycles the particles; keeps their bounding box.
 void CarParticles::Update(float dt)
 {
-    float damping = (float)pow(DAT_004e22c0, dt);
+    float damping = (float)pow(kDampingBase, dt);
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
@@ -662,10 +660,10 @@ void CarParticles::Kind6(float scale, float age)
         p->frame = (rand() & 0xf) | 0x60;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
@@ -686,10 +684,10 @@ void CarParticles::Kind7(float scale, float age)
         p->frame = (rand() & 0xf) | 0x70;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
@@ -710,10 +708,10 @@ void CarParticles::Kind8(float scale, float age)
         p->frame = (rand() & 0xf) | 0x80;
         if ((p->frame & 0xf) >= 12) {
             p->gravity = -9.0f;
-            p->size = DAT_004e22b8;
+            p->size = SIZE_SMALL;
         } else {
             p->gravity = -4.0f;
-            p->size = DAT_004e22bc;
+            p->size = SIZE_LARGE;
         }
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);

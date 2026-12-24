@@ -127,8 +127,10 @@ int SoundMenu::Run(MenuGame* game, NetRace* net_)
     return r;
 }
 
-extern float DAT_004e1a74; // 400.0f, a plain float in the original (loaded first in `DAT * sx`)
-extern float DAT_004e1a68, DAT_004e1a6c, DAT_004e1a70; // 520.0f, 42.0f, 142.0f: plain floats too
+static const float kToggleX = 520.0f;   // 0x004e1a68
+static const float kTitleX = 42.0f;   // 0x004e1a6c
+static const float kTitleY = 142.0f;   // 0x004e1a70
+static const float kToggleWidth = 400.0f;   // 0x004e1a74
 // FUNCTION: RALLYTROPHY 0x451460
 // Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
 // 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
@@ -258,7 +260,7 @@ int SoundMenu::Frame()
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, DAT_004e1a6c * g_screenScaleX, DAT_004e1a70 * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -271,7 +273,7 @@ int SoundMenu::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 HudPoint pos;
-                pos.x = DAT_004e1a68 * g_screenScaleX;
+                pos.x = kToggleX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
@@ -290,7 +292,7 @@ int SoundMenu::Frame()
                     DrawSlider(pos.x, pos.y, g_soundVolumes[4], selected);
                     break;
                 case 5:
-                    DrawToggle(text, labels, pos.x, pos.y, DAT_004e1a74 * sx, selected, g_speechEnabled, 0, 1);
+                    DrawToggle(text, labels, pos.x, pos.y, kToggleWidth * sx, selected, g_speechEnabled, 0, 1);
                     break;
                 }
             }

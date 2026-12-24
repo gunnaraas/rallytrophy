@@ -592,6 +592,9 @@ public:
 // so the callee registers it for unwinding (0x48e4c0).
 // 2026-12-24 (iteration 336): Coord (no user left) is retired; its removal also settles the symbol-count ties of FUN_004a2440 and SaveGame::LoadSlot. Previous lines: commit f36ec135.
 
+Vec2 GetDefaultPoint();                                         // 0x439080: end of the last printed line (FontPen::end)
+void AnsiToWide(unsigned short* dst, const char* src, int len); // 0x4b7670: widen a string
+
 inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
 {
     v[0].x = v[3].x = left;

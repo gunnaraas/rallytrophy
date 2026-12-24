@@ -229,8 +229,7 @@ address,name,type,evidence
 0x502470,g_drawStamp,int,frame stamp of the draw contexts
 0x5070b0,g_emptyString,char[],"one zero byte, used wherever an empty text is assigned"
 0x5070b8,g_loadLevelText,char[],_itoa buffer for the load screen level
-0x5070d8,g_loadTextX,float,x of the load screen text
-0x5070dc,g_loadTextY,float,y of the load screen text
+0x5070d8,g_loadTextPosition,Vec2,position of the load screen text; one object with one initialiser (0x403230)
 0x5070e0,g_textLine,char[0x400],line buffer of the text loader
 0x5074e0,g_texts,char*[0x1a3],the loaded texts (GetText)
 0x507b6c,g_currentLanguage,int,language of the loaded texts
@@ -293,12 +292,6 @@ address,name,type,evidence
 0x508c0c,g_menuSelectedColor,DWORD,colour of the selected menu entry
 0x508c14,g_infoTextColor,TA_Black,"0xff000000, colour of the rally info texts"
 0x508c98,g_inCarCameraLookAt,Vec3,copy of preset 6's lookAt
-0x508d94,g_bumperCameraX,float,car->bumperLoc.x
-0x508d98,g_bumperCameraY,float,car->bumperLoc.y
-0x508d9c,g_bumperCameraZ,float,car->bumperLoc.z
-0x508db4,g_interiorCameraX,float,car->interiorLoc.x
-0x508db8,g_interiorCameraY,float,car->interiorLoc.y
-0x508dbc,g_interiorCameraZ,float,car->interiorLoc.z
 0x508f5c,g_inverseGravity,float,1 / 9.81
 0x508f60,g_carsCreated,int,"count of cars built, incremented by Car's constructor"
 0x5093f8,g_tireSetNumberText,char[],itoa buffer for the set number in data/global/dynamics/tire
@@ -415,13 +408,13 @@ address,name,type,evidence
 0x56fbc0,g_sqrtTable,unsigned int[4096],square root lookup table
 0x573bc0,g_reciprocalSqrtTable,int[],1 / sqrt table
 0x577bcc,g_wrappedText,unsigned short[],text buffer of the word wrap
-0x579bd0,g_textPen,HudPoint,pen position of the text output
-0x579bd4,g_textPenY,float,y of the pen position
+0x579bd0,FontPen::end,Vec2,the definition: guarded destructor means a static data member; class name is ours
 0x579bd8,g_printfText,char[0x400],vsprintf buffer of Printf
 0x579fd8,g_printfWideText,unsigned short[0x400],its wide copy
 0x57a7d8,g_printText,unsigned short[0x400],wide text buffer of Print
 0x57b95c,g_modelLoadFlags,int,flags of the model being loaded
 0x57b980,g_identityMatrix,BYTE[],filled by InitIdentityMatrix 0x4b5360
+0x57b980,BasisMatrix::identity,BasisMatrix,the definition: guarded destructor 0x4b5410 means a static data member
 0x57b9c0,g_projectedAxisY,int,second axis of the triangle projection
 0x57b9c4,g_projectedAxisX,int,first axis of the triangle projection
 0x57b9c8,g_otherTriangleC,const float*,third vertex of the second triangle

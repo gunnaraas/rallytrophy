@@ -3,17 +3,29 @@
 #include "unk_4b5140.h"
 #include <math.h>
 
+// 2026-12-24: the _$E block is the initialiser of the static identity matrix (wrapper 0x4b5350, ctor thunk 0x4b5360, atexit
+// registration 0x4b5400, guarded destructor 0x4b5410); the hand-written InitIdentityMatrix is gone.
+// Previous lines: commit 0d22901a.
+BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
+
+// FUNCTION: RALLYTROPHY 0x4b5350
+// SYMBOL: _$E19
+void Anchor4b5350();
+
 // FUNCTION: RALLYTROPHY 0x4b5360
-void InitIdentityMatrix()
-{
-    FV3 c = {0,0,1};
-    FV3 b = {0,1,0};
-    FV3 a = {1,0,0};
-    ((BasisMatrix*)g_identityMatrix)->SetBasis(a,b,c);
-}
+// SYMBOL: _$E15
+void Anchor4b5360();
+
+// FUNCTION: RALLYTROPHY 0x4b5400
+// SYMBOL: _$E18
+void Anchor4b5400();
+
+// FUNCTION: RALLYTROPHY 0x4b5410
+// SYMBOL: _$E16
+void Anchor4b5410();
 
 // FUNCTION: RALLYTROPHY 0x4b5430
-BasisMatrix::BasisMatrix(const FV3& a,const FV3& b,const FV3& c)
+BasisMatrix::BasisMatrix(const Vec3& a,const Vec3& b,const Vec3& c)
 {
     DWORD* d=(DWORD*)m;
     const DWORD* p=(const DWORD*)&a;

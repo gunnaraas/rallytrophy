@@ -213,8 +213,6 @@ void Drivetrain::ResetState()
 }
 
 extern "C" float fun_004a7f30();
-extern float DAT_004e13c4;
-extern float DAT_004e1348;
 
 // original: FUN_0046ae70
 // Vec3Slot built from its three values. The original constructed the spline parameter in one step:

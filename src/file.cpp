@@ -14,7 +14,7 @@ extern const char g_zlibVersion[];          // zlib version string [0x502134]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
-static char g_openPath[0x200];   // 0x56baa4: scratch path of File::OpenArchiveEntry
+static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;

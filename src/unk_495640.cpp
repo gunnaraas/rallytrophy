@@ -87,7 +87,6 @@ void TraceAxisGuid(const GUID* type)
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
 // otherwise the matching input.ini axis range. Evidence:
 // ev_825188dc1a8a079e74990b56fb8aad7b0c8a9d2859529c45eb9182ca2c534d25.
-extern float DAT_004e1348;
 static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 // FUNCTION: RALLYTROPHY 0x495410
 // One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
@@ -112,10 +111,10 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 *min = (float)range.min;
                 *scale = (float)(range.max - range.min);
             }
-            if (fabsf(*scale) < DAT_004e1348) {
+            if (fabsf(*scale) < 1.0f) {
                 *scale = 1.0f;
             } else {
-                *scale = DAT_004e1348 / *scale;
+                *scale = 1.0f / *scale;
             }
             ok = true;
         }
@@ -1305,6 +1304,11 @@ typedef void Generated_496fa0();
 // SYMBOL: ?flush@@YAAAVostream@@AAV1@@Z
 // flush(ostream&) from iostream.h
 typedef void Generated_4970e0();
+
+// FUNCTION: RALLYTROPHY 0x497f80
+// SYMBOL: ??1?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAE@XZ
+// std::vector<InputDevice>::~vector (called from the unwind funclets of ControllerInput's ctor / dtor)
+typedef void Generated_497f80();
 
 // FUNCTION: RALLYTROPHY 0x497fb0
 // SYMBOL: ?size@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QBEIXZ

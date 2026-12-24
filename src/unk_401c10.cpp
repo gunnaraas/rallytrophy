@@ -159,7 +159,6 @@ void MeshSet::Load(ModelFile* file)
 
 
 extern int g_reciprocalSqrtTable[];  // 0x573bc0
-extern float DAT_004e1348, DAT_004e134c;
 
 static __forceinline int RoundF(float v)
 {
@@ -199,7 +198,7 @@ void MeshSet::Interp(float t)
         x = frames * t;
         idx = RoundF((float)floor(x));
         if (idx == frames) {
-            f = DAT_004e134c;
+            f = 0.0f;
             idx = 0;
         } else {
             f = (float)(x - floor(x));
@@ -219,7 +218,7 @@ void MeshSet::Interp(float t)
         nxt2 = frames - 1; // the last frame doubles as the clamp limit
         if (idx >= nxt2) {
             idx = frames - 2;
-            f = DAT_004e1348;
+            f = 1.0f;
         }
         if (idx < 1)
             prev = 0;

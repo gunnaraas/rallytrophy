@@ -31,6 +31,16 @@
 // included after the particle pool.
 #include <iostream>
 
+// Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
+int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
+int g_sampleRates[3] = {11025, 22050, 44100};            // 0x5015b0
+int g_viewDistanceByLevel[5] = {0, 20, 30, 30, 40};      // 0x5015bc
+int g_trackDetailByLevel[5] = {0, 1, 2, 3, 3};           // 0x5015d0
+int g_reflectionByLevel[5] = {0, 0, 1, 1, 1};            // 0x5015e4
+int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
+int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
+int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
+
 // The display adapter list (DAT_0056b968, declared as an Array<AdapterEntry> in rallytrophy.h): preallocates 64
 // entries and frees the storage in an inline destructor. Defined under its own name here, because making the
 // derived class visible in rallytrophy.h shifts the code generated for unrelated files (SnowFall::SnowFall).

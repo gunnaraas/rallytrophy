@@ -187,7 +187,7 @@ void DrawContext::DrawViews(DrawDevice* device, void* view)
     DAT_00581dc4.Fill(0, &zero);
     zero = 0;
     DAT_00581dd4.Fill(0, &zero);
-    g_savedRenderStateB = device->Slot88(0xb);
+    g_drawQueue.zero = device->Slot88(0xb);
     device->Slota0(&unk188);
     if (unk178.mode) {
         device->Slot84(0xd, 1);

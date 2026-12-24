@@ -6,8 +6,6 @@
 #include <math.h>
 #include <string.h>
 
-extern float DAT_004e134c;
-extern float DAT_004e1348;
 
 // FUNCTION: RALLYTROPHY 0x4ba440
 // Three empty-destructor members (header) reproduce the original EH state 3 after the base constructor.

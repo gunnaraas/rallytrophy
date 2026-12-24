@@ -63,10 +63,8 @@
 // 2026-12-14 (TU split, iteration 172): four small TUs (unk_40b8d0.cpp, unk_40c520.cpp, unk_40c6f0.cpp); the Stage body 0x40c790..0x4110c0 is pair-free and stays one file.
 
 
-extern float DAT_004e138c;
 
-extern float g_drawDistance, DAT_004e139c, DAT_004e13c8, DAT_004e1348, DAT_004e134c;  // 0x5012f8
-extern float DAT_004e13c4, DAT_004e1390, DAT_004e138c;
+extern float g_drawDistance;  // 0x5012f8
 extern char g_stageNumberText[];            // _itoa scratch buffer [0x508440]
 extern int g_trackDetail, g_arcadeMode;  // 0x50141c, 0x501458
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
@@ -230,7 +228,7 @@ struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: m
 
 // 2026-12-23 (iteration 323): NameOf (node name or "") retired: Stage::Stage reads the name with std::string::c_str(). Previous lines: commit 1a3dffb7.
 
-extern float DAT_004e13b4;
+static const float kCellMargin = 15.0f;   // 0x004e13b4
 
 static __forceinline int RoundF(float v)
 {
@@ -939,7 +937,7 @@ void StageGrid::FillCells()
 {
     float invW = 1.0f / cellW;
     // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
-    int mbits = *(int*)&DAT_004e13b4;
+    int mbits = *(int*)&kCellMargin;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
     float invH = 1.0f / cellH;
@@ -1614,8 +1612,8 @@ StageLoader* Stage::Cell(float* pos)
 // FUNCTION: RALLYTROPHY 0x4110c0
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - vec164.x) / vec188.x - DAT_004e138c);
-    int cz = RoundF((pos[2] - vec164.z) / vec188.z - DAT_004e138c);
+    int cx = RoundF((pos[0] - vec164.x) / vec188.x - 0.5f);
+    int cz = RoundF((pos[2] - vec164.z) / vec188.z - 0.5f);
     if (cx < 0)
         cx = 0;
     else if (cx >= gridCols)

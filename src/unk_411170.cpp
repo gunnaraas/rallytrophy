@@ -223,7 +223,7 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 
 extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
 extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
-extern float DAT_004e13a8, DAT_004e13a0, g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
+extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
 extern int g_gameMode, DAT_00501460, g_difficulty;  // 0x501464, 0x50132c
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]

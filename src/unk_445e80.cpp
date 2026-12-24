@@ -212,7 +212,7 @@ extern int g_arcadeMode;  // 0x501458
 static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
 static float SMI_TITLEY = 142.0f; // 0x4f9f88
 static float SMI_RALLYY = 630.0f; // 0x4f9f90
-extern int g_rallyTabTextIds[];             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
+int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.

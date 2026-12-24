@@ -285,8 +285,6 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
     boundsA.b *= 1.1f;
 }
 
-extern float DAT_004e1f38;
-extern float DAT_004e1348;
 
 // original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
@@ -294,14 +292,14 @@ extern float DAT_004e1348;
 // History: analysis/history/unk_46d830.md
 void CarRain::Update(float dt)
 {
-    float step = dt / DAT_004e1f38;
+    float step = dt / kDropPeriod;
     int n = dropCount;
     if (n > 0) {
         CarDrop* d = drops;
         for (int left = n; left; left--, d++) {
             float phase;
             d->phase = (phase = step + d->phase);
-            if (!(phase < DAT_004e1348)) {
+            if (!(phase < 1.0f)) {
                 d->phase = phase - (float)floor(phase);
                 Respawn(d);
             }

@@ -9,7 +9,6 @@
 #include "unk_414750.h"
 
 struct F3 { float x, y, z; };
-extern float DAT_004e13e0;
 
 // FUNCTION: RALLYTROPHY 0x414870
 // Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
@@ -22,7 +21,7 @@ extern float DAT_004e13e0;
 Camera* Stage::FindCameraZone(const float* p)
 {
     Camera* found = 0;
-    double best = DAT_004e13e0;
+    float best = 1000000.0f;   // 2026-12-24 (iteration 339): was a double. Previous line: commit 49036c08.
     float d2;
     for (Camera** it = cameraZones.begin(); it != cameraZones.end(); ++it) {
         Camera* z = *it;

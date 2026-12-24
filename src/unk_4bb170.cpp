@@ -84,7 +84,7 @@ void Anchor4bb240();
 #include "unk_4b7a40.h"
 #include "unk_4bb3a0.h"
 
-extern float DAT_004e1348, DAT_004e134c, DAT_004e138c, DAT_004e1ff4, DAT_004e2058;
+extern float DAT_004e134c;
 // 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
 #if 0
 void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
@@ -184,7 +184,7 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
     if (t->texture != 0)
         m = t->texture->alphaImage;
     if (m == 0)
-        return DAT_004e1348;
+        return 1.0f;
     {
         float* a = &verts[tri[0]].position.x;
         float* b = &verts[tri[1]].position.x;
@@ -194,8 +194,8 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
         float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * (float)m->width - 0.5f;
         float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * (float)m->height - 0.5f;
         if (t->flags & 4) {
-            if (fu < DAT_004e134c)
-                fu = DAT_004e134c;
+            if (fu < 0.0f)
+                fu = 0.0f;
             else {
                 float lim = (float)(m->width - 1);
                 if (!(fu < lim))
@@ -203,7 +203,7 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
             }
         }
         if (t->flags & 8) {
-            if (fv < DAT_004e134c)
+            if (fv < 0.0f)
                 fv = 0.0f;
             else {
                 float lim = (float)(m->height - 1);
@@ -219,17 +219,18 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
         float fx = (float)(iu & 0xffff) * 0.0000152587890625f;
         float fy = (float)(iv & 0xffff) * 0.0000152587890625f;
         int r0 = m->pitch * row0;
-        double acc = DAT_004e134c;
+        // 2026-12-24 (iteration 339): acc is a float, no double casts of fx / fy. Previous lines: commit 49036c08.
+        float acc = 0.0f;
         int r1 = ((m->height - 1U) & (row0 + 1)) * m->pitch;
         if (m->data[r0 + (col0 >> 3)] & (1 << (col0 & 7)))
-            acc = (DAT_004e1348 - (double)fx) * (DAT_004e1348 - (double)fy);
+            acc = (1.0f - fx) * (1.0f - fy);
         if (m->data[r0 + (u1 >> 3)] & (1 << (u1 & 7)))
-            acc = (DAT_004e1348 - (double)fy) * (double)fx + acc;
+            acc = (1.0f - fy) * fx + acc;
         if (m->data[r1 + (col0 >> 3)] & (1 << (col0 & 7)))
-            acc = (DAT_004e1348 - (double)fx) * (double)fy + acc;
+            acc = (1.0f - fx) * fy + acc;
         if (m->data[r1 + (u1 >> 3)] & (1 << (u1 & 7)))
-            acc = (double)fy * (double)fx + acc;
-        return (float)acc;
+            acc = fy * fx + acc;
+        return acc;
     }
 }
 
@@ -264,8 +265,7 @@ struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
 #endif
 struct TraceSeg : SegmentInfo { TraceSeg() {} ~TraceSeg() {} };
-extern float DAT_004e134c, DAT_004e1348;
-extern double DAT_004e2a98; // 0.0001
+extern float DAT_004e134c;
 // 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
 #if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
@@ -365,13 +365,13 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                         if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
                             && (t = DotZYX(start, rec->normal) - rec->offset,
                                 t2 = DotZYX(seg->b, rec->normal) - rec->offset,
-                                t2 * t <= DAT_004e134c)))
+                                t2 * t <= 0.0f)))
                             continue;
                         den = DotZYX(seg->diff, rec->normal);
-                        if (!(DAT_004e2a98 <= (float)fabs(den)))
+                        if (!((double)0.0001f <= (float)fabs(den)))
                             continue;
                         t = -(t / den);
-                        if (!(t >= DAT_004e134c && t <= DAT_004e1348))
+                        if (!(t >= 0.0f && t <= 1.0f))
                             continue;
                         Vec3 hit = start;
                         AddTo(hit, t * *(Vec3*)seg->diff);
@@ -391,7 +391,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit.x) + DAT_00581e20;
                             break;
                         }
-                        if (DAT_00581e20 >= DAT_004e1348)
+                        if (DAT_00581e20 >= 1.0f)
                             return DAT_004e134c;
                     }
                 }

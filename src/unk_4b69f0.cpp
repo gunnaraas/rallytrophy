@@ -7,17 +7,13 @@
 #include "unk_40c280.h"
 extern int g_messageLoopRunning;  // 0x50243c
 extern MSG g_message;  // 0x57b9d8
-extern BOOL (WINAPI *DAT_004e1198)(LPMSG,HWND,UINT,UINT,UINT);
-extern LRESULT (WINAPI *DAT_004e1194)(const MSG*);
-extern BOOL (WINAPI *DAT_004e1190)(const MSG*);
-extern void (__cdecl *DAT_0059b2f8)();
 // FUNCTION: RALLYTROPHY 0x4b69f0
 int __cdecl PumpMessages(int wait)
 {
     if(!g_messageLoopRunning)return 0;
-    BOOL (WINAPI *peek)(LPMSG,HWND,UINT,UINT,UINT)=DAT_004e1198;
-    BOOL (WINAPI *translate)(const MSG*)=DAT_004e1190;
-    LRESULT (WINAPI *dispatch)(const MSG*)=DAT_004e1194;
+    BOOL (WINAPI *peek)(LPMSG,HWND,UINT,UINT,UINT)=PeekMessageA;
+    BOOL (WINAPI *translate)(const MSG*)=TranslateMessage;
+    LRESULT (WINAPI *dispatch)(const MSG*)=DispatchMessageA;
     int waiting=wait!=0;
     int r;
     while((r=peek(&g_message,0,0,0,1))==1 || waiting) {
@@ -26,7 +22,7 @@ int __cdecl PumpMessages(int wait)
             translate(&g_message);dispatch(&g_message);
         } else if(waiting) {
             if(*(char*)(wait+0x28))break;
-            DAT_0059b2f8();
+            WaitMessage();
         }
     }
     return g_messageLoopRunning;

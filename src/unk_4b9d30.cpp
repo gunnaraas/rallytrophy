@@ -6,13 +6,6 @@
 #include "vec3.h"
 #include "vec2.h"
 
-extern float DAT_004e1398;
-extern float DAT_004e1348;
-extern float DAT_004e1be8;
-extern float DAT_004e138c;
-extern float DAT_004e1e88;
-extern double DAT_004e2a20;
-extern double DAT_004e2a18;
 
 // 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945):
 #if 0
@@ -215,7 +208,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     ScenePoint w;
     float x = cam->world.m[8];
     float z = cam->world.m[10];
-    if (x * x + z * z < DAT_004e1398) {
+    if (x * x + z * z < 0.001f) {
         x = cam->world.m[4];
         z = cam->world.m[6];
     }
@@ -226,7 +219,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
       // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
     float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
 #endif
-    float uOffset = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
+    float uOffset = (float)((atan2(z, x) + 3.1415927f) * (1.0 / 3.1415927f));
 
     X87XformT(&w.x, centre, body->local.m, &body->position.x);
     SceneTransform axes, invAxes, clip, q;
@@ -246,21 +239,21 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
 #endif
     double dy = axes.m[9], dz = axes.m[10];
-    double dk = DAT_004e1348 / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
+    double dk = 1.0f / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
     axes.m[8] = (float)dk * axes.m[8];
     axes.m[9] = axes.m[9] * dk;
     axes.m[10] = axes.m[10] * dk;
     axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
     X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
     double az = axes.m[2], ay = axes.m[1];
-    double ak = DAT_004e1348 / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
+    double ak = 1.0f / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
     axes.m[0] = axes.m[0] * ak;
     axes.m[1] = axes.m[1] * ak;
     axes.m[2] = axes.m[2] * ak;
     X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
     axes.Row(3) = cam->position;
     double uy = axes.m[5], uz = axes.m[6];
-    double uk = DAT_004e1348 / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+    double uk = 1.0f / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
     axes.m[4] = (float)uk * axes.m[4];
     axes.m[5] = axes.m[5] * uk;
     axes.m[6] = axes.m[6] * uk;
@@ -270,31 +263,31 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
     clip.Multiply(&body->world, &invAxes);
 
-    float k = DAT_004e1be8 / radius;
+    float k = 0.3f / radius;
     for (int j = 0; j < 16; j++)
         q.m[j] = clip.m[j];
     float* cl = clip.m;
     unsigned i = 0;
     std::vector<ShadowMesh*>::iterator it = meshes.begin();
-    cl[0] = cl[0] * k * DAT_004e138c;
+    cl[0] = cl[0] * k * 0.5f;
     cl[1] = cl[1] * k;
-    cl[4] = cl[4] * k * DAT_004e138c;
+    cl[4] = cl[4] * k * 0.5f;
     cl[5] = cl[5] * k;
-    cl[8] = cl[8] * k * DAT_004e138c;
+    cl[8] = cl[8] * k * 0.5f;
     cl[9] = cl[9] * k;
-    cl[12] = cl[12] * k * DAT_004e138c;
+    cl[12] = cl[12] * k * 0.5f;
     cl[13] = cl[13] * k;
-    q.m[0] = q.m[0] * DAT_004e1e88;
-    q.m[1] = q.m[1] * DAT_004e1be8;
-    q.m[4] = q.m[4] * DAT_004e1e88;
-    q.m[5] = q.m[5] * DAT_004e1be8;
-    q.m[8] = q.m[8] * DAT_004e1e88;
-    q.m[9] = q.m[9] * DAT_004e1be8;
+    q.m[0] = q.m[0] * 0.15f;
+    q.m[1] = q.m[1] * 0.3f;
+    q.m[4] = q.m[4] * 0.15f;
+    q.m[5] = q.m[5] * 0.3f;
+    q.m[8] = q.m[8] * 0.15f;
+    q.m[9] = q.m[9] * 0.3f;
 #if 0 // 2026-12-22 (iteration 293): uOffset (see above). Old line:
     float f4 = cl[12] + ang;
 #endif
     uOffset += cl[12];
-    float f8 = DAT_004e138c - cl[13];
+    float f8 = 0.5f - cl[13];
     for (; i < (unsigned)meshes.size(); i++, it++) {
         ShadowMesh* m = *it;
         ShadowVertex* v = m->verts;

@@ -242,18 +242,17 @@ struct H4D_Str {
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-extern float DAT_004e15e4;   // 212.0f
-extern float DAT_004e1614;   // 251.0f
-extern float DAT_004e161c;   // 333.0f
-extern float DAT_004e15f0;   // 247.0f
-extern float DAT_004e15f8;   // 613.0f
-extern float DAT_004e1620;   // 261.0f
-extern float DAT_004e1624;   // 293.0f
-extern float DAT_004e1618;   // 366.0f
-extern float DAT_004e15e8;   // 227.0f
-extern float DAT_004e15ec;   // 243.0f
-extern float DAT_004e15d0;   // 32.0f
-static float H4D_X0 = 212.0f, H4D_Y0 = 251.0f, H4D_W = 1024.0f, H4D_H = 512.0f;
+static const float H4D_ROWSTEP = 32.0f;   // 0x004e15d0
+static const float H4D_COLRANK = 227.0f;   // 0x004e15e8
+static const float H4D_COLFLAG = 243.0f;   // 0x004e15ec
+static const float H4D_HEADX = 247.0f;   // 0x004e15f0
+static const float H4D_TITLEX = 613.0f;   // 0x004e15f8
+static const float H4D_ROWY = 366.0f;   // 0x004e1618
+static const float H4D_HEADY = 333.0f;   // 0x004e161c
+static const float H4D_RALLYY = 261.0f;   // 0x004e1620
+static const float H4D_STAGEY = 293.0f;   // 0x004e1624
+// 2026-12-24 (iteration 339): constants of this file (0x4e15e4, 0x4e1614); the size 1024 x 512 reads the program's shared literals. Previous line: commit 49036c08.
+static const float H4D_X0 = 212.0f, H4D_Y0 = 251.0f;
 // H4D_TIMEOFS (73.0f, 0x4e165c) and H4D_DATEOFS (64.0f, 0x4e1658) are pooled float literals in the original: written as the literals (iteration 188).
 static float H4D_COLNAME = 277.0f, H4D_COLCLASS = 516.0f, H4D_COLTIME = 723.0f, H4D_COLDATE = 875.0f;
 
@@ -689,23 +688,23 @@ void GameScreen1E9C::DrawRanking()
     char timeBuf[0x20];
     char buf[0x20];
     WrappedGlyphFont* text = m_game->rankText; // 2026-12-15 (iteration 241): was `((GameView*)m_game)->rankText` (MenuGame names 0x1390bc too)
-    pos[0].x = pos[3].x = DAT_004e15e4 * g_screenScaleX;
+    pos[0].x = pos[3].x = H4D_X0 * g_screenScaleX;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].y = pos[1].y = DAT_004e1614 * g_screenScaleY;
+    pos[0].y = pos[1].y = H4D_Y0 * g_screenScaleY;
     // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
-    pos[1].x = pos[2].x = (H4D_W + H4D_X0) * g_screenScaleX;
-    pos[2].y = pos[3].y = (H4D_H + H4D_Y0) * g_screenScaleY;
+    pos[1].x = pos[2].x = (H4D_X0 + 1024.0f) * g_screenScaleX;
+    pos[2].y = pos[3].y = (H4D_Y0 + 512.0f) * g_screenScaleY;
     color.value = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
     g_renderDevice->vf35(box);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     text->color.value = color.value;
-    float y = DAT_004e161c * g_screenScaleY;
-    float x = DAT_004e15f0 * g_screenScaleX;
+    float y = H4D_HEADY * g_screenScaleY;
+    float x = H4D_HEADX * g_screenScaleX;
     text->Printf(g_renderDevice, x, y, GetText(0x95));
     x = H4D_COLCLASS * g_screenScaleX;
     text->Printf(g_renderDevice, x, y, GetText(0x61));
@@ -717,14 +716,14 @@ void GameScreen1E9C::DrawRanking()
     }
     x = H4D_COLDATE * g_screenScaleX;
     text->Printf(g_renderDevice, x, y, GetText(0xb4));
-    x = DAT_004e15f8 * g_screenScaleX;
-    y = DAT_004e1620 * g_screenScaleY;
+    x = H4D_TITLEX * g_screenScaleX;
+    y = H4D_RALLYY * g_screenScaleY;
     line.Assign(GetText(0x19));
     line.Append(": ");
     line.Append(GetText(0xb4 + rally));
     text->Printf(g_renderDevice, x, y, line.c_str());
-    x = DAT_004e15f8 * g_screenScaleX;
-    y = DAT_004e1624 * g_screenScaleY;
+    x = H4D_TITLEX * g_screenScaleX;
+    y = H4D_STAGEY * g_screenScaleY;
     line.Assign(GetText(0xf9));
     line.Append(": ");
     if (mode == 0) {
@@ -741,7 +740,7 @@ void GameScreen1E9C::DrawRanking()
     }
     color.value = g_menuItemColor;
     text->color.value = color.value;
-    y = DAT_004e1618 * g_screenScaleY;
+    y = H4D_ROWY * g_screenScaleY;
     // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
     // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).
     for (int i = 0; i < 10; i++) {
@@ -755,10 +754,10 @@ void GameScreen1E9C::DrawRanking()
         } else {
             rec = m_game->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
         }
-        x = DAT_004e15e8 * g_screenScaleX;
+        x = H4D_COLRANK * g_screenScaleX;
         itoa(i + 1, buf, 10);
         text->Printf(g_renderDevice, x - text->GetWidth(buf, 0) * 0.5f, y, buf);
-        DrawFlag(DAT_004e15ec * g_screenScaleX, y, (char)rec->unk1e);
+        DrawFlag(H4D_COLFLAG * g_screenScaleX, y, (char)rec->unk1e);
         text->SetScaleX(1.0f);
         float w = text->GetWidth(rec->name, 0);
         float k = (H4D_COLCLASS - H4D_COLNAME - 10.0f) / w;
@@ -776,7 +775,7 @@ void GameScreen1E9C::DrawRanking()
         x = (H4D_COLDATE + 64.0f) * g_screenScaleX;
         GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->unk20, NULL, timeBuf, 0x20);
         text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScaleX * 0.5f, y, timeBuf);
-        y += DAT_004e15d0 * g_screenScaleY;
+        y += H4D_ROWSTEP * g_screenScaleY;
     }
 }
 

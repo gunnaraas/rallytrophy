@@ -12481,3 +12481,18 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Real type tried, bytes differ (undone): TextureLoader (InitEnvironment 6 -> 737), C_Item (0x424960), PtrVec (Car::Car, 61 bytes short), BlkVec (ReadBlock), CacheBatch, DrawVec, CreditVector, H4c_Vec, TSE_View, H2c_* (0x4286d0),
   ModelBufferVector in UploadVertices, MeshChunkVec::Ins (0x4a6ac0, 3 bytes). About 55 string stand-ins tried directly: 3 converted, most others change size or need conversion by hand.
 - Open: MeshChunk -> DynamicMesh (2), StageGrid::Cell (1). The Release rows are folded bodies with correct declarations; SunMeshList is a documented fakematch.
+
+## Iteration 339, third part (the missing functions, literals, a link with real data) (2026-12-24)
+
+- THE TOTAL IS NOW 2099 (was 2085): 9 functions the lists had missed and 5 initialiser entries, all exact. 0x4bcd50 DrawCompare, 0x497f80 vector<InputDevice> destructor, 0x4301b0 GameScreen24FC::Draw, 0x424590 MenuScreen8DC::Setup,
+  0x4208c0 StageScreen::Setup, and the destructors of four static objects (0x403260, 0x4205d0, 0x4aac00, 0x4b5410). STILL MISSING: ModelObject 0x4a6e50, 0x4a70e0, 0x4a7170 (being written); linkcheck lists 5 untracked pieces.
+- Static data members: VC6 guards the destructor of a static data MEMBER only; a guarded initialiser is evidence for one (FontPen::end 0x579bd0, BasisMatrix::identity 0x57b980).
+- 240 of 242 placeholder float names became literals (163) or static const (77). MEASURED: the original's linker pools float literals across objects (335 of 361 values have one address); a second address for a value means a named
+  constant. (reloccheck.py's comment "no pooling" is wrong.) As literals such constants give other code or swapped operands that match.py masks. Left: AIDriver::ObstacleSideDistance, TraceNodeSweep (one each).
+- tools/mkdata.py writes build/gamedata.obj from the user's own exe (never commit it); tools/mkimplib.py writes import libraries for mss32, binkw32, dinput8. linkcheck.py --with-data: 355 names left (261 alias, 70 folded, 21 library,
+  3 unknown). With aliases generated for these the audit's link failed on 12 names, 7 of which are written now.
+- 22 tables defined in source; hidden imports have their API names (the SecuROM slot DAT_0059b2f8 is several APIs); bumper and interior camera globals are CameraTable::presets[7] and [8].position.
+- LEFT for a running image: 14 variables with two storages (unk_46fdf0's shadow planes and matrices, unk_4b7a40's draw queue members), 23 vtable slots, 8 missing and 19 extra initialisers, ignored /alternatename, no resources. Unclaimed data
+  0x500e9c..0x5012d0: a pace-note table.
+- SetupDlgProc (0x4a2440) flipped after the merge and was settled by moving GetDefaultPoint and AnsiToWide into unk_481390.h; it was exact at +2 to +46 symbols except 9, 29, 34. Parameter names in member declarations do not count there.
+- phantoms 211 -> 214: StrT::assign, InlStr::Grow, InlStr::Eos (stand-ins StageScreen::Setup needs; with four real std::string members Setup is exact but Layout 0x421fa0 is not). To be removed with the string work.

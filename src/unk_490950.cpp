@@ -238,8 +238,8 @@ extern int g_opponentDetail;  // 0x501420
 extern int g_playerDetail;  // 0x501424
 extern int g_effectDetail;  // 0x501428
 extern int g_reflectionDetail;  // 0x50142c
-extern int g_opponentReflectionLimit[];  // 0x4ff5dc
-extern int g_opponentEffectLimit[];  // 0x4ff5f0
+int g_opponentReflectionLimit[5] = {0, 0, 1, 1, 2};  // 0x4ff5dc
+int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 extern int g_networkGame;  // 0x501454
 extern int g_arcadeMode;  // 0x501458
 

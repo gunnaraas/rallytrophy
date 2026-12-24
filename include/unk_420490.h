@@ -68,6 +68,8 @@ public:
     }
     static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
     void Tidy(bool built);             // 0x402700
+    void assign(const char* text, unsigned int count); // 0x404ba0 (std::string::assign, the same stand-in)
+    StrT& operator=(const char* text);       // src/unk_420490.cpp
     std::allocator<char> alloc;
     char* ptr;
     unsigned int len;
@@ -76,6 +78,9 @@ public:
 
 class InlStr {
 public:
+    bool Grow(unsigned int size, bool trim);   // 0x402980 (std::string::_Grow)
+    void Eos(unsigned int size);               // 0x402960 (std::string::_Eos)
+    InlStr& operator=(const char* text);       // src/unk_420490.cpp (a stand-in for std::string's)
     InlStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; }
     ~InlStr()
     {
@@ -183,7 +188,10 @@ public:
     void DrawBook(StageEntry* e, int flag);  // 0x4239c0
 
     StrT title;                        // 0x20
-    BYTE unk30[0x14];
+    int unk30[2];                      // 0x30
+    float textScaleX;                  // 0x38: screen width / 1024 * 32
+    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    int unk40;                         // 0x40: -1 after Setup
     std::string names[8];              // 0x44: eh vector ctor 0x4c11f4
     InlStr strA;                       // 0xc4
     InlStr strB;                       // 0xd4

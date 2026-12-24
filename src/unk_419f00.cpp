@@ -15,7 +15,6 @@
 #include "unk_41a890.h"
 
 extern "C" void fun_004bd000(void* p);
-extern float DAT_004e1348;
 struct ColSrc { int f[11]; char flag; };
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -60,7 +59,6 @@ public:
 };
 
 extern "C" void fun_004bd000(void* p);
-extern float DAT_004e134c, DAT_004e1348;
 extern int g_colModelVertexCount, g_colModelTriangleCount, g_colModelIntCount;  // 0x508504, 0x508508, 0x50850c
 
 // Raw view of a ColTri (0x40 bytes).
@@ -103,7 +101,6 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
             TR.e[K] = id; }
 #endif
 
-extern float DAT_004e1348, DAT_004e138c;
 struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; // operator- is 0x414330
 // Triangle layout inside ColModel::tris: vertex pointers at 0x28, edge-int pointers at 0x34.
 struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
@@ -186,14 +183,14 @@ ColModel::ColModel(void* meshp, int)
             Vec3 d = *p2;
             Vec3* p1 = &vb[ia];
             d -= *p1;
-            if (EdgeLengthSq(d) > DAT_004e134c) {
+            if (EdgeLengthSq(d) > 0.0f) {
                 Vec3* p3 = &vb[ic];
                 d = *p3;
                 d -= *p2;
-                if (EdgeLengthSq(d) > DAT_004e134c) {
+                if (EdgeLengthSq(d) > 0.0f) {
                     d = *p1;
                     d -= *p3;
-                    if (EdgeLengthSq(d) > DAT_004e134c) {
+                    if (EdgeLengthSq(d) > 0.0f) {
                         nTris++;
                         triOk[i] = 1;
                         remap[tp->a] = 1;
@@ -303,7 +300,7 @@ ColModel::ColModel(void* meshp, int)
         Vec3* pa = &VP(&vv[a]);
         ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
-        if (tris[i].radius == DAT_004e134c) {
+        if (tris[i].radius == 0.0f) {
             tris[i].id = 0x13;
             pad24 = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
@@ -334,7 +331,7 @@ ColModel::ColModel(void* meshp, int)
             TR.n[2] = kk * TR.n[2];
 #endif
             ColVec& m = tris[i].n;
-            m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+            m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         }
         // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
         // vertex before the normal: 761 -> 645 differing). Old lines:
@@ -503,7 +500,7 @@ ColModel::ColModel(void* mesh, int a, int b)
         vf[10] = vf[0xe] = vf[0x12] = vf[0x16] = p[1];
         vf[0xb] = vf[0xf] = p[5];
         vf[0x13] = vf[0x17] = p[2];
-        float m = p[2]; m += p[5]; m *= DAT_004e138c;
+        float m = p[2]; m += p[5]; m *= 0.5f;
         vf[7] = m;
         vf[3] = m;
         for (int i = 0; i < 6; i++) {
@@ -570,7 +567,7 @@ ColModel::ColModel(void* mesh, int a, int b)
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         ColVec& m = tris[i].n;
-        m *= DAT_004e1348 / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+        m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
         tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
@@ -709,7 +706,7 @@ void ColModel::Transform(float* m, float* t)
         {
             float c = q->z, b = q->y, a = q->x;
             float len = (float)sqrt(a * a + b * b + c * c);
-            *q *= DAT_004e1348 / len;
+            *q *= 1.0f / len;
         }
         tr->d = tr->n.Dot(*(ColVec*)&tr->v[0]->x);
         ColTransform(tr->c, &c->x, M);

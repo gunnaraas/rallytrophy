@@ -156,9 +156,9 @@ extern int g_renderToTexture;               // nonzero: the device can render in
 extern int DAT_005012f0;
 extern int g_alphaBlendingOff;               // render state 0xb (set when detail [6] is off) [0x5012f4]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-extern float DAT_004e15a8;   // 54.0f
-extern float DAT_004e15ac;   // 142.0f
-extern float DAT_004e15a0;   // 520.0f
+static const float kListX = 520.0f;   // 0x004e15a0
+static const float kTitleX = 54.0f;   // 0x004e15a8
+static const float kTitleY = 142.0f;   // 0x004e15ac
 extern float g_drawDistance;             // draw distance [0x5012f8]
 
 // original: FUN_0042a210
@@ -394,7 +394,7 @@ int MenuScreen2A8::Frame()
             text->SetColorObj(Color(g_menuTitleColor));
             text->scaleX = g_screenScaleX * 2.0f;
             text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, DAT_004e15a8 * g_screenScaleX, DAT_004e15ac * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             game->DrawLineBox(517.0f, 243.0f);
             HudPoint scale = *game->GetScale();
@@ -408,7 +408,7 @@ int MenuScreen2A8::Frame()
                 text->color.value = col.v;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 HudPoint pos;
-                pos.x = DAT_004e15a0 * g_screenScaleX;
+                pos.x = kListX * g_screenScaleX;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

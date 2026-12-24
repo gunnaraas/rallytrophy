@@ -10,7 +10,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-extern float DAT_004e1348;
 extern "C" void fun_004c1404();
 extern "C" void fun_004c1998();
 
@@ -223,7 +222,7 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
         do {
             float age;
             d->age = (age = step + d->age);
-            bool recycle = age >= DAT_004e1348;
+            bool recycle = age >= 1.0f;
             if (!recycle) {
                 RainSpot* sp = d->spot;
                 recycle = (sp->angleA >= xMin && sp->angleA <= xMax)

@@ -60,6 +60,74 @@ void DrawQueue::Flush(DrawDevice* device, int flag)
     b.resize(0);
 }
 
+// FUNCTION: RALLYTROPHY 0x4bcd50
+// Sort order of the opaque list: texture stages, render state, material, matrix, then depth.
+int __cdecl DrawCompare(const void* pa, const void* pb)
+{
+    const QItem* a = *(const QItem* const*)pa;
+    const QItem* b = *(const QItem* const*)pb;
+    const QMaterial* ma = a->material;
+    const QMaterial* mb = b->material;
+    int result = 0;
+    unsigned ia = 0, ib = 0;
+    const QStage* sa = ma->stage[0];
+    const QStage* sb = mb->stage[0];
+    if (sa != sb) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if ((sa = ma->stage[1]) != (sb = mb->stage[1])) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if ((sa = ma->stage[2]) != (sb = mb->stage[2])) {
+        if (sa)
+            ia = sa->id;
+        if (sb)
+            ib = sb->id;
+        if (ia < ib)
+            result = -1;
+        else if (ia > ib)
+            result = 1;
+    } else if (a->state0 != b->state0) {
+        if (a->state0 < b->state0)
+            result = -1;
+        else if (a->state0 > b->state0)
+            result = 1;
+    } else if (a->state1 != b->state1) {
+        if (a->state1 < b->state1)
+            result = -1;
+        else if (a->state1 > b->state1)
+            result = 1;
+    } else if (ma != mb) {
+        if (ma < mb)
+            result = -1;
+        else if (ma > mb)
+            result = 1;
+    } else if (a->matrix != b->matrix) {
+        if (a->matrix < b->matrix)
+            result = -1;
+        else if (a->matrix > b->matrix)
+            result = 1;
+    } else {
+        if (a->depth < b->depth)
+            result = -1;
+        else if (a->depth > b->depth)
+            result = 1;
+    }
+    return result;
+}
+
 // FUNCTION: RALLYTROPHY 0x4bce80
 // Draws and clears the overlay list (c), recording how many items it held.
 void DrawQueue::Begin(DrawDevice* device)

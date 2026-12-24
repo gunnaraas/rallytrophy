@@ -4,6 +4,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_478be0.h"           // EffectTables
 #include "unk_46c2c0.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
 #include "unk_479170.h"
 #include <math.h>
@@ -25,7 +26,6 @@ extern float g_uvOffsets16[];  // 0x561b98
 extern float g_uvOffsets8[];  // 0x561b78
 extern const float DAT_004e2178[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125
 extern float g_uvCells16[];  // 0x561cb8
-extern float DAT_00561ca0[];
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
 static const float DAMP_BASE[5] = { 0.5f, 0.5f, 0.35f, 0.5f, 0.3f }; // 0x4e2150
@@ -230,8 +230,8 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
             int col = p->frame & 3;
             int row = p->frame >> 4;
             if (row == 0x13 || row == 0x15) {
-                v[0].u = v[3].u = DAT_00561ca0[0] + g_uvOffsets8[col * 2];
-                v[0].v = v[1].v = DAT_00561ca0[1] + g_uvOffsets8[col * 2 + 1];
+                v[0].u = v[3].u = EffectTables::uv4x4a[13].x + g_uvOffsets8[col * 2];
+                v[0].v = v[1].v = EffectTables::uv4x4a[13].y + g_uvOffsets8[col * 2 + 1];
             } else {
                 v[0].u = v[3].u = g_uvOffsets16[col * 2] + g_uvCells16[row * 2];
                 v[0].v = v[1].v = g_uvOffsets16[col * 2 + 1] + g_uvCells16[row * 2 + 1];
@@ -835,9 +835,9 @@ float CarEmitterB::SpawnCore5(float a, float b)
 // guard bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x47b490
-// SYMBOL: _$E28
+// SYMBOL: _$E34
 typedef void Generated_47b490();
 
 // FUNCTION: RALLYTROPHY 0x47b4b0
-// SYMBOL: _$E27
+// SYMBOL: _$E33
 typedef void Generated_47b4b0();

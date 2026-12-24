@@ -384,3 +384,17 @@ entry,size,note
 0x4a17d0,1,trivial static destructor callback (data referenced at 0x4a17c0)
 0x4a17e0,10,ParticlePool constructor and destructor registration wrapper
 0x402d00,108,HashMap destructor (data referenced by the atexit thunk at 0x41ba40)
+0x4bcd50,295,draw queue qsort comparator (data referenced at 0x4bcb8c)
+0x497f80,41,"std::vector<InputDevice> destructor (called from unwind funclets)"
+0x4301b0,504,GameScreen24FC::Draw (vtable slot 3)
+0x424590,909,MenuScreen8DC::Setup (vtable slot 1)
+0x4208c0,1250,StageScreen::Setup (vtable slot 1)
+0x403220,10,loading-screen global: initialiser wrapper
+0x403260,1,loading-screen global: empty destructor
+0x4205a0,10,colour global 0x50892c: initialiser wrapper
+0x4205d0,1,colour global 0x50892c: empty destructor
+0x4aabc0,10,WrappedGlyphFont::pen: initialiser wrapper
+0x4aac00,21,WrappedGlyphFont::pen: guarded destructor
+0x4b5350,10,BasisMatrix::identity: initialiser wrapper
+0x4b5400,12,BasisMatrix::identity: atexit registration
+0x4b5410,31,BasisMatrix::identity: guarded destructor

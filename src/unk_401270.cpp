@@ -9,10 +9,7 @@
 #include "unk_401000.h"
 #include "unk_4654f0.h"
 
-extern float DAT_004e1330;
-extern float DAT_004e1334;
-extern float DAT_004e1338;
-extern float DAT_004e133c;
+static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
 
 static __forceinline int RoundF(float v)
 {
@@ -62,7 +59,7 @@ void RecPool::Stop()
 // FUNCTION: RALLYTROPHY 0x401610
 float __cdecl Lerp8(float t, BYTE a, BYTE b)
 {
-    return (b * DAT_004e1334 - a * DAT_004e1334) * t + a * DAT_004e1334;
+    return (b * (1.0f / 255.0f) - a * (1.0f / 255.0f)) * t + a * (1.0f / 255.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x401650
@@ -102,7 +99,6 @@ RecSlot* RecPool::Alloc()
     return s;
 }
 
-extern float DAT_004e1338;
 
 // A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
@@ -162,14 +158,14 @@ void RecPool::Push(Car* car, int clock)
     if (((RecSample*)cur)->state.time == clock) {
         car->SetState((PlayerSample*)a);
         int tm = a->flagTime;
-        if ((float)(clock - tm) < DAT_004e133c)
+        if ((float)(clock - tm) < 5000.0f)
             player->SetRetired(1, tm);
     } else if (nx != 0) {
         RecSample* b = (RecSample*)nx;
         float t = (float)(clock - a->state.time);
         t /= b->state.time - a->state.time;
-        float s0 = (float)(a->state.steer - 0x80) * DAT_004e1338;
-        float s1 = (float)(b->state.steer - 0x80) * DAT_004e1338;
+        float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
+        float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
         float steer = (s1 - s0) * t + s0;
         SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
@@ -179,7 +175,7 @@ void RecPool::Push(Car* car, int clock)
         SetControl(v->damageOut, Lerp8(t, a->state.damage, b->state.damage));
         SetControl(v->clutch, Lerp8(t, a->state.handbrake, b->state.handbrake));
         int tm = a->flagTime;
-        if ((float)(clock - tm) < DAT_004e133c)
+        if ((float)(clock - tm) < 5000.0f)
             player->SetRetired(1, tm);
     } else {
         cur = 0;

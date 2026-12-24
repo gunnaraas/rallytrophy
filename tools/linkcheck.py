@@ -31,11 +31,14 @@ then spread: a symbol whose address is known is laid over the original, and each
 of the symbol it refers to (vtables, EH tables, initializer stubs, inline functions without a marker).
 phantoms.py stays the tool for the declaring class of an `alias`; `[phantom]` marks symbols it reports as well.
 
-usage: linkcheck.py [--list GROUP[,GROUP...]|all] [--link DIR]
+usage: linkcheck.py [--list GROUP[,GROUP...]|all] [--with-data | --link DIR]
   --list     print the members of these groups (the names above), not only the counts
-  --link     also run the VC6 linker (/FORCE, map file) in DIR, twice: `raw` on the objects as they are, `helped` with
-             a generated object (weak aliases, absolute symbols for undefined data, stubs for missing libraries),
-             to see what is left. The output is DIR/*.image, never an .exe, and must not be run.
+  --with-data  also count what is left with the game data of build/gamedata.obj (mkdata.py) and the import libraries of
+             build/implib (mkimplib.py) in place; both must be newer than the objects
+  --link     the same, and also run the VC6 linker (/FORCE, map file) in DIR: `raw` on the objects as they are, `data` with the two
+             of --with-data, `helped` with a generated object as well (weak aliases, stubs for missing libraries), to see
+             what is left. The output is DIR/*.image, never an .exe: it holds the game's data, must not be run, and
+             should be deleted afterwards.
 exit status: 0 (a report, not a gate)
 """
 import csv
@@ -59,6 +62,8 @@ LIBDIR = os.path.join(ROOT, "toolchain", "vc98", "lib")
 # LIBCMT, not LIBC (cl's default): the original's CRT bodies are the multithreaded ones.
 CRT_LIBS = ["libcpmt", "libcimt", "libcmt", "oldnames"]  # in the order of the original's .text
 SYSTEM_LIBS = ["kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "winmm", "wsock32", "uuid", "dxguid"]
+GAMEDATA = os.path.join(ROOT, "build", "gamedata.obj")  # made by mkdata.py
+OUT_LIBS = os.path.join(ROOT, "build", "implib")        # made by mkimplib.py
 EMBEDDED = re.compile(r"(?i)(?:fun|func|dat|ptr|lab|noop|float|double)_?(?:\w*?_)?(?:00)?([45][0-9a-f]{5})(?![0-9a-f])")
 DIR32, REL32 = 6, 0x14
 WEAK = 105
@@ -122,7 +127,7 @@ class Obj:
 
 def library_symbols(name):
     """Public symbols of a .lib (its first linker member)."""
-    path = os.path.join(LIBDIR, name + ".lib")
+    path = os.path.join(LIBDIR, name if name.endswith(".lib") else name + ".lib")  # join() keeps an absolute path
     if not os.path.exists(path):
         return set()
     b = open(path, "rb").read()
@@ -148,19 +153,23 @@ def library_functions(names):
     return out
 
 
+def object_files():
+    """([object of every source under src/], [sources without one])"""
+    objects, missing = [], []
+    for src in sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True)):
+        path = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(src))[0] + ".obj")
+        (objects if os.path.exists(path) else missing).append(path if os.path.exists(path) else os.path.basename(src))
+    return objects, missing
+
+
 class Program:
     """All objects of src/ laid over the original executable."""
 
     def __init__(self):
         self.S = survey()
         pe = self.S["pe"]
-        self.objs, missing = [], []
-        for src in sorted(glob.glob(os.path.join(ROOT, "src", "**", "*.c*"), recursive=True)):
-            path = os.path.join(ROOT, "build", "obj", os.path.splitext(os.path.basename(src))[0] + ".obj")
-            if os.path.exists(path):
-                self.objs.append(Obj(open(path, "rb").read(), path))
-            else:
-                missing.append(os.path.basename(src))
+        paths, missing = object_files()
+        self.objs = [Obj(open(path, "rb").read(), path) for path in paths]
         if missing:
             print("no object for (run match.py first):", " ".join(missing))
         self.image = bytearray(END - BASE)  # the original in memory, .bss as zeros
@@ -508,34 +517,44 @@ def initializer_report(P):
     return lines
 
 
-def helper_object(aliases, absolutes, stubs):
-    """COFF bytes: weak external aliases {name: target}, absolute symbols {name: address}, `ret` stubs [name]."""
-    strings, symbols, index = bytearray(4), [], {}
+def coff_object(sections, symbols, weak):
+    """COFF bytes. sections: [(name, flags, bytes or the size of a .bss, [(offset, symbol, type)])];
+    symbols: [(name, value, section number or -1 for absolute, type, class)]; weak: {alias: target}.
+    Symbols that relocations or aliases name and `symbols` lacks become undefined externals."""
+    strings, table, index = bytearray(4), [], {}
 
-    def symbol(n, value, sec, typ, cls, aux=b""):
+    def add(n, value, sec, typ, cls, aux=b""):
+        index[n] = sum(len(t) for t in table) // 18
         raw = n.encode("latin1")
         if len(raw) > 8:
             strings.extend(raw + b"\0")
             raw = struct.pack("<II", 0, len(strings) - len(raw) - 1)
-        symbols.append(raw.ljust(8, b"\0") + struct.pack("<IhHBB", value, sec, typ, cls, len(aux) // 18) + aux)
+        table.append(raw.ljust(8, b"\0") + struct.pack("<IhHBB", value, sec, typ, cls, len(aux) // 18) + aux)
 
-    count = 0
-    for target in sorted(set(aliases.values())):
-        index[target] = count
-        symbol(target, 0, 0, 0, 2)
-        count += 1
-    for alias, target in sorted(aliases.items()):
-        symbol(alias, 0, 0, 0, WEAK, struct.pack("<II10x", index[target], 3))  # IMAGE_WEAK_EXTERN_SEARCH_ALIAS
-        count += 2
-    for n, a in sorted(absolutes.items()):
-        symbol(n, a, -1, 0, 2)
-    for n in stubs:
-        symbol(n, 0, 1, 0x20, 2)
-    count += len(absolutes) + len(stubs)
+    for symbol in symbols:
+        add(*symbol)
+    for n in sorted(set(weak.values()) | {s for _, _, _, relocs in sections for _, s, _ in relocs}):
+        if n not in index:
+            add(n, 0, 0, 0, 2)
+    for alias, target in sorted(weak.items()):
+        add(alias, 0, 0, 0, WEAK, struct.pack("<II10x", index[target], 3))  # IMAGE_WEAK_EXTERN_SEARCH_ALIAS
     struct.pack_into("<I", strings, 0, len(strings))
-    header = struct.pack("<HHIIIHH", 0x14C, 1, 0, 61, count, 0, 0)
-    section = b".text\0\0\0" + struct.pack("<IIIIIIHHI", 0, 0, 1, 60, 0, 0, 0, 0, 0x60000020)
-    return header + section + b"\xc3" + b"".join(symbols) + bytes(strings)
+    headers, body, at = b"", b"", 20 + 40 * len(sections)
+    for name, flags, data, relocs in sections:
+        assert len(relocs) < 0xFFFF
+        size, data = (data, b"") if isinstance(data, int) else (len(data), bytes(data))
+        table_at = at + len(body) + len(data)
+        headers += name.encode().ljust(8, b"\0") + struct.pack("<IIIIIIHHI", 0, 0, size, at + len(body) if data else 0,
+                                                               table_at if relocs else 0, 0, len(relocs), 0, flags)
+        body += data + b"".join(struct.pack("<IIH", o, index[s], t) for o, s, t in relocs)
+    count = sum(len(t) for t in table) // 18
+    return (struct.pack("<HHIIIHH", 0x14C, len(sections), 0, at + len(body), count, 0, 0) + headers + body +
+            b"".join(table) + bytes(strings))
+
+
+def helper_object(aliases, stubs):
+    """COFF bytes: weak external aliases {name: target}, `ret` stubs [name]."""
+    return coff_object([(".text", 0x60000020, b"\xc3", [])], [(n, 0, 1, 0x20, 2) for n in stubs], aliases)
 
 
 def run_link(P, where, tag, extra):
@@ -558,26 +577,55 @@ def run_link(P, where, tag, extra):
     return unresolved
 
 
+def generated():
+    """(symbols of mkdata.py's object, symbols of mkimplib.py's libraries, [the libraries])"""
+    libs = sorted(glob.glob(os.path.join(OUT_LIBS, "*.lib")))
+    if not os.path.exists(GAMEDATA) or not libs:
+        sys.exit("build/gamedata.obj or build/implib/ is missing: run tools/mkdata.py and tools/mkimplib.py first")
+    data = {s[0] for s in Obj(open(GAMEDATA, "rb").read()).syms.values() if s[2] and s[4] == 2 or s[4] == WEAK}
+    return data, {n for lib in libs for n in library_symbols(lib)}, libs
+
+
+def left_with(P, groups):
+    """The groups without what the generated data and import libraries (and the toolchain's libraries) resolve."""
+    data, imports, _ = generated()
+    left = {}
+    for group, members in groups.items():
+        rest = [m for m in members if m[0] not in data and m[0] not in imports and
+                not (group == "library" or group == "import" and not m[2].startswith("no "))]
+        if rest:
+            left[group] = rest
+    print(f"with build/gamedata.obj and build/implib: {sum(map(len, left.values()))} of {len(P.undef)} left: "
+          + ", ".join(f"{g} {len(m)}" for g, m in left.items()))
+    both = sorted(data & set(P.defs))
+    print(f"      defined by gamedata.obj and by an object of src/: {len(both)} {' '.join(both[:5])}")
+    return left
+
+
 def link(P, groups, where):
     where = os.path.abspath(where)
     os.makedirs(where, exist_ok=True)
-    run_link(P, where, "raw", [])
-    aliases, absolutes, stubs = {}, {}, []
-    for group, members in groups.items():
+    group_of = {m[0]: g for g, members in groups.items() for m in members}
+    extra = ["Z:" + p.replace("/", "\\") for p in [GAMEDATA] + generated()[2]]
+    left = left_with(P, groups)
+    for tag, files in (("raw", []), ("data", extra)):
+        unresolved = Counter(group_of.get(re.sub(r"^.*\((\S+)\)$", r"\1", n), "other")
+                             for n in run_link(P, where, tag, files))
+        print(f"      {tag} by group:", ", ".join(f"{g} {c}" for g, c in unresolved.most_common()))
+    aliases, stubs = {}, []
+    for group, members in left.items():
         for n, a, note, _ in members:
             real = sorted(d for d in P.at.get(a, ()) if d in P.defs)
             if group in ("alias", "folded") and real:
                 aliases[n] = real[0]
             elif group == "lib-alias":
                 aliases[n] = note.split()[0]
-            elif group == "data" and a is not None:
-                absolutes[n] = a
             elif group == "lib-missing" or group == "import" and note.startswith("no "):
                 stubs.append(n)
     with open(os.path.join(where, "helpers.obj"), "wb") as f:
-        f.write(helper_object(aliases, absolutes, stubs))
-    print(f"helpers.obj: {len(aliases)} weak aliases, {len(absolutes)} absolute data symbols, {len(stubs)} stubs for missing libraries")
-    for u in sorted(run_link(P, where, "helped", ["helpers.obj"])):
+        f.write(helper_object(aliases, stubs))
+    print(f"helpers.obj: {len(aliases)} weak aliases, {len(stubs)} stubs for missing libraries")
+    for u in sorted(run_link(P, where, "helped", ["helpers.obj"] + extra)):
         print("      left:", u)
 
 
@@ -625,6 +673,9 @@ def main(argv):
     print("\n".join(lines if wanted & {"all", "initializers"} else lines[:1]))
     if "--link" in argv:
         link(P, groups, argv[argv.index("--link") + 1])
+    elif "--with-data" in argv:
+        for group, members in left_with(P, groups).items():
+            show(group, [f"left: {n}  {note}" for n, _, note, _ in members])
     return 0
 
 

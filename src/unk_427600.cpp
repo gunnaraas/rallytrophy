@@ -30,11 +30,12 @@
 
 // ---- from group draft H2b ----
 extern int g_difficulty, g_arcadeLapsOption, g_playerCount, g_arcadeMode;  // 0x50132c, 0x501330, 0x501334, 0x501458
-extern int g_gameSettingsTextIds[6];            // text ids of the six items [0x4f6b04]
+int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
+int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-extern float DAT_004e1568;   // 54.0f
-extern float DAT_004e156c;   // 142.0f
-extern float DAT_004e1578;   // 520.0f
+static const float H2b_titleX = 54.0f;   // 0x004e1568
+static const float H2b_titleY = 142.0f;   // 0x004e156c
+static const float H2b_listX = 520.0f;   // 0x004e1578
 extern float DAT_00508bd8;
 
 // 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
@@ -401,13 +402,13 @@ int GameScreen11A4::Frame()
             text->scaleY = g_screenScaleY * 2.0f;
             switch (g_gameMode) {
             case 2:
-                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x37), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x36), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(g_renderDevice, DAT_004e1568 * g_screenScaleX, DAT_004e156c * g_screenScaleY, GetText(0x35), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
             text->SetScale(g_screenScaleX, g_screenScaleY);
@@ -447,7 +448,7 @@ int GameScreen11A4::Frame()
                     DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_arcadeLapsOption, 0, 2);
                     break;
                 case 1:
-                    pos.x = DAT_004e1578 * g_screenScaleX;
+                    pos.x = H2b_listX * g_screenScaleX;
                     DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_difficulty, 0, unk1d0);
                     break;
                 case 0:
@@ -467,7 +468,7 @@ int GameScreen11A4::Frame()
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
-            g_game->DrawBarSteps(DAT_004e1578 * g_screenScaleX, H2b_firstY * g_screenScaleY,
+            g_game->DrawBarSteps(H2b_listX * g_screenScaleX, H2b_firstY * g_screenScaleY,
                                                     (H2b_listW + 24.0f) * g_screenScaleX, (H2b_step - 6.0f) * g_screenScaleY, 2);
             DrawCursor(mouse);
             g_renderDevice->EndScene();

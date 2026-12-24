@@ -22,9 +22,6 @@
 // BinkVideo constructor (0x4097a0): opens the video, picks a texture split for 320x240 / 512x384 and builds the surface.
 #include <stdexcept>
 #include "unk_4097a0.h"
-#define BK1 ((BinkFn1)DAT_0059b2f8)
-#define BK2 ((BinkFn2)DAT_0059b2f8)
-#define BK7 ((BinkFn7)DAT_0059b2f8)
 
 void __fastcall FillVideoTextures(BinkVideo* v); // defined at 0x40a560, used by Render (0x40a0f0)
 
@@ -34,6 +31,12 @@ __declspec(dllimport) int __stdcall BinkSetIOSize(int);
 __declspec(dllimport) void* __stdcall BinkOpen(const char*, int);
 __declspec(dllimport) int __stdcall BinkSetVolume(void*, int);
 __declspec(dllimport) int __stdcall BinkGetSummary(void*, void*);
+__declspec(dllimport) int __stdcall BinkClose(void*);
+__declspec(dllimport) int __stdcall BinkService(void*);
+__declspec(dllimport) int __stdcall BinkWait(void*);
+__declspec(dllimport) int __stdcall BinkDoFrame(void*);
+__declspec(dllimport) int __stdcall BinkNextFrame(void*);
+__declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
 extern int g_menuMusicVolume;   // volume setting (0..100 scaled) [0x501448]
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -184,11 +187,6 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 #undef vid
 
 
-typedef int (__stdcall *BinkFn1)(void*);
-typedef int (__stdcall *BinkFn2)(void*, void*);
-typedef int (__stdcall *BinkFn7)(void*, void*, int, int, int, int, int);
-extern void* DAT_0059b2f8; // Bink import slot (all Bink calls go through it)
-
 // FUNCTION: RALLYTROPHY 0x40a060
 BinkVideo::~BinkVideo()
 {
@@ -210,17 +208,14 @@ BinkVideo::~BinkVideo()
     void* h = self->bink;
     if (h != 0) {
         BYTE summary[0x7c];
-        BK2(h, summary);
-        BK1(h);
+        BinkGetSummary(h, summary);
+        BinkClose(h);
         self->bink = 0;
     }
     delete self->surface;
     operator delete(self->buffer);
 }
 
-extern float DAT_004e1388; // 2/3
-extern float DAT_004e138c; // 0.5
-extern float DAT_004e1390; // 0.8
 
 
 // FUNCTION: RALLYTROPHY 0x40a0f0
@@ -293,24 +288,23 @@ void BinkVideo::Render(RenderDevice* device)
 
 // FUNCTION: RALLYTROPHY 0x40a4a0
 // Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready.
-// Every Bink call goes through the one patched import slot, so the API behind each BK1 call (wait / do frame / next
-// frame) is only known from the order.
+// The API behind each Bink call comes from analysis/api_callsites.csv (SecuROM sends them all through one slot).
 int BinkVideo::Update()
 {
     BinkVideoLayout* self = (BinkVideoLayout*)this;
     BinkHandle* bink = self->bink;
     int result = 0;
-    BK1(bink);
-    if (BK1(bink) == 0) {
+    BinkService(bink);
+    if (BinkWait(bink) == 0) {
         result = 1;
-        BK1(bink);
+        BinkDoFrame(bink);
         if (bink->frameNum == bink->frames - 1)
             result = -1;
         Texture* surface = self->surface;
         VidImage* lock = surface->Lock();
-        int failed = BK7(bink, lock->data, lock->pitch, lock->height, 0, 0, self->copyFlags);
+        int failed = BinkCopyToBuffer(bink, lock->data, lock->pitch, lock->height, 0, 0, self->copyFlags);
         surface->Unlock();
-        BK1(bink);
+        BinkNextFrame(bink);
         if (failed == 0) {
             if (self->width == 0x140)
                 ((VidEmpty*)this)->Empty();
@@ -327,18 +321,18 @@ void __fastcall FillVideoTextures(BinkVideo* v)
 {
     BinkVideoLayout* self = (BinkVideoLayout*)v;
     void* h = self->bink;
-    BK1(h);
+    BinkService(h);
     Texture* first = self->slots[0]->texture;
     Texture* src = self->surface;
     first->CopyFrom(src, 0, 0);
     first->unk50 = 1;
-    BK1(h);
+    BinkService(h);
     self->slots[1]->texture->CopyFrom(src, 0x100, 0);
     first->unk50 = 1;
-    BK1(h);
+    BinkService(h);
     self->slots[2]->texture->CopyFrom(src, 0, 0x100);
     first->unk50 = 1;
-    BK1(h);
+    BinkService(h);
     self->slots[3]->texture->CopyFrom(src, 0x100, 0x100);
     first->unk50 = 1;
 }

@@ -47,7 +47,6 @@ struct CvtTwin { void Conv(unsigned fmt); };
 #pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
 #endif
 #pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAVVidImage@@HI@Z")
-extern float DAT_004e138c;
 
 // FUNCTION: RALLYTROPHY 0x4aac50
 int __cdecl PixelFormatBytes(unsigned v)

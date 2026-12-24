@@ -4,13 +4,14 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_47c460.h"
+#include "unk_478be0.h"           // EffectTables
 #include "unk_47b4c0.h"
 #include "scene_object.h"
 #include "x87_xform.h"
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
-extern float DAT_004e225c, DAT_004e1348, DAT_004e134c, DAT_004e13ec, DAT_004e1ec8, DAT_004e228c, DAT_004e1eb8, DAT_004e1eac;
+static const float kSpriteCell = 0.03125f;   // 0x004e225c
 extern "C" void fun_00478960();
 extern "C" void fun_004c1998();
 extern "C" void fun_0040b0c0();
@@ -138,7 +139,6 @@ inline void Set(Vec3& a, const Vec3& b)
     __asm fstp dword ptr [eax+8]
 
 extern float g_uvOffsets32[]; // sprite atlas tables [0x561bb8]
-extern float DAT_00561d78[];
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
@@ -205,7 +205,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     EffectVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
-    v[0].u = v[3].u = DAT_00561d78[0] + g_uvOffsets32[0];
+    v[0].u = v[3].u = EffectTables::uv8x8[24].x + g_uvOffsets32[0];
     v[0].normal.x = 0;
     v[0].normal.y = 0;
     v[0].normal.z = 0;
@@ -218,9 +218,9 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[3].normal.x = 0;
     v[3].normal.y = 0;
     v[3].normal.z = 0;
-    v[0].v = v[1].v = DAT_00561d78[1] + g_uvOffsets32[1];
-    v[1].u = v[2].u = v[3].u + DAT_004e225c;
-    v[2].v = v[3].v = v[1].v + DAT_004e225c;
+    v[0].v = v[1].v = EffectTables::uv8x8[24].y + g_uvOffsets32[1];
+    v[1].u = v[2].u = v[3].u + kSpriteCell;
+    v[2].v = v[3].v = v[1].v + kSpriteCell;
     const float* view = (const float*)device->GetViewMatrix();
     const float* viewB = device->GetMatrixB();
     SceneTransform cam;
@@ -402,9 +402,9 @@ void CarEmitterC::SpawnOne(float cost, float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c3a0
-// SYMBOL: _$E23
+// SYMBOL: _$E29
 typedef void Generated_47c3a0();
 
 // FUNCTION: RALLYTROPHY 0x47c3c0
-// SYMBOL: _$E22
+// SYMBOL: _$E28
 typedef void Generated_47c3c0();

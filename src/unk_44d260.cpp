@@ -13,7 +13,6 @@
 #include "unk_44ea60.h"
 #include "unk_44d260.h"
 
-extern void (__stdcall *DAT_0059b2f8)(SYSTEMTIME*); // GetLocalTime
 #include <string.h>
 #include <stdlib.h>
 #include <vector>
@@ -140,7 +139,7 @@ extern int DAT_00501460;
 extern int g_damageEnabled;  // 0x50145c
 extern int g_playerCount;  // 0x501334
 extern int g_playerIcons[];             // one dword per player [0x5013ec]
-extern DWORD g_relayCipherKey[];           // cipher key of relay.sav [0x4fa2e4]
+DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
 // 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
@@ -706,7 +705,7 @@ void SaveGame::FillHeader()
     count2 = local->rank;
     strcpy(text, local->name);
     remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
-    DAT_0059b2f8(&when);
+    GetSystemTime(&when);
 }
 
 // FUNCTION: RALLYTROPHY 0x44ea30

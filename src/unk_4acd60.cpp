@@ -8,8 +8,6 @@
 #include "rallytrophy.h"
 
 extern unsigned short g_wrappedText[];  // 0x577bcc
-extern float DAT_004e134c;
-extern float DAT_004e138c;
 
 struct QuadPoints {
     HudPoint positions[2];
@@ -122,12 +120,12 @@ int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
         centerB.x += boxB[3];
         centerB.y += boxB[4];
         centerB.z += boxB[5];
-        centerA.x *= DAT_004e138c;
-        centerA.y *= DAT_004e138c;
-        centerA.z *= DAT_004e138c;
-        centerB.x *= DAT_004e138c;
-        centerB.y *= DAT_004e138c;
-        centerB.z *= DAT_004e138c;
+        centerA.x *= 0.5f;
+        centerA.y *= 0.5f;
+        centerA.z *= 0.5f;
+        centerB.x *= 0.5f;
+        centerB.y *= 0.5f;
+        centerB.z *= 0.5f;
         {
             BoxWorldPoint(&worldA, &centerA.x, matrixA, positionA);
             BoxWorldPoint(&worldB, &centerB.x, matrixB, positionB);

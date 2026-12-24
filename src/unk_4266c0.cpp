@@ -31,7 +31,7 @@ extern int g_arcadeMode;  // 0x501458
 
 // ---- from group draft H1b ----
 extern int g_arcadeMode;               // race option: nonzero hides item 3 and draws text 0x33 instead of 0x32 [0x501458]
-extern int g_gameMenuTextIds[5];            // text ids of the five items (0x35 .. 0x38, 0x18) [0x4f6998]
+int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the five items (0x35 .. 0x38, 0x18) [0x4f6998]
 
 // ---- Group H1b ----
 // Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).

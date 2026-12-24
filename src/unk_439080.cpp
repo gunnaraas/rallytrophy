@@ -5,9 +5,7 @@
 #include "unk_450ee0.h"
 #include "hud_pair.h"
 
-extern float DAT_004e1350;
-extern float DAT_004e16d4;
-extern HudPoint g_textPen;          // 0x579bd0: shared default point (x at +0, y at +4)
+#include "font_pen.h"
 
 // FUNCTION: RALLYTROPHY 0x439080
 // original: FUN_00439080
@@ -16,7 +14,7 @@ extern HudPoint g_textPen;          // 0x579bd0: shared default point (x at +0, 
 // Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
 HudPoint GetDefaultPoint()
 {
-    return g_textPen;
+    return FontPen::end;
 }
 
 // The standalone copy of UIRect's constructor (callers elsewhere inline it from include/unk_450ee0.h), defined on a
@@ -47,17 +45,17 @@ A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
 // FUNCTION: RALLYTROPHY 0x4390d0
 int UIRect::Contains(HudPoint point)
 {
-    point.x *= DAT_004e1350 / (float)g_renderDevice->m_width;
-    point.y *= DAT_004e16d4 / (float)g_renderDevice->m_height;
+    point.x *= 1024.0f / (float)g_renderDevice->m_width;
+    point.y *= 768.0f / (float)g_renderDevice->m_height;
     if (point.x <= left || point.y <= top || point.x >= right || point.y >= bottom)
         return 0;
     return 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x439140
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_439140();
 
 // FUNCTION: RALLYTROPHY 0x439160
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_439160();

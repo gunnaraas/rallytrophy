@@ -9,7 +9,6 @@
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
 
 extern int g_effectDetail; // render quality, 2 = high [0x501428]
-extern float DAT_004e1b9c;
 
 // std::string layout with _Grow(n, true) expanded inline, as the original constructor has it.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
@@ -188,7 +187,7 @@ void SkidMarks::Reset()
 // History: analysis/history/unk_4741a0.md
 void SkidMarks::Expire()
 {
-    if (active != 0 && lastLength <= DAT_004e1b9c) {
+    if (active != 0 && lastLength <= 0.05f) {
         count--;
         head--;
         cur--;

@@ -27,19 +27,11 @@
 // Bitmap font helpers 0x4aa430-0x4aac50 (GetWidth/Measure/Load) plus tiny stubs.
 
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
-extern float DAT_004e134c;
-extern float g_textPen;  // 0x579bd0
-extern float g_textPenY;  // 0x579bd4
-extern void __cdecl FUN_004aac00();
 
 
-void AnsiToWide(unsigned short* dst, const char* src, int len); // 0x4b7670: widen a string
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 extern unsigned short g_wrappedText[];  // 0x577bcc
-extern float DAT_004e134c, DAT_004e138c;
-extern float g_textPen;  // 0x579bd0
-extern float g_textPenY;  // 0x579bd4
-extern void __cdecl FUN_004aac00();
+#include "font_pen.h"
 static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
 static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
 static unsigned short g_printText[0x400];  // wide copy of Print's text [0x57a7d8]
@@ -179,8 +171,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             }
         }
     }
-    g_textPen = pen;
-    g_textPenY = baseY;
+    FontPen::end.x = pen;
+    FontPen::end.y = baseY;
 }
 
 
@@ -336,13 +328,13 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
     size.x = 0.0f;
     int n = (int)wcslen(text);
     size.y = 0.0f;
-    size.x = DAT_004e134c;
+    size.x = 0.0f;
     for (int i = 0; i < n; i++) {
         unsigned short c = text[i];
         if (c == ' ') {
             size.x += spaceW * scaleX * sx;
         } else if (c == '\n') {
-            size.x = DAT_004e134c;
+            size.x = 0.0f;
             size.y += lineHeight * scaleY * sy;
         } else {
             int idx = c - firstChar;
@@ -356,18 +348,29 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
     return size;
 }
 
+// 2026-12-24: 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080, which declares
+// it as DAT_00579bd0). The original guards its destructor, which VC6 does for static data members; the class name is ours.
+// The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
+// 2026-12-24: the _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit
+// registration 0x4aabf0, guarded empty destructor 0x4aac00); the hand-written FUN_004aabd0 / FUN_004aabf0 are gone.
+// Previous lines: commit 0d22901a.
+Vec2 FontPen::end(0.0f, 0.0f);
+
+// FUNCTION: RALLYTROPHY 0x4aabc0
+// SYMBOL: _$E23
+void Anchor4aabc0();
+
 // FUNCTION: RALLYTROPHY 0x4aabd0
-void FUN_004aabd0()
-{
-    g_textPen = 0;
-    g_textPenY = 0;
-}
+// SYMBOL: _$E19
+void Anchor4aabd0();
 
 // FUNCTION: RALLYTROPHY 0x4aabf0
-void FUN_004aabf0()
-{
-    atexit(FUN_004aac00);
-}
+// SYMBOL: _$E22
+void Anchor4aabf0();
+
+// FUNCTION: RALLYTROPHY 0x4aac00
+// SYMBOL: _$E20
+void Anchor4aac00();
 
 // FUNCTION: RALLYTROPHY 0x4aa9c0
 void WrappedGlyphFont::Load(const char* name)
@@ -420,7 +423,7 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
     if (n) {
         device->vf35(&sprite);
         QuadPoints quad; quad.Init(color);
-        float line = DAT_004e134c;
+        float line = 0.0f;
         float word = 0.0f;
         int start = 0, out = 0, i = 0;
         for (; i < n; ++i) {
@@ -446,10 +449,10 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                     g_wrappedText[out++] = 10;
                     start = i;
                     --i;
-                    line = DAT_004e134c;
+                    line = 0.0f;
                 } else if (line + word >= wrapWidth) {
                     g_wrappedText[out++] = 10;
-                    line = DAT_004e134c;
+                    line = 0.0f;
                 } else {
                     lw = line + word; word = 0.0f;
                     for (int k = start; k < i; k++) g_wrappedText[out++] = text[k];

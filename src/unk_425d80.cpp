@@ -131,8 +131,6 @@ void __fastcall LoadCredits(int)
     file.Close();
 }
 
-extern float DAT_004e1530, DAT_004e13d0, DAT_004e1348, DAT_004e1524, DAT_004e14c0;
-extern double DAT_004e1528;
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -188,15 +186,15 @@ void __fastcall RunCredits(MenuGame* game)
             crossed--;
             slot++;
         }
-        while (g_creditScroll >= DAT_004e13d0)
-            g_creditScroll -= DAT_004e13d0;
+        while (g_creditScroll >= 25.0f)
+            g_creditScroll -= 25.0f;
         if (g_renderDevice->BeginScene()) {
             video->Render(g_renderDevice);
-            float head = g_creditScroll; head += DAT_004e1348;
-            double pos = head >= DAT_004e13d0 ? head - DAT_004e13d0 : head;
+            float head = g_creditScroll; head += 1.0f;
+            double pos = head >= 25.0f ? head - 25.0f : head;
             int index = FloatToInt((float)floor(pos));
-            double frac = (pos - floor(pos)) * DAT_004e1528;
-            float x = g_screenScaleX; x *= DAT_004e1524;
+            double frac = (pos - floor(pos)) * -32.0;
+            float x = g_screenScaleX; x *= 128.0f;
             float y = g_screenScaleY * frac;
             for (int n = 25; n != 0; n--) {
                 CreditLine* line = g_visibleCredits[index % 25];
@@ -207,7 +205,7 @@ void __fastcall RunCredits(MenuGame* game)
                     text->Print(g_renderDevice, x, y, s, 0, 1.0f, 1.0f);
                 }
                 index++;
-                float step = g_screenScaleY; step *= DAT_004e14c0;
+                float step = g_screenScaleY; step *= 32.0f;
                 y = step + y;
             }
             g_renderDevice->EndScene();

@@ -156,7 +156,7 @@ void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const V
     }
 }
 
-extern int g_projectionAxes[3][2]; // {2,1}, {0,2}, {1,0}: the two axes kept when projecting along axis i [0x502418]
+int g_projectionAxes[3][2] = {{2, 1}, {0, 2}, {1, 0}}; // the two axes kept when projecting along axis i [0x502418]
 
 // FUNCTION: RALLYTROPHY 0x4b3ee0
 // Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a)

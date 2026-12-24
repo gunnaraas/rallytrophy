@@ -12,8 +12,12 @@
 #include "unk_46a8a0.h"
 #include <math.h>
 
-extern float DAT_004e13e0;             // 1000000.0f
-extern float DAT_004e1bac, DAT_004e1bb0, DAT_004e1bb4, DAT_004e1bb8, DAT_004e1bbc, DAT_004e1bc0; // input ramp rates
+static const float kThrottleRise = 4.0f;   // 0x004e1bac
+static const float kThrottleFall = 10.0f;   // 0x004e1bb0
+static const float kBrakeRise = 5.0f;   // 0x004e1bb4
+static const float kBrakeFall = 5.0f;   // 0x004e1bb8
+static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
+static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
 extern int g_mirrorEnabled;               // mirror enabled [0x501308]
 extern int g_nameTagsEnabled;  // 0x50130c
 extern int g_gaugesEnabled;               // HUD gauges enabled [0x501310]
@@ -421,7 +425,7 @@ Car* car = carPtr;
             int p2 = period;
             if (feedback > 0.001f) {
                 float f1 = feedback * 25000.0f;
-                float f2 = (feedback * 0.1f + 0.1) * DAT_004e13e0;
+                float f2 = (float)(feedback * 0.1f + 0.1) * 1000000.0f;
                 if (f1 > 10000.0f) {
                     f1 = 10000.0f;
                 }
@@ -455,22 +459,22 @@ Car* car = carPtr;
     }
     if (!throttleAnalog) {
         if (throttleDigital) {
-            throttle = DAT_004e1bac * dt + throttle;
+            throttle = kThrottleRise * dt + throttle;
         } else {
-            throttle = throttle - DAT_004e1bb0 * dt;
+            throttle = throttle - kThrottleFall * dt;
         }
     }
     if (!brakeAnalog) {
         if (brakeDigital) {
-            brake = DAT_004e1bb4 * dt + brake;
+            brake = kBrakeRise * dt + brake;
         } else {
-            brake = brake - DAT_004e1bb8 * dt;
+            brake = brake - kBrakeFall * dt;
         }
     }
     if (handbrakeDigital) {
-        handbrake = DAT_004e1bbc * dt + handbrake;
+        handbrake = kHandbrakeRise * dt + handbrake;
     } else {
-        handbrake = handbrake - DAT_004e1bc0 * dt;
+        handbrake = handbrake - kHandbrakeFall * dt;
     }
     if (BITS(throttle) < 0) {
         throttle = 0;

@@ -27,7 +27,7 @@
 #endif
 #include "unk_40b560.h"
 
-extern float DAT_004e13a4, DAT_004e13a8, DAT_004e13ac, DAT_004e13b0, DAT_004e1348, DAT_004e1354, DAT_004e1358, DAT_004e138c, DAT_004f2ffc;
+extern float DAT_004f2ffc;
 
 
 static inline int TrailFloatToInt(float value)
@@ -161,9 +161,9 @@ void TrailQueue::Push(int corner, int t)
     quad[i][0].x = quad[i][3].x = g_paceNoteCells[corner].x;
     quad[i][0].y = quad[i][1].y = g_paceNoteCells[corner].y;
     float dx = quad[i][0].x;
-    quad[i][1].x = quad[i][2].x = dx + DAT_004e13a4;
+    quad[i][1].x = quad[i][2].x = dx + 0.25f;
     float dy = quad[i][0].y;
-    quad[i][2].y = quad[i][3].y = dy + DAT_004e13a4;
+    quad[i][2].y = quad[i][3].y = dy + 0.25f;
     head = (head + 1) & 3;
 }
 
@@ -182,8 +182,8 @@ void TrailQueue::Draw(int now)
             } else {
                 int age = now - t;
                 if (age < 500) {
-                    float scaled = (float)age * DAT_004e13b0; // original: (age * 0.002) * 255, VC6 regroups the one-liner
-                    scaled = scaled * DAT_004e13ac;
+                    float scaled = (float)age * 0.002f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+                    scaled = scaled * 255.0f;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
                     // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = alpha;`: commit f85f30c).
@@ -192,8 +192,8 @@ void TrailQueue::Draw(int now)
                 }
                 else if (age > 0x1194)
                 {
-                    float scaled = (float)(age - 0x1194) * DAT_004e13b0;
-                    scaled = scaled * DAT_004e13ac;
+                    float scaled = (float)(age - 0x1194) * 0.002f;
+                    scaled = scaled * 255.0f;
                     int delta = TrailFloatToInt(scaled);
                     // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).
                     color[k].a = (BYTE)(0xff - delta);
@@ -210,22 +210,22 @@ void TrailQueue::Draw(int now)
     }
     if (alive == 0 || g_paceNotesEnabled == 0) return;
     __int64 wideTotal = (unsigned int)total;
-    float s = (float)wideTotal * DAT_004e13a8;
-    if (s < DAT_004e1348) s = 1.0f;
+    float s = (float)wideTotal * (1.0f / 255.0f);
+    if (s < 1.0f) s = 1.0f;
     int height, width, dimension;
     float h;
     HudPoint uv[4];
     float step;
     height = ((int*)g_renderDevice)[1];
     dimension = height;
-    float ys = (float)dimension * DAT_004e1358;
+    float ys = (float)dimension * (1.0f / 1024.0f);
     width = ((int*)g_renderDevice)[2];
     dimension = width;
-    float xs = (float)dimension * DAT_004e1354;
+    float xs = (float)dimension * (1.0f / 768.0f);
     uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;
     uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
-    float fade = (s - DAT_004e1348) * DAT_004f2ffc;
-    float offset = (g_paceNoteSize.x * s + fade) * DAT_004e138c;
+    float fade = (s - 1.0f) * DAT_004f2ffc;
+    float offset = (g_paceNoteSize.x * s + fade) * 0.5f;
     float y = g_paceNoteOrigin.x - offset;
     y *= ys;
     h = g_paceNoteSize.x * ys;

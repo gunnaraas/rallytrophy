@@ -39,7 +39,7 @@ extern int g_damageEnabled;  // 0x50145c
 // all operands into registers before the stores, as for an inline function's arguments; the function itself is inferred, not proved.
 // 2026-12-23 (iteration 324): SetLampMaterial is replaced by one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above the constructor; the
 // original's store order comes out of those. Previous lines: commit 56a4a7e1.
-extern const float DAT_004e1c38;       // 0.008: size passed to the window / lamp glow objects
+static const float kGlowSize = 0.008f;   // 0x004e1c38
 extern CarClassRow g_carClasses[];     // the car class table (12 bytes per row) [0x4fb0f8]
 extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model [0x4fb130]
 extern unsigned int g_engineIniChecksums[];    // engine.ini checksum [0x4fb188]
@@ -983,7 +983,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetAlpha(m, w);
             Flags(m) |= c1c;
             SetLampSprite(lightBrake[0], it.Data());
-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[0] = go;
             ((CarString*)&((SceneNode*)go)->name)->AssignInline("rearlights left");
             FirstMeshNode(go)->chunks[0]->material = (MeshMaterial*)sprite1be90;
@@ -994,7 +994,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetAlpha(m, w);
             Flags(m) |= c1c;
             SetLampSprite(lightBrake[1], it.Data());
-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[1] = go;
             FirstMeshNode(go)->chunks[0]->material = (MeshMaterial*)sprite1be90;
             go->AttachTo(body);
@@ -1004,7 +1004,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetAlpha(m, w);
             Flags(m) |= c1c;
             SetLampSprite(lightFrontLeft[0], it.Data());
-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[2] = go;
             FirstMeshNode(go)->chunks[0]->material = (MeshMaterial*)sprite1be90;
             go->AttachTo(body);
@@ -1014,7 +1014,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetAlpha(m, w);
             Flags(m) |= c1c;
             SetLampSprite(lightFrontRight[0], it.Data());
-            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), DAT_004e1c38); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            ModelObject* go = new ModelObject(body, (MeshMaterial*)it.Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[5] = go;
             FirstMeshNode(go)->chunks[0]->material = (MeshMaterial*)sprite1be90;
             go->AttachTo(body);

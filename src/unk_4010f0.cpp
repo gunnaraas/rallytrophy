@@ -7,10 +7,6 @@
 #include "unk_401000.h"
 #include "unk_4654f0.h"
 
-extern float DAT_004e1330;
-extern float DAT_004e1334;
-extern float DAT_004e1338;
-extern float DAT_004e133c;
 
 static __forceinline int RoundF(float v)
 {

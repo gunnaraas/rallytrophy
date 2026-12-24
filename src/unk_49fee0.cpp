@@ -9,7 +9,6 @@
 
 extern int g_difficulty;               // difficulty class [0x50132c]
 extern float g_aiAvoidDistance;             // base avoidance distance [0x500e98]
-extern float DAT_004e134c;
 extern float DAT_004e1348;
 extern "C" void* dat_004de1d8;
 extern "C" void fun_0049ffa0();
@@ -52,7 +51,7 @@ void AIDriver::CheckObstacles()
     unk110 = 0;
     Vec3 v(body->vel);
     v.y = 0;
-    if (v.Length() > DAT_004e134c) {
+    if (v.Length() > 0.0f) {
         ScanObstacles();
         if (obstacleCount)
             AvoidObstacles();

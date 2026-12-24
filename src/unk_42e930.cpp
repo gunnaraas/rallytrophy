@@ -37,6 +37,8 @@ static const float H5a_COLX = 485.0f;    // slot column x
 static const float H5d_RIGHT = 908.0f;   // right-aligned record text x
 static const float H5a_ROWY = 260.0f;    // slot rows y
 static const float H5a_PITCH = 42.0f;    // row pitch
+static const float H5a_TITLEX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside H5a_LEFT 0x4e1678)
+static const float H5a_TITLEY = 142.0f;  // Draw's header text y
 
 
 // ---- from group draft H5b ----
@@ -439,6 +441,45 @@ void GameScreen24FC::DrawField(int k)
     H5d_R.AppendC(dateBuf);
     x = H5d_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
+}
+
+// FUNCTION: RALLYTROPHY 0x4301b0
+// MenuScreen slot 3: the background video, the title and the list, then the selected slot's record. Like SlotMenu::Draw
+// without the name entry. Presents unless skipPresent is 1.
+void GameScreen24FC::Draw(int skipPresent)
+{
+    MenuGame* game = m_game;
+    WrappedGlyphFont* text = game->smallText;
+    game->UpdateVideo();
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->vf38(0);
+        game->DrawVideo(0);
+        text->SetColorObj(Color(g_menuTitleColor));
+        text->scaleX = g_screenScaleX * 2.0f;
+        text->scaleY = g_screenScaleY * 2.0f;
+        text->Print(g_renderDevice, H5a_TITLEX * g_screenScaleX, H5a_TITLEY * g_screenScaleY, GetText(0x16e), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScaleX, g_screenScaleY);
+        game->DrawLineBox(480.0f, 240.0f);
+        game->DrawLineLoadSave(480.0f, 590.0f);
+        for (int i = 0; i < 10; i++) {
+            int selected = (i == m_selected);
+            Color col;
+            col.value = selected ? g_menuSelectedColor : g_menuItemColor;
+            float ly = labels[i].y;
+            float lx = labels[i].x;
+            text->color.value = col.value;
+            text->Print(g_renderDevice, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
+        }
+        if (m_selected > 1) {
+            DrawField(m_selected - 2);
+        }
+        g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
+        DrawCursor(*g_mouseInput->GetPosition());
+        g_renderDevice->EndScene();
+        if (skipPresent != 1) {
+            g_renderDevice->Present();
+        }
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4303b0

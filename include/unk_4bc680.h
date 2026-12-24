@@ -19,12 +19,29 @@ struct QMatrixOwner {
     float world[16];   // +0x60
 };
 
+struct QStage {
+    char pad[0x14];
+    unsigned id;       // +0x14: sort key
+};
+
+// The textures of a draw item (up to three stages); the same word SetTexture takes.
+struct QMaterial {
+    QStage* stage[3];
+};
+
 // One queued draw item (opaque/transparent lists a/b/c of DrawQueueX).
 struct QItem {
-    int key;           // 0x0
-    char pad[0x10];
+    union {
+        int key;       // 0x0: passed to SetTexture
+        QMaterial* material;
+    };
+    char pad[0xc];
+    float depth;       // 0x10
     QTexture* tex;     // 0x14
     QMatrixOwner* matrix; // 0x18 (null = identity)
+    char pad1c[0x14];
+    unsigned state0;   // 0x30
+    unsigned state1;   // 0x34
 };
 
 // 2026-12-24 (iteration 336): CStr moved to include/cstr.h. Previous lines: commit f36ec135.

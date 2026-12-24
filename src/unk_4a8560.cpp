@@ -12,7 +12,6 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 
-extern double DAT_004e2958;
 
 // FUNCTION: RALLYTROPHY 0x4a8580
 // SYMBOL: ??0Sprite@@QAE@XZ

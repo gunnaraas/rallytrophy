@@ -12,9 +12,6 @@
 #include <math.h>
 #include <string.h>
 
-extern float DAT_004e1348;
-extern float DAT_004e134c;
-extern float DAT_004e138c;
 
 // The Car as IntegrateSpin sees it: the drivetrain at +0xdb8.
 struct WheelCar {

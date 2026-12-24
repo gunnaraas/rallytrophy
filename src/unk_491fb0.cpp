@@ -24,6 +24,7 @@
 #include "unk_441370.h"
 #include "unk_4303e0.h"
 #include "debug_log.h"
+#include "unk_4563e0.h"                 // CameraTable::presets
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -31,8 +32,6 @@
 
 extern ConfigKey g_videoKeys[];       // data/settings/video.ini keys [0x4ffab0]
 void LoadCameraPresets();                   // loads the camera presets (data/settings/camera.txt, src/unk_4563e0.cpp)
-extern float g_bumperCameraX, g_bumperCameraY, g_bumperCameraZ;  // 0x508d94, 0x508d98, 0x508d9c
-extern float g_interiorCameraX, g_interiorCameraY, g_interiorCameraZ;  // 0x508db4, 0x508db8, 0x508dbc
 
 // FUNCTION: RALLYTROPHY 0x491fb0
 RaceSession::RaceSession()
@@ -718,14 +717,14 @@ int RaceSession::RaceLoop(int demo)
     int wait = 0;
     ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
     Car* car = m_car;
-    g_interiorCameraX = car->interiorLoc.x;
-    g_interiorCameraY = car->interiorLoc.y;
-    g_interiorCameraZ = car->interiorLoc.z;
-    g_bumperCameraX = car->bumperLoc.x;
-    g_bumperCameraY = car->bumperLoc.y;
+    CameraTable::presets[8].position.x = car->interiorLoc.x;
+    CameraTable::presets[8].position.y = car->interiorLoc.y;
+    CameraTable::presets[8].position.z = car->interiorLoc.z;
+    CameraTable::presets[7].position.x = car->bumperLoc.x;
+    CameraTable::presets[7].position.y = car->bumperLoc.y;
     camera->target = 0;
     camera->localPlayer = 1;
-    g_bumperCameraZ = car->bumperLoc.z;
+    CameraTable::presets[7].position.z = car->bumperLoc.z;
     camera->SetInCarCamera(&car->hoodLoc);
     IdentityMatrix world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
@@ -1658,12 +1657,12 @@ void RaceSession::UpdateViewport(int keep)
         Car* car = player->car;
         ViewManager* view = m_view;
         view->localPlayer = player->local != 0;
-        g_interiorCameraX = car->interiorLoc.x;
-        g_interiorCameraY = car->interiorLoc.y;
-        g_interiorCameraZ = car->interiorLoc.z;
-        g_bumperCameraX = car->bumperLoc.x;
-        g_bumperCameraY = car->bumperLoc.y;
-        g_bumperCameraZ = car->bumperLoc.z;
+        CameraTable::presets[8].position.x = car->interiorLoc.x;
+        CameraTable::presets[8].position.y = car->interiorLoc.y;
+        CameraTable::presets[8].position.z = car->interiorLoc.z;
+        CameraTable::presets[7].position.x = car->bumperLoc.x;
+        CameraTable::presets[7].position.y = car->bumperLoc.y;
+        CameraTable::presets[7].position.z = car->bumperLoc.z;
         view->SetInCarCamera(&car->hoodLoc);
         view->SetTarget(car, m_stage);
         view->PlaceCamera();
@@ -1747,9 +1746,9 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 // that includes the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4952b0
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_4952b0();
 
 // FUNCTION: RALLYTROPHY 0x4952d0
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_4952d0();

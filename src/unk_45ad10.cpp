@@ -35,7 +35,6 @@ struct StagePointCopy {
 };
 
 // ---- W3 helpers ----
-extern float DAT_004e1c28;
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static const float W3_kGravity = 9.81f;
@@ -1257,7 +1256,7 @@ void Car::UpdateSteering(float dt)
 void Car::BeginFrame(void* camera, int time, int dt)
 {
     raceTime = time;
-    dtSec = dt * DAT_004e1c28;
+    dtSec = dt * 0.001f;
     this->camera = (ViewManager*)camera;
     dtMs = dt;
     prevClock = time;

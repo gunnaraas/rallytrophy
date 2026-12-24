@@ -264,7 +264,6 @@ static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y;
 // FUNCTION: RALLYTROPHY 0x452eb0
 // The p = vec copies use plain G_Copy (not the int/float G_Copy3).
 // History: analysis/history/unk_452b20.md
-extern float DAT_004e1ae8; // 0.0100000007 (the next float above 0.01f), read from .rdata
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
 // 2026-11-11: the second spring point reads body+0xa8 (was body+0x88, a wrong field): 1899 -> 200 bytes, size exact.
 void Car::UpdateSpringPoints(float dt)
@@ -274,7 +273,7 @@ void Car::UpdateSpringPoints(float dt)
     Vec3 v(V->body->vel);
     float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
     float factor = 0.0f;
-    if (sp2 > DAT_004e1ae8) {
+    if (sp2 > 0.1f * 0.1f) {
         if (sp2 > 0.25f) {
             factor = 1.0f;
         } else {

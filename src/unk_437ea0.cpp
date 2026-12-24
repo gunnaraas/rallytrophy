@@ -78,7 +78,6 @@ GA_Color GA_Colors::c00508be8(0xffd14a4f);
 
 // ---- from group draft O4 ----
 static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
-HudPoint GetDefaultPoint();               // 0x439080 (cdecl, returns through a hidden pointer)
 
 
 // ---- from group draft Q5 ----

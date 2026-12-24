@@ -124,7 +124,6 @@ extern int DAT_00501460;
 extern int g_damageEnabled;  // 0x50145c
 extern int DAT_00508bdc;
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
-extern int (__cdecl *DAT_0059b2f8)();
 extern const ConfigKey G9_GameIniKeys[12];
 extern "C" void fun_0049a550();
 extern "C" void fun_0049a4f0();
@@ -715,7 +714,7 @@ void Game::StartMusic()
     musicSet = zero;
     nextMusicSet = zero;
     fadeState = zero;
-    fadeStart = DAT_0059b2f8();
+    fadeStart = timeGetTime();
     musicVolume = zero;
     if (g_soundSystem != 0) {
         g_soundSystem->OpenStream(g_musicSets[0].tracks[0]);
@@ -743,7 +742,7 @@ void Game::StopMusic()
 void Game::SwitchMusic(int mode, int value)
 {
     if (musicSet != -1 && value) {
-        fadeStart = DAT_0059b2f8();
+        fadeStart = timeGetTime();
         fadeState = 1;
         nextMusicSet = mode;
         return;
@@ -770,7 +769,7 @@ void Game::Update()
 {
     int fade = 127;  // reused for the stream volume, then the effects volume
     if (fadeState != 0) {
-        int now = DAT_0059b2f8();
+        int now = timeGetTime();
         if (fadeState == 1) {
             int dt = now - fadeStart;
             if (dt >= 500) {
@@ -2124,7 +2123,6 @@ void Game::LoadMainMenuLayout()
 // in parallel; only fields touched by this group are named here.
 extern RenderDevice* g_renderDevice;  // 0x56b0ac
 extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
-extern float DAT_004e14e8, DAT_004e14c0, DAT_004e14e0, DAT_004e1350, DAT_004e14bc;
 
 // FUNCTION: RALLYTROPHY 0x490ad0
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.

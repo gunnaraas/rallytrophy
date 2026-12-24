@@ -12,7 +12,7 @@ extern int g_recordVersion20011129;               // 0x20011129 [0x4ff348]
 extern int g_recordVersion20020111;               // 0x20020111 [0x4ff34c]
 extern int g_recordVersion;               // 0x20020122 (current) [0x4ff350]
 extern int g_carClassRemap[];             // car class remap for the older file versions [0x4ff354]
-extern DWORD g_recordCipherKey[];           // cipher key [0x4ff3d4]
+DWORD g_recordCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key [0x4ff3d4]
 
 // The file cipher (XXTEA over dwords); an empty class in the original (this is unused).
 // 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.

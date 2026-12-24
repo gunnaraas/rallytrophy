@@ -57,12 +57,11 @@ struct MeshContainer { unsigned char* At(int i); };                             
 
 #endif
 extern int g_minSplitTriangles;  // 0x4f6048
-extern float DAT_004e138c;
 
 // 2026-12-23 (iteration 319): Reserve(vector<void*>&, n) retired (its one use is groundTrace.hits.reserve). Previous line: commit 73a3db46.
 
-extern float DAT_004e1330, DAT_004e1404, DAT_004e1348, DAT_004e1400, DAT_004e13dc;
-extern float DAT_004e13f4, DAT_004e13f8, DAT_004e138c;
+static const float kBoundsHeight = 25.0f;   // 0x004e13f4
+static const float kGroundProbe = 10.0f;   // 0x004e13f8
 
 static __forceinline int RoundF(float v)
 {
@@ -261,7 +260,6 @@ struct AnimTraceView {
 #if 0 // 2026-12-15 (iteration 228): Checkpoint (include/unk_481390.h)
 struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 #endif
-extern float DAT_004e138c;                                                    // 0.5f
 
 // 2026-12-24 (iteration 337): the free helper Scale is gone: its four uses are Vec3::operator*=. Previous lines: commit f36ec135.
 
@@ -418,7 +416,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             AVec pp;
             pp.x = body->position.x; pp.y = body->position.y; pp.z = body->position.z;
             float r2 = scene.animalActivateDistance * scene.animalActivateDistance;
-            float best = r2; best *= DAT_004e1330;
+            float best = r2; best *= 10.0f;
             float dd = scene.animalActivateDistance - scene.animalScareDistance;
             float inner = dd * dd;
             for (; i < recs13a8.size(); i++) {
@@ -470,7 +468,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
-            animalDir *= DAT_004e1348 / Length3(animalDir);
+            animalDir *= 1.0f / Length3(animalDir);
             // 2026-12-23 (iteration 315): the up axis is a temporary, as the operands of X87Cross in src/unk_419f00.cpp: a named local can be reached through r for VC6, so its
             // three stores held back the load of r->a.x. Previous lines (a float up[3] local): commit c9eaac7c.
             X87Cross(&animalSide.x, &((const Vec3&)Vec3(0.0f, 1.0f, 0.0f)).x, &animalDir.x);
@@ -502,11 +500,11 @@ tail:
             } else {
                 f4 = f4 - scene.animalScareDistance;
                 f4 = f4 / scene.animalScareDistance;
-                rate = (DAT_004e1348 - f4) * scene.animalSpeed[1];
+                rate = (1.0f - f4) * scene.animalSpeed[1];
                 rate += f4 * scene.animalSpeed[0];
             }
         }
-        f5 = (float)dt * DAT_004e1400;
+        f5 = (float)dt * 0.001f;
         // 2026-12-22 (iteration 311): the record is taken before the time step (the original's ebx / edi use). Previous lines: commit 80d23ce6.
         r = &recs13a8[cur];
         animalTime = animalTime + dt;
@@ -538,12 +536,12 @@ tail:
         Vec3 hi;
         lo = vec1378;
         hi = vec1378;
-        lo.x -= DAT_004e13dc;
-        lo.y -= DAT_004e13f4 + DAT_004e13f4;
-        lo.z -= DAT_004e13dc;
-        hi.x += DAT_004e13dc;
-        hi.y += DAT_004e13f4 + DAT_004e13f4;
-        hi.z += DAT_004e13dc;
+        lo.x -= 3.0f;
+        lo.y -= kBoundsHeight + kBoundsHeight;
+        lo.z -= 3.0f;
+        hi.x += 3.0f;
+        hi.y += kBoundsHeight + kBoundsHeight;
+        hi.z += 3.0f;
         // 2026-12-19 (iteration 275): the SceneSphere (centre + radius). Old lines:
 #if 0
         AnimSphere sph;                // x y z radius
@@ -556,7 +554,7 @@ tail:
         sph.center.x = vec1378.x;
         sph.center.y = vec1378.y;
         sph.center.z = vec1378.z;
-        sph.radius = DAT_004e13f4 + DAT_004e13f4;
+        sph.radius = kBoundsHeight + kBoundsHeight;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
         TriCollector* trace = &SV->trace;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
@@ -585,8 +583,8 @@ tail:
         Vec3 b;
         a = vec1378;
         b = vec1378;
-        a.y += DAT_004e13f8;
-        b.y += DAT_004e13f8;
+        a.y += kGroundProbe;
+        b.y += kGroundProbe;
         a += animalDir * obj->boundsA.b.z;
         b += animalDir * obj->boundsA.a.z;
         Vec3 frontNormal;
@@ -595,7 +593,7 @@ tail:
 #if 0 // 2026-12-15 (iteration 243): renamed ray (n1 / n2 are frontNormal / backNormal: the name breaks the slot-order tie). Old line:
         AnimVec down(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
 #endif
-        Vec3 ray(0.0f, DAT_004e13f8 * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
+        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0); float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);`: commit f85f30c).
         float h1 = trace->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
         float h2 = trace->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
@@ -604,7 +602,7 @@ tail:
 #endif
         owned13a4->Interp(animalPhase);
 
-        if (h1 < DAT_004e1348 && h2 < DAT_004e1348) {
+        if (h1 < 1.0f && h2 < 1.0f) {
             // 2026-12-22 (iteration 312): the matrix rows are SceneTransform::Row(n) at every use (as iteration 311's "rows are read by reference"). Previous lines: commit 8b843699.
             obj->local.Row(2) = frontNormal;
             obj->local.Row(2) -= backNormal;
@@ -615,14 +613,14 @@ tail:
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            obj->local.Row(2) *= DAT_004e1348 / Length3(obj->local.Row(2));
+            obj->local.Row(2) *= 1.0f / Length3(obj->local.Row(2));
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = vec1378;
 #if 0 // 2026-12-17 (iteration 255): operand order (the original loads backNormal.y first: fld [ebp-0x14]; fadd [ebp-0x74]). Old line:
             obj->position.y = (backNormal.y + frontNormal.y) * DAT_004e138c;
 #endif
-            obj->position.y = (frontNormal.y + backNormal.y) * DAT_004e138c;
+            obj->position.y = (frontNormal.y + backNormal.y) * 0.5f;
             return;
         }
         obj->local.Row(2) = animalDir;

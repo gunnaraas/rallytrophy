@@ -13,7 +13,6 @@
 #include "rallytrophy.h"
 #include "unk_419f00.h"   // 2026-12-19 (iteration 274): ColHolder (the body box is its SceneBounds)
 
-extern float DAT_004e13a0;
 
 // 2026-12-15 (iteration 203): the file-local QuerySphere (Vec3 center; float radius) is QuerySphere (include/unk_472c90.h).
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
@@ -309,7 +308,7 @@ int Car::CollideWithCar(Car* other)
     float q = d.z * d.z;
     q = d.y * d.y + q;
     q = d.x * d.x + q;
-    if (q <= DAT_004e13a0) {
+    if (q <= 1000.0f) {
         ColHolder* boxA = a->attach;
         ColHolder* boxB = b->attach;
         if (BoxesOverlap(&boxA->box.a.x, &boxB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {

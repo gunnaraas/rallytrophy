@@ -3,7 +3,7 @@
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
 // 0x4e138c = 0.5; DAT_00502430 is the cyclic index table {1, 2, 0}.
-extern int g_nextAxis[3];  // 0x502430
+int g_nextAxis[3] = {1, 2, 0};  // 0x502430
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140

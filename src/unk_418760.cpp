@@ -9,7 +9,6 @@ extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float*
 float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
 #pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
 #pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
-extern float DAT_004e134c, DAT_004e1348;
 extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
@@ -86,7 +85,6 @@ void TriCollector::Gather(TriMesh* m)
 #include "unk_418b90.h"
 #include "unk_418570.h"
 
-extern float DAT_004e134c, DAT_004e138c, DAT_004e1408, DAT_004e1348;
 extern "C" char __cdecl fun_004b3ee0(float* pt, float* n, float* a, float* b, float* c); // point in triangle
 char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* t, float* hit); // sphere vs edge
 
@@ -117,7 +115,7 @@ static __forceinline float RecipLength(float x, float y, float z)
 float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
 {
     float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
-    if (d2 == DAT_004e134c)
+    if (d2 == 0.0f)
         return Closest(r, org, outPt, outN);
 // 2026-12-19 (iteration 276): e and dv declared together as the exact sibling Closest 0x4193a0 declares lo / hi (previous lines
 // `ScenePoint e;` and `ScenePoint dv = *(ScenePoint*)dir;`: commit bed2c18): the state-0 store comes first, as in the original.
@@ -146,7 +144,7 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
         ScenePoint& n = t->n; // 2026-12-22 (iteration 307): named as in the second loop (was t->n.x / .y / .z: commit 75f23497)
-        if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= DAT_004e1408)
+        if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= -1e-5f)
             continue;
         unsigned s = t->sel;
         if (t->v[(s >> 6) & 3]->y < mn.y || t->v[(s >> 4) & 3]->y > mx.y)
@@ -182,7 +180,7 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         num = n.x * org[0] + num;
         num = first->d - num;
         float tt = (num + r) / den;
-        if (tt < DAT_004e134c || tt >= bestT)
+        if (tt < 0.0f || tt >= bestT)
             continue;
         TVert* a = first->v[0];
         TVert* b = first->v[1];
@@ -497,7 +495,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
         float dp = dv.z * t->n.z;
         dp = dv.y * t->n.y + dp;
         dp = dv.x * t->n.x + dp;
-        if (dp < DAT_004e134c)
+        if (dp < 0.0f)
             continue;
         unsigned s_ = t->sel;
         unsigned ib = s_ & 3, ia = (s_ >> 2) & 3;
@@ -552,7 +550,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
         l += zv * zv;
         zv = sqrt(l);
         len = (float)zv;
-        double k = DAT_004e1348 / len;
+        double k = 1.0f / len;
         float kf = (float)k;
         s.x = kf * s.x;
         s.y = s.y * k;
@@ -592,7 +590,7 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
         float dp = dv.z * t->n.z;
         dp = dv.y * t->n.y + dp;
         dp = dv.x * t->n.x + dp;
-        if (dp < DAT_004e134c)
+        if (dp < 0.0f)
             continue;
         ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
         ScenePoint* p2 = (ScenePoint*)&t->v[2]->x;
@@ -628,7 +626,7 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
         l = l + ss.x * ss.x;
         zv = sqrt(l);
         len = (float)zv;
-        double k = DAT_004e1348 / len;
+        double k = 1.0f / len;
         float kf = (float)k;
         ss.x = kf * ss.x;
         ss.y = ss.y * k;

@@ -11,8 +11,9 @@
 // Additional matrix entry points not declared on the existing matrix aliases.
 struct BasisMatrix {
     float m[16];
-    BasisMatrix(const FV3& a, const FV3& b, const FV3& c);
-    BasisMatrix* SetBasis(const FV3& a, const FV3& b, const FV3& c); // constructor entry alias, 0x4b5430
+    BasisMatrix(const Vec3& a, const Vec3& b, const Vec3& c); // 0x4b5430
+    ~BasisMatrix();                    // 0x402c90 (folded empty destructor)
+    static BasisMatrix identity;       // 0x57b980
 
 };
 #endif

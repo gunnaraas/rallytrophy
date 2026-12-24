@@ -9,12 +9,9 @@
 #include "unk_403270.h"
 #include "unk_4018f0.h"
 
-extern int __cdecl atexit(void (__cdecl *callback)(void));
-extern float g_loadTextX, g_loadTextY;  // 0x5070d8, 0x5070dc
+#include "vec2.h"
 extern const char* GetText(int index);   // text by index
 extern char g_loadLevelText[];                   // scratch buffer filled by _itoa [0x5070b8]
-extern float g_loadTextX, g_loadTextY;  // 0x5070d8, 0x5070dc
-extern int (*DAT_0059b2f8)();                 // Bink/clock import slot: millisecond counter
 
 class Game; // the one definition is include/unk_4303e0.h
 extern Game* g_game;  // 0x56b0c8
@@ -38,19 +35,26 @@ static __forceinline int RoundF(float v)
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x403230
-void InitDat5070d8()
-{
-    g_loadTextX = 32.0f;
-    g_loadTextY = 600.0f;
-}
+// 2026-12-24: the _$E block is the initialiser of this global (ctor thunk 0x403230, atexit registration 0x403250, empty
+// destructor 0x403260, wrapper 0x403220); the hand-written InitDat5070d8 / Register403260 are gone.
+// Previous lines: commit 0d22901a.
+static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
-void __cdecl Noop403260();
+// FUNCTION: RALLYTROPHY 0x403220
+// SYMBOL: _$E21
+void Anchor403220();
+
+// FUNCTION: RALLYTROPHY 0x403230
+// SYMBOL: _$E18
+void Anchor403230();
+
 // FUNCTION: RALLYTROPHY 0x403250
-void Register403260()
-{
-    atexit(Noop403260);
-}
+// SYMBOL: _$E20
+void Anchor403250();
+
+// FUNCTION: RALLYTROPHY 0x403260
+// SYMBOL: _$E19
+void Anchor403260();
 
 template class std::basic_string<char>;
 #include "loading_replay.h"
@@ -169,7 +173,7 @@ struct Pt403 {
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {
-    int now = DAT_0059b2f8();
+    int now = timeGetTime();
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
         if ((unsigned)(now - lastLevel) > 0x96) {
             if (g_networkGame) {
@@ -231,7 +235,7 @@ void LoadScreen::Draw(float t)
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).
                 font->color = white;
                 font->SetScale(sx, sy);
-                font->Print(g_renderDevice, g_loadTextX * sx, g_loadTextY * sy, text.c_str(), 0, 1.0f, 1.0f);
+                font->Print(g_renderDevice, g_loadTextPosition.x * sx, g_loadTextPosition.y * sy, text.c_str(), 0, 1.0f, 1.0f);
                 g_renderDevice->EndScene();
                 g_renderDevice->Present();
             }

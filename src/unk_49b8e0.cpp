@@ -25,8 +25,6 @@ __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = 
 #endif
 
 extern int g_difficulty;               // difficulty class [0x50132c]
-extern float DAT_004e1348;
-extern float DAT_004e1700, DAT_004e2674, DAT_004e164c, DAT_004e134c, DAT_004e27bc, DAT_004e1330, DAT_004e138c, DAT_004e139c;
 extern int g_aiWanderAmplitudes[][6];          // per difficulty: steering wander amplitudes (per mille of 1.0) [0x500db8]
 extern float DAT_00500d00;             // 1.43
 extern float DAT_00500cfc;             // 1.25
@@ -887,7 +885,6 @@ __forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z;
 __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
 #endif
 
-extern float DAT_004e1348, DAT_004e27c0;
 // 2026-12-20 (iteration 281): UpdateLookAheadTarget's vector helpers. LenZXY is the length in this code's term order ((z*z + x*x) +
 // y*y, the original's loads and association at all four of its sites: dir, dir2, lateral, sideways; a zero y is folded at the last
 // two). Called again at every use of a piece's length (t, f1, u2), VC6 forms ONE sqrt (a CSE), stores it once (the original's
@@ -949,14 +946,14 @@ float AIDriver::UpdateLookAheadTarget()
     float look = 5.0f;
 // 2026-12-18 (iteration 271): the length written out (the original's z, y, x load order; the inline Vec3::Length gives x, z, y): 1318 -> 1312.
 // Previous condition `vel2.Length() > DAT_004e134c` (commit da8e196).
-    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > DAT_004e134c) {
-        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + DAT_004e1348;
-        if (look < DAT_004e1700) {
+    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > 0.0f) {
+        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * DAT_00500d00 + 1.0f;
+        if (look < 5.0f) {
             look = 5.0f;
         }
     }
     if (unk170 != 0) {
-        if (look > DAT_004e27c0) {
+        if (look > 36.0f) {
             look = 36.0f;
         }
     }
@@ -989,7 +986,7 @@ float AIDriver::UpdateLookAheadTarget()
     dir2.y = 0;
     int k1 = index + 1;
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
-    float acc = (DAT_004e1348 - (float)unkc4) * ls0;
+    float acc = (1.0f - (float)unkc4) * ls0;
     // 2026-12-20 (iteration 281): the loop as the original's control flow shows it: the header test is not copied to the bottom
     // (it is a bool-valued condition, which VC6 does not rotate; every plain `acc < look` header was rotated, 12+ spellings in the
     // attempt lines) and the bottom has its own test that jumps back to the header (`fst acc; fcomp look; jne header`). Previous
@@ -1037,7 +1034,7 @@ float AIDriver::UpdateLookAheadTarget()
     // `float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;`, `double sl = sqrt(slq);`,
     // `float segLen = (float)sl;`, `float t = (float)((sl - (acc - look)) / sl);`.
     float t = (LenZXY(dir) - (acc - look)) / LenZXY(dir);
-    if (t == DAT_004e134c) {
+    if (t == 0.0f) {
         t = 0.0f;
     }
     switch (phase) {
@@ -1555,7 +1552,7 @@ int AIDriver::CanOvertake(Player* other)
     double dz2 = (double)offset.z * offset.z;
     float distance = (float)sqrt(dz2 + offset.x * offset.x);
     float closeness = 15.0f - distance;
-    if (closeness < DAT_004e1348) {
+    if (closeness < 1.0f) {
         closeness = 1.0f;
     }
 #if 0 // 2026-12-22 (iteration 295): a.z named before a.y (operand-order rule: q1's a.y * a.y, now the newer leaf, is loaded first as in

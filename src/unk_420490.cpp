@@ -23,9 +23,7 @@
 // 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
-extern float DAT_004e1348;
-extern DWORD g_opaqueBlack;  // 0x50892c
-extern int __cdecl atexit(void (__cdecl *callback)(void));
+#include "color.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
 void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
@@ -33,16 +31,31 @@ void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
     scale[0] = x;
     scale[1] = y;
     scale[2] = z;
-    inv[0] = DAT_004e1348 / *(float*)&scale[0];
-    inv[1] = DAT_004e1348 / *(float*)&scale[1];
-    inv[2] = DAT_004e1348 / *(float*)&scale[2];
+    inv[0] = 1.0f / *(float*)&scale[0];
+    inv[1] = 1.0f / *(float*)&scale[1];
+    inv[2] = 1.0f / *(float*)&scale[2];
 }
 
+// 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
+// registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
+// Previous lines: commit 0d22901a.
+static Color g_opaqueBlack(0xff000000);  // 0x50892c
+
+// FUNCTION: RALLYTROPHY 0x4205a0
+// SYMBOL: _$E21
+void Anchor4205a0();
+
 // FUNCTION: RALLYTROPHY 0x4205b0
-void Fun_004205b0()
-{
-    g_opaqueBlack = 0xff000000;
-}
+// SYMBOL: _$E18
+void Anchor4205b0();
+
+// FUNCTION: RALLYTROPHY 0x4205c0
+// SYMBOL: _$E20
+void Anchor4205c0();
+
+// FUNCTION: RALLYTROPHY 0x4205d0
+// SYMBOL: _$E19
+void Anchor4205d0();
 
 // FUNCTION: RALLYTROPHY 0x4242a0
 // The switch index/jump tables after the function are emitted by the compiler (the original has them too).
@@ -102,14 +115,6 @@ ScenePoint CarBody::PointVel(const ScenePoint& point)
     ScenePoint r;
     CrossAsm(&r.x, &rel.x, o);
     return r;
-}
-
-void __cdecl Fun_004205d0();                // 0x4205d0: module static destructor
-
-// FUNCTION: RALLYTROPHY 0x4205c0
-void Fun_004205c0()
-{
-    atexit(Fun_004205d0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4242f0
@@ -385,6 +390,60 @@ public:
     size_t reserve;
 };
 
+// fakematch: 2026-12-24: the title's assignment calls std::string::assign (0x404ba0) out of line.
+inline StrT& StrT::operator=(const char* s)
+{
+    assign(s, strlen(s));
+    return *this;
+}
+
+// fakematch: 2026-12-24: std::string::assign(const char*) spelled on the InlStr stand-in (strA..strD), expanded into Setup. With
+// real std::string members Setup is exact too, but StageScreen::Layout 0x421fa0 then differs in the register of one constant.
+// Defined here, not in the header: there its locals flip winmain.cpp's FUN_004a2440.
+inline InlStr& InlStr::operator=(const char* s)
+{
+    unsigned int n = strlen(s);
+    if (Grow(n, true)) {
+        std::char_traits<char>::copy(ptr, s, n);
+        Eos(n);
+    }
+    return *this;
+}
+
+// FUNCTION: RALLYTROPHY 0x4208c0
+void StageScreen::Setup(MenuGame* game)
+{
+    if (m_state) {
+        return;
+    }
+    int width = g_renderDevice->GetWidth();
+    int height = g_renderDevice->GetHeight();
+    title = GetText(0x65);
+    float xs = width * 0.0009765625f;
+    float ys = height * 0.0013020834f;
+    textScaleX = xs * 32.0f;
+    unk40 = -1;
+    textScaleY = ys * 16.0f;
+    names[0] = GetText(0x66);
+    names[1] = GetText(0x67);
+    names[2] = GetText(0x6c);
+    names[3] = GetText(0x47);
+    names[4] = GetText(0x68);
+    names[5] = GetText(0x69);
+    names[6] = GetText(0x6a);
+    names[7] = GetText(0x6b);
+    strA = GetText(0x17);
+    strD = GetText(0x18);
+    strB = GetText(0x61);
+    strC = GetText(0x62);
+    pair[0] = GetText(0x63);
+    pair[1] = GetText(0x64);
+    m_game = game;
+    m_state = 1;
+    LoadCars();
+    LoadLayout();
+}
+
 // FUNCTION: RALLYTROPHY 0x420db0
 // Every string is the real std::string (dir/path locals, entry fields via a std::string cast); VC6's own inline
 // budget
@@ -540,10 +599,8 @@ void StageScreen::LoadCars()
 // ---- StageScreen::RefreshUnits (0x423b90) and StageScreen::Layout (0x421fa0) ----
 
 extern void __cdecl FUN_004c19bc();                          // _ftol on the value of the last ini lookup (guess)
-extern DWORD (__stdcall* DAT_0059b2f8)();
 extern Color g_menuUnavailableColor;  // 0x508c08
 extern int g_playerCount;  // 0x501334
-extern DWORD g_opaqueBlack;  // 0x50892c
 extern void __cdecl FUN_00423670(StageScreen* s, short sel, StageEntry* e, float sy); // guess: argument meaning
 extern void __cdecl FUN_004239c0(StageScreen* s, short sel, StageEntry* e, int sy);   // guess
 
@@ -607,7 +664,6 @@ void StageScreen::RefreshUnits()
     Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
 }
 
-extern float DAT_004e1480; // 25.0, added at run time to 575/798 in the original (not folded)
 static const float K262 = 262.0f;
 static const float K42 = 42.0f;
 static const float K54 = 54.0f;
@@ -644,7 +700,7 @@ int StageScreen::Layout()
     WrappedGlyphFont* text2 = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
     RefreshUnits();
-    unk244 = DAT_0059b2f8();
+    unk244 = timeGetTime();
     int first = 1;
     int avail0 = Fun_004242a0(list[carSel[0]].car);
     int avail = list[carSel[0]].flag;
@@ -752,7 +808,7 @@ int StageScreen::Layout()
             case 0: {
                 int cnt = carSel[1];
                 if (delta + carSel[0] < cnt && delta + carSel[0] >= 0) {
-                    unk244 = DAT_0059b2f8();
+                    unk244 = timeGetTime();
                 }
                 AdjustValue(&carSel[0], delta, 0, cnt - 1);
                 avail0 = Fun_004242a0(list[carSel[0]].car);
@@ -852,8 +908,8 @@ int StageScreen::Layout()
                 }
                 y = K42 * sy + y;
             }
-            text->SetColorObj(Color(g_opaqueBlack));
-            text2->SetColorObj(Color(g_opaqueBlack));
+            text->SetColorObj(g_opaqueBlack);
+            text2->SetColorObj(g_opaqueBlack);
             float ia = text->scaleX;
             float ib = text->scaleY;
             text->scaleX = ia * 0.85f;
@@ -976,9 +1032,12 @@ int StageScreen::Layout()
 #include <windows.h>
 #include <mmsystem.h>
 extern ConfigKey g_carMenuKeys[];   // carmenu.ini key table (16 keys) [0x4f60d0]
-extern DWORD (__stdcall *DAT_0059b2f8)(void);
-extern float DAT_004e1488, DAT_004e148c, DAT_004e1490, DAT_004e1494;  // photo/book quad top-left (the sizes 417/256/512 are literals)
-extern float DAT_004e14a8, DAT_004e14a4, DAT_004e134c, DAT_004e13ac;
+static const float kPhotoX = 552.0f;   // 0x004e1488
+static const float kPhotoY = 146.0f;   // 0x004e148c
+static const float kBookX = 541.0f;   // 0x004e1490
+static const float kBookY = 413.0f;   // 0x004e1494
+static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
+static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {
@@ -1061,22 +1120,22 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
     Vec2 uv[4];
     int ic, id; float x, y, c, d;
     if (flag) {
-        float fade = ((float)timeGetTime() - ((float)unk244 + DAT_004e14a8)) / DAT_004e14a4;
+        float fade = ((float)timeGetTime() - ((float)unk244 + kPhotoFadeDelay)) / kPhotoFadeTime;
         if (fade > 1.0f) {
             fade = 1.0f;
-        } else if (fade < DAT_004e134c) {
+        } else if (fade < 0.0f) {
             fade = 0.0f;
         }
         FColor color(fade);
         // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
         g_renderDevice->vf35(e->h0);
-        pos[0].x = x = DAT_004e1488 * g_screenScaleX;
-        pos[0].y = y = DAT_004e148c * g_screenScaleY;
-        c = (DAT_004e1488 + 417.0f) * g_screenScaleX;
+        pos[0].x = x = kPhotoX * g_screenScaleX;
+        pos[0].y = y = kPhotoY * g_screenScaleY;
+        c = (kPhotoX + 417.0f) * g_screenScaleX;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + 256.0f) * g_screenScaleY;
+        d = (kPhotoY + 256.0f) * g_screenScaleY;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1088,13 +1147,13 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         FColor color;
         // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
         g_renderDevice->vf35(carNo);
-        pos[0].x = x = DAT_004e1488 * g_screenScaleX;
-        pos[0].y = y = DAT_004e148c * g_screenScaleY;
-        c = (DAT_004e1488 + 417.0f) * g_screenScaleX;
+        pos[0].x = x = kPhotoX * g_screenScaleX;
+        pos[0].y = y = kPhotoY * g_screenScaleY;
+        c = (kPhotoX + 417.0f) * g_screenScaleX;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (DAT_004e148c + 256.0f) * g_screenScaleY;
+        d = (kPhotoY + 256.0f) * g_screenScaleY;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -1120,13 +1179,13 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
     if (flag) dev->vf35(e->h1); else dev->vf35(carBookNo);
     float x, y;
-    pos[0].x = x = DAT_004e1490 * g_screenScaleX;
-    pos[0].y = y = DAT_004e1494 * g_screenScaleY;
-    float c = (DAT_004e1490 + 512.0f) * g_screenScaleX;
+    pos[0].x = x = kBookX * g_screenScaleX;
+    pos[0].y = y = kBookY * g_screenScaleY;
+    float c = (kBookX + 512.0f) * g_screenScaleX;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;
     pos[1].y = y;
-    float d = (DAT_004e1494 + 256.0f) * g_screenScaleY;
+    float d = (kBookY + 256.0f) * g_screenScaleY;
     int id = *(int*)&d;
     pos[2].y = d; *(int*)&pos[3].y = id;
     pos[3].x = x;
