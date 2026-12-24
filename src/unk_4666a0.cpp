@@ -13,7 +13,6 @@
 
 // The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
 // 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
-typedef char CarSoundView_drive_check[offsetof(CarSoundView, drivetrain) == 0xdb8 ? 1 : -1];
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -57,24 +56,24 @@ static inline void SetSoundRange(SoundRange& range, const ConfigVector3& value)
 // Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
 // fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
 // is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
-static inline void InitSlot(CarSoundView* v, int k, Sample* sample, unsigned priority)
+static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
 {
-    v->slot[k].source.SetSample(sample);
-    v->slot[k].source.SetVolume(0);
-    v->slot[k].source.is3D = v->slot[k].source.loop = true;
-    v->slot[k].source.SetRange(0.1f, 1.0f);
-    v->slot[k].source.priorityClass = priority;
-    v->slot[k].surface = 0;
+    car->Slot(k).source.SetSample(sample);
+    car->Slot(k).source.SetVolume(0);
+    car->Slot(k).source.is3D = car->Slot(k).source.loop = true;
+    car->Slot(k).source.SetRange(0.1f, 1.0f);
+    car->Slot(k).source.priorityClass = priority;
+    car->Slot(k).surface = 0;
 }
 
 // Gives crash source k its 3D parameters: silent, one-shot.
-static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
+static inline void InitCrash(Car* car, int k, unsigned priority)
 {
-    v->crash[k].SetVolume(0);
-    v->crash[k].loop = false;
-    v->crash[k].is3D = true;
-    v->crash[k].SetRange(5.0f, 300.0f);
-    v->crash[k].priorityClass = priority;
+    car->CrashSound(k).SetVolume(0);
+    car->CrashSound(k).loop = false;
+    car->CrashSound(k).is3D = true;
+    car->CrashSound(k).SetRange(5.0f, 300.0f);
+    car->CrashSound(k).priorityClass = priority;
 }
 
 // FUNCTION: RALLYTROPHY 0x4666a0
@@ -85,7 +84,6 @@ static inline void InitCrash(CarSoundView* v, int k, unsigned priority)
 // History: analysis/history/unk_4666a0.md
 void Car::InitSounds(const std::string& dir)
 {
-    CarSoundView* v = (CarSoundView*)this;
     int i;
     for (i = 0; i < 4; i++) {
         engineLayer[i].sample = 0;
@@ -144,11 +142,11 @@ void Car::InitSounds(const std::string& dir)
             exhaustLayer[i].acc = exhaustAcc;
         }
         Sample* idle = engineLayer[1].sample;
-        InitSlot(v, 0, idle, 0xe);
-        InitSlot(v, 1, idle, 0xa);
-        InitSlot(v, 2, idle, 0xe);
-        InitSlot(v, 4, idle, 0xa);
-        InitSlot(v, 3, idle, 0xa);
+        InitSlot(this, 0, idle, 0xe);
+        InitSlot(this, 1, idle, 0xa);
+        InitSlot(this, 2, idle, 0xe);
+        InitSlot(this, 4, idle, 0xa);
+        InitSlot(this, 3, idle, 0xa);
         crashSample[0] = g_soundSystem->LoadSample("data/soundfx/window_smash1.wav");
         crashSample[1] = g_soundSystem->LoadSample("data/soundfx/window_smash2.wav");
         crashSample[2] = g_soundSystem->LoadSample("data/soundfx/light_smash.wav");
@@ -156,9 +154,9 @@ void Car::InitSounds(const std::string& dir)
         crashSample[4] = g_soundSystem->LoadSample("data/soundfx/hard_crash2.wav");
         crashSample[5] = g_soundSystem->LoadSample("data/soundfx/soft_crash1.wav");
         crashSample[6] = g_soundSystem->LoadSample("data/soundfx/soft_crash2.wav");
-        InitCrash(v, 1, 3);
-        InitCrash(v, 2, 1);
-        InitCrash(v, 0, 2);
+        InitCrash(this, 1, 3);
+        InitCrash(this, 2, 1);
+        InitCrash(this, 0, 2);
     }
 }
 

@@ -60,14 +60,7 @@ struct G1_Stage {
 
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
-struct G1_PtrVec {
-    BYTE alloc;
-    Car** first;                       // 0x04
-    Car** last;                        // 0x08
-    Car** end;                         // 0x0c
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    unsigned int Capacity() const { return first == 0 ? 0 : end - first; }
-};
+// 2026-12-24 (iteration 343): G1_PtrVec is retired (nothing uses it). Previous lines: commit 8124cf5a.
 void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdecl)
 
 // Compiler-generated pieces of the two file-scope statics (four per static: init-table wrapper, constructor,
@@ -995,10 +988,7 @@ finish:
 
 // ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
 
-struct G3Vec3 {
-    float x, y, z;
-    G3Vec3 operator+(const G3Vec3& o) const { G3Vec3 r = { x + o.x, y + o.y, z + o.z }; return r; }
-};
+// 2026-12-24 (iteration 343): G3Vec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // Keys of camera.txt (0x4fa8f0, 9 cameras x 4 keys).
 ConfigKey G3CameraKeys[36] = {
     { "Camera1LookAt", CONFIG_VECTOR3 },
@@ -1041,20 +1031,7 @@ ConfigKey G3CameraKeys[36] = {
 
 // The Car body as the camera reads it (Car+0x24): position at +0x14, matrix rows at +0x20 (stride 0x10),
 // heading at +0x30/+0x38 and velocity at +0x40/+0x44/+0x48.
-struct G3CameraBody {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float row0[3];                     // 0x20
-    float unk2c;
-    float row1[3];                     // 0x30 (x, y, z: heading uses x and z)
-    float unk3c;
-    float vel[3];                      // 0x40
-};
-
-struct G3CameraCar {
-    BYTE unk0[0x24];
-    G3CameraBody* body;                // 0x24
-};
+// 2026-12-24 (iteration 343): G3CameraBody / G3CameraCar were the CarBody and the Car. Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4). Old text:
 #if 0
@@ -1118,11 +1095,11 @@ struct G3CameraView {
 void ViewManager::GetPresetPosition(float* eye, float* look)
 {
     // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
-    G3CameraCar* car;
+    Car* car;
     // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the view cast had); with `target` / `view` read
     // through `this` directly one fmul operand order differs (5 bytes; not count-driven: k = 1..6 typedefs before it unchanged).
     ViewManager* v = this;
-    car = (G3CameraCar*)v->target;
+    car = v->target;
     if (0 == car) {
         eye[0] = 0;
         eye[1] = 0;
@@ -1132,18 +1109,18 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
         look[2] = 0;
         return;
     }
-    G3CameraBody* body;
+    CarBody* body;
     body = car->body;
     if (6 == v->view) {
         {
-            const float* trans = body->pos;
-            const float* matrix = body->row0;
+            const float* trans = &body->position.x;
+            const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[6].lookAt.x;
             G3_TRANSFORM(point, matrix, eye, trans);
         }
-        eye = (float*)body->pos;
+        eye = &body->position.x;
         {
-            const float* matrix = body->row0;
+            const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[v->view].position.x;
             G3_TRANSFORM(point, matrix, look, eye);
         }
@@ -1151,17 +1128,17 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     }
     float fwd[3];
     float right[3];
-    fwd[2] = body->vel[2];
+    fwd[2] = body->local.m[10];
     float z;
-    fwd[0] = body->vel[0];
+    fwd[0] = body->local.m[8];
     z = *(volatile float*)&fwd[2];
     if (z * z + fwd[0] * fwd[0] <= 0.001f) {
-        if (*(unsigned int*)&body->vel[1] & 0x80000000) {
-            fwd[0] = body->row1[0];
-            fwd[2] = body->row1[2];
+        if (*(unsigned int*)&body->local.m[9] & 0x80000000) {
+            fwd[0] = body->local.m[4];
+            fwd[2] = body->local.m[6];
         } else {
-            fwd[0] = -body->row1[0];
-            fwd[2] = -body->row1[2];
+            fwd[0] = -body->local.m[4];
+            fwd[2] = -body->local.m[6];
         }
     }
     float z2;
@@ -1173,13 +1150,13 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     right[2] = -fwd[0];
     right[0] = fwd[2];
 #define P CameraTable::presets[v->view]
-    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->pos[0];
-    eye[1] = P.lookAt.y + body->pos[1];
-    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->pos[2];
-    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->pos[0];
-    look[1] = P.position.y + body->pos[1];
+    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
+    eye[1] = P.lookAt.y + body->position.y;
+    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
+    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
+    look[1] = P.position.y + body->position.y;
     float fz = fwd[2] * P.position.z;
-    look[2] = fz + right[2] * P.position.x + body->pos[2];
+    look[2] = fz + right[2] * P.position.x + body->position.z;
 #undef P
 }
 

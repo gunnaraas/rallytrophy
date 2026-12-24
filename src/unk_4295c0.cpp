@@ -31,9 +31,7 @@
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
 // original has no EH frame for a by-value HudPoint (empty dtor).
-struct H3a_Point {
-    float x, y;
-};
+// 2026-12-24 (iteration 343): H3a_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 336): H3a_Rect was the UIRect (include/unk_450ee0.h). Previous lines: commit f36ec135.
 
 

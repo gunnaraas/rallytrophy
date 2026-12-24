@@ -195,8 +195,8 @@ public:
     virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void vf63();
-    virtual void DrawBufferedMesh(class DynamicMesh* mesh); // 0x100: draw a mesh
-    virtual void DrawMesh(class DynamicMesh* mesh, int flags); // 0x104: draw a dynamic mesh
+    virtual void DrawBufferedMesh(struct MeshChunk* mesh); // 0x100: draw a mesh
+    virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
 #if 0 // 2026-12-19 (iteration 277): named, and the colour is a Color by value: the race-mode / menu / HUD callers (the RaceDeviceSlots
@@ -211,7 +211,7 @@ public:
 #endif
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
-    virtual void DrawQuad(class EffectVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
+    virtual void DrawQuad(struct SceneVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
 #endif
@@ -337,89 +337,7 @@ struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
     int antialias;           // 0x10: Settings::antialias
 };
 
-// Doubly linked list (not STL) with a free list of recycled nodes (0x14 bytes).
-template <class T>
-class List {
-public:
-    struct Node {
-        ~Node() {}
-        Node* next; // 0x0
-        Node* prev; // 0x4
-        T data;     // 0x8
-    };
-
-    List()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-
-    ~List()
-    {
-        RemoveAll();
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-
-    void AddTail(T item);         // out of line (0x4aecf0 for pointer types)
-    void RemoveNode(Node* node);  // out of line (0x414490 for pointer types)
-
-    // Unlinks the head node and recycles it on the free list.
-    void RemoveHead()
-    {
-        Node* node = m_head;
-        m_head = node->next;
-        if (node == m_tail) {
-            m_tail = node->prev;
-        } else {
-            m_head->prev = node->prev;
-        }
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        m_freeCount++;
-        m_count--;
-    }
-
-    // Unlinks any node and recycles it on the free list.
-    void Remove(Node* node)
-    {
-        if (node == m_head) {
-            m_head = node->next;
-        } else {
-            node->prev->next = node->next;
-        }
-        if (node == m_tail) {
-            m_tail = node->prev;
-        } else {
-            node->next->prev = node->prev;
-        }
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        m_freeCount++;
-        m_count--;
-    }
-
-    void RemoveAll()
-    {
-        while (m_head) {
-            RemoveHead();
-        }
-    }
-
-    Node* m_head;    // 0x0
-    Node* m_tail;    // 0x4
-    Node* m_free;    // 0x8
-    int m_count;     // 0xc
-    int m_freeCount; // 0x10
-};
+#include "list.h"                      // List<T> (2026-12-24, iteration 343: moved there)
 
 typedef List<RenderDevice*>::Node AdapterNode;
 

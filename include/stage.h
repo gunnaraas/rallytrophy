@@ -257,8 +257,10 @@ public:
     void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
+    void Build();                          // 0x40fcc0: the scene objects, checkpoints and zones into the grid cells
+    void FillCells();                      // 0x40f390: each cell's list of the objects near it
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
-    void LoadEffect(int* p);               // 0x410720: river / waterfall / water effect of one mesh chunk (p = the MeshChunk, read as words)
+    void LoadEffect(MeshChunk* mesh);               // 0x410720: river / waterfall / water effect of one mesh chunk (2026-12-24, iteration 343: was int*)
     void CollectHandles(StageLoader* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StageLoader* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
@@ -333,7 +335,7 @@ public:
     SpriteList listc0;                  // 0x0c0
     StTexCache texCache;                    // 0x0d4
     StModelCache modelCache;                // 0x0f4
-    float unk130;                           // 0x130
+    float viewRadius;                       // 0x130: how far a cell lists its neighbours' objects (FillCells)
     std::vector<StageDerived*> gridEntries;     // 0x134
     std::vector<StageBase*> objs144;        // 0x144
     std::vector<ColHolder*> colModels;    // 0x154
@@ -400,7 +402,7 @@ public:
     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
     int splitsPerLap;                            // 0x130c: splits per section
     Vec3 starts[7];                         // 0x1310
-    int loadingLabel;                            // 0x1364: loading label
+    class LoadScreen* loadingLabel;         // 0x1364: loading label (2026-12-24, iteration 343: was int)
     AiPath* aiPath;                           // 0x1368
 #if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540, Load, Reset, NearSphere, CollectVisible). Old lines:
     int unk136c;                            // 0x136c

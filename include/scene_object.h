@@ -138,12 +138,19 @@ struct SceneBounds {
     unsigned char flags;
 };
 
+// A mesh vertex (0x2c bytes). 2026-12-24 (iteration 343): EffectVertex (include/unk_47c460.h), CasterVertex (include/unk_46fdf0.h)
+// were this class; ShadowVertex (include/unk_4b9d30.h) still is a view of it. Previous lines: commit 8124cf5a.
 struct SceneVertex {
+    SceneVertex() {}
+    ~SceneVertex() {}
     ScenePoint position;                // 0x00
     ScenePoint normal;                  // 0x0c
-    unsigned char blue, green, red, alpha; // 0x18: packed ARGB colour
+    union {
+        unsigned long color;            // 0x18: ARGB
+        struct { unsigned char blue, green, red, alpha; };
+    };
     float u, v;                         // 0x1c: texture coordinates (read by SkySampleBit 0x4bba10)
-    unsigned char payload[0x2c - 0x24];
+    float u2, v2;                       // 0x24: of the second texture
 };
 
 struct SceneSphere {
@@ -164,45 +171,7 @@ struct SceneSphere {
     float radius;
 };
 
-// VC6 string layout: keep construction cleanup out of line and destruction inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SceneName {
-    SceneName(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    SceneName(const SceneName& other) : alloc(other.alloc)
-    {
-        Tidy(false);
-        *(std::string*)this = *(const std::string*)&other;
-    }
-    ~SceneName() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, capacity + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, length = 0, capacity = 0;
-    }
-    SceneName& operator=(const char* text) { *(std::string*)this = text; return *this; }
-    SceneName& operator=(const SceneName& other)
-    {
-        *(std::string*)this = *(const std::string*)&other;
-        return *this;
-    }
-    void Tidy(bool built); // original: FUN_00402700
-    void Assign(const std::string&, unsigned int, unsigned int); // original: FUN_004024f0
-    // 2026-12-15 (iteration 236): the camera's name (SceneNode::name of the Camera) was the CameraName stand-in of include/unk_481390.h
-    // (RaceSession assigns "Car camera": _Grow and _Eos out of line, the copy inline); its members:
-    void Assign(const char* text);     // inline (src/unk_491fb0.cpp): _Grow(n, true), copy, _Eos(n)
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int length, capacity;
-};
+// 2026-12-24 (iteration 343): SceneName (a std::string stand-in for SceneNode::name) is retired. Previous lines: commit 8124cf5a.
 
 // Local layout of the common scene-object base. See docs/analysis/scene-object.md.
 class SceneNode {
@@ -246,7 +215,7 @@ public:
     SceneNode* firstChild;             // 0x108
     SceneNode* parent;                 // 0x10c
     SceneNode* lastChild;              // 0x110
-    SceneName name;                    // 0x114
+    std::string name;                  // 0x114
 };
 
 // 2026-12-19 (iteration 274): TriangleCircumcircle is the SceneSphere: its Calculate 0x4b4cd0 is SceneSphere::SetTriple (the Welzl helper

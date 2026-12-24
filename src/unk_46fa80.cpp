@@ -5,6 +5,7 @@
 #include "unk_47c460.h"
 #include "unk_476490.h"
 #include "unk_46fa80.h"
+#include "stage.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -14,7 +15,7 @@
 
 // original: FUN_0046fa80
 // FUNCTION: RALLYTROPHY 0x46fa80
-WaterAnimator::WaterAnimator(DynamicMesh* m, WaterOwner* o, float r, Vec2* s, Vec2* v1, Vec2* v2)
+WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1, Vec2* v2)
 {
     int n = m->vertexCount;
     mesh = m;
@@ -61,12 +62,12 @@ void WaterAnimator::Update()
     stamp = now;
     float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
-    Texture* tex = owner->textures[frame];
+    Texture* tex = owner->lakeFrames[frame];
     // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&mesh->material->unk04 = tex;`: commit d3332be).
     mesh->material->texture2 = tex;
     Vec2 d1 = (velocity1 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
     Vec2 d2 = (velocity2 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     int n = mesh->vertexCount;
     for (int i = 0; i < n; i++, v++) {
         Vec2 uv1;

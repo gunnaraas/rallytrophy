@@ -44,24 +44,24 @@ void ModelCacheState::Release(ModelObject* object)
 // FUNCTION: RALLYTROPHY 0x4ae160
 // Computes the mesh group key (bit0 = special render flags, bit1 = textured) and inserts it after the first entry
 // with the same key (grouped) or the same material, else at the tail.
-void ModelCacheState::Add(void* mesh)
+void ModelCacheState::Add(MeshChunk* mesh)
 {
-    CacheMaterial* material = ((CacheMesh*)mesh)->material;
+    Sprite* material = mesh->material;
     unsigned flags = 0;
-    if (material->renderFlags & 0x180) flags = 1;
-    if (material->textured) flags |= 2;
-    ((CacheMesh*)mesh)->flags = flags;
-    List<void*>::Node* node = entries.m_head;
+    if (material->flags & 0x180) flags = 1;
+    if (material->texture2) flags |= 2;
+    mesh->bufferGroup = flags;
+    List<MeshChunk*>::Node* node = entries.m_head;
     if (grouped) {
         for (; node; node = node->next)
-            if (((CacheMesh*)node->data)->flags == flags) break;
+            if (node->data->bufferGroup == flags) break;
     } else {
         while (node) {
-            if (((CacheMesh*)node->data)->material == material) break;
+            if (node->data->material == material) break;
             node = node->next;
         }
     }
-    if (node) ((CacheInsertList*)&entries)->InsertAfter(node, mesh);
+    if (node) entries.InsertAfter(node, mesh);
     else entries.AddTail(mesh);
 }
 
@@ -73,105 +73,53 @@ void ModelCacheState::Add(void* mesh)
 void ModelCacheState::Reload(RenderDevice* renderer)
 {
     device = renderer;
-    CachePendingList pending;
+    List<MeshChunk*> pending;
     unsigned count = 0;
     int flags = -1;
-    List<void*>::Node* node;
-    for (node = entries.m_head; node; node = node->next) { void* d = node->data; pending.AddTail(d); }
-    CacheBatch batch;
-    while (pending.m_head) {
-        void* mesh = pending.m_head->data;
-        int nextFlags = ((CacheMesh*)mesh)->flags;
+    pending.AddTail(entries);
+    std::vector<MeshChunk*> batch;
+    while (pending.Head()) {
+        MeshChunk* mesh = pending.Head()->Data();
+        int nextFlags = mesh->bufferGroup;
         if ((flags == nextFlags || flags == -1) &&
-            count + ((CacheMesh*)mesh)->vertexCount < 65000) {
-            count += ((CacheMesh*)mesh)->vertexCount;
+            count + mesh->vertexCount < 65000) {
+            count += mesh->vertexCount;
             flags = nextFlags;
-            batch.Insert(batch.end(), mesh);
-            pending.PopHeadB();
+            batch.push_back(mesh);
+            pending.RemoveHead();
         } else {
             UploadVertices(count, (unsigned char)flags, &batch);
-            batch.Resize(0);
+            batch.resize(0);
             count = 0;
             flags = -1;
         }
     }
     UploadVertices(count, (unsigned char)flags, &batch);
     unsigned count2 = 0;
-    for (node = entries.m_head; node; node = node->next) { void* d = node->data; pending.AddTail(d); }
-    batch.ResizeB(0);
-    while (pending.m_head) {
-        void* mesh = pending.m_head->data;
-        unsigned tri = ((CacheMesh*)mesh)->triCount * 3;
+    pending.AddTail(entries);
+    batch.resize(0);
+    while (pending.Head()) {
+        MeshChunk* mesh = pending.Head()->Data();
+        unsigned tri = mesh->triangleCount * 3;
         unsigned nextCount = count2 + tri;
         if (nextCount < 65000) {
             count2 = nextCount;
-            batch.Insert(batch.end(), mesh);
-            pending.PopHeadC();
+            batch.push_back(mesh);
+            pending.RemoveHead();
         } else {
             UploadIndices(count2, &batch);
-            batch.ResizeB(0);
+            batch.resize(0);
             count2 = 0;
         }
     }
     UploadIndices(count2, &batch);
-    ((CacheInsertList*)&entries)->Reset();
+    entries.RemoveAll();
 }
 
-// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
-typedef List<void*> CacheEntryList;
-template<> void CacheEntryList::AddTail(void* item) // 0x4aecf0
-{
-    Node* node = m_free;
-    if (!node) {
-        node = (Node*)operator new(sizeof(Node));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else {
-            node = 0;
-        }
-    } else {
-        m_free = node->next;
-        m_freeCount--;
-    }
-    Node* tail = m_tail;
-    node->data = item;
-    node->prev = tail;
-    node->next = 0;
-    if (tail) {
-        m_tail = node;
-        tail->next = node;
-        m_count++;
-        return;
-    }
-    m_head = node;
-    m_tail = node;
-    m_count++;
-}
-void CacheInsertList::InsertAfter(Node* previous, void* mesh) // 0x4aed60
-{
-    Node* node = m_free;
-    if (!node) {
-        node = (Node*)operator new(sizeof(Node));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else node = 0;
-    } else {
-        m_free = node->next;
-        m_freeCount--;
-    }
-    node->data = mesh;
-    node->prev = previous;
-    node->next = previous->next;
-    previous->next = node;
-    if (node->next) {
-        node->next->prev = node;
-    } else {
-        m_tail = node;
-    }
-    m_count++;
-}
-CachePendingList::~CachePendingList() {} // 0x49ad30
+// FUNCTION: RALLYTROPHY 0x4aecb0
+// SYMBOL: ?RemoveAll@?$List@PAUMeshChunk@@@@QAEXXZ
+typedef void Generated_4aecb0();
+
+// FUNCTION: RALLYTROPHY 0x4aed60
+// SYMBOL: ?InsertAfter@?$List@PAUMeshChunk@@@@QAEXPAUNode@1@PAUMeshChunk@@@Z
+typedef void Generated_4aed60();

@@ -111,15 +111,8 @@ void RaceSession::DestroyCountdown()
 // 19 to 24 inline sites after the second title, RunAttract 3 or more between its two loading texts; the accessors of game_state.h, LoadScreen, Player, RaceMode and
 // Camera are those sites (inferred; their names are ours). Previous lines: commit 34835ac4.
 
+// 2026-12-24 (iteration 343): SceneName was the std::string. Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
-inline void SceneName::Assign(const char* text)
-{
-    unsigned int n = strlen(text);
-    if (Grow(n, true)) {
-        std::char_traits<char>::copy(ptr, text, n);
-        Eos(n);
-    }
-}
 
 
 
@@ -204,7 +197,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_view = view;
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
-    view->name.Assign("Car camera");
+    view->name = "Car camera";
     float cameraDistance = g_renderOptions.drawDistance;
     view->SetFarPlane(cameraDistance);
     view->SetNearPlane(0.2f);
@@ -482,7 +475,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_view = view;
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
-    view->name.Assign("Car camera");
+    view->name = "Car camera";
     view->SetNearPlane(0.2f);
     float cameraDistance = g_renderOptions.drawDistance;
     view->SetFarPlane(cameraDistance);

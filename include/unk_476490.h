@@ -6,7 +6,7 @@
 #define UNK_476490_H
 
 // DynamicMesh (ctor 0x4baf40, dtor 0x4baf90): include/dynamic_mesh.h (2026-12-14, iteration 175).
-#include "dynamic_mesh.h"
+#include "mesh_chunk.h"
 
 // Base of the Stage animators (ctor 0x4bb130, vtable 0x4e1fb4: slot 0 dtor 0x46fe90, slot 1 pure virtual).
 // 2026-12-14 (iteration 189): the definition moved to stage_animator.h (one class; ShadowInterface and StageAnimatorBase were its other names).
@@ -16,12 +16,12 @@
 
 class TexScroller : public StageAnimator {
 public:
-    TexScroller(DynamicMesh* mesh, float scaleU, float scaleV, float speedU, float speedV); // 0x4764c0 (scalar deleting dtor 0x476590)
+    TexScroller(MeshChunk* mesh, float scaleU, float scaleV, float speedU, float speedV); // 0x4764c0 (scalar deleting dtor 0x476590)
     ~TexScroller();                    // 0x4765b0
     virtual void Update();             // 0x4765d0
 
     float* base;                       // 0x08: the mesh's original v values
-    DynamicMesh* mesh;                 // 0x0c
+    MeshChunk* mesh;                 // 0x0c
     float speedU;                      // 0x10
     float speedV;                      // 0x14
     float offsetU;                     // 0x18

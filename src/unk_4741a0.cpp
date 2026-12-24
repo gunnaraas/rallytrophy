@@ -322,7 +322,7 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     frustum.Init(device);
     SkidSeg* s = seg;
     for (int i = 0; i < n; i++, s++) {
-        EffectVertex* quad = s->v;
+        SceneVertex* quad = s->v;
         const Vec3& q = quad->position;
 #if 0 // 2026-12-20 (iteration 283): see above. Old lines (6fad110):
         sphere.center[0] = q.x;

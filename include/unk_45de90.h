@@ -91,10 +91,7 @@ struct LightsCar {
 #endif
 
 // The Car as UpdateLights sees it: the sprite pointer at 0x1be90, written through its first dword.
-struct LightsCar {
-    BYTE unk0[0x1be90];
-    int* sprite1be90;                     // 0x1be90
-};
+// 2026-12-24 (iteration 343): LightsCar is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 211): LightsCar stays. LightRec (unk_45e480.h) has `CarLight* light`, `BYTE flag`, `int mesh`, `int unkc` where
 // LightsRec reads LightSprite*, dead, float* target (the mesh value above 0.3) and int* out; Car+0x1c738 (noFrontLight) is padding

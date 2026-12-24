@@ -799,7 +799,7 @@ void Game::CreateUiResources()
 
 // ---- Group G5 ----
 
-class G5_Releaseable { public: virtual void Release(int); };
+// 2026-12-24 (iteration 343): G5_Releaseable is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
 extern "C" void __fastcall ReleaseMenus(Game*);
 #pragma comment(linker, "/alternatename:?ReleaseMenus@G9_Game@@QAEXXZ=@ReleaseMenus@4")
@@ -1014,10 +1014,7 @@ void Game::Update()
 
 // ---- Group G6 ----
 
-class G6_RectLookup {
-public:
-    UIRect*& Get(int index); // 0x4242f0
-};
+// 2026-12-24 (iteration 343): G6_RectLookup was std::vector<UIRect*> (operator[] 0x4242f0). Previous lines: commit 8124cf5a.
 
 // FUNCTION: RALLYTROPHY 0x432e10
 // History: analysis/history/unk_4303e0.md
@@ -1064,7 +1061,7 @@ int Game::RunMainMenu()
             timeGetTime();
             for (i = 0; i < 7; ++i) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                if (((G6_RectLookup*)&rects)->Get(i)->Contains(*g_mouseInput->GetPosition()))
+                if (rects[i]->Contains(*g_mouseInput->GetPosition()))
                     selection = i;
             }
         }
@@ -1110,7 +1107,7 @@ int Game::RunMainMenu()
         for (i = 0; i < 7; ++i) {
             if (selection != i &&
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                ((G6_RectLookup*)&rects)->Get(i)->Contains(*g_mouseInput->GetPosition())) {
+                rects[i]->Contains(*g_mouseInput->GetPosition())) {
                 selection = i;
                 soundMove.Play();
             }
@@ -2774,15 +2771,7 @@ int Game::ConfirmExit(MenuScreen* screen)
 // The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in unk_44b930.cpp).
 // Note the parameter order: VC6 evaluates the arguments right to left, so passing (y, x) puts x on the x87 stack first
 // and y has to be spilled to a stack slot, as in the original.
-struct G15_Point {
-    G15_Point(float py, float px)
-    {
-        x = px;
-        y = py;
-    }
-    ~G15_Point() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 343): G15_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string

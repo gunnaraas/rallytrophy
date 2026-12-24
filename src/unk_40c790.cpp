@@ -193,8 +193,8 @@ struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
 };
 typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
 #endif
-struct StF3 { StF3() {} ~StF3() {} float v[3]; };   // empty ctor/dtor: gives the original's EH state per vector local
-struct StMix { StMix(const int* src) { a = src[0]; c = src[2]; } ~StMix() {} int a; float b; int c; };   // int/float/int copy of the sign's extent fields
+// 2026-12-24 (iteration 343): StF3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): StMix is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
 static inline float SquaredLength3(const Vec3& v)
 {
@@ -487,7 +487,7 @@ Stage::Stage(int a, int b, int c, int d)
     // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
     texCache.SetDetail(g_detail.track > 2 ? 2 : g_detail.track);
 
-    loadingLabel = c;
+    loadingLabel = (LoadScreen*)c;
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
@@ -512,7 +512,7 @@ Stage::Stage(int a, int b, int c, int d)
     LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    unk130 = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    viewRadius = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -550,7 +550,7 @@ Stage::Stage(int a, int b, int c, int d)
     text += "\n";
     line = text;
     line += GetText(0x137);
-    ((LoadScreen*)loadingLabel)->SetText(line.c_str());
+    loadingLabel->SetText(line.c_str());
 
     // model file names
     std::string stageModel(root);
@@ -560,22 +560,22 @@ Stage::Stage(int a, int b, int c, int d)
     std::string texDir(root);
     texDir += "textures/";
 
-    ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&list98, 0);
+    ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &list98, 0);
 
     std::string skyModel(root);
     skyModel += "models/stage";
     skyModel += _itoa(stageNumber, g_stageNumberText, 10);
     skyModel += "sky.bmf";
-    ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&listc0, 0);
+    ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, &listc0, 0);
 
     // sky / sun from the sky model
     for (int obj = 0; obj < (int)mf2.objects.size(); obj++) {
         SceneNode* p = mf2.objects[obj];
-        if (_stricmp(((const std::string*)&p->name)->c_str(), "sky") == 0) {
+        if (_stricmp(p->name.c_str(), "sky") == 0) {
             obj18 = p;
             (p)->id = 0;
         } else {
-            if (_stricmp(((const std::string*)&p->name)->c_str(), "sun") == 0) {
+            if (_stricmp(p->name.c_str(), "sun") == 0) {
                 Bits(vec1c.x) = Bits(p->position.x);
                 Bits(vec1c.y) = Bits(p->position.y);
                 Bits(vec1c.z) = Bits(p->position.z);
@@ -641,7 +641,7 @@ Stage::Stage(int a, int b, int c, int d)
                 if ((p->flags & 0x80) != 0) {
                     MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
                     for (unsigned int k = 0; k < mesh->chunks.size(); k++) {
-                        Sprite* e = (Sprite*)mesh->chunks[k]->material;
+                        Sprite* e = mesh->chunks[k]->material;
                         e->diffuse[0] = 0.25f;
                         e->diffuse[1] = 0.25f;
                         e->diffuse[2] = 0.25f;
@@ -650,7 +650,7 @@ Stage::Stage(int a, int b, int c, int d)
             }
         }
         sceneObjs.push_back(p);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanObjects, (float)(i + 1) / (float)(int)mf1.objects.size()));
+        loadingLabel->Draw(SpanAt(g_loadSpanObjects, (float)(i + 1) / (float)(int)mf1.objects.size()));
     }
 
     // model 1 list at +0x38
@@ -661,7 +661,7 @@ Stage::Stage(int a, int b, int c, int d)
         blockObjs[i]->SetBaked(1);
         blockObjs[i]->RebuildTriangleCache();
         blockObjs[i]->id = 1;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
+        loadingLabel->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
@@ -672,7 +672,7 @@ Stage::Stage(int a, int b, int c, int d)
         if (node->type == 3) {
             Camera* part = (Camera*)p;   // 2026-12-15 (iteration 239): was `StSceneObj* part = (StSceneObj*)p;` (the type-3 parts are Cameras)
             cameraZones.push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
-            if (_strnicmp(((const std::string*)&p->name)->c_str(), "z", 1) == 0)
+            if (_strnicmp(p->name.c_str(), "z", 1) == 0)
                 part->autoFov = 1;       // 2026-12-15 (iteration 239): Camera::autoFov 0x130 (was ((StNodeKind*)part)->param130)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
@@ -686,16 +686,16 @@ Stage::Stage(int a, int b, int c, int d)
                 i++;
                 continue;
             }
-        } else if (_strnicmp(((const std::string*)&p->name)->c_str(), "split", 5) == 0) {
+        } else if (_strnicmp(p->name.c_str(), "split", 5) == 0) {
             AddSplit((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddSplit (was RAW->AddSplit(p))
         } else {
-            int kind = p->name.length;   // "start" is 5 characters long
-            if ((kind == 5 || kind == 7) && _strnicmp(((const std::string*)&p->name)->c_str(), "start", 5) == 0) {
+            int kind = p->name.length();   // "start" is 5 characters long
+            if ((kind == 5 || kind == 7) && _strnicmp(p->name.c_str(), "start", 5) == 0) {
                 AddStart((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddStart (was RAW->AddStart(p))
                 i++;
                 continue;
             }
-            if (_strnicmp(((const std::string*)&p->name)->c_str(), "sign_", 5) == 0) {
+            if (_strnicmp(p->name.c_str(), "sign_", 5) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision2(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
@@ -711,7 +711,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->drag = 1.45f;
                 s->Sync();
                 signs.push_back(s);
-            } else if (_strnicmp(((const std::string*)&p->name)->c_str(), "checkpoint", 10) == 0) {
+            } else if (_strnicmp(p->name.c_str(), "checkpoint", 10) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision3(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
@@ -775,7 +775,7 @@ Stage::Stage(int a, int b, int c, int d)
     colModel += "models/stage";
     colModel += _itoa(stageNumber, g_stageNumberText, 10);
     colModel += "c.bmf";
-    ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, (CarList<Sprite*>*)&listac, 0);
+    ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &listac, 0);
 
     for (i = 0; i < (int)mf3.objects.size(); i++) {
         SceneNode* node = mf3.objects[i];
@@ -785,7 +785,7 @@ Stage::Stage(int a, int b, int c, int d)
         ModelObject* block = mf3.blocks[i];
         colBlocks.push_back(block);
         colBlocks[i]->SetBaked(1);
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColBlocks, (float)(i + 1) / (float)(int)mf3.blocks.size()));
+        loadingLabel->Draw(SpanAt(g_loadSpanColBlocks, (float)(i + 1) / (float)(int)mf3.blocks.size()));
     }
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
@@ -802,42 +802,44 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.push_back(m);
         if (o)
             delete o;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
+        // fakematch: 2026-12-24 (iteration 343): without SpanAt here the constructor's inline total is 34986 before the last c_str() (the limit is
+        // 35000; name.length() above, now of a real std::string, brought it to 35015).
+        loadingLabel->Draw((float)((int)(n + 1)) / (float)colBlocks.size() * g_loadSpanColModels.span + g_loadSpanColModels.start);
     }
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
         if (p->type == 1) {
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->extraCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no vertices.", ((const std::string*)&p->name)->c_str());
+                StageLog("FATAL ERROR: collision mesh %s has no vertices.", p->name.c_str());
                 // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
-                throw std::runtime_error(std::string("collision mesh %s has no vertices", ((const std::string*)&p->name)->c_str()));
+                throw std::runtime_error(std::string("collision mesh %s has no vertices", p->name.c_str()));
             }
             if (mesh->polyCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no triangles.", ((const std::string*)&p->name)->c_str());
-                throw std::runtime_error(std::string("collision mesh %s has no triangles", ((const std::string*)&p->name)->c_str()));
+                StageLog("FATAL ERROR: collision mesh %s has no triangles.", p->name.c_str());
+                throw std::runtime_error(std::string("collision mesh %s has no triangles", p->name.c_str()));
             }
             (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
             m->p->BuildTree(0x10);
             if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
-                StageLog("ERROR: collision mesh %s has degenerate triangles.", ((const std::string*)&p->name)->c_str());
+                StageLog("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
             StageLoader* cell = Cell(&p->boundsA.c.x);
             cell->colModels.push_back(m);
             colModels.push_back(m);
         }
         if (p)
             delete p;
-        ((LoadScreen*)loadingLabel)->Draw(SpanAt(g_loadSpanColParts, (float)(i + 1) / (float)(int)mf3.parts.size()));
+        loadingLabel->Draw(SpanAt(g_loadSpanColParts, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
     // 2026-12-15 (iteration 234): F414b20 is Stage::LoadReset (StageResetLoader view retired); old line: RAW->F414b20();
     LoadReset();
     // 2026-12-15 (iteration 234): Stage::LoadSoundFiles (StStageRaw::F416260 retired); old line: RAW->F416260();
     LoadSoundFiles();
-    ((StageGrid*)this)->Build();     // Stage::Build and Stage::FillCells, defined on their view class
-    ((StageGrid*)this)->FillCells();
+    Build();     // Stage::Build and Stage::FillCells, defined on their view class
+    FillCells();
     ScanEffects();
     // 2026-12-15 (iteration 240): Stage::LoadSounds 0x415370; old line: RAW->F415370();
     LoadSounds();
@@ -932,8 +934,13 @@ Stage::~Stage()
     list98.DeleteAll();
     listac.DeleteAll();
     listc0.DeleteAll();
-    delete sprite9e0;
-    delete sprite9dc;
+    // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
+    if (sprite9e0) {
+        delete sprite9e0;
+    }
+    if (sprite9dc) {
+        delete sprite9dc;
+    }
     delete[] checkpoints;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
@@ -953,40 +960,40 @@ Stage::~Stage()
 // other loops, i steps in the for header, no alias of `this`. Previous lines: commit 66df2da8.
 // Enters every object, collision model, checkpoint and speech record of each cell into the timed lists of all cells within its radius.
 // History: analysis/history/unk_40c790.md
-void StageGrid::FillCells()
+void Stage::FillCells()
 {
-    float invW = 1.0f / cellW;
+    float invW = 1.0f / vec188.x;
     // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
     int mbits = *(int*)&kCellMargin;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
-    float invH = 1.0f / cellH;
-    float ch = cellH;
-    float cw = cellW;
+    float invH = 1.0f / vec188.z;
+    float ch = vec188.z;
+    float cw = vec188.x;
     float s = ch * ch;
     s += cw * cw;
     float diag = (float)sqrt(s);
-    for (; gy < rows; gy++) {
-        for (gx = 0; gx < cols; gx++) {
-            GridCell* cell = &cells[cols * gy + gx];
+    for (; gy < gridRows; gy++) {
+        for (gx = 0; gx < gridCols; gx++) {
+            StageLoader* cell = &cells19c[gridCols * gy + gx];
             unsigned int i;
             for (i = 0; i < cell->nodes.size(); i++) {
                 SceneNode* obj = cell->nodes[i]->node;
-                float r = radius + obj->boundsA.d;
+                float r = viewRadius + obj->boundsA.d;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > cols) x1 = cols;
+                if (x1 > gridCols) x1 = gridCols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > rows) y1 = rows;
+                if (y1 > gridRows) y1 = gridRows;
                 float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
-                        GridCell* c = &cells[cols * y + x];
+                        StageLoader* c = &cells19c[gridCols * y + x];
                         float dx = c->x; dx -= obj->boundsA.c.x;
                         float dy = c->z; dy -= obj->boundsA.c.z;
                         float d2 = dx * dx + dy * dy;
@@ -998,15 +1005,15 @@ void StageGrid::FillCells()
             for (i = 0; i < cell->refs.size(); i++) {
                 SceneNode* obj = cell->refs[i]->node;
                 if (obj->type != 2) {
-                    float r = radius + obj->boundsA.d;
+                    float r = viewRadius + obj->boundsA.d;
                     int nx = RoundF((r + diag) * invW) + 1;
                     int ny = RoundF((r + diag) * invH) + 1;
                     int x0 = gx - nx, x1 = nx + gx;
                     int y0 = gy - ny, y1 = gy + ny;
                     if (x0 < 0) x0 = 0;
-                    if (x1 > cols) x1 = cols;
+                    if (x1 > gridCols) x1 = gridCols;
                     if (y0 < 0) y0 = 0;
-                    if (y1 > rows) y1 = rows;
+                    if (y1 > gridRows) y1 = gridRows;
                     float lim = diag * 0.5f + r;
                     lim = lim * lim;
                     // 2026-12-22 (iteration 288): p is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot p;`.
@@ -1015,7 +1022,7 @@ void StageGrid::FillCells()
                     int y, x;
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
-                            GridCell* c = &cells[cols * y + x];
+                            StageLoader* c = &cells19c[gridCols * y + x];
                             float dx = c->x - p.x;
                             float dy = c->z - p.z;
                             float d2 = dx * dx + dy * dy;
@@ -1024,8 +1031,8 @@ void StageGrid::FillCells()
                         }
                     }
                 } else {
-                    for (int k = 0; k < rows * cols; k++)
-                        cells[k].lists.InsertA((int)cell->refs[i], 0.0f);
+                    for (int k = 0; k < gridRows * gridCols; k++)
+                        cells19c[k].lists.InsertA((int)cell->refs[i], 0.0f);
                 }
             }
             for (i = 0; i < cell->colModels.size(); i++) {
@@ -1036,15 +1043,15 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > cols) x1 = cols;
+                if (x1 > gridCols) x1 = gridCols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > rows) y1 = rows;
+                if (y1 > gridRows) y1 = gridRows;
                 float lim = diag * 0.5f + r;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        GridCell* c = &cells[cols * y + x];
+                        StageLoader* c = &cells19c[gridCols * y + x];
                         float dx = c->x; dx -= obj->box.c.x;
                         float dy = c->z; dy -= obj->box.c.z;
                         if (dx * dx + dy * dy < lim)
@@ -1060,15 +1067,15 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > cols) x1 = cols;
+                if (x1 > gridCols) x1 = gridCols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > rows) y1 = rows;
+                if (y1 > gridRows) y1 = gridRows;
                 float lim = diag * 0.5f + 100.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        GridCell* c = &cells[cols * y + x];
+                        StageLoader* c = &cells19c[gridCols * y + x];
                         float dx = c->x; dx -= obj->position.x;
                         float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
@@ -1084,15 +1091,15 @@ void StageGrid::FillCells()
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
-                if (x1 > cols) x1 = cols;
+                if (x1 > gridCols) x1 = gridCols;
                 if (y0 < 0) y0 = 0;
-                if (y1 > rows) y1 = rows;
+                if (y1 > gridRows) y1 = gridRows;
                 float lim = diag * 0.5f + 25.0f;
                 lim = lim * lim;
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        GridCell* c = &cells[cols * y + x];
+                        StageLoader* c = &cells19c[gridCols * y + x];
                         float dx = c->x; dx -= obj->position.x;
                         float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
@@ -1200,15 +1207,15 @@ static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
 // the 1.00 build still uses (see the fakematch line). TRACED: the `records` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not
 // be 0 mod 4 (975 and 919 before); the new inline sites settle that together with the budget. Previous lines: commit 56a4a7e1.
 // History: analysis/history/unk_40c790.md
-void StageGrid::Build()
+void Stage::Build()
 {
     // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. The 1.00 build (0x40e4b0) computes both at these two places
     // and draws one bar over both loops: (i + 1) / total, then (i + 1 + first) / total. 1.01 has a phase per loop; without the leftovers the
     // inline budget is larger and one size() that the original calls is expanded in the last push_back.
-    int total = objs.size() + nodes.size();
+    int total = preloadObjs.size() + gridEntries.size();
     int i;
-    for (i = 0; i < objs.size(); i++) {
-        SceneNode* o = objs[i];
+    for (i = 0; i < preloadObjs.size(); i++) {
+        SceneNode* o = preloadObjs[i];
         unsigned int fl = o->flags;
         if ((fl & 0x10) == 0) {
             if (o->type != 2 && o->type != 5)
@@ -1218,7 +1225,7 @@ void StageGrid::Build()
         }
         ScenePoint p;
         XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
-        GridCell* cell = Cell(&p.x);
+        StageLoader* cell = Cell(&p.x);
         int attached = 0;
         if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
             SceneNode* f = cell->nodes.front()->node;
@@ -1240,21 +1247,21 @@ void StageGrid::Build()
         if (!attached) {
             StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
             cell->refs.push_back(made);
-            allRefs.push_back(made);
+            objs144.push_back(made);
         }
-        label->Draw(SpanAt(g_loadSpanGridObjects, (float)(i + 1) / (float)objs.size()));
+        loadingLabel->Draw(SpanAt(g_loadSpanGridObjects, (float)(i + 1) / (float)preloadObjs.size()));
     }
-    float first = objs.size();
-    for (i = 0; i < nodes.size(); i++) {
-        nodes[i]->node->UpdateBounds();
-        label->Draw(SpanAt(g_loadSpanNodes, (float)(i + 1) / (float)nodes.size()));
+    float first = preloadObjs.size();
+    for (i = 0; i < gridEntries.size(); i++) {
+        gridEntries[i]->node->UpdateBounds();
+        loadingLabel->Draw(SpanAt(g_loadSpanNodes, (float)(i + 1) / (float)gridEntries.size()));
     }
-    for (i = 0; i < count48; i++) {
-        Checkpoint* rec = &records48[i];
+    for (i = 0; i < checkpointCount; i++) {
+        Checkpoint* rec = &checkpoints[i];
         Cell(&rec->position.x)->records48.push_back(rec);
     }
-    for (i = 0; i < count2c; i++) {
-        SurfaceZone* rec = &records2c[i];
+    for (i = 0; i < npfCount; i++) {
+        SurfaceZone* rec = &npfRecs[i];
         Cell(&rec->position.x)->records2c.push_back(rec);
     }
 }
@@ -1350,7 +1357,7 @@ void Stage::ScanEffects()
         mesh = blockObjs[i]->meshes.At(0);
         if (mesh) {
             for (j = 0; j < mesh->chunks.size(); j++)
-                LoadEffect((int*)mesh->chunks[j]);
+                LoadEffect(mesh->chunks[j]);
         }
     }
     for (i = 0; i < sceneObjs.size(); i++) {
@@ -1359,7 +1366,7 @@ void Stage::ScanEffects()
             mesh = ((ModelObject*)sceneObjs[i])->meshes.At(0);
             if (mesh) {
                 for (j = 0; j < mesh->chunks.size(); j++)
-                    LoadEffect((int*)mesh->chunks[j]);
+                    LoadEffect(mesh->chunks[j]);
             }
         }
     }
@@ -1460,14 +1467,13 @@ void Anchor410700();
 // a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->obj (no shared STORE label), one order of the material fields in all four
 // branches (unk38 last, as it already was for the lake), lakeLoaded set before the strlen. Previous lines: commit 5acfd786.
 // History: analysis/history/unk_40c790.md
-void Stage::LoadEffect(int* p)
+void Stage::LoadEffect(MeshChunk* mesh)
 {
     Stage& st = *this;
     // 2026-12-15 (iteration 220): was `Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)`; Stage::LoadEffect now.
 #if 0
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
 #endif
-    DynamicMesh* mesh = (DynamicMesh*)p;
     int kind = mesh->material->unkbc;
     if (_stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
     else if (_stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
@@ -1508,7 +1514,7 @@ void Stage::LoadEffect(int* p)
             sx = g_waterfallScale2.x; sy = g_waterfallScale2.y;
             vx = g_waterfallSpeed2.x; vy = g_waterfallSpeed2.y;
         }
-        mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
+        mesh->animator = new TexScroller(mesh, sx, sy, vx, vy);
     } else {
         if (kind == 4) {
             if (st.river1Loaded == 0) {
@@ -1535,7 +1541,7 @@ void Stage::LoadEffect(int* p)
             m->texture2 = st.river1Tex[1];
             float sx, sy, vx, vy;
             sx = g_river1Scale.x; sy = g_river1Scale.y; vx = g_river1Speed.x; vy = g_river1Speed.y;
-            mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
+            mesh->animator = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 5) {
             if (st.river2Loaded == 0) {
                 st.river2Tex[0] = texCache.Load("data/global/effects/river2_1.tga", 0x40);
@@ -1561,7 +1567,7 @@ void Stage::LoadEffect(int* p)
             m->texture2 = st.river2Tex[1];
             float sx, sy, vx, vy;
             sx = g_river2Scale.x; sy = g_river2Scale.y; vx = g_river2Speed.x; vy = g_river2Speed.y;
-            mesh->obj = new TexScroller(mesh, sx, sy, vx, vy);
+            mesh->animator = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
                 st.lakeLoaded = 1;
@@ -1593,7 +1599,7 @@ void Stage::LoadEffect(int* p)
             Sprite::SetColor(m->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
             m->effect = 0x18;
             m->texture2 = st.lakeTex;
-            mesh->obj = new WaterAnimator(mesh, (WaterOwner*)this, g_waterAnimationRate,
+            mesh->animator = new WaterAnimator(mesh, this, g_waterAnimationRate,
                                           (Vec2*)&g_waterScale, (Vec2*)&g_waterSpeed1, (Vec2*)&g_waterSpeed2);
         }
     }
@@ -1975,3 +1981,8 @@ typedef void Inst_414550();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void __cdecl StageLog(const char*, ...) {}
+
+// FUNCTION: RALLYTROPHY 0x4144e0
+// SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
+// 2026-12-24 (iteration 343): the List's member (include/list.h). Previous lines: commit 8124cf5a.
+typedef void Generated_4144e0();

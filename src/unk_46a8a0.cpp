@@ -245,7 +245,7 @@ float Drivetrain::TorqueAtRpm(float rpm)
             t = u.Spline(curve[i - 1].torque, curve[i].torque, curve[i + 1].torque, curve[i + 2].torque);
         }
     }
-    t = (1.0f - car->damage[1] * 0.2f) * t;
+    t = (1.0f - car->damageEngine * 0.2f) * t;
     return t * torqueMax;
 }
 
@@ -255,7 +255,7 @@ float Drivetrain::TorqueAtRpm(float rpm)
 float Drivetrain::GetDriveTorque()
 {
     float t = ratio[gear + 1] * engineTorque * clutch * endRatio;
-    return t * (1.0f - car->damage[2] * 0.2f);
+    return t * (1.0f - car->damageDriveshaft * 0.2f);
 }
 
 // original: FUN_0046aff0
@@ -371,7 +371,7 @@ void Drivetrain::SetThrottle(float v)
 void Drivetrain::ShiftBy(int delta)
 {
     int top = numGears;
-    if (car->gearboxDamage >= 0.9f)
+    if (car->damageGearbox >= 0.9f)
         top--;
     int g;
     switch (shiftState) {
@@ -412,7 +412,7 @@ void Drivetrain::ShiftTo(int g)
 {
     if (g < -1 || g > numGears || g == targetGear)
         return;
-    if (g == numGears && car->gearboxDamage >= 0.9f)
+    if (g == numGears && car->damageGearbox >= 0.9f)
         return;
     targetGear = g;
     if (shiftState != 0) {
@@ -440,7 +440,7 @@ void Drivetrain::ComputeEngineTorque()
     float rr = r * r;
     float ee = endRatio * endRatio;
     float a = ee * inertiaDriveShaft + rr * gearInertia[gear + 1];
-    float b = (1.0f - car->damage[2] * 0.2f) * clutch * inertiaEngine * rr;
+    float b = (1.0f - car->damageDriveshaft * 0.2f) * clutch * inertiaEngine * rr;
     reactionTorque = a + b;
 }
 
@@ -451,7 +451,7 @@ void Drivetrain::ComputeEngineTorque()
 void Drivetrain::DistributeDifferential(int driveType)
 {
     if (driveType == 3) {
-        DriveCar* c = car;
+        Car* c = car;
         float a = (float)fabs(c->wheel[0].spin) + differentialBias;
         float b = (float)fabs(c->wheel[1].spin) + differentialBias;
         float inv = 1.0f / (b + a);
@@ -464,8 +464,8 @@ void Drivetrain::DistributeDifferential(int driveType)
         c->wheel[2].driveShare = inv * b;
         return;
     }
-    DriveWheel* p;
-    DriveWheel* q;
+    Wheel* p;
+    Wheel* q;
     if (driveType == 2) {
         p = &car->wheel[0];
         q = &car->wheel[1];
@@ -503,7 +503,7 @@ void Drivetrain::Update(int driveType, float dt)
             }
             break;
         case 2:
-            if ((car->gearboxDamage * 2.25f + 1.0f) * gearShiftTime <= t) {
+            if ((car->damageGearbox * 2.25f + 1.0f) * gearShiftTime <= t) {
                 gear = targetGear;
                 throttleEff = 0;
                 clutch = 0;
@@ -541,8 +541,8 @@ void Drivetrain::Update(int driveType, float dt)
         sum += *wa;
         sum *= 0.5f;
     } else {
-        DriveWheel* p;
-        DriveWheel* q;
+        Wheel* p;
+        Wheel* q;
         if (driveType == 2) {
             p = &car->wheel[0];
             q = &car->wheel[1];
@@ -585,7 +585,7 @@ void Drivetrain::Update(int driveType, float dt)
     else if ((float)fabs(*wb) < (float)fabs(q2))
         *wb = q2;
     if (driveType == 3) {
-        DriveCar* c = car;
+        Car* c = car;
         if ((float)fabs(c->wheel[0].spin) > (float)fabs(q))
             c->wheel[0].spin = q;
         else if ((float)fabs(c->wheel[0].spin) < (float)fabs(q2))

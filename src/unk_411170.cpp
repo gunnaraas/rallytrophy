@@ -241,113 +241,18 @@ static inline int RoundF(float v)
 }
 
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
-static inline void Copy3(float* d, const ConfigVector3& c) { d[0] = c.values[0]; d[1] = c.values[1]; d[2] = c.values[2]; }
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// Member copies of config vectors as ints (the original moves them through integer registers).
-#define CP2(m, e) { r_ = (const int*)&(e); ((int*)&(m))[0] = r_[0]; ((int*)&(m))[1] = r_[1]; }
-#define CP3(m, e) { r_ = (const int*)&(e); ((int*)&(m))[0] = r_[0]; ((int*)&(m))[1] = r_[1]; ((int*)&(m))[2] = r_[2]; }
-
-// Sound-name assigns of R0-T6: the original calls std::string::_Grow out of line but copies and terminates inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SndStr {
-    char al;
-    char* p;
-    unsigned n, r;
-    bool Grow(unsigned n, bool trim);
-};
-#pragma comment(linker, "/alternatename:?Grow@SndStr@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-static __forceinline void SetSnd(std::string& d, const char* s)
+// Member copies of config vectors.
+static inline void CopyVector(Vec2& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
+static inline void CopyVector(Vec3& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
+static inline void CopyVector(Vec3& d, const ConfigVector3& s) { d.x = s.values[0]; d.y = s.values[1]; d.z = s.values[2]; }
+static inline void CopyVector(SceneDt8& d, const ConfigVector2& s) { d.x = s.values[0]; d.y = s.values[1]; }
+static inline void CopyVector(float* d, const ConfigVector2& s) { d[0] = s.values[0]; d[1] = s.values[1]; }
+static inline void SetColor(float* color, const ConfigVector4& value)
 {
-    SndStr& t = (SndStr&)d;
-    unsigned n = strlen(s);
-    if (t.Grow(n, true)) {
-        memcpy(t.p, s, n);
-        char* e = t.p;
-        t.n = n;
-        e[n] = 0;
-    }
+    Set4(color, value.values[0] * 0.003921569f, value.values[1] * 0.003921569f, value.values[2] * 0.003921569f, value.values[3] * 0.003921569f);
 }
-
-static __forceinline void AppS(std::string& d, const char* s)
-{
-    SndStr& t = (SndStr&)d;
-    unsigned n = strlen(s);
-    if (std::string::npos - t.n <= n)
-        std::_Xlen();
-    unsigned m;
-    if (0 < n && t.Grow(m = t.n + n, false)) {
-        char* d2 = t.p + t.n;
-        std::char_traits<char>::copy(d2, s, n);
-        t.p[t.n = m] = 0;
-    }
-}
-
-// A copy of the stage name: the constructor zeroes the members inline and calls assign(x, 0, npos) out of line.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-17 (iteration 261): not converted to the shared XStringRep (include/xstring_rep.h, `~NameStr() { TidyIn(true); }`):
-// LoadConfig 0x411600 0 -> 6 differing (the reactor's AppS t.n / t.p tie); the base alone with the cast destructor also 6, the
-// include alone exact, so it is the symbol count (NameStr's own members go). Probe: 0..8 typedefs before LoadConfig on the
-// converted struct give 6, 9, 9, 6, 9, exact, 6, 6, exact (+5 / +8 settle); no evidenced declaration of that weight found.
-struct NameStr {
-    std::allocator<char> al;
-    char* p;
-    unsigned n, r;
-    NameStr(const std::string& x) : al(*(const std::allocator<char>*)&x)
-    {
-        p = 0, n = 0, r = 0;
-        Assign(x, 0, std::string::npos);
-    }
-    ~NameStr() { typedef std::string S; ((S*)this)->~S(); }
-    void Assign(const std::string& x, unsigned pos, unsigned cnt);
-    operator std::string&() { return *(std::string*)this; }
-};
-#pragma comment(linker, "/alternatename:?Assign@NameStr@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z")
-
-// assign(const char*) with _Grow expanded but _Eos left as a call (T7-T9Sound).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct XS : std::string {
-    void EosX(unsigned n);
-    unsigned MaxSz() const;
-    void TidyX(bool b);
-    void CopyX(unsigned n);
-    static unsigned char& Rc(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Asg(const char* s)
-    {
-        unsigned n = strlen(s);
-        if (MaxSz() < n)
-            std::_Xlen();
-        bool ok;
-        if (_Ptr != 0 && Rc(_Ptr) != 0 && Rc(_Ptr) != 255) {
-            if (n == 0) {
-                --Rc(_Ptr), TidyX(false);
-                ok = false;
-            } else {
-                CopyX(n);
-                ok = true;
-            }
-        } else if (n == 0) {
-            TidyX(true);
-            ok = false;
-        } else {
-            if (31 < _Res || _Res < n) {
-                TidyX(true);
-                CopyX(n);
-            }
-            ok = true;
-        }
-        if (ok) {
-            memcpy(_Ptr, s, n);
-            EosX(n);
-        }
-    }
-};
-#pragma comment(linker, "/alternatename:?MaxSz@XS@@QBEIXZ=?max_size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?TidyX@XS@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?CopyX@XS@@QAEXI@Z=?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#pragma comment(linker, "/alternatename:?EosX@XS@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
+// 2026-12-24 (iteration 343): SndStr, NameStr and XS were the std::string, the CP2 / CP3 macros CopyVector. Previous lines: commit 8124cf5a.
 
 // Road surfaces, by the letter and digit of their keys in the stage ini.
 enum StageSurface {
@@ -375,21 +280,21 @@ enum StageSurface {
 // 2026-12-24 (iteration 341): a Stage method (was StageConfigLoader::LoadConfig, a copy of the Stage with 40 typed words for the symbol count).
 // fakematch: 2026-12-24 (iteration 341): where the gap factor is applied with `time *= gap` the compiler loads the time first, as the original does;
 // in the first two cases of the FTC loop it loads the gap first, which is the plain product. The original's own spelling is not known.
+// 2026-12-24 (iteration 343): the strings are std::string; 6 bytes differ, only the tie above: exact with 5, 45, 46 or 57 more symbols before the function.
 void Stage::LoadConfig(const char* path)
 {
-    const int* r_;
     ConfigVector3 fog;
     Config cfg;
     cfg.Define(g_stageIniKeys, STAGE_INI_KEY_COUNT);
     cfg.Load(path, true, false, 0);
-    CP2(scene.animalSpeed, cfg.GetVector2("AnimalSpeed"));
+    CopyVector(scene.animalSpeed, cfg.GetVector2("AnimalSpeed"));
     scene.animalAnimationSpeed = cfg.GetFloat("AnimalAnimationSpeed");
     scene.animalActivateDistance = cfg.GetFloat("AnimalActivateDistance");
     scene.animalScareDistance = cfg.GetFloat("AnimalScareDistance");
     scene.animalPropability = cfg.GetFloat("AnimalPropability");
     scene.weatherEffect = cfg.GetInt("WeatherEffect");
     scene.fogMode = cfg.GetInt("FogMode");
-    CP2(scene.fog, cfg.GetVector2("FogRange"));
+    CopyVector(scene.fog, cfg.GetVector2("FogRange"));
     scene.fog.z = cfg.GetFloat("FogDensity");
     fog = cfg.GetVector3("FogColor");
     scene.fogColor.a = 0;
@@ -397,32 +302,23 @@ void Stage::LoadConfig(const char* path)
     scene.fogColor.g = (char)RoundF(fog.values[1]);
     scene.fogColor.b = (char)RoundF(fog.values[2]);
     scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
-    CP3(scene.skidMarkColor, cfg.GetVector3("SkidMarkColor"));
-    scene.skidMarkColor.x *= 0.003921569f;
-    scene.skidMarkColor.y *= 0.003921569f;
-    scene.skidMarkColor.z *= 0.003921569f;
-    CP3(scene.ambientColor, cfg.GetVector3("AmbientColor"));
-    scene.ambientColor.x *= 0.003921569f;
-    scene.ambientColor.y *= 0.003921569f;
-    scene.ambientColor.z *= 0.003921569f;
-    Copy3(&scene.meshTint.x, cfg.GetVector3("SunColorStatic"));
-    Copy3(&scene.lightColor.x, cfg.GetVector3("SunColorDynamic"));
-    float* w = &scene.meshTint.x;
-    w[0] *= 0.003921569f;
-    w[1] *= 0.003921569f;
-    w[2] *= 0.003921569f;
-    scene.lightColor.x *= 0.003921569f;
-    scene.lightColor.y *= 0.003921569f;
-    scene.lightColor.z *= 0.003921569f;
-    CP2(scene.shadowRange, cfg.GetVector2("ShadowRange"));
-    CP2(scene.shadowScale, cfg.GetVector2("ShadowScale"));
+    CopyVector(scene.skidMarkColor, cfg.GetVector3("SkidMarkColor"));
+    scene.skidMarkColor *= 0.003921569f;
+    CopyVector(scene.ambientColor, cfg.GetVector3("AmbientColor"));
+    scene.ambientColor *= 0.003921569f;
+    CopyVector(scene.meshTint, cfg.GetVector3("SunColorStatic"));
+    CopyVector(scene.lightColor, cfg.GetVector3("SunColorDynamic"));
+    scene.meshTint *= 0.003921569f;
+    scene.lightColor *= 0.003921569f;
+    CopyVector(scene.shadowRange, cfg.GetVector2("ShadowRange"));
+    CopyVector(scene.shadowScale, cfg.GetVector2("ShadowScale"));
     ConfigVector4 col;
     col = cfg.GetVector4("ParticleColor");
-    Set4(scene.particleColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    SetColor(scene.particleColor.v, col);
     col = cfg.GetVector4("InteriorWindowColor");
-    Set4(scene.interiorWindowColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    SetColor(scene.interiorWindowColor.v, col);
     scene.lensFlare = cfg.GetInt("LensFlare");
-    SetSnd(scene.lensFlareSettings, cfg.GetString("LensFlareSettings"));
+    scene.lensFlareSettings = cfg.GetString("LensFlareSettings");
     scene.flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
     splashColor[0] = cfg.GetVector4("SplashColor1");
     splashColor[1] = cfg.GetVector4("SplashColor2");
@@ -632,49 +528,48 @@ void Stage::LoadConfig(const char* path)
     reset[SURFACE_S2] = cfg.GetInt("S2Reset");
     reset[SURFACE_S3] = cfg.GetInt("S3Reset");
     reset[SURFACE_S4] = cfg.GetInt("S4Reset");
-    CP2(forceRange[SURFACE_R0], cfg.GetVector2("R0ForceRange"));
-    CP2(forceRange[SURFACE_R1], cfg.GetVector2("R1ForceRange"));
-    CP2(forceRange[SURFACE_R2], cfg.GetVector2("R2ForceRange"));
-    CP2(forceRange[SURFACE_R3], cfg.GetVector2("R3ForceRange"));
-    CP2(forceRange[SURFACE_R4], cfg.GetVector2("R4ForceRange"));
-    CP2(forceRange[SURFACE_T0], cfg.GetVector2("T0ForceRange"));
-    CP2(forceRange[SURFACE_T1], cfg.GetVector2("T1ForceRange"));
-    CP2(forceRange[SURFACE_T2], cfg.GetVector2("T2ForceRange"));
-    CP2(forceRange[SURFACE_T3], cfg.GetVector2("T3ForceRange"));
-    CP2(forceRange[SURFACE_T4], cfg.GetVector2("T4ForceRange"));
-    CP2(forceRange[SURFACE_T5], cfg.GetVector2("T5ForceRange"));
-    CP2(forceRange[SURFACE_T6], cfg.GetVector2("T6ForceRange"));
-    CP2(forceRange[SURFACE_T7], cfg.GetVector2("T7ForceRange"));
-    CP2(forceRange[SURFACE_T8], cfg.GetVector2("T8ForceRange"));
-    CP2(forceRange[SURFACE_T9], cfg.GetVector2("T9ForceRange"));
-    CP2(forceRange[SURFACE_S0], cfg.GetVector2("S0ForceRange"));
-    CP2(forceRange[SURFACE_S1], cfg.GetVector2("S1ForceRange"));
-    CP2(forceRange[SURFACE_S2], cfg.GetVector2("S2ForceRange"));
-    CP2(forceRange[SURFACE_S3], cfg.GetVector2("S3ForceRange"));
-    CP2(forceRange[SURFACE_S4], cfg.GetVector2("S4ForceRange"));
-    SetSnd(surfaceSounds[SURFACE_R0], cfg.GetString("R0Sound"));
-    SetSnd(surfaceSounds[SURFACE_R1], cfg.GetString("R1Sound"));
-    SetSnd(surfaceSounds[SURFACE_R2], cfg.GetString("R2Sound"));
-    SetSnd(surfaceSounds[SURFACE_R3], cfg.GetString("R3Sound"));
-    SetSnd(surfaceSounds[SURFACE_R4], cfg.GetString("R4Sound"));
-    SetSnd(surfaceSounds[SURFACE_T0], cfg.GetString("T0Sound"));
-    SetSnd(surfaceSounds[SURFACE_T1], cfg.GetString("T1Sound"));
-    SetSnd(surfaceSounds[SURFACE_T2], cfg.GetString("T2Sound"));
-    SetSnd(surfaceSounds[SURFACE_T3], cfg.GetString("T3Sound"));
-    SetSnd(surfaceSounds[SURFACE_T4], cfg.GetString("T4Sound"));
-    SetSnd(surfaceSounds[SURFACE_T5], cfg.GetString("T5Sound"));
-    SetSnd(surfaceSounds[SURFACE_T6], cfg.GetString("T6Sound"));
-    ((XS&)surfaceSounds[SURFACE_T7]).Asg(cfg.GetString("T7Sound"));
-    ((XS&)surfaceSounds[SURFACE_T8]).Asg(cfg.GetString("T8Sound"));
-    ((XS&)surfaceSounds[SURFACE_T9]).Asg(cfg.GetString("T9Sound"));
+    CopyVector(forceRange[SURFACE_R0], cfg.GetVector2("R0ForceRange"));
+    CopyVector(forceRange[SURFACE_R1], cfg.GetVector2("R1ForceRange"));
+    CopyVector(forceRange[SURFACE_R2], cfg.GetVector2("R2ForceRange"));
+    CopyVector(forceRange[SURFACE_R3], cfg.GetVector2("R3ForceRange"));
+    CopyVector(forceRange[SURFACE_R4], cfg.GetVector2("R4ForceRange"));
+    CopyVector(forceRange[SURFACE_T0], cfg.GetVector2("T0ForceRange"));
+    CopyVector(forceRange[SURFACE_T1], cfg.GetVector2("T1ForceRange"));
+    CopyVector(forceRange[SURFACE_T2], cfg.GetVector2("T2ForceRange"));
+    CopyVector(forceRange[SURFACE_T3], cfg.GetVector2("T3ForceRange"));
+    CopyVector(forceRange[SURFACE_T4], cfg.GetVector2("T4ForceRange"));
+    CopyVector(forceRange[SURFACE_T5], cfg.GetVector2("T5ForceRange"));
+    CopyVector(forceRange[SURFACE_T6], cfg.GetVector2("T6ForceRange"));
+    CopyVector(forceRange[SURFACE_T7], cfg.GetVector2("T7ForceRange"));
+    CopyVector(forceRange[SURFACE_T8], cfg.GetVector2("T8ForceRange"));
+    CopyVector(forceRange[SURFACE_T9], cfg.GetVector2("T9ForceRange"));
+    CopyVector(forceRange[SURFACE_S0], cfg.GetVector2("S0ForceRange"));
+    CopyVector(forceRange[SURFACE_S1], cfg.GetVector2("S1ForceRange"));
+    CopyVector(forceRange[SURFACE_S2], cfg.GetVector2("S2ForceRange"));
+    CopyVector(forceRange[SURFACE_S3], cfg.GetVector2("S3ForceRange"));
+    CopyVector(forceRange[SURFACE_S4], cfg.GetVector2("S4ForceRange"));
+    surfaceSounds[SURFACE_R0] = cfg.GetString("R0Sound");
+    surfaceSounds[SURFACE_R1] = cfg.GetString("R1Sound");
+    surfaceSounds[SURFACE_R2] = cfg.GetString("R2Sound");
+    surfaceSounds[SURFACE_R3] = cfg.GetString("R3Sound");
+    surfaceSounds[SURFACE_R4] = cfg.GetString("R4Sound");
+    surfaceSounds[SURFACE_T0] = cfg.GetString("T0Sound");
+    surfaceSounds[SURFACE_T1] = cfg.GetString("T1Sound");
+    surfaceSounds[SURFACE_T2] = cfg.GetString("T2Sound");
+    surfaceSounds[SURFACE_T3] = cfg.GetString("T3Sound");
+    surfaceSounds[SURFACE_T4] = cfg.GetString("T4Sound");
+    surfaceSounds[SURFACE_T5] = cfg.GetString("T5Sound");
+    surfaceSounds[SURFACE_T6] = cfg.GetString("T6Sound");
+    surfaceSounds[SURFACE_T7] = cfg.GetString("T7Sound");
+    surfaceSounds[SURFACE_T8] = cfg.GetString("T8Sound");
+    surfaceSounds[SURFACE_T9] = cfg.GetString("T9Sound");
     cfg.Close();
     char buf[8];
     itoa(stageNumber, buf, 10);
-    NameStr nm(name);
-    std::string& timesPath = nm;
-    AppS(timesPath, "data/stagetimes");
-    AppS(timesPath, buf);
-    AppS(timesPath, ".ini");
+    std::string timesPath(name);
+    timesPath += "data/stagetimes";
+    timesPath += buf;
+    timesPath += ".ini";
     cfg.Define(g_stageTimesKeys, STAGE_TIMES_KEY_COUNT);
     cfg.Load(timesPath.c_str(), true, false, 0);
     int level = g_options.difficulty;
@@ -683,9 +578,9 @@ void Stage::LoadConfig(const char* path)
     int i;
     if (g_race.ftcRace) {
         switch (level) {
-        case DIFFICULTY_NOVICE: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
-        case DIFFICULTY_EXPERT: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;
-        default: CP3(commentTimes, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
+        case DIFFICULTY_NOVICE: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCNovice")); break;
+        case DIFFICULTY_EXPERT: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCExpert")); break;
+        default: CopyVector(commentTimes, cfg.GetVector3("CommentTimesFTCIntermediate")); break;
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {
@@ -708,9 +603,9 @@ void Stage::LoadConfig(const char* path)
         }
     } else {
         switch (level) {
-        case DIFFICULTY_NOVICE: CP3(commentTimes, cfg.GetVector3("CommentTimesNovice")); break;
-        case DIFFICULTY_EXPERT: CP3(commentTimes, cfg.GetVector3("CommentTimesExpert")); break;
-        default: CP3(commentTimes, cfg.GetVector3("CommentTimesIntermediate")); break;
+        case DIFFICULTY_NOVICE: CopyVector(commentTimes, cfg.GetVector3("CommentTimesNovice")); break;
+        case DIFFICULTY_EXPERT: CopyVector(commentTimes, cfg.GetVector3("CommentTimesExpert")); break;
+        default: CopyVector(commentTimes, cfg.GetVector3("CommentTimesIntermediate")); break;
         }
         ConfigVector3 v;
         for (i = 0; i < 10; i++) {

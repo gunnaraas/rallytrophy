@@ -1970,7 +1970,7 @@ static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k;
 inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
-struct V3 { float x, y, z; };
+// 2026-12-24 (iteration 343): V3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // Hand-written x87 blocks (inline assembler in the original).
 
 

@@ -4,6 +4,7 @@
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include "unk_4654f0.h"
+#include "stage.h"
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -226,13 +227,13 @@ void Car::SetState(PlayerSample* packet)
         if (!vec1464.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = ((StateStage*)stageRef.stage)->dynamics[wheelSurface[i]];
+            int tyre = stageRef.stage->scene.dynamics[wheelSurface[i]];
             w->normal = hitNormal[i];
             w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-            { float fr = ((StateStage*)stageRef.stage)->roughness[wheelSurface[i]]; w->roughness = fr; }
-            const float* surfaceParams = ((StateStage*)stageRef.stage)->forceRange[wheelSurface[i]];
-            w->params.x = surfaceParams[0];
-            w->params.y = surfaceParams[1];
+            { float fr = stageRef.stage->roughness[wheelSurface[i]]; w->roughness = fr; }
+            const Vec2& forceRange = stageRef.stage->forceRange[wheelSurface[i]];
+            w->params.x = forceRange.x;
+            w->params.y = forceRange.y;
         }
     }
     shiftProgress = (float)state->shiftProgress * 0.003921569f;

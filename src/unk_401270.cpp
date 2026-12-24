@@ -154,7 +154,6 @@ void RecPool::Push(Car* car, int clock)
     for (; nx && ((RecSample*)nx)->state.time <= clock; nx = nx->next)
         cur = nx;
     RecSample* a = (RecSample*)cur;
-    CarStateView* v = (CarStateView*)car;
     if (((RecSample*)cur)->state.time == clock) {
         car->SetState((PlayerSample*)a);
         int tm = a->ghostTime;
@@ -167,13 +166,13 @@ void RecPool::Push(Car* car, int clock)
         float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
         float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
         float steer = (s1 - s0) * t + s0;
-        SetControl(v->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
+        SetControl(car->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
-        SetControl(v->handbrake, Lerp8(t, a->state.brake, b->state.brake));
-        v->steerAnalog = steer;
-        v->analog = 1;
-        SetControl(v->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
-        SetControl(v->clutch, Lerp8(t, a->state.clutch, b->state.clutch));
+        SetControl(car->handbrake, Lerp8(t, a->state.brake, b->state.brake));
+        car->steerAnalog = steer;
+        car->analog = 1;
+        SetControl(car->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
+        SetControl(car->drivetrain.clutch, Lerp8(t, a->state.clutch, b->state.clutch));
         int tm = a->ghostTime;
         if ((float)(clock - tm) < 5000.0f)
             player->SetGhosted(1, tm);

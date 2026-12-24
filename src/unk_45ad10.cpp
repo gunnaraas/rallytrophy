@@ -42,9 +42,7 @@ typedef void Generated_45ad10();
 typedef void Generated_45ad20();
 
 // A plain vector (the original's temporaries have no destructor).
-struct W3_Vec {
-    float x, y, z;
-};
+// 2026-12-24 (iteration 343): W3_Vec is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 #include "cross_product.h"
 
 // 2026-12-15 (iteration 203): the file-local W3_Wheel is the real Wheel (include/unk_46c2c0.h): row0/row1/row2 are
@@ -159,47 +157,7 @@ struct W3_Vec {
 // ---- W4 helpers ----
 #include <math.h>
 
-// A plain vector whose operator- is the out-of-line 0x414330 (no destructor, so no EH frame).
-struct W4_Vec3 {
-    W4_Vec3() {}
-    W4_Vec3(const W4_Vec3& o) { x = o.x; y = o.y; z = o.z; }
-    void Zero()
-    {
-        z = 0;
-        y = 0;
-        x = 0;
-    }
-    void SetBits(const W4_Vec3& o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-    }
-    void Set(const W4_Vec3& o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-    }
-    void operator*=(float k)
-    {
-        x *= k;
-        y *= k;
-        z *= k;
-    }
-    void operator-=(const W4_Vec3& o)
-    {
-        x -= o.x;
-        y -= o.y;
-        z -= o.z;
-    }
-    float x, y, z;
-    float LengthSquared() const { return x * x + y * y + z * z; }
-    // 2026-12-15 (iteration 230): operator- retired, it is the real Vec3::operator- (Car::Update uses it directly).
-#if 0
-    W4_Vec3 operator-(const W4_Vec3& o) const; // 0x414330
-#endif
-};
+// 2026-12-24 (iteration 343): W4_Vec3 (unused) was the Vec3. Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 204): W4_Camera is the real ViewManager (include/unk_481390.h: Update = UpdateFollowCamera 0x456820,
 // Tick = FUN_00456b10, Attach = UpdateZone 0x4569e0) and W4_Recorder is the real RecPool (include/unk_401000.h, 0x2c bytes).
@@ -237,10 +195,7 @@ struct W4_Body {
 #endif
 
 // The shadow caster at Car+0x1f18.
-struct W4_DriveLight {
-    BYTE unk0[0x14];
-    W4_Vec3 pos;                      // 0x14
-};
+// 2026-12-24 (iteration 343): W4_Shadow was the ShadowCaster (SceneNode::position). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 204): W4_Wheel is the real Wheel (include/unk_46c2c0.h, UpdateSpinMatrix 0x46c550). Its old text:
 // The wheel (stride 0x330) as the post-update sees it.
@@ -266,12 +221,6 @@ static __forceinline void W4_Zero(ScenePoint& p)
     p.x = 0;
 }
 static __forceinline void W4_Set(Vec3& d, const ScenePoint& s)
-{
-    d.x = s.x;
-    d.y = s.y;
-    d.z = s.z;
-}
-static __forceinline void W4_Set(W4_Vec3& d, const RawVec3& s)
 {
     d.x = s.x;
     d.y = s.y;
@@ -773,28 +722,7 @@ static inline float W6_Roll(float a, float b, const float& rate) { float u = a; 
 //     BYTE pad[N - 4];
 // };
 
-class W7_Wheel {
-public:
-    // 2026-12-15 (iteration 228): the Reset declaration (0x46c6b0) was a phantom: PlaceAt resets the real Car::wheel[i] (Wheel::Reset, include/unk_46c2c0.h). Old line:
-    // void Reset();                      // 0x46c6b0
-    BYTE unk0[0x14];
-    ScenePoint pos;                    // 0x14
-    BYTE unk20[0x124 - 0x20];
-    ScenePoint local;                  // 0x124
-    BYTE unk130[0x260 - 0x130];
-    float distance;                    // 0x260
-    BYTE unk264[0x27c - 0x264];
-    int z27c, z280, z284, z288, z28c;  // 0x27c: cleared
-    BYTE unk290[0x298 - 0x290];
-    int contact;                       // 0x298
-    BYTE unk29c[0x2b0 - 0x29c];
-    BYTE* surface;                     // 0x2b0
-    ScenePoint normal;                 // 0x2b4
-    float grip0, grip1;                // 0x2c0
-    BYTE unk2c8[0x328 - 0x2c8];
-    float f328;                        // 0x328
-    BYTE unk32c[0x330 - 0x32c];
-};
+// 2026-12-24 (iteration 343): W7_Wheel is retired (nothing uses it; it was a partial copy of the Wheel). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 205): W7_Spring is the real CarSpring (top = suspMin, rest = suspMax, lower = compress, lowerRate = vel). Its old text:
 // struct W7_Spring {                     // 0x34 bytes at Car+0xce8
@@ -853,26 +781,14 @@ public:
 };
 #endif
 
-struct W7_Pair {
-    float a, b;
-};
+// 2026-12-24 (iteration 343): W7_Pair was Vec2. Previous lines: commit 8124cf5a.
 
 inline float W7_PassFloat(float v)
 {
     return v;
 }
 
-struct W7_Stage {
-    BYTE unk0[0x24c];
-    int dynamics[1];                   // 0x24c
-    BYTE unk250[0x38c - 0x250];
-    W7_Pair forceRange[1];             // 0x38c
-    BYTE unk394[0x47c - 0x394];
-    float roughness[1];                // 0x47c
-#if 0 // 2026-12-15 (iteration 233): TriCollector
-    void Collect(CarTrace* query, SceneSphere* sphere); // 0x4114c0
-#endif
-};
+// 2026-12-24 (iteration 343): W7_Stage was the Stage (scene.dynamics, forceRange, roughness). Previous lines: commit 8124cf5a.
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -1079,17 +995,7 @@ struct W7_Car {
     int z1f248;                        // 0x1f248
 };
 #endif
-struct W7_Car {
-    BYTE unk0[0x24];
-    CarBody* body;                     // 0x24
-    W7_Wheel wheel[4];                 // 0x28
-    BYTE unkce8[0x14fc - 0xce8];       // 2026-12-15 (iteration 216): the query at 0x1430 is Car::vec1430 (CarTrace)
-    W7_Stage* stage;                   // 0x14fc
-    BYTE unk1500[0x1e04 - 0x1500];
-    ScenePoint hitNormal[4];           // 0x1e04
-};
-typedef char W7_AssertStage[offsetof(W7_Car, stage) == 0x14fc ? 1 : -1];
-typedef char W7_AssertHitNormal[offsetof(W7_Car, hitNormal) == 0x1e04 ? 1 : -1];
+// 2026-12-24 (iteration 343): W7_Car is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
 // ---- functions in address order ----
@@ -1245,14 +1151,16 @@ void Car::BeginFrame(void* camera, int time, int dt)
 void Car::EndFrame()
 {
     if (driveLight) {
-        W4_Vec3 t;
-        W4_Set(t, driveLightPos);
+        Vec3 t;
+        t.x = driveLightPos.x;
+        t.y = driveLightPos.y;
+        t.z = driveLightPos.z;
         float y = t.y;
         CarBody* b = body;
         t.x = t.x + y * b->local.m[1];
         t.y = y * b->local.m[5];
         t.z = t.z + y * b->local.m[9];
-        ((W4_DriveLight*)driveLight)->pos.Set(t);
+        driveLight->position = t;
     }
     float dtSec = dtMs * 0.001f;
     W4_Set(ctrl0, body->vel);
@@ -2256,13 +2164,13 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 w->active = 0;
             } else {
-                int s = ((W7_Stage*)stageRef.stage)->dynamics[wheelSurface[i]];
+                int s = stageRef.stage->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[s];
-                w->roughness = W7_PassFloat(((W7_Stage*)stageRef.stage)->roughness[wheelSurface[i]]);
-                const W7_Pair* pr = &((W7_Stage*)stageRef.stage)->forceRange[wheelSurface[i]];
-                w->params.x = pr->a;
-                w->params.y = pr->b;
+                w->roughness = W7_PassFloat(stageRef.stage->roughness[wheelSurface[i]]);
+                const Vec2* pr = &stageRef.stage->forceRange[wheelSurface[i]];
+                w->params.x = pr->x;
+                w->params.y = pr->y;
             }
         }
     }

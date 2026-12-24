@@ -14,10 +14,7 @@
 
 
 // The Car as IntegrateSpin sees it: the drivetrain at +0xdb8.
-struct WheelCar {
-    BYTE unk0[0xdb8];
-    Drivetrain drive;
-};
+// 2026-12-24 (iteration 343): WheelCar was the Car. Previous lines: commit 8124cf5a.
 
 // From the tyre-force draft:
 // Wheel (0x46c2c0-0x46d6ef): the tyre force model. Map: analysis/range-46a8a0.md section 4.
@@ -27,8 +24,6 @@ typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
 typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
-typedef char AssertBodyCentre[offsetof(WheelBody, centre) == 0x224 ? 1 : -1];
-typedef char AssertBodyTorque[offsetof(WheelBody, torque) == 0x1f0 ? 1 : -1];
 extern float g_physicsRate;             // runtime friction scale (.data, written elsewhere) [0x509418]
 extern float g_physicsStep;             // runtime relaxation scale [0x50941c]
 static const float kMinLoad = 0.01f;   // 0x4e1edc
@@ -557,7 +552,7 @@ static float Pacejka(float x, float B, float C, float D, float E)
 
 // original: FUN_0046d5d0
 // FUNCTION: RALLYTROPHY 0x46d5d0
-// ((WheelCar*)car)->drive is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
+// car->drivetrain is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
 // local.
 // The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
 // History: analysis/history/unk_46c2c0.md
@@ -568,8 +563,8 @@ void Wheel::IntegrateSpin(float dt)
     float wheelTorque = (torqueB.z + forceA.z) * -rollRadius;
     float driveTorque = 0.0f;
     if (touching) {
-        I += ((WheelCar*)car)->drive.GetReactionTorque() * driveShare * 0.5f; // drivetrain load adds to the inertia
-        driveTorque = ((WheelCar*)car)->drive.GetDriveTorque() * driveShare * 0.5f;
+        I += car->drivetrain.GetReactionTorque() * driveShare * 0.5f; // drivetrain load adds to the inertia
+        driveTorque = car->drivetrain.GetDriveTorque() * driveShare * 0.5f;
     }
     I = 1.0f / I;
     spin = (driveTorque + wheelTorque) * I * dt + spin;

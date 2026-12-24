@@ -18,7 +18,7 @@ Vec2 Vec2::operator+(const Vec2& o) const
 }
 
 // FUNCTION: RALLYTROPHY 0x4764c0
-TexScroller::TexScroller(DynamicMesh* m, float su, float sv, float spu, float spv)
+TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 {
     scaleU = su;
     scaleV = sv;
@@ -67,7 +67,7 @@ void TexScroller::Update()
         float dv = t * speedV * 1.52587890625e-05f;
         scrollV = dv;
         int n = mesh->vertexCount;
-        EffectVertex* v = mesh->vertices;
+        SceneVertex* v = mesh->vertices;
         if (n > 0) {
             float* b = base;
             for (int i = 0; i < n; i++, v++) {

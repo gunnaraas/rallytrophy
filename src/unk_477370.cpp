@@ -134,7 +134,7 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     if (particles == 0 || texture == 0) {
         return;
     }
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;

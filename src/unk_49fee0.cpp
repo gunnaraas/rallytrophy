@@ -76,15 +76,7 @@ struct SubThis { SubPod* Sub(SubPod* out, const SubThis* o) const; }; // 0x41433
 #endif
 
 // A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
-struct AVec3 : Vec3 {
-    AVec3& operator=(const Vec3& o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-        return *this;
-    }
-};
+// 2026-12-24 (iteration 343): AVec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 
 // Scales v to unit length (an inline helper in the original: the inverse is formed once, then x, y, z).
 static inline void Normalize(Vec3& v)

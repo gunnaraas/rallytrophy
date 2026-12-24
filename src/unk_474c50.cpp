@@ -49,7 +49,7 @@ static __forceinline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, fl
 }
 
 // Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
-static __forceinline void FillSnowVerts(EffectVertex* v, int n)
+static __forceinline void FillSnowVerts(SceneVertex* v, int n)
 {
     for (int j = 0; j < n; j++) {
         SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
@@ -93,6 +93,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
 // the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
 // If it flips, the same loop written in the constructor is exact at +5 to +26.
+// 2026-12-24 (iteration 343): 4 bytes differ again, the same tie (one List template, fewer view classes): exact with 22 or 23 more symbols before the function.
 SnowFall::SnowFall(TextureCacheState* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
@@ -127,12 +128,12 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
     material->colorOp = 2;
     material->alphaOp = 2;
     material->textureFactor = 0;
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     m->material = material;
     mesh = m;
-    m->vertices = new EffectVertex[n * SNOW_QUAD_VERTICES];
+    m->vertices = new SceneVertex[n * SNOW_QUAD_VERTICES];
     m->indices = new WORD[n * SNOW_QUAD_INDICES];
-    mesh->lightMask = 0;
+    mesh->lightState = 0;
     int w = (WORD)count;
     mesh->triangleCount = w * 2;
     mesh->vertexCount = w * SNOW_QUAD_VERTICES;
@@ -277,7 +278,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     int offY = FloatToInt(world.m[13] / unit.y);
     int offZ = FloatToInt(world.m[14] / unit.z);
     SnowFlake* p = flakes;
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     int drawn = 0;
     for (int i = 0; i < drawCount; p++, i++) {
         p->y -= FloatToInt(fallScale * p->fall);
@@ -321,7 +322,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
             drawn++;
         }
     }
-    DynamicMesh* m = mesh;
+    MeshChunk* m = mesh;
     m->triangleCount = drawn * 2;
     m->vertexCount = drawn * SNOW_QUAD_VERTICES;
     device->SetWorldMatrix(world.m, 1);

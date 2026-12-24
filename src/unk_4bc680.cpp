@@ -25,7 +25,7 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
     if (a.size() > 0)
         qsort(&a[0], a.size(), 4, DrawCompare);
     SceneNode* curOwner = 0;
-    MeshMaterial* curMaterial = 0;
+    Sprite* curMaterial = 0;
     int na = a.size();
     int nb = b.size();
     int n = na;
@@ -36,7 +36,7 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
             MeshChunk* it = a[i];
             if (it->material != curMaterial) {
                 curMaterial = it->material;
-                device->SetMaterial((Sprite*)curMaterial);
+                device->SetMaterial(curMaterial);
             }
             if (it->transformOwner != curOwner) {
                 curOwner = it->transformOwner;
@@ -47,13 +47,13 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
             }
             if (it->animator && it->animator->stamp != device->frame)
                 it->animator->Update();
-            device->DrawBufferedMesh((DynamicMesh*)it);
+            device->DrawBufferedMesh(it);
         }
         if (i < nb) {
             MeshChunk* it = b[i];
             if (it->animator && it->animator->stamp != device->frame)
                 it->animator->Update();
-            device->DrawMesh((DynamicMesh*)it, 1);
+            device->DrawMesh(it, 1);
         }
     }
     a.resize(0);
@@ -66,8 +66,8 @@ int __cdecl DrawCompare(const void* pa, const void* pb)
 {
     const MeshChunk* a = *(const MeshChunk* const*)pa;
     const MeshChunk* b = *(const MeshChunk* const*)pb;
-    const Sprite* ma = (const Sprite*)a->material;
-    const Sprite* mb = (const Sprite*)b->material;
+    const Sprite* ma = a->material;
+    const Sprite* mb = b->material;
     int result = 0;
     unsigned ia = 0, ib = 0;
     const Texture* sa = ma->texture;
@@ -139,7 +139,7 @@ void DrawQueue::Begin(RenderDevice* device)
         StageAnimator* animator = it->animator;
         if (animator && animator->stamp != device->frame)
             animator->Update();
-        device->DrawMesh((DynamicMesh*)it, 1);
+        device->DrawMesh(it, 1);
     }
     c.resize(0);
 }

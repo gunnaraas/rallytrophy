@@ -88,7 +88,7 @@ float g_shadowScaleY;                 // 0x5096d4
 int g_shadowTriangleCount;            // 0x5096d0
 int g_shadowVertexCount;              // 0x5096cc
 WORD* g_shadowIndexOut;               // 0x5096c8
-CasterVertex* g_shadowVertexOut;      // 0x5096c4
+SceneVertex* g_shadowVertexOut;      // 0x5096c4
 int g_shadowVertexBase;               // 0x5096c0
 ShadowMat g_shadowView;               // 0x509680
 ShadowMat g_shadowViewInverse;        // 0x509640
@@ -336,12 +336,12 @@ ParallelShadow::ParallelShadow()
     boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     mesh = m;
     m->material = &spriteA;
-    mesh->vertices = new EffectVertex[0x400];
+    mesh->vertices = new SceneVertex[0x400];
     mesh->indices = new WORD[0xc00];
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     for (int k = 0; k < 0x400; k++) {
         v[k].color = (DWORD)-1;
         v[k].u2 = 0.0f;
@@ -450,8 +450,8 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
 {
     if (!(flags & 3) && ready) {
         device->SetMaterial(mesh->material);
-        mesh->lightMask = 0;
-        mesh->owner = 0;
+        mesh->lightState = 0;
+        mesh->transformOwner = 0;
         device->ResetWorldMatrix(1);
         device->DrawBufferedMesh(mesh);
     }
@@ -548,7 +548,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
 {
     flags |= 1;
     if (ready) {
-        g_shadowVertexOut = (CasterVertex*)mesh->vertices;
+        g_shadowVertexOut = mesh->vertices;
         g_shadowIndexOut = mesh->indices;
         g_shadowVertexBase = 0;
         g_shadowVertexCount = 0;
@@ -897,16 +897,16 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
     WORD n = g_shadowRemap[vi];
     if (n == 0xffff) {
         WORD index = g_shadowRemap[vi] = (WORD)g_shadowVertexBase;
-        g_shadowVertexOut->x = src->position.x;
-        g_shadowVertexOut->y = src->position.y;
-        g_shadowVertexOut->z = src->position.z;
-        *(Vec3*)g_shadowVertexOut += src->normal * 0.005f;
+        g_shadowVertexOut->position.x = src->position.x;
+        g_shadowVertexOut->position.y = src->position.y;
+        g_shadowVertexOut->position.z = src->position.z;
+        g_shadowVertexOut->position += src->normal * 0.005f;
         Vec3 dd(src->position);
         dd -= g_shadowCentre;
-        g_shadowVertexOut->colour[2] = g_shadowLutR[src->red];
-        g_shadowVertexOut->colour[1] = g_shadowLutG[src->green];
-        g_shadowVertexOut->colour[0] = g_shadowLutB[src->blue];
-        g_shadowVertexOut->colour[3] = 0;
+        g_shadowVertexOut->red = g_shadowLutR[src->red];
+        g_shadowVertexOut->green = g_shadowLutG[src->green];
+        g_shadowVertexOut->blue = g_shadowLutB[src->blue];
+        g_shadowVertexOut->alpha = 0;
         g_shadowVertexOut->u = dd.x * g_shadowAxes.u.x + dd.y * g_shadowAxes.u.y + dd.z * g_shadowAxes.u.z + 0.5f;
         g_shadowVertexOut->v = dd.x * g_shadowAxes.v.x + dd.y * g_shadowAxes.v.y + dd.z * g_shadowAxes.v.z + 0.5f;
         g_shadowVertexCount++;
@@ -941,11 +941,11 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
     unsigned count = node->chunks.size();
     for (i = 0; i < count; i++) {
         MeshChunk* mesh = node->chunks[i];
-        if (mesh->material->kind1c != 1) {
+        if (mesh->material->destBlend != 1) {
             continue;
         }
         TriangleRecord* f = table->records[i];
-        unsigned nv = mesh->count;
+        unsigned nv = mesh->vertexCount;
         unsigned nf = mesh->triangleCount;
         // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
         // commit ec81b350.
@@ -1120,7 +1120,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     for (unsigned i = 0; i < node->chunks.size(); i++) {
         MeshChunk* mesh = node->chunks[i];
         SceneVertex* verts = mesh->vertices;
-        for (int k = 0; k < mesh->count; k++) {
+        for (int k = 0; k < mesh->vertexCount; k++) {
             g_proj[k].visited = 0;
         }
         WORD* idx = mesh->indices;
@@ -1407,7 +1407,7 @@ void ParallelShadow::DrawCaster(ModelObject* caster)
         MeshChunk* m = node->chunks[i];
         int saved = m->lightState;
         m->lightState = 0;
-        g_renderDevice->DrawBufferedMesh((DynamicMesh*)m);
+        g_renderDevice->DrawBufferedMesh((MeshChunk*)m);
         m->lightState = saved;
     }
 }

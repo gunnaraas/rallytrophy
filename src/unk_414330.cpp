@@ -50,46 +50,7 @@ const char* __cdecl StringNullstr()
     return &c;
 }
 
-// FUNCTION: RALLYTROPHY 0x4144e0
-void SpriteList::RemoveNodeDelete(Node* node)
-{
-    delete node->data;
-    if (node == m_head) {
-        m_head = node->next;
-    } else {
-        node->prev->next = node->next;
-    }
-    if (node == m_tail) {
-        m_tail = node->prev;
-    } else {
-        node->next->prev = node->prev;
-    }
-    node->next = m_free;
-    node->prev = 0;
-    m_free = node;
-    m_freeCount++;
-    m_count--;
-}
+// 2026-12-24 (iteration 343): 0x4144e0 is marked in src/unk_40c790.cpp, whose object emits the instance (include/list.h). Previous lines: commit 8124cf5a.
 
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-
-// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
-void SpriteList::RemoveNode(Node* node) // 0x414490
-{
-    if (node == m_head) {
-        m_head = node->next;
-    } else {
-        node->prev->next = node->next;
-    }
-    if (node == m_tail) {
-        m_tail = node->prev;
-    } else {
-        node->next->prev = node->prev;
-    }
-    node->next = m_free;
-    node->prev = 0;
-    m_free = node;
-    m_freeCount++;
-    m_count--;
-}

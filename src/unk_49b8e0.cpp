@@ -656,10 +656,7 @@ struct PathSpline {
     float Eval(float a, float b, float c, float d);
 };
 #endif
-struct DriverVelocity {
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    float x, y, z;
-};
+// 2026-12-24 (iteration 343): DriverVelocity is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 
 
 // 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).

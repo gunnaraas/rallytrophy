@@ -204,11 +204,11 @@ static const float kSelectorX = 520.0f;   // 0x004e1500
 static const float kTitleX = 54.0f;   // 0x004e1504
 static const float kTitleY = 142.0f;   // 0x004e1508
 static const float kSelectorWidth = 400.0f;   // 0x004e150c
-struct LoopE { ~LoopE() {} };
-struct LoopCol { int v; LoopCol(int c) { v = c; } ~LoopCol() {} };
-struct LoopScl { float x, y; LoopScl(float a, float b) { x = a; y = b; } ~LoopScl() {} };
+// 2026-12-24 (iteration 343): LoopE is retired (nothing uses it). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): LoopCol is retired (nothing uses it). Previous lines: commit 8124cf5a.
+// 2026-12-24 (iteration 343): LoopScl is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
-struct LoopSclV { float x, y; LoopSclV(float a, float b) { x = a; y = b; } ~LoopSclV() {} };
+// 2026-12-24 (iteration 343): LoopSclV is retired (nothing uses it). Previous lines: commit 8124cf5a.
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x424960

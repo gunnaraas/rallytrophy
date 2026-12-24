@@ -28,7 +28,7 @@ void MeshModel::ComputeBounds()
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             if (v->position.x < minP.x)
                 minP.x = v->position.x;
             if (v->position.x > maxP.x)
@@ -60,7 +60,7 @@ void MeshModel::ComputeBoundsAndSphere()
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             if (v->position.x < minP.x)
                 minP.x = v->position.x;
             else if (v->position.x > maxP.x)
@@ -87,7 +87,7 @@ void MeshModel::ComputeBoundsAndSphere()
     sphere.ResetPoints();
     for (unsigned j = 0; j < chunks.size(); j++) {
         MeshChunk* c = chunks[j];
-        sphere.AppendVertices(c->vertices, c->count, 0);
+        sphere.AppendVertices(c->vertices, c->vertexCount, 0);
     }
     sphere.Build();
     bounds.SetSphere(sphere.center, sphere.radius);
@@ -101,7 +101,7 @@ void MeshModel::Translate(const float* d)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             v->position.x = v->position.x + d[0];
             v->position.y = v->position.y + d[1];
             v->position.z = d[2] + v->position.z;
@@ -122,7 +122,7 @@ void MeshModel::Scale(const float* s)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
-        for (int n = c->count; n > 0; n--, v++) {
+        for (int n = c->vertexCount; n > 0; n--, v++) {
             v->position.x = v->position.x * s[0];
             v->position.y = v->position.y * s[1];
             v->position.z = s[2] * v->position.z;
@@ -190,12 +190,12 @@ void MeshModel::Transform(const float* m)
         MeshChunk* c = chunks[i];
         SceneVertex* p = c->vertices;
         int n = 0;
-        if (c->count > 0) {
+        if (c->vertexCount > 0) {
             do {
                 Xform((float*)p, m);
                 n++;
                 p++;
-            } while (n < (int)c->count);
+            } while (n < (int)c->vertexCount);
         }
     }
     float* p = &extra->x;
@@ -210,12 +210,12 @@ void MeshModel::TransformNormals(const float* m)
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         int n = 0;
-        if (c->count > 0) {
+        if (c->vertexCount > 0) {
             do {
                 Xform(&v->position.x + 3, m);
                 n++;
                 v++;
-            } while (n < (int)c->count);
+            } while (n < (int)c->vertexCount);
         }
     }
 }
@@ -301,9 +301,9 @@ void MeshModel::SetDeformSource(MeshModel* other)
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
         MeshChunk* b = other->chunks[i];
-        if (a->count != b->count) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
+        if (a->vertexCount != b->vertexCount) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
-        l->count = a->count;
+        l->count = a->vertexCount;
         l->dirty = 1;
         l->verts = new DeformVertex[l->count];
         DeformVertex* d = l->verts;

@@ -38,15 +38,15 @@ WindowRain::WindowRain(int count)
     spotCount = 0;
     dropCount = count;
     drops = (RainDrop*)operator new(count * 8);
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     m->material = &sprite;
     mesh = m;
-    m->vertices = new EffectVertex[count * 4];
+    m->vertices = new SceneVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->lightMask = 0;
+    mesh->lightState = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
-    mesh->owner = this;
+    mesh->transformOwner = this;
     WORD* ix = mesh->indices;
     int i;
     for (i = 0; i < count; i++) {
@@ -58,7 +58,7 @@ WindowRain::WindowRain(int count)
         *ix++ = v + 2;
         *ix++ = v + 3;
     }
-    EffectVertex* vx = mesh->vertices;
+    SceneVertex* vx = mesh->vertices;
     for (i = 0; i < count; i++) {
         float u0 = (float)(i & 3) * 0.0625f + 0.75f;
         float v0 = (float)((i >> 2) & 3) * 0.0625f + 0.75f;
@@ -137,7 +137,7 @@ void WindowRain::Init(RainScene* scene)
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = obj->name.ptr ? obj->name.ptr : NullStr::Get();
+            const char* name = obj->name.c_str();
             if (_stricmp(name, "rain_window") == 0) {
                 break;
             }
@@ -238,7 +238,7 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
 // FUNCTION: RALLYTROPHY 0x4770a0
 void WindowRain::Render(RenderDevice* device, Camera* camera)
 {
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     Color color;
     color.value = 0xffffffff;
     int i;

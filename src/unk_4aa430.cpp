@@ -214,7 +214,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     sprite.emissive.v[0] = color.r * (1.0f / 255.0f);
     sprite.emissive.v[1] = color.g * (1.0f / 255.0f);
     sprite.emissive.v[2] = color.b * (1.0f / 255.0f);
-    EffectVertex v[4];
+    SceneVertex v[4];
     v[0].color = color;
     v[1].color = color;
     v[2].color = color;

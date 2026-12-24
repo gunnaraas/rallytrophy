@@ -120,41 +120,7 @@ void Car::UpdatePointVelocities()
 // 2026-12-24 (iteration 336): G_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
 
 // The Car members this function touches.
-struct G_Car {
-    BYTE unk0[0x24];
-    CarBody* body;                     // 0x24
-    BYTE unk28[0x1018 - 0x28];
-    Vec3 vec1018;                      // 0x1018
-    Vec3 vec1024;                      // 0x1024
-    BYTE unk1030[0x12bc - 0x1030];
-    Vec3 vec12bc;                      // 0x12bc
-    Vec3 vec12c8;                      // 0x12c8
-    Vec3 vec12d4;                      // 0x12d4
-    Vec3 vec12e0;                      // 0x12e0
-    BYTE unk12ec[0x1380 - 0x12ec];
-    float gain;                        // 0x1380
-    BYTE unk1384[0x139c - 0x1384];
-    Vec3 ctrl2;                        // 0x139c
-    Vec3 ctrl3;                        // 0x13a8
-    Vec3 ctrl4;                        // 0x13b4
-    Vec3 ctrl5;                        // 0x13c0
-    Vec3 ctrl6;                        // 0x13cc
-    Vec3 ctrl7;                        // 0x13d8
-    Vec3 ctrl8;                        // 0x13e4
-    Vec3 ctrl9;                        // 0x13f0
-    Vec3 ctrl10;                       // 0x13fc
-    Vec3 ctrl11;                       // 0x1408
-    BYTE unk1414[0x1f30 - 0x1414];
-    SpringFollower follower0;          // 0x1f30
-    SpringFollower follower1;          // 0x1f4c
-    BYTE unk1f68[0x203c - 0x1f68];
-    Vec3 vec203c;                      // 0x203c
-    BYTE unk2048[0x20d0 - 0x2048];
-    Vec3 vec20d0;                      // 0x20d0
-    BYTE unk20dc[0x1c730 - 0x20dc];
-    int flag1c730;                     // 0x1c730
-    int flag1c734;                     // 0x1c734
-};
+// 2026-12-24 (iteration 343): G_Car is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -1108,53 +1074,7 @@ public:
 };
 #endif
 // Car fields written by LoadDriver.
-struct LoadDriverView {
-    BYTE unk0[0x24];
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    void* body;                        // 0x24
-#endif
-    class CarBody* body;               // 0x24
-    BYTE unk28[0xfa4 - 0x28];
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    void* cache;                       // 0xfa4
-#endif
-    CarTextureCache* cache;            // 0xfa4
-    BYTE unkfa8[4];
-    BYTE materials[4];                 // 0xfac
-    BYTE unkfb0[0x2018 - 0xfb0];
-#if 0 // 2026-12-15 (iteration 245): LoadDriverObject is ModelObject
-    LoadDriverObject* driverBody;      // 0x2018
-    LoadDriverObject* driverHead;      // 0x201c
-    BYTE unk2020[0x2028 - 0x2020];
-    LoadDriverObject* coDriverBody;    // 0x2028
-    LoadDriverObject* coDriverHead;    // 0x202c
-#endif
-    ModelObject* driverBody;           // 0x2018
-    ModelObject* driverHead;           // 0x201c
-    BYTE unk2020[0x2028 - 0x2020];
-    ModelObject* coDriverBody;         // 0x2028
-    ModelObject* coDriverHead;         // 0x202c
-    float coBodyPos[3];                // 0x2030
-    float coHeadPos[3];                // 0x203c
-    BYTE unk2048[0x2080 - 0x2048];
-#if 0 // 2026-12-15 (iteration 239): MeshSet (LoadDriverMeshSet retired)
-    LoadDriverMeshSet* armLeftLo;      // 0x2080
-    LoadDriverMeshSet* armLeftHi;      // 0x2084
-    LoadDriverMeshSet* armRightLo;     // 0x2088
-    LoadDriverMeshSet* armRightHi;     // 0x208c
-    LoadDriverMeshSet* transLo;        // 0x2090
-    LoadDriverMeshSet* transHi;        // 0x2094
-#endif
-    MeshSet* armLeftLo;      // 0x2080
-    MeshSet* armLeftHi;      // 0x2084
-    MeshSet* armRightLo;     // 0x2088
-    MeshSet* armRightHi;     // 0x208c
-    MeshSet* transLo;        // 0x2090
-    MeshSet* transHi;        // 0x2094
-    BYTE unk2098[0x20c4 - 0x2098];
-    float driverBodyPos[3];            // 0x20c4
-    float driverHeadPos[3];            // 0x20d0
-};
+// 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
 // std::string operations the original keeps out of line at some call sites and expands inline at others (VC6 spends
@@ -1261,7 +1181,7 @@ void Car::LoadDriver(const char* dir)
         const char* name = !part->name ? NullStr::Get() : part->name;
 #endif
         ModelObject* part = driver.parts[i];
-        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
+        const char* name = part->name.c_str();
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
         if (!_stricmp(name, "driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
@@ -1296,7 +1216,7 @@ void Car::LoadDriver(const char* dir)
         const char* name = !part->name ? NullStr::Get() : part->name;
 #endif
         ModelObject* part = coDriver.parts[i];
-        const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
+        const char* name = part->name.c_str();
         if (!_stricmp(name, "co_driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             obj2028 = o;

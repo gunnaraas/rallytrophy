@@ -87,7 +87,7 @@ void TriCollector::Gather(TriMesh* m)
 struct SphY { Vec3 c; float d; ~SphY() {} };
 struct EmptyD { ~EmptyD() {} };
 #endif
-struct SphX { Vec3 c; float d; SphX(const Vec3& p, float r) : c(p) { d = r; } ~SphX() {} };
+// 2026-12-24 (iteration 343): SphX is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 1 / length of (x, y, z).
 // fakematch: 2026-12-22 (iteration 307) one-site helper called at each of the three uses in TriCollector::Cast; a named reciprocal sorts before vx / vy / vz.
 // The compiler shares the value, one sqrt is computed.

@@ -9,7 +9,7 @@ class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: 
 
 // A renderable batch of quads (0x38 bytes; ctor 0x4baf40, dtor 0x4baf90).
 // 2026-12-24 (iteration 336): Mesh was the DynamicMesh (include/dynamic_mesh.h). Previous lines: commit f36ec135.
-#include "dynamic_mesh.h"
+#include "mesh_chunk.h"
 
 // Abstract base of the Stage's weather effects (vtable 0x4e2000: slot 0 the scalar deleting
 // destructor 0x4732b0, slot 1 _purecall). The rain class lives in the previous file.
@@ -44,7 +44,7 @@ public:
 
     int drawCount;                     // 0x08: flakes processed per update (equal to count)
     int count;                         // 0x0c
-    DynamicMesh* mesh;                        // 0x10
+    MeshChunk* mesh;                        // 0x10
     float threshold;                   // 0x14: minimum view depth of a drawn flake (1.0)
     Vec3 box;                          // 0x18: size of the weather box (its empty dtor gives the EH frame state 1)
     SnowFlake* flakes;                 // 0x24

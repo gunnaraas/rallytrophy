@@ -102,15 +102,15 @@ CarRain::CarRain(int count)
     SetZero(trunkPos);
     SetZero(hoodPos);
     drops = new CarDrop[count];
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     mesh = m;
     m->material = 0;
-    m->vertices = new EffectVertex[count * 4];
+    m->vertices = new SceneVertex[count * 4];
     m->indices = new WORD[count * 6];
-    mesh->lightMask = 0;
+    mesh->lightState = 0;
     mesh->triangleCount = (WORD)(dropCount * 2);
     mesh->vertexCount = (WORD)(dropCount * 4);
-    mesh->owner = 0;
+    mesh->transformOwner = 0;
     WORD* ix = mesh->indices;
     int i;
     for (i = 0; i < count; i++) {
@@ -122,7 +122,7 @@ CarRain::CarRain(int count)
         *ix++ = v + 2;
         *ix++ = v + 3;
     }
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     for (i = 0; i < count; i++) {
         SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, .5f);
         v++;
@@ -187,10 +187,7 @@ void CarRain::Init(RainScene* scene)
         }
         ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
-            const char* name = NullStr::Get();
-            if (obj->name.ptr != 0) {
-                name = obj->name.ptr;
-            }
+            const char* name = obj->name.c_str();
             if (_stricmp(name, "rain_body") == 0) {
                 body = obj->meshes.At(0);
                 memcpy(&savedBody, &obj->local, sizeof(savedBody));
@@ -378,7 +375,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
 #endif
     Vec3 right = camera->Right();
     Vec3 up = camera->Up();
-    EffectVertex* v = mesh->vertices;
+    SceneVertex* v = mesh->vertices;
     Color color;
     color.value = 0xffffffff;
     int i;

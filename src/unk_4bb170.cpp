@@ -146,7 +146,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 // Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -172,7 +172,7 @@ int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
 // History: analysis/history/unk_4bb260.md
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -331,7 +331,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                     // 2026-12-23 (iteration 333): each member is read through set->chunks[i]; was a chunk pointer for material and count.
                     // fakematch: the count is used once, by the loop's own counter (one variable for both gets the registers wrong).
                     unsigned cnt = set->chunks[i]->triangleCount;
-                    MeshMaterial* model = set->chunks[i]->material;
+                    Sprite* model = set->chunks[i]->material;
                     unsigned twoSided = model->flags & 1;
                     TriangleRecord* rec = list->records[i];
                     SceneVertex* verts = set->chunks[i]->vertices;

@@ -1,3 +1,4 @@
+// 2026-12-24 (iteration 343): the batches are vectors of MeshChunk and both functions use its members (include/mesh_chunk.h).
 // 2026-12-04 readability: UploadIndices writes Mesh +0x2c/+0x34 through MeshBufferSlots; buffer vectors addressed as &b1c/&b2c (no char* arithmetic). UploadVertices mesh slots and payload int* walk stay raw: typed forms cost a register (DIFF).
 #include "unk_4ae4b0.h"
 
@@ -33,7 +34,7 @@ static inline int Bal(int a) { return a + 1; }
 // History: analysis/history/unk_4ae4b0.md
 // 2026-12-17 (iteration 262): with the first message as a real std::string the first group is one Bal (see the throw).
 // 2026-12-15 (iteration 240): was ModelCacheUpload::UploadVertices with a std::vector<Mesh*>*; the batch holds the cache entries (void*).
-void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<void*>* meshList)
+void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<MeshChunk*>* meshList)
 {
     if (count > 0) {
         int format = 13;
@@ -48,73 +49,55 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
         if (!buffer) throw std::runtime_error(*(std::string*)&AStr("failed to create vertexbuffer"));
 #endif
-        Bal(1); // fakematch: 2026-12-17 (iteration 262): inline-budget ballast (one call; was five with the AStr stand-in)
+        // 2026-12-24 (iteration 343): the vertices are copied member by member from the SceneVertex (were int words) and the buffer is appended by
+        // push_back; the ballast is 5 calls (was 13). fakematch: 2026-12-24 (iteration 343): five to seven inline sites in front of the first throws
+        // (0-2: 1077 bytes, 3-4: 1114 bytes, 131 differ); what they were is not known. Previous lines: commit 8124cf5a.
+        Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = device->CreateVertexBuffer(format, count, 0, 2);
         if (!buffer) throw std::runtime_error(std::string("failed to create vertexbuffer"));
         if (!buffer->Lock(0, 0, 0)) throw std::runtime_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
         for (unsigned int i = 0; i < meshList->size(); ++i) {
-            DynamicMesh* mesh = (DynamicMesh*)(*meshList)[i];
-            *(int*)((char*)mesh + 0x28) = index;
-            *(ModelUploadBuffer**)((char*)mesh + 0x30) = buffer;
+            MeshChunk* mesh = (*meshList)[i];
+            mesh->vertexStart = index;
+            mesh->vertexBuffer = buffer;
             if (format & 0x20) {
                 ModelUploadVertexUV vertex;
-                int n = mesh->vertexCount;
-                ShadowVertex* source = (ShadowVertex*)mesh->vertices;
-                if (n > 0) {
-                int* payload = (int*)source + 5;
-                for (; n; n--) {
-                    vertex.words[0] = ((int*)source)[0];
-                    vertex.words[1] = payload[-4];
-                    vertex.words[2] = payload[-3];
-                    vertex.words[3] = payload[-2];
-                    vertex.words[4] = payload[-1];
-                    vertex.words[5] = payload[0];
-                    vertex.words[6] = payload[1];
-                    vertex.words[7] = payload[2];
-                    vertex.words[8] = payload[3];
-                    vertex.words[9] = payload[4];
-                    vertex.words[10] = payload[5];
+                SceneVertex* source = mesh->vertices;
+                for (int n = mesh->vertexCount; n > 0; n--, source++) {
+                    vertex.position = source->position;
+                    vertex.normal = source->normal;
+                    vertex.color = source->color;
+                    vertex.u = source->u;
+                    vertex.v = source->v;
+                    vertex.u2 = source->u2;
+                    vertex.v2 = source->v2;
                     buffer->SetVertices(index, &vertex, 1);
                     ++index;
-                    ++source; payload += 11;
-                }
                 }
             } else {
                 ModelUploadVertex vertex;
-                int n = mesh->vertexCount;
-                ShadowVertex* source = (ShadowVertex*)mesh->vertices;
-                if (n > 0) {
-                int* payload = (int*)source + 5;
-                for (; n; n--) {
-                    vertex.words[0] = ((int*)source)[0];
-                    vertex.words[1] = payload[-4];
-                    vertex.words[2] = payload[-3];
-                    vertex.words[3] = payload[-2];
-                    vertex.words[4] = payload[-1];
-                    vertex.words[5] = payload[0];
-                    vertex.words[6] = payload[1];
-                    vertex.words[7] = payload[2];
-                    vertex.words[8] = payload[3];
+                SceneVertex* source = mesh->vertices;
+                for (int n = mesh->vertexCount; n > 0; n--, source++) {
+                    vertex.position = source->position;
+                    vertex.normal = source->normal;
+                    vertex.color = source->color;
+                    vertex.u = source->u;
+                    vertex.v = source->v;
                     buffer->SetVertices(index, &vertex, 1);
                     ++index;
-                    ++source; payload += 11;
-                }
                 }
             }
         }
-        Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock vertexbuffer"));
         buffer->Finish();
-        Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        ModelBufferVector& buffers = *(ModelBufferVector*)&vertices; // 2026-12-15 (iteration 239): ModelCacheState::vertices (was &b1c of the CarModelCache view)
-        buffers.Insert(buffers.end(), 1, buffer);
+        vertices.push_back(buffer);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae910
 // 2026-12-15 (iteration 240): was ModelCacheUpload::UploadIndices with a std::vector<Mesh*>*.
-void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
+void ModelCacheState::UploadIndices(int count, std::vector<MeshChunk*>* meshList)
 {
     if (count > 0) {
         DebugLogStub("create ib: %i", count);
@@ -122,13 +105,12 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
         if (!buffer) throw std::runtime_error(std::string("failed to create indexbuffer"));
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);
         if (!destination) throw std::runtime_error(std::string("failed to lock indexbuffer"));
-        std::vector<void*>& meshes = *meshList;
+        std::vector<MeshChunk*>& meshes = *meshList;
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
-            DynamicMesh* mesh = (DynamicMesh*)meshes[i];
-            MeshBufferSlots& slots = *(MeshBufferSlots*)&mesh->f28;
-            slots.indexStart = index;
-            slots.indexBuffer = buffer;
+            MeshChunk* mesh = meshes[i];
+            mesh->indexStart = index;
+            mesh->indexBuffer = buffer;
             unsigned int n = mesh->triangleCount * 3;
             unsigned int bytes = n * 2;
             memcpy(destination, mesh->indices, bytes);
@@ -141,20 +123,4 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4aecb0
-void CacheInsertList::Reset()
-{
-    Node* node = m_head;
-    while (node) {
-        m_head = node->next;
-        if (node == m_tail) m_tail = node->prev;
-        else m_head->prev = node->prev;
-        int count = m_count;
-        node->next = m_free;
-        node->prev = 0;
-        m_free = node;
-        ++m_freeCount;
-        node = m_head;
-        m_count = count - 1;
-    }
-}
+// 2026-12-24 (iteration 343): 0x4aecb0 is marked in src/unk_4ade80.cpp, whose object emits the instance (include/list.h). Previous lines: commit 8124cf5a.

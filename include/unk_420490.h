@@ -176,6 +176,8 @@ public:
 // UI sprite item (0xa0 bytes, ctor 0x4a8580): texture handles at +0/+4, fixed colour/flag words.
 // 2026-12-20 (iteration 278): a view of the Sprite (0xd4 bytes: tex[0] / tex[1] = texture / texture2, f[i] the word at 8 + 4 * i), kept
 // for StageScreen::LoadCars 0x420db0 only (see the note there: typed through the Sprite it is 1 byte off).
+// 2026-12-24 (iteration 343): this is a partial copy of Sprite. With Sprite (Sprite::SetColor, SetItem(Sprite*), new Texture) StageScreen::LoadCars 0x420db0
+// is 1 of 3273 bytes off (operand order of the Weight append's lea), so the view stays.
 struct UiItem {
     DWORD tex[2];
     DWORD f[0x26];

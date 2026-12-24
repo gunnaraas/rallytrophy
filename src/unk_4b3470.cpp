@@ -12,7 +12,7 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
-struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+// 2026-12-24 (iteration 343): Pod3 is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
 #if 0
     Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };

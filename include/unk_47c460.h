@@ -40,18 +40,8 @@ public:
 };
 extern ParticlePool g_particlePool;  // 0x56ae90
 
-// Sprite vertex (0x2c bytes); arrays of it go through the EH vector
-// constructor iterator (empty ctor folds to 0x490ad0, empty dtor to 0x402c90).
-class EffectVertex {
-public:
-    EffectVertex() {}
-    ~EffectVertex() {}
-    Vec3 position;                     // 0x00
-    Vec3 normal;                       // 0x0c
-    DWORD color;                       // 0x18
-    float u, v;                        // 0x1c
-    float u2, v2;                      // 0x24
-};
+// 2026-12-24 (iteration 343): EffectVertex was the SceneVertex (include/scene_object.h). Previous lines: commit 8124cf5a.
+#include "scene_object.h"
 
 // 2026-12-15 (iteration 236): this Camera was a field view of the camera class (include/view_object.h, included by unk_481390.h):
 // position = SceneNode::position, right / up / forward = Right() / Up() / Forward() (SceneNode::world rows), eyePosition =

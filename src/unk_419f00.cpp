@@ -13,7 +13,7 @@
 // Collision model built from an axis-aligned box (0x41a890).
 #include "unk_41a890.h"
 
-struct ColSrc { int f[11]; char flag; };
+// 2026-12-24 (iteration 343): ColSrc is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
 int g_colModelVertexCount;  // 0x508504
 int g_colModelTriangleCount;  // 0x508508

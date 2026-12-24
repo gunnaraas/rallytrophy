@@ -90,33 +90,7 @@ public:
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class H2c_String {
-public:
-    H2c_String(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        Assign(s, strlen(s));
-    }
-    ~H2c_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    void Assign(const char* s, unsigned int n); // 0x404ba0
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 343): H2c_String was the std::string. Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 340): with twelve plain push_backs and std::string LoadLayout needs 14 to 18 more inline sites after the last one (or
 // a caller size 480 nodes smaller) for the original's ten calls; what they were is not known. H2c_Items (operator[]) is gone: plain items[i].
 // std::vector<UIRect*> (same layout) whose insert(pos, x) (0x4293c0) stays out of line: the original expands it only for
@@ -526,7 +500,7 @@ void GameScreen11A4::LoadLayout()
     Config config;
     UIRect* rect;
     config.Define(g_gameSettingsMenuKeys, 0x18);
-    H2c_String path("data/menu/gamesettingsmenu.ini");
+    std::string path("data/menu/gamesettingsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     H2c_NEW("PlayersText_UpperLeft", "PlayersText_LowerRight");
     std::vector<UIRect*>& items = m_items;

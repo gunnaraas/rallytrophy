@@ -7,7 +7,7 @@
 // Layout from 0x4af950/0x4afe20; see analysis/range-4a9b60.md
 #include "unk_4af960.h"
 #include "unk_4b83a0.h"
-#include "car_list.h"                // 2026-12-16 (iteration 246): CarList, the material list
+#include "list.h"                // 2026-12-16 (iteration 246): CarList, the material list
 
 #if 0 // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (the parts are ModelObject*)
 class ModelFilePart;                  // a root model part (include/unk_45e480.h; the ModelObject seen from the car)
@@ -23,7 +23,7 @@ public:
 #if 0 // 2026-12-16 (iteration 246): the material list is CarList<Sprite*> (the Car's lists; the car call sites cast &materials to List<Sprite*>*)
     ModelFile(const char* path, const char* dir, TextureCacheState* textures, List<Sprite*>* materials, int flags); // 0x4af950
 #endif
-    ModelFile(const char* path, const char* dir, TextureCacheState* textures, CarList<Sprite*>* materials, int flags); // 0x4af950
+    ModelFile(const char* path, const char* dir, TextureCacheState* textures, List<Sprite*>* materials, int flags); // 0x4af950
     ~ModelFile();                  // 0x4afe20
     void ReadMaterialList(File*);  // 0x4afec0
     Sprite* ReadMaterial(File*);   // 0x4b0180
@@ -47,7 +47,7 @@ public:
 #if 0 // 2026-12-16 (iteration 246): CarList<Sprite*>
     List<Sprite*>* materials;      // 0x04: the shared material list
 #endif
-    CarList<Sprite*>* materials;   // 0x04: the shared material list (the Car's materials; the stage passes its list98)
+    List<Sprite*>* materials;   // 0x04: the shared material list (the Car's materials; the stage passes its list98)
     std::string path;              // 0x08: texture directory
     std::vector<void*> materialRefs;  // 0x18 (begin 0x1c, end 0x20)
 #if 0 // 2026-12-15 (iteration 244): one ModelFile (the Car's copy in include/unk_45e480.h is retired): the readers' element types

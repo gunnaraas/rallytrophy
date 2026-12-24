@@ -172,9 +172,9 @@ void Car::UpdateLights()
     bool reversing = drivetrain.gear == -1;
     if (sprite1be90) {
         if (braking) {
-            sprite1be90->texture = lightsBraking;
+            sprite1be90->texture = lightTex[1];
         } else {
-            sprite1be90->texture = lightsLit;
+            sprite1be90->texture = lightTex[0];
         }
     }
     for (i = 0; i < 2; i++) {

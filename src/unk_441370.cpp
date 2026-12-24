@@ -143,6 +143,8 @@ struct TD_Record {
 // fakematch: 2026-12-24 (iteration 340): std::string stand-in for the last three string operations of LoadRallyData only; the rest of it is
 // std::string (previous lines, and TD_Loc: commit 1a8123d8). With std::string there too the function differs in 2 bytes: the operand order
 // of two terminator stores ([ptr+n] for the original's [n+ptr]). Cause not found.
+// 2026-12-24 (iteration 343): with std::string at all three uses LoadRallyData 0x442b20 has the right size and calls and 2 bytes differ: the
+// base/index order of the terminator store in the last two assignments (recordSpeed = g_emptyString, recordTopSpeed = record->name).
 struct TD_Str {
     int alloc;
     char* ptr;

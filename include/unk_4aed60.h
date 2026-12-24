@@ -26,9 +26,6 @@ public:
 #endif
 #include "texture_cache.h"
 
-class TextureInsertList : public List<Texture*> {
-public:
-    void InsertAfter(Node* previous, Texture* texture);
-};
+// 2026-12-24 (iteration 343): TextureInsertList was the List (include/list.h). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 340): TextureDefer was Texture::EnableAlpha, TextureName was CStr::Get. Previous lines: commit a8c87605.
 #endif

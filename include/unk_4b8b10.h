@@ -4,48 +4,10 @@
 #include <vector>
 #include "scene_object.h"
 
-struct MeshMaterial {
-    // 2026-12-20 (iteration 280): 0x00 is the material Sprite's texture (include/sprite.h: MeshMaterial is that Sprite); its alphaImage
-    // is the 1-bit map SkySampleBit / SkySampleBilinear (src/unk_4bb170.cpp) sample. Old line:
-#if 0
-    unsigned char pad[0x18];
-#endif
-    class Texture* texture;            // 0x00
-    unsigned char pad04[0x18 - 0x04];
-    int kind18;                        // 0x18
-    int kind1c;                        // 0x1c
-    unsigned char pad20[0x60 - 0x20];
-    float transparency;                // 0x60
-    // 2026-12-15 (iteration 228): the word at 0x98 is a flag word (Stage::Load sets bit 4 on the animal's materials); the old pad:
-#if 0
-    unsigned char pad64[0x9c - 0x64];
-#endif
-    unsigned char pad64[0x98 - 0x64];
-    unsigned flags98;                  // 0x98 (bit 4 set by Stage::Load on the animal model)
-    unsigned flags;                    // 0x9c (bit 0x100 selected by 0x4b9b50; bits 0x4000 and 0x2000: DrawQueue::Add)
-    unsigned char padA0[0xc0 - 0xa0];
-    int overlay;                       // 0xc0 (Sprite::unkc0): nonzero = DrawQueue's overlay list (2026-12-24, iteration 339)
-};
-// 2026-12-24 (iteration 341): ChunkResource was the StageAnimator (its stamp against RenderDevice::frame). Previous lines: commit 14e29c31.
-#include "stage_animator.h"
-struct MeshChunk {                     // element of MeshModel::chunks (0x38 bytes)
-    MeshChunk(const MeshChunk& o);     // 0x4baf70
-    ~MeshChunk();                      // 0x4baf90
-    MeshMaterial* material;            // 0x00
-    SceneVertex* vertices;             // 0x04
-    unsigned short* indices;           // 0x08: three indices per triangle
-    unsigned short count;              // 0x0c: vertex count
-    unsigned short triangleCount;      // 0x0e
-    float depth;                       // 0x10: along the camera axis, the draw queue's sort key (2026-12-24, iteration 339)
-    StageAnimator* animator;           // 0x14: moves the vertices or changes the texture, once per frame
-    SceneNode* transformOwner;         // 0x18: object whose matrix draws this chunk (0 = untransformed)
-    int pad1c, pad20;
-    int lightState;                    // 0x24
-    int vertexStart;                   // 0x28: first vertex in vertexBuffer
-    int indexStart;                    // 0x2c: first index in indexBuffer
-    class ModelUploadBuffer* vertexBuffer; // 0x30
-    ModelUploadBuffer* indexBuffer;    // 0x34
-};
+#include "sprite.h"
+// 2026-12-24 (iteration 343): MeshMaterial was the Sprite (kind18 / kind1c = srcBlend / destBlend, transparency = emissive[0], flags98 = materialSources,
+// overlay = unkc0). MeshChunk is the one class of include/mesh_chunk.h. Previous lines: commit 8124cf5a.
+#include "mesh_chunk.h"
 struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00
     float weight;                      // 0x04
@@ -69,6 +31,9 @@ public:
 };
 
 // Out-of-line vector<MeshChunk*>::insert(pos, n, x) (0x4bc680), same layout as the plain vector.
+// 2026-12-24 (iteration 343): with a plain std::vector<MeshChunk*> here SetDeformSource 0x4b91c0 is exact without its BudgetId call, MeshModel::operator=
+// 0x4b8680 with `if (extra) { delete[] extra; }` and ModelObject 0x4a6ac0 with push_back; only ParallelShadow::ProjectMeshes 0x471ab0 is not
+// (43 of 1788 bytes, 6 at best: the count of its shared expressions), so the class stays until that function is settled.
 class MeshChunkVec : public std::vector<MeshChunk*> {
 public:
     void Ins(iterator pos, int n, MeshChunk* const& x); // 0x4bc680

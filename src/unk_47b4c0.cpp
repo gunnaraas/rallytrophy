@@ -196,7 +196,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
         return;
     }
     Particle* p = particles;
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
     v[0].u = v[3].u = EffectTables::uv8x8[24].x + EffectTables::uv4x4b[0].x;

@@ -93,7 +93,7 @@ void MeshSet::Load(ModelFile* file)
         MeshNode* node = FirstMeshNode(owner);
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
-            count += node->chunks[i]->count;
+            count += node->chunks[i]->vertexCount;
         MeshElem* el = new MeshElem[count];
         elems = el;
         if (count > 0) {
@@ -112,7 +112,7 @@ void MeshSet::Load(ModelFile* file)
         for (i = 0; i < node->chunks.size(); i++) {
             MeshChunk* sb = node->chunks[i];
             SceneVertex* v = sb->vertices;
-            int m = sb->count;
+            int m = sb->vertexCount;
             for (; m > 0; m--) {
                 e->dst = &v->position.x;
                 e++;
@@ -121,7 +121,7 @@ void MeshSet::Load(ModelFile* file)
         }
         for (int k = 0; k < frames; k++) {
             ModelObject* p = Part(file, k);
-            const char* name = p->name.ptr ? p->name.ptr : NullStr::Get();
+            const char* name = p->name.c_str();
             if (strnicmp(name, "frame", 5) == 0 && strlen(name) >= 7) {
                 int idx = (name[5] - '0') * 10 + (name[6] - '0');
                 if (idx < 0 || idx >= frames) {
@@ -137,7 +137,7 @@ void MeshSet::Load(ModelFile* file)
                 for (unsigned j = 0; j < node->chunks.size(); j++) {
                     MeshChunk* sb = node->chunks[j];
                     SceneVertex* vp = sb->vertices;
-                    int m = sb->count;
+                    int m = sb->vertexCount;
                     for (; m > 0; m--) {
 #if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
                         CopyPoint(d->a[idx], vp->position);

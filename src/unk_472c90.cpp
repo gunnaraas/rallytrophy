@@ -54,12 +54,12 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     material->alphaOp = 4;
     material->textureFactor = 0xf;
     int i;
-    DynamicMesh* m = new DynamicMesh;
+    MeshChunk* m = new MeshChunk;
     dropMesh = m;
     m->material = material;
-    m->vertices = new EffectVertex[dropCount_ * 4];
+    m->vertices = new SceneVertex[dropCount_ * 4];
     m->indices = new WORD[dropCount_ * 6];
-    dropMesh->lightMask = 0;
+    dropMesh->lightState = 0;
     int w = (WORD)dropCount;
     dropMesh->triangleCount = w * 2;
     dropMesh->vertexCount = w * 4;
@@ -73,7 +73,7 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
         *idx++ = b + 2;
         *idx++ = b + 3;
     }
-    EffectVertex* v = dropMesh->vertices;
+    SceneVertex* v = dropMesh->vertices;
     for (i = 0; i < dropCount_; i++) {
         v->color = -1;
         ClearVec(&v->normal);
@@ -96,12 +96,12 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
         v->v = 0;
         v++;
     }
-    m = new DynamicMesh;
+    m = new MeshChunk;
     m->material = material;
     splashMesh = m;
-    m->vertices = new EffectVertex[splashCount_ * 4];
+    m->vertices = new SceneVertex[splashCount_ * 4];
     m->indices = new WORD[splashCount_ * 6];
-    splashMesh->lightMask = 0;
+    splashMesh->lightState = 0;
     w = (WORD)splashCount;
     splashMesh->triangleCount = w * 2;
     splashMesh->vertexCount = w * 4;
@@ -306,7 +306,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     int offY = FloatToInt(world.position.y / unit);
     int offZ = FloatToInt(world.position.z / unit);
     int* p = drops;
-    EffectVertex* v = dropMesh->vertices;
+    SceneVertex* v = dropMesh->vertices;
     int drawn = 0;
     for (int i = 0; i < dropDrawCount; i++) {
         float half = boxSize * 0.5f;
@@ -348,7 +348,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
 
     // splashes
     RainSplash* s = splashes;
-    EffectVertex* sv = splashMesh->vertices;
+    SceneVertex* sv = splashMesh->vertices;
     SceneSphere sphere;
     sphere.center = camera->position;
     sphere.radius = 20.0f;

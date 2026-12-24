@@ -1486,15 +1486,7 @@ void RaceMode::DrawPosition()
 }
 
 // A 4x4 matrix of row vectors (translation in row 3).
-struct Matrix4 {
-    float m[16];
-    void Transform(const Vec3& v, Vec3& out) const
-    {
-        out.x = v.x * m[0] + v.y * m[4] + v.z * m[8] + m[12];
-        out.y = v.x * m[1] + v.y * m[5] + v.z * m[9] + m[13];
-        out.z = v.x * m[2] + v.y * m[6] + v.z * m[10] + m[14];
-    }
-};
+// 2026-12-24 (iteration 343): Matrix4 is retired (nothing uses it; it was a partial copy of SceneTransform). Previous lines: commit 8124cf5a.
 
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.

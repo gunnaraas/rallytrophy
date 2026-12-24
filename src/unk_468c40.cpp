@@ -273,8 +273,8 @@ void Car::SetMaterialMode(int mode)
         return;
     transparent = mode;
     if (mode) {
-        CarList<Sprite*>::Node* live = materials.m_head;
-        CarList<Sprite*>::Node* saved = materials3.m_head;
+        List<Sprite*>::Node* live = materials.m_head;
+        List<Sprite*>::Node* saved = materials3.m_head;
         while (live) {
             if (!saved) break;
             Sprite* mat = live->data;
@@ -304,8 +304,8 @@ void Car::SetMaterialMode(int mode)
             mat->materialSources = 0xf;
         }
     } else {
-        CarList<Sprite*>::Node* saved = materials3.m_head;
-        CarList<Sprite*>::Node* live = materials.m_head;
+        List<Sprite*>::Node* saved = materials3.m_head;
+        List<Sprite*>::Node* live = materials.m_head;
         while (live && saved) {
             Sprite* mat = live->data;
             Sprite* orig = saved->data;
@@ -344,7 +344,7 @@ void Car::SetBodyAlpha(float fade)
 {
     if (transparent) {
         fade *= 0.75f;
-        for (CarList<Sprite*>::Node* n = materials.m_head; n; n = n->next)
+        for (List<Sprite*>::Node* n = materials.m_head; n; n = n->next)
             n->data->diffuse[3] = fade;
     }
 }

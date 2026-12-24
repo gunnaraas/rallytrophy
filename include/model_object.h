@@ -5,13 +5,13 @@
 #include "scene_object.h"
 #include "mesh_list.h"
 struct MeshTriangleCache;
-struct MeshMaterial;
+class Sprite;
 
 class ModelObject : public SceneNode {
 public:
     ModelObject();                                   // 0x4a6890
     ModelObject(const ModelObject* source);          // 0x4a6910: copy of a model-file part
-    ModelObject(ModelObject* source, const MeshMaterial* material, float size); // 0x4a6ac0: glow copy
+    ModelObject(ModelObject* source, const Sprite* material, float size); // 0x4a6ac0: glow copy
     virtual ~ModelObject();                          // 0x4a6cb0 (scalar deleting dtor 0x4a68f0)
     void RebuildTriangleCache();                     // 0x4a6d30
     // 2026-12-24 (iteration 339): the vtable 0x4e2930 overrides slots 2..8; they were declared non-virtual (slot 5 as Draw) and slots 3, 4

@@ -22,9 +22,9 @@
 // 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
 inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
-    MeshMaterial* material = chunk->material;
-    if (material->kind1c != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
-        if (material->overlay)
+    Sprite* material = chunk->material;
+    if (material->destBlend != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
+        if (material->unkc0)
             c.push_back(chunk);
         else
             b.push_back(chunk);
@@ -53,11 +53,11 @@ void ModelObject::TintVertices(const float* rgb)
     for (int i = 0; i < count; i++) {
         MeshNode* mesh = meshes.At(i);
         for (unsigned j = 0; j < mesh->chunks.size(); j++) {
-            MeshMaterial* material = mesh->chunks[j]->material;
-            if (material && material->transparency > 0.5f)
+            Sprite* material = mesh->chunks[j]->material;
+            if (material && material->emissive.v[0] > 0.5f)
                 continue;
             SceneVertex* vertex = mesh->chunks[j]->vertices;
-            for (int k = 0; k < mesh->chunks[j]->count; k++, vertex++) {
+            for (int k = 0; k < mesh->chunks[j]->vertexCount; k++, vertex++) {
                 int red = ClampByte(FloatToInt(vertex->red * rgb[0]));
                 int green = ClampByte(FloatToInt(vertex->green * rgb[1]));
                 int blue = ClampByte(FloatToInt(vertex->blue * rgb[2]));
@@ -164,7 +164,7 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
     MeshNode* mesh = meshes.FindByRadiusSquared(0);
     if (mesh) {
         for (unsigned i = 0; i < mesh->chunks.size(); i++)
-            sphere->AppendVertices(mesh->chunks[i]->vertices, mesh->chunks[i]->count, 0);
+            sphere->AppendVertices(mesh->chunks[i]->vertices, mesh->chunks[i]->vertexCount, 0);
     }
 }
 
@@ -268,12 +268,12 @@ ModelObject::ModelObject(const ModelObject* source)
 static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
 
 // FUNCTION: RALLYTROPHY 0x4a6ac0
-// SYMBOL: ??0ModelObject@@QAE@PAV0@PBUMeshMaterial@@M@Z
+// SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
 // normals.
 // The append is an inline push_back; the loop counter is a signed int stepped `u++, vertex++` in the for header.
 // History: analysis/history/model_triangle_cache.md
-ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, float size)
+ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size)
 {
     type = 1;
     triangleCache = 0;
@@ -289,7 +289,7 @@ ModelObject::ModelObject(ModelObject* source, const MeshMaterial* material, floa
     MeshModel* glow = new MeshModel;
     MeshChunk* chunk = new MeshChunk(*found);
     SceneVertex* vertex = chunk->vertices;
-    for (int u = 0; u < chunk->count; u++, vertex++)
+    for (int u = 0; u < chunk->vertexCount; u++, vertex++)
         vertex->position += vertex->normal * size;
     PushBack(&glow->chunks, chunk);
     glow->ComputeBoundsAndSphere();
@@ -325,17 +325,17 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
         for (; it != end; ++it) {
             MeshChunk* chunk = *it;
-            MeshMaterial* material = chunk->material;
+            Sprite* material = chunk->material;
             chunk->lightState = lightState;
             chunk->transformOwner = owner;
             if (chunk->animator && chunk->animator->stamp != device->frame)
                 chunk->animator->Update();
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
-            if (material->kind1c == 1 && material->kind18 == 2) {
-                device->SetMaterial((Sprite*)material);
-                device->DrawBufferedMesh((DynamicMesh*)chunk);
+            if (material->destBlend == 1 && material->srcBlend == 2) {
+                device->SetMaterial(material);
+                device->DrawBufferedMesh(chunk);
             } else {
-                device->DrawMesh((DynamicMesh*)chunk, 1);
+                device->DrawMesh(chunk, 1);
             }
         }
     }

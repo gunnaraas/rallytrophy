@@ -2,18 +2,11 @@
 #include "scene_object.h"
 #include "fpu_control.h"
 
-typedef char SceneNameSizeCheck[sizeof(SceneName) == sizeof(std::string) ? 1 : -1];
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
 extern int g_drawStamp;  // 0x502470
 
-// Original string::assign instance at 0x4024f0; keep this call out of line.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class SceneStringView {
-public:
-    SceneStringView& Assign(const SceneStringView&, unsigned int, unsigned int);
-};
+// 2026-12-24 (iteration 343): SceneStringView was the name itself (plain assignment is exact). Previous lines: commit 8124cf5a.
 
 // Both work on a sub-object through its address, as the constructor's stores show (offsets of `position`, the matrices and the bounds alias).
 static inline void SetZero(Vec3& v)
@@ -74,8 +67,7 @@ void SceneNode::Assign(const SceneNode* source)
 // original: FUN_004b2a10
 SceneNode& SceneNode::CopyFrom(const SceneNode& source)
 {
-    ((SceneStringView*)&name)->Assign(
-        *(const SceneStringView*)&source.name, 0, std::string::npos);
+    name = source.name;
     type = source.type;
     flags = source.flags;
     stamp = source.stamp;

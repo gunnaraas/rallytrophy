@@ -136,7 +136,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     if (texture == 0 || particles == 0) {
         return;
     }
-    EffectVertex v[4];
+    SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
     v[0].normal.y = 0;

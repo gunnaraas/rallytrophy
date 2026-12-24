@@ -8,7 +8,7 @@
 #include <math.h>
 
 // The quad every light draws (original: 0x509420, 0x2c bytes per vertex).
-static EffectVertex s_quad[4];
+static SceneVertex s_quad[4];
 
 // Static initialiser of s_quad: wrapper (CRT table entry), vector constructor, atexit registration
 // and vector destructor thunk.

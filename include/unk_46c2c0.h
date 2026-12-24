@@ -107,23 +107,7 @@ struct WheelTyreSurface {
 };
 
 // The part of the car body (Car+0x24) the tyre forces read and write.
-struct WheelBody {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14
-    float rotation[16];                // 0x20: 4x4 matrix, rows 0x20/0x30/0x40, translation row 0x50
-    BYTE unk60[0x12c - 0x60];
-    float mass;                        // 0x12c
-    float invMass;                     // 0x130
-    BYTE unk134[0x15c - 0x134];
-    float inertia[16];                 // 0x15c: 4x4 (inverse inertia tensor in the upper 3x3)
-    BYTE unk19c[0x1cc - 0x19c];
-    float velocity[3];                 // 0x1cc
-    BYTE unk1d8[0x1e4 - 0x1d8];
-    float force[3];                    // 0x1e4: accumulated force
-    float torque[3];                   // 0x1f0: accumulated torque
-    BYTE unk1fc[0x224 - 0x1fc];
-    float centre[3];                   // 0x224: centre of mass
-};
+// 2026-12-24 (iteration 343): WheelBody is retired (nothing uses it; it was a partial copy of the CarBody). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
 #include "cross_product.h"

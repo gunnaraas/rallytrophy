@@ -52,35 +52,5 @@ public:
 // 2026-12-23 (iteration 319): one cell type (was a struct of its own with the same 0xb0 bytes). Previous lines: commit 73a3db46.
 typedef StageLoader GridCell;                      // include/unk_40c280.h
 
-class StageGrid {
-public:
-    void Build();                                  // 0x40fcc0
-    void FillCells();                              // 0x40f390
-    BYTE pad0[0x68];
-    std::vector<SceneNode*> objs;                  // 0x68: first at 0x6c, last at 0x70
-    BYTE pad78[0x130 - 0x78];
-    float radius;                                  // 0x130
-    std::vector<StageBase*> nodes;                 // 0x134: first at 0x138, last at 0x13c
-    std::vector<StageBase*> allRefs;               // 0x144
-    BYTE pad154[0x188 - 0x154];
-    float cellW;                                   // 0x188
-    BYTE unk18c[4];
-    float cellH;                                   // 0x190
-    int cols;                                      // 0x194
-    int rows;                                      // 0x198
-    GridCell* cells;                               // 0x19c
-    BYTE pad1a0[0xa04 - 0x1a0];
-    int count48;                                   // 0xa04
-    struct Checkpoint* records48;                  // 0xa08
-    BYTE pad_a0c[0x1364 - 0xa0c];
-#if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h)
-    LoadingLabel* label;                           // 0x1364
-#endif
-    LoadScreen* label;                             // 0x1364
-    BYTE pad1368[0x24c8 - 0x1368];
-    struct SurfaceZone* records2c;                      // 0x24c8
-    int count2c;                                   // 0x24cc
-    // 2026-12-23 (iteration 324): Progress() (iteration 317) is retired, Build uses SpanAt(). Previous lines: commit 56a4a7e1.
-    GridCell* Cell(float* pos);                    // 0x411080
-};
+// 2026-12-24 (iteration 343): StageGrid was the Stage (Build and FillCells are its members). Previous lines: commit 8124cf5a.
 #endif

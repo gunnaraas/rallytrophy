@@ -46,9 +46,7 @@ typedef void Generated_43a3a0();
 // public:
 //     int ConfirmExit(MenuScreen* screen);
 // };
-struct Z6_Mouse {
-    float x, y;
-};
+// 2026-12-24 (iteration 343): Z6_Mouse is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 struct Z6_Entry {
     int value, unk4;
 };

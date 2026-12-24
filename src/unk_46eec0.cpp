@@ -102,8 +102,8 @@ inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     id = 0;
-    // fakematch: SceneName (the std::string stand-in) copied as the string it stands for (see above).
-    *(std::string*)&name = *(const std::string*)&source->name;
+    // 2026-12-24 (iteration 343): resolved: the name is a real std::string. Previous lines: commit 8124cf5a.
+    name = source->name;
     const SceneTransform* sm = &source->local;
     glow = glowSprite;
     flare = flareSprite;
@@ -254,7 +254,7 @@ inline float SquaredLengthXZY(const Vec3& v)
 #if 0
 inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
 #endif
-inline void FlareUV(EffectVertex* v, float c, const float& s, const float& ms)
+inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
     v[0].v = 0.5f - ms - c;
@@ -342,7 +342,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
-    EffectVertex quad[4];
+    SceneVertex quad[4];
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
 #if 0 // old lines (previous commit bed2c18):
     Vec3 c = *(Vec3*)&position;

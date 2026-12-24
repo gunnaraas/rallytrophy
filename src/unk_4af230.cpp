@@ -165,7 +165,7 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // 2026-12-16 (iteration 246): `mats` is CarList<Sprite*>* (was List<Sprite*>*; ModelFile::materials, include/car_list.h).
 // 2026-12-17 (iteration 262): measured `std::string directory(dir)` with `directory.append(1, '/')` (no BmfDirString, no Str() cast):
 // 1219 B / 587 differing (orig 1227): the real constructor expands differently from the original's _Tidy + assign(s, n) calls. Kept.
-ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, CarList<Sprite*>* mats, int flags)
+ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
     g_modelLoadFlags = flags;
     Zero3(trackA);
@@ -255,7 +255,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
     texture2 = *ReadModelString(file);
     texture3 = *ReadModelString(file);
     // 2026-12-16 (iteration 246): the material list is CarList<Sprite*> (include/car_list.h); the four node types below were List<Sprite*>::Node.
-    for (CarList<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
+    for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
         if (name == ((MatView*)sp)->name)
@@ -298,14 +298,14 @@ Sprite* ModelFile::ReadMaterial(File* file)
             result->texture3 = textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
-    CarList<Sprite*>::Node* node = materials->m_free;
+    List<Sprite*>::Node* node = materials->m_free;
     if (!node) {
-        node = new CarList<Sprite*>::Node;
+        node = new List<Sprite*>::Node;
     } else {
         materials->m_free = node->next;
         --materials->m_freeCount;
     }
-    CarList<Sprite*>::Node* tail = materials->m_tail;
+    List<Sprite*>::Node* tail = materials->m_tail;
     node->data = result;
     node->prev = tail;
     node->next = 0;
@@ -478,6 +478,12 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     return e;
 }
 
+// Clears a matrix row (the translation) through its address.
+static inline void ClearRow(ScenePoint& row)
+{
+    row.x = row.y = row.z = 0;
+}
+
 // FUNCTION: RALLYTROPHY 0x4b1640
 // sizeof(ShadowObject) is 0x178 (its empty-destructor members sit at 0x128/0x138/0x148 as in the unwind table).
 // Plain memcpy into o->local; the translation clear goes through a ScenePoint& (not the copy through a
@@ -516,7 +522,7 @@ void ModelFile::ReadLight(File* file)
         o->range = b;
     else
         o->range = 10000.0f;
-    o->name.Assign(rec->name, 0, std::string::npos);
+    o->name = rec->name;
     o->position = rec->first;
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
     // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
@@ -541,6 +547,7 @@ void ModelFile::ReadLight(File* file)
 // ReadLight form: translation cleared through a ScenePoint& after a plain memcpy; second position copy is field-wise,
 // the first an operator= copy.
 // History: analysis/history/unk_4b13c0.md
+// 2026-12-24 (iteration 343): resolved: SceneNode::name is a real std::string (include/scene_object.h) and the assignment is plain.
 // 2026-12-17 (iteration 262): `view->name.Assign(*(std::string*)&rec->name, ...)` here and in ReadCamera2 stays: typing
 // ModelPartRecord::name as std::string (include/unk_4af230.h) makes ReadModelPart 487 B / 211 (orig 303: the real assign expands
 // inline) and ModelPartRecord::ModelPartRecord 22 B / 19 (_Tidy inline; the original calls it); no other source of the view.
@@ -552,15 +559,14 @@ void ModelFile::ReadCamera(File* file)
     view->farPlane = ReadModelFloat(file);
     float fov = ReadModelFloat(file);
     view->fov = fov;
-    view->name.Assign(rec->name, 0, std::string::npos);
+    view->name = rec->name;
     view->position = rec->first;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
 #endif
-    ScenePoint& translation = view->local.Row(3);
-    translation.x = translation.y = translation.z = 0;
+    ClearRow(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
     view->position.x = rec->first.x;
     view->position.y = rec->first.y;
     view->position.z = rec->first.z;
@@ -576,7 +582,7 @@ void ModelFile::ReadCamera2(File* file)
     view->farPlane = ReadModelFloat(file);
     view->fov = ReadModelFloat(file);
     view->flag = ReadModelInt(file) != 0;
-    view->name.Assign(rec->name, 0, std::string::npos);
+    view->name = rec->name;
     view->position = rec->first;
 #if 0 // 2026-12-20 (iteration 282): the camera's rows through SceneTransform::Row (bytes identical; the record's rows stay casts:
 // ModelPartRecord::transform is the 2-D Matrix of include/sound.h, which has no row accessor). Old lines (f3876b9):
@@ -615,10 +621,10 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
     int ntris = ReadModelInt(file);
-    DynamicMesh* mesh = new DynamicMesh;
-    EffectVertex* v = new EffectVertex[nverts];
+    MeshChunk* mesh = new MeshChunk;
+    SceneVertex* v = new SceneVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
-    EffectVertex rec;
+    SceneVertex rec;
     unsigned short tri[4];
     int i;
     for (i = 0; i < nverts; i++) {
@@ -654,7 +660,7 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->chunks.push_back((MeshChunk*&)mesh); // the chunk view of the DynamicMesh
+    out->chunks.push_back(mesh); // the chunk view of the DynamicMesh
 }
 
 // FUNCTION: RALLYTROPHY 0x4b1ec0
@@ -673,8 +679,8 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
     int mat = ReadModelInt(file);
     int nverts = ReadModelInt(file);
     int ntris = ReadModelInt(file);
-    DynamicMesh* mesh = new DynamicMesh;
-    EffectVertex* v = new EffectVertex[nverts];
+    MeshChunk* mesh = new MeshChunk;
+    SceneVertex* v = new SceneVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
     Batch2Vertex rec;
     unsigned short tri[4];
@@ -706,7 +712,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->chunks.push_back((MeshChunk*&)mesh); // the chunk view of the DynamicMesh
+    out->chunks.push_back(mesh); // the chunk view of the DynamicMesh
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2290
