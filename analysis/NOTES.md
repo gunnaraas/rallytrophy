@@ -12341,3 +12341,15 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ViewObject::previousPosition is a Vec3 (was float[3]); all users exact, the cast in RainEffect::Update is gone.
 - The three rebuild agents were cut off by a restart; the exact form was recovered from the saved transcript.
 - Checks: 2082 / 3, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 3, ehcheck 2, phantoms 401.
+
+## Iteration 336, first part (StageSign::Step exact) (2026-12-24)
+
+- StageSign::Step 0x40a850: 18 -> EXACT, one tagged fakematch (`float rq = s.x * s.x;` as a step of its own). (1) `dir *= 1.0f / dir.Length()` as the member operator: raw diff 10 -> 2 lines (found by compiling,
+  the numbers were not traced again). (2) `fstp [g.y]` before the load of force.x (traced, replayed): `Vec3 g(0.0f, c->Mass() * -14.715f, 0.0f)` puts g's EH mark between that store and the load, AND the 81-entry
+  scheduling window has to end right after the load. CORRECTION to iteration 332: the EH mark was ruled out there, but only at other window positions. Lesson: a scheduling idea is void only when tested
+  together with the window position it needs.
+- The free Scale helper of src/unk_40a640.cpp is gone; s, distSq, b and the final tests are whole-vector or one-expression forms. They count together (single ones changed back are not exact).
+- Leads step_331_one_swap.patch and step_334_plain_forms.patch are obsolete (kept for the record), as is raineffect_332_32bytes.patch.
+- CarBody::Respond, unwind state 17: LEAD analysis/leads/respond_335_four_helpers.patch: the slot is the original's, one swap left in loop 1 (the y product before the x product). In Respond the free Scale is right
+  (member `*=` for av, vel, F: 34 lines each). Collide / CollideWith share no force code with it; ResolveContacts is the sibling (follow-up running).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 401.

@@ -1520,6 +1520,9 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // before unused3 are 12 bytes fewer. With loop 3's `d` under a name of a later bucket (`dir`) localslots.py then gives unused3 -304, the original's
 // slot (computed, not built). Left: about 6 more symbols (mod 8). With Scale(m, d) for the three `m *= d` lines, 6 assigned dummies are exact; with one
 // helper for the sign-selected scale of `a`, 7 are. Lead, not merged: analysis/leads/respond_334_gripforce.patch.
+// 2026-12-24 (iteration 335, code unchanged): the free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each); for fv and m it is neutral.
+// LEAD, not merged: GripForce plus helpers for the sign-selected scale of `a`, the clamps and the reciprocals, loop 3's `d` called `dir`: unused3 at -304 as in the original
+// and one swap left (4 diff lines, the sum of loop 1's d). Condition fitted to three traces: number(v.x) - 2 * number(v.y) >= -1536 there; it is 625 - 2 * 1100 (here 662 - 2 * 1068).
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
