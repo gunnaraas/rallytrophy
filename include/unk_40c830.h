@@ -92,11 +92,18 @@ struct SceneDt4 { float v; ~SceneDt4() {} };
 struct SceneDt4 { int v; ~SceneDt4() {} };   // 2026-12-16 (iteration 247): v = the packed fog colour bytes (B, G, R, 0)
 struct SceneDt12 { float x, y, z; ~SceneDt12() {} };
 struct SceneDt8 { float x, y; ~SceneDt8() {} };
-struct SceneDt16 { BYTE b[0x10]; ~SceneDt16() {} };
-struct SceneDt20 { BYTE b[0x14]; ~SceneDt20() {} };
+// 2026-12-24 (iteration 340): the 16 and 20 bytes at 0x58 are two colours and an int (StageConfigLoader::particleColor, interiorWindowColor, lensFlare;
+// include/unk_411600.h). Previous lines (SceneDt16, SceneDt20): commit a683ae03.
+struct SceneColor { float v[4]; ~SceneColor() {} }; // r, g, b, a
 class StageScene {
 public:
     ~StageScene() {}                       // inlined into Stage::~Stage; the out-of-line copy is 0x40eb80 (StageSceneOut, unk_40c790.cpp)
+    // 2026-12-24 (iteration 340): inline getters, inferred from the inline budget of Stage::InitEnvironment 0x4137c0: the original spends two call sites (one before
+    // the strings, one at the particle colour) that plain member reads do not have; without them the destructor of the "CarBodyEnv" temporary is expanded,
+    // in the original it is a call. The third, GetWeatherEffect, is a guess that gives the body size both builds need. The names are ours.
+    int HasLensFlare() const { return lensFlare; }
+    int GetWeatherEffect() const { return weatherEffect; }
+    const SceneColor& GetParticleColor() const { return particleColor; }
 #if 0 // 2026-12-16 (iteration 247): named after StageConfigLoader's ini keys (include/unk_411600.h: Stage + 0x1a0..0x1d0); RaceSession::FUN_00493650 copies them to the draw context
     BYTE pad0[8];
     SceneDt4 m08;                          // 0x08
@@ -111,9 +118,10 @@ public:
     Vec3 meshTint;                         // 0x30 (Stage + 0x1d0): ModelObject::TintVertices of the stage objects and track blocks
     Vec3 lightColor;                       // 0x3c (Stage + 0x1dc): copied to ShadowObject::color of the stage's sun light (Stage::Stage)
     SceneDt8 m48, m50;                     // 0x48, 0x50
-    SceneDt16 m58;                         // 0x58
-    SceneDt20 m68;                         // 0x68
-    std::string obj7c;                     // 0x7c
+    SceneColor particleColor;              // 0x58 (Stage + 0x1f8): ParticleColor
+    SceneColor interiorWindowColor;        // 0x68 (Stage + 0x208): InteriorWindowColor
+    int lensFlare;                         // 0x78 (Stage + 0x218): LensFlare
+    std::string lensFlareSettings;         // 0x7c (Stage + 0x21c): LensFlareSettings, the flare set's ini file
 #if 0 // 2026-12-19 (iteration 272): the stage ini's Animal* values (StageConfigLoader::animalSpeed .. animalPropability, include/unk_411600.h:
       // Stage + 0x234..0x248), read by Stage::UpdateAnimal 0x417540. Old line:
     BYTE pad8c[0x1a0 - 0x8c];

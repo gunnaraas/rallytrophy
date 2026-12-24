@@ -1047,7 +1047,7 @@ void LoadSettingsFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FileExists(name)) {
+    if (File::Exists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Settings)) {
             file.Read(&g_settings, sizeof(Settings));
@@ -1103,7 +1103,7 @@ void LoadProgressFile(const char* name)
 {
     File file;
     bool valid = false;
-    if (FileExists(name)) {
+    if (File::Exists(name)) {
         file.Open(name, 0x81);
         if (file.GetSize() == sizeof(Progress)) {
             file.Read(&g_progress, sizeof(Progress));

@@ -116,3 +116,62 @@ void ModelCacheState::Reload(RenderDevice* renderer)
     UploadIndices(count2, &batch);
     ((CacheInsertList*)&entries)->Reset();
 }
+
+// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+typedef List<void*> CacheEntryList;
+template<> void CacheEntryList::AddTail(void* item) // 0x4aecf0
+{
+    Node* node = m_free;
+    if (!node) {
+        node = (Node*)operator new(sizeof(Node));
+        if (node) {
+            node->prev = 0;
+            node->next = 0;
+            node->data = 0;
+        } else {
+            node = 0;
+        }
+    } else {
+        m_free = node->next;
+        m_freeCount--;
+    }
+    Node* tail = m_tail;
+    node->data = item;
+    node->prev = tail;
+    node->next = 0;
+    if (tail) {
+        m_tail = node;
+        tail->next = node;
+        m_count++;
+        return;
+    }
+    m_head = node;
+    m_tail = node;
+    m_count++;
+}
+void CacheInsertList::InsertAfter(Node* previous, void* mesh) // 0x4aed60
+{
+    Node* node = m_free;
+    if (!node) {
+        node = (Node*)operator new(sizeof(Node));
+        if (node) {
+            node->prev = 0;
+            node->next = 0;
+            node->data = 0;
+        } else node = 0;
+    } else {
+        m_free = node->next;
+        m_freeCount--;
+    }
+    node->data = mesh;
+    node->prev = previous;
+    node->next = previous->next;
+    previous->next = node;
+    if (node->next) {
+        node->next->prev = node;
+    } else {
+        m_tail = node;
+    }
+    m_count++;
+}
+CachePendingList::~CachePendingList() {} // 0x49ad30

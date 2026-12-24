@@ -2,6 +2,7 @@
 #define DrawContext SessionDrawContextView
 #define g_drawContext SessionDAT_00581de4
 #include "unk_4b3050.h"
+#include "unk_4b3470.h"
 #undef DrawContext
 #undef g_drawContext
 #include "unk_4b7a40.h"
@@ -13,19 +14,14 @@
 static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float AbsF(float f) { return (float)fabs(f); }
 
-struct PS { float x,y,z; PS operator*(float) const; };
-#pragma comment(linker, "/alternatename:??DPS@@QBE?AU0@M@Z=??DVec3@@QBE?AV0@M@Z")
 // x = px + q.x (etc.), each sum also stored to out
-static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const PS& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
+static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 struct P3 { float x,y,z; };
-struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; }
-    Pod3& operator+=(const PS& o) { x += o.x; y += o.y; z += o.z; return *this; } };
+struct Pod3 { float x, y, z; Pod3& operator+=(const Vec3& o) { x += o.x; y += o.y; z += o.z; return *this; } };
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
 #if 0
     Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };
 #endif
-#pragma comment(linker, "/alternatename:_fun_004b3800=?TriClosest4b@@YAMPAM0000@Z")
-#pragma comment(linker, "/alternatename:_fun_004b4090=?SweepSphereEdge@@YADPAM0M0000@Z")
 // FUNCTION: RALLYTROPHY 0x4b3800
 // SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
 // Matches: Eberly's det/t/tmp0/tmp1 variables (t keeps fewer counted references, so s takes the 0x40 slot), a float
@@ -119,8 +115,8 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
         // out = origin, then origin + s*e1, then origin + s*e1 + t*e2 (each partial sum written through)
         float px, py, pz, x1, y1, z1, x2, y2, z2;
         px = origin[0]; out[0] = px; py = origin[1]; out[1] = py; pz = origin[2]; out[2] = pz;
-        AddOut(x1, y1, z1, px, py, pz, out, *(PS*)e1 * s);
-        AddOut(x2, y2, z2, x1, y1, z1, out, *(PS*)e2 * t);
+        AddOut(x1, y1, z1, px, py, pz, out, *(Vec3*)e1 * s);
+        AddOut(x2, y2, z2, x1, y1, z1, out, *(Vec3*)e2 * t);
     }
     return (float)fabs(r);
 }
@@ -163,8 +159,13 @@ int g_projectionAxes[3][2] = {{2, 1}, {0, 2}, {1, 0}}; // the two axes kept when
 // in 2D.
 // Use <math.h>'s inline fabsf() for the three magnitudes, not (float)fabs(): it stops `mov ecx,2` being hoisted.
 // History: analysis/history/unk_4b3050.md
-char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
+bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, const Vec3* vb, const Vec3* vc)
 {
+    const float* p = &point->x;
+    const float* n = &normal->x;
+    const float* a = &va->x;
+    const float* b = &vb->x;
+    const float* c = &vc->x;
     int nx = FloatBits(fabsf(n[0]));
     int ny = FloatBits(fabsf(n[1]));
     int nz = FloatBits(fabsf(n[2]));
@@ -189,20 +190,20 @@ char __cdecl fun_004b3ee0(float* p, float* n, float* a, float* b, float* c)
     float bv = b[v] - a[v];
     float cu = c[u] - a[u];
     float cv = c[v] - a[v];
-    char inside = 0;
+    bool inside = false;
     if (AbsF(bu) < 0.0001f) {
         float t = pu / cu;
         if (t >= 0.0f && t <= 1.0f) {
             float s = (pv - t * cv) / bv;
             if (s >= 0.0f && s + t <= 1.0f)
-                inside = 1;
+                inside = true;
         }
     } else {
         float t = (bu * pv - bv * pu) / (cv * bu - cu * bv);
         if (t >= 0.0f && t <= 1.0f) {
             float s = (pu - t * cu) / bu;
             if (s >= 0.0f && s + t <= 1.0f)
-                inside = 1;
+                inside = true;
         }
     }
     return inside;
@@ -234,12 +235,12 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 // 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
 // `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
 // History: analysis/history/unk_4b3470.md
-void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* out)
+void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
-    const ScenePoint& va = *(ScenePoint*)a;
-    const ScenePoint& vb = *(ScenePoint*)b;
-    const ScenePoint& vc = *(ScenePoint*)c;
-    const ScenePoint& vp = *(ScenePoint*)p;
+    const ScenePoint& va = *a;
+    const ScenePoint& vb = *b;
+    const ScenePoint& vc = *c;
+    const ScenePoint& vp = *p;
     ScenePoint ab;
     ab = vb;
     ab -= va;
@@ -298,7 +299,6 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
     return true;
 }
 // FUNCTION: RALLYTROPHY 0x4b4090
-// SYMBOL: ?SweepSphereEdge@@YADPAM0M0000@Z
 // Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
 // On a hit closer than *tBest the sphere centre's contact point is written to hit.
 // Behaviour: the end-sphere branch stores the cylinder t (0 when the sweep is parallel to the segment), as the original does.
@@ -308,24 +308,24 @@ static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 // original's (77 -> 0; a separate `2.0f * wd` argument ranked ee / t / b2 differently). The rest of the shape is kept from
 // before: e / w default-constructed, copied and subtracted per field; t = 0 after dd; the end sphere through SmallestRoot.
 // History: analysis/history/unk_4b3050.md
-char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* tBest, float* hit)
+bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, const Vec3* b, float* tBest, Vec3* hit)
 {
-    const ScenePoint& va = *(ScenePoint*)a;
-    const ScenePoint& vd = *(ScenePoint*)dir;
+    const ScenePoint& va = *a;
+    const ScenePoint& vd = *dir;
     ScenePoint e, w;
-    e = *(ScenePoint*)b;
+    e = *b;
     e.x -= va.x;
     e.y -= va.y;
     e.z -= va.z;
-    w = *(ScenePoint*)org;
+    w = *org;
     w.x -= va.x;
     w.y -= va.y;
     w.z -= va.z;
-    float wd = w.x * dir[0] + w.y * dir[1] + w.z * dir[2];
+    float wd = w.x * vd.x + w.y * vd.y + w.z * vd.z;
     float ww = w.z * w.z + w.y * w.y + w.x * w.x;
-    float ed = e.x * dir[0] + e.y * dir[1] + e.z * dir[2];
+    float ed = e.x * vd.x + e.y * vd.y + e.z * vd.z;
     float ee = e.z * e.z + e.y * e.y + e.x * e.x;
-    float dd = dir[1] * dir[1] + dir[0] * dir[0] + dir[2] * dir[2];
+    float dd = vd.y * vd.y + vd.x * vd.x + vd.z * vd.z;
     float t = 0.0f;
     float side = ed * ed - dd * ee;
     // 2026-12-18 (merge review, iteration 267): previous lines (commit de55727): `float b2 = 2.0f * (ew * ed - ee * wd);` in the
@@ -337,7 +337,7 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
         float c2 = ee * r * r + ew * ew - ee * ww;
         float disc = b2 * b2 - c2 * side * 4.0f;
         if (disc <= 0.0f)
-            return 0;
+            return false;
         float root = (float)sqrt(disc);
         float inv = 0.5f / side;
         t = (root - b2) * inv;
@@ -345,27 +345,27 @@ char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b
         if (t2 < t)
             t = t2;
         if (t < 0.0f || !(t < *tBest))
-            return 0;
-        ScenePoint p = *(ScenePoint*)org;
+            return false;
+        ScenePoint p = *org;
         p += vd * t;
         p -= va;
         float s = (p.z * e.z + p.y * e.y + p.x * e.x) / ee;
         if (s >= 0.0f && s <= 1.0f) {
             *tBest = t;
-            *(ScenePoint*)hit = va;
-            *(ScenePoint*)hit += e * s;
-            return 1;
+            *hit = va;
+            *hit += e * s;
+            return true;
         }
     }
     float u;
     b2 = 2.0f * wd;
     if (!SmallestRoot(dd, b2, ww - r * r, u))
-        return 0;
+        return false;
     if (u < 0.0f || !(u < *tBest))
-        return 0;
+        return false;
     *tBest = t;
-    *(ScenePoint*)hit = va;
-    return 1;
+    *hit = va;
+    return true;
 }
 
 

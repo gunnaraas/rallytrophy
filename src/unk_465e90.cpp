@@ -285,57 +285,51 @@ ConfigKey TyreKeys[270] = {
 extern char g_tireSetNumberText[];            // scratch buffer for the set number [0x5093f8]
 
 static inline int Bal(int a) { return a + 1; }
-static __forceinline void Put3(float* d, const TyreF3& r, const float* k)
+// fakematch: 2026-12-24 (iteration 340): one scale helper per field, its named factors give the original's operand orders; the natural
+// form is one `d[i] *= k[i]` per vector (32 bytes differ, operand orders only).
+static inline void ScaleZ(float* d, const float* k)
 {
-    *(int*)&d[0] = r.i[0];
-    *(int*)&d[1] = r.i[1];
-    *(int*)&d[2] = r.i[2];
     { float c_ = k[0]; d[0] = c_ * d[0]; }
     { float c_ = d[1]; d[1] = k[1] * c_; }
     { float c_ = d[2]; d[2] = k[2] * c_; }
 }
-static __forceinline void Put3x(float* d, const TyreF3& r, const float* k)
+static inline void ScaleX(float* d, const float* k)
 {
-    *(int*)&d[0] = r.i[0];
-    float v0 = k[0] * d[0];
-    *(int*)&d[1] = r.i[1];
-    *(volatile int*)&d[2] = r.i[2]; // fakematch: orders the d[1]/d[2] copy stores like the original
-    d[0] = v0;
+    { float c_ = k[0]; d[0] = c_ * d[0]; }
     { float c_ = k[1]; d[1] = c_ * d[1]; }
     { float c_ = k[2]; d[2] = c_ * d[2]; }
 }
-static __forceinline void Put2y(float* d, const TyreF2& r, const float* k)
+static inline void ScaleC(float* d, const float* k)
 {
-    *(int*)&d[0] = r.i[0];
-    *(int*)&d[1] = r.i[1];
+    { float c_ = d[0]; d[0] = k[0] * c_; }
+    { float c_ = k[1]; d[1] = c_ * d[1]; }
+}
+static inline void ScaleZF(float* d, const float* k)
+{
+    { float c_ = k[0]; d[0] = c_ * d[0]; }
+    { float c_ = d[1]; d[1] = k[1] * c_; }
+}
+static inline void ScaleXF(float* d, const float* k)
+{
     { float c_ = k[0]; d[0] = c_ * d[0]; }
     { float c_ = k[1]; d[1] = c_ * d[1]; }
 }
-// original: FUN_00465e90
-static __forceinline void Put2x(float* d, const TyreF2& r, const float* k)
-{
-    *(int*)&d[0] = r.i[0];
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    *(int*)&d[1] = r.i[1];
-    { float c_ = d[1]; d[1] = k[1] * c_; }
-}
 // FUNCTION: RALLYTROPHY 0x465e90
-// Put3x has a volatile d[2] store (fakematch); the record and cp are derived from surface[i] inside the loop body,
-// cp = &zStiffness.v[1] gives the +0x18 bias, and __forceinline Put3 / Put3x / Put2y helpers fix the operand orders.
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
+// 2026-12-24 (iteration 340): std::string, and each vector is assigned (TyreF2 / TyreF3::operator=) and then scaled: ten inline sites, which
+// the volatile store, the __forceinline Put helpers and six discarded Bal(1) calls stood for (commit 14e29c31).
 // History: analysis/history/unk_465e90.md
 void Car::LoadTyreDynamics(int value)
 {
-    CarSetupView* v = (CarSetupView*)this;
     unsigned int checksum[5] = { 0x660b, 0xe153, 0x8cb3, 0xb053, 0x080e };
-    v->setup.value[0] = value;
-    PathString path("data/global/dynamics/tire");
-    path.Add(itoa(value, g_tireSetNumberText, 10));
-    path.Add("dynamics.ini");
+    setup[0] = value;
+    std::string path("data/global/dynamics/tire");
+    path += itoa(value, g_tireSetNumberText, 10);
+    path += "dynamics.ini";
     Config config;
     config.Define(TyreKeys, 270);
     if (!config.Load(path.c_str(), true, true, checksum[value])) {
-        throw std::runtime_error(AsString(
-            PathString(MissingText(PathString("Missing variables in file: "), path.c_str()).c_str())));
+        throw std::runtime_error((std::string("Missing variables in file: ") + path.c_str()).c_str());
     }
     char rollingResistance[] = "Dyn00RollingResistance";
     char inducedDrag[] = "Dyn00InducedDragCoeff";
@@ -346,7 +340,7 @@ void Car::LoadTyreDynamics(int value)
     char cStiffness[] = "Dyn00CStiffness";
     char zFriction[] = "Dyn00ZFriction";
     char xFriction[] = "Dyn00XFriction";
-    const TyreSurface* scale = &v->tyreScale[value];
+    const TyreSurface* scale = (TyreSurface*)&mat1500[value];
     for (int i = 0; i < 30; i++) {
         int tens = i / 10;
         int ones = i % 10;
@@ -368,25 +362,22 @@ void Car::LoadTyreDynamics(int value)
         cStiffness[4] = (char)(ones + '0');
         zFriction[4] = (char)(ones + '0');
         xFriction[4] = (char)(ones + '0');
-        TyreSurface* s_ = &v->tyreSurface[i];
-        float* cp = &s_->zStiffness.v[1];
+        TyreSurface* s_ = (TyreSurface*)&tyreSurface[i];
         s_->rollingResistance = config.GetFloat(rollingResistance) * scale->rollingResistance;
         s_->inducedDrag = config.GetFloat(inducedDrag) * scale->inducedDrag;
         s_->pneumaticTrail = config.GetFloat(pneumaticTrail) * scale->pneumaticTrail;
         s_->pneumaticOffset = config.GetFloat(pneumaticOffset) * scale->pneumaticOffset;
-        Put3(&cp[-1], *(const TyreF3*)&config.GetVector3(zStiffness), scale->zStiffness.v);
-        Put3x(&cp[2], *(const TyreF3*)&config.GetVector3(xStiffness), scale->xStiffness.v);
-        {
-            const TyreF2& r = *(const TyreF2*)&config.GetVector2(cStiffness);
-            *(int*)&cp[5] = r.i[0];
-            *(int*)&cp[6] = r.i[1];
-        }
-        { float c_ = cp[5]; cp[5] = scale->cStiffness.v[0] * c_; }
-        { float c_ = scale->cStiffness.v[1]; cp[6] = c_ * cp[6]; }
-        Put2x(&cp[7], *(const TyreF2*)&config.GetVector2(zFriction), scale->zFriction.v);
-        Put2y(&cp[9], *(const TyreF2*)&config.GetVector2(xFriction), scale->xFriction.v);
+        s_->zStiffness = config.GetVector3(zStiffness);
+        ScaleZ(s_->zStiffness.v, scale->zStiffness.v);
+        s_->xStiffness = config.GetVector3(xStiffness);
+        ScaleX(s_->xStiffness.v, scale->xStiffness.v);
+        s_->cStiffness = config.GetVector2(cStiffness);
+        ScaleC(s_->cStiffness.v, scale->cStiffness.v);
+        s_->zFriction = config.GetVector2(zFriction);
+        ScaleZF(s_->zFriction.v, scale->zFriction.v);
+        s_->xFriction = config.GetVector2(xFriction);
+        ScaleXF(s_->xFriction.v, scale->xFriction.v);
     }
-    Bal(1); Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
 }
 // original: FUN_00466500
 // FUNCTION: RALLYTROPHY 0x466500
@@ -396,12 +387,13 @@ void Car::SetGearingPreset(int value)
     drivetrain.SetGearing(value);
 }
 
-static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
+static __forceinline void SetRate(CarSpring& spring, float rate)
 {
-    v->spring[wheel].rate = rate;
+    spring.rest = rate;
 }
 
 // FUNCTION: RALLYTROPHY 0x466520
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
 // original: FUN_00466520
 // Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
@@ -410,12 +402,11 @@ static __forceinline void SetRate(CarSetupView* v, int wheel, float rate)
 // History: analysis/history/unk_465e90.md
 void Car::SetSuspensionPreset(int value)
 {
-    CarSetupView* v = (CarSetupView*)this;
-    v->setup.value[2] = value;
-    SetRate(v, 0, v->springTable[v->setup.value[2]]);
-    SetRate(v, 1, v->springTable[v->setup.value[2]]);
-    SetRate(v, 2, v->damperTable[v->setup.value[2]]);
-    SetRate(v, 3, v->damperTable[v->setup.value[2]]);
+    setup[2] = value;
+    SetRate(spring[0], frontRest[setup[2]]);
+    SetRate(spring[1], frontRest[setup[2]]);
+    SetRate(spring[2], rearRest[setup[2]]);
+    SetRate(spring[3], rearRest[setup[2]]);
     ApplyWheel(0);
     ApplyWheel(1);
     ApplyWheel(2);

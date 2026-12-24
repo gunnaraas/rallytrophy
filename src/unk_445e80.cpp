@@ -153,6 +153,9 @@ extern char g_emptyString[];            // global text buffer appended first to 
 // per function): AssignOut calls _Grow and _Eos (0x402960), AssignInline calls _Grow and writes the terminator inline.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-24 (iteration 340): one use left, the first assignment to stageSurfaces[i] in ServiceMenu::Init. With std::string there too the function
+// differs in 12 bytes (_Eos inline instead of called); its caller size would have to be 1446 instead of 1457, or one inline site between the
+// two assignments is missing. Previous lines (AssignInline): commit 1742f9c1.
 struct C_Str {
     BYTE alloc[4];
     char* ptr;
@@ -166,14 +169,6 @@ struct C_Str {
         if (Grow(n, true)) {
             std::char_traits<char>::copy(ptr, s, n);
             Eos(n);
-        }
-    }
-    void AssignInline(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
         }
     }
 };
@@ -237,30 +232,8 @@ struct SME_WarpPoint {
 
 
 // ---- from group draft V6 ----
-#define SMF_STR(off) (*(std::string*)((BYTE*)g_game + (off)))
 
-// A std::string whose constructor stays out of line (_Tidy, 0x402700) while its destructor is expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct SMF_Str {
-    SMF_Str(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~SMF_Str()
-    {
-        if (ptr) {
-            if (((BYTE*)ptr)[-1] == 0 || ((BYTE*)ptr)[-1] == 0xff) {
-                delete[] (ptr - 1);
-            } else {
-                BYTE ref = ((BYTE*)ptr)[-1];
-                ((BYTE*)ptr)[-1] = ref - 1;
-            }
-        }
-    }
-    void Tidy(bool built);             // 0x402700
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 340): the std::string stand-in SMF_Str is gone. Previous lines: commit 1742f9c1.
 
 
 // ---- from group draft V7 ----
@@ -564,9 +537,8 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         if (g_playerProfile[0]) {
             len *= 0.6213712f;
         }
-        double d = len;
-        int whole = FloatToInt((float)floor(d));
-        int tenth = FloatToInt((float)((d - floor(d)) * 10.0));
+                int whole = FloatToInt((float)floor(len));
+        int tenth = FloatToInt((float)((len - floor(len)) * 10.0));
         char text[5] = "0.0 ";
         text[0] = "0123456789"[whole];
         text[2] = "0123456789"[tenth];
@@ -592,7 +564,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         ((C_Str*)&stageSurfaces[i])->AssignOut(g_emptyString);
         if (amount1 > 0) {
             _itoa(amount1, b2, 10);
-            ((C_Str*)&stageSurfaces[i])->AssignInline(b2);
+            stageSurfaces[i] = b2;
             stageSurfaces[i] += "% ";
             stageSurfaces[i] += GetText(type + 0xf1);
             stageSurfaces[i] += "\n";
@@ -1092,15 +1064,16 @@ int ServiceMenu::Frame()
     return r;
 }
 
-struct SMF_Rally { std::string a[12]; std::string b[12]; std::string c[12]; BYTE gap[0x24f-0x240]; BYTE flag[1512-0x24f]; };
 // FUNCTION: RALLYTROPHY 0x448f80
+// 2026-12-24 (iteration 341): the track select members (were raw offsets from the game object). Previous lines: commit a8c87605.
 // original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
-// String table reached as ((Rally*)(game + 0x39a4))[rally1].a[stage1] (keeps 0x39a4 out of the lea); SMF_Str dtor
-// re-reads ptr[-1] per use. Page 0 of ServiceMenu::Slot3.
+// Page 0 of ServiceMenu::Slot3.
+// 2026-12-24 (iteration 340): the string table at Game+0x39a4 is the record texts of the track selection screen (TrackSelectMenu::GetRecordTime ...,
+// n and m from 1); with these inline calls the unused std::string has the original's calls. Previous lines (SMF_Rally, SMF_Str): commit 1742f9c1.
 // History: analysis/history/unk_445e80.md
 void ServiceMenu::DrawInfo()
 {
-    SMF_Str unused;
+    std::string unused;
     float x = g_screenScaleX * 339.0f;
     WrappedGlyphFont* text = m_game->smallText;
     float y = g_screenScaleY * 262.0f;
@@ -1128,7 +1101,7 @@ void ServiceMenu::DrawInfo()
             } else {
                 color.value = g_menuItemColor;
             }
-            text->color.value = color.value;
+            text->SetColorObj(color);
             text->Print(g_renderDevice, x, y, stageCaptions[i].c_str(), 0, 1.0f, 1.0f);
             y = g_screenScaleY * 42.0f + y;
         }
@@ -1137,7 +1110,7 @@ void ServiceMenu::DrawInfo()
         x = g_screenScaleX * 785.0f;
         x = x - text->GetWidth(stageTimes[sel].c_str(), 0);
         color.value = 0xff000000;
-        text->color.value = color.value;
+        text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, stageTimes[sel].c_str(), 0, 1.0f, 1.0f);
         x = g_screenScaleX * 985.0f;
         x = x - text->GetWidth(stageLengths[sel].c_str(), 0);
@@ -1167,13 +1140,13 @@ void ServiceMenu::DrawInfo()
         y = g_screenScaleY * 15.0f + y;
         
         x = g_screenScaleX * 32.0f + x;
-        text->Print(g_renderDevice, x, y, ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].a[stage1].c_str(), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordTime(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 15.0f + y;
-        text->Print(g_renderDevice, x, y, ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].c[stage1].c_str(), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordTopSpeed(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 15.0f + y;
-        text->Print(g_renderDevice, x, y, GetText(0x138 + *((BYTE*)g_game + rally1 * 1512 + stage1 + 0x3bf3)),
+        text->Print(g_renderDevice, x, y, GetText(0x138 + g_game->trackSelect.GetRecordCarClass(rally1, stage1)),
                     0, 1.0f, 1.0f);
-        std::string& extra = ((SMF_Rally*)((BYTE*)g_game + 0x39a4))[rally1].b[stage1];
+        std::string& extra = g_game->trackSelect.GetRecordSpeed(rally1, stage1);
         if (extra.size() > 0) {
             y = g_screenScaleY * 30.0f + y;
             x = x - g_screenScaleX * 32.0f;

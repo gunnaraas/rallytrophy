@@ -173,15 +173,15 @@ inline HitRec* Records(Car* c) { return (HitRec*)c->contacts; }
 // original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The record vectors are assigned through the inline component-wise operator= (DmgVec3, unk_459890.h).
 // History: analysis/history/unk_459890.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
-    CarDamageView* v = (CarDamageView*)this;
-    if (v->contactCount < 0x100) {
-        v->contacts[v->contactCount].strength = strength;
-        v->contacts[v->contactCount].a = *a;
-        v->contacts[v->contactCount++].b = *b;
+    if (contactCount < 0x100) {
+        ((DmgContact&)contacts[contactCount]).strength = strength;
+        ((DmgContact&)contacts[contactCount]).a = *a;
+        ((DmgContact&)contacts[contactCount++]).b = *b;
     }
 }
 
@@ -571,24 +571,24 @@ void Car::ProcessContacts()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a7a0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ApplyWheel(int n)
 {
-    CarDamageView* v = (CarDamageView*)this;
     float base, b, c;
     if (n < 2) {
-        base = v->frontConst[v->setup];
-        b = v->frontBump[v->setup];
-        c = v->frontRebound[v->setup];
+        base = frontConst[setup[2]];
+        b = frontBump[setup[2]];
+        c = frontRebound[setup[2]];
     } else {
-        base = v->rearConst[v->setup];
-        b = v->rearBump[v->setup];
-        c = v->rearRebound[v->setup];
+        base = rearConst[setup[2]];
+        b = rearBump[setup[2]];
+        c = rearRebound[setup[2]];
     }
     float d = wheelDamage[n];
-    v->spring[n].a = (1.0f - d * 0.45f) * base;
+    spring[n].springConst = (1.0f - d * 0.45f) * base;
     float k = 1.0f - d * 0.96f;
-    v->spring[n].b = k * b;
-    v->spring[n].c = k * c;
+    spring[n].bump = k * b;
+    spring[n].rebound = k * c;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a850
@@ -715,43 +715,43 @@ void Car::RebuildLights()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x45ab30
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetZone1()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone1 = 0;
+    damageZone1 = 0;
     damageLatch[1] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab40
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetZone2()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone2 = 0;
+    damageZone2 = 0;
     damageLatch[2] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab50
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetZone3()
 {
-    CarDamageView* v = (CarDamageView*)this;
-    v->zone3 = 0;
+    damageZone3 = 0;
     damageLatch[3] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab60
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetBrakeDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].brakeDamage = 0;
+        wheel[i].brakeDamage = 0;
     }
     damageLatch[4] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetWheelDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
         wheelDamage[i] = 0;
         ApplyWheel(i);
@@ -760,22 +760,22 @@ void Car::ResetWheelDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45abc0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ResetSteeringDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].steer = 0;
+        wheel[i].steer = 0;
     }
     damageLatch[6] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetBrakeDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].brakeDamage;
+        sum += wheel[i].brakeDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;
@@ -789,9 +789,9 @@ float Car::GetBrakeDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45ac40
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetWheelDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
         sum += wheelDamage[i];
@@ -808,12 +808,12 @@ float Car::GetWheelDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45ac90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 float Car::GetSteeringDamage()
 {
-    CarDamageView* v = (CarDamageView*)this;
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += v->wheel[i].steer;
+        sum += wheel[i].steer;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

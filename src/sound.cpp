@@ -249,7 +249,7 @@ T_56b0b0::~T_56b0b0()
 void T_56b0b0::Startup()
 {
     AIL_set_redist_directory("SndDrivers");
-    FUN_004a4ae0();
+    SoundStaticInitializer();
     AIL_startup();
     m_devices.resize(0);
     m_default = 0;
@@ -1280,4 +1280,14 @@ typedef void Generated_49b5a0();
 // Sample::~Sample (implicit, destroys the name)
 typedef void Generated_49b5f0();
 
-
+// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+typedef ObjectList<Sample*> SampleList;
+typedef ObjectList<SoundSource*> SourceList;
+template<> void SampleList::RemoveNode(Node* node) // 0x414490
+{
+    Remove(node);
+}
+template<> void SourceList::RemoveNode(Node* node) // 0x414490
+{
+    Remove(node);
+}

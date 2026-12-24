@@ -1,3 +1,4 @@
+#define RT_FILE_CHUNK_HELPERS // File::AtEnd (see rallytrophy.h)
 // Credits screen helpers (0x425d80-0x426690): global state and credit-text parser.
 #include <string>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "unk_4303e0.h"
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
+// 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.
 struct CreditVector : std::vector<CreditLine*> {
     iterator Erase(iterator first, iterator last); // 0x484380
     void Resize(unsigned int n, CreditLine* const& x = (CreditLine*)0)
@@ -46,7 +48,6 @@ static int g_creditTextLength;  // 0x5089c4
 static char g_creditFlags[16];  // 0x5089c8
 static char g_creditText[256];  // 0x5089d8
 extern char __fastcall FileReadByte(void* file);
-extern int __fastcall AtEnd(File* file);
 extern void __fastcall FUN_004c1290(int);
 
 // FUNCTION: RALLYTROPHY 0x425d90
@@ -110,7 +111,7 @@ void __fastcall LoadCredits(int)
     g_creditTextLength = 0;
     g_creditFlagCount = 0;
     int escaped = 0;
-    while (!AtEnd(&file)) {
+    while (!file.AtEnd()) {
         char c = FileReadByte(&file);
         if (c == '\r')
             continue;

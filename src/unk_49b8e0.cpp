@@ -84,6 +84,7 @@ AIDriver::~AIDriver()
 }
 
 // FUNCTION: RALLYTROPHY 0x49ba70
+// 2026-12-24 (iteration 341): plain float zeros. Previous lines: commit a8c87605.
 // Reset: clears the state of the driver between races.
 void AIDriver::Reset()
 {
@@ -104,10 +105,10 @@ void AIDriver::Reset()
     unk164 = 8;
     unk10c = 1;
     offTrack = 0;
-    *(int*)&pathPointAhead.x = 0;
-    *(int*)&pathPoint.x = 0;
-    *(int*)&pathPointAhead.z = 0;
-    *(int*)&pathPoint.z = 0;
+    pathPointAhead.x = 0;
+    pathPoint.x = 0;
+    pathPointAhead.z = 0;
+    pathPoint.z = 0;
     // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
@@ -123,7 +124,9 @@ void AIDriver::Reset()
 // Helper keeps these three stores at their source position (flat stores sink above the zero stores).
 static __forceinline void StoreTuning345(float* t) { t[3] = g_aiOversteeringStrength; t[4] = g_aiSlowDownHardness; t[5] = g_aiSlowDownStart; }
 #pragma auto_inline(off)
+static __forceinline void SetZero(float& f) { f = 0; }
 // FUNCTION: RALLYTROPHY 0x49bb80
+// 2026-12-24 (iteration 341): the path points are cleared through a float helper. Previous lines: commit a8c87605.
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
 // The tuning[3..5] stores are wrapped in forceinline StoreTuning345 placed after unk168 (the helper pins the store
 // group).
@@ -152,10 +155,10 @@ void AIDriver::Init()
     unk164 = 8;
     unk10c = 1;
     offTrack = 0;
-    *(int*)&pathPointAhead.x = 0;
-    *(int*)&pathPoint.x = 0;
-    *(int*)&pathPointAhead.z = 0;
-    *(int*)&pathPoint.z = 0;
+    SetZero(pathPointAhead.x);
+    SetZero(pathPoint.x);
+    SetZero(pathPointAhead.z);
+    SetZero(pathPoint.z);
     // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
@@ -668,6 +671,7 @@ static inline Vec3& AsVec3(ScenePoint& p) { return p; }
 #endif
 
 // FUNCTION: RALLYTROPHY 0x49d060
+// 2026-12-24 (iteration 341): AiSegment::curve is a float. Previous lines: commit a8c87605.
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
 // throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
 // History: analysis/history/unk_49b8e0.md
@@ -727,7 +731,7 @@ void AIDriver::UpdatePedals()
     }
     // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `AiSegment* last = (AiSegment*)unk17c;`: commit da8e196).
     AiSegment* last = lookAheadSegment;
-    float curve = *(float*)&last->curve;
+    float curve = last->curve;
     if (curve < 0.0f) {
         curve = -curve;
     }

@@ -1,6 +1,7 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
 #include "unk_45e480.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "net_messages.h"
 #include "gamespy.h"
 #include "unk_4843e0.h"
@@ -122,7 +123,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
             m_players[i]->startSlot = m_players[i]->assignedStartSlot;
             m_players[i]->startSlotAssigned = 0;
         }
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], g_identityMatrix);
+        car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();
         if (!mode) {
@@ -849,6 +850,7 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 }
 
 // FUNCTION: RALLYTROPHY 0x482ce0
+// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
 // Handles one race message; returns its size.
 // `length` is set at the top of cases 5 and 6 (the original's mov ebp,K positions); case 2 reads data[2] in the
 // loop condition.
@@ -858,8 +860,9 @@ int NetRace::OnMessage(const BYTE* data, int size)
     int length = size;
     switch (data[1]) {
     case 0: {
-        DWORD id = *(DWORD*)(data + 2);
-        int state = *(int*)(data + 6);
+        const MsgState* msg = (const MsgState*)data;
+        DWORD id = msg->id;
+        int state = msg->state;
         Lock();
         Player* player = FindPlayer(id);
         if (player) {
@@ -876,43 +879,46 @@ int NetRace::OnMessage(const BYTE* data, int size)
             statesChanged = 1;
         }
         Unlock();
-        length = 10;
+        length = sizeof(MsgState);
         break;
     }
     case 1: {
-        DWORD id = *(DWORD*)(data + 4);
+        const MsgPlayerInfo* msg = (const MsgPlayerInfo*)data;
+        DWORD id = msg->id;
         Lock();
         Player* player = FindPlayer(id);
         if (player) {
             player->Lock();
-            player->carModel = data[2];
-            player->automaticGears = data[3] != 0;
-            player->SetName((const char*)data + 9);
-            player->nationality = data[8];
+            player->carModel = msg->carModel;
+            player->automaticGears = msg->automaticGears != 0;
+            player->SetName(msg->name);
+            player->nationality = msg->nationality;
             player->Unlock();
             playerInfoChanged = 1;
         }
         Unlock();
-        length = 0x27;
+        length = sizeof(MsgPlayerInfo);
         break;
     }
     case 2: {
+        const MsgStartTimes* msg = (const MsgStartTimes*)data;
         DWORD now = timeGetTime();
         DWORD id = m_localPlayer->id;
         startStamp = now;
         startPending = 1;
-        for (int i = 0; i < data[2]; i++) {
-            if (((DWORD*)(data + 3))[i] == id) {
-                startStamp = ((WORD*)(data + 0x1b))[i] + now;
+        for (int i = 0; i < msg->count; i++) {
+            if (msg->ids[i] == id) {
+                startStamp = msg->delays[i] + now;
                 break;
             }
         }
-        length = 0x27;
+        length = sizeof(MsgStartTimes);
         break;
     }
     case 3: {
-        DWORD id = *(DWORD*)(data + 2);
-        int value = data[6];
+        const MsgGridSlot* msg = (const MsgGridSlot*)data;
+        DWORD id = msg->id;
+        int value = msg->slot;
         Lock();
         Player* player = FindPlayer(id);
         if (player) {
@@ -922,31 +928,31 @@ int NetRace::OnMessage(const BYTE* data, int size)
             player->Unlock();
         }
         Unlock();
-        length = 7;
+        length = sizeof(MsgGridSlot);
         break;
     }
     case 4:
-        DEBUG_LOG("-RTNET_HCMD_SYNC: %i", *(short*)(data + 2));
-        syncAdjust = *(short*)(data + 2);
-        length = 4;
+        DEBUG_LOG("-RTNET_HCMD_SYNC: %i", ((const MsgClock*)data)->offset);
+        syncAdjust = ((const MsgClock*)data)->offset;
+        length = sizeof(MsgClock);
         break;
     case 5:
-        length = 0xb;
+        length = sizeof(MsgName);
         if (m_localPlayer) {
             Lock();
-            m_localPlayer->challenge = *(int*)(data + 2);
-            m_localPlayer->challengeHigh = *(int*)(data + 6);
+            m_localPlayer->challenge = *(int*)&((const MsgName*)data)->name[0];
+            m_localPlayer->challengeHigh = *(int*)&((const MsgName*)data)->name[4];
             challengeReceived = 1;
             Unlock();
         }
         break;
     case 6: {
-        length = 0x4f;
+        length = sizeof(MsgChatLine);
         Lock();
         for (unsigned int i = 0; i < m_players.size(); i++) {
-            if (m_players[i]->id == *(DWORD*)(data + 2)) {
+            if (m_players[i]->id == ((const MsgChatLine*)data)->id) {
                 Player* player = m_players[i];
-                strcpy(player->chatText, (const char*)data + 6);
+                strcpy(player->chatText, ((const MsgChatLine*)data)->text);
                 player->authFlags = 3;
                 break;
             }
@@ -1575,9 +1581,9 @@ typedef void Generated_481580();
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x4843b0
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_4843b0();
 
 // FUNCTION: RALLYTROPHY 0x4843d0
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_4843d0();

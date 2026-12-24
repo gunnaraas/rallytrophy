@@ -8,6 +8,7 @@ struct RecSlot {
     BYTE data[0x5c];
     RecSlot* next;                     // 0x5c: free list / time-ordered list
 };
+void FormatOneDecimal(char* out, float value); // 0x401000: "123.4" (was TD_FloatToText)
 class Car;
 class RecPool {
 public:

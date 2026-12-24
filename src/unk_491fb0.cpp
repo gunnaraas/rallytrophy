@@ -12,7 +12,6 @@
 #include "unk_44ea60.h"
 #include "unk_44d260.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
 #include "unk_404100.h"
-#include "stage_record.h"
 // 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "unk_445e80.h"
 #include "unk_43f9e0.h"
@@ -105,6 +104,8 @@ extern int g_selectedCamera;               // selected camera [0x501328]
 extern BYTE g_demoMode;              // demo/attract flag [0x501470]
 
 // A std::string whose append(s, n) the original calls out of line (0x403ba0) at every site.
+// 2026-12-24 (iteration 340): Run 0x4921d0 and RunAttract 0x492e40 with std::string (ReplayName too) are 4238 / 3171 and 2890 / 2050 bytes: every
+// append is expanded, so many inline sites are missing in both; not found.
 class TitleString : public std::string {
 public:
     TitleString() {}
@@ -176,7 +177,7 @@ public:
 
 extern int g_gameOverVariant, DAT_005654fc, DAT_00565500;  // 0x565508
 extern float g_drawDistance;  // 0x5012f8
-void BuildColourLuts(void* a);            // cdecl
+void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
 // (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
 #if 0
@@ -237,7 +238,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->m_stageNumber;
-        _itoa(stageNumber - ((StageRecordGameView*)g_game)->records[rally].best, number, 10);
+        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
@@ -515,7 +516,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->m_stageNumber;
-        _itoa(stageNumber - ((StageRecordGameView*)g_game)->records[rally].best, number, 10);
+        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
@@ -633,10 +634,7 @@ int RaceSession::RunAttract(RaceMode* mode)
 
 // The 4x4 identity matrix the session passes to the car placement (0x45cc30);
 // built inline, with an empty destructor (EH state 0 of the loop).
-struct IdentityMatrix {
-    ~IdentityMatrix() {}
-    float m[16];
-};
+// 2026-12-24 (iteration 340): IdentityMatrix was the SceneTransform (include/scene_object.h). Previous lines: commit a8c87605.
 
 // 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera). Old text:
 #if 0
@@ -733,7 +731,7 @@ int RaceSession::RaceLoop(int demo)
     camera->localPlayer = 1;
     CameraTable::presets[7].position.z = car->bumperLoc.z;
     camera->SetInCarCamera(&car->hoodLoc);
-    IdentityMatrix world;
+    SceneTransform world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
     world.m[4] = world.m[6] = world.m[7] = 0.0f;
     world.m[8] = world.m[9] = world.m[11] = 0.0f;
@@ -743,7 +741,7 @@ int RaceSession::RaceLoop(int demo)
 #if 0 // 2026-12-19 (iteration 273): world is the IdentityMatrix already (identity cast dropped). Old line:
     car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
 #endif
-    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), &world);
+    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), world);
 
     m_paused = 0;
     m_followed = 0;
@@ -1561,7 +1559,7 @@ void RaceSession::RecordStageProgress()
             if (stage > g_unlockState[1]) {
                 g_unlockState[1] = stage;
             }
-            int delta = progress - ((StageRecordGameView*)g_game)->records[stage].best;
+            int delta = progress - g_game->trackSelect.rally[stage - 1].firstArcade;
             if (delta > g_unlockState[stage + 6]) {
                 g_unlockState[stage + 6] = delta;
             }

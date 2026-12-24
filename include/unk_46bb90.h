@@ -48,7 +48,8 @@ struct CarSnapshot {
     BYTE setup[5];                     // 0x00: the five CarSetup values (default 2)
     BYTE unk5[3];
     float damage[3];                   // 0x08: Car+0x1c74c..
-    int values[4];                     // 0x14: Car+0x1c73c..
+    // 2026-12-24 (iteration 341): the values are floats. Previous lines: commit a8c87605.
+    float values[4];                   // 0x14: Car+0x1c73c..: the wheel damage
     float angleB[4];                   // 0x24: wheel +0x2a4
     float angleA[4];                   // 0x34: wheel +0x2a0
     float shiftLimit;                  // 0x44: Car+0x1c758

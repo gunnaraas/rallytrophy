@@ -3,6 +3,7 @@
 // 0x485bb0, dtor 0x485da0) like the network race mode.
 #include "unk_45e480.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
 #include <math.h>
@@ -61,7 +62,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
     for (i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], g_identityMatrix);
+        car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->segmentIndex = -1;
         m_players[i]->ResetRaceState();
@@ -372,9 +373,9 @@ typedef void Generated_480800();
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x481360
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_481360();
 
 // FUNCTION: RALLYTROPHY 0x481380
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_481380();

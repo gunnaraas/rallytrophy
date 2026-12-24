@@ -5,7 +5,7 @@
 #define UNK_474C50_H
 
 // The texture loader the Stage hands to weather effects: include/texture_loader.h (unified with unk_4758b0.h, iteration 175).
-#include "texture_loader.h"
+class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: the alias TextureLoader and its header texture_loader.h are retired)
 
 // A renderable batch of quads (0x38 bytes; ctor 0x4baf40, dtor 0x4baf90).
 // 2026-12-24 (iteration 336): Mesh was the DynamicMesh (include/dynamic_mesh.h). Previous lines: commit f36ec135.
@@ -17,6 +17,7 @@ class WeatherEffect {
 public:
     virtual ~WeatherEffect() {}
     virtual void Update(RenderDevice* device, Camera* camera, int a, int b, float dt) = 0;
+    Sprite* material;                  // 0x04 (2026-12-24, iteration 340: of both effects, Stage::WeatherMaterial reads it here)
 };
 
 // One snowflake (0x20 bytes). Positions are 16-bit fixed point in the weather box.
@@ -36,12 +37,11 @@ struct SnowFlake {
 
 class SnowFall : public WeatherEffect {
 public:
-    SnowFall(TextureLoader* loader, int count); // 0x474c50 (scalar deleting dtor 0x474f90)
+    SnowFall(TextureCacheState* loader, int count); // 0x474c50 (scalar deleting dtor 0x474f90)
     virtual ~SnowFall();               // 0x474fb0
     virtual void Update(RenderDevice* device, Camera* camera, int a, int b, float dt); // 0x4751b0
     void InitParticles();              // 0x475030
 
-    Sprite* material;                  // 0x04
     int drawCount;                     // 0x08: flakes processed per update (equal to count)
     int count;                         // 0x0c
     DynamicMesh* mesh;                        // 0x10

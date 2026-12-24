@@ -123,6 +123,8 @@ void Game::ShowCountryVideo(int n)
     float y1 = g_screenScaleY * 414.0f;
     float x2 = g_screenScaleX * 122.0f;
     float y2;
+    // fakematch: 2026-12-24 (iteration 341): the volatile store keeps the loop's first argument push behind it. `float y2 = ...;` issues the push
+    // seven instructions earlier (21 bytes; 15 forms tried).
     *(volatile float*)&y2 = g_screenScaleY * 465.0f;
     while (PumpMessages(0) && !skip) {
         g_game->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`

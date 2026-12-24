@@ -100,29 +100,29 @@ struct F_CarView {
 
 // Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
 #define F_STORE(dst) \
-    H_Cp(dst, c->body->PointVel(w))
+    H_Cp(dst, body->PointVel(w))
 
 static __forceinline void H_Cp(Vec3& d, const Vec3& r) { d.x = r.x; d.y = r.y; d.z = r.z; }
-// Lever: operand/parameter order (l before a) decides which add operand VC6 fld's first; helper pins the p stores.
-static __forceinline void H_P(Vec3& p, const Vec3& l, const Vec3& a) { p.x = a.x + l.x; *(int*)&p.y = *(int*)&a.y; *(int*)&p.z = *(int*)&a.z; p.y += l.y; p.z += l.z; }
+// 2026-12-24 (iteration 341): the helper H_P (offset plus location, copied through int pointers) is gone: `p = location; p += offset;`. Previous lines: commit a8c87605.
 /* FUNCTION: RALLYTROPHY 0x452b20 */
 void Car::UpdatePointVelocities()
 {
-    F_CarView* c = (F_CarView*)this;
     Vec3 p;
     Vec3 w;
-    F_Set(p, 0.0f, 0.0f, c->body->boundsA.b.z);
-    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
-    F_STORE(c->point1);
-    F_Set(p, 0.0f, 0.0f, c->body->boundsA.a.z);
-    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
-    F_STORE(c->point0);
-    H_P(p, c->lamp0, c->driverB);
-    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
-    F_STORE(c->point2);
-    H_P(p, c->lamp1, c->driverA);
-    F_Xform(&w.x, &p.x, c->body->local.m, &c->body->position.x);
-    F_STORE(c->point3);
+    F_Set(p, 0.0f, 0.0f, body->boundsA.b.z);
+    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
+    F_STORE(ctrl4);
+    F_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
+    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
+    F_STORE(ctrl3);
+    p = vec20d0;
+    p += (const Vec3&)driverLoc;
+    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
+    F_STORE(ctrl5);
+    p = vec203c;
+    p += (const Vec3&)coDriverLoc;
+    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
+    F_STORE(ctrl6);
 }
 
 // ---- G: Car springs (0x452eb0) ----
@@ -259,9 +259,9 @@ static __forceinline void G_Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y;
 static __forceinline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
 static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
-#define V ((G_Car*)this)
 
 // FUNCTION: RALLYTROPHY 0x452eb0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The p = vec copies use plain G_Copy (not the int/float G_Copy3).
 // History: analysis/history/unk_452b20.md
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
@@ -270,7 +270,7 @@ void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
-    Vec3 v(V->body->vel);
+    Vec3 v(body->vel);
     float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
     float factor = 0.0f;
     if (sp2 > 0.1f * 0.1f) {
@@ -281,113 +281,112 @@ void Car::UpdateSpringPoints(float dt)
         }
     }
     {
-        G_Set(p, 0.0f, 0.0f, V->body->boundsA.b.z);
-        const float* trans = &V->body->position.x;
-        const float* mat = V->body->local.m;
+        G_Set(p, 0.0f, 0.0f, body->boundsA.b.z);
+        const float* trans = &body->position.x;
+        const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl4, V->body->PointVel(world) - V->ctrl4);
-        G_Mul(V->ctrl4, V->gain);
-        G_AddRev(V->ctrl4, V->ctrl2);
+        G_Copy(ctrl4, body->PointVel(world) - ctrl4);
+        G_Mul(ctrl4, invDt);
+        G_AddRev(ctrl4, ctrl2);
     }
     {
-        G_Set(p, 0.0f, 0.0f, V->body->boundsA.a.z);
-        const float* trans = &V->body->position.x;
-        const float* mat = V->body->local.m;
+        G_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
+        const float* trans = &body->position.x;
+        const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl3, V->body->PointVel(world) - V->ctrl3);
-        G_Mul(V->ctrl3, V->gain);
-        G_AddRev(V->ctrl3, V->ctrl2);
+        G_Copy(ctrl3, body->PointVel(world) - ctrl3);
+        G_Mul(ctrl3, invDt);
+        G_AddRev(ctrl3, ctrl2);
     }
     {
-        G_Copy(p, V->vec20d0);
-        p += V->vec1018;
-        const float* trans = &V->body->position.x;
-        const float* mat = V->body->local.m;
+        G_Copy(p, vec20d0);
+        p += (const Vec3&)driverLoc;
+        const float* trans = &body->position.x;
+        const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl5, V->body->PointVel(world) - V->ctrl5);
-        G_Mul(V->ctrl5, V->gain);
-        G_AddRev(V->ctrl5, V->ctrl2);
-        G_Mul(V->ctrl5, factor);
+        G_Copy(ctrl5, body->PointVel(world) - ctrl5);
+        G_Mul(ctrl5, invDt);
+        G_AddRev(ctrl5, ctrl2);
+        G_Mul(ctrl5, factor);
     }
     {
-        G_Copy(p, V->vec203c);
-        p += V->vec1024;
-        const float* trans = &V->body->position.x;
-        const float* mat = V->body->local.m;
+        G_Copy(p, vec203c);
+        p += (const Vec3&)coDriverLoc;
+        const float* trans = &body->position.x;
+        const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(V->ctrl6, V->body->PointVel(world) - V->ctrl6);
-        G_Mul(V->ctrl6, V->gain);
-        G_AddRev(V->ctrl6, V->ctrl2);
-        G_Mul(V->ctrl6, factor);
+        G_Copy(ctrl6, body->PointVel(world) - ctrl6);
+        G_Mul(ctrl6, invDt);
+        G_AddRev(ctrl6, ctrl2);
+        G_Mul(ctrl6, factor);
     }
-    V->ctrl7.x *= 0.5f;
-    V->ctrl7.y *= 0.5f;
-    V->ctrl7.z *= 0.5f;
-    G_AddRev(V->ctrl7, V->ctrl2 * 0.5f);
-    V->ctrl8.x *= 0.5f;
-    V->ctrl8.y *= 0.5f;
-    V->ctrl8.z *= 0.5f;
-    V->ctrl8 += V->ctrl3 * 0.5f;
-    V->ctrl9.x *= 0.5f;
-    V->ctrl9.y *= 0.5f;
-    V->ctrl9.z *= 0.5f;
-    V->ctrl9 += V->ctrl4 * 0.5f;
-    V->ctrl10.x *= 0.65f;
-    V->ctrl10.y *= 0.65f;
-    V->ctrl10.z *= 0.65f;
-    V->ctrl10 += V->ctrl5 * (1.0f - 0.65f);
-    V->ctrl11.x *= 0.65f;
-    V->ctrl11.y *= 0.65f;
-    V->ctrl11.z *= 0.65f;
-    G_AddRev(V->ctrl11, V->ctrl6 * (1.0f - 0.65f));
-    if (V->flag1c734) {
+    ctrl7.x *= 0.5f;
+    ctrl7.y *= 0.5f;
+    ctrl7.z *= 0.5f;
+    G_AddRev(ctrl7, ctrl2 * 0.5f);
+    ctrl8.x *= 0.5f;
+    ctrl8.y *= 0.5f;
+    ctrl8.z *= 0.5f;
+    ctrl8 += ctrl3 * 0.5f;
+    ctrl9.x *= 0.5f;
+    ctrl9.y *= 0.5f;
+    ctrl9.z *= 0.5f;
+    ctrl9 += ctrl4 * 0.5f;
+    ctrl10.x *= 0.65f;
+    ctrl10.y *= 0.65f;
+    ctrl10.z *= 0.65f;
+    ctrl10 += ctrl5 * (1.0f - 0.65f);
+    ctrl11.x *= 0.65f;
+    ctrl11.y *= 0.65f;
+    ctrl11.z *= 0.65f;
+    G_AddRev(ctrl11, ctrl6 * (1.0f - 0.65f));
+    if (hitB) {
         Vec3 a;
         Vec3 b;
         {
-            const float* mat = V->body->local.m;
-            const float* in = (const float*)&V->vec12bc;
+            const float* mat = body->local.m;
+            const float* in = (const float*)&hoodAxisA;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
-            const float* mat = V->body->local.m;
-            const float* in = (const float*)&V->vec12c8;
+            const float* mat = body->local.m;
+            const float* in = (const float*)&hoodAxisB;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
-        float d = G_DotV(b, V->body->vel);
+        float d = G_DotV(b, body->vel);
         float s = d * (float)fabs(d) * 0.001f;
-        V->follower1.Update(dt, G_DotC(a, V->ctrl9), a.y - s);
+        follower1.Update(dt, G_DotC(a, ctrl9), a.y - s);
     }
-    if (V->flag1c730) {
+    if (hitA) {
         Vec3 a;
         Vec3 b;
         {
-            const float* mat = V->body->local.m;
-            const float* in = (const float*)&V->vec12d4;
+            const float* mat = body->local.m;
+            const float* in = (const float*)&trunkAxisA;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
-            const float* mat = V->body->local.m;
-            const float* in = (const float*)&V->vec12e0;
+            const float* mat = body->local.m;
+            const float* in = (const float*)&trunkAxisB;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
-        float d = G_DotV(b, V->body->vel);
+        float d = G_DotV(b, body->vel);
         float s = d * (float)fabs(d) * 0.001f;
-        V->follower0.Update(dt, G_DotC(a, V->ctrl3), a.y + s);
+        follower0.Update(dt, G_DotC(a, ctrl3), a.y + s);
     }
 }
-#undef V
 
 // ---- H: Car::FUN_00453940 (wipers, hood/trunk flaps, driver, lamps) ----
 
@@ -432,6 +431,8 @@ struct H_V3 {
 struct H_Vec {
     H_Vec() {}
     H_Vec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+    // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
+    // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
     H_Vec(const H_Vec& o)
     {
         *(int*)&x = *(const int*)&o.x;
@@ -696,6 +697,7 @@ inline void H_NormalizeZYX(float* v)
 }
 
 // FUNCTION: RALLYTROPHY 0x453940
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`); the squared length is one sum, written the same way for all three square roots. Previous lines: commit a8c87605.
 // Matches: basis rows normalised through an x/y/z view (square order), the driver row through a double inv (x operand order),
 // and part2020/2024 build A and B by member copies after default construction, so the A.x load is not held behind
 // copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
@@ -703,31 +705,30 @@ inline void H_NormalizeZYX(float* v)
 // History: analysis/history/unk_452b20.md
 void Car::UpdateVisuals(float k)
 {
-    H_Car* V = (H_Car*)this;
-    if (V->wiperOn && V->wiper) {
-        float t = V->wiperPhase + V->wiperPhase;
+    if (rainy && set1ff8) {
+        float t = wiperPhase + wiperPhase;
         if (!(t < 1.0f)) {
             t = 2.0f - t;
         }
-        float range1 = V->wipeHi1 - V->wipeLo1;
-        float a1 = range1 * t + V->wipeLo1;
-        float range2 = V->wipeHi2 - V->wipeLo2;
-        float b2 = range2 * t + V->wipeLo2;
-        V->wiperPhase = k * V->wiperSpeed + V->wiperPhase;
-        double phase = V->wiperPhase;
+        float range1 = wiper1Angle[1] - wiper1Angle[0];
+        float a1 = range1 * t + wiper1Angle[0];
+        float range2 = wiper2Angle[1] - wiper2Angle[0];
+        float b2 = range2 * t + wiper2Angle[0];
+        wiperPhase = k * wiperAnimSpeed + wiperPhase;
+        double phase = wiperPhase;
         double wrapped = phase - floor(phase);
-        V->wiperPhase = (float)wrapped;
-        float t2 = V->wiperPhase + V->wiperPhase;
+        wiperPhase = (float)wrapped;
+        float t2 = wiperPhase + wiperPhase;
         if (!(t2 < 1.0f)) {
             t2 = 2.0f - t2;
         }
-        V->wiper->Interp(t2);
+        set1ff8->Interp(t2);
         float a2 = range1;
         a2 *= t2;
-        a2 += V->wipeLo1;
+        a2 += wiper1Angle[0];
         float b1 = range2;
         b1 *= t2;
-        b1 += V->wipeLo2;
+        b1 += wiper2Angle[0];
         if (a2 < a1) {
             float tmp = a2;
             a2 = a1;
@@ -738,17 +739,17 @@ void Car::UpdateVisuals(float k)
             b1 = b2;
             b2 = tmp;
         }
-        if (V->emitter) {
-            V->emitter->Update(k, a1, a2, b2, b1);
+        if (((WindowRain*)obj2004)) {
+            ((WindowRain*)obj2004)->Update(k, a1, a2, b2, b1);
         }
-        if (V->rain) {
-            V->rain->Update(k);
+        if (((CarRain*)obj2008)) {
+            ((CarRain*)obj2008)->Update(k);
         }
     }
     SceneTransform m;
-    if (V->trunk) {
-        float limit = V->trunkLimit;
-        float numerator = V->trunkPos * V->trunkGain;
+    if (trunkCrash) {
+        float limit = follower0.upper;
+        float numerator = follower0.position * trunkMaxAngle;
         float angle = numerator / limit;
         m.SetIdentity();
         float c = (float)cos(angle);
@@ -759,11 +760,11 @@ void Car::UpdateVisuals(float k)
         m.m[8] = 0.0f;
         m.m[9] = -s;
         m.m[10] = c;
-        V->trunk->matrix.Multiply(&V->trunkMatrix, &m);
+        trunkCrash->local.Multiply((SceneTransform*)&trunkMatrix, &m);
     }
-    if (V->hood) {
-        float limit = V->hoodLimit;
-        float numerator = V->hoodPos * V->hoodGain;
+    if (hoodCrash) {
+        float limit = follower1.upper;
+        float numerator = follower1.position * hoodMaxAngle;
         float angle = numerator / limit;
         m.SetIdentity();
         float c = (float)cos(angle);
@@ -774,19 +775,19 @@ void Car::UpdateVisuals(float k)
         m.m[8] = 0.0f;
         m.m[9] = -m.m[6];
         m.m[10] = c;
-        V->hood->matrix.Multiply(&V->hoodMatrix, &m);
+        hoodCrash->local.Multiply((SceneTransform*)&hoodMatrix, &m);
     }
-    static float shakeGain = V->unkfe8;
+    static float shakeGain = unkfe8.x;
     static Vec3 up(0.0f, 1.0f, 0.0f);
     static Vec3 fwd(0.0f, 0.0f, 1.0f);
     SceneTransform basis;
-    float speed = V->body->vel.Length();
-    float steer = V->steer;
+    float speed = body->vel.Length();
+    float steer = steerAnalog;
     float f1 = 0.0f;
-    float a = (float)fabs(V->unk1e00);
-    if (a > V->thrLo) {
-        if (a < V->thrHi) {
-            f1 = (a - V->thrLo) / (V->thrHi - V->thrLo);
+    float a = (float)fabs(unk1e00);
+    if (a > unkfe8.y) {
+        if (a < unkfe8.z) {
+            f1 = (a - unkfe8.y) / (unkfe8.z - unkfe8.y);
         } else {
             f1 = 1.0f;
         }
@@ -803,15 +804,15 @@ void Car::UpdateVisuals(float k)
     }
     shake *= shakeGain;
     float keep = (float)pow(1e-5f, k);
-    V->noise = (1.0f - keep) * shake + V->noise * keep;
-    steer += V->noise;
+    noise = (1.0f - keep) * shake + noise * keep;
+    steer += noise;
     if (steer < -1.0f) {
         steer = -1.0f;
     } else if (steer > 1.0f) {
         steer = 1.0f;
     }
-    if (V->driver) {
-        ModelObject* o = V->driver;
+    if (steering) {
+        ModelObject* o = steering;
         basis.m[8] = o->local.m[8];
         basis.m[9] = o->local.m[9];
         basis.m[10] = o->local.m[10];
@@ -827,15 +828,15 @@ void Car::UpdateVisuals(float k)
         o->local = tmp;
         o->local.Multiply(&basis);
     }
-    if (V->indicatorRpm) {
-        ModelObject* o = V->indicatorRpm;
-        basis.m[8] = V->vec2068.x;
-        basis.m[9] = V->vec2068.y;
-        basis.m[10] = V->vec2068.z;
+    if (indicatorRpm) {
+        ModelObject* o = indicatorRpm;
+        basis.m[8] = vec2068.x;
+        basis.m[9] = vec2068.y;
+        basis.m[10] = vec2068.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
-        float r = V->drive.GetSmoothedRpm() / V->rpmScale;
+        float r = drivetrain.GetSmoothedRpm() / interiorRpmMax;
         if (r > 1.0f) {
             r = 1.0f;
         }
@@ -843,15 +844,15 @@ void Car::UpdateVisuals(float k)
         o->local.FromAxisAngle(fwd, angle);
         o->local.Multiply(&basis);
     }
-    if (V->indicatorSpeed) {
-        ModelObject* o = V->indicatorSpeed;
-        basis.m[8] = V->vec205c.x;
-        basis.m[9] = V->vec205c.y;
-        basis.m[10] = V->vec205c.z;
+    if (indicatorSpeed) {
+        ModelObject* o = indicatorSpeed;
+        basis.m[8] = vec205c.x;
+        basis.m[9] = vec205c.y;
+        basis.m[10] = vec205c.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
-        float r = V->body->vel.Length() * 3.6f / V->speedScale;
+        float r = body->vel.Length() * 3.6f / interiorSpeedMax;
         if (r > 1.0f) {
             r = 1.0f;
         }
@@ -859,82 +860,78 @@ void Car::UpdateVisuals(float k)
         o->local.FromAxisAngle(fwd, angle);
         o->local.Multiply(&basis);
     }
-    if (V->part2020) {
-        V->part2020->Detach();
+    if (unk2020) {
+        unk2020->Detach();
     }
-    if (V->part2024) {
-        V->part2024->Detach();
+    if (unk2024) {
+        unk2024->Detach();
     }
-    V->steerHalf = (steer + 1.0f) * 0.5f;
-    if (V->colourA) {
-        ModelObject* p = V->colourA->part;
-        V->part2020 = p;
+    mix0 = (steer + 1.0f) * 0.5f;
+    if (colourA) {
+        ModelObject* p = colourA->owner;
+        unk2020 = p;
         if (p) {
-            p->position.x = V->colourA->pos.x;
-            p->position.y = V->colourA->pos.y;
-            p->position.z = V->colourA->pos.z;
-            p->AttachTo(V->body);
+            p->position.x = colourA->tint.x;
+            p->position.y = colourA->tint.y;
+            p->position.z = colourA->tint.z;
+            p->AttachTo(body);
         }
     }
     float level;
-    if (V->replayMode == 2) {
-        level = V->level20a0;
+    if (replayMode == 2) {
+        level = shiftProgress;
     } else {
-        level = V->drive.GetShiftProgress();
-        if (V->handbrake > 0.01f) {
-            if (level < V->handbrake) {
-                level = V->handbrake;
+        level = drivetrain.GetShiftProgress();
+        if (handbrake > 0.01f) {
+            if (level < handbrake) {
+                level = handbrake;
             }
         }
     }
     if (level > 0.0f) {
-        V->level209c = level;
-        V->flag20a4 = 1;
-        if (V->colourC) {
-            ModelObject* p = V->colourC->part;
-            V->part2024 = p;
+        mix1 = level;
+        shifting = 1;
+        if (colourC) {
+            ModelObject* p = colourC->owner;
+            unk2024 = p;
             if (p) {
-                p->position.x = V->colourC->pos.x;
-                p->position.y = V->colourC->pos.y;
-                p->position.z = V->colourC->pos.z;
-                p->AttachTo(V->body);
+                p->position.x = colourC->tint.x;
+                p->position.y = colourC->tint.y;
+                p->position.z = colourC->tint.z;
+                p->AttachTo(body);
             }
         }
-    } else if (V->colourB) {
-        ModelObject* p = V->colourB->part;
-        V->part2024 = p;
+    } else if (colourB) {
+        ModelObject* p = colourB->owner;
+        unk2024 = p;
         if (p) {
-            p->position.x = V->colourB->pos.x;
-            p->position.y = V->colourB->pos.y;
-            p->position.z = V->colourB->pos.z;
-            p->AttachTo(V->body);
+            p->position.x = colourB->tint.x;
+            p->position.y = colourB->tint.y;
+            p->position.z = colourB->tint.z;
+            p->AttachTo(body);
         }
-        V->level209c = V->steerHalf;
-        V->flag20a4 = 0;
+        mix1 = mix0;
+        shifting = 0;
     }
     float keep1 = (float)pow(9.999999974752427e-07, k);
     float keep2 = (float)pow(1.9999999494757503e-05, k);
     float gain1 = 1.0f - keep1;
     float gain2 = 1.0f - keep2;
-    H_Vec d(V->ctrl10);
+    H_Vec d((const H_Vec&)ctrl10);
     H_Vec loc;
     {
-        float lenSq = d.x * d.x;
-        lenSq = lenSq + d.z * d.z;
-        lenSq = lenSq + d.y * d.y;
-        float c;
-        *(int*)&c = *(int*)&lenSq;
+        float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
         float scale;
-        if (c > 196.0f) {
-            scale = 1.0f / (float)sqrt(lenSq);
-        } else if (c < 4.0f) {
+        if (lenSq > 196.0f) {
+            scale = 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
+        } else if (lenSq < 4.0f) {
             d.z = 0.0f;
             d.y = 0.0f;
             d.x = 0.0f;
             goto scaled;
         } else {
-            float len = (float)sqrt(c);
-            float inv = 1.0f / (float)sqrt(lenSq);
+            float len = (float)sqrt(lenSq);
+            float inv = 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
             d.x *= inv;
             d.y *= inv;
             d.z *= inv;
@@ -945,37 +942,37 @@ void Car::UpdateVisuals(float k)
         d.z *= scale;
     }
 scaled:
-    loc.x = d.z * V->body->local.m[2];
-    loc.x = d.y * V->body->local.m[1] + loc.x;
-    loc.x = d.x * V->body->local.m[0] + loc.x;
-    loc.y = d.z * V->body->local.m[6];
-    loc.y = d.y * V->body->local.m[5] + loc.y;
-    loc.y = d.x * V->body->local.m[4] + loc.y;
-    loc.z = d.z * V->body->local.m[10];
-    loc.z = d.y * V->body->local.m[9] + loc.z;
-    loc.z = d.x * V->body->local.m[8] + loc.z;
-    V->vec20ac.x = (loc.x * gain1) + keep1 * V->vec20ac.x;
-    V->vec20ac.y = (loc.y * gain1) + keep1 * V->vec20ac.y;
-    V->vec20ac.z = (loc.z * gain1) + keep1 * V->vec20ac.z;
-    V->vec20b8.x = loc.x * gain2 + keep2 * V->vec20b8.x;
-    V->vec20b8.y = loc.y * gain2 + keep2 * V->vec20b8.y;
-    V->vec20b8.z = loc.z * gain2 + keep2 * V->vec20b8.z;
-    if (V->part201c) {
-        ModelObject* p = V->part201c;
+    loc.x = d.z * body->local.m[2];
+    loc.x = d.y * body->local.m[1] + loc.x;
+    loc.x = d.x * body->local.m[0] + loc.x;
+    loc.y = d.z * body->local.m[6];
+    loc.y = d.y * body->local.m[5] + loc.y;
+    loc.y = d.x * body->local.m[4] + loc.y;
+    loc.z = d.z * body->local.m[10];
+    loc.z = d.y * body->local.m[9] + loc.z;
+    loc.z = d.x * body->local.m[8] + loc.z;
+    vec20ac.x = loc.x * gain1 + keep1 * vec20ac.x;
+    vec20ac.y = loc.y * gain1 + keep1 * vec20ac.y;
+    vec20ac.z = loc.z * gain1 + keep1 * vec20ac.z;
+    vec20b8.x = loc.x * gain2 + keep2 * vec20b8.x;
+    vec20b8.y = loc.y * gain2 + keep2 * vec20b8.y;
+    vec20b8.z = loc.z * gain2 + keep2 * vec20b8.z;
+    if (obj201c) {
+        ModelObject* p = obj201c;
         float t = loc.x * 0.024f;
-        p->position.x = V->vec20d0.x - t;
-        p->position.y = V->vec20d0.y - loc.y * 0.02f;
-        p->position.z = V->vec20d0.z - loc.z * 0.02f;
-        H_AddPos(&p->position, &V->iniOffset);
-        if (V->part2018) {
-            ModelObject* q = V->part2018;
-            q->position.x = V->vec20c4.x - t;
-            q->position.y = V->vec20c4.y - loc.y * 0.024f;
-            q->position.z = V->vec20c4.z - loc.z * 0.016f;
-            H_AddPos(&q->position, &V->iniOffset);
+        p->position.x = vec20d0.x - t;
+        p->position.y = vec20d0.y - loc.y * 0.02f;
+        p->position.z = vec20d0.z - loc.z * 0.02f;
+        H_AddPos(&p->position, (const Vec3*)&driverLoc);
+        if (obj2018) {
+            ModelObject* q = obj2018;
+            q->position.x = vec20c4.x - t;
+            q->position.y = vec20c4.y - loc.y * 0.024f;
+            q->position.z = vec20c4.z - loc.z * 0.016f;
+            H_AddPos(&q->position, (const Vec3*)&driverLoc);
         }
-        if (V->part2020) {
-            ModelObject* q = V->part2020;
+        if (unk2020) {
+            ModelObject* q = unk2020;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -994,12 +991,12 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&V->part2020->local.m[4], &dir2.x, &V->part2020->local.m[0]);
-            V->part2020->position.z = V->part2020->position.z - loc.z * 0.008f;
-            H_AddPos(&V->part2020->position, &V->iniOffset);
+            X87Cross(&unk2020->local.m[4], &dir2.x, &unk2020->local.m[0]);
+            unk2020->position.z = unk2020->position.z - loc.z * 0.008f;
+            H_AddPos(&unk2020->position, (const Vec3*)&driverLoc);
         }
-        if (V->part2024) {
-            ModelObject* q = V->part2024;
+        if (unk2024) {
+            ModelObject* q = unk2024;
             Vec3 A;
             Vec3 B;
             A.x = q->position.x;
@@ -1018,9 +1015,9 @@ scaled:
             q->local.m[9] = dir2.y;
             q->local.m[10] = dir2.z;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
-            X87Cross(&V->part2024->local.m[4], &dir2.x, &V->part2024->local.m[0]);
-            V->part2024->position.z = V->part2024->position.z - loc.z * 0.008f;
-            H_AddPos(&V->part2024->position, &V->iniOffset);
+            X87Cross(&unk2024->local.m[4], &dir2.x, &unk2024->local.m[0]);
+            unk2024->position.z = unk2024->position.z - loc.z * 0.008f;
+            H_AddPos(&unk2024->position, (const Vec3*)&driverLoc);
         }
         H_Vec w;
         float wa = loc.x * -0.3f;
@@ -1036,26 +1033,26 @@ scaled:
         tmp.m[5] = w.y;
         tmp.m[6] = w.z;
         X87Cross(&tmp.m[8], &tmp.m[0], &tmp.m[4]);
-        float angle = V->steer * -0.2617994f;
+        float angle = steerAnalog * -0.2617994f;
         p->local.FromAxisAngle(up, angle);
         p->local.Multiply(&tmp);
     }
     this->UpdateDriverTilt();
-    if (V->lamps.Size() != 0) {
+    if (vec1bcc4.size() != 0) {
         float sum = 0.0f;
         for (int j = 0; j < 4; j++) {
-            float x = V->lamp[j];
+            float x = mix[j];
             if (x <= 0.0f) {
-                V->lamp[j] = 0.0f;
+                mix[j] = 0.0f;
             } else {
                 sum += x;
             }
         }
         H_Rgba acc(0.0f, 0.0f, 0.0f, 0.0f);
         if (sum > 0.001f) {
-            const H_Rgba* tbl = V->colours->colour;
+            const H_Rgba* tbl = ((H_Colours*)stageRef.stage)->colour;
             for (int i = 0; i < 4; i++) {
-                float w = V->lamp[i] / sum;
+                float w = mix[i] / sum;
                 acc.r += w * tbl[i].r;
                 acc.g += w * tbl[i].g;
                 acc.b += w * tbl[i].b;
@@ -1069,8 +1066,8 @@ scaled:
                 acc.a *= sum;
             }
         }
-        for (unsigned int n = 0; n < V->lamps.Size(); n++) {
-            H_Lamp* l = V->lamps.first[n];
+        for (unsigned int n = 0; n < vec1bcc4.size(); n++) {
+            H_Lamp* l = (H_Lamp*)vec1bcc4[n];
             l->colour = acc;
         }
     }
@@ -1089,52 +1086,10 @@ typedef void Generated_454d00();
 // ---- F: interior tilt (0x454d10) ----
 
 // A plain vector (no destructor: the function has no unwind frame).
-struct F2_V {
-    F2_V() {}
-    F2_V(const F2_V& o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-    }
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    float x, y, z;
-};
-// A 3x3 rotation stored as three rows of a 4x4 matrix (row stride 0x10).
-struct F2_Rot {
-    F2_V r0;                           // 0x00
-    float pad0;
-    F2_V r1;                           // 0x10
-    float pad1;
-    F2_V r2;                           // 0x20
-};
-// A model part: position at +0x14, rotation rows at +0x20.
-struct F2_Part {
-    BYTE unk0[0x14];
-    F2_V pos;                          // 0x14
-    F2_Rot rot;                        // 0x20
-};
-// The Car as the interior-tilt code sees it.
-struct F2_CarView {
-    BYTE unk0[0x24];
-    struct F2_BodyView* body;          // 0x24
-    BYTE unk28[0x1024 - 0x28];
-    F2_V lamp1;                        // 0x1024
-    BYTE unk1030[0x1408 - 0x1030];
-    F2_V ctrl;                         // 0x1408
-    BYTE unk1414[0x2028 - 0x1414];
-    F2_Part* partA;                    // 0x2028
-    F2_Part* partB;                    // 0x202c
-    F2_V posA;                         // 0x2030
-    F2_V posB;                         // 0x203c
-};
-struct F2_BodyView {
-    BYTE unk0[0x20];
-    F2_Rot rot;                        // 0x20
-};
+// 2026-12-24 (iteration 341): the views F2_V, F2_Rot, F2_Part, F2_CarView and F2_BodyView are gone: Vec3, SceneTransform, ModelObject, Car and CarBody. Previous lines: commit a8c87605.
 
-// The cross product *a x *b into *out (inline assembler in the original).
-inline void F2_Cross(const F2_V* a, const F2_V* b, F2_V* dst)
+// The cross product *a x *b into *dst (inline assembler in the original).
+inline void F2_Cross(Vec3* dst, const Vec3* a, const Vec3* b)
 {
     __asm {
         mov ecx, a
@@ -1163,17 +1118,16 @@ inline void F2_Cross(const F2_V* a, const F2_V* b, F2_V* dst)
     }
 }
 
-__forceinline void F2_Copy3(F2_V& d, const F2_V& s) { *(int*)&d.y = *(int*)&s.y; *(int*)&d.z = *(int*)&s.z; d.x = s.x; }
-__forceinline void F2_Copy4(F2_V& d, const F2_V& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+// 2026-12-24 (iteration 341): the helpers F2_Copy3 / F2_Copy4 are plain Vec3 assignments. Previous lines: commit a8c87605.
 
 // FUNCTION: RALLYTROPHY 0x454d10
+// 2026-12-24 (iteration 341): on the Car's own members (was the view F2_CarView); the arm's rows are read through SceneTransform::Row. Previous lines: commit a8c87605.
 // The volatile v.y/v.z scales stay (`v.y *= k` with a k local in both branches); `static axis` is declared after the
 // second normalise (plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f`); r1 is copied by F2_Copy4 before the r1 pointer.
 // History: analysis/history/unk_452b20.md
 void Car::UpdateDriverTilt()
 {
-    F2_CarView* c = (F2_CarView*)this;
-    F2_V v = c->ctrl;
+    Vec3 v = ctrl11;
     float len2 = v.z * v.z + v.y * v.y + v.x * v.x;
     if (len2 > 196.0f) {
         // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original does (without them VC6 keeps
@@ -1193,32 +1147,32 @@ void Car::UpdateDriverTilt()
         *(volatile float*)&v.y *= k;
         *(volatile float*)&v.z *= k;
     }
-    F2_BodyView* b = c->body;
-    F2_V d;
-    { float q = v.y * b->rot.r0.y; q = v.z * b->rot.r0.z + q; d.x = v.x * b->rot.r0.x + q; }
-    { float q = v.y * b->rot.r1.y; q = v.z * b->rot.r1.z + q; d.y = v.x * b->rot.r1.x + q; }
-    { float q = v.y * b->rot.r2.y; q = v.z * b->rot.r2.z + q; d.z = v.x * b->rot.r2.x + q; }
-    F2_Part* a = c->partA;
+    CarBody* b = body;
+    Vec3 d;
+    { float q = v.y * b->local.m[1]; q = v.z * b->local.m[2] + q; d.x = v.x * b->local.m[0] + q; }
+    { float q = v.y * b->local.m[5]; q = v.z * b->local.m[6] + q; d.y = v.x * b->local.m[4] + q; }
+    { float q = v.y * b->local.m[9]; q = v.z * b->local.m[10] + q; d.z = v.x * b->local.m[8] + q; }
+    ModelObject* a = obj2028;
     if (a) {
-        F2_V t = c->posA;
+        Vec3 t = vec2030;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.024f;
         t.z = t.z - d.z * 0.016f;
-        F2_Copy3(a->pos, t);
-        a->pos.x += c->lamp1.x;
-        a->pos.y += c->lamp1.y;
-        a->pos.z += c->lamp1.z;
+        a->position = t;
+        a->position.x += coDriverLoc.x;
+        a->position.y += coDriverLoc.y;
+        a->position.z += coDriverLoc.z;
     }
-    F2_Part* q = c->partB;
+    ModelObject* q = obj202c;
     if (q) {
-        F2_V t = c->posB;
+        Vec3 t = vec203c;
         t.x = t.x - d.x * 0.024f;
         t.y = t.y - d.y * 0.02f;
         t.z = t.z - d.z * 0.02f;
-        F2_Copy3(q->pos, t);
-        q->pos.x += c->lamp1.x;
-        q->pos.y += c->lamp1.y;
-        q->pos.z += c->lamp1.z;
+        q->position = t;
+        q->position.x += coDriverLoc.x;
+        q->position.y += coDriverLoc.y;
+        q->position.z += coDriverLoc.z;
         d.x = d.x * -0.3f;
         d.y = 1.0f;
         d.z = d.z * -0.2f;
@@ -1227,11 +1181,11 @@ void Car::UpdateDriverTilt()
         d.y *= inv;
         d.z *= inv;
         static Vec3 axis(0.0f, 0.0f, 1.0f);
-        F2_Rot* R = &q->rot;
-        F2_Cross(&d, (const F2_V*)&axis, &R->r0);
-        F2_Copy4(R->r1, d);
-        F2_V* r1 = &R->r1;
-        F2_Cross(&R->r0, r1, &R->r2);
+        SceneTransform* R = &q->local;
+        Vec3* r0 = &R->Row(0);
+        F2_Cross(r0, &d, &axis);
+        R->Row(1) = d;
+        F2_Cross(&R->Row(2), r0, &R->Row(1));
     }
 }
 
@@ -1418,24 +1372,27 @@ struct LDStd : std::string {
 };
 
 // FUNCTION: RALLYTROPHY 0x455070
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
 // transmission models.
+// 2026-12-24 (iteration 340): with std::string, Vec3 positions and SetZero(Vec3&) (so without LDStd and the Bal calls) every call is right and 10
+// bytes differ: the operand order of `len + n` and `ptr + len` in the last five appends. With the positions copied member by member the order is
+// right, but four inline sites are missing at the end.
 // path is an LDStd (std::string subclass, Grow/Eos/AppendOut out of line); the swapped sites use the real
 // std::string assign/append.
 // History: analysis/history/unk_452b20.md
 void Car::LoadDriver(const char* dir)
 {
-    LoadDriverView* c = (LoadDriverView*)this;
     int i;
     LDStd path;
     {
-        float* v = c->driverBodyPos;
+        float* v = &vec20c4.x;
         v[0] = v[1] = v[2] = 0;
-        v = c->driverHeadPos;
+        v = &vec20d0.x;
         v[0] = v[1] = v[2] = 0;
-        v = c->coBodyPos;
+        v = &vec2030.x;
         v[0] = v[1] = v[2] = 0;
-        v = c->coHeadPos;
+        v = &vec203c.x;
         v[0] = v[1] = v[2] = 0;
     }
     path.AssignA(dir);
@@ -1443,10 +1400,10 @@ void Car::LoadDriver(const char* dir)
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
 #if 0
-    ModelFile driver(path.c_str(), dir, c->cache, c->materials, 0);
+    ModelFile driver(path.c_str(), dir, textureCache, materials, 0);
 #endif
     // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
-    ModelFile driver(path.c_str(), dir, c->cache, &materials, 0);
+    ModelFile driver(path.c_str(), dir, textureCache, &materials, 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
         // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
 #if 0
@@ -1458,16 +1415,16 @@ void Car::LoadDriver(const char* dir)
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
         if (!_stricmp(name, "driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            c->driverBody = o;
-            c->driverBodyPos[0] = o->position.x;
-            c->driverBodyPos[1] = o->position.y;
-            c->driverBodyPos[2] = o->position.z;
+            obj2018 = o;
+            vec20c4.x = o->position.x;
+            vec20c4.y = o->position.y;
+            vec20c4.z = o->position.z;
         } else if (!_stricmp(name, "driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            c->driverHead = o;
-            c->driverHeadPos[0] = o->position.x;
-            c->driverHeadPos[1] = o->position.y;
-            c->driverHeadPos[2] = o->position.z;
+            obj201c = o;
+            vec20d0.x = o->position.x;
+            vec20d0.y = o->position.y;
+            vec20d0.z = o->position.z;
         }
     }
     for (i = 0; i < (int)driver.objects.size(); i++) {
@@ -1478,10 +1435,10 @@ void Car::LoadDriver(const char* dir)
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
 #if 0
-    ModelFile coDriver(path.c_str(), dir, c->cache, c->materials, 0);
+    ModelFile coDriver(path.c_str(), dir, textureCache, materials, 0);
 #endif
     // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
-    ModelFile coDriver(path.c_str(), dir, c->cache, &materials, 0);
+    ModelFile coDriver(path.c_str(), dir, textureCache, &materials, 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
         // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
 #if 0
@@ -1492,18 +1449,18 @@ void Car::LoadDriver(const char* dir)
         const char* name = !part->name.ptr ? NullStr::Get() : part->name.ptr;
         if (!_stricmp(name, "co_driver_body")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            c->coDriverBody = o;
-            c->coBodyPos[0] = o->position.x;
-            c->coBodyPos[1] = o->position.y;
-            c->coBodyPos[2] = o->position.z;
-            o->AttachTo(c->body);
+            obj2028 = o;
+            vec2030.x = o->position.x;
+            vec2030.y = o->position.y;
+            vec2030.z = o->position.z;
+            o->AttachTo(body);
         } else if (!_stricmp(name, "co_driver_head")) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            c->coDriverHead = o;
-            c->coHeadPos[0] = o->position.x;
-            c->coHeadPos[1] = o->position.y;
-            c->coHeadPos[2] = o->position.z;
-            o->AttachTo(c->body);
+            obj202c = o;
+            vec203c.x = o->position.x;
+            vec203c.y = o->position.y;
+            vec203c.z = o->position.z;
+            o->AttachTo(body);
         }
     }
     for (i = 0; i < (int)coDriver.objects.size(); i++) {
@@ -1511,15 +1468,15 @@ void Car::LoadDriver(const char* dir)
     }
 // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
 // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-// Old macro line: `        ModelFile file(path.c_str(), dir, c->cache, c->materials, 0);`
+// Old macro line: `        ModelFile file(path.c_str(), dir, textureCache, materials, 0);`
 // 2026-12-16 (iteration 246): the macro's ModelFile line passes `&materials` (was `(List<Sprite*>*)&materials`: ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>).
 #define LOADDRIVER_OPTIONAL(FILE, SLOT)                                                              \
     ASSIGN(path, dir);                                                                               \
     APPEND(path, FILE);                                                                              \
-    if (FileExists(path.c_str())) {                                                                \
-        ModelFile file(path.c_str(), dir, c->cache, &materials, 0);                                      \
+    if (File::Exists(path.c_str())) {                                                                \
+        ModelFile file(path.c_str(), dir, textureCache, &materials, 0);                                      \
         MeshSet* set = new MeshSet;                                                                  \
-        c->SLOT = set;                                                                               \
+        SLOT = set;                                                                               \
         set->Load(&file);                                                                            \
         for (i = 0; i < (int)file.objects.size(); i++) {                                             \
             delete file.objects[i];                                                                  \
@@ -1527,20 +1484,20 @@ void Car::LoadDriver(const char* dir)
     }
 #define ASSIGN(s, d) s.AssignA(d)
 #define APPEND(s, f) s.AppendOut(f, strlen(f))
-    LOADDRIVER_OPTIONAL("arm_left_lo.bmf", armLeftLo)
+    LOADDRIVER_OPTIONAL("arm_left_lo.bmf", set2080)
 #undef ASSIGN
 #undef APPEND
 #define ASSIGN(s, d) s.AssignStd(d)
 #define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_left_hi.bmf", armLeftHi)
-    LOADDRIVER_OPTIONAL("arm_right_lo.bmf", armRightLo)
+    LOADDRIVER_OPTIONAL("arm_left_hi.bmf", set2084)
+    LOADDRIVER_OPTIONAL("arm_right_lo.bmf", set2088)
 #undef APPEND
 #define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_right_hi.bmf", armRightHi)
-    LOADDRIVER_OPTIONAL("transmission_lo.bmf", transLo)
+    LOADDRIVER_OPTIONAL("arm_right_hi.bmf", set208c)
+    LOADDRIVER_OPTIONAL("transmission_lo.bmf", set2090)
 #undef ASSIGN
 #define ASSIGN(s, d) s.AssignC(d)
-    LOADDRIVER_OPTIONAL("transmission_hi.bmf", transHi)
+    LOADDRIVER_OPTIONAL("transmission_hi.bmf", set2094)
     Bal(1); Bal(1); Bal(1); Bal(1); 
 }
 
@@ -1576,67 +1533,21 @@ struct J_CarView {
     float wiperPhase;                  // 0x2000
 };
 
-// A copy of the directory name: the constructor calls the out-of-line _Tidy (0x402700) and assign(dir, 0, npos)
-// (0x4024f0); append is out of line (0x403ba0); the destructor is expanded inline (the first site calls _Tidy).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class J_Path {
-public:
-    J_Path(const std::string& dir) : alloc(*(const std::allocator<char>*)&dir)
-    {
-        Tidy(false);
-        AssignString(dir, 0, std::string::npos);
-    }
-    ~J_Path() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    void AssignString(const std::string& src, unsigned int pos, unsigned int n); // 0x4024f0
-    void Append(const char* s, unsigned int n); // 0x403ba0
-    void Add(const char* s) { Append(s, strlen(s)); }
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void AddInline(const char* s)      // append(const char*) expanded inline around the out-of-line _Grow and _Eos
-    {
-        unsigned int m = strlen(s);
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = len + m, false)) {
-            memcpy(ptr + len, s, m);
-            Eos(n);
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 340): LoadWipers uses std::string (its stand-in J_Path: commit 14e29c31).
 
 // original: FUN_00455ec0 (thiscall, loads wipers.bmf of the car directory)
 // FUNCTION: RALLYTROPHY 0x455ec0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::LoadWipers(const std::string& dir)
 {
-    J_CarView* v = (J_CarView*)this;
-    v->wiperPresent = 0;
-    v->wiperPhase = 0.0f;
+    rainy = 0;
+    wiperPhase = 0.0f;
     if (slot == 0) {
         return;
     }
-    J_Path path(dir);
-    path.Add("wipers.bmf");
-    if (!FileExists(path.c_str())) {
+    std::string path(dir);
+    path += ("wipers.bmf");
+    if (!File::Exists(path.c_str())) {
         return;
     }
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
@@ -1652,7 +1563,7 @@ void Car::LoadWipers(const std::string& dir)
     for (int i = 0; i < (int)file.objects.size(); i++) {
         delete file.objects[i];
     }
-    SceneNode* node = wipers->owner;   // 2026-12-15 (iteration 239): was wipers->node
+    SceneNode* node = wipers->GetOwner();   // 2026-12-15 (iteration 239): was wipers->node
     node->AttachTo(body);
     node->flags |= 1;
 }
@@ -1682,17 +1593,17 @@ struct J_RainView {
 
 // original: FUN_004560a0 (thiscall, loads rain_drop.bmf: the windscreen rain and the body rain)
 // FUNCTION: RALLYTROPHY 0x4560a0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Evidence: ev_046b6a95d3842d3fb060ae2ee4e5601ea23699ece8452983e9576767a3153def.
 // A named append destination preserves the target pointer/count register allocation.
 void Car::LoadRainDrops(const std::string& dir)
 {
-    J_RainView* v = (J_RainView*)this;
     if (set1ff8 == 0) {
         return;
     }
     std::string path(dir);
     path.append("rain_drop.bmf");
-    if (!FileExists(path.c_str())) {
+    if (!File::Exists(path.c_str())) {
         return;
     }
     {
@@ -1705,10 +1616,10 @@ void Car::LoadRainDrops(const std::string& dir)
         ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
         WindowRain* rain = new WindowRain(0x80);
         obj2004 = (ModelObject*)rain;
-        if (v->rainCount) {
-            rain->AddView(0, (const Vec3*)v->pos0, v->g0, v->g1, v->g2, v->g3);
-            if (v->rainCount > 1) {
-                ((WindowRain*)obj2004)->AddView(1, (const Vec3*)v->pos1, v->g0, v->g1, v->g4, v->g5);
+        if (numWipers) {
+            rain->AddView(0, (const Vec3*)&wiper1Pivot, wiperRadius[0], wiperRadius[1], wiper1Angle[0], wiper1Angle[1]);
+            if (numWipers > 1) {
+                ((WindowRain*)obj2004)->AddView(1, (const Vec3*)&wiper2Pivot, wiperRadius[0], wiperRadius[1], wiper2Angle[0], wiper2Angle[1]);
             }
         }
         WindowRain* emitter = (WindowRain*)obj2004;

@@ -230,49 +230,12 @@ class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   
     StSample samples1e48[16];               // 0x1e48
     StSample samples2108[16];               // 0x2108
 #endif
-// The Stage's sprite lists (ObjectList of include/sound.h with the members only the Stage uses).
-struct SpriteList {
-    struct Node {
-        ~Node() {}
-        Node* next;
-        Node* prev;
-        Sprite* data;
-    };
-    SpriteList()
-    {
-        m_head = m_tail = m_free = 0;
-        m_count = 0;
-        m_freeCount = 0;
-    }
-    ~SpriteList()
-    {
-        while (m_head)
-            RemoveNode(m_head);
-        Node* node = m_free;
-        while (node) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        m_free = 0;
-    }
-    void DeleteAll()
-    {
-        while (m_head)
-            RemoveNodeDelete(m_head);
-    }
-    void RemoveNode(Node* node);
-    void RemoveNodeDelete(Node* node);
-    Node* m_head;
-    Node* m_tail;
-    Node* m_free;
-    int m_count;
-    int m_freeCount;
-};
+// 2026-12-24 (iteration 340): SpriteList moved to include/unk_414330.h, whose S414List was this class. Previous lines: commit a8c87605.
 
 class Stage {
 public:
     Checkpoint* GetCheckpoint(int index);
+    Sprite* WeatherMaterial();              // 0x414360: of the rain or snow, 0 without weather
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
     void ReloadModels(int a);

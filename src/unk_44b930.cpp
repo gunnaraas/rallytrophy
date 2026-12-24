@@ -457,3 +457,13 @@ typedef void Generated_44d230();
 // FUNCTION: RALLYTROPHY 0x44d250
 // SYMBOL: _$E22
 typedef void Generated_44d250();
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void ReplayMenu::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

@@ -3,6 +3,12 @@
 #include <string>
 // Stage (the object built by 0x40c9b0, stage number at +4): race scene configuration parser.
 // Members are named after the ini keys LoadConfig reads. Offsets 0x00-0x03 and the pads are unknown.
+enum StageWeather { // the stage ini's WeatherEffect; InitEnvironment 0x4137c0 creates RainEffect for 1 and SnowFall for 2 (names ours)
+    WEATHER_NONE,
+    WEATHER_RAIN,
+    WEATHER_SNOW
+};
+
 class StageConfigLoader {
 public:
     void LoadConfig(const char* path);   // 0x411600: Animal*/Fog*/Color/Dynamics/Sound keys, then CPU split times
@@ -34,11 +40,9 @@ public:
 #if 0 // 2026-12-20 (iteration 283): one more real Stage word typed (see the fakematch line below). Old line (6fad110):
     char pad134[0x170 - 0x134];
 #endif
-    // fakematch: 2026-12-20 (iteration 283): the grid origin typed (include/stage.h: vec164 0x164, the StVec3 before the grid max; LoadConfig
-    // does not read it), +1 declaration: the CameraAxes view left include/view_object.h and flipped LoadConfig 0x411600; k-probes then:
-    // exact at +1, +5, +6, +8, off at +2, +3, +4, +7, +9.
-    char pad134[0x164 - 0x134];
-    float vec164[3];                   // 0x164
+    // 2026-12-24 (iteration 340): the grid origin vec164 (Stage::vec164 in stage.h) is padding again: LoadConfig does not read it, and the member was here
+    // only for its declaration (iteration 283). Previous lines: commit 14e29c31.
+    char pad134[0x170 - 0x134];
     float vec170[3];                   // 0x170: grid max
     float vec17c[3];                   // 0x17c: grid extent
     float vec188[3];                   // 0x188: grid cell size
@@ -60,7 +64,7 @@ public:
     float interiorWindowColor[4]; // 0x208
     int lensFlare; // 0x218
     std::string lensFlareSettings; // 0x21c
-    int weatherEffect; // 0x22c
+    int weatherEffect; // 0x22c: StageWeather
     float driveLightIntensity; // 0x230
     float animalSpeed[2]; // 0x234
     float animalAnimationSpeed; // 0x23c

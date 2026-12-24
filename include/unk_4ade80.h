@@ -23,11 +23,6 @@ struct CacheMesh {
 };
 // 2026-12-15 (iteration 239): ModelCacheState moved to include/model_cache.h (with its comment line).
 #include "model_cache.h"
-class CacheInsertList : public List<void*> {
-public:
-    void InsertAfter(Node* previous, void* mesh); // 0x4aed60
-    void Reset(); // 0x4aecb0
-};
 class CacheBatch : public std::vector<void*> {
 public:
     ~CacheBatch(); // 0x401bb0

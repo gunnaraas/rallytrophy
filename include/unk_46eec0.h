@@ -88,7 +88,7 @@ public:
 
 class CityLight : public SceneNode {
 public:
-    CityLight(SceneNode* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
+    CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
     ~CityLight();                      // 0x46f300 (scalar deleting dtor 0x46f2e0)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46f360 (slot 5, SceneNode::Render)
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)

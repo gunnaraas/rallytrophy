@@ -67,10 +67,10 @@ void CarSnapshot::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x46bc90
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 CarSnapshot* Car::SaveSnapshot(int slot)
 {
-    CarSnapView* c = (CarSnapView*)this;
-    CarSnapshot* s = &c->snapshot[slot];
+    CarSnapshot* s = &snapshot[slot];
     int i;
     s->Clear();
     int a = setup[0], b = setup[1], d = setup[2], e = setup[3], f = setup[4];
@@ -79,22 +79,22 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     s->setup[2] = d;
     s->setup[3] = e;
     s->setup[4] = f;
-    s->damage[0] = c->damage[0];
-    s->damage[1] = c->damage[1];
-    s->damage[2] = c->damage[2];
+    s->damage[0] = damageBody;
+    s->damage[1] = damageZone2;
+    s->damage[2] = damageZone3;
     for (i = 0; i < 4; i++) {
-        s->values[i] = c->values[i];
-        SnapWheel* w = &c->wheel[i];
-        s->angleB[i] = w->GetAngleB();
-        s->angleA[i] = w->GetAngleA();
+        s->values[i] = wheelDamage[i];
+        Wheel* w = &wheel[i];
+        s->angleB[i] = w->Steer();
+        s->angleA[i] = w->BrakeDamage();
     }
-    s->shiftLimit = c->GetShiftLimit();
-    s->lamps[0] = c->lamp[0].state;
-    s->lamps[1] = c->lamp[1].state;
-    s->lamps[2] = c->lamp[2].state;
-    s->lamps[3] = c->lamp[3].state;
-    s->flagA = c->flagA != 0;
-    s->flagB = c->flagB != 0;
+    s->shiftLimit = DamageZone1();
+    s->lamps[0] = lamp0.state;
+    s->lamps[1] = lamp1.state;
+    s->lamps[2] = lamp2.state;
+    s->lamps[3] = lamp3.state;
+    s->flagA = hitA != 0;
+    s->flagB = hitB != 0;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light)
             s->lightsA[i] = lightFrontLeft[i].broken;
@@ -108,17 +108,17 @@ CarSnapshot* Car::SaveSnapshot(int slot)
             s->lights2B[i] = lightReverse[i].broken;
     }
     // 2026-12-15 (iteration 237): the mesh is the MeshNode of MeshList::At (MeshModel::Save); the view lines were
-    // `SnapMesh* mesh = c->body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
-    MeshNode* mesh = c->body->meshes.At(0);
+    // `SnapMesh* mesh = body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
+    MeshNode* mesh = body->meshes.At(0);
     if (mesh)
         mesh->Save(&s->buffer[0], &s->size[0]);
-    if (c->partA) {
-        mesh = c->partA->meshes.At(0);
+    if (trunkCrash) {
+        mesh = trunkCrash->meshes.At(0);
         if (mesh)
             mesh->Save(&s->buffer[1], &s->size[1]);
     }
-    if (c->partB) {
-        mesh = c->partB->meshes.At(0);
+    if (hoodCrash) {
+        mesh = hoodCrash->meshes.At(0);
         if (mesh)
             mesh->Save(&s->buffer[2], &s->size[2]);
     }
@@ -126,64 +126,64 @@ CarSnapshot* Car::SaveSnapshot(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x46be50
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::RestoreSnapshot(int slot)
 {
-    CarSnapView* c = (CarSnapView*)this;
     int i;
-    LoadTyreDynamics(c->snapshot[slot].setup[0]);
-    CarSnapshot* s = &c->snapshot[slot];
+    LoadTyreDynamics(snapshot[slot].setup[0]);
+    CarSnapshot* s = &snapshot[slot];
     SetGearingPreset(s->setup[1]);
     SetSuspensionPreset(s->setup[2]);
     SetBalancePreset(s->setup[3]);
     SetSteeringPreset(s->setup[4]);
-    c->damage[0] = s->damage[0];
-    c->damage[1] = s->damage[1];
-    c->damage[2] = s->damage[2];
+    damageBody = s->damage[0];
+    damageZone2 = s->damage[1];
+    damageZone3 = s->damage[2];
     for (i = 0; i < 4; i++) {
-        c->values[i] = s->values[i];
-        SnapWheel* w = &c->wheel[i];
-        w->angleB = s->GetAngleB(i);
-        w->angleA = s->GetAngleA(i);
+        wheelDamage[i] = s->values[i];
+        Wheel* w = &wheel[i];
+        w->steer = s->GetAngleB(i);
+        w->brakeDamage = s->GetAngleA(i);
     }
-    c->shiftLimit = s->shiftLimit;
+    damageZone1 = s->shiftLimit;
     BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
-    c->lamp[3].state = l3;
-    c->lamp[0].state = l0;
-    c->lamp[1].state = l1;
-    c->lamp[2].state = l2;
-    if (c->lamp[0].target) {
+    lamp3.state = l3;
+    lamp0.state = l0;
+    lamp1.state = l1;
+    lamp2.state = l2;
+    if (lamp0.target) {
         if (l0)
-            *c->lamp[0].target = c->lamp[0].on;
+            *lamp0.target = lamp0.on;
         else
-            *c->lamp[0].target = c->lamp[0].off;
+            *lamp0.target = lamp0.off;
     }
-    if (c->marker)
+    if (marker)
     {
         if (l0)
-            c->marker->mode = 0x11;
+            marker->effect = 0x11;
         else
-            c->marker->mode = 0;
+            marker->effect = 0;
     }
-    if (c->lamp[1].target) {
+    if (lamp1.target) {
         if (l1)
-            *c->lamp[1].target = c->lamp[1].on;
+            *lamp1.target = lamp1.on;
         else
-            *c->lamp[1].target = c->lamp[1].off;
+            *lamp1.target = lamp1.off;
     }
-    if (c->lamp[2].target) {
+    if (lamp2.target) {
         if (l2)
-            *c->lamp[2].target = c->lamp[2].on;
+            *lamp2.target = lamp2.on;
         else
-            *c->lamp[2].target = c->lamp[2].off;
+            *lamp2.target = lamp2.off;
     }
-    if (c->lamp[3].target) {
+    if (lamp3.target) {
         if (l3)
-            *c->lamp[3].target = c->lamp[3].on;
+            *lamp3.target = lamp3.on;
         else
-            *c->lamp[3].target = c->lamp[3].off;
+            *lamp3.target = lamp3.off;
     }
-    c->flagA = s->flagA;
-    c->flagB = s->flagB;
+    hitA = s->flagA;
+    hitB = s->flagB;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
             BYTE st = s->lightsA[i];
@@ -260,16 +260,16 @@ void Car::RestoreSnapshot(int slot)
         }
     }
     // 2026-12-15 (iteration 237): MeshModel::Load 0x4b9a60 on the MeshNode (was `SnapMesh* mesh` and `mesh->Restore(...)`)
-    MeshNode* mesh = c->body->meshes.At(0);
+    MeshNode* mesh = body->meshes.At(0);
     if (mesh)
         mesh->Load(s->buffer[0], s->size[0]);
-    if (c->partA) {
-        mesh = c->partA->meshes.At(0);
+    if (trunkCrash) {
+        mesh = trunkCrash->meshes.At(0);
         if (mesh)
             mesh->Load(s->buffer[1], s->size[1]);
     }
-    if (c->partB) {
-        mesh = c->partB->meshes.At(0);
+    if (hoodCrash) {
+        mesh = hoodCrash->meshes.At(0);
         if (mesh)
             mesh->Load(s->buffer[2], s->size[2]);
     }

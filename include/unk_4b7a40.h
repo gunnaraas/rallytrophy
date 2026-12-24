@@ -7,24 +7,7 @@
 #include <stddef.h>
 #include "scene_object.h"
 
-// std::string (VC6 layout) whose _Grow stays out of line (0x402980).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct DrawNameString {
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 340): the constructor assigns its name as std::string (the stand-in DrawNameString: commit 14e29c31).
 
 // Growable pointer array with a destructor (EH-unwound member); layout of Array<T> in rallytrophy.h.
 template <class T>

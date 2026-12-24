@@ -19,7 +19,11 @@ struct CarStateData {
     BYTE gear;                         // 0x09: Car+0xf8c
     unsigned short rpm;                // 0x0a: Car+0xf88
     short steerRate;                   // 0x0c: change of the 8-entry steering ring
-    int body[13];                      // 0x0e: body +0x14c..+0x158, +0x14..+0x1c, +0x19c..+0x1b0
+    // 2026-12-24 (iteration 341): was int body[13]
+    Quat rotation;                     // 0x0e: CarBody +0x14c
+    Vec3 position;                     // 0x1e: +0x14
+    Vec3 linMom;                       // 0x2a: +0x19c
+    Vec3 angMom;                       // 0x36: +0x1a8
     BYTE compression[4];               // 0x42: wheel travel * 255
     short spin[4];                     // 0x46: wheel +0x284 * 255
     short load[4];                     // 0x4e: Car+0xd10 + n*0x34 * 255

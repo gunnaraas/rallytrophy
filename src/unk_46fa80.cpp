@@ -51,6 +51,7 @@ WaterAnimator::~WaterAnimator()
 static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
 struct ClockI { BYTE pad[0x24]; int time; };
 // FUNCTION: RALLYTROPHY 0x46fc10
+// 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.
 // Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
 // masked into its own int; `saved[i]` is indexed and v stepped in the for increment; uv2 assigned field by field
 // (CopyV2).
@@ -58,7 +59,7 @@ struct ClockI { BYTE pad[0x24]; int time; };
 void WaterAnimator::Update()
 {
     int now = ((ClockI*)g_renderDevice)->time;
-    *(int*)&stamp = now;
+    stamp = now;
     float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
     Texture* tex = owner->textures[frame];

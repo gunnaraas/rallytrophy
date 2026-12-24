@@ -9,10 +9,9 @@
 #include <math.h>
 #include <stdexcept>
 #include "unk_4b8b10.h"
+#include "fpu_control.h"
 
 extern int g_reciprocalSqrtTable[];  // 0x573bc0
-extern unsigned short __cdecl SaveSceneControlWord();          // original: FUN_004a7da0 (GetFpuControlWord)
-extern void __cdecl SetFpuControlWord(unsigned short word); // original: FUN_004a7d90 (SetFpuControlWord)
 
 struct PointCopy {
     float x, y, z;
@@ -54,7 +53,7 @@ void MeshModel::ComputeBounds()
 // History: analysis/history/unk_4b8b10.md
 void MeshModel::ComputeBoundsAndSphere()
 {
-    unsigned short controlWord = SaveSceneControlWord();
+    unsigned short controlWord = GetFpuControlWord();
     ScenePoint minP(1000000000000.0f, 1000000000000.0f, 1000000000000.0f);
     ScenePoint maxP(-1000000000000.0f, -1000000000000.0f, -1000000000000.0f);
     float maxDistSq = 0;
@@ -504,3 +503,6 @@ void MeshModel::Load(const float* src, int count)
         Refresh();
     }
 }
+
+// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+ChunkList::ChunkList() {} // 0x405580

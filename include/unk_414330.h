@@ -9,18 +9,46 @@ struct S414Sphere {
     int Contains(const float* p, float extra) const; // 0x414370
 };
 #endif
-struct S414Node {
-    S414Node* next;
-    S414Node* prev;
-    void* data;
-};
-struct S414List {
-    S414Node* head;
-    S414Node* tail;
-    S414Node* freeList;
-    int freeCount;
-    int count;
-    void RemoveNode(S414Node* n); // 0x4144e0
+// 2026-12-24 (iteration 340): S414Node / S414List (the two counts swapped) were the SpriteList (moved here from include/stage.h). Previous lines: commit a8c87605.
+class Sprite;
+// The Stage's sprite lists (ObjectList of include/sound.h with the members only the Stage uses).
+struct SpriteList {
+    struct Node {
+        ~Node() {}
+        Node* next;
+        Node* prev;
+        Sprite* data;
+    };
+    SpriteList()
+    {
+        m_head = m_tail = m_free = 0;
+        m_count = 0;
+        m_freeCount = 0;
+    }
+    ~SpriteList()
+    {
+        while (m_head)
+            RemoveNode(m_head);
+        Node* node = m_free;
+        while (node) {
+            Node* next = node->next;
+            delete node;
+            node = next;
+        }
+        m_free = 0;
+    }
+    void DeleteAll()
+    {
+        while (m_head)
+            RemoveNodeDelete(m_head);
+    }
+    void RemoveNode(Node* node);       // 0x414490
+    void RemoveNodeDelete(Node* node); // 0x4144e0: deletes the sprite with its node
+    Node* m_head;
+    Node* m_tail;
+    Node* m_free;
+    int m_count;
+    int m_freeCount;
 };
 #include <string>
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string

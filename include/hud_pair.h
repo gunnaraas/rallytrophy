@@ -9,21 +9,17 @@
 class Vec2;
 
 // 0x424300 copies two dwords and returns this. The compiler's out-of-line copy constructor of the point is that function
-// (the original has one address for both, as for the other folded functions): the copy constructors are linker aliases of it.
+// (the original has one address for both, as for the other folded functions).
+// 2026-12-24 (iteration 340): the two constructors are defined (src/unk_420490.cpp); the linker aliases are gone. Previous lines: commit a8c87605.
 // The HitTest argument converts from a HudPoint with the same copy.
 struct Pair {
     Pair() {}
-    Pair(const Pair& other);               // 0x424300 (Pair::Assign)
+    Pair(const Pair& other);               // 0x424300
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `Pair(const HudPoint& other);           // 0x424300`: commit 495f1c4).
     Pair(const Vec2& other);               // 0x424300
     ~Pair() {}
-    Pair* Assign(const Pair* o);           // 0x424300
     float x, y;
 };
-#pragma comment(linker, "/alternatename:??0Pair@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-// 2026-12-19 (iteration 275): the Vec2 spelling of the next line (previous line
-// `#pragma comment(linker, "/alternatename:??0Pair@@QAE@ABVHudPoint@@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")`: commit 495f1c4).
-#pragma comment(linker, "/alternatename:??0Pair@@QAE@ABVVec2@@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 
 // The HUD rectangle constructor (0x4390a0), out of line, taking the upper left corner as a Pair. Same layout as UIRect
 // (unk_450ee0.h), whose own constructor is the inline copy of it.

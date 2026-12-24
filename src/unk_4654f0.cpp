@@ -11,26 +11,28 @@
 
 // original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SetReplayMode(int mode)
 {
-    CarReplayView* v = (CarReplayView*)this;
-    if (v->replayMode)
-        v->recorder.Stop();
-    v->replayMode = mode;
+    if (replayMode)
+        recorder.Stop();
+    replayMode = mode;
     if (mode)
-        v->recorder.Start(mode);
+        recorder.Start(mode);
 }
 
 // FUNCTION: RALLYTROPHY 0x465530
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::LoadReplay(const char* name)
 {
-    ((CarReplayView*)this)->recorder.Load(name);
+    recorder.Load(name);
 }
 
 // FUNCTION: RALLYTROPHY 0x465550
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SaveReplay(const char* name)
 {
-    ((CarReplayView*)this)->recorder.Save(name);
+    recorder.Save(name);
 }
 
 // Scales a float into a byte range (see ClampByte).
@@ -54,19 +56,19 @@ inline int ClampShort(float f)
     return i;
 }
 
-#define V ((CarStateView*)this)
+// 2026-12-24 (iteration 341): CarStateData reads and writes the Car members; the macro V (this as CarStateView) is gone. Previous lines: commit a8c87605.
 
 // FUNCTION: RALLYTROPHY 0x465570
 void Car::GetState(CarState* packet)
 {
     CarStateData* state = (CarStateData*)packet;
         int i;
-    state->throttle = ClampByte(V->throttle);
-    state->brake = ClampByte(V->brake);
-    state->clutch = ClampByte(V->handbrake);
-    state->handbrake = ClampByte(V->clutch);
+    state->throttle = ClampByte(throttle);
+    state->brake = ClampByte(brake);
+    state->clutch = ClampByte(handbrake);
+    state->handbrake = ClampByte(drivetrain.clutch);
     {
-        int s = FloatToInt(V->steerAnalog * 127.0f) + 128;
+        int s = FloatToInt(steerAnalog * 127.0f) + 128;
         if (s < 0)
             s = 0;
         else if (s > 255)
@@ -74,36 +76,31 @@ void Car::GetState(CarState* packet)
         state->steer = s;
     }
     float ring[8];
-    int head = V->steerIndex;
+    int head = steerIndex;
     for (i = 8; i; i--)
-        ring[8 - i] = V->steerHist[head++ & 7];
+        ring[8 - i] = steerHist[head++ & 7];
     float newest = ring[4] + ring[5] + ring[6] + ring[7];
     float oldest = ring[0] + ring[1] + ring[2] + ring[3];
     state->steerRate = FloatToInt((newest * 0.25f - oldest * 0.25f) * 16383.0f);
-    int g = V->gear;
+    int g = drivetrain.gear;
     state->gear = g;
-    state->rpm = FloatToInt(V->rpm);
-    CarBody* b = V->body;
-    state->body[0] = *(int*)&b->src14c.x;
-    state->body[1] = *(int*)&b->src14c.y;
-    state->body[2] = *(int*)&b->src14c.z;
-    state->body[3] = *(int*)&b->src14c.w;
-    state->body[4] = *(int*)&b->position.x;
-    state->body[5] = *(int*)&b->position.y;
-    state->body[6] = *(int*)&b->position.z;
-    state->body[7] = *(int*)&b->linMom.x;
-    state->body[8] = *(int*)&b->linMom.y;
-    state->body[9] = *(int*)&b->linMom.z;
-    state->body[10] = *(int*)&b->angMom.x;
-    state->body[11] = *(int*)&b->angMom.y;
-    state->body[12] = *(int*)&b->angMom.z;
+    state->rpm = FloatToInt(drivetrain.engineSpeed);
+    CarBody* b = body;
+    // 2026-12-24 (iteration 341): the packet holds a quaternion and three vectors (were int body[13]). Previous lines: commit a8c87605.
+    state->rotation.x = b->src14c.x;
+    state->rotation.y = b->src14c.y;
+    state->rotation.z = b->src14c.z;
+    state->rotation.w = b->src14c.w;
+    state->position = b->position;
+    state->linMom = b->linMom;
+    state->angMom = b->angMom;
     for (i = 0; i < 4; i++) {
-        state->compression[i] = ClampByte((V->wheel[i].topY - V->wheel[i].position[1]) / V->spring[i].length);
-        state->spin[i] = ClampShort(V->wheel[i].spin);
-        state->load[i] = ClampShort(V->spring[i].load);
+        state->compression[i] = ClampByte((wheel[i].vec124.y - wheel[i].position.y) / spring[i].suspMax);
+        state->spin[i] = ClampShort(wheel[i].spin);
+        state->load[i] = ClampShort(spring[i].vel);
     }
-    if (V->damageSet)
-        state->damage = ClampByte(V->damage);
+    if (shifting)
+        state->damage = ClampByte(mix1);
     else
         state->damage = 0;
 }
@@ -160,29 +157,10 @@ inline float ByteToUnitF(int b)
 // The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
-struct StateControls {
-    float throttle, brake, handbrake;  // 0x00
-    BYTE unk0c[8];
-    float steer;                       // 0x14
-    BYTE steerSet;                     // 0x18
-};
-struct StateDrive {
-    BYTE unk0[4];
-    float clutch;                      // 0x04: Car+0xf80
-    BYTE unk8[4];
-    float rpm;                         // 0x0c: Car+0xf88
-    int gear;                          // 0x10: Car+0xf8c
-};
-// fakematch: StateControls/StateDrive are overlays on the flat CarStateView (not nested members in the header).
-static __forceinline StateControls* Controls(CarStateView* v)
+// 2026-12-24 (iteration 341): the overlays StateControls / StateDrive are gone: the Car members, and its drivetrain through this accessor. Previous lines: commit a8c87605.
+static __forceinline Drivetrain* Drive(Car* car)
 {
-    return (StateControls*)&v->throttle;
-}
-// fakematch: the handbrake store is only pinned at a non-zero offset, so the block starts before Car+0xf80; where
-// exactly is unknown (Car+0xf7c assumed).
-static __forceinline StateDrive* Drive(CarStateView* v)
-{
-    return (StateDrive*)&v->unkdd0[0xf7c - 0xdd0];
+    return &car->drivetrain;
 }
 
 static __forceinline void CopyVector(float* to, const float* from)
@@ -194,6 +172,7 @@ static __forceinline void CopyVector(float* to, const float* from)
 
 // original: FUN_004658a0 (declared with PlayerSample*, the same packet seen from the player side)
 // FUNCTION: RALLYTROPHY 0x4658a0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Hit normal is copied by an inline CopyVector helper, the wheel position by the Vec3 copy constructor then
 // `local.y -= ...`;
 // control stores stay in source order via inline accessors (Controls, Drive), rpm/gear read into locals rpm first;
@@ -203,83 +182,79 @@ static __forceinline void CopyVector(float* to, const float* from)
 void Car::SetState(PlayerSample* packet)
 {
     CarStateData* state = (CarStateData*)packet;
-    V->throttle = ByteToUnitF(state->throttle);
+    throttle = ByteToUnitF(state->throttle);
     SetBrake(ByteToUnitF(state->brake));
-    Controls(V)->handbrake = ByteToUnitF(state->clutch);
-    Drive(V)->clutch = ByteToUnitF(state->handbrake);
-    Controls(V)->steerSet = 1;
-    Controls(V)->steer = (float)(state->steer - 128) * 0.007874016f;
+    handbrake = ByteToUnitF(state->clutch);
+    Drive(this)->clutch = ByteToUnitF(state->handbrake);
+    analog = 1;
+    steerAnalog = (float)(state->steer - 128) * 0.007874016f;
     int rpm = state->rpm;
     int gear = (signed char)state->gear;
-    Drive(V)->gear = gear;
-    Drive(V)->rpm = (float)rpm;
-    CarBody* b = V->body;
-    *(int*)&b->src14c.x = state->body[0];
-    *(int*)&b->src14c.y = state->body[1];
-    *(int*)&b->src14c.z = state->body[2];
-    *(int*)&b->src14c.w = state->body[3];
-    *(int*)&V->body->position.x = state->body[4];
-    *(int*)&V->body->position.y = state->body[5];
-    *(int*)&V->body->position.z = state->body[6];
-    *(int*)&V->body->linMom.x = state->body[7];
-    *(int*)&V->body->linMom.y = state->body[8];
-    *(int*)&V->body->linMom.z = state->body[9];
-    *(int*)&V->body->angMom.x = state->body[10];
-    *(int*)&V->body->angMom.y = state->body[11];
-    *(int*)&V->body->angMom.z = state->body[12];
+    Drive(this)->gear = gear;
+    Drive(this)->engineSpeed = (float)rpm;
+    CarBody* b = body;
+    b->src14c.x = state->rotation.x;
+    b->src14c.y = state->rotation.y;
+    b->src14c.z = state->rotation.z;
+    b->src14c.w = state->rotation.w;
+    b->position = state->position;
+    b->linMom = state->linMom;
+    b->angMom = state->angMom;
     b->UpdateDerived();
     int i;
     for (i = 0; i < 4; i++) {
-        float d = V->spring[i].length;
-        V->wheel[i].position[1] = V->wheel[i].topY - d * ((float)state->compression[i] * 0.003921569f);
-        V->wheel[i].spin = (float)state->spin[i] * 0.003921569f;
-        V->spring[i].load = (float)state->load[i] * 0.003921569f;
-        V->spring[i].travel = V->wheel[i].topY - V->wheel[i].position[1];
+        float d = spring[i].suspMax;
+        wheel[i].position.y = wheel[i].vec124.y - d * ((float)state->compression[i] * 0.003921569f);
+        wheel[i].spin = (float)state->spin[i] * 0.003921569f;
+        spring[i].vel = (float)state->load[i] * 0.003921569f;
+        spring[i].compress = wheel[i].vec124.y - wheel[i].position.y;
     }
     CollectNearbyGeometry();
-    float t = V->tireWidth * 0.45f;
+    float t = tireWidth * 0.45f;
     for (i = 0; i < 4; i++) {
-        StateWheel* w = &V->wheel[i];
-        Vec3 local(*(Vec3*)w->position);
-        local.y -= V->tireRadius - t;
+        Wheel* w = &wheel[i];
+        Vec3 local(w->position);
+        local.y -= tireRadius - t;
         Vec3 world;
         {
-            const float* trans = &V->body->position.x;
-            const float* matrix = V->body->local.m;
+            const float* trans = &body->position.x;
+            const float* matrix = body->local.m;
             const float* point = (const float*)&local;
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!V->query.Contact(t + 0.01f, &world, V->hitNormal[i], V->hitDepth[i], V->hitPoint[i], &V->wheelSurface[i])) {
+        if (!vec1464.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = V->stage->tyre[V->wheelSurface[i]];
-            CopyVector(w->normal, V->hitNormal[i]);
-            w->surface = V->tyreSurface[tyre];
-            { float fr = V->stage->friction[V->wheelSurface[i]]; w->friction = fr; }
-            { int* np = (int*)V->stage->normal[V->wheelSurface[i]]; *(int*)&w->params[0] = np[0]; *(int*)&w->params[1] = np[1]; }
+            int tyre = ((StateStage*)stageRef.stage)->tyre[wheelSurface[i]];
+            w->normal = hitNormal[i];
+            w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
+            { float fr = ((StateStage*)stageRef.stage)->friction[wheelSurface[i]]; w->friction = fr; }
+            const float* surfaceParams = ((StateStage*)stageRef.stage)->normal[wheelSurface[i]];
+            w->params.x = surfaceParams[0];
+            w->params.y = surfaceParams[1];
         }
     }
-    V->damageOut = (float)state->damage * 0.003921569f;
+    shiftProgress = (float)state->damage * 0.003921569f;
 }
 
 static unsigned char ClampScale(float v, float scale, int lo, int hi);
 static float ByteToUnit(int b);
 
 // FUNCTION: RALLYTROPHY 0x465c40
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::GetState2(CarState2* packet)
 {
     CarWearData* state = (CarWearData*)packet;
-    CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
-        state->a[i] = ClampScale(v->wheel[i].GetWearA(), 255.0f, 0, 255);
+        state->a[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
         state->b[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
-        state->c[i] = ClampScale(v->wheel[i].GetWearC(), 255.0f, 0, 255);
+        state->c[i] = ClampScale(wheel[i].Steer(), 255.0f, 0, 255);
     }
-    state->damage[0] = ClampScale(v->wearEngine[1], 255.0f, 0, 255);
-    state->damage[1] = ClampScale(v->wearEngine[0], 255.0f, 0, 255);
-    state->damage[2] = ClampScale(v->wearEngine[2], 255.0f, 0, 255);
-    state->damage[3] = ClampScale(v->wearEngine[3], 255.0f, 0, 255);
+    state->damage[0] = ClampScale(damageZone2, 255.0f, 0, 255);
+    state->damage[1] = ClampScale(damageBody, 255.0f, 0, 255);
+    state->damage[2] = ClampScale(damageZone3, 255.0f, 0, 255);
+    state->damage[3] = ClampScale(damageZone1, 255.0f, 0, 255);
 }
 
 // FUNCTION: RALLYTROPHY 0x465d50
@@ -296,19 +271,19 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
 
 // original: FUN_00465d80 (declared with CarSetup*, really the wear packet)
 // FUNCTION: RALLYTROPHY 0x465d80
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
-    CarStateView* v = (CarStateView*)this;
     for (int i = 0; i < 4; i++) {
-        v->wheel[i].SetWearA(ByteToUnit(state->a[i]));
+        wheel[i].SetBrakeDamage(ByteToUnit(state->a[i]));
         wheelDamage[i] = ByteToUnit(state->b[i]);
-        v->wheel[i].SetWearC(ByteToUnit(state->c[i]));
+        wheel[i].SetSteer(ByteToUnit(state->c[i]));
     }
-    v->wearEngine[1] = ByteToUnit(state->damage[0]);
-    v->wearEngine[0] = ByteToUnit(state->damage[1]);
-    v->wearEngine[2] = ByteToUnit(state->damage[2]);
-    v->wearEngine[3] = ByteToUnit(state->damage[3]);
+    damageZone2 = ByteToUnit(state->damage[0]);
+    damageBody = ByteToUnit(state->damage[1]);
+    damageZone3 = ByteToUnit(state->damage[2]);
+    damageZone1 = ByteToUnit(state->damage[3]);
 }
 
 // FUNCTION: RALLYTROPHY 0x465e40

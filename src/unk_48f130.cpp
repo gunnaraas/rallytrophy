@@ -2,6 +2,7 @@
 // include/unk_481390.h; see analysis/racemode-base.md for the base class.
 #include "unk_45e480.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
@@ -40,7 +41,7 @@ void ReplayRace::PlaceAtStart(int)  // 0x10
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->FUN_0048e660();
-        car->PlaceAt(&m_stage->starts[m_players[i]->startSlot], g_identityMatrix);
+        car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();
     }
@@ -182,11 +183,11 @@ void ReplayRace::Load(File* file)
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48f640
-// SYMBOL: _$E23
+// SYMBOL: _$E24
 typedef void Generated_48f640();
 
 // FUNCTION: RALLYTROPHY 0x48f660
-// SYMBOL: _$E22
+// SYMBOL: _$E23
 typedef void Generated_48f660();
 
 // FUNCTION: RALLYTROPHY 0x48f160

@@ -19,20 +19,21 @@ extern "C" void __cdecl RT_SceneNode_Detach(void);
 #pragma comment(linker, "/alternatename:_RT_SceneNode_Detach=?Detach@SceneNode@@QAEXXZ")
 
 // FUNCTION: RALLYTROPHY 0x468c40
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Reloads the texture list and mesh root with the given argument once the textures have been loaded.
 void Car::ReloadTextures(int a)
 {
-    CarModelView* v = (CarModelView*)this;
-    if (v->texturesLoaded) {
-        v->textures->Upload((RenderDevice*)a);
-        v->models->Reload((RenderDevice*)a);
+    if (ownsCaches) {
+        textureCache->Upload((RenderDevice*)a);
+        modelCache->Reload((RenderDevice*)a);
     }
 }
 
 // Shows (clears flag bit 0) or hides a model part.
-static inline void SetVisible(ModelPart* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
+static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x468c70
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
 // Use direct list->data expressions so the old-buffer argument lands after the rep movs.
 // History: analysis/history/unk_468c40.md
@@ -57,131 +58,131 @@ void Car::BuildVisibleParts(int a)
 #endif
 void Car::BuildVisibleParts(DrawContext* context)
 {
-    CarModelView* v = (CarModelView*)this;
-    if (v->damaged) {
-        if (v->player->mode == 2 && v->part1f18)
-            v->part1f18->flags |= 1;
-        if (v->eff2018) v->eff2018->flags |= 1;
-        if (v->part2028) v->part2028->flags |= 1;
-        if (v->eff201c) v->eff201c->flags |= 1;
-        if (v->part202c) v->part202c->flags |= 1;
-        if (v->part2020) v->part2020->flags |= 1;
-        if (v->part2024) v->part2024->flags |= 1;
-        if (v->eff200c) v->eff200c->flags |= 1;
-        if (v->eff2048) v->eff2048->flags |= 1;
-        if (v->part2054) v->part2054->flags |= 1;
-        if (v->part2058) v->part2058->flags |= 1;
-        if (v->part1f6c) v->part1f6c->flags &= 0xfe;
-        if (v->part1f68) v->part1f68->flags &= 0xfe;
-        if (v->part20ec) v->part20ec->flags |= 1;
+    if (damaged) {
+        if (player->roundState == 2 && shadow)
+            shadow->flags |= 1;
+        if (obj2018) obj2018->flags |= 1;
+        if (obj2028) obj2028->flags |= 1;
+        if (obj201c) obj201c->flags |= 1;
+        if (obj202c) obj202c->flags |= 1;
+        if (unk2020) unk2020->flags |= 1;
+        if (unk2024) unk2024->flags |= 1;
+        if (interior) interior->flags |= 1;
+        if (steering) steering->flags |= 1;
+        if (indicatorSpeed) indicatorSpeed->flags |= 1;
+        if (indicatorRpm) indicatorRpm->flags |= 1;
+        if (trunkCrash) trunkCrash->flags &= 0xfe;
+        if (hoodCrash) hoodCrash->flags &= 0xfe;
+        if (reflection) ((SceneNode*)reflection)->flags |= 1;
         for (int i = 0; i < 3; i++) {
-            if (v->slot[i].part) v->slot[i].part->flags |= 1;
-            if (v->slot[i + 3].part) v->slot[i + 3].part->flags |= 1;
-            if (v->ex[i]) v->ex[i]->flags |= 1;
-            if (v->ex[i + 3]) v->ex[i + 3]->flags |= 1;
+            if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags |= 1;
+            if (lightFrontRight[i].light) lightFrontRight[i].light->flags |= 1;
+            if (glow[2 + i]) glow[2 + i]->flags |= 1;
+            if (glow[5 + i]) glow[5 + i]->flags |= 1;
         }
         for (int j = 0; j < 2; j++) {
-            if (v->slot[j + 8].part) v->slot[j + 8].part->flags |= 1;
-            if (v->slot[j + 6].part) v->slot[j + 6].part->flags |= 1;
-            if (v->slot[j + 10].part) v->slot[j + 10].part->flags |= 1;
+            if (lightBrake[j].light) lightBrake[j].light->flags |= 1;
+            if (lightRear[j].light) lightRear[j].light->flags |= 1;
+            if (lightReverse[j].light) lightReverse[j].light->flags |= 1;
         }
-        if (v->part1be9c) v->part1be9c->flags |= 1;
-        if (v->part1bea0) v->part1bea0->flags |= 1;
+        if (glow[0]) glow[0]->flags |= 1;
+        if (glow[1]) glow[1]->flags |= 1;
     } else {
-        if (v->part1f18) {
+        if (shadow) {
             int visible = 1;
-            if (!v->v1c738) {
+            if (!noFrontLight) {
                 visible = 1;
             } else if (!g_networkGame && !g_arcadeMode && g_gameMode != MODE_TIME_TRIAL && g_difficulty == DIFFICULTY_EXPERT) {
                 visible = 0;
             }
             if (!g_netRace->GetStageValue())
                 visible = 0;
-            SetVisible(v->part1f18, visible);
+            SetVisible(shadow, visible);
         }
-        if (v->part20ec) v->part20ec->flags &= 0xfe;
+        if (reflection) ((SceneNode*)reflection)->flags &= 0xfe;
         for (int i = 0; i < 3; i++) {
-            if (v->slot[i].part) v->slot[i].part->flags &= 0xfe;
-            if (v->slot[i + 3].part) v->slot[i + 3].part->flags &= 0xfe;
-            if (v->ex[i]) v->ex[i]->flags &= 0xfe;
-            if (v->ex[i + 3]) v->ex[i + 3]->flags &= 0xfe;
+            if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags &= 0xfe;
+            if (lightFrontRight[i].light) lightFrontRight[i].light->flags &= 0xfe;
+            if (glow[2 + i]) glow[2 + i]->flags &= 0xfe;
+            if (glow[5 + i]) glow[5 + i]->flags &= 0xfe;
         }
         for (int j = 0; j < 2; j++) {
-            if (v->slot[j + 6].part) v->slot[j + 6].part->flags &= 0xfe;
+            if (lightRear[j].light) lightRear[j].light->flags &= 0xfe;
         }
-        if (v->part1be9c) v->part1be9c->flags &= 0xfe;
-        if (v->part1bea0) v->part1bea0->flags &= 0xfe;
-        if (v->cockpit) {
-            if (v->eff2048) v->eff2048->flags &= 0xfe;
-            if (v->part2054) v->part2054->flags &= 0xfe;
-            if (v->part2058) v->part2058->flags &= 0xfe;
-            if (v->part2020) v->part2020->flags &= 0xfe;
-            if (v->part2024) v->part2024->flags &= 0xfe;
-            if (v->eff200c) v->eff200c->flags &= 0xfe;
-            if (v->part1f68) v->part1f68->flags &= 0xfe;
-            if (v->eff2018) v->eff2018->flags |= 1;
-            if (v->part2028) v->part2028->flags |= 1;
-            if (v->eff201c) v->eff201c->flags |= 1;
-            if (v->part202c) v->part202c->flags |= 1;
-            if (v->part1f6c) v->part1f6c->flags |= 1;
+        if (glow[0]) glow[0]->flags &= 0xfe;
+        if (glow[1]) glow[1]->flags &= 0xfe;
+        if (cockpit) {
+            if (steering) steering->flags &= 0xfe;
+            if (indicatorSpeed) indicatorSpeed->flags &= 0xfe;
+            if (indicatorRpm) indicatorRpm->flags &= 0xfe;
+            if (unk2020) unk2020->flags &= 0xfe;
+            if (unk2024) unk2024->flags &= 0xfe;
+            if (interior) interior->flags &= 0xfe;
+            if (hoodCrash) hoodCrash->flags &= 0xfe;
+            if (obj2018) obj2018->flags |= 1;
+            if (obj2028) obj2028->flags |= 1;
+            if (obj201c) obj201c->flags |= 1;
+            if (obj202c) obj202c->flags |= 1;
+            if (trunkCrash) trunkCrash->flags |= 1;
         } else {
-            BYTE shownIntact = g_carClasses[v->model].hasInterior;
-            if (v->eff2018) {
-                if (shownIntact) v->eff2018->flags &= 0xfe;
-                else v->eff2018->flags |= 1;
+            BYTE shownIntact = g_carClasses[model].hasInterior;
+            if (obj2018) {
+                if (shownIntact) obj2018->flags &= 0xfe;
+                else obj2018->flags |= 1;
             }
-            if (v->part2028) {
-                if (shownIntact) v->part2028->flags &= 0xfe;
-                else v->part2028->flags |= 1;
+            if (obj2028) {
+                if (shownIntact) obj2028->flags &= 0xfe;
+                else obj2028->flags |= 1;
             }
-            if (v->eff201c) {
-                if (shownIntact) v->eff201c->flags &= 0xfe;
-                else v->eff201c->flags |= 1;
+            if (obj201c) {
+                if (shownIntact) obj201c->flags &= 0xfe;
+                else obj201c->flags |= 1;
             }
-            if (v->part202c) {
-                if (shownIntact) v->part202c->flags &= 0xfe;
-                else v->part202c->flags |= 1;
+            if (obj202c) {
+                if (shownIntact) obj202c->flags &= 0xfe;
+                else obj202c->flags |= 1;
             }
-            if (v->part2020) {
-                if (shownIntact) v->part2020->flags &= 0xfe;
-                else v->part2020->flags |= 1;
+            if (unk2020) {
+                if (shownIntact) unk2020->flags &= 0xfe;
+                else unk2020->flags |= 1;
             }
-            if (v->part2024) {
-                if (shownIntact) v->part2024->flags &= 0xfe;
-                else v->part2024->flags |= 1;
+            if (unk2024) {
+                if (shownIntact) unk2024->flags &= 0xfe;
+                else unk2024->flags |= 1;
             }
-            if (v->eff200c) {
-                if (shownIntact) v->eff200c->flags &= 0xfe;
-                else v->eff200c->flags |= 1;
+            if (interior) {
+                if (shownIntact) interior->flags &= 0xfe;
+                else interior->flags |= 1;
             }
-            if (v->eff2048) {
-                if (shownIntact) v->eff2048->flags &= 0xfe;
-                else v->eff2048->flags |= 1;
+            if (steering) {
+                if (shownIntact) steering->flags &= 0xfe;
+                else steering->flags |= 1;
             }
-            if (v->part2054) v->part2054->flags |= 1;
-            if (v->part2058) v->part2058->flags |= 1;
-            if (v->part1f6c) v->part1f6c->flags &= 0xfe;
-            if (v->part1f68) v->part1f68->flags &= 0xfe;
+            if (indicatorSpeed) indicatorSpeed->flags |= 1;
+            if (indicatorRpm) indicatorRpm->flags |= 1;
+            if (trunkCrash) trunkCrash->flags &= 0xfe;
+            if (hoodCrash) hoodCrash->flags &= 0xfe;
         }
     }
-    if (v->part1ffc) {
-        if (v->part2008) v->part2008->flags &= 0xfe;
-        if (v->holder1ff8) v->holder1ff8->part->flags &= 0xfe;
-        if (v->part1ff4) v->part1ff4->flags |= 1;
+    if (rainy) {
+        if (obj2008) obj2008->flags &= 0xfe;
+        if (set1ff8) set1ff8->owner->flags &= 0xfe;
+        if (wipers) wipers->flags |= 1;
     } else {
-        if (v->part2008) v->part2008->flags |= 1;
-        if (v->holder1ff8) v->holder1ff8->part->flags |= 1;
-        if (v->part1ff4) v->part1ff4->flags &= 0xfe;
+        if (obj2008) obj2008->flags |= 1;
+        if (set1ff8) set1ff8->owner->flags |= 1;
+        if (wipers) wipers->flags &= 0xfe;
     }
-    if (v->cockpit && v->part1ffc) {
-        if (v->part2004) v->part2004->flags &= 0xfe;
+    if (cockpit && rainy) {
+        if (obj2004) obj2004->flags &= 0xfe;
     } else {
-        if (v->part2004) v->part2004->flags |= 1;
+        if (obj2004) obj2004->flags |= 1;
     }
-    context->roots.Add(v->body);
+    context->roots.Add(body);
 }
 
 // FUNCTION: RALLYTROPHY 0x4691e0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // original: FUN_004691e0
 // The five flag bytes are embedded ModelPart members (cockpitFx0..4, flags at +0xc) reached through ModelPart*
 // locals. Switches between outside and cockpit camera: re-parents the interior effects, picks the cockpit variants of
@@ -189,80 +190,80 @@ void Car::BuildVisibleParts(DrawContext* context)
 // History: analysis/history/unk_468c40.md
 void Car::SetCockpitView(int cockpit)
 {
-    CarModelView* v = (CarModelView*)this;
-    if (v->cockpit == cockpit)
+    if (this->cockpit == cockpit)
         return;
-    if (v->eff2018)
-        v->eff2018->AttachTo(v->body);
-    if (v->eff201c)
-        v->eff201c->AttachTo(v->body);
-    if (v->eff2048)
-        v->eff2048->Detach();
-    if (v->eff200c)
-        v->eff200c->Detach();
+    if (obj2018)
+        obj2018->AttachTo(body);
+    if (obj201c)
+        obj201c->AttachTo(body);
+    if (steering)
+        steering->Detach();
+    if (interior)
+        interior->Detach();
     // 2026-12-15 (iteration 237): SceneNode::AttachTo / Detach on SceneNode* effects (were the ModelPart view's SetParent / Show)
-    SceneNode* e;
-    if (cockpit && v->eff2014)
-        e = v->eff2014;
+    ModelObject* e;
+    if (cockpit && interiorHi)
+        e = interiorHi;
     else
-        e = v->eff2010;
+        e = interiorLo;
     if (e)
-        v->eff200c = e;
-    if (cockpit && v->eff2050)
-        e = v->eff2050;
+        interior = e;
+    if (cockpit && steeringHi)
+        e = steeringHi;
     else
-        e = v->eff204c;
+        e = steeringLo;
     if (e)
-        v->eff2048 = e;
-    if (v->eff2048)
-        v->eff2048->AttachTo(v->body);
-    if (v->eff200c)
-        v->eff200c->AttachTo(v->body);
-    v->cockpit = cockpit;
-    ModelPart* fx0 = &v->cockpitFx0;
-    ModelPart* fx1 = &v->cockpitFx1;
-    ModelPart* fx2 = &v->cockpitFx2;
-    ModelPart* fx3 = &v->cockpitFx3;
-    ModelPart* fx4 = &v->cockpitFx4;
+        steering = e;
+    if (steering)
+        steering->AttachTo(body);
+    if (interior)
+        interior->AttachTo(body);
+    this->cockpit = cockpit;
+    SceneNode* fx0 = &spray;
+    SceneNode* fx1 = &smokeB;
+    SceneNode* fx2 = &dust;
+    SceneNode* fx3 = &debris;
+    SceneNode* fx4 = &exhaust;
     if (cockpit) {
         fx0->flags |= 1;
         fx1->flags |= 1;
         fx2->flags |= 1;
         fx3->flags |= 1;
         fx4->flags |= 1;
-        v->view[0] = v->pair[0].b;
-        v->view[1] = v->pair[1].b;
-        v->view[2] = v->pair[2].b;
+        colourA = set2084;
+        colourB = set208c;
+        colourC = set2094;
         for (int i = 0; i < 4; i++)
-            v->wheel[i].flags |= 2;
+            wheel[i].flags |= 2;
     } else {
-        if (v->part2054)
-            v->part2054->flags |= 1;
-        if (v->part2058)
-            v->part2058->flags |= 1;
+        if (indicatorSpeed)
+            indicatorSpeed->flags |= 1;
+        if (indicatorRpm)
+            indicatorRpm->flags |= 1;
         fx0->flags &= 0xfe;
         fx1->flags &= 0xfe;
         fx2->flags &= 0xfe;
         fx3->flags &= 0xfe;
         fx4->flags &= 0xfe;
-        v->view[0] = v->pair[0].a;
-        v->view[1] = v->pair[1].a;
-        v->view[2] = v->pair[2].a;
+        colourA = set2080;
+        colourB = set2088;
+        colourC = set2090;
         for (int i = 0; i < 4; i++)
-            v->wheel[i].flags &= 0xfd;
+            wheel[i].flags &= 0xfd;
     }
 }
 
 // Sets the four floats of a material colour.
-static inline void SetQuad(MaterialQuad& q, float a, float b, float c, float d)
+static inline void SetQuad(float* color, float a, float b, float c, float d)
 {
-    q.a = a;
-    q.b = b;
-    q.c = c;
-    q.d = d;
+    color[0] = a;
+    color[1] = b;
+    color[2] = c;
+    color[3] = d;
 }
 
 // FUNCTION: RALLYTROPHY 0x4693a0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Switches the car between the intact and the damaged model: on damage every live material (liveNodes) gets a fixed
 // flat-colour blend setup, otherwise the materials are restored from the saved copies (savedNodes, walked in step);
 // the lamp state is reset too.
@@ -272,32 +273,31 @@ static inline void SetQuad(MaterialQuad& q, float a, float b, float c, float d)
 // History: analysis/history/unk_468c40.md
 void Car::SetMaterialMode(int mode)
 {
-    CarModelView* v = (CarModelView*)this;
-    if (mode == v->damaged)
+    if (mode == damaged)
         return;
-    v->damaged = mode;
+    damaged = mode;
     if (mode) {
-        ModelNode* live = v->liveNodes;
-        ModelNode* saved = v->savedNodes;
+        CarList<Sprite*>::Node* live = materials.m_head;
+        CarList<Sprite*>::Node* saved = materials3.m_head;
         while (live) {
             if (!saved) break;
-            ModelMaterial* mat = live->data;
-            SetQuad(mat->quad40, 1.0f, 1.0f, 1.0f, 0.0f);
+            Sprite* mat = live->data;
+            SetQuad(mat->diffuse, 1.0f, 1.0f, 1.0f, 0.0f);
             // 2026-12-24 (iteration 338): the four colours through SetQuad: its reference stores keep the flag words in place (fakematch, a volatile store, resolved).
             // Previous lines: commit 4b5812f9.
             mat->flags = 2;
             mat->alphaOp = 2;
-            ModelMaterial* orig = saved->data;
-            SetQuad(mat->quad60, 0.0f, 0.0f, 0.0f, 0.0f);
-            SetQuad(mat->quad70, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite* orig = saved->data;
+            SetQuad(mat->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
+            SetQuad(mat->ambient, 1.0f, 1.0f, 1.0f, 1.0f);
             mat->effect = 0;
-            SetQuad(mat->quad50, 0.0f, 0.0f, 0.0f, 0.0f);
+            SetQuad(mat->specular, 0.0f, 0.0f, 0.0f, 0.0f);
             mat->colorArg1 = 3;
             mat->colorOp = 4;
             mat->colorArg2 = 1;
             mat->alphaArg1 = 1;
-            mat->blend18 = 5;
-            mat->blend1c = 6;
+            mat->srcBlend = 5;
+            mat->destBlend = 6;
             if (orig->flags & 0x4000) {
                 mat->alphaArg1 = 3;
                 mat->alphaOp = 4;
@@ -308,16 +308,16 @@ void Car::SetMaterialMode(int mode)
             mat->materialSources = 0xf;
         }
     } else {
-        ModelNode* saved = v->savedNodes;
-        ModelNode* live = v->liveNodes;
+        CarList<Sprite*>::Node* saved = materials3.m_head;
+        CarList<Sprite*>::Node* live = materials.m_head;
         while (live && saved) {
-            ModelMaterial* mat = live->data;
-            ModelMaterial* orig = saved->data;
+            Sprite* mat = live->data;
+            Sprite* orig = saved->data;
             mat->effect = orig->effect;
-            mat->quad40 = orig->quad40;
-            mat->quad60 = orig->quad60;
-            mat->quad70 = orig->quad70;
-            mat->quad50 = orig->quad50;
+            (MaterialQuad&)mat->diffuse = (MaterialQuad&)orig->diffuse;
+            (MaterialQuad&)mat->emissive = (MaterialQuad&)orig->emissive;
+            (MaterialQuad&)mat->ambient = (MaterialQuad&)orig->ambient;
+            (MaterialQuad&)mat->specular = (MaterialQuad&)orig->specular;
             mat->flags = orig->flags;
             mat->colorOp = orig->colorOp;
             mat->alphaOp = orig->alphaOp;
@@ -326,29 +326,29 @@ void Car::SetMaterialMode(int mode)
             mat->colorArg2 = orig->colorArg2;
             mat->alphaArg1 = orig->alphaArg1;
             mat->alphaArg2 = orig->alphaArg2;
-            mat->blend18 = orig->blend18;
-            mat->blend1c = orig->blend1c;
+            mat->srcBlend = orig->srcBlend;
+            mat->destBlend = orig->destBlend;
             mat->materialSources = orig->materialSources;
             saved = saved->next;
         }
-        if (v->lamp) {
-            if (v->flag1bcfc)
-                v->lamp->state = 0x11;
+        if (marker) {
+            if (lamp0.state)
+                marker->effect = 0x11;
             else
-                v->lamp->state = 0;
+                marker->effect = 0;
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4695c0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Body alpha: while damaged, sets the alpha of every live material to fade * 0.75.
 void Car::SetBodyAlpha(float fade)
 {
-    CarModelView* v = (CarModelView*)this;
-    if (v->damaged) {
+    if (damaged) {
         fade *= 0.75f;
-        for (ModelNode* n = v->liveNodes; n; n = n->next)
-            n->data->quad40.d = fade;
+        for (CarList<Sprite*>::Node* n = materials.m_head; n; n = n->next)
+            n->data->diffuse[3] = fade;
     }
 }
 

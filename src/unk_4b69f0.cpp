@@ -8,6 +8,7 @@
 extern int g_messageLoopRunning;  // 0x50243c
 extern MSG g_message;  // 0x57b9d8
 // FUNCTION: RALLYTROPHY 0x4b69f0
+// 2026-12-24 (iteration 341): the argument is the RenderDevice (m_active, was a raw offset). Previous lines: commit a8c87605.
 int __cdecl PumpMessages(int wait)
 {
     if(!g_messageLoopRunning)return 0;
@@ -21,7 +22,7 @@ int __cdecl PumpMessages(int wait)
             if(g_message.message==0x12) {g_messageLoopRunning=0;g_quitRequested=1;break;}
             translate(&g_message);dispatch(&g_message);
         } else if(waiting) {
-            if(*(char*)(wait+0x28))break;
+            if(((RenderDevice*)wait)->m_active)break;
             WaitMessage();
         }
     }

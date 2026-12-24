@@ -14,7 +14,6 @@
 #include "unk_401cf0.h"
 #include "model_triangle_cache.h"
 #include "debug_log.h"
-bool FileExists(const char* name); /* file exists */
 
 // Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).

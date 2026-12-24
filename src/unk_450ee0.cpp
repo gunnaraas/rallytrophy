@@ -386,3 +386,13 @@ typedef void Generated_452370();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void SoundMenu::Draw(int) {}
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void SoundMenu::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

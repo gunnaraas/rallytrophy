@@ -58,36 +58,10 @@ DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};    
 #include "file_cipher.h"
 #include "game_options.h"
 
-// The career body at SlotStore+0x6c as the relay code sees it.
-struct FB3_Body {
-    char name[0x1e];                   // 0x6c
-    BYTE kind;                         // 0x8a
-    BYTE flags;                        // 0x8b
-    BYTE unk8c;                        // 0x8c
-    BYTE rally;                        // 0x8d
-    BYTE stage;                        // 0x8e
-    BYTE done;                         // 0x8f
-    BYTE level;                        // 0x90
-};
-struct FB3_Save {
-    BYTE header[0x6c];
-    FB3_Body body;
-};
-// Career arrays addressed from the object start: per-step times at +0x58d, 0x28-byte split blocks from +0x69.
-struct FB3_Splits {
-    BYTE v[0x28];
-};
-#pragma pack(push, 1)              // the float array starts at an unaligned +0x58d
-struct FB3_Career {
-    BYTE unk0[0x69];
-    FB3_Splits splits[1];              // 0x69: indexed by step
-    BYTE unk91[0x58d - 0x91];
-    float stageTime[1];                // 0x58d: indexed by step
-};
-#pragma pack(pop)
-#define FB3_BODY(self) (&((FB3_Save*)(self))->body)
+// 2026-12-24 (iteration 341): FB3_Body is SaveBody (SaveGame::body, include/unk_44d260.h). Previous lines: commit a8c87605.
+// 2026-12-24 (iteration 341): the view FB3_Career is SaveBody (its tables splitTimes and topSpeed). Previous lines: commit a8c87605.
+// 2026-12-24 (iteration 341): the view is of SaveGame::body only, not of `this`. Previous lines: commit a8c87605.
 
-enum { FB3_BODY_SIZE = 0x5a5 };         // bytes of the career body stored in relay.sav
 
 // A per-player stage result block (10 dwords at Player+0x1a28).
 struct FB3_Stats {
@@ -346,6 +320,7 @@ fail:
 #include "unk_4303e0.h"
 
 // FUNCTION: RALLYTROPHY 0x44deb0
+// 2026-12-24 (iteration 341): SaveGame::body has named members. Previous lines: commit a8c87605.
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
 // stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
@@ -379,17 +354,16 @@ int SaveGame::LoadRelay()
         Cipher cipher;
         cipher.Decrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
     }
-    FB3_Save* save = (FB3_Save*)this;
-    memcpy(&save->body, buffer, FB3_BODY_SIZE);
-    BYTE* in = buffer + FB3_BODY_SIZE;
-    if (save->body.done) {
+    memcpy(&body, buffer, RELAY_BODY_SIZE);
+    BYTE* in = buffer + RELAY_BODY_SIZE;
+    if (body.done) {
         delete[] buffer;
         return false;
     }
     g_gameMode = MODE_SINGLE_RALLY;
-    g_difficulty = save->body.level;
-    int rally = save->body.rally;
-    int stage = save->body.stage;
+    g_difficulty = body.level;
+    int rally = body.rally;
+    int stage = body.stage;
     // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
     if (g_game->trackSelect.GetStageCount(rally) < stage) {
         delete[] buffer;
@@ -398,20 +372,20 @@ int SaveGame::LoadRelay()
     RaceMode* race = g_netRace;
     race->SetStage(rally, stage);
     Player* player = new Player(1, 0);
-    player->SetName(save->body.name);
-    int kind = save->body.kind;
-    strcpy(g_playerNames[0], save->body.name);
+    player->SetName(body.name);
+    int kind = body.kind;
+    strcpy(g_playerNames[0], body.name);
     player->nationality = kind;
     g_playerIcons[0] = kind;
-    int u8 = save->body.unk8c;
+    int u8 = body.unk8c;
     player->automaticGears = u8;
-    player->carModel = save->body.flags & 0xff;
+    player->carModel = body.flags & 0xff;
     player->CreateCar();
     race->AddPlayer(player);
-    if (!(save->body.flags & 1)) {
+    if (!(body.flags & 1)) {
         DAT_00501460 = 1;
     }
-    if (save->body.stage == 1) {
+    if (body.stage == 1) {
         for (int i = 0; i < 0x13; i++) {
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
@@ -442,7 +416,7 @@ int SaveGame::LoadRelay()
         memcpy(&tmp, in, sizeof(FB3_Stats));
         in += sizeof(FB3_Stats);
         for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
-        int used = save->body.stage - 1;
+        int used = body.stage - 1;
         player->resultCount = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
@@ -457,7 +431,7 @@ int SaveGame::LoadRelay()
     g_damageEnabled = 1;
     g_arcadeMode = 0;
     g_networkGame = 0;
-    g_difficulty = save->body.level;
+    g_difficulty = body.level;
     DAT_00501460 = 0;
     g_lapCount = 1;
     g_gameMode = MODE_SINGLE_RALLY;
@@ -468,6 +442,7 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
+// 2026-12-24 (iteration 341): SaveGame::body has named members. Previous lines: commit a8c87605.
 // ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/unk_44d260.md
@@ -486,11 +461,11 @@ void SaveGame::SaveRelay(int level, bool advance)
     // stage store and adds the base after it; `&car->snapshot[slot]` gives other registers)
     int words = slot * (sizeof(CarSnapshot) / sizeof(int));
     CarSnapshot* snap = (CarSnapshot*)((int*)car->snapshot + words);
-    FB3_BODY(this)->stage = level;
+    body.stage = level;
     if (!advance) {
-        FB3_BODY(this)->done = advance;
+        body.done = advance;
     } else {
-        FB3_BODY(this)->done++;
+        body.done++;
     }
     File* file = new File("savegame/relay.sav", 0x82);
     int size = (snap->size[0] + snap->size[1] + snap->size[2]) * 4 + 0x631;
@@ -498,8 +473,8 @@ void SaveGame::SaveRelay(int level, bool advance)
     file->Write(&magic0, 4);
     file->Write(&magic1, 4);
     BYTE* buffer = new BYTE[size];
-    memcpy(buffer, FB3_BODY(this), FB3_BODY_SIZE);
-    BYTE* out = buffer + FB3_BODY_SIZE;
+    memcpy(buffer, &body, RELAY_BODY_SIZE);
+    BYTE* out = buffer + RELAY_BODY_SIZE;
     memcpy(out, snap, sizeof(CarSnapshot));
     out += sizeof(CarSnapshot);
     if (snap->size[0]) {
@@ -531,9 +506,12 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
+// fakematch: 2026-12-24 (iteration 341): stands for an inline accessor of Player::maxSpeed; the plain member goes through edx instead of the x87
+// stack (SaveStats: 69 bytes, 4 differ).
 inline float FB3_PassFloat(float v) { return v; }
 
 // FUNCTION: RALLYTROPHY 0x44e650
+// 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
 void SaveGame::SaveStats()
 {
     RaceMode* race = g_netRace;
@@ -545,9 +523,8 @@ void SaveGame::SaveStats()
         index += 2;
     }
     step += index;
-    FB3_Career* career = (FB3_Career*)this;
-    career->stageTime[step] = FB3_PassFloat(player->maxSpeed);
-    memcpy(&career->splits[step], &player->splitTimes[1], sizeof(FB3_Splits));
+    body.topSpeed[step - 1] = FB3_PassFloat(player->maxSpeed);
+    memcpy(body.splitTimes[step - 1], &player->splitTimes[1], sizeof(body.splitTimes[0]));
 }
 
 // original: FUN_0044e6a0 (never reads this)
@@ -618,3 +595,4 @@ typedef void Generated_44ea50();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void SaveGame::FUN_0048e660() {}
+void SaveGame::SetName(const char* newName) { strcpy(name, newName); }

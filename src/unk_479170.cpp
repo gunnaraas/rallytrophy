@@ -355,6 +355,8 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     }
     Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = age;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&age;
     g_particlePool.head = nx;
     *(int*)&p->age = ab;
@@ -480,6 +482,8 @@ float CarEmitterB::SpawnCore2(float a, float b)
     }
     Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
     g_particlePool.head = nx;
     *(int*)&p->age = ab;
@@ -585,6 +589,8 @@ float CarEmitterB::SpawnCore3(float a, float b)
     }
     Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
     g_particlePool.head = nx;
     *(int*)&p->age = ab;
@@ -691,6 +697,8 @@ float CarEmitterB::SpawnCore4(float a, float b)
     }
     Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
     g_particlePool.head = nx;
     *(int*)&p->age = ab;
@@ -722,7 +730,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     p->gravity = (float)(rand() & 0x3ff) * 0.00029296876f + 0.6f;
     p->frame = (rand() & 3) | 0x140;
     p->color = 0xffffffff;
-    *(int*)&p->alphaScale = *(int*)&alpha;
+    p->alphaScale = alpha;
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - (float)(rand() & 0x3ff) * 0.001953125f) * (float)total;
     p->position -= p->velocity * a;
@@ -791,6 +799,8 @@ float CarEmitterB::SpawnCore5(float a, float b)
     }
     Particle* p = g_particlePool.head;
     Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
     int ab = *(volatile int*)&b;
     g_particlePool.head = nx;
     *(int*)&p->age = ab;
@@ -821,7 +831,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     p->gravity = (float)(rand() & 0x3ff) * 0.00078125001f + 1.1f;
     p->frame = (rand() & 3) | 0x150;
     p->color = 0xffffffff;
-    *(int*)&p->alphaScale = *(int*)&alpha;
+    p->alphaScale = alpha;
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - (float)(rand() & 0x3ff) * 0.001953125f) * (float)total;
     p->position -= p->velocity * a;

@@ -7,49 +7,15 @@
 #include "nullstr.h"
 #include "unk_46a8a0.h"                // Drivetrain (CarSoundView::drive); include after unk_481390.h and rallytrophy.h
 
-// std::string layouts (VC6: allocator byte, pointer, length, reserve) for the file names built in
-// InitSounds. The original destroys the temporaries through the out-of-line _Tidy (0x402700) but
-// expands the destructor of the local inline; TmpString/NameString reproduce that.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class TmpString {
-public:
-    ~TmpString() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700
-    const char* c_str() const { const char* r = ptr; if (r == 0) r = NullStr::Get(); return r; }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-TmpString SoundPath(const std::string& dir, const char* name); // 0x409130: operator+(string, const char*)
+// A configuration vector as a point.
+inline void SetVector(Vec3& vector, const ConfigVector3& value)
+{
+    vector.x = value.values[0];
+    vector.y = value.values[1];
+    vector.z = value.values[2];
+}
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class NameString {
-public:
-    NameString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~NameString() { Free(true); }
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)              // std::string::_Tidy, expanded inline
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    void Assign(const TmpString& s, unsigned int pos, unsigned int n); // 0x4024f0
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-
+// 2026-12-24 (iteration 340): Car::InitSounds uses std::string (the stand-ins TmpString and NameString: commit 14e29c31).
 // 2026-12-15 (iteration 207): RawVec3 is the one in include/raw_vec3.h.
 #include "raw_vec3.h"
 

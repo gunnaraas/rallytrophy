@@ -36,17 +36,9 @@ void Anchor4b7a30();
 DrawContext::DrawContext()
     : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), specials(0x40, 0x40)
 {
-    DrawNameString* str = (DrawNameString*)&name;
-    unsigned int n = strlen("Scene");
     type = 4;
-    if (str->Grow(n, true)) {
-        char* p = str->ptr;
-        memcpy(p, "Scene", n);
-        p[str->len = n] = 0;
-    }
-    ambient.x = 0;
-    ambient.y = 0;
-    ambient.z = 0;
+    name = "Scene";
+    ambient = Vec3(0, 0, 0);
     fogColor.value = 0;
     fog.mode = 0;
     fog.a = 0;

@@ -13,14 +13,9 @@
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
+#include "texture_cache.h"
 
-__forceinline void CopyV(Vec3& d, const Vec3& s)
-{
-    int x = *(const int*)&s.x, y = *(const int*)&s.y, z = *(const int*)&s.z;
-    *(int*)&d.x = x;
-    *(int*)&d.y = y;
-    *(int*)&d.z = z;
-}
+// 2026-12-24 (iteration 341): the unused helper CopyV (a Vec3 through int registers) is gone. Previous lines: commit a8c87605.
 
 // 2026-12-19 (iteration 276): the source is the SceneNode (its local matrix 0x20, position 0x14); the struct below reads
 // c->local.m[] where it read c->matrix (LightSource view, include/unk_46eec0.h). Old struct (previous commit bed2c18):
@@ -104,7 +99,7 @@ inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 // inline helpers above (CopyTranslation, ClearTriple, SetCullSphere(bounds, centre), EnableCull: tagged there); the name copy is the
 // std::string the SceneName stands in for (`name = source->name` through SceneName::operator= puts the source address in edx and
 // swaps the glow / flare stores, 25 B). Exact, EH unchanged (the SceneNode members are the base constructor's states).
-CityLight::CityLight(SceneNode* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
+CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     id = 0;
     // fakematch: SceneName (the std::string stand-in) copied as the string it stands for (see above).

@@ -5,6 +5,7 @@
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "unk_4758b0.h"
+#include "unk_4bb260.h"
 #include <math.h>
 
 extern "C" void* fun_004aef30();
@@ -12,6 +13,16 @@ extern "C" void* fun_004aef30();
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
+#include "texture_cache.h"
+
+// A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
+// initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
+class SkyMatrix : public SceneTransform {
+public:
+    SkyMatrix() {}
+};
+
+#include "unk_4bb260.h"             // TraceRay
 
 // A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
 static SkyMatrix s_skyMatrix;
@@ -68,7 +79,7 @@ Sky::~Sky()
 }
 
 // FUNCTION: RALLYTROPHY 0x475a70
-void Sky::SetBase(const char* path, TextureLoader* loader, float scale_)
+void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 {
     scale = scale_;
     base.texture = loader->Load(path, 0x840);
@@ -104,7 +115,7 @@ static __forceinline int* SpriteStates(Sprite* s)
 // The five parameters are an indexable SkyParams (operator float*): the pointer-derived store keeps source order
 // and the layerCount reload after it.
 // History: analysis/history/unk_4758b0.md
-void Sky::AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4)
+void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4)
 {
     SkyLayer& layer = layers[layerCount];
     layer.srcBlend = 5;
@@ -226,7 +237,7 @@ static __forceinline float Length3(const Vec3& v)
 // held in a local (56 -> 38 differing lines). Found by trying on top of it: the lead of iteration 257 (v reused for the y half extent) with
 // (float)cos beside sinf; neither gives 0 without the other. Both are tagged fakematch below.
 // History: analysis/history/unk_4758b0.md
-void Sky::Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt)
+void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt)
 {
     int hasLens = camera->hasPrevious;
     float prev = visibility;

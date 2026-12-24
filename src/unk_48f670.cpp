@@ -2,6 +2,7 @@
 // include/unk_481390.h; see analysis/racemode-base.md for the base class.
 #include "unk_45e480.h"
 #include "unk_481390.h"
+#include "basis_matrix.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
 // 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
@@ -119,7 +120,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     Car* car = player->car;
     m_time = -3000;
     car->FUN_0048e660();
-    car->PlaceAt(&m_stage->starts[player->startSlot], g_identityMatrix);
+    car->PlaceAt(m_stage->starts[player->startSlot], BasisMatrix::identity);
     car->SetReplayMode(0);
     player->ResetRaceState();
     if (!mode) {
@@ -129,7 +130,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     if (m_ghost) {
         Car* ghostCar = m_ghost->car;
         ghostCar->FUN_0048e660();
-        ghostCar->PlaceAt(&m_stage->starts[m_ghost->startSlot], g_identityMatrix);
+        ghostCar->PlaceAt(m_stage->starts[m_ghost->startSlot], BasisMatrix::identity);
         ghostCar->SetReplayMode(2);
         m_ghost->ResetRaceState();
     }
@@ -185,7 +186,7 @@ void GhostRace::Draw()
         int time = local->splitTimes[split];
         int since = m_time - time;
         if (since >= 0 && since < 3000) {
-            SplitDelta(time - splitTime);
+            DrawSplitDelta(time - splitTime);
         }
     }
     if (showStandings) {
@@ -302,30 +303,30 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 // atexit registration and the empty destructor thunk.
 
 // FUNCTION: RALLYTROPHY 0x48f670
-// SYMBOL: _$E21
+// SYMBOL: _$E22
 typedef void Generated_48f670();
 
 // FUNCTION: RALLYTROPHY 0x48f680
-// SYMBOL: _$E18
+// SYMBOL: _$E19
 typedef void Generated_48f680();
 
 // FUNCTION: RALLYTROPHY 0x48f6a0
-// SYMBOL: _$E20
+// SYMBOL: _$E21
 typedef void Generated_48f6a0();
 
 // FUNCTION: RALLYTROPHY 0x48f6b0
-// SYMBOL: _$E19
+// SYMBOL: _$E20
 typedef void Generated_48f6b0();
 
 // Module end: the guard-bit initialiser of the STL header statics and its
 // atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48fdf0
-// SYMBOL: _$E28
+// SYMBOL: _$E29
 typedef void Generated_48fdf0();
 
 // FUNCTION: RALLYTROPHY 0x48fe10
-// SYMBOL: _$E27
+// SYMBOL: _$E28
 typedef void Generated_48fe10();
 
 // FUNCTION: RALLYTROPHY 0x48f6f0

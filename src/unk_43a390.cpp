@@ -517,19 +517,8 @@ public:
     float fields[5];
 };
 #endif
-struct LL_Vec {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value);
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-};
 #pragma comment(linker, "/alternatename:??0LL_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0LL_Rect@@QAE@ULL_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-#pragma comment(linker, "/alternatename:?Insert@LL_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-typedef char LL_VectorLayoutCheck[sizeof(LL_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 // 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
 // (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
 static float LL_TitleX = 54.0f;
@@ -554,19 +543,19 @@ void LobbyScreen::Layout()
     bottom.x = LL_X + 420.0f;
     bottom.y = LL_Step + y;
     UIRect* r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((LL_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
     top.x = LL_X;
     bottom.x = LL_X + 420.0f;
     top.y = LL_Step + y;
     bottom.y = (LL_Step + LL_Step) + y;
     r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((LL_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
     top.x = LL_X;
     bottom.x = LL_X + 200.0f;
     top.y = LL_BackY - LL_BackMargin;
     bottom.y = LL_BackY + 42.0f;
     r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((LL_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
 }
 
 // 2026-12-23 (iteration 321): the members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register

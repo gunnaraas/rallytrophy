@@ -8,6 +8,11 @@
 #include "rallytrophy.h"
 class RenderDevice;
 class ModelObject;
+class CacheInsertList : public List<void*> {
+public:
+    void InsertAfter(Node* previous, void* mesh); // 0x4aed60
+    void Reset();                                 // 0x4aecb0: recycles every node
+};
 // Typed view of CarModelCache's opaque storage; same 0x3c-byte layout.
 class ModelCacheState {
 public:

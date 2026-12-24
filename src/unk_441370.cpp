@@ -19,6 +19,7 @@
 #include "unk_44b930.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "input_state.h"
 #include "config_type.h"
 #include <math.h>
 #include <stdlib.h>
@@ -27,13 +28,7 @@
 
 // ---- Group TS-A ----
 // The file's one static: the black text colour used by DrawDescription (original: 0x441370-0x4413a0).
-class TA_Black {
-public:
-    TA_Black(DWORD argb) { value = argb; }
-    ~TA_Black() {}
-    DWORD value;
-};
-TA_Black g_infoTextColor(0xff000000);  // 0x508c14
+Color g_infoTextColor(0xff000000);  // 0x508c14
 
 
 // ---- from group draft W2 ----
@@ -127,7 +122,6 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
 
 extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 extern char g_emptyString[];            // empty text buffer [0x5070b0]
-void TD_FloatToText(char* out, float value); // 0x401000: "123.4"
 
 // The records table inside the game object (Game+0x5c30).
 // 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
@@ -199,88 +193,8 @@ struct TSE_WarpPoint {
     float x, y;
 };
 
-
-// A view of std::string whose assign(const char*) is expanded by hand (see C_Str in unk_445e80.cpp): _Grow stays an
-// out-of-line call (0x402980) and the terminator is written inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TSE_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void AssignInline(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        unsigned int total;
-        if (n > 0 && Grow(total = len + n, false)) {
-            std::char_traits<char>::copy(ptr + len, s, n);
-            ptr[len = total] = 0;
-        }
-    }
-};
-
-// std::string with its copy constructor (0x408a80) and destructor (0x430720) out of line: the by-value RallyInfo copy
-// expands only the first two string copies inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TSE_Str16 {
-    TSE_Str16(const TSE_Str16& other);   // 0x408a80
-    ~TSE_Str16();                       // 0x430720
-    BYTE data[16];
-};
-
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct TSE_StrCp {
-    TSE_StrCp(const TSE_StrCp& o)
-    {
-        alloc[0] = o.alloc[0];
-        Tidy(false);
-        Assign(o, 0, std::string::npos);
-    }
-    ~TSE_StrCp();
-    void Tidy(bool b);                                       // 0x402700
-    void Assign(const TSE_StrCp& o, unsigned int p, unsigned int n); // 0x4024f0
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len, res;
-};
-// RallyInfo (include/unk_441370.h) with the seven string arrays as TSE_Str16: same layout, used for the by-value call.
-struct TSE_RallyInfo {
-    TSE_StrCp name;
-    TSE_StrCp description;
-    int numStages, numNovice, numIntermediate, numExpert, numArcade, firstArcade;
-    float length[12];
-    TSE_Str16 stageName[12];
-    TSE_Str16 lengthText[12];
-    TSE_Str16 timeText[12];
-    TSE_Str16 surfaceText[12];
-    TSE_Str16 recordTime[12];
-    TSE_Str16 recordSpeed[12];
-    TSE_Str16 recordTopSpeed[12];
-    int carClass[3];
-    Sprite* photo;
-    Sprite* stageInfo[12];
-};
-typedef char TSE_SizeCheck[sizeof(TSE_RallyInfo) == 0x5e8 ? 1 : -1];
-class TSE_View : public TrackSelectMenu {
-public:
-    void DrawRallyV(TSE_RallyInfo info); // 0x445870
-};
-
+// 2026-12-24 (iteration 340): the stand-ins for Run (TSE_Str, TSE_Str16, TSE_StrCp, TSE_RallyInfo, TSE_View) are gone. Previous lines:
+// commit 1742f9c1.
 // Layout values of the 1024x768 design space. The original keeps them in .rdata as data objects (0x4e184c..0x4e18a4),
 // so they stay loads (`fld [const]; fmul [scale]`) instead of folding into the multiply.
 static const float TSE_LISTY = 262.0f;  // 0x4e184c: first row
@@ -406,6 +320,7 @@ public:
 #endif
 #include "hit_rects.h"
 #include "game_options.h"
+#include "unk_401000.h"
 ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
     { "CountryText_UpperLeft", CONFIG_VECTOR2 },
     { "CountryText_LowerRight", CONFIG_VECTOR2 },
@@ -709,14 +624,14 @@ void TrackSelectMenu::LoadRallyData()
             } else {
                 unitText = 0xc;
             }
-            TD_FloatToText(text, speed);
+            FormatOneDecimal(text, speed);
             info->recordTime[k] += " (";
             info->recordTime[k] += text;
             info->recordTime[k] += " ";
             info->recordTime[k] += GetText(unitText);
             info->recordTime[k] += ")";
             if (topSpeed > 1.0f) {
-                TD_FloatToText(text, topSpeed);
+                FormatOneDecimal(text, topSpeed);
                 info->recordSpeed[k] = text;
                 info->recordSpeed[k] += " ";
                 TD_S(info->recordSpeed[k]).AppendD(GetText(unitText));
@@ -817,14 +732,14 @@ int TrackSelectMenu::GetStageCount(int rally1)
 {
     int count;
     if (g_networkGame) {
-        return rally[rally1 - 1].numExpert;
+        return GetNumExpert(rally1);
     }
     switch (g_difficulty) {
     case 1:
         count = rally[rally1 - 1].numIntermediate;
         break;
     case 2:
-        count = rally[rally1 - 1].numExpert;
+        count = GetNumExpert(rally1);
         break;
     default:
         count = rally[rally1 - 1].numNovice;
@@ -896,14 +811,10 @@ public:
     };
 };
 
-// Inlining depth 2: depth 1 kept the by-value RallyInfo name/description copies out of line (nested copy ctor = depth 2).
-#pragma inline_depth(2)
 // FUNCTION: RALLYTROPHY 0x443790
 // Run: the 4 rows go through the jump table at 0x444c30; the rally goes to DrawRally by value.
-// The name-print block reads scaleX/scaleY through a float* pair (fakematch).
-// 2026-12-24 (iteration 340): with std::string and DrawRally(rally[curRally]) the budget needs 9 to 21 more inline sites after the last use of
-// `buf` (computed with inlsim.py); not found yet.
-// Inline budget: TSE_Str (hand-expanded assign/append) and TSE_RallyInfo (out-of-line string-array copies);
+// 2026-12-24 (iteration 340): std::string, DrawRally(rally[curRally]) and the accessors of include/input_state.h and glyph_font.h; no inline_depth
+// pragma and no pointer pair for the two scales any more. Previous lines: commit 1742f9c1.
 // DrawSelector's `selected` is int.
 // History: analysis/history/unk_441370.md
 int TrackSelectMenu::Run()
@@ -939,8 +850,8 @@ int TrackSelectMenu::Run()
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            SetLeftPressed(0);
+            SetRightPressed(0);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
@@ -958,7 +869,7 @@ int TrackSelectMenu::Run()
                 m_selected = 3;
             }
         }
-        if (g_keyPressed[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             done = 1;
         }
         if (!g_renderDevice->m_active) {
@@ -966,7 +877,7 @@ int TrackSelectMenu::Run()
             continue;
         }
         wait = 0;
-        if (g_keyPressed[VK_RETURN]) {
+        if (GetKeyPressed(VK_RETURN)) {
             if (m_selected == 2) {
                 m_game->Play(1);
                 picked = 1;
@@ -977,10 +888,10 @@ int TrackSelectMenu::Run()
             }
         }
         int vert = 0;
-        if (g_keyPressed[VK_DOWN]) {
+        if (GetKeyPressed(VK_DOWN)) {
             vert = 1;
         }
-        if (g_keyPressed[VK_UP]) {
+        if (GetKeyPressed(VK_UP)) {
             vert--;
         }
         if (vert != 0) {
@@ -1037,14 +948,14 @@ int TrackSelectMenu::Run()
             m_game->Play(0);
         }
         int horiz = 0;
-        if (g_keyPressed[VK_LEFT]) {
+        if (GetKeyPressed(VK_LEFT)) {
             horiz = -1;
         }
-        if (g_keyPressed[VK_RIGHT]) {
+        if (GetKeyPressed(VK_RIGHT)) {
             horiz++;
         }
-        if (g_leftButtonPressed) {
-            HudPoint mouse = *(HudPoint*)&g_mouseX;
+        if (GetLeftPressed()) {
+            HudPoint mouse = GetMouseCursor();
             if (m_items[4]->Contains(mouse)) {
                 horiz--;
             }
@@ -1101,13 +1012,13 @@ int TrackSelectMenu::Run()
             g_renderDevice->EnableLights(0);
             m_game->DrawVideo(0);
             text->SetColorObj(Color(g_menuTitleColor));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
+            text->SetScaleX(g_screenScaleX * 2.0f);
+            text->SetScaleY(g_screenScaleY * 2.0f);
             text->Print(g_renderDevice, TSE_TITLEX * g_screenScaleX, TSE_TITLEY * g_screenScaleY, GetText(0x101), 0, 1.0f,
                         1.0f);
             text->SetScale(g_screenScaleX, g_screenScaleY);
             DrawTrackBook();
-            ((TSE_View*)this)->DrawRallyV(*(TSE_RallyInfo*)&rally[curRally]);
+            DrawRally(rally[curRally]);
             double yd = TSE_LISTY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
@@ -1119,9 +1030,9 @@ int TrackSelectMenu::Run()
                 bool selected = (m_selected == i);
                 Color col;
                 HudPoint one;
-                if (selected) { col.value = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
-                else { col.value = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
-                text->color.value = col.value;
+                if (selected) { col = g_menuSelectedColor; one.x = 1.0f; one.y = 1.0f; }
+                else { col = g_menuItemColor; one.x = 1.0f; one.y = 1.0f; }
+                text->SetColorObj(col);
                 std::string buf;
                 char number[32];
                 switch (i) {
@@ -1129,20 +1040,20 @@ int TrackSelectMenu::Run()
                     text->Print(g_renderDevice, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curRally + 1, number, 10);
-                    ((TSE_Str*)&buf)->AssignInline(number);
-                    ((TSE_Str*)&buf)->Append("/");
+                    buf = number;
+                    buf += "/";
                     itoa(availableRallies, number, 10);
-                    ((TSE_Str*)&buf)->Append(number);
+                    buf += number;
                     DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curRally, 0, availableRallies - 1);
                     break;
                 case 1:
                     text->Print(g_renderDevice, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
                     x = TSE_COUNTX * sx;
                     itoa(curStage - lo + 1, number, 10);
-                    ((TSE_Str*)&buf)->AssignInline(number);
-                    ((TSE_Str*)&buf)->Append("/");
+                    buf = number;
+                    buf += "/";
                     itoa(hi - lo + 1, number, 10);
-                    ((TSE_Str*)&buf)->Append(number);
+                    buf += number;
                     DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curStage, lo, hi);
                     break;
                 case 2:
@@ -1157,17 +1068,17 @@ int TrackSelectMenu::Run()
                 }
                 y = TSE_STEP * sy + y;
             }
-            text->color.value = g_infoTextColor.value;
             // fakematch (resolved 2026-12-24, iteration 340): scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
             // 2026-12-24 (iteration 340): SetScale with one named constant gives the same code. Previous lines: commit 2e8ec187.
-            const float nameScale = 0.85f;
-            float oldX = text->scaleX;
-            float oldY = text->scaleY;
-            text->SetScale(oldX * nameScale, oldY * nameScale);
+            // 2026-12-24 (iteration 341): through the font's accessors; the named constant is not needed.
+            text->SetColorObj(g_infoTextColor);
+            float oldX = text->GetScaleX();
+            float oldY = text->GetScaleY();
+            text->SetScale(oldX * 0.85f, oldY * 0.85f);
             text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
-            text->scaleX = oldX;
-            text->scaleY = oldY;
+            text->SetScaleX(oldX);
+            text->SetScaleY(oldY);
             if (m_selected != 0 && g_gameMode >= MODE_SINGLE_STAGE) {
                 DrawDetails();
             } else {
@@ -1183,8 +1094,8 @@ int TrackSelectMenu::Run()
             g_renderDevice->Present();
         }
         g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
     int r = m_selected;
     if (mode) {
@@ -1192,13 +1103,12 @@ int TrackSelectMenu::Run()
     } else {
         lastStage = curStage - lo;
     }
-    if (done || g_quitRequested) {
+    if (done || GetQuitRequested()) {
         r = -1;
         m_game->Play(2);
     }
     return r;
 }
-#pragma inline_depth()
 
 // FUNCTION: RALLYTROPHY 0x444c40
 // original: FUN_00444c40
@@ -1402,6 +1312,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 // The separate right/bottom temporaries and GPR bit copies preserve the target's shared-coordinate stores; the UV
 // assignments follow the target's store sequence.
 // History: analysis/history/unk_441370.md
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (422 of 434 bytes, 140 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void TrackSelectMenu::DrawTrackBook()
 {
     HudPoint pos[4];

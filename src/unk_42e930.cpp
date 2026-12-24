@@ -427,3 +427,26 @@ typedef void Generated_4303b0();
 // FUNCTION: RALLYTROPHY 0x4303d0
 // SYMBOL: _$E22
 typedef void Generated_4303d0();
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void GameScreen24FC::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}
+
+// The linker folded this copy with SlotMenu::RefreshSlots 0x450920 (2026-12-24, iteration 340).
+void GameScreen24FC::RefreshSlots()
+{
+    for (int i = 0; i < 8; i++) {
+        m_game->save->GetSlotInfo(i, &records[i]);
+        if (records[i].kind) {
+            labels[i + 2].text = records[i].name;
+        } else {
+            labels[i + 2].text = GetText(0x27);
+        }
+    }
+}

@@ -69,6 +69,9 @@ public:
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
+    // 2026-12-24 (iteration 340): accessors; the string operations of Run need their inline call sites (see include/input_state.h).
+    const std::string& GetName(int row) const { return name[row]; }
+    int GetIcon(int row) const { return icon[row]; }
 
     MenuLabel labels[8];               // 0x20: [0..5] "Player n:", [6] Continue (text 0x17), [7] Back (text 0x18)
     MenuLabel positions[6];            // 0x140: only x/y written by the constructor

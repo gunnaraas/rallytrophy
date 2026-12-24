@@ -9,29 +9,9 @@
 
 class Wheel;
 
-// A std::string (VC6 layout) as the Wheel constructor assigns its name: _Grow stays out of line (0x402980) while the
-// rest of assign is expanded inline.
-// 2026-12-15 (iteration 222): Wheel::Wheel now assigns its name as a real std::string (Name() below); the view stays only
-// for unk_45e480.cpp's ObjectName (a real assign there inlines more and costs the NONMATCHING Car ctor ~200 bytes).
-// 2026-12-15 (iteration 207): the Wheel header's own names WheelNameString / WheelTyreSurface (they were NameString /
-// TyreSurface, renamed by a #define in unk_45e480.h; unk_4666a0.h and unk_465e90.h have different types of those names).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct WheelNameString {
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            ptr[len = n] = 0;
-        }
-    }
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+// 2026-12-24 (iteration 340): WheelNameString had no user left (the names in Car::Car are assigned as std::string). Previous lines: commit 14e29c31.
+// 2026-12-15 (iteration 207): the Wheel header's own name WheelTyreSurface (it was TyreSurface, renamed by a #define in unk_45e480.h;
+// unk_465e90.h has a different type of that name).
 
 // 4x4 matrix with an empty constructor and destructor (the steering and spin matrices of UpdateSpinMatrix, and the
 // tire object's matrix).
@@ -221,6 +201,11 @@ public:
     // 2026-12-20 (iteration 280): side is the wheel's index on the car (Car::Car sets wheel[i].side = i; UpdateForces flips the lateral force for 2 / 3, the
     // particle spawners test 1 / 2; ParticleWheel::mode / ParticleCar::surfaceKind were views of it).
     int side;                          // 0x2a8
+    // 2026-12-24 (iteration 341): accessors for the brake damage and the steering angle. Previous lines: commit a8c87605.
+    float BrakeDamage() const { return brakeDamage; }
+    float Steer() const { return steer; }
+    void SetBrakeDamage(float damage) { brakeDamage = damage; }
+    void SetSteer(float angle) { steer = angle; }
     float load;                        // 0x2ac
     // 2026-12-23 (iteration 319): InvRadius() added; Axle() / Up() / Forward() retired (they doubled SceneNode::local.Row(0 / 1 / 2)). Previous lines: commit 729ce7f3.
     float InvRadius() const { return invRadius; }

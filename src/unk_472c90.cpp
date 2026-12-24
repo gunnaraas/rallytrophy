@@ -10,6 +10,7 @@
 #include "unk_472c90.h"
 #include "unk_479170.h"
 #include "scene_object.h"
+#include "texture_cache.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -30,7 +31,7 @@ static inline void ClearVec(Vec3* p)
 // are read back through dropMesh/splashMesh (the local from new Mesh is used only for the material and array
 // stores); that gives the original reload placement without volatile. queryKind is set by the TrackQuery member
 // constructor, which puts its store between the vector init and the member's EH state.
-RainEffect::RainEffect(TextureLoader* loader, int dropCount_, int splashCount_)
+RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCount_)
 {
     dropCount = dropCount_;
     dropDrawCount = dropCount_;

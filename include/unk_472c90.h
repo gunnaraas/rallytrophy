@@ -88,12 +88,11 @@ struct TrackQuery {
 
 class RainEffect : public WeatherEffect {
 public:
-    RainEffect(TextureLoader* loader, int drops, int splashes); // 0x472d00
+    RainEffect(TextureCacheState* loader, int drops, int splashes); // 0x472d00
     virtual ~RainEffect();             // 0x4732f0 (scalar deleting dtor 0x4732d0)
     virtual void Update(RenderDevice* device, Camera* camera, int a, int b, float dt); // 0x473470
     void InitDrops();                  // 0x4733d0
 
-    Sprite* material;                  // 0x04
     DynamicMesh* dropMesh;                    // 0x08
     DynamicMesh* splashMesh;                  // 0x0c
     int dropCount;                     // 0x10

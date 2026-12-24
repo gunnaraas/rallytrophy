@@ -24,17 +24,6 @@
 #include "x87_cross.h"
 #include "game_options.h"
 
-struct StagePointCopy {
-    float x, y, z;
-    StagePointCopy(const Vec3& source)
-    {
-        *(int*)&y = *(const int*)&source.y;
-        x = source.x;
-        z = source.z;
-    }
-    ~StagePointCopy() {}
-};
-
 // ---- W3 helpers ----
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
@@ -47,6 +36,7 @@ static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 typedef void Generated_45ad10();
 
 // FUNCTION: RALLYTROPHY 0x45ad20
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // SYMBOL: _$E18
 // Dynamic initialiser body: DAT_00508f5c = 1.0f / 9.81f.
 typedef void Generated_45ad20();
@@ -55,7 +45,7 @@ typedef void Generated_45ad20();
 struct W3_Vec {
     float x, y, z;
 };
-W3_Vec* CrossProduct(W3_Vec* result, const W3_Vec& a, const W3_Vec& b); // cross product a x b (cdecl; returns its first argument)
+#include "cross_product.h"
 
 // 2026-12-15 (iteration 203): the file-local W3_Wheel is the real Wheel (include/unk_46c2c0.h): row0/row1/row2 are
 // axle/up/forward, `damage` is steer (+0x2a4).
@@ -181,9 +171,9 @@ struct W4_Vec3 {
     }
     void SetBits(const W4_Vec3& o)
     {
-        *(int*)&x = *(const int*)&o.x;
-        *(int*)&y = *(const int*)&o.y;
-        *(int*)&z = *(const int*)&o.z;
+        x = o.x;
+        y = o.y;
+        z = o.z;
     }
     void Set(const W4_Vec3& o)
     {
@@ -301,9 +291,9 @@ static __forceinline void W4_SubBits(Car* c)
 #endif
 static __forceinline void W4_CopyBits(Vec3& d, const ScenePoint& s)
 {
-    *(int*)&d.x = *(const int*)&s.x;
-    *(int*)&d.y = *(const int*)&s.y;
-    *(int*)&d.z = *(const int*)&s.z;
+    d.x = s.x;
+    d.y = s.y;
+    d.z = s.z;
 }
 
 // 2026-12-15 (iteration 215): BeginFrame / EndFrame / Update read the real Car members. The only view left is the int at Car+0x1bca8
@@ -1211,15 +1201,8 @@ void Car::UpdateSteering(float dt)
         float q = ang + v->rearCamberAngle;
         row3a[0] = cosf(q);
         v->wheel[3].local.m[1] = sinf(q);
-        W3_Vec tmp;
-        W3_Vec* r = CrossProduct(&tmp, *(W3_Vec*)&v->wheel[2].local.m[8], *(W3_Vec*)row2a);
-        v->wheel[2].local.m[4] = r->x;
-        v->wheel[2].local.m[5] = r->y;
-        v->wheel[2].local.m[6] = r->z;
-        r = CrossProduct(&tmp, *(W3_Vec*)&v->wheel[3].local.m[8], *(W3_Vec*)row3a);
-        v->wheel[3].local.m[4] = r->x;
-        v->wheel[3].local.m[5] = r->y;
-        v->wheel[3].local.m[6] = r->z;
+        v->wheel[2].local.up = CrossProduct(v->wheel[2].local.Row(2), v->wheel[2].local.Row(0));
+        v->wheel[3].local.up = CrossProduct(v->wheel[3].local.Row(2), v->wheel[3].local.Row(0));
     } else {
         sp1 = v->spring[2].compress;
         tb = v->rearCamberAngle;
@@ -1318,12 +1301,12 @@ void Car::EndFrame()
     Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
     if (cp) {
         {
-            StagePointCopy d(cp->position);
-            d.x -= position->x;
-            d.y -= position->y;
-            float dz = d.z - position->z;
-            *(volatile float*)&d.z = dz;
-            if (d.x * d.x + d.y * d.y + dz * dz < 100.0f) {
+            // 2026-12-24 (iteration 341): whole-vector operations and the squared distance in a variable (was StagePointCopy, now retired, and a
+            // volatile store of z). Previous lines: commit a8c87605.
+            Vec3 d = cp->position;
+            d -= *position;
+            float distanceSq = d.SquaredLength();
+            if (distanceSq < 100.0f) {
                 checkpoint = cp->index;
                 distanceDriven = ((W4_StageLength*)stage)->length - cp->distance;
             }
@@ -1677,6 +1660,7 @@ void Car::PhysicsStep(float dt)
 
 
 // FUNCTION: RALLYTROPHY 0x45c400
+// 2026-12-24 (iteration 341): the anti-roll forces are plain floats, stored front pair first. Previous lines: commit a8c87605.
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
 // Exact. The spring record is a compiler IV through W6_Spring* (the if/else damping products base it at vel), a
 // per-wheel `last` output pointer sits at the loop top (latch order), each asm transform has its own operand block,
@@ -1690,9 +1674,9 @@ void Car::ApplySuspensionForces()
     float front = W6_Roll(c->spring[1].compress, c->spring[0].compress, c->frontRollBar[c->setup[2]]);
     float rear = W6_Roll(c->spring[2].compress, c->spring[3].compress, c->rearRollBar[c->setup[2]]);
     float arb[4];
-    *(int*)&arb[3] = *(int*)&rear;
     arb[0] = front;
     arb[1] = -front;
+    arb[3] = rear;
     arb[2] = -rear;
     Wheel* w = &c->wheel[0];
     for (int i = 0; i < 4; i++, w++) {
@@ -2020,6 +2004,7 @@ static __forceinline void W7_Zero(Vec3& v)
 }
 
 // FUNCTION: RALLYTROPHY 0x45cc30
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-22 (iteration 309): 124 -> 23 differing (3623). Every scheduling hunk traced; they had separate causes, not one shifted window:
 // (1) `dir.x *= (k = -W7_kRay)` left an x87 copy entry (op 162) that took an integer slot in all three casts: one helper, W7_ScaleNegated.
 // (2) the right / fwd axes are stored through the body, the operand pointers a and b of the cross product come after (b's home store, no alias
@@ -2028,9 +2013,8 @@ static __forceinline void W7_Zero(Vec3& v)
 // (5) the query's box corners are Vec3 members (include/unk_418570.h), copied whole by SetBox: `push ecx; mov ecx,[stage]` before Collect needed one more
 // successor on mn.y's and mn.z's stores. Exact (23 -> 0). Previous lines: commit ce65cf7e.
 // History: analysis/history/unk_45ad10.md
-void Car::PlaceAt(StartPosition* start, void* world)
+void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
 {
-    W7_Car* v = (W7_Car*)this;
     // 2026-12-24 (iteration 336): the CarBody (was the W7_Body view). Previous lines: commit f36ec135.
     CarBody* body = this->body;
     int i;
@@ -2052,13 +2036,13 @@ void Car::PlaceAt(StartPosition* start, void* world)
     exhaust.Clear();
     mix0 = 0.5f;
     mix1 = 0.5f;
-    unk20a4 = 0;
-    unk20a0 = 0;
-    unk1f15c = 0;
+    shifting = 0;
+    shiftProgress = 0;
+    lastZone = 0;
     queue.Clear();
-    unk1f248 = 0;
+    zoneRingHead = 0;
     for (i = 0; i < 16; i++)
-        ring16[i] = 0;
+        zoneRing[i] = 0;
     W7_Zero(ctrl0);
     airborne = 0;
     // 2026-12-19 (iteration 274): stageRef.hits (previous line `stageRef.unk14f4 = 0;`: commit 893319e).
@@ -2090,15 +2074,15 @@ void Car::PlaceAt(StartPosition* start, void* world)
     for (i = 0; i < 4; i++)
         wheel[i].Reset();
 
-    ScenePoint pos = *(ScenePoint*)start;
-    pos += *(ScenePoint*)&((SceneTransform*)world)->m[4];
-    memcpy(&body->local.m[0], world, 64);
+    ScenePoint pos = start;
+    pos += world.Row(1);
+    memcpy(&body->local.m[0], &world, 64);
     body->local.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
     body->position = pos;
     SceneSphere sphere;
     ScenePoint top(pos);
     ScenePoint bottom(pos);
-    bottom -= *(ScenePoint*)&((SceneTransform*)world)->m[4] * W7_kRay;
+    bottom -= world.Row(1) * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
     float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->boundsA.d;
     sphere.radius = r;
@@ -2125,7 +2109,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
         for (i = 0; i < 4; i++) {
             Vec3 wp;
             {
-                const float* point = &v->wheel[i].local.x;
+                const float* point = &wheel[i].vec124.x;
                 const float* matrix = (const float*)&body->local.m[0];
                 float* result = (float*)&wp;
                 W7_TRANSFORM();
@@ -2181,7 +2165,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
             body->local.m[9] = rear - front;
             body->local.m[1] = 0;
             body->local.m[2] = 0;
-            body->local.m[10] = v->wheel[0].pos.z - v->wheel[2].pos.z;
+            body->local.m[10] = wheel[0].position.z - wheel[2].position.z;
             float* a = &body->local.m[8];
             const float* b = &body->local.m[0];
             W7_Normalize(a);
@@ -2196,7 +2180,7 @@ void Car::PlaceAt(StartPosition* start, void* world)
     for (i = 0; i < 4; i++) {
         Vec3 wp;
         {
-            const float* point = &v->wheel[i].local.x;
+            const float* point = &wheel[i].vec124.x;
             const float* matrix = (const float*)&body->local.m[0];
             float* result = (float*)&wp;
             W7_TRANSFORM();
@@ -2221,11 +2205,11 @@ void Car::PlaceAt(StartPosition* start, void* world)
     rr *= W7_kTyreScale;
     for (i = 0; i < 4; i++) {
         Vec3 wp;
-        W7_Wheel* w = &v->wheel[i];
+        Wheel* w = &wheel[i];
         float a = spring[i].suspMax + tireRadius;
         float rh = tireRadius;
         float len = a + W7_kOne;
-        ScenePoint qp(w->local);
+        ScenePoint qp(w->vec124);
         qp.y += rr;
         {
             const float* point = (const float*)&qp;
@@ -2244,42 +2228,42 @@ void Car::PlaceAt(StartPosition* start, void* world)
         float c = base + (dist + rr - qp.y);
         if (c < 0.0f)
             c = 0.0f;
-        w->distance = c;
+        w->radius = c;
         float e;
         if (dist > a) {
-            w->contact = 0;
+            w->active = 0;
             e = a - rh;
         } else {
-            w->contact = 1;
+            w->active = 1;
             e = dist - rh;
             if (e < 0.0f)
                 e = 0.0f;
         }
-        float f = w->local.y - e;
+        float f = w->vec124.y - e;
 #if 0 // 2026-12-17 (iteration 260): the clamp reads the minimum length through CarSpring::MinLength() (include/unk_45e480.h). Old lines:
         float top = spring[i].suspMin;
-        float g = w->local.y - top;
+        float g = w->vec124.y - top;
         if (f > g)
             f = g;
 #endif
-        if (f > w->local.y - spring[i].MinLength())
-            f = w->local.y - spring[i].MinLength();
-        spring[i].compress = w->local.y - f;
+        if (f > w->vec124.y - spring[i].MinLength())
+            f = w->vec124.y - spring[i].MinLength();
+        spring[i].compress = w->vec124.y - f;
         spring[i].vel = 0;
-        v->hitNormal[i].x = 0;
-        v->hitNormal[i].z = 0;
-        v->hitNormal[i].y = 1.0f;
-        w->z27c = 0;
-        w->z280 = 0;
-        w->z284 = 0;
-        w->z288 = 0;
-        w->z28c = 0;
+        hitNormal[i].x = 0;
+        hitNormal[i].z = 0;
+        hitNormal[i].y = 1.0f;
+        w->unk27c = 0;
+        w->extraTorque = 0;
+        w->spin = 0;
+        w->slipA = 0;
+        w->slipB = 0;
         wheelSurface[i] = 0;
         lastLoad[i] = 0;
         skid[i].Expire();
-        w->pos.y = f;
-        if (w->contact) {
-            ScenePoint u(w->pos);
+        w->position.y = f;
+        if (w->active) {
+            ScenePoint u(w->position);
             u.y -= tireRadius - rr;
             {
                 const float* trans = (const float*)&this->body->position;
@@ -2288,16 +2272,16 @@ void Car::PlaceAt(StartPosition* start, void* world)
                 float* result = (float*)&wp;
                 W7_TRANSFORM_ADD();
             }
-            if (!q->ContactList(rr + 0.01f, &wp, &v->hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
-                w->contact = 0;
+            if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+                w->active = 0;
             } else {
-                int s = v->stage->surfaceType[wheelSurface[i]];
-                w->normal = v->hitNormal[i];
-                w->surface = (BYTE*)&tyreSurface[s];
-                w->f328 = W7_PassFloat(v->stage->value[wheelSurface[i]]);
-                const W7_Pair* pr = &v->stage->pair[wheelSurface[i]];
-                w->grip0 = pr->a;
-                w->grip1 = pr->b;
+                int s = ((W7_Stage*)stageRef.stage)->surfaceType[wheelSurface[i]];
+                w->normal = hitNormal[i];
+                w->surface = (WheelTyreSurface*)&tyreSurface[s];
+                w->friction = W7_PassFloat(((W7_Stage*)stageRef.stage)->value[wheelSurface[i]]);
+                const W7_Pair* pr = &((W7_Stage*)stageRef.stage)->pair[wheelSurface[i]];
+                w->params.x = pr->a;
+                w->params.y = pr->b;
             }
         }
     }

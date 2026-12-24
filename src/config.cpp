@@ -140,8 +140,6 @@ void Config::Close()
 // Parses one quoted string: the text between the first two '"' characters of the statement.
 // Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
 // budget just before the second throw's filename string and calls assign() there.
-// Matches with two discarded size() calls (fakematch below): they spend the inline budget so the second throw's
-// filename temp stays an out-of-line assign(), as in the original.
 // History: analysis/history/config.md
 void Config::ParseString(ConfigStringEntry* entry)
 {

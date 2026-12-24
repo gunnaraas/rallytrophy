@@ -15,9 +15,9 @@
 #include "unk_4acd60.h"
 #include "x87_xform.h"
 #include "draw_queue.h"
+#include "fpu_control.h"
+#include "unk_4b3050.h"
 
-unsigned short __cdecl SaveSceneControlWord();             // 0x4a7da0
-void __cdecl RestoreSceneControlWord(unsigned short word); // 0x4a7d90
 
 // 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
 inline void DrawQueue::Add(MeshChunk* const& chunk)
@@ -125,7 +125,7 @@ void ModelObject::UpdateBounds()  // 0xc
 {
     boundsB = boundsA;
     if (firstChild) {
-        unsigned short savedWord = SaveSceneControlWord();
+        unsigned short savedWord = GetFpuControlWord();
         for (SceneNode* node = firstChild; node; node = node->next)
             node->UpdateBounds();
         for (SceneNode* child = firstChild; child; child = child->next) {
@@ -150,7 +150,7 @@ void ModelObject::UpdateBounds()  // 0xc
         boundsB.c.x *= 0.5f;
         boundsB.c.y *= 0.5f;
         boundsB.c.z *= 0.5f;
-        RestoreSceneControlWord(savedWord);
+        SetFpuControlWord(savedWord);
     }
 }
 
@@ -176,7 +176,7 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
     if (queue) {
-        int lightState = GetLightState();
+        int lightState = SpecialsMask(this);
         if (flags & 4) {
             ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
@@ -319,7 +319,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
-    int lightState = GetLightState();
+    int lightState = SpecialsMask(this);
     if (mesh) {
         std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();

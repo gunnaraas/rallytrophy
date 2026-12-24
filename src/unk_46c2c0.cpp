@@ -168,37 +168,35 @@ void Wheel::LoadModel(const MeshModel* mesh)
     tire.name = "tire mesh";
 }
 
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline float WrapAngle(float x) { return (float)fmod(x, 6.2831854820251465); }
 
 // FUNCTION: RALLYTROPHY 0x46c550
+// 2026-12-24 (iteration 341): plain sums on the member (was a volatile store). Previous lines: commit a8c87605.
 // The volatile pre-fmod store and nested result assignment preserve the target store order; see
 // docs/analysis/wheel-spin-matrix.md.
 void Wheel::UpdateSpinMatrix(float dt)
 {
-    *(volatile float*)&angle = dt * spin + angle;
-    float a;
-    angle = (a = WrapAngle(angle));
+    angle += dt * spin;
+    angle = WrapAngle(angle);
     RawMatrix steerMatrix;
     RawMatrix spinMatrix;
     steerMatrix.SetIdentity();
     steerMatrix.FromAxisAngle(Vec3(0, 0, 1.0f), steer * 0.0872664675116539f);
-    spinMatrix.FromEuler(a, 0, 0);
+    spinMatrix.FromEuler(angle, 0, 0);
     tire.local.Multiply(&steerMatrix, &spinMatrix); // 2026-12-15 (iteration 237): SceneNode::local (was the view's matrix)
 }
 
 // FUNCTION: RALLYTROPHY 0x46c6b0
+// 2026-12-24 (iteration 341): the vectors are cleared and set as Vec3 (was a volatile store). Previous lines: commit a8c87605.
 // original: FUN_0046c6b0
 // Evidence: ev_0c15dff8d085af1e417247cb7b4733d3841de445d06b0ae4852cb5506bd89e1e
 // Pin the first three stores before the shared 1.0f constant load.
 void Wheel::Reset()
 {
     // 2026-12-24 (iteration 340): only the x store needs the volatile cast. Previous lines: commit 2e8ec187.
-    forceA.z = 0;
-    forceA.y = 0;
-    *(volatile int*)&forceA.x = 0;
-    torqueB.z = 0;
-    torqueB.y = 0;
-    torqueB.x = 0;
+    SetZero(forceA);
+    SetZero(torqueB);
     unk27c = 0;
     extraTorque = 0;
     spin = 0;
@@ -210,9 +208,7 @@ void Wheel::Reset()
     gripForce = 0;
     params.z = 0;
     driveShare = 1.0f;
-    normal.x = 0;
-    normal.y = 1.0f;
-    normal.z = 0;
+    normal = Vec3(0, 1.0f, 0);
     surface = 0;
     unk30c = 0;
     ffCentering = 0;

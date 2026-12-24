@@ -86,11 +86,6 @@ public:
 };
 #endif
 // 2026-12-24 (iteration 336): H2c_UIRect was the UIRect, H2c_Corner the HudPoint. Previous lines: commit f36ec135.
-// vector<UIRect*>::operator[] kept out of line (0x4242f0).
-class H2c_Items {
-public:
-    UIRect*& Get(int index);       // 0x4242f0
-};
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
@@ -121,6 +116,8 @@ public:
     unsigned int len;
     unsigned int reserve;
 };
+// 2026-12-24 (iteration 340): with twelve plain push_backs and std::string LoadLayout needs 14 to 18 more inline sites after the last one (or
+// a caller size 480 nodes smaller) for the original's ten calls; what they were is not known. H2c_Items (operator[]) is gone: plain items[i].
 // std::vector<UIRect*> (same layout) whose insert(pos, x) (0x4293c0) stays out of line: the original expands it only for
 // the last two rectangles.
 class H2c_Vector {
@@ -145,7 +142,7 @@ public:
         items.push_back(rect); \
     } while (0)
 // Moves item i up by 42 design pixels (vector::operator[] stays out of line here; the corner temporaries carry EH states).
-#define H2c_ITEM(i) ((H2c_Items&)items).Get(i)
+#define H2c_ITEM(i) items[i]
 #define H2c_RAISE(i) \
     do { \
         H2c_ITEM(i)->SetTopLeft(HudPoint(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \

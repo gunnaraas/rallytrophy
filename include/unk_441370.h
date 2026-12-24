@@ -32,13 +32,7 @@ struct RallyInfo {
 };
 
 
-// A 2D point with an empty inline constructor and no destructor: the two in TrackSelectMenu take an inline site each in its constructor
-// (the budget then leaves the first string's _Tidy a call) but have no unwind state in the original. Its real name is not known.
-struct MenuPoint {
-    MenuPoint() {}
-    void Set(float px, float py) { x = px; y = py; }
-    float x, y;
-};
+#include "menu_point.h"
 
 extern ConfigKey g_trackInfoKeys[];       // info.ini keys (66 entries, Setup) [0x4f92c8]
 
@@ -58,6 +52,13 @@ public:
     int GetArcadeStageCount(int rally); // 0x4436b0
     // 2026-12-24 (iteration 340): the "per-stage records" at Game+0x3680 (stride 0x5e8, index from 1) are this field of rally[n - 1].
     int GetFirstArcadeStage(int n) { return rally[n - 1].firstArcade; }
+    int GetNumExpert(int n) { return rally[n - 1].numExpert; }
+    int GetNumArcade(int n) { return rally[n - 1].numArcade; }
+    // 2026-12-24 (iteration 340): the stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
+    std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
+    std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
+    std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
+    int GetRecordCarClass(int n, int m) { return rally[n - 1].carClass[m - 1]; }
     int Open(MenuGame* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40

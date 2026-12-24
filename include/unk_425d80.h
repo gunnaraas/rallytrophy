@@ -9,4 +9,6 @@ struct CreditLine {
     char* text;          // 4: heap copy of the line text
 };
 
+void __fastcall RunCredits(class Game* game); // 0x425e50: the credits screen
+
 #endif

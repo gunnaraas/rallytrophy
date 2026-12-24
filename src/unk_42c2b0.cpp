@@ -189,55 +189,9 @@ static float H4b_valueW = 270.0f;      // 0x4e1628
 // ---- from group draft H4d ----
 extern int DAT_004f7550[];             // per-class row count table
 
-// A std::string through its layout (allocator, pointer, length, reserve): the original keeps _Tidy (0x402700), _Grow
-// (0x402980) and _Xlen (0x4bd00b) out of line and expands assign/append/the destructor inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct H4D_Str {
-    H4D_Str(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); }
-    ~H4D_Str()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                len = total;
-                ptr[total] = 0;
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). Setup and Frame below keep theirs:
+// with MenuLabel::SetX/SetY, Sprite::SetColor and one more site after the labels Setup has the original's calls, 43 bytes of store order
+// differ; Frame needs the input accessors of input_state.h and one inline site between the selectors of cases 1 and 2 (not known).
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
@@ -603,6 +557,7 @@ static float H4c_base = 166.0f;    // 0x4e1610
 // std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call: VC6 spends its inline budget
 // per push_back site, so pinning the first three sites leaves the original's expansion (one size() call before the
 // growth arm, size() CSE-d in max()) for the last five. See study/FINDINGS.md.
+// 2026-12-24 (iteration 340): push_back at all sites is 1711 / 1704 bytes; the calls are right except one size() too many at the eighth site.
 class H4c_Vec {
 public:
     void insert(UIRect** pos, unsigned n, UIRect* const& x);
@@ -680,7 +635,7 @@ void GameScreen1E9C::BuildRects()
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::DrawRanking()
 {
-    H4D_Str line;
+    std::string line;
     Vec2 uv[4];
     Vec2 pos[4];
     Color color;
@@ -696,12 +651,12 @@ void GameScreen1E9C::DrawRanking()
     // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
     pos[1].x = pos[2].x = (H4D_X0 + 1024.0f) * g_screenScaleX;
     pos[2].y = pos[3].y = (H4D_Y0 + 512.0f) * g_screenScaleY;
-    color.value = 0xffffffff;
+    color = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
     g_renderDevice->SetMaterial(box);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
-    text->color.value = color.value;
+    text->SetColorObj(color);
     float y = H4D_HEADY * g_screenScaleY;
     float x = H4D_HEADX * g_screenScaleX;
     text->Printf(g_renderDevice, x, y, GetText(0x95));
@@ -717,20 +672,20 @@ void GameScreen1E9C::DrawRanking()
     text->Printf(g_renderDevice, x, y, GetText(0xb4));
     x = H4D_TITLEX * g_screenScaleX;
     y = H4D_RALLYY * g_screenScaleY;
-    line.Assign(GetText(0x19));
-    line.Append(": ");
-    line.Append(GetText(0xb4 + rally));
+    line = GetText(0x19);
+    line += ": ";
+    line += GetText(0xb4 + rally);
     text->Printf(g_renderDevice, x, y, line.c_str());
     x = H4D_TITLEX * g_screenScaleX;
     y = H4D_STAGEY * g_screenScaleY;
-    line.Assign(GetText(0xf9));
-    line.Append(": ");
+    line = GetText(0xf9);
+    line += ": ";
     if (mode == 0) {
         if (stage > 3) {
-            line.Append(GetText(0xb1 + rally * 10 + stage));
+            line += GetText(0xb1 + rally * 10 + stage);
         }
     } else {
-        line.Append(GetText(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage));
+        line += GetText(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage);
     }
     text->Printf(g_renderDevice, x, y, line.c_str());
     int n = carClass;
@@ -738,7 +693,7 @@ void GameScreen1E9C::DrawRanking()
         n = DAT_004f7550[n] + 1;
     }
     color.value = g_menuItemColor;
-    text->color.value = color.value;
+    text->SetColorObj(color);
     y = H4D_ROWY * g_screenScaleY;
     // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
     // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).

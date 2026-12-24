@@ -22,7 +22,6 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 
-extern "C" void __fastcall HostSendSettings(void* host); // T_56b0b8::FUN_00485400 (thiscall)
 
 // ---- from group draft Z3 ----
 static const float B2_titleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
@@ -51,19 +50,8 @@ public:
     float fields[5];
 };
 #endif
-struct NR_Vec {
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** end;
-    void Insert(UIRect** pos, unsigned int n, UIRect* const& value);
-    void InsertOne(UIRect** pos, UIRect* const& value) { Insert(pos, 1, value); }
-    void PushBack(UIRect* const& value) { InsertOne(last, value); }
-};
 #pragma comment(linker, "/alternatename:??0NR_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
 #pragma comment(linker, "/alternatename:??0NR_Rect@@QAE@UNR_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-#pragma comment(linker, "/alternatename:?Insert@NR_Vec@@QAEXPAPAVUIRect@@IABQAV2@@Z=?insert@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXPAPAXIABQAX@Z")
-typedef char NR_VectorLayoutCheck[sizeof(NR_Vec) == sizeof(std::vector<UIRect*>) ? 1 : -1];
 static float NR_Y = 262.0f;
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 static float NR_X = 54.0f;
@@ -141,7 +129,7 @@ int MenuScreenA48::Run(MenuGame* game, NetRace* session)
     do {
         result = Frame();
     } while (result != -1);
-    if (g_networkGame && g_netSession) HostSendSettings(g_netSession);
+    if (g_networkGame && g_netSession) g_netSession->HostSendSettings();
     return -1;
 }
 
@@ -331,26 +319,26 @@ void MenuScreenA48::BuildRects()
         top.y = y + (float)i * NR_Step;
         bottom.y = y + (float)(i + 1) * NR_Step;
         r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-        ((NR_Vec*)&m_items)->PushBack(r);
+        m_items.push_back(r);
     }
     top.x = NR_X;
     top.y = 607.0f;
     bottom.x = NR_X + 420.0f;
     bottom.y = NR_Step * 607.0f;
     r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
     r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
     r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
-    ((NR_Vec*)&m_items)->PushBack(r);
+    m_items.push_back(r);
 }
 
 // FUNCTION: RALLYTROPHY 0x43a360
@@ -363,3 +351,13 @@ typedef void Generated_43a380();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void MenuScreenA48::Draw(int) {}
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void MenuScreenA48::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

@@ -168,6 +168,7 @@ public:
     ReplayMenu replays;                // 0x29e4 (0x07)
     // 2026-12-15 (iteration 206): was `GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)`
     SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
+    SaveGame* GetSave() { return save; } // 2026-12-24 (iteration 340): SlotMenu::Frame reads it through this call (before the argument)
     // 2026-12-15 (iteration 206): was `GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)`
     ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
     GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
@@ -181,6 +182,7 @@ public:
     int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
     RaceSession session;               // 0x139080 (0x0d)
     // 2026-12-15 (iteration 235): the five fonts were declared TextRenderer* (the same class; include/glyph_font.h).
+    WrappedGlyphFont* GetBigText() const { return bigText; }
     WrappedGlyphFont* bigText;         // 0x1390b8
     // 2026-12-15 (iteration 241): was `WrappedGlyphFont* text1390bc;      // 0x1390bc` (the views GameView / MenuGame name it rankText).
     WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text (mpFont16)

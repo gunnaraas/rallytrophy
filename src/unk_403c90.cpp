@@ -87,7 +87,6 @@ public:
     BYTE data[0x4078];
 };
 #endif
-extern bool FileExists(const char* path);             // 0x4a6050
 
 // One car's record in the replay file (0x1d4 bytes).
 struct CarRecord {
@@ -186,7 +185,7 @@ bool ReplayFiles::Load(int index)
     name += num;
     name += ".dat";
     File* f;
-    if (!FileExists(name.c_str())) return false;
+    if (!File::Exists(name.c_str())) return false;
     {
         f = new File(name.c_str(), 0x81);
         int magic2, magic1;

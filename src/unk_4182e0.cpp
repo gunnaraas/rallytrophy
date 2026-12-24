@@ -16,10 +16,6 @@
 // BoundsNode (0x4182e0..0x418430), split off unk_416f30.cpp.
 extern int g_minSplitTriangles;  // 0x4f6048
 
-extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float* out); // closest point on triangle, returns dist^2
-float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
-#pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
-#pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
 extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
@@ -64,8 +60,8 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
         for (int j = 0; left; left--, j++) {
             int idx = idxs[j];
             const Tri& t = tris[idx];
-            const TVert* v = t.v[(t.sel >> sh) & 3];
-            if ((&v->x)[axis] > mid) {
+            TVert* v = t.v[(t.sel >> sh) & 3];
+            if (v->position[axis] > mid) {
                 idxs[j] = idxs[n];
                 idxs[n] = idx;
                 n++;
@@ -119,75 +115,73 @@ bool BoundsNode::Split(const TriMesh* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x418570
-void TriNode::FitAll(TriMesh* m)
+void BoundsNode::FitAll(const TriMesh* m)
 {
-    TriNode* n = this;
+    BoundsNode* n = this;
     do {
         n->FitBox(m);
-        n->Fit2(m);
-        if (n->child != 0) {
-            n->child->FitAll(m);
+        n->Split(m);
+        if (n->left != 0) {
+            n->left->FitAll(m);
         }
-        n = n->sibling;
+        n = n->right;
     } while (n != 0);
 }
 
 // Fits the node box around the vertices of the triangles in its index list.
 // FUNCTION: RALLYTROPHY 0x4185b0
-void TriNode::FitBox(TriMesh* m)
+void BoundsNode::FitBox(const TriMesh* m)
 {
     Tri* tris = m->tris;
-    TVert* first = tris[idx[0]].v[0];
-    mn[0] = first->x;
-    mn[1] = first->y;
-    mn[2] = first->z;
-    mx[0] = first->x;
-    mx[1] = first->y;
-    mx[2] = first->z;
+    TVert* first = tris[indices[0]].v[0];
+    min.x = first->position.x;
+    min.y = first->position.y;
+    min.z = first->position.z;
+    max.x = first->position.x;
+    max.y = first->position.y;
+    max.z = first->position.z;
     for (int i = 0; i < count; i++) {
-        Tri* t = &tris[idx[i]];
+        Tri* t = &tris[indices[i]];
         for (int k = 0; k < 3; k++) {
             TVert* v = t->v[k];
-            if (v->x < mn[0]) {
-                mn[0] = v->x;
-            } else if (v->x > mx[0]) {
-                mx[0] = v->x;
+            if (v->position.x < min.x) {
+                min.x = v->position.x;
+            } else if (v->position.x > max.x) {
+                max.x = v->position.x;
             }
-            if (v->y < mn[1]) {
-                mn[1] = v->y;
-            } else if (v->y > mx[1]) {
-                mx[1] = v->y;
+            if (v->position.y < min.y) {
+                min.y = v->position.y;
+            } else if (v->position.y > max.y) {
+                max.y = v->position.y;
             }
-            if (v->z < mn[2]) {
-                mn[2] = v->z;
-            } else if (v->z > mx[2]) {
-                mx[2] = v->z;
+            if (v->position.z < min.z) {
+                min.z = v->position.z;
+            } else if (v->position.z > max.z) {
+                max.z = v->position.z;
             }
         }
     }
 }
 
+// 2026-12-24 (iteration 340): the original wrote a constructor and a destructor (their users are new and delete expressions, 0x41b730 and 0x41b190).
 // FUNCTION: RALLYTROPHY 0x4186b0
-TriNode* TriNode::Ctor()
+BoundsTree::BoundsTree()
 {
-    Init();
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4186c0
-void TriNode::Dtor()
+BoundsTree::~BoundsTree()
 {
-    operator delete(idx);
-    Free();
+    delete[] indices;
 }
 
 // FUNCTION: RALLYTROPHY 0x4186e0
-bool TriNode::Build(TriMesh* m)
+bool BoundsTree::Build(const TriMesh* m)
 {
     int n = m->count;
     count = n;
     short* p = (short*)operator new(n * 2);
-    idx = p;
+    indices = p;
     int i = 0;
     if (0 < n) {
         do {
@@ -197,6 +191,6 @@ bool TriNode::Build(TriMesh* m)
         } while (i < n);
     }
     FitAll(m);
-    return child != 0;
+    return left != 0;
 }
 

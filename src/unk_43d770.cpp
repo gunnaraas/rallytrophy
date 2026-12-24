@@ -20,6 +20,8 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "input_state.h"
+#include "text_device.h"
 #include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
@@ -53,50 +55,9 @@ static float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 
 
 // ---- from group draft X4 ----
-class A4_Device : public RenderDevice {
-public:
-    int busy;                          // 0x2c
-    BYTE unk30[0x5c - 0x30];
-    int pending;                       // 0x5c: typed characters waiting
-};
 // The mouse-warp temporary: inline constructor and empty destructor (see SME_WarpPoint in unk_445e80.cpp).
 // 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
-// A view of std::string whose assign(const char*) is expanded by hand: the VC6 inline budget runs out part way through
-// Run, so the two sites differ (AssignB calls _Eos 0x402960, AssignC stores the length and terminator inline).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct A4_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    bool Grow(unsigned int n, bool trim);  // 0x402980
-    void Eos(unsigned int n);              // 0x402960
-    void Erase(unsigned int pos, unsigned int n); // 0x408de0
-    void AppendFill(unsigned int n, char c);      // 0x408d10
-    void Resize(unsigned int n)
-    {
-        n <= len ? Erase(n, std::string::npos) : AppendFill(n - len, 0);
-    }
-    void AssignB(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignC(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-};
-#define A4_STR(s) ((A4_Str*)&(s))
+// 2026-12-24 (iteration 340): the std::string stand-in A4_Str is gone (Run uses std::string). Previous lines: commit 1742f9c1.
 // Constants the original reads from .rdata as separate objects.
 static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
 static const float A4_ONE = 1.0f;
@@ -261,7 +222,7 @@ int PlayerNameMenu::Run()
     for (int k = 0; k < 6; k++) {
         editing[k] = 1;
     }
-    ((A4_Device*)g_renderDevice)->busy = 1;
+    ((TextInputDevice*)g_renderDevice)->textInput = 1;
     g_renderDevice->vf09();
     int wait = 0;
     while (PumpMessages(wait) && !done && !picked) {
@@ -270,12 +231,12 @@ int PlayerNameMenu::Run()
         if (net) {
             net->ServiceNetwork();
         }
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = GetMouseCursor();
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            SetLeftPressed(0);
+            SetRightPressed(0);
             hit = HitTest(mouse, 0, 7);
             if (hit != -1 && !typing) {
                 m_selected = hit;
@@ -288,14 +249,14 @@ int PlayerNameMenu::Run()
         wait = 0;
         int horiz = 0;
         int vert = 0;
-        if (g_keyPressed[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             if (!typing) {
                 done = 1;
             } else {
                 name[m_selected] = scratch;
                 typing = 0;
             }
-        } else if (g_keyPressed[VK_RETURN]) {
+        } else if (GetKeyPressed(VK_RETURN)) {
             if (m_selected == 7) {
                 done = 1;
                 continue;
@@ -310,37 +271,37 @@ int PlayerNameMenu::Run()
                 scratch = name[m_selected];
             } else {
                 typing = 0;
-                if (CheckCheatName(name[m_selected].c_str()) || name[m_selected] == "") {
+                if (CheckCheatName(GetName(m_selected).c_str()) || name[m_selected] == "") {
                     name[m_selected] = scratch;
                 }
             }
             g_renderDevice->vf09();
             if (editing[m_selected]) {
                 editing[m_selected] = 0;
-                A4_STR(name[m_selected])->AssignB("");
+                name[m_selected] = "";
             }
-        } else if (g_keyPressed[VK_LEFT]) {
+        } else if (GetKeyPressed(VK_LEFT)) {
             horiz = -1;
-        } else if (g_keyPressed[VK_RIGHT]) {
+        } else if (GetKeyPressed(VK_RIGHT)) {
             horiz = 1;
-        } else if (g_keyPressed[VK_DOWN]) {
+        } else if (GetKeyPressed(VK_DOWN)) {
             vert = 1;
             typing = 0;
-        } else if (g_keyPressed[VK_UP]) {
+        } else if (GetKeyPressed(VK_UP)) {
             vert = -1;
             typing = 0;
-        } else if (m_selected < rowCount && typing && ((A4_Device*)g_renderDevice)->pending > 0) {
+        } else if (m_selected < rowCount && typing && ((TextInputDevice*)g_renderDevice)->pending > 0) {
             unsigned char c = g_renderDevice->ReadChar();
             if (c == 8) {
-                int n = (int)name[m_selected].length() - 1;
+                int n = (int)GetName(m_selected).length() - 1;
                 if (n >= 0) {
-                    A4_STR(name[m_selected])->Resize(n);
+                    name[m_selected].resize(n);
                 }
             } else if ((c >= 0x21 && c <= 0x7e) || (c >= 0xc0 && c <= 0xff) || c == 0x20) {
-                if (name[m_selected].length() == 0x10) {
-                    A4_STR(name[m_selected])->Resize(0xf);
+                if (GetName(m_selected).length() == 0x10) {
+                    name[m_selected].resize(0xf);
                 }
-                A4_Str* t = A4_STR(name[m_selected]); t->AppendFill(1, c);
+                name[m_selected] += c;
             }
         }
         hit = HitTest(mouse, 0, 7);
@@ -372,7 +333,7 @@ int PlayerNameMenu::Run()
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
         }
-        if (g_leftButtonPressed) {
+        if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[7]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
@@ -401,7 +362,7 @@ int PlayerNameMenu::Run()
                     typing = 1;
                     if (editing[m_selected]) {
                         editing[m_selected] = 0;
-                        A4_STR(name[m_selected])->AssignC("");
+                        name[m_selected] = "";
                     }
                 }
             }
@@ -451,20 +412,20 @@ int PlayerNameMenu::Run()
                 col.value = selected ? g_menuSelectedColor : g_menuItemColor;
                 float ly = labels[i].y;
                 float lx = labels[i].x;
-                text->color.value = col.value;
-                text->Print(g_renderDevice, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
+                text->SetColorObj(col);
+                text->Print(g_renderDevice, lx, ly, labels[i].GetText().c_str(), 0, 1.0f, 1.0f);
                 if (i < rowCount) {
                     nameText->scaleX = g_screenScaleX * 1.5f;
                     ly = positions[i].y;
                     lx = positions[i].x;
-                    nameText->color.value = col.value;
-                    float s = g_screenScaleX * 490.0f / nameText->GetWidth(name[i].c_str(), 0);
+                    nameText->SetColorObj(col);
+                    float s = g_screenScaleX * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
                     if (s > 1.5f) {
                         s = 1.5f;
                     }
                     nameText->scaleX = s * g_screenScaleX;
                     nameText->scaleY = g_screenScaleY * 1.5f;
-                    nameText->Print(g_renderDevice, lx, ly, name[i].c_str(), 0, 1.0f, 1.0f);
+                    nameText->Print(g_renderDevice, lx, ly, GetName(i).c_str(), 0, 1.0f, 1.0f);
                     nameText->scaleX = g_screenScaleX * 1.5f;
                     nameText->scaleY = g_screenScaleY * 1.5f;
                     if (i == m_selected && typing) {
@@ -478,13 +439,13 @@ int PlayerNameMenu::Run()
                         }
                         if (blinkOn) {
                             nameText->scaleX = g_screenScaleX * 1.5f;
-                            float s2 = g_screenScaleX * 490.0f / nameText->GetWidth(name[i].c_str(), 0);
+                            float s2 = g_screenScaleX * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
                             if (s2 > 1.5f) {
                                 s2 = 1.5f;
                             }
                             nameText->scaleX = s2 * g_screenScaleX;
-                            lx = nameText->GetWidth(name[i].c_str(), 0) + lx;
-                            col.value = 0xffffff;
+                            lx = nameText->GetWidth(GetName(i).c_str(), 0) + lx;
+                            col = 0xffffff;
                             DrawTextCursor(g_renderDevice, lx, ly, col);
                             nameText->scaleX = g_screenScaleX * 1.5f;
                         }
@@ -495,8 +456,8 @@ int PlayerNameMenu::Run()
                 cell.y = ly - g_screenScaleY * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? g_menuSelectedColor : g_menuItemColor;
-                    text->color.value = col.value;
-                    DrawIconCell(text, &cells[icon[i]], cell.x, cell.y, selected, icon[i], 0, (int)A4_ICONS);
+                    text->SetColorObj(col);
+                    DrawIconCell(text, &cells[GetIcon(i)], cell.x, cell.y, selected, GetIcon(i), 0, (int)A4_ICONS);
                 }
             }
             DrawCursor(mouse);
@@ -504,18 +465,18 @@ int PlayerNameMenu::Run()
             g_renderDevice->Present();
         }
         g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
     int r = m_selected;
     DeleteItemRects();
-    ((A4_Device*)g_renderDevice)->busy = 0;
+    ((TextInputDevice*)g_renderDevice)->SetTextInput(0);
     for (int i = 0; i < 6; i++) {
-        memcpy(((ProfileNamesView*)g_playerProfile)->name[i], name[i].c_str(), strlen(name[i].c_str()) + 1);
-        g_playerProfile[0x3b + i] = icon[i];
+        memcpy(((ProfileNamesView*)g_playerProfile)->name[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
+        g_playerProfile[0x3b + i] = GetIcon(i);
     }
     nameText->SetScale(g_screenScaleX, g_screenScaleY);
-    if (done || g_quitRequested) {
+    if (done || GetQuitRequested()) {
         r = -1;
         m_game->Play(2);
     }

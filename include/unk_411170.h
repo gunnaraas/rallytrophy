@@ -15,9 +15,9 @@
 #if 0
 class SkyDevice;
 class Camera;
-class SkyWorld;
+class DrawContext;
 struct S6Sky {                                 // the sky at scene+0x6ac
-    void Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt); // 0x475eb0
+    void Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
     void Render(SkyDevice* device, Camera* camera);                         // 0x475c00
 };
 #endif
@@ -120,7 +120,7 @@ public:
     void ReloadModels(int a);
     void RenderSky(S6Device* dev, S6View* view);
     void UpdateWeather(int a, int b, int c, int d);
-    void UpdateSky(SkyDevice* dev, Camera* cam, SkyWorld* world, float dt);
+    void UpdateSky(SkyDevice* dev, Camera* cam, DrawContext* world, float dt);
     void CollectNearPoint(TriCollector* out, S6Pos* pos);
     void CollectInSphere(TriCollector* out, S6Sphere* sph);
     S6Cell* Cell(float* pos);                 // original: FUN_00411080

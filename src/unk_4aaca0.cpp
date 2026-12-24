@@ -33,18 +33,14 @@
 // 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
 // 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
-extern "C" int __cdecl fun_004aac50(int fmt);
 // 2026-12-18 (iteration 269): fun_004ab910 was DecodeArgb32 under a second name (the VidImage* alias Copy / Resize / Downsample called);
 // every caller calls DecodeArgb32 (include/unk_4ab910.h) now. Old line:
 #if 0
 extern "C" unsigned int* __fastcall fun_004ab910(VidImage* p);
 #endif
-struct CvtTwin { void Conv(unsigned fmt); };
 // 2026-12-18 (iteration 269): ConvertImageFormat takes the VidImage (the ImgW5 view is retired), so the twin aliases its new name. Old line:
 #if 0
-#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAUImgW5@@HI@Z")
 #endif
-#pragma comment(linker, "/alternatename:?Conv@CvtTwin@@QAEXI@Z=?ConvertImageFormat@@YIXPAVVidImage@@HI@Z")
 
 // FUNCTION: RALLYTROPHY 0x4aac50
 int __cdecl PixelFormatBytes(unsigned v)
@@ -59,7 +55,8 @@ int __cdecl PixelFormatBytes(unsigned v)
 }
 
 // FUNCTION: RALLYTROPHY 0x4aaca0
-VidImage* VidImage::Init0()
+// SYMBOL: ??0VidImage@@QAE@XZ
+VidImage::VidImage()
 {
     Base();
     width = 0;
@@ -70,12 +67,12 @@ VidImage* VidImage::Init0()
     data = 0;
     palette = 0;
     format = -1;
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aacd0
 // 2026-12-18 (iteration 268): the argument is the file name and the loader is VidImage::LoadTga (was `int a` / Sub4abf30(a); previous text: commit fcea41e).
-VidImage* VidImage::Init1(const char* fileName)
+// SYMBOL: ??0VidImage@@QAE@PBD@Z
+VidImage::VidImage(const char* fileName)
 {
     Base();
     bpp = 0;
@@ -87,17 +84,17 @@ VidImage* VidImage::Init1(const char* fileName)
     data = 0;
     palette = 0;
     LoadTga(fileName);
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aad10
 // The "Out of memory" message pointer must be a file-static `static const char*` defined here (extern: 2 bytes off).
 // The throw is a runtime_error, not logic_error.
 // History: analysis/history/unk_4aaca0.md
-VidImage* VidImage::Create(int w, int h, int fmt)
+// SYMBOL: ??0VidImage@@QAE@HHH@Z
+VidImage::VidImage(int w, int h, int fmt)
 {
     Base();
-    bpp = fun_004aac50(fmt);
+    bpp = PixelFormatBytes(fmt);
     if (bpp && w && h) {
         int rowBytes = bpp * w;
         data = (unsigned char*)operator new(rowBytes * h);
@@ -111,12 +108,12 @@ VidImage* VidImage::Create(int w, int h, int fmt)
         format = fmt;
         bits = bpp * 8;
     }
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aae80
 // 2026-12-18 (iteration 269): the convert branch calls DecodeArgb32 (was the fun_004ab910 alias of the same function; previous text: commit 403cd46). Same bytes.
-VidImage* VidImage::Copy(VidImage* src, char convert)
+// SYMBOL: ??0VidImage@@QAE@PAV0@D@Z
+VidImage::VidImage(VidImage* src, char convert)
 {
     Base();
     width = src->width;
@@ -131,7 +128,7 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
             format = 7;
         else
             format = 4;
-        return this;
+        return;
     }
     int w = width;
     int rows = height;
@@ -153,11 +150,11 @@ VidImage* VidImage::Copy(VidImage* src, char convert)
         palette = (unsigned char*)operator new(0x300);
         memcpy(palette, src->palette, 0x300);
     }
-    return this;
 }
 
 // FUNCTION: RALLYTROPHY 0x4aafa0
-void VidImage::Free()
+// SYMBOL: ??1VidImage@@QAE@XZ
+VidImage::~VidImage()
 {
     operator delete(data);
     operator delete(palette);
@@ -290,8 +287,9 @@ static inline unsigned char* NewPalette() { return (unsigned char*)operator new(
 // 2026-12-23 (iteration 332): ehcheck finding gone: the stand-in CStr is renamed ImgString (the name CStr resolved its destructor to the real
 // char* wrapper's, 0x4bc8b0). Previous lines: commit b86f1ed4.
 // History: analysis/history/unk_4aaca0.md
-void __fastcall ConvertImageFormat(VidImage* img, int edx, unsigned int fmt)
+void VidImage::Convert(int fmt)
 {
+    VidImage* img = this;
     if (fmt == (unsigned int)img->format) return;
     unsigned int* src = DecodeArgb32(img);
 #if 0 // 2026-12-18 (iteration 269): VidImage member name. Old line:
@@ -709,6 +707,7 @@ static __forceinline void ClampChannel(float& v)
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 static const float roundingBias = 0.5f;                  // added to each blended channel
 // FUNCTION: RALLYTROPHY 0x4ac920
+// 2026-12-24 (iteration 341): the right neighbour is indexed (was a byte offset). Previous lines: commit a8c87605.
 // 2026-12-22 (iteration 305): EXACT (1080). The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float
 // constant in the function (rule from NOTES iteration 302, not traced here: without one each asm operand counts 3 references). With 1/65536 and 0.5 named
 // the slots, the y-loop head and the size agree; 1.0f stays a literal (naming it too: 1088 or more). Previous lines: commit 43e1adac.
@@ -738,8 +737,8 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
             float hi0=255.0f,lo0=0.0f,hi1=255.0f,lo1=0.0f,hi2=255.0f,lo2=0.0f,hi3=255.0f,lo3=0.0f;
             unsigned int fx=((x<<16)/(newWidth-1))*((unsigned int)width-1);
             unsigned int ix=fx>>16;
-            unsigned int one=1; if (ix>=(unsigned int)width-1) one=0; unsigned int j4=(ix+one)<<2;
-            PxQ c0=((PxQ*)a)[ix], c1=*(PxQ*)((char*)a+j4), c2=((PxQ*)b)[ix], c3=*(PxQ*)((char*)b+j4);
+            unsigned int one=1; if (ix>=(unsigned int)width-1) one=0;
+            PxQ c0=((PxQ*)a)[ix], c1=((PxQ*)a)[ix+one], c2=((PxQ*)b)[ix], c3=((PxQ*)b)[ix+one];
             float tx=(float)(fx&65535)*fixed16ToFloat;
             float w0=(1.0f-tx)*sy, w1=tx*sy, w2=(1.0f-tx)*ty, w3=tx*ty;
             float blue=(float)c3.b*w3+(float)c2.b*w2+(float)c1.b*w1+(float)c0.b*w0+roundingBias;
@@ -819,8 +818,8 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
         height = h;
         bits = 32;
         bpp = 4;
-        if (outputFormat != -1) ((CvtTwin*)this)->Conv(outputFormat);
-        else ((CvtTwin*)this)->Conv(oldFormat);
+        if (outputFormat != -1) Convert(outputFormat);
+        else Convert(oldFormat);
     }
 }
 

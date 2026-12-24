@@ -142,7 +142,8 @@ struct SceneVertex {
     ScenePoint position;                // 0x00
     ScenePoint normal;                  // 0x0c
     unsigned char blue, green, red, alpha; // 0x18: packed ARGB colour
-    unsigned char payload[0x2c - 2 * sizeof(ScenePoint) - 4];
+    float u, v;                         // 0x1c: texture coordinates (read by SkySampleBit 0x4bba10)
+    unsigned char payload[0x2c - 0x24];
 };
 
 struct SceneSphere {

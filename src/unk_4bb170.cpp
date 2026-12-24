@@ -83,6 +83,7 @@ void Anchor4bb240();
 #include "unk_4bb260.h"
 #include "unk_4b7a40.h"
 #include "unk_4bb3a0.h"
+#include "unk_4b3470.h"
 
 extern float DAT_004e134c;
 // 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
@@ -91,7 +92,6 @@ void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4
 #endif
 // 2026-12-22 (iteration 288): the weights are a Vec3. Previous line (commit 616d4ef):
 // `void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470`.
-void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3* out); // 0x4b3470
 
 static __forceinline int RoundF(float v)
 {
@@ -104,14 +104,14 @@ static __forceinline int RoundF(float v)
 // FUNCTION: RALLYTROPHY 0x4bb260
 // Traces the segment from -> to against every flagged node of the scene tree (depth-first over firstChild/next);
 // returns the nearest hit fraction left in DAT_00581e20, or 1.0 as soon as a node reports no closer hit.
-float TraceRay(DrawContext* world, const float* from, const float* to)
+float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
-    g_segment.a[0] = from[0];
-    g_segment.a[1] = from[1];
-    g_segment.a[2] = from[2];
-    g_segment.b[0] = to[0];
-    g_segment.b[1] = to[1];
-    g_segment.b[2] = to[2];
+    g_segment.a[0] = from->x;
+    g_segment.a[1] = from->y;
+    g_segment.a[2] = from->z;
+    g_segment.b[0] = to->x;
+    g_segment.b[1] = to->y;
+    g_segment.b[2] = to->z;
     g_segment.Update();
     DAT_00581e24 = 0;
     DAT_00581e28 = 2;
@@ -151,7 +151,7 @@ float TraceRay(DrawContext* world, const float* from, const float* to)
 // Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point)
+int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -159,13 +159,13 @@ int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
         m = t->texture->alphaImage;
     if (m == 0)
         return 1;
-    float* a = &verts[tri[0]].position.x;
-    float* b = &verts[tri[1]].position.x;
-    float* c = &verts[tri[2]].position.x;
+    const SceneVertex& a = verts[tri[0]];
+    const SceneVertex& b = verts[tri[1]];
+    const SceneVertex& c = verts[tri[2]];
     Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
-    BarycentricWeights(a, b, c, point, &w);
-    float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * m->width;
-    float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * m->height;
+    BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
+    float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * m->width;
+    float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * m->height;
     int u = (m->width - 1) & RoundF(fu);
     int v = (m->height - 1) & RoundF(fv);
     return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
@@ -177,7 +177,7 @@ int SkySampleBit(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts,
 // History: analysis/history/unk_4bb260.md
 // 2026-12-20 (iteration 280 merge): retyped onto MeshMaterial / VidImage / SceneVertex (SkyTexOwner / SkyShadeMap retired, the
 // `verts + tri[n] * 0x2c` raw offsets gone); previous body: commit 9fed5b1.
-float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, float* point)
+float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -186,13 +186,13 @@ float SkySampleBilinear(MeshMaterial* t, const unsigned short* tri, SceneVertex*
     if (m == 0)
         return 1.0f;
     {
-        float* a = &verts[tri[0]].position.x;
-        float* b = &verts[tri[1]].position.x;
-        float* c = &verts[tri[2]].position.x;
+        const SceneVertex& a = verts[tri[0]];
+        const SceneVertex& b = verts[tri[1]];
+        const SceneVertex& c = verts[tri[2]];
         Vec3 w; // 2026-12-22 (iteration 288): was `Vec3Slot w;` (commit 616d4ef)
-        BarycentricWeights(a, b, c, point, &w);
-        float fu = (w.x * a[7] + w.y * b[7] + w.z * c[7]) * (float)m->width - 0.5f;
-        float fv = (w.x * a[8] + w.y * b[8] + w.z * c[8]) * (float)m->height - 0.5f;
+        BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
+        float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * (float)m->width - 0.5f;
+        float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * (float)m->height - 0.5f;
         if (t->flags & 4) {
             if (fu < 0.0f)
                 fu = 0.0f;
@@ -270,7 +270,6 @@ extern float DAT_004e134c;
 #if 0
 char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
 #endif
-char __cdecl PointInTri(float* pt, float* n, float* a, float* b, float* c);   // original: FUN_004b3ee0
 // 2026-12-20 (iteration 280): TriTestA / TriTestB were this file's SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared
 // a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h). Old lines:
 #if 0
@@ -284,6 +283,7 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // SegmentInfo vectors).
 static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
+static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + a[1] * b.y + a[0] * b.x; }
 static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
 // fakematch: 2026-12-23 (iteration 333): the sweep's one sign test (the original compares the float's bits) as a helper; only its symbol count matters.
 static inline int NotPositive(const float& f) { return *(int*)&f <= 0; }
@@ -375,7 +375,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         Vec3 hit = start;
                         AddTo(hit, t * *(Vec3*)seg->diff);
-                        if (!PointInTri(&hit.x, rec->normal, &verts[tri[0]].position.x, &verts[tri[1]].position.x, &verts[tri[2]].position.x))
+                        if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
                             continue;
                         switch (DAT_00581e28) {
                         case 0:
@@ -384,11 +384,11 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             break;
                         case 1:
                             // 2026-12-20 (iteration 280 merge): TriTestA / TriTestB calls renamed to the real samplers (previous lines: commit 9fed5b1).
-                            if (t < best && SkySampleBit(model, tri, verts, &hit.x))
+                            if (t < best && SkySampleBit(model, tri, verts, &hit))
                                 best = t;
                             break;
                         case 2:
-                            DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit.x) + DAT_00581e20;
+                            DAT_00581e20 = SkySampleBilinear(model, tri, verts, &hit) + DAT_00581e20;
                             break;
                         }
                         if (DAT_00581e20 >= 1.0f)

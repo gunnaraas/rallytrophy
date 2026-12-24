@@ -1,0 +1,54 @@
+--- a/src/unk_474c50.cpp	2026-12-24 13:33:42.743340085 -0600
++++ b/src/unk_474c50.cpp	2026-12-24 13:33:42.753942696 -0600
+@@ -39,21 +39,7 @@
+     v2 = 0;
+ }
+ 
+-// Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
+-static __forceinline void FillSnowVerts(EffectVertex* v, int n)
+-{
+-    for (int j = 0; j < n; j++) {
+-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
+-        v++;
+-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0);
+-        v++;
+-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
+-        v++;
+-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
+-        v++;
+-    }
+-}
+-
++// 2026-12-24 (iteration 340): FillSnowVerts retired, its loop is written in the constructor. Previous lines: commit a683ae03.
+ // original: FUN_00474c50
+ // FUNCTION: RALLYTROPHY 0x474c50
+ // The vertex loop lives in the forceinline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
+@@ -84,6 +70,8 @@
+ // 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
+ // the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
+ // If it flips, the same loop written in the constructor is exact at +5 to +26.
++// 2026-12-24 (iteration 340): that form is used now: texture_loader.h brings the real TextureCacheState here (more declarations), and the helper form gives the two loads in
++// the other order (4 bytes). The tie remains.
+ SnowFall::SnowFall(TextureLoader* loader, int count_)
+ // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
+ {
+@@ -137,7 +125,18 @@
+         *idx++ = b + 2;
+         *idx++ = b + 3;
+     }
+-    FillSnowVerts(mesh->vertices, n);
++    // 4 vertices per flake: white, zero normal, texture coordinates 0 / 0.5.
++    EffectVertex* v = mesh->vertices;
++    for (int j = 0; j < n; j++) {
++        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
++        v++;
++        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0);
++        v++;
++        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
++        v++;
++        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
++        v++;
++    }
+     flakes = (SnowFlake*)operator new(n * 32);
+     threshold = 1.0f;
+     size = 0.05f;

@@ -76,11 +76,12 @@ inline void Cross(float* o,const float* a,const float* b)
     }
 }
 // FUNCTION: RALLYTROPHY 0x4b59b0
+// 2026-12-24 (iteration 341): the cast to the base class is gone. Previous lines: commit a8c87605.
 // Matches: accumulated-sum dots for u0 and the plane dots give the original x87 operand order; the volatile y store holds the axis=0 init after the third fabs.
 // History: analysis/history/unk_4b2530.md
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
-    TriangleProjection* t=(TriangleProjection*)this;
+    TriangleProjection* t=this;
     float u0=DotSum(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d; // fakematch: DotSum for u0 only (Dot for u1/u2) puts all u/v x-terms in the original x87 operand order
     if (FloatBits((float)fabs(u0))<DAT_004e29b8) u0=0;
     if (FloatBits((float)fabs(u1))<DAT_004e29b8) u1=0;
@@ -198,11 +199,12 @@ int TriangleProjection::Contains(const float* p)
 }
 static __forceinline float EdgeDot(const float* a,const float* b){return (a[1]*b[1]+a[2]*b[2])+a[0]*b[0];}
 // FUNCTION: RALLYTROPHY 0x4b6800
+// 2026-12-24 (iteration 341): the cast to the base class is gone. Previous lines: commit a8c87605.
 // The b-side dot reads its z term through Vec3 views (N->z*B->z) and the y/x terms through the float arrays.
 // The unused pn alias is load-bearing: without it VC6 emits the y product before the z product again.
 float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
 {
-    TriangleProjection* t=(TriangleProjection*)this;
+    TriangleProjection* t=this;
     float da=EdgeDot(a,t->n)+t->d;
     const Vec3* N=(const Vec3*)t->n;const float* pn=t->n;const Vec3* B=(const Vec3*)b;
     if(((N->z*B->z+t->n[1]*b[1])+t->n[0]*b[0]+t->d)*da<=0) {

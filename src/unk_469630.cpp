@@ -79,6 +79,7 @@
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x469630
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 267): `a` is the Camera and `b` the DrawContext (RaceMode::DrawCars passes (view, context); Draw459270 reads the
 // first as the camera and calls DrawContext 0x4b8340 on the second; ParallelShadow::Prepare takes the context third). The light matrix
 // is the world matrix of the context's first light (DrawContext::specials at 0x160, was RenderView::camera->lead); Draw459270 is called
@@ -93,8 +94,7 @@ void Car::DrawCar(int a, int b, int c, Car* viewer)
 #endif
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
-    CarRenderView* v = (CarRenderView*)this;
-    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
+    CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
 #if 0 // 2026-12-20 (iteration 282): Car::CanSee (the CarRenderView::CanSee phantom is retired). Old line (f3876b9):
@@ -104,47 +104,48 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
             visible = 1;
         }
     }
-    v->timerA -= dt;
-    v->timerB -= dt;
-    if (v->timerA <= 0) {
-        v->timerA = 0x28;
+    unk1420 -= dt;
+    unk1424 -= dt;
+    if (unk1420 <= 0) {
+        unk1420 = 0x28;
     }
-    if (v->timerB <= 0) {
-        v->timerB = 0x28;
+    if (unk1424 <= 0) {
+        unk1424 = 0x28;
     }
-    if (v->shadow) {
+    if (((ParallelShadow*)reflection)) {
         float* wp;
         ModelObject** lp;
         int i;
-        for (i = 0, lp = v->light, wp = &v->wheel[0].pos.z; i < 4; i++, lp++, wp += 0xcc) {
+        for (i = 0, lp = shadowTyre, wp = &wheel[0].position.z; i < 4; i++, lp++, wp += 0xcc) {
             ModelObject* light = *lp;
             if (light) {
                 memcpy(light->world.m, wp + 17, 64);
                 light->position.x = wp[-2];
                 light->position.y = wp[-1];
                 light->position.z = wp[0];
-                v->shadow->SetCaster(light, i);
+                ((ParallelShadow*)reflection)->SetCaster(light, i);
             }
         }
-        v->shadow->SetLightMatrix(context->specials.m_data[0]->world.m);
-        ModelObject* target = v->body;
-        if (v->caster) {
-            target = v->caster;
-            ModelObject* src = v->body;
+        ((ParallelShadow*)reflection)->SetLightMatrix(context->specials.m_data[0]->world.m);
+        ModelObject* target = body;
+        if (obj1ff0) {
+            target = obj1ff0;
+            ModelObject* src = body;
             target->position.x = src->position.x;
             target->position.y = src->position.y;
             target->position.z = src->position.z;
             memcpy(target->local.m, src->local.m, 64);
             memcpy(target->world.m, src->world.m, 64);
         }
-        v->shadow->Prepare(g_renderDevice, view, context, target, 1);
+        ((ParallelShadow*)reflection)->Prepare(g_renderDevice, view, context, target, 1);
     }
-    if (v->cubeMap && visible) {
+    if (obj1bce4 && visible) {
         Draw459270(view, context);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 265): the view is the Camera (was `int a`). Old line:
 #if 0
 void Car::UpdateLighting(int a, int b)
@@ -158,22 +159,21 @@ void Car::UpdateLighting(Camera* view, int b)
 #endif
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
-    CarRenderView* v = (CarRenderView*)this;
-    CarBody* body = v->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
+    CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
     if (body->IsCurrent()) {
         body->meshes.At(0)->Refresh();
-        if (v->partA) {
-            v->partA->meshes.At(0)->Refresh();
+        if (hoodCrash) {
+            hoodCrash->meshes.At(0)->Refresh();
         }
-        if (v->partB) {
-            v->partB->meshes.At(0)->Refresh();
+        if (trunkCrash) {
+            trunkCrash->meshes.At(0)->Refresh();
         }
         Vec2 range1, range2;
-        if (v->stage) {
-            range1.x = v->stage->light[0];
-            range1.y = v->stage->light[1];
-            range2.x = v->stage->light[2];
-            range2.y = v->stage->light[3];
+        if (stageRef.stage) {
+            range1.x = ((RenderStage*)stageRef.stage)->light[0];
+            range1.y = ((RenderStage*)stageRef.stage)->light[1];
+            range2.x = ((RenderStage*)stageRef.stage)->light[2];
+            range2.y = ((RenderStage*)stageRef.stage)->light[3];
         } else {
             range1.x = 0.0f;
             range1.y = 1.0f;
@@ -192,28 +192,28 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         } else if (*(int*)&k > 0x3f800000) {
             k = 1.0f;
         }
-        for (MaterialNode* n = v->materials; n; n = n->next) {
-            MaterialData* d = n->data;
-            d->ambient[0] = k;
-            d->ambient[1] = k;
-            d->ambient[2] = k;
-            d->diffuse[0] = 1.0f;
-            d->diffuse[1] = 1.0f;
-            d->diffuse[2] = 1.0f;
+        for (CarList<Sprite*>::Node* n = materials.m_head; n; n = n->next) {
+            Sprite* d = n->data;
+            d->diffuse[0] = k;
+            d->diffuse[1] = k;
+            d->diffuse[2] = k;
+            d->ambient[0] = 1.0f;
+            d->ambient[1] = 1.0f;
+            d->ambient[2] = 1.0f;
         }
         UpdateShadowTarget(view, context);
-        MeshSet* p = v->colourA;
+        MeshSet* p = colourA;
         if (p && p->owner->IsCurrent()) {
-            p->Interp(v->colourScaleA);
+            p->Interp(mix0);
         }
-        p = v->colourB;
-        if (p || v->colourC) {
+        p = colourB;
+        if (p || colourC) {
             if (p->owner->IsCurrent()) {
-                p->Interp(v->colourScaleB);
+                p->Interp(mix1);
             } else {
-                p = v->colourC;
+                p = colourC;
                 if (p->owner->IsCurrent()) {
-                    p->Interp(v->colourScaleB);
+                    p->Interp(mix1);
                 }
             }
         }
@@ -221,6 +221,7 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 265): the view is the Camera (was `int a`) and the member at 0x20f0 the ShadowUpdater (was the CarShadowTarget view).
 // Old lines:
 #if 0
@@ -233,15 +234,15 @@ void Car::UpdateShadowTarget(Camera* view, int b)
 #endif
 void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
-    CarRenderView* v = (CarRenderView*)this;
-    if (v->shadowMode == 1) {
+    if (kind == 1) {
         // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
-        CarBody* body = v->body;
-        v->shadowUpdater.Update(body, view, &body->boundsA.c.x, body->boundsA.d);
+        CarBody* body = this->body;
+        ((ShadowUpdater&)meshes).Update(body, view, &body->boundsA.c.x, body->boundsA.d);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x469a00
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 267): (view, context) as DrawCar; the view goes to the shadow's render slot (SceneNode::Render's Camera). Old lines:
 #if 0
 void Car::RenderShadow(int a, int b)
@@ -249,13 +250,13 @@ void Car::RenderShadow(int a, int b)
 #endif
 void Car::RenderShadow(Camera* view, DrawContext* context)
 {
-    CarRenderView* v = (CarRenderView*)this;
-    if (v->shadow) {
-        v->shadow->Render(g_renderDevice, view);
+    if (((ParallelShadow*)reflection)) {
+        ((ParallelShadow*)reflection)->Render(g_renderDevice, view);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x469a20
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Per-frame particle emission of a car: exhaust smoke, body spray/debris, and dust, smoke and spray of each wheel
 // on an effect surface.
 // Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
@@ -263,10 +264,9 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 // 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::EmitEffects(float a, float b, float c)
 {
-    EmitCar* v = (EmitCar*)this;
-    if (v->detail) {
-        if (v->exhaustOn) {
-            float level = v->drive.GetRpmFraction() * v->throttle;
+    if (slot) {
+        if (exhaustFlag) {
+            float level = drivetrain.GetRpmFraction() * throttle;
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
             if (!(r <= thr)) {
@@ -274,13 +274,13 @@ void Car::EmitEffects(float a, float b, float c)
                 Vec3 pos;
                 Vec3 vel2;
                 // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
-                CarBody* bb = v->body;
+                CarBody* bb = body;
                 const float* trans = (const float*)&bb->position;
-                const float* in = (const float*)&v->exhaustPos;
+                const float* in = (const float*)&exhaustPos;
                 const float* mat = bb->local.m;
                 float* out = (float*)&pos;
                 BODY_TRANSFORM();
-                CarBody* body = v->body;
+                CarBody* body = this->body;
                 Vec3 vel = body->vel;
                 vel += body->PointVel(pos);
                 vel2 = vel * 0.9f;
@@ -290,35 +290,35 @@ void Car::EmitEffects(float a, float b, float c)
                 vel2.x += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.9f;
                 vel2.y += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.5f;
                 vel2.z += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.9f;
-                v->Exhaust().Emit(&pos, &vel2, level, b, c);
+                exhaust.Emit(&pos, &vel2, level, b, c);
             }
         }
-        if (v->detail > 1) {
-            if (v->body->bestWork > 0.0f) {
+        if (slot > 1) {
+            if (body->bestWork > 0.0f) {
                 // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
                 Vec3 dir;
-                dir.x = v->body->workNormal.x;
-                dir.y = v->body->workNormal.y;
-                dir.z = v->body->workNormal.z;
-                origin.x = v->body->workPos.x;
-                origin.y = v->body->workPos.y;
-                origin.z = v->body->workPos.z;
-                v->debris.Emit(&origin, &dir, b, c);
+                dir.x = body->workNormal.x;
+                dir.y = body->workNormal.y;
+                dir.z = body->workNormal.z;
+                origin.x = body->workPos.x;
+                origin.y = body->workPos.y;
+                origin.z = body->workPos.z;
+                debris.Emit(&origin, &dir, b, c);
             } else {
-                v->debris.SpawnOne(a, b, c);
-                v->debris.SpawnOne(0.0f, b, c);
+                debris.SpawnOne(a, b, c);
+                debris.SpawnOne(0.0f, b, c);
             }
         }
-        Wheel* w = v->wheel; int* sp = v->surface;
+        Wheel* w = wheel; int* sp = wheelSurface;
         for (int i = 0; i < 4; i++, sp++, w++) {
             if (w->active) {
-                int type = v->surfaces->dust[*sp];
-                int effect = v->surfaces->smoke[*sp];
-                if (type) { v->dust.Spawn(type - 1, b, c, w, v->body); }
+                int type = ((EmitSurfaceTable*)stageRef.stage)->dust[*sp];
+                int effect = ((EmitSurfaceTable*)stageRef.stage)->smoke[*sp];
+                if (type) { dust.Spawn(type - 1, b, c, w, body); }
                 if (effect) {
-                    v->smokeB.Spawn(effect - 1, b, c, w, v->body);
-                    if (v->detail == 2) { v->spray.Spawn(effect - 1, b, c, w, v->body); }
+                    smokeB.Spawn(effect - 1, b, c, w, body);
+                    if (slot == 2) { spray.Spawn(effect - 1, b, c, w, body); }
                 }
             }
         }
@@ -327,30 +327,30 @@ void Car::EmitEffects(float a, float b, float c)
 
 
 // FUNCTION: RALLYTROPHY 0x469e20
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ClearPartPositions()
 {
-    CarMixView* v = (CarMixView*)this;
     for (int j = 0; j < 4; j++) {
-        v->mix[j] = 0;
+        mix[j] = 0;
     }
     RawVec4 zero(0, 0, 0, 0);
-    for (unsigned int i = 0; i < v->parts.size(); i++) {
-        v->parts[i]->v = zero;
+    for (unsigned int i = 0; i < vec1bcc4.size(); i++) {
+        (RawVec4&)vec1bcc4[i]->factorColor = zero;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateSurfaceMix(float k)
 {
-    CarMixView* v = (CarMixView*)this;
     for (int i = 0; i < 4; i++) {
-        if (v->wheel[i].active) {
-            RenderStage* stage = v->stage;
-            int surface = v->surface[i];
+        if (wheel[i].active) {
+            RenderStage* stage = (RenderStage*)stageRef.stage;
+            int surface = wheelSurface[i];
             if (stage->dust[surface] > 0) {
                 int idx = stage->dust[surface] - 1;
-                RawVec3* vel = &v->body->vel;
-                float m = (float)sqrt((float)fabs(v->wheel[i].slipA) + (float)fabs(v->wheel[i].slipB)) * (1.0f / 6.0f);
+                const Vec3* vel = &body->vel;
+                float m = (float)sqrt((float)fabs(wheel[i].lonSlipSpeed) + (float)fabs(wheel[i].latSlipSpeed)) * (1.0f / 6.0f);
                 float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z);
                 float w = speed * (1.0f / 60.0f) + m;
                 if (*(int*)&w < 0) {
@@ -359,10 +359,10 @@ void Car::UpdateSurfaceMix(float k)
                     w = 1.0f;
                 }
                 w = w * stage->scale[idx] * k;
-                v->mix[idx] += w;
+                mix[idx] += w;
                 for (int j = 0; j < 4; j++) {
                     if (j != idx) {
-                        v->mix[j] -= w;
+                        mix[j] -= w;
                     }
                 }
             }
@@ -370,52 +370,52 @@ void Car::UpdateSurfaceMix(float k)
     }
     float sum = 0.0f;
     for (int n = 0; n < 4; n++) {
-        if (v->mix[n] <= 0.0f) {
-            v->mix[n] = 0.0f;
+        if (mix[n] <= 0.0f) {
+            mix[n] = 0.0f;
         } else {
-            sum += v->mix[n];
+            sum += mix[n];
         }
     }
     if (sum > 1.0f) {
         float inv = 1.0f / sum;
         for (int n = 0; n < 4; n++) {
-            v->mix[n] *= inv;
+            mix[n] *= inv;
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x46a000
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Early-continue form: each arm leaves the pos scope on its own; read the track id into a local before the last call.
 // Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
 // History: analysis/history/unk_469630.md
 // 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::UpdateTyreTracks()
 {
-    EmitCar* v = (EmitCar*)this;
     for (int i = 0; i < 4; i++) {
-        int surf = v->surface[i];
-        if (!v->wheel[i].active || !v->surfaces->trackMark[surf]) {
-            v->skid[i].AddSegment(0, &v->wheelAxis[i], &v->body->Right(), 0.0f, 0);
+        int surf = wheelSurface[i];
+        if (!wheel[i].active || !((EmitSurfaceTable*)stageRef.stage)->trackMark[surf]) {
+            skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
             continue;
         }
         Vec3 pos;
-        const float* trans = (const float*)&v->body->position;
-        const float* mat = v->body->local.m;
-        const float* in = (const float*)&v->wheel[i].position;
+        const float* trans = (const float*)&body->position;
+        const float* mat = body->local.m;
+        const float* in = (const float*)&wheel[i].position;
         float* out = (float*)&pos;
         BODY_TRANSFORM();
-        pos -= v->wheelAxis[i] * (v->groundOffset - 0.015f);
-        float slip = v->wheel[i].combinedSlip;
+        pos -= hitPoint[i] * (tireRadius - 0.015f);
+        float slip = wheel[i].combinedSlip;
         if (slip < 2.5f) {
-            v->skid[i].AddSegment(0, &v->wheelAxis[i], &v->body->Right(), 0.0f, 0);
+            skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
             continue;
         }
         float alpha = (slip - 2.5f) * 0.1f;
         if (alpha > 1.0f) {
             alpha = 1.0f;
         }
-        int mark = v->surfaces->trackMark[surf];
-        v->skid[i].AddSegment(&pos, &v->wheelAxis[i], &v->body->Right(), alpha, mark);
+        int mark = ((EmitSurfaceTable*)stageRef.stage)->trackMark[surf];
+        skid[i].AddSegment(&pos, &hitPoint[i], &body->Right(), alpha, mark);
     }
 }
 

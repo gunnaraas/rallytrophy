@@ -23,6 +23,8 @@ struct ColSrc { int f[11]; char flag; };
 struct CStr {
     std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
 #endif
+// 2026-12-24 (iteration 340): `throw std::logic_error("missing collision model")` is 2349 / 2386 bytes: assign is called where the original expands it;
+// the constructor's body is about 170 nodes too small for that.
 struct ColString : XStringRep {
     bool Grow(unsigned int n, bool trim);
     void Eos(unsigned int n);
@@ -152,7 +154,7 @@ ColModel::ColModel(void* meshp, int)
 {
     ColSrcMesh* mesh = (ColSrcMesh*)meshp;
     int z = 0;
-    root = (TriNode*)z;
+    root = (BoundsTree*)z;
     int srcT;
     if (mesh->nVerts == 0 || (srcT = mesh->nTris) == 0) {
         throw ColLogicError(ColString("missing collision model"));
@@ -584,10 +586,7 @@ ColModel::~ColModel()
     if (tris) delete[] tris;
     delete[] ints;
     if (centers) delete[] centers;
-    if (root) {
-        root->Dtor();
-        operator delete(root);
-    }
+    delete root;
 }
 
 // FUNCTION: RALLYTROPHY 0x41b250
@@ -764,19 +763,15 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
+// fakematch: 2026-12-24 (iteration 341): ColModel and TriMesh are two declarations of one layout; the cast stays until they are one class.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {
-        root = new ColNode;
+        root = new BoundsTree;
         if (!root->Build((TriMesh*)this)) {
-            if (root) {
-                root->Dtor();
-                operator delete(root);
-            }
+            delete root;
             root = 0;
         }
     }
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-ColNode::ColNode() { Init(); }

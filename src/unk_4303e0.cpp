@@ -25,6 +25,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "sound.h"
+#include "unk_425d80.h"
 #include "unk_4303e0.h"
 #include "unk_4acd60.h"
 #include "config_type.h"
@@ -116,7 +117,6 @@ extern "C" void __fastcall FUN_00432aa0(Game*);
 extern "C" void __fastcall FUN_00432b00(Game*);
 #endif
 extern "C" void __fastcall ReleaseMenus(Game*);
-extern "C" void __fastcall RunCredits(Game*);
 // 2026-12-15 (iteration 235): the font ctor / dtor stand-ins are WrappedGlyphFont::WrappedGlyphFont / ~WrappedGlyphFont (unused here now):
 #if 0
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
@@ -131,8 +131,6 @@ extern "C" void fun_0049a550();
 extern "C" void fun_0049a4f0();
 extern "C" void fun_0049a580();
 extern "C" void fun_0049a5a0();
-extern "C" void __fastcall FUN_004af120(void*);
-extern "C" void __fastcall FUN_004adf50(void*);
 
 // FUNCTION: RALLYTROPHY 0x4309d0
 // while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto).
@@ -172,24 +170,24 @@ void Game::Run() {
             case 0:
                 SaveProgressFile("data/options.cfg"); g_arcadeMode = 0; g_damageEnabled = 1; g_dataCorrupted = 0;
                 StartRace(); g_relayRace = 0;
-                FUN_004af120(&textures1);
-                FUN_004af120(&textures2);
-                FUN_004adf50(&models);
+                textures1.Clear();
+                textures2.Clear();
+                models.Clear();
                 break;
             case 1:
                 g_relayRace = 0; SaveProgressFile("data/options.cfg"); g_arcadeMode = 1; g_damageEnabled = 0; g_dataCorrupted = 0;
                 // 2026-12-18 (iteration 269): was FUN_00433bc0() (previous text: commit 403cd46).
                 RunArcade();
-                FUN_004af120(&textures1);
-                FUN_004af120(&textures2);
-                FUN_004adf50(&models);
+                textures1.Clear();
+                textures2.Clear();
+                models.Clear();
                 break;
             case 4:
                 g_relayRace = 0; SaveProgressFile("data/options.cfg"); g_arcadeMode = 0; g_damageEnabled = 1; g_dataCorrupted = 0;
                 RunReplays();
-                FUN_004af120(&textures1);
-                FUN_004af120(&textures2);
-                FUN_004adf50(&models);
+                textures1.Clear();
+                textures2.Clear();
+                models.Clear();
                 break;
             case 3: RunHighscores(); break;
             case 5: StopMusic(); RunCredits(this); SwitchMusic(0, 0); break;
@@ -2163,9 +2161,9 @@ void Game::RunNetworkGame()
         ReleaseMenus(this);
         ReleaseFrontEnd();
         DeleteTextRenderers();
-        FUN_004af120(&textures1);
-        FUN_004af120(&textures2);
-        FUN_004adf50(&models);
+        textures1.Clear();
+        textures2.Clear();
+        models.Clear();
     }
 }
 
@@ -2276,7 +2274,7 @@ int Game::RunHighscores()
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 203): G10_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:??0G10_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired G10_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0G10_Rect@@QAE@UG10_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): G10_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.

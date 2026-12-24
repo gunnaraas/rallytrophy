@@ -139,7 +139,8 @@ public:
     Vec3 toRacingLine;                 // 0xc8
     Vec3 toPathPoint;                  // 0xd4
     Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
-    int curve;                         // 0xec
+    // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
+    float curve;                       // 0xec
     int unkf0;                         // 0xf0
     int unkf4;                         // 0xf4
     BYTE unkf8[0xfc - 0xf8];
@@ -241,8 +242,7 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    void PlaceAt(struct StartPosition* start, void* world);
-    void PlaceAt(const class Vec3& start, struct IdentityMatrix* world); // same function, start given as a temporary Vec3
+    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30: on the ground below start, turned as world
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
     void DrawGauges();
@@ -478,15 +478,14 @@ struct ViewPoint {
 #endif
 
 // The stage being raced (another module).
-struct StartPosition {                 // 12 bytes
-    float position[3];
-};
+// 2026-12-24 (iteration 340): StartPosition was the Vec3. Previous lines: commit a8c87605.
 
 // A checkpoint of the stage (only the position).
 struct Checkpoint {
     BYTE unk0[0x30];
     Vec3 position;                     // 0x30
     int unk3c;
+    const SceneTransform& Transform() const { return *(const SceneTransform*)this; } // the gate's matrix; position is its last row
     float distance;                    // 0x40: distance along the stage
     int index;                         // 0x44
 };
@@ -495,6 +494,7 @@ struct Checkpoint {
 class Stage {
 public:
     Checkpoint* GetCheckpoint(int index);
+    class Sprite* WeatherMaterial();        // 0x414360: of the rain or snow, 0 without weather
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
     void ReloadModels(int a);
@@ -550,7 +550,7 @@ public:
     int checkpointCount;                        // 0xa04
     BYTE unka08[0x130c - 0xa08];
     int sectionCount;                       // 0x130c: splits per section
-    StartPosition starts[8];           // 0x1310
+    Vec3 starts[8];                    // 0x1310
     BYTE unk1370[0x24d8 - 0x1370];
     float unk24d8[2];                  // 0x24d8: speech thresholds (seconds? scaled by 1000 against the split time)
     BYTE unk24e0[0x24e4 - 0x24e0];
@@ -989,6 +989,9 @@ public:
     const char* GetName() const { return name; }
     int GetResult(int i) const { return results[i]; }
     void SetResult(int i, int time) { results[i] = time; }
+    int GetRoundState() const { return roundState; }
+    int GetStartSlotAssigned() const { return startSlotAssigned; }
+    void SetSplitTime(int i, int time) { splitTimes[i] = time; }
 
     char name[0x20];                   // 0x00
     int nationality;                   // 0x20
@@ -1134,21 +1137,7 @@ struct RaceCamera {
 };
 #endif
 
-// The VC6 std::string layout (allocator byte, pointer, length, reserve) whose
-// _Tidy (0x402700) the race-mode base constructor and destructor call out of
-// line; with a real std::string member VC6 expands _Tidy inline there.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class TextString {
-public:
-    TextString(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~TextString() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700 (std::string::_Tidy)
-    std::allocator<char> alloc;        // +0x00
-    char* ptr;                         // +0x04: reference count at ptr[-1]
-    unsigned int len;                  // +0x08
-    unsigned int reserve;              // +0x0c
-};
+// 2026-12-24 (iteration 340): m_text is a std::string (its stand-in TextString: commit 14e29c31).
 
 // 2026-12-19 (iteration 275): HudPoint is Vec2 (include/vec2.h), a typedef of it as ScenePoint is of Vec3. Evidence: the
 // mouse cursor MouseInput::cursor (0x57ba00, rallytrophy.h) is one object: GetPosition 0x4243c0 returns it as the HUD point
@@ -1179,6 +1168,8 @@ class UIRect;
 
 // One name slot of the base's name menu (0x70 bytes; filled by the profile list at game+0x2dd0).
 struct NameSlot {
+    const char* GetName() const { return name; }
+    int IsEmpty() const { return empty; }
     char name[0x6f];                   // +0x00
     char empty;                        // +0x6f: slot unused (drawn as the "empty" text)
 };
@@ -1253,6 +1244,8 @@ public:
     PlayerVector m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
     void SetStage(int rally, int stage) { m_rally = rally; m_stageNumber = stage; }
+    int GetRally() const { return m_rally; }
+    int GetStage() const { return m_stageNumber; }
     int m_rally;                       // 0x28
     int m_stageNumber;                 // 0x2c
     Stage* m_stage;                    // 0x30
@@ -1294,7 +1287,7 @@ public:
     Sprite m_sprite254;                // 0x254
     Sprite m_replaySprite;             // 0x328: replaybuttons.tga
     NameSlot m_slots[8];               // 0x3fc: name menu entries
-    TextString m_text;                 // 0x77c: a std::string
+    std::string m_text;                // 0x77c
     char m_editing;                    // 0x78c: name menu: typing into m_text
     char m_caret;                      // 0x78d: caret visible
     BYTE unk78e[2];
@@ -1315,7 +1308,7 @@ public:
     // Base-class methods (0x487200-0x488420).
     void ResetFlaggedPlayers();               // 0x48f500
     void DrawBars();
-    void SplitDelta(int delta);        // 0x4884e0 (the same function as DrawSplitDelta, called with this in ecx)
+    void DrawSplitDelta(int delta);    // 0x4884e0 (does not use this)
     void DrawBarsLeft();
     void DrawCursor(HudPoint position);
     void DrawSliderLeft(float x, float y, float w, float h, Color color, int flag);
@@ -1398,7 +1391,6 @@ public:
 int __stdcall GetTyreDynamicsId(int a, int b);
 #endif
 int FormatHudText(const char* format, ...);
-void __stdcall DrawSplitDelta(int delta);      // 0x4884e0
 void FormatSplitTime(int time, char* text);   // 0x4885a0
 void FormatSessionTime(int time, char* text); // 0x486be0
 int CompareByStageTime(const void* a, const void* b); // 0x485a50
@@ -1582,7 +1574,6 @@ int ComparePlayers1884(const void* a, const void* b);
 int ComparePlayersStanding(const void* a, const void* b);
 int ComparePlayersTotal(const void* a, const void* b);
 extern int g_lapCount;               // stage count of the rally? [0x501468]
-extern BYTE g_identityMatrix[];            // passed to Car::FUN_0045cc30 [0x57b980]
 extern int g_arcadeMode;               // race option (draws with 0x487b50 instead of 0x487920) [0x501458]
 // Race session loop state (0x493650).
 extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
@@ -1968,7 +1959,8 @@ public:
     int unk8;                          // 0x08
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
-    int curve;                         // 0x14
+    // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
+    float curve;                       // 0x14
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];

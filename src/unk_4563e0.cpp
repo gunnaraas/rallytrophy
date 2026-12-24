@@ -1183,73 +1183,36 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
 #undef P
 }
 
-// The message text of a temporary string (the original tests the pointer after loading the empty literal).
-static inline int G3InlineBalance(int a) { return a + 1; }
-static inline const char* G3TextOf(const TmpString& s)
-{
-    const char* text = NullStr::Get();
-    if (s.ptr) text = s.ptr;
-    return text;
-}
-
-#pragma comment(linker, "/alternatename:?Tidy@PathString@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Grow@PathString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@PathString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#pragma comment(linker, "/alternatename:?Tidy@TmpString@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?MissingText@@YA?AVTmpString@@ABVPathString@@PBD@Z=??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@PBD@Z")
-
 // FUNCTION: RALLYTROPHY 0x457b10
-// The discarded G3InlineBalance calls before the macro (14) spend the inliner budget so the runtime_error copy keeps
-// its out-of-line _Tidy/assign calls (same trick as Car::LoadTiresIni); fewer than ~13 leave the copy inlined.
+// 2026-12-24 (iteration 340): std::string, and SetVector (include/unk_4666a0.h) for the 18 vectors: the inline sites that 14 discarded
+// G3InlineBalance calls stood for (with the stand-ins PathString and TmpString: commit 14e29c31).
 // original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
 void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);
     if (!config.Load("data/settings/camera.txt", true, false, 0)) {
-        throw std::runtime_error(AsString(
-            PathString(G3TextOf(MissingText(PathString("Missing variables in file: "), "data/settings/camera.txt")))));
+        throw std::runtime_error((std::string("Missing variables in file: ") + "data/settings/camera.txt").c_str());
     }
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-    G3InlineBalance(1);
-#define G3_LOAD(n) \
+// Reads one camera's four settings.
+#define LOAD_CAMERA(n) \
     do { \
-        CameraPreset* p_ = &CameraTable::presets[n - 1]; \
-        const ConfigVector3& a_ = config.GetVector3("Camera" #n "LookAt"); \
-        p_->lookAt.x = a_.values[0]; \
-        p_->lookAt.y = a_.values[1]; \
-        p_->lookAt.z = a_.values[2]; \
-        const ConfigVector3& b_ = config.GetVector3("Camera" #n "Position"); \
-        p_->position.x = b_.values[0]; \
-        p_->position.y = b_.values[1]; \
-        p_->position.z = b_.values[2]; \
-        p_->stiffness = config.GetFloat("Camera" #n "Stiffness"); \
-        p_->fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
+        CameraPreset& preset = CameraTable::presets[n - 1]; \
+        SetVector(preset.lookAt, config.GetVector3("Camera" #n "LookAt")); \
+        SetVector(preset.position, config.GetVector3("Camera" #n "Position")); \
+        preset.stiffness = config.GetFloat("Camera" #n "Stiffness"); \
+        preset.fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
     } while (0)
-    G3_LOAD(1);
-    G3_LOAD(2);
-    G3_LOAD(3);
-    G3_LOAD(4);
-    G3_LOAD(5);
-    G3_LOAD(6);
-    G3_LOAD(7);
-    G3_LOAD(8);
-    G3_LOAD(9);
-    g_inCarCameraLookAt.x = CameraTable::presets[6].lookAt.x;
-    g_inCarCameraLookAt.y = CameraTable::presets[6].lookAt.y;
-    g_inCarCameraLookAt.z = CameraTable::presets[6].lookAt.z;
+    LOAD_CAMERA(1);
+    LOAD_CAMERA(2);
+    LOAD_CAMERA(3);
+    LOAD_CAMERA(4);
+    LOAD_CAMERA(5);
+    LOAD_CAMERA(6);
+    LOAD_CAMERA(7);
+    LOAD_CAMERA(8);
+    LOAD_CAMERA(9);
+    g_inCarCameraLookAt = CameraTable::presets[6].lookAt;
 }
 
 // FUNCTION: RALLYTROPHY 0x458150

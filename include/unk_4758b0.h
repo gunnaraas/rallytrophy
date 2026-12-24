@@ -89,16 +89,14 @@ public:
 #undef SKY_SLOT
 
 // The texture loader behind Stage+0xd4 (another module): include/texture_loader.h (unified with unk_474c50.h, iteration 175).
-#include "texture_loader.h"
+class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: the alias TextureLoader and its header texture_loader.h are retired)
 
 // 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
 #if 0
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 #endif
 
-// The world object the sky traces against (another module).
-class SkyWorld;
-float TraceRay(SkyWorld* world, const Vec3* from, const Vec3* to); // 0x4bb260 (cdecl)
+class DrawContext;                     // include/unk_4b7a40.h: TraceRay's scene (SkyWorld was an opaque name for it)
 
 // The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
 // rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
@@ -107,13 +105,6 @@ struct SkyParams {
     enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
     operator float*() { return v; }
     float v[5];
-};
-
-// A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
-// initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
-class SkyMatrix : public SceneTransform {
-public:
-    SkyMatrix() {}
 };
 
 // One cloud layer: a Material plus its parameters.
@@ -126,10 +117,10 @@ class Sky {
 public:
     Sky();                             // 0x4758f0
     ~Sky();                            // 0x475a10
-    void SetBase(const char* path, TextureLoader* loader, float scale); // 0x475a70
-    void AddLayer(const char* path, TextureLoader* loader, float p0, float p1, float p2, float p3, float p4); // 0x475b20
+    void SetBase(const char* path, TextureCacheState* loader, float scale); // 0x475a70
+    void AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4); // 0x475b20
     void Render(SkyDevice* device, Camera* camera); // 0x475c00
-    void Update(SkyDevice* device, Camera* camera, SkyWorld* world, float dt); // 0x475eb0
+    void Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
 
     SkyLayer layers[16];               // 0x000
     int layerCount;                    // 0xe80

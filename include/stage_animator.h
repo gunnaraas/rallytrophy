@@ -8,5 +8,6 @@ public:
     StageAnimator();                   // 0x4bb130 (sets the time stamp to -1)
     virtual ~StageAnimator() {}        // 0x46fe80 out of line, scalar deleting destructor 0x46fe90
     virtual void Update() = 0;
-    float stamp;                       // 0x04: clock time of the last Update (bits -1 until the first one)
+    // 2026-12-24 (iteration 341): an int (was float). Previous lines: commit a8c87605.
+    int stamp;                         // 0x04: clock time of the last Update (-1 until the first one)
 };

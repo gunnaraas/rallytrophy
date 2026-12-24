@@ -69,6 +69,10 @@ public:
                    const unsigned short* text, int flags, float sx, float sy); // 0x4a97f0
     // From TextRenderer: the setters its callers use.
     void SetScaleX(float x) { scaleX = x; }
+    // 2026-12-24 (iteration 340): inline call sites that TrackSelectMenu::Run needs (include/input_state.h); the names are ours.
+    void SetScaleY(float y) { scaleY = y; }
+    float GetScaleX() const { return scaleX; }
+    float GetScaleY() const { return scaleY; }
     void SetScale(float x, float y)
     {
         scaleX = x;

@@ -21,6 +21,8 @@
 #include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_4303e0.h"
+#include "input_state.h"
+#include "text_device.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -116,27 +118,13 @@ int SlotMenu::Run(MenuGame* game)
 }
 
 // ---- Group C: Frame ----
-// The renderer's two extra fields the screen loop uses.
-class C_Device : public RenderDevice {
-public:
-    int busy;                          // 0x2c
-    BYTE unk30[0x5c - 0x30];
-    int pending;                       // 0x5c: typed characters waiting
-};
 // The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
 // 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h); the old text follows.
 // class C_Game : public MenuGame {
 // public:
 //     int FUN_00436250(MenuScreen* screen);
 // };
-class C_Profile : public Player {
-public:
-    void SaveSlot(int slot);
-};
-// std::string operations the original keeps out of line at some call sites and expands inline at others (VC6 spends
-// a small inline budget per function). The view has the layout of std::string (allocator, _Ptr, _Len, _Res);
-// Tidy 0x402700, Grow 0x402980, Eos 0x402960, Split 0x402bd0, assign(const char*, n) 0x404ba0, assign(x, pos, n)
-// 0x4024f0, erase 0x408de0.
+// 2026-12-24 (iteration 340): C_Profile was the SaveGame (include/unk_44d260.h). Previous lines: commit a8c87605.
 // The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in unk_44b930.cpp).
 struct C_WarpPoint {
     C_WarpPoint(float px, float py)
@@ -148,164 +136,15 @@ struct C_WarpPoint {
     float x, y;
 };
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct C_Str {
-    BYTE alloc[4];
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void Split();                      // 0x402bd0
-    void AssignN(const char* s, unsigned int n); // 0x404ba0
-    void Assign(const std::string& x, unsigned int pos, unsigned int n); // 0x4024f0
-    void Erase(unsigned int pos, unsigned int n); // 0x408de0
-    const char* CStr() const { return ptr ? ptr : NullStr::Get(); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    // assign(x, 0, npos) expanded; the nested erase calls and _Eos stay calls
-    void AssignInline(const C_Str* x)
-    {
-        unsigned int m = x->len;
-        unsigned int n;
-        unsigned int lim = std::string::npos;
-        if (lim < m) {
-            m = lim;
-        }
-        if (this == x) {
-            Erase(m, std::string::npos);
-            Erase(0, 0);
-        } else if (0 < m && m == x->len && Refcnt(x->CStr()) < 254) {
-            Tidy(true);
-            ptr = (char*)x->CStr();
-            len = x->len;
-            res = x->res;
-            ++Refcnt(ptr);
-        } else if (Grow(n = m, true)) {
-            std::char_traits<char>::copy(ptr, x->CStr(), n);
-            Eos(n);
-        }
-    }
-    // erase(0, npos) expanded: _Split as a call, _Eos expanded
-    void EraseAll()
-    {
-        unsigned int m = std::string::npos;
-        Split();
-        if (len < m) {
-            m = len;
-        }
-        if (0 < m) {
-            std::char_traits<char>::move(ptr, ptr + m, len - m);
-            unsigned int n = len - m;
-            if (Grow(n, false)) {
-                EosInline(n);
-            }
-        }
-    }
-    // erase(pos) expanded: _Split as a call, _Eos expanded
-    void EraseFromA(unsigned int pos)
-    {
-        unsigned int m = std::string::npos;
-        if (len < pos) {
-            std::_Xran();
-        }
-        Split();
-        if (len - pos < m) {
-            m = len - pos;
-        }
-        if (0 < m) {
-            std::char_traits<char>::move(ptr + pos, ptr + pos + m, len - pos - m);
-            unsigned int n = len - m;
-            if (Grow(n, false)) {
-                EosInline(n);
-            }
-        }
-    }
-    // erase(pos) expanded: _Split expanded, _Eos as a call
-    void EraseFromB(unsigned int pos)
-    {
-        unsigned int m = std::string::npos;
-        if (len < pos) {
-            std::_Xran();
-        }
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            const char* temp = ptr;
-            Tidy(true);
-            AssignN(temp, strlen(temp));
-        }
-        if (len - pos < m) {
-            m = len - pos;
-        }
-        if (0 < m) {
-            std::char_traits<char>::move(ptr + pos, ptr + pos + m, len - pos - m);
-            unsigned int n = len - m;
-            if (Grow(n, false)) {
-                Eos(n);
-            }
-        }
-    }
-    // append(count, ch): _Grow and _Eos as calls
-    void AppendFill(unsigned int count, char ch)
-    {
-        if (std::string::npos - len <= count) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < count && Grow(n = count + len, false)) {
-            std::char_traits<char>::assign(ptr + len, count, ch);
-            Eos(n);
-        }
-    }
-    // resize(n) with the variants above
-    void ResizeA(unsigned int n)
-    {
-        n <= len ? EraseFromA(n) : AppendFill(n - len, '\0');
-    }
-    void ResizeB(unsigned int n)
-    {
-        n <= len ? EraseFromB(n) : AppendFill(n - len, '\0');
-    }
-    // operator+=(char): _Grow as a call, _Eos expanded
-    // 2026-12-15 (iteration 242): as the header's append(1, ch) (two levels; the count parameter gives the original's
-    // len-before-ptr load of `ptr + len`).
-    void AppendN(unsigned int count, char ch)
-    {
-        if (std::string::npos - len <= count) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < count && Grow(n = len + count, false)) {
-            std::char_traits<char>::assign(ptr + len, count, ch);
-            EosInline(n);
-        }
-    }
-    // _Eos expanded (through char_traits::assign as the header: puts the movsx of ch before the len/ptr loads)
-    void EosInline(unsigned int n)
-    {
-        // fakematch: 2026-12-22 (iteration 302): xstring's _Eos is `assign(_Ptr[_Len = _N], _E(0))` (the old line here:
-        // `std::char_traits<char>::assign(ptr[len = n], char(0));`). Reading the new length back from the member is the same
-        // store and puts the operands of SlotMenu::Frame's three `ptr + len` adds in the original's order (1 byte -> exact).
-        len = n;
-        std::char_traits<char>::assign(ptr[len], char(0));
-    }
-    void AppendChar(char ch)
-    {
-        AppendN(1, ch);
-    }
-};
-#define C_STR(s) ((C_Str*)&(s))
-#define C_ASSIGN(dst, src) C_STR(dst)->Assign(src, 0, std::string::npos)
-#define C_ERASE(dst) C_STR(dst)->Erase(0, std::string::npos)
+// 2026-12-24 (iteration 340): the std::string stand-in C_Str (hand-expanded assign, erase, resize and append) is gone: std::string with the
+// accessors of include/input_state.h gives the original's calls. Previous lines: commit 1742f9c1.
 // File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in unk_4303e0.h
 // is an untyped GameSave there; this module sees it as the profile / slot store).
 // The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
 typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
-static __forceinline C_Profile* ProfileOf(void* game) { return (C_Profile*)((MenuGame*)game)->save; }
-#define C_PROFILE ProfileOf(m_game)
 
 // FUNCTION: RALLYTROPHY 0x44ed90
-// 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (see there).
+// 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (gone since 2026-12-24 with the stand-in).
 // original: FUN_0044ed90
 // History: analysis/history/unk_44ea60.md
 int SlotMenu::Frame()
@@ -324,18 +163,18 @@ int SlotMenu::Frame()
     int first = 1;
     m_selected = 0;
     RefreshSlots();
-    ((C_Device*)g_renderDevice)->busy = 1;
+    ((TextInputDevice*)g_renderDevice)->textInput = 1;
     g_renderDevice->vf09();
     int wait = 0;
     while (PumpMessages(wait) && !done) {
         int hit;
         m_game->Update();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = GetMouseCursor();
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            SetLeftPressed(0);
+            SetRightPressed(0);
             hit = HitTest(mouse, 0, 9);
             if (hit != -1) {
                 m_selected = hit;
@@ -347,7 +186,7 @@ int SlotMenu::Frame()
         }
         wait = 0;
         int dir = 0;
-        if (g_keyPressed[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             if (m_selected <= 1) {
                 done = 1;
                 continue;
@@ -357,10 +196,9 @@ int SlotMenu::Frame()
                 dir = 1;
             } else {
                 editing = 0;
-                C_Str* lt = C_STR(labels[m_selected].text);
-                lt->Assign(saved, 0, std::string::npos);
+                labels[m_selected].text = saved;
             }
-        } else if (g_keyPressed[VK_RETURN]) {
+        } else if (GetKeyPressed(VK_RETURN)) {
             if (m_selected == 1) {
                 done = 1;
                 continue;
@@ -376,7 +214,7 @@ int SlotMenu::Frame()
                 g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (editing) {
-                    if (labels[m_selected].text.length() > 0) {
+                    if (labels[m_selected].GetText().length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
                             ok = m_game->RunConfirmDialog(this);
@@ -384,31 +222,28 @@ int SlotMenu::Frame()
                             ok = 1;
                         }
                         if (ok) {
-                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
-                            C_PROFILE->SetName(records[m_selected - 2].name);
-                            C_PROFILE->SaveSlot(m_selected - 2);
+                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
+                            m_game->GetSave()->SetName(records[m_selected - 2].name);
+                            m_game->GetSave()->SaveSlot(m_selected - 2);
                             RefreshSlots();
                             editing = 0;
                         } else {
                             editing = 0;
-                            C_Str* lt = C_STR(labels[m_selected].text);
-                            lt->Assign(saved, 0, std::string::npos);
+                            labels[m_selected].text = saved;
                         }
                     }
                 } else {
                     editing = 1;
-                    const std::string& src = labels[m_selected].text;
-                    C_STR(saved)->Assign(src, 0, std::string::npos);
+                    saved = labels[m_selected].GetText();
                     if (records[m_selected - 2].kind == 0) {
-                        C_Str* le = C_STR(labels[m_selected].text);
-                        le->Erase(0, std::string::npos);
+                        labels[m_selected].text.resize(0);
                     }
                 }
             }
         }
-        if (g_keyPressed[VK_DOWN]) {
+        if (GetKeyPressed(VK_DOWN)) {
             dir++;
-        } else if (g_keyPressed[VK_UP]) {
+        } else if (GetKeyPressed(VK_UP)) {
             dir--;
         }
         hit = HitTest(mouse, 0, 9);
@@ -439,7 +274,7 @@ int SlotMenu::Frame()
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
         }
-        if (g_leftButtonPressed) {
+        if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
@@ -459,7 +294,7 @@ int SlotMenu::Frame()
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
                 if (editing) {
-                    if (labels[m_selected].text.length() > 0) {
+                    if (labels[m_selected].GetText().length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
                             ok = m_game->RunConfirmDialog(this);
@@ -467,31 +302,30 @@ int SlotMenu::Frame()
                             ok = 1;
                         }
                         if (ok) {
-                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
-                            C_PROFILE->SaveSlot(hit - 2);
+                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
+                            m_game->GetSave()->SaveSlot(hit - 2);
                             RefreshSlots();
                             editing = 0;
                         } else {
                             editing = 0;
-                            C_ASSIGN(labels[m_selected].text, saved);
+                            labels[m_selected].text = saved;
                         }
                     }
                 } else {
                     editing = 1;
-                    C_Str* lab = C_STR(labels[m_selected].text);
-                    C_STR(saved)->AssignInline(lab);
+                    saved = labels[m_selected].GetText();
                     if (records[m_selected - 2].kind == 0) {
-                        lab->EraseAll();
+                        labels[m_selected].text.resize(0);
                     }
                 }
             }
         }
-        if (editing && ((C_Device*)g_renderDevice)->pending > 0) {
+        if (editing && ((TextInputDevice*)g_renderDevice)->pending > 0) {
             char c = g_renderDevice->ReadChar();
             if (c == 8) {
-                int n = (int)labels[m_selected].text.length() - 1;
+                int n = (int)labels[m_selected].GetText().length() - 1;
                 if (n >= 0) {
-                    C_STR(labels[m_selected].text)->ResizeA(n);
+                    labels[m_selected].text.resize(n);
                 }
             }
             for (unsigned i = 0; i < strlen("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
@@ -499,10 +333,10 @@ int SlotMenu::Frame()
                  i++) {
                 if ("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
                     "0123456789!%&/()=-+* "[i] == c) {
-                    if (labels[m_selected].text.length() == 0x16) {
-                        C_STR(labels[m_selected].text)->ResizeB(0x15);
+                    if (labels[m_selected].GetText().length() == 0x16) {
+                        labels[m_selected].text.resize(0x15);
                     }
-                    C_STR(labels[m_selected].text)->AppendChar(c);
+                    labels[m_selected].text += c;
                 }
             }
         }
@@ -511,17 +345,17 @@ int SlotMenu::Frame()
 #endif
         Draw(0);
         g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
-    ((C_Device*)g_renderDevice)->busy = 0;
+    ((TextInputDevice*)g_renderDevice)->SetTextInput(0);
     int r = m_selected;
-    if (done || g_quitRequested) {
+    if (done || GetQuitRequested()) {
         r = -1;
         m_game->Play(2);
     }
-    g_leftButtonPressed = 0;
-    g_rightButtonPressed = 0;
+    SetLeftPressed(0);
+    SetRightPressed(0);
     g_keyboardInput->ClearKeys();
     return r;
 }
@@ -765,3 +599,13 @@ typedef void Generated_450eb0();
 // FUNCTION: RALLYTROPHY 0x450ed0
 // SYMBOL: _$E22
 typedef void Generated_450ed0();
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void SlotMenu::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

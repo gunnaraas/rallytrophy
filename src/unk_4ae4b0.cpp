@@ -142,19 +142,19 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
 }
 
 // FUNCTION: RALLYTROPHY 0x4aecb0
-void __fastcall RecycleModelList(List<void*>* list)
+void CacheInsertList::Reset()
 {
-    List<void*>::Node* node = list->m_head;
+    Node* node = m_head;
     while (node) {
-        list->m_head = node->next;
-        if (node == list->m_tail) list->m_tail = node->prev;
-        else list->m_head->prev = node->prev;
-        int count = list->m_count;
-        node->next = list->m_free;
+        m_head = node->next;
+        if (node == m_tail) m_tail = node->prev;
+        else m_head->prev = node->prev;
+        int count = m_count;
+        node->next = m_free;
         node->prev = 0;
-        list->m_free = node;
-        ++list->m_freeCount;
-        node = list->m_head;
-        list->m_count = count - 1;
+        m_free = node;
+        ++m_freeCount;
+        node = m_head;
+        m_count = count - 1;
     }
 }

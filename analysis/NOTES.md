@@ -12563,3 +12563,17 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   New: --exact [--part I/N], --check SRC:ADDR. All 2108 exact functions checked, 0 skipped, 0 findings: no swapped or wrong float global or literal in x87 code (517 functions have such code).
 - Proved by seven deliberate swaps, three of which match.py calls MATCH (two globals, a commuted operand, two literals). Limits: floats moved by integer instructions are not compared (reloccheck covers their relocations); the symbolic walk is unreliable in 256
   functions, the operand comparison does not need it.
+
+## Iteration 341, second part (four workspaces merged: real types, raw offsets, strings, aliases) (2026-12-24)
+
+- Exact 2108 / 2110, unchanged. phantoms 163 -> 71 definite, 56 -> 35 suspect; undefined 720 -> 566, left with the generated data 229 -> 78 (alias 212 -> 68, folded 11 -> 7, unknown 3 -> 0). x87check --exact: 2108 checked, 0 findings.
+- Stage::InitEnvironment (still 6 bytes): TextureLoader is TextureCacheState (alias and header retired), StSceneState / FlareRect / Live() gone, weather values named (StageWeather). The real types need 1943 to 1973 inline nodes, two getters give them. The 6 bytes
+  (0xb / 1 registers) are unexplained: seven web numbers freed, three pieces before -1, in every equal-code form.
+- Untagged ugly code in src: volatile 43 -> 28, raw offsets 89 -> 9, `this` casts 108 -> 27, float values moved through int pointers 59 -> 25 lines. SaveGame::body has named members (SaveBody). CarState's "damage" byte is the gear-change progress.
+- std::string / std::vector in about 25 more functions (Frame 0x44ea60, NameMenu, DrawStageResults, InitSounds, LoadTyreDynamics, the model file reader ...). Real strings made earlier helpers redundant: NameMenu is exact with plain statements, without PrintRightAligned,
+  ClearInput and StartTextInput (part 3 of 340 had taken them for the original's helpers).
+- Declarations that named no real function: 60 aliases gone; wrong types found: 0x4b3ee0 returns bool, Car::PlaceAt takes (const Vec3&, const SceneTransform&), S414List had its two counts swapped, the sound initialiser returns int. src/sound.h was a second copy of include/sound.h: deleted.
+- ModelFile::ModelFile: file.Tell() instead of a free Tell(File*) is exact when the message is a temporary std::string in the throw, as in its siblings.
+- LoadConfig tie settled by names: StageSurface (215 indices R0..S4), the sizes of the two key tables, the digit places of the split keys (their definitions, 0x4f3bc8 / 0x4f3bd8, were missing). TOOL NOTE: shift.sh inserts after the LAST #include; with an include
+  below the function it measures declarations AFTER the function, which is a different window.
+- Leads: loadconfig_341_real_string.patch (all calls right, 3 bytes, the tie), loaddriver_341_real_string.patch (10 bytes, operand order in five appends), snowfall_340_loop_in_constructor.patch.

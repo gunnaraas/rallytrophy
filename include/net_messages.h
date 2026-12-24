@@ -54,6 +54,13 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     CarState2 state2;                  // 0x60
     short clockOffset;                 // 0x74
 };
+// 2026-12-24 (iteration 341): MsgCarFix names the fields the car message handler read at raw offsets. Previous lines: commit a8c87605.
+struct MsgCarFix {                     // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (state2, clockOffset)
+    BYTE type;
+    BYTE sub;
+    CarSetup fix;                      // value[0] = time
+    short clockOffset;                 // 0x16
+};
 struct MsgGridSlot {                   // 0/3, 7 bytes
     BYTE type;
     BYTE sub;

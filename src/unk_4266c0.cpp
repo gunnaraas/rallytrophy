@@ -49,7 +49,7 @@ static float H1b_backY = 610.0f;       // 0x4e153c
 
 // 2026-12-15 (iteration 203): H1c_String is PinnedString in include/hud_prims.h.
 
-#pragma comment(linker, "/alternatename:??0H1c_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired H1c_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0H1c_Rect@@QAE@UH1c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 
 // 2026-12-24 (iteration 336): H1c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
@@ -324,3 +324,13 @@ typedef void Generated_4275f0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void GameScreen2DD4::Draw(int) {}
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void GameScreen2DD4::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

@@ -24,7 +24,6 @@ public:
     virtual void SetBaked(int baked);                // 0x4a75a0 (slot 7)
     virtual int CheckTriangles();                    // 0x4a7920 (slot 8)
     void CopyModel(const ModelObject* source);       // 0x4a7560
-    int GetLightState();                             // 0x4b3050 (SceneNode)
     void TintVertices(const float* rgb);             // 0x4a7b80
     MeshNode* FirstMesh();                           // 0x4649b0: meshes.At(0), out of line (the car TU; was ModelFilePart::FirstMesh, 2026-12-15 iteration 245)
     MeshList meshes;                                 // 0x124

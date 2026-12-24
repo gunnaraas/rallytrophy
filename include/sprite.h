@@ -94,7 +94,8 @@ public:
     float emissive[4];                 // 0x60
     float ambient[4];                  // 0x70
 #endif
-    int power;                         // 0x80
+    // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
+    float power;                       // 0x80
 #ifdef SPRITE_EH_LAYOUT
     SpriteFlag textureFactor;          // 0x84
 #else

@@ -974,7 +974,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             // centre and radius as one struct; they are two variables, only the centre has an initialiser). Previous lines: commit 14e29c31.
             const float& radius = g_shadowRadius;
             const Vec3& light = LightRow(2);
-            float dn = DotFromZ(*(const Vec3*)face.normal, light);
+            float dn = DotFromZ(face.normal, light);
             if (!(*(unsigned*)&dn & 0x80000000)) {
                 continue;
             }
@@ -1197,6 +1197,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
 
 // original: FUN_00472710
 // FUNCTION: RALLYTROPHY 0x472710
+// 2026-12-24 (iteration 341): plain read of g_fillColor16. Previous lines: commit a8c87605.
 // Fill a triangle with the 16-bit colour: scan the two edges row by row (16.16 fixed point).
 void FillTriangle(ProjVertex** tri)
 {
@@ -1235,7 +1236,7 @@ void FillTriangle(ProjVertex** tri)
                             int right = xa >> 16;
                             int left = s_xB >> 16;
                             for (int x = left; x < right; x++) {
-                                row[x] = (WORD)*(int*)&g_fillColor16;
+                                row[x] = g_fillColor16;
                             }
                             row = (WORD*)((BYTE*)row + g_pitch);
                             if (--s_rowsA <= 0) {

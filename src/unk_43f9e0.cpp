@@ -67,7 +67,7 @@ static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: 
 // 2026-12-15 (iteration 203): B3_Rect is HudRectNew in include/hud_prims.h.
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
-#pragma comment(linker, "/alternatename:??0B3_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
+// 2026-12-24 (iteration 340): the linker alias of the retired B3_Point copy constructor is gone. Previous line: commit a8c87605.
 #pragma comment(linker, "/alternatename:??0B3_Rect@@QAE@UB3_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): B3_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
@@ -102,16 +102,10 @@ static const float B1_titleY = 142.0f;  // 0x4e1830
 static const float B1_listX = 520.0f;   // 0x4e1828
 static float B1_backY = 610.0f;        // 0x4e1838
 
-static inline void SetRaceOptionPos(MenuLabel& item, float x, float y)
-{
-    *(volatile int*)&item.unk20 = -1;
-    item.SetX(x);
-    item.SetY(y);
-}
-
 // FUNCTION: RALLYTROPHY 0x43fba0
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
 // A volatile sentinel store preserves the target order before the x-coordinate load.
+// 2026-12-24 (iteration 341): MenuLabel::SetPos (was a file-local copy with that volatile store). Previous lines: commit a8c87605.
 void RaceOptionsMenu::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -136,7 +130,7 @@ void RaceOptionsMenu::Setup(MenuGame* game)
     float x = B1_textX * xs;
     float step = B1_step * ys;
     for (int i = 0; i < 5; i++) {
-        SetRaceOptionPos(items[i], x, y);
+        items[i].SetPos(x, y);
         y += step;
     }
     Begin(game);

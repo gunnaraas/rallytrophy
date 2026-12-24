@@ -9,10 +9,5 @@
 #include "unk_46c2c0.h"
 #include "unk_4b9d30.h"
 // Additional matrix entry points not declared on the existing matrix aliases.
-struct BasisMatrix : SceneTransform {
-    BasisMatrix(const Vec3& a, const Vec3& b, const Vec3& c); // 0x4b5430
-    ~BasisMatrix() {}                  // 0x402c90 (folded empty destructor)
-    static BasisMatrix identity;       // 0x57b980
-
-};
+#include "basis_matrix.h"
 #endif

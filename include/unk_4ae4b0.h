@@ -138,5 +138,4 @@ struct MeshBufferSlots {
     ModelUploadBuffer* vertexBuffer;   // 0x30
     ModelUploadBuffer* indexBuffer;    // 0x34
 };
-void __fastcall RecycleModelList(List<void*>* list);
 #endif

@@ -1,12 +1,9 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
 // 2026-12-14 (iteration 173): split off unk_418570.cpp: TriCollector/SweepQuery 0x418760..0x419be0 (segment 0x418751..0x419ef0).
 #include "unk_418570.h"
+#include "unk_4b3470.h"
 #include <math.h>
 
-extern "C" float fun_004b3800(float* p, float* org, float* e1, float* e2, float* out); // closest point on triangle, returns dist^2
-float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // C++ linkage: may throw, unlike the extern "C" original name
-#pragma comment(linker, "/alternatename:?TriClosest4b@@YAMPAM0000@Z=_fun_004b3800")
-#pragma comment(linker, "/alternatename:?SweepSphereEdge@@YADPAM0M0000@Z=_fun_004b4090")
 extern Tri* g_walkTriangles;  // 0x508500
 struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
@@ -15,26 +12,26 @@ struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; 
 #endif
 
 #define IN_BOX(t, s) \
-    (!((t)->v[((s) >> 2) & 3]->x < mn[0]) && (t)->v[(s) & 3]->x <= mx[0] && \
-     !((t)->v[((s) >> 6) & 3]->y < mn[1]) && (t)->v[((s) >> 4) & 3]->y <= mx[1] && \
-     !((t)->v[((s) >> 10) & 3]->z < mn[2]) && (t)->v[((s) >> 8) & 3]->z <= mx[2])
+    (!((t)->v[((s) >> 2) & 3]->position.x < mn[0]) && (t)->v[(s) & 3]->position.x <= mx[0] && \
+     !((t)->v[((s) >> 6) & 3]->position.y < mn[1]) && (t)->v[((s) >> 4) & 3]->position.y <= mx[1] && \
+     !((t)->v[((s) >> 10) & 3]->position.z < mn[2]) && (t)->v[((s) >> 8) & 3]->position.z <= mx[2])
 
 // std::vector<Tri*> as Walk uses it: push_back expands VC6's insert(end(), 1, x) inline, with _Construct,
 // _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
 // 2026-12-23 (iteration 324): HitVec retired, Walk uses the real push_back (same bytes, same calls). Previous lines: commit 56a4a7e1.
 
 // FUNCTION: RALLYTROPHY 0x418760
-void TriCollector::Walk(TriNode* n)
+void TriCollector::Walk(BoundsNode* n)
 {
-    while (n->mn[0] <= mx[0]) {
-        if (!(n->mn[1] <= mx[1])) return;
-        if (!(n->mn[2] <= mx[2])) return;
-        if (n->mx[0] < mn[0]) return;
-        if (n->mx[1] < mn[1]) return;
-        if (n->mx[2] < mn[2]) return;
-        if (n->child == 0) {
+    while (n->min.x <= mx[0]) {
+        if (!(n->min.y <= mx[1])) return;
+        if (!(n->min.z <= mx[2])) return;
+        if (n->max.x < mn[0]) return;
+        if (n->max.y < mn[1]) return;
+        if (n->max.z < mn[2]) return;
+        if (n->left == 0) {
             if (n->count > 0) {
-                short* ip = n->idx;
+                short* ip = n->indices;
                 int c = n->count;
                 do {
                     int k = *ip;
@@ -49,8 +46,8 @@ void TriCollector::Walk(TriNode* n)
             }
             return;
         }
-        Walk(n->child);
-        n = n->sibling;
+        Walk(n->left);
+        n = n->right;
     }
 }
 
@@ -58,11 +55,11 @@ void TriCollector::Walk(TriNode* n)
 // reason: first draft; unchecked against original
 void TriCollector::Gather(TriMesh* m)
 {
-    TriNode* root = m->root;
+    BoundsNode* root = m->root;
     if (root != 0) {
         g_walkTriangles = m->tris;
-        Walk(root->child);
-        Walk(root->sibling);
+        Walk(root->left);
+        Walk(root->right);
         return;
     }
     Tri* t = m->tris;
@@ -83,8 +80,6 @@ void TriCollector::Gather(TriMesh* m)
 #include "unk_418b90.h"
 #include "unk_418570.h"
 
-extern "C" char __cdecl fun_004b3ee0(float* pt, float* n, float* a, float* b, float* c); // point in triangle
-char __cdecl SweepSphereEdge(float* org, float* dir, float r, float* a, float* b, float* t, float* hit); // sphere vs edge
 
 // 2026-12-19 (iteration 272): Cast's dead sweep sphere is the real SceneSphere (centre + radius, scene_object.h) and its state-7
 // placeholder a ScenePoint as in Closest; the two file-local stand-ins are unused. Old lines:
@@ -145,11 +140,11 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= -1e-5f)
             continue;
         unsigned s = t->sel;
-        if (t->v[(s >> 6) & 3]->y < mn.y || t->v[(s >> 4) & 3]->y > mx.y)
+        if (t->v[(s >> 6) & 3]->position.y < mn.y || t->v[(s >> 4) & 3]->position.y > mx.y)
             continue;
-        if (t->v[(s >> 2) & 3]->x < mn.x || t->v[s & 3]->x > mx.x)
+        if (t->v[(s >> 2) & 3]->position.x < mn.x || t->v[s & 3]->position.x > mx.x)
             continue;
-        if (t->v[(s >> 10) & 3]->z < mn.z || t->v[(s >> 8) & 3]->z > mx.z)
+        if (t->v[(s >> 10) & 3]->position.z < mn.z || t->v[(s >> 8) & 3]->position.z > mx.z)
             continue;
         *t->e[0] = 0;
         *t->e[1] = 0;
@@ -183,19 +178,19 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         TVert* a = first->v[0];
         TVert* b = first->v[1];
         TVert* c = first->v[2];
-        float* pa = &a->x;
-        float* pb = &b->x;
-        float* pc = &c->x;
-        Vec3 e1(*(Vec3*)pb);
-        e1 -= *(Vec3*)pa;
-        Vec3 e2(*(Vec3*)pc);
-        e2 -= *(Vec3*)pa;
-        Vec3 e3(*(Vec3*)pc);
-        e3 -= *(Vec3*)pb;
+        const Vec3* pa = &a->position;
+        const Vec3* pb = &b->position;
+        const Vec3* pc = &c->position;
+        Vec3 e1(*pb);
+        e1 -= *pa;
+        Vec3 e2(*pc);
+        e2 -= *pa;
+        Vec3 e3(*pc);
+        e3 -= *pb;
         ScenePoint q(*(ScenePoint*)org);
         q += *(ScenePoint*)dir * tt;
         q -= n * r;
-        if (fun_004b3ee0(&q.x, &n.x, pa, pb, pc)) {
+        if (PointInTriangle(&q, &n, pa, pb, pc)) {
             bestT = tt;
             bestTri = first;
             edge = 0;
@@ -204,15 +199,15 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         }
         if (*first->e[0] == 0) {
             *first->e[0] = 1;
-            if (SweepSphereEdge(org, dir, r, pa, pb, &bestT, &hitPtV.x)) { bestTri = first; edge = 1; }
+            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pa, pb, &bestT, &hitPtV)) { bestTri = first; edge = 1; }
         }
         if (*first->e[1] == 0) {
             *first->e[1] = 1;
-            if (SweepSphereEdge(org, dir, r, pb, pc, &bestT, &hitPtV.x)) { bestTri = first; edge = 2; }
+            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pb, pc, &bestT, &hitPtV)) { bestTri = first; edge = 2; }
         }
         if (*first->e[2] == 0) {
             *first->e[2] = 1;
-            if (SweepSphereEdge(org, dir, r, pc, pa, &bestT, &hitPtV.x)) { bestTri = first; edge = 3; }
+            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pc, pa, &bestT, &hitPtV)) { bestTri = first; edge = 3; }
         }
     }
 
@@ -261,11 +256,11 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         if (dv.x * t->n.x + dv.y * t->n.y + dv.z * t->n.z >= DAT_004e1408)
             continue;
         unsigned s = t->sel;
-        if (t->v[(s >> 6) & 3]->y < mn.y || t->v[(s >> 4) & 3]->y > mx.y)
+        if (t->v[(s >> 6) & 3]->position.y < mn.y || t->v[(s >> 4) & 3]->position.y > mx.y)
             continue;
-        if (t->v[(s >> 2) & 3]->x < mn.x || t->v[s & 3]->x > mx.x)
+        if (t->v[(s >> 2) & 3]->position.x < mn.x || t->v[s & 3]->position.x > mx.x)
             continue;
-        if (t->v[(s >> 10) & 3]->z < mn.z || t->v[(s >> 8) & 3]->z > mx.z)
+        if (t->v[(s >> 10) & 3]->position.z < mn.z || t->v[(s >> 8) & 3]->position.z > mx.z)
             continue;
         *t->e[0] = 0;
         *t->e[1] = 0;
@@ -299,19 +294,19 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         TVert* c = first->v[2];
         TVert* a = first->v[0];
         TVert* b = first->v[1];
-        float* pa = &a->x;
-        float* pb = &b->x;
-        float* pc = &c->x;
-        Vec3 e1(*(Vec3*)pb);
-        e1 -= *(Vec3*)pa;
-        Vec3 e2(*(Vec3*)pc);
-        e2 -= *(Vec3*)pa;
-        Vec3 e3(*(Vec3*)pc);
-        e3 -= *(Vec3*)pb;
+        const Vec3* pa = &a->position;
+        const Vec3* pb = &b->position;
+        const Vec3* pc = &c->position;
+        Vec3 e1(*pb);
+        e1 -= *pa;
+        Vec3 e2(*pc);
+        e2 -= *pa;
+        Vec3 e3(*pc);
+        e3 -= *pb;
         ScenePoint q(*(ScenePoint*)org);
         q += *(ScenePoint*)dir * tt;
         q -= n * r;
-        if (fun_004b3ee0(&q.x, &n.x, pa, pb, pc)) {
+        if (PointInTriangle(&q, &n, pa, pb, pc)) {
             bestT = tt;
             bestTri = first;
             edge = 0;
@@ -319,15 +314,15 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         } else {
             if (*first->e[0] == 0) {
                 *first->e[0] = 1;
-                if (SweepSphereEdge(org, dir, r, pa, pb, &bestT, &hitPtV.x)) { bestTri = first; edge = 1; }
+                if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pa, pb, &bestT, &hitPtV)) { bestTri = first; edge = 1; }
             }
             if (*first->e[1] == 0) {
                 *first->e[1] = 1;
-                if (SweepSphereEdge(org, dir, r, pb, pc, &bestT, &hitPtV.x)) { bestTri = first; edge = 2; }
+                if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pb, pc, &bestT, &hitPtV)) { bestTri = first; edge = 2; }
             }
             if (*first->e[2] == 0) {
                 *first->e[2] = 1;
-                if (SweepSphereEdge(org, dir, r, pc, pa, &bestT, &hitPtV.x)) { bestTri = first; edge = 3; }
+                if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pc, pa, &bestT, &hitPtV)) { bestTri = first; edge = 3; }
             }
         }
     }
@@ -387,11 +382,11 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
         if (*(int*)&d2 > *(int*)&q)
             continue;
         unsigned s = t->sel;
-        if (t->v[(s >> 2) & 3]->x < lo.x || t->v[s & 3]->x > hi.x)
+        if (t->v[(s >> 2) & 3]->position.x < lo.x || t->v[s & 3]->position.x > hi.x)
             continue;
-        if (t->v[(s >> 6) & 3]->y < lo.y || t->v[(s >> 4) & 3]->y > hi.y)
+        if (t->v[(s >> 6) & 3]->position.y < lo.y || t->v[(s >> 4) & 3]->position.y > hi.y)
             continue;
-        if (t->v[(s >> 10) & 3]->z < lo.z || t->v[(s >> 8) & 3]->z > hi.z)
+        if (t->v[(s >> 10) & 3]->position.z < lo.z || t->v[(s >> 8) & 3]->position.z > hi.z)
             continue;
         t->next = 0;
         if (headT == 0) {
@@ -411,9 +406,9 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 #endif
     ScenePoint p; // fakematch: 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
     for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
-        ScenePoint* pa = (ScenePoint*)&headT->v[0]->x;
-        ScenePoint* p1 = (ScenePoint*)&headT->v[1]->x;
-        ScenePoint* p2 = (ScenePoint*)&headT->v[2]->x;
+        ScenePoint* pa = &headT->v[0]->position;
+        ScenePoint* p1 = &headT->v[1]->position;
+        ScenePoint* p2 = &headT->v[2]->position;
         ScenePoint e1(*p1);
         e1 -= *pa;
         ScenePoint e2(*p2);
@@ -489,7 +484,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
             continue;
         ScenePoint dv(*pos);
         TVert* a = t->v[0];
-        dv -= *(ScenePoint*)&a->x;
+        dv -= a->position;
         float dp = dv.z * t->n.z;
         dp = dv.y * t->n.y + dp;
         dp = dv.x * t->n.x + dp;
@@ -497,30 +492,30 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
             continue;
         unsigned s_ = t->sel;
         unsigned ib = s_ & 3, ia = (s_ >> 2) & 3;
-        float xb = t->v[ib]->x;
-        float xa = t->v[ia]->x;
+        float xb = t->v[ib]->position.x;
+        float xa = t->v[ia]->position.x;
         if (xa < lo.x || xb > hi.x)
             continue;
         ib = (s_ >> 4) & 3;
         ia = (s_ >> 6) & 3;
-        float yb = t->v[ib]->y;
-        float ya = t->v[ia]->y;
+        float yb = t->v[ib]->position.y;
+        float ya = t->v[ia]->position.y;
         if (ya < lo.y || yb > hi.y)
             continue;
         ib = (s_ >> 8) & 3;
         ia = (s_ & 0xc00) >> 10;
-        float zb = t->v[ib]->z;
-        float za = t->v[ia]->z;
+        float zb = t->v[ib]->position.z;
+        float za = t->v[ia]->position.z;
         if (za < lo.z || zb > hi.z)
             continue;
-        ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
-        ScenePoint* p2 = (ScenePoint*)&t->v[2]->x;
+        ScenePoint* p1 = &t->v[1]->position;
+        ScenePoint* p2 = &t->v[2]->position;
         ScenePoint e1(*p1);
-        e1 -= *(ScenePoint*)&a->x;
+        e1 -= a->position;
         ScenePoint e2(*p2);
-        e2 -= *(ScenePoint*)&a->x;
+        e2 -= a->position;
         ScenePoint cp;
-        if (TriClosest4b(&pos->x, &a->x, &e1.x, &e2.x, &cp.x) > rr)
+        if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (b != 0) {
@@ -584,20 +579,20 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
             continue;
         ScenePoint dv(*pos);
         TVert* a = t->v[0];
-        dv -= *(ScenePoint*)&a->x;
+        dv -= a->position;
         float dp = dv.z * t->n.z;
         dp = dv.y * t->n.y + dp;
         dp = dv.x * t->n.x + dp;
         if (dp < 0.0f)
             continue;
-        ScenePoint* p1 = (ScenePoint*)&t->v[1]->x;
-        ScenePoint* p2 = (ScenePoint*)&t->v[2]->x;
+        ScenePoint* p1 = &t->v[1]->position;
+        ScenePoint* p2 = &t->v[2]->position;
         ScenePoint e1(*p1);
-        e1 -= *(ScenePoint*)&a->x;
+        e1 -= a->position;
         ScenePoint e2(*p2);
-        e2 -= *(ScenePoint*)&a->x;
+        e2 -= a->position;
         ScenePoint cp;
-        if (TriClosest4b(&pos->x, &a->x, &e1.x, &e2.x, &cp.x) > rr)
+        if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (b != 0) {

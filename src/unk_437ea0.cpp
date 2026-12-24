@@ -85,10 +85,7 @@ static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: 
 // ---- from group draft Q6 ----
 
 // ---- from group draft O7 ----
-struct G_Point {
-    float x, y;
-};
-extern "C" G_Point* __cdecl HudPoint_Default(G_Point* result); // 0x439080
+// 2026-12-24 (iteration 340): G_Point / HudPoint_Default were Vec2 and GetDefaultPoint (include/unk_481390.h). Previous lines: commit a8c87605.
 
 
 // ---- from group draft Q8 ----
@@ -500,8 +497,7 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
     text->color.value = col.value;
     text->Print(g_renderDevice, x, y, value->c_str(), 0, 1.0f, 1.0f);
-    G_Point tmp;
-    HudPoint_Default(&tmp);
+    GetDefaultPoint();
     DrawCellB(right, y, sx, sy, white, selected && current < hi);
 }
 

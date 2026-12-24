@@ -35,7 +35,7 @@ struct MeshNode : public MeshModel {
 // 2026-12-15 (iteration 226): TriangleRecord is the per-triangle record (also declared TU-locally in src/mesh_triangle_cache.cpp, which builds it); records
 // was `std::vector<float*>` (same layout); ParallelShadow::ProjectMeshes (src/unk_46fdf0.cpp) reads the records.
 struct TriangleRecord {
-    float normal[3];                   // 0x00: unit face normal
+    Vec3 normal;                       // 0x00: unit face normal
     float offset;                      // 0x0c: plane offset
 #if 0 // 2026-12-19 (iteration 274): the SceneSphere (TriangleCircumcircle retired, include/scene_object.h). Old line:
     TriangleCircumcircle circle;       // 0x10: centre and radius of the circumcircle

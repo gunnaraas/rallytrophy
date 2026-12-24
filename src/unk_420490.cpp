@@ -20,22 +20,23 @@
 #include "unk_45e480.h"
 #include "hud_prims.h"
 #include "unk_4303e0.h"
+#include "input_state.h"
 // 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "unk_40c280.h"
 
 #include "color.h"
 #include "config_type.h"
+#include "unk_41b9e0.h"
 #include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
-void ScaleBody::SetScale(DWORD x, DWORD y, DWORD z)
+// 2026-12-24 (iteration 341): CarBody::SetScale with a Vec3 (was the view ScaleBody with three dwords). Previous lines: commit a8c87605.
+void CarBody::SetScale(Vec3 s)
 {
-    scale[0] = x;
-    scale[1] = y;
-    scale[2] = z;
-    inv[0] = 1.0f / *(float*)&scale[0];
-    inv[1] = 1.0f / *(float*)&scale[1];
-    inv[2] = 1.0f / *(float*)&scale[2];
+    scale = s;
+    scaleInv.x = 1.0f / scale.x;
+    scaleInv.y = 1.0f / scale.y;
+    scaleInv.z = 1.0f / scale.z;
 }
 
 // 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
@@ -126,10 +127,18 @@ DWORD* PtrArray::At(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x424300
-Pair* Pair::Assign(const Pair* o)
+// SYMBOL: ??0Pair@@QAE@ABU0@@Z
+// 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
+Pair::Pair(const Pair& other)
 {
-    *this = *o;
-    return this;
+    x = other.x;
+    y = other.y;
+}
+// The same code for a Vec2 (folded).
+Pair::Pair(const Vec2& other)
+{
+    x = other.x;
+    y = other.y;
 }
 
 // FUNCTION: RALLYTROPHY 0x424320
@@ -175,7 +184,7 @@ typedef void Generated_420710();
 // FUNCTION: RALLYTROPHY 0x420730
 StageScreen::~StageScreen()
 {
-    Free();
+    Release();
 }
 
 // FUNCTION: RALLYTROPHY 0x421a80
@@ -192,7 +201,7 @@ StageEntry::~StageEntry()
 // A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
 // h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
 // History: analysis/history/unk_420490.md
-void StageScreen::Free()
+void StageScreen::Release()
 {
     if (m_state == 0)
         return;
@@ -321,108 +330,7 @@ static inline void SetItem(UiItem* it)
     it->f[9 - 2] = 2;
 }
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class StagePathText {
-public:
-    StagePathText(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    StagePathText(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        AssignGrow(s);
-    }
-    StagePathText(const StagePathText& o) : alloc(o.alloc)  // std::string copy ctor: the allocator comes from o
-    {
-        Tidy(false);
-        AssignString(*(const std::string*)&o, 0, std::string::npos);
-    }
-    StagePathText(const char* s, int, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-    {
-        Tidy(false);
-        AssignChars(s, strlen(s));
-    }
-    ~StagePathText() { Free(true); }
-    unsigned char& Refcnt(const char* s) { return ((unsigned char*)s)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
-    }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(size_t n, bool trim);    // 0x402980
-    void Eos(size_t n);               // 0x402960
-    void Append(const char* s, size_t n); // 0x403ba0
-    void AssignString(const std::string& s, size_t pos, size_t n)
-    {
-        ((std::string*)this)->assign(s, pos, n);
-    }
-    void AssignGrow(const char* s)
-    {
-        size_t n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void AssignString(const StagePathText& s, size_t pos, size_t n);
-    void AssignChars(const char* s, size_t n); // std::string::assign(const char*, n) 0x402a10
-    void AppendCall(const char* s) { Append(s, strlen(s)); }
-    void AppendStd(const char* s) { ((std::string*)this)->append(s); }
-    void AppendInl(const char* s)
-    {
-        size_t n = strlen(s);
-        if (std::string::npos - len <= n) std::_Xlen();
-        if (0 < n) {
-            size_t tot = n + len;
-            if (Grow(tot, false)) {
-                memcpy(ptr + len, s, n);
-                Eos(tot);
-            }
-        }
-    }
-    void AppendCopy(const char* s)     // std::string::append(const char*) with traits copy (Weight unit)
-    {
-        size_t n = strlen(s);
-        if (std::string::npos - len <= n) std::_Xlen();
-        if (0 < n) {
-            size_t tot = len + n;
-            if (Grow(tot, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(tot);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    size_t len;
-    size_t reserve;
-};
-
-// fakematch: 2026-12-24: the title's assignment calls std::string::assign (0x404ba0) out of line.
-inline StrT& StrT::operator=(const char* s)
-{
-    assign(s, strlen(s));
-    return *this;
-}
-
-// fakematch: 2026-12-24: std::string::assign(const char*) spelled on the InlStr stand-in (strA..strD), expanded into Setup. With
-// real std::string members Setup is exact too, but StageScreen::Layout 0x421fa0 then differs in the register of one constant.
-// Defined here, not in the header: there its locals flip winmain.cpp's FUN_004a2440.
-inline InlStr& InlStr::operator=(const char* s)
-{
-    unsigned int n = strlen(s);
-    if (Grow(n, true)) {
-        std::char_traits<char>::copy(ptr, s, n);
-        Eos(n);
-    }
-    return *this;
-}
+// 2026-12-24 (iteration 340): Layout uses std::string and the input and font accessors (the stand-in StagePathText: commit 14e29c31).
 
 // FUNCTION: RALLYTROPHY 0x4208c0
 void StageScreen::Setup(MenuGame* game)
@@ -435,9 +343,9 @@ void StageScreen::Setup(MenuGame* game)
     title = GetText(0x65);
     float xs = width * 0.0009765625f;
     float ys = height * 0.0013020834f;
-    textScaleX = xs * 32.0f;
+    textScale.x = xs * 32.0f;
     unk40 = -1;
-    textScaleY = ys * 16.0f;
+    textScale.y = ys * 16.0f;
     names[0] = GetText(0x66);
     names[1] = GetText(0x67);
     names[2] = GetText(0x6c);
@@ -726,8 +634,8 @@ int StageScreen::Layout()
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            SetLeftPressed(0);
+            SetRightPressed(0);
             for (int i = 0; i < 4; i++) {
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
@@ -740,7 +648,7 @@ int StageScreen::Layout()
             continue;
         }
         wait = 0;
-        if (g_keyPressed[VK_RETURN]) {
+        if (GetKeyPressed(VK_RETURN)) {
                         if (m_selected == 2) {
                 if (avail) {
                     m_game->Play(1);
@@ -754,15 +662,15 @@ int StageScreen::Layout()
                 continue;
             }
         }
-        if (g_keyPressed[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             exitFlag = 1;
             continue;
         }
         int dir = 0;
-        if (g_keyPressed[VK_DOWN]) {
+        if (GetKeyPressed(VK_DOWN)) {
             dir = 1;
         }
-        if (g_keyPressed[VK_UP]) {
+        if (GetKeyPressed(VK_UP)) {
             dir--;
         }
         if (dir != 0) {
@@ -781,13 +689,13 @@ int StageScreen::Layout()
             g_mouseInput->SetPosition(&p);
         }
         int delta = 0;
-        if (g_keyPressed[VK_LEFT]) {
+        if (GetKeyPressed(VK_LEFT)) {
             delta = -1;
         }
-        if (g_keyPressed[VK_RIGHT]) {
+        if (GetKeyPressed(VK_RIGHT)) {
             delta++;
         }
-        if (g_leftButtonPressed) {
+        if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 delta--;
@@ -849,9 +757,9 @@ int StageScreen::Layout()
             g_renderDevice->EnableLights(0);
             m_game->Update();
             m_game->DrawVideo(0);
-            text->scaleX = g_screenScaleX + g_screenScaleX;
+            text->SetScaleX(g_screenScaleX + g_screenScaleX);
             text->SetColorObj(Color(g_menuTitleColor));
-            text->scaleY = g_screenScaleY + g_screenScaleY;
+            text->SetScaleY(g_screenScaleY + g_screenScaleY);
             text->Print(g_renderDevice, KTitleX * g_screenScaleX, KTitleY * g_screenScaleY, GetText(0x65), 0, 1.0f, 1.0f);
             StageEntry* entry = &entries[list[carSel[0]].car];
             text->SetScale(g_screenScaleX, g_screenScaleY);
@@ -876,20 +784,18 @@ int StageScreen::Layout()
                     one.y = 1.0f;
                 }
                 text->SetColorObj(rc);
-                // 2026-12-17 (iteration 262): measured `std::string s;` with `s += "/"; s += buf;`: Layout 4100 B / 2614 differing (the
-                // real constructor's _Tidy and the appends' _Eos expand inline; the original calls both), so the stand-in view stays.
-                StagePathText s0; std::string& s = *(std::string*)&s0;
+                std::string s;
                 switch (r4) {
                 case 0: {
-                    text->Print(g_renderDevice, x, y, strB.ptr ? strB.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strB.c_str(), 0, 1.0f, 1.0f);
                     x = K350 * sx;
                     char buf[32];
                     _itoa(carSel[0] + 1, buf, 10);
-                    s.assign(buf);
-                    s0.AppendCopy("/");
+                    s = buf;
+                    s += "/";
                     int cnt = carSel[1];
                     _itoa(cnt, buf, 10);
-                    s0.AppendCopy(buf);
+                    s += buf;
                     DrawSelector(text, &s, x, y, K130 * sx, selected, carSel[0], 0, cnt - 1);
                     break;
                 }
@@ -897,7 +803,7 @@ int StageScreen::Layout()
                     if (!avail) {
                         text->SetColorObj(Color(g_menuUnavailableColor.value));
                     }
-                    text->Print(g_renderDevice, x, y, strC.ptr ? strC.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strC.c_str(), 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
                         DrawSpinner(text, &pair[pairIndex], xa, y, K230 * sx, 1, g_menuUnavailableColor, 0, 0, 0);
@@ -911,13 +817,13 @@ int StageScreen::Layout()
                         text->SetColorObj(Color(g_menuUnavailableColor.value));
                     }
                     y = K42 * sy + y;
-                    text->Print(g_renderDevice, x, y, strA.ptr ? strA.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strA.c_str(), 0, 1.0f, 1.0f);
                     if (!selected) text->SetColorObj(Color(g_menuItemColor)); else text->SetColorObj(Color(g_menuSelectedColor));
                     break;
                 case 3:
                     y = K610 * sy;
                     x = K54 * sx;
-                    text->Print(g_renderDevice, x, y, strD.ptr ? strD.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, strD.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
                 y = K42 * sy + y;
@@ -926,7 +832,8 @@ int StageScreen::Layout()
             text2->SetColorObj(g_opaqueBlack);
             float ia = text->scaleX;
             float ib = text->scaleY;
-            text->SetScale(ia * 0.85f, ib * 0.85f);
+            text->SetScaleX(ia * 0.85f);
+            text->SetScaleY(ib * 0.85f);
             // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code). Old lines:
 #if 0
             if (avail) {
@@ -942,7 +849,8 @@ int StageScreen::Layout()
                             GetText(0x71), 0, 1.0f, 1.0f);
             }
             y = K450 * sy;
-            text->SetScale(ia, ib);
+            text->SetScaleX(ia);
+            text->SetScaleY(ib);
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {
@@ -967,8 +875,8 @@ int StageScreen::Layout()
                 case 2: v = &entry->s4; u = &entry->c; break;
                 case 3: v = &entry->s5; u = &entry->d; break;
                 }
-                text2->scaleX = sa;
-                text2->scaleY = sb;
+                text2->SetScaleX(sa);
+                text2->SetScaleY(sb);
                 float y2 = K15 * sy + y;
                 x = (K25 + K575) * sx;
 #if 0 // 2026-12-17 (iteration 262): old lines
@@ -980,8 +888,8 @@ int StageScreen::Layout()
                 x = (K25 + K798) * sx;
                 text2->Print(g_renderDevice, x, y2, u->c_str(), 0, 1.0f, 1.0f);
                 y = K48 * sy + y;
-                text2->scaleX = ia;
-                text2->scaleY = ib;
+                text2->SetScaleX(ia);
+                text2->SetScaleY(ib);
             }
             if (g_playerCount > 1) {
                 text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
@@ -998,11 +906,11 @@ int StageScreen::Layout()
             g_renderDevice->Present();
         }
         g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
     int ret = 1;
-    if (exitFlag || g_quitRequested) {
+    if (exitFlag || GetQuitRequested()) {
         ret = -1;
         m_game->Play(2);
     }
@@ -1143,6 +1051,8 @@ struct FColor {
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with unk_4303e0; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/unk_420490.md
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (812 of 836 bytes, 323 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void StageScreen::DrawPhoto(StageEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -1198,6 +1108,8 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
 // The widths/heights are float literals (pooled constants shared with unk_4303e0); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/unk_420490.md
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (442 of 454 bytes, 137 differ); reference parameters, Vec2 corners and a corner helper are no closer.
 void StageScreen::DrawBook(StageEntry* e, int flag)
 {
     Vec2 pos[4];

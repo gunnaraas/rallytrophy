@@ -5,12 +5,7 @@
 #include "scene_object.h"
 
 // Reciprocal-scale holder at +0x134 of the body (0x420490).
-struct ScaleBody {
-    BYTE unk0[0x134];
-    DWORD scale[3];                    // 0x134
-    float inv[3];                      // 0x140
-    void SetScale(DWORD x, DWORD y, DWORD z); // 0x420490
-};
+// 2026-12-24 (iteration 341): ScaleBody was a view of CarBody (include/unk_41b9e0.h: scale, scaleInv, SetScale). Previous lines: commit a8c87605.
 
 // Inline vector helpers local to this module (0x4204f0 expands them in place).
 struct F3 {
@@ -49,54 +44,7 @@ struct Pair {                          // 0x424300: copy two dwords
 };
 #endif
 
-// std::string layouts: StrT keeps its constructor out of line (_Tidy, 0x402700); InlStr builds in place. Both expand
-// the destructor inline (reference-count byte in front of the buffer).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class StrT {
-public:
-    StrT(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~StrT()
-    {
-        if (ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Tidy(bool built);             // 0x402700
-    void assign(const char* text, unsigned int count); // 0x404ba0 (std::string::assign, the same stand-in)
-    StrT& operator=(const char* text);       // src/unk_420490.cpp
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
-
-class InlStr {
-public:
-    bool Grow(unsigned int size, bool trim);   // 0x402980 (std::string::_Grow)
-    void Eos(unsigned int size);               // 0x402960 (std::string::_Eos)
-    InlStr& operator=(const char* text);       // src/unk_420490.cpp (a stand-in for std::string's)
-    InlStr(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; }
-    ~InlStr()
-    {
-        if (ptr == 0) {
-        } else if (StrT::Refcnt(ptr) == 0 || StrT::Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, res + 2);
-        } else {
-            --StrT::Refcnt(ptr);
-        }
-        ptr = 0, len = 0, res = 0;
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 340): the title and the four labels are std::string (their stand-ins StrT and InlStr: commit 14e29c31).
 
 // 2026-12-17 (iteration 262): OutStr and FullStr are no longer used (StageEntry's strings are std::string); retiring them flips
 // the reactor FUN_004a2440 (src/winmain.cpp, 0 -> 1973 differing: the symbol count before it), so they stay declared.
@@ -132,6 +80,7 @@ public:
 };
 #endif
 
+#include "menu_point.h"
 // One stage entry (0xa8 bytes; ctor 0x421a80, dtor 0x421b80), elements of StageScreen::entries.
 class StageEntry {
 public:
@@ -168,7 +117,7 @@ public:
     StageScreen();                      // 0x4205e0
     virtual ~StageScreen();             // 0x420730 (deleting form 0x420710)
     virtual void Setup(MenuGame* game);
-    virtual void Release();
+    virtual void Release();             // 0x421d00: release the stage entries and the item rectangles
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);
 #endif
@@ -182,22 +131,21 @@ public:
     int Fun_004242a0(int car);          // 0x4242a0 (reads only its stack argument)
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units
     void LoadCars();                   // 0x420db0: read the per-car info.ini files and load the photo sprites
-    void Free();                       // 0x421d00: release the stage entries and the item rectangles
     void LoadLayout();                 // 0x422fc0: hit rectangles from data/menu/carmenu.ini
     void DrawPhoto(StageEntry* e, int flag); // 0x423670
     void DrawBook(StageEntry* e, int flag);  // 0x4239c0
 
-    StrT title;                        // 0x20
-    int unk30[2];                      // 0x30
-    float textScaleX;                  // 0x38: screen width / 1024 * 32
-    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    std::string title;                     // 0x20
+    // 2026-12-24 (iteration 340): points, as in TrackSelectMenu (they were `int unk30[2]; float textScaleX, textScaleY;`).
+    MenuPoint unk30;                   // 0x30
+    MenuPoint textScale;               // 0x38: screen width / 1024 * 32, height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
     std::string names[8];              // 0x44: eh vector ctor 0x4c11f4
-    InlStr strA;                       // 0xc4
-    InlStr strB;                       // 0xd4
-    InlStr strC;                       // 0xe4
+    std::string strA;                    // 0xc4
+    std::string strB;                    // 0xd4
+    std::string strC;                    // 0xe4
     std::string pair[2];               // 0xf4
-    InlStr strD;                       // 0x114
+    std::string strD;                    // 0x114
     int carSel[2];                     // 0x124: selected index, number of listed cars
     struct { int car; int flag; } list[32]; // 0x12c: car id and availability flag
 

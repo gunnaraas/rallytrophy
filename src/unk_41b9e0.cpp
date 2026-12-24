@@ -242,17 +242,16 @@ struct Sph {
     int Contains(const float* p, float extra) const
     {
         float rr = extra + r;
-        struct V { int x; float y, z; } c;
-        *(int*)&c.y = *(int*)&y;
         float rr2 = rr * rr;
-        float dx = x - p[0];
-        *(int*)&c.z = *(int*)&z;
-        float dy = c.y - p[1];
-        float dz = c.z - p[2];
-        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+        Vec3 d(*(const Vec3*)&x);
+        d.x -= p[0];
+        d.y -= p[1];
+        d.z -= p[2];
+        float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
         return *(int*)&d2 <= *(int*)&rr2;
     }
 };
+
 struct SphC {
     float x, y, z, r;
     ~SphC() {}
@@ -316,6 +315,7 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 
 
 // FUNCTION: RALLYTROPHY 0x41bab0
+// 2026-12-24 (iteration 341): dt is written as 0.01f; the scale is a Vec3. Previous lines: commit a8c87605.
 // Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
 // History: analysis/history/unk_41b9e0.md
 
@@ -332,7 +332,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     depth = 0;
     Z3(angMom);
     invMass = inv;
-    SetScale(*(const DV3*)s);
+    SetScale(*(const Vec3*)s);
     Vec3* pu = &up;
     pu->x = u->x;
     pu->y = u->y;
@@ -341,7 +341,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     Z3(force);
     Z3(torque);
     Z3(force2);
-    *(DWORD*)&dt = 0x3c23d70a;
+    dt = 0.01f;
     Z3(torque2);
 #if 0 // 2026-12-15 (iteration 217): ModelObject::meshes (was the Meshes() view of meshHead); the old line:
     Meshes().Insert((const MeshModel*)((CarBody*)proto)->Meshes().At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
@@ -775,7 +775,7 @@ static __forceinline unsigned int VertMask(TVert* v, const CPlane* pl)
     if (c == 0) {
         // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
         // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
-        mask = CarBody::PlaneMask(&pl[0].n.x, &v->x);
+        mask = CarBody::PlaneMask(&pl[0].n.x, &v->position.x);
         v->pad = mask | 0x100;
     } else {
         mask = c & 0x3f;
@@ -872,18 +872,18 @@ int CarBody::Collide(TriCollector* q, int unused)
         Tri* t = *it;
         unsigned int s = t->sel;
         unsigned int ib = (s >> 4) & 3, ia = (s >> 6) & 3;
-        float yb = t->v[ib]->y;
-        float ya = t->v[ia]->y;
+        float yb = t->v[ib]->position.y;
+        float ya = t->v[ia]->position.y;
         if (ya >= mn.y && yb <= mx.y) {
             ib = s & 3;
             ia = (s >> 2) & 3;
-            float xb = t->v[ib]->x;
-            float xa = t->v[ia]->x;
+            float xb = t->v[ib]->position.x;
+            float xa = t->v[ia]->position.x;
             if (xa >= mn.x && xb <= mx.x) {
                 ib = (s >> 8) & 3;
                 ia = (s >> 10) & 3;
-                float zb = t->v[ib]->z;
-                float za = t->v[ia]->z;
+                float zb = t->v[ib]->position.z;
+                float za = t->v[ia]->position.z;
                 if (za >= mn.z && zb <= mx.z) {
                     t->v[0]->pad = 0;
                     t->v[1]->pad = 0;
@@ -974,9 +974,9 @@ int CarBody::Collide(TriCollector* q, int unused)
             int gen = 1;
             for (; A != 0; A = A->next, gen++) {
                 Tri* m = (Tri*)model->tris;
-                const float* v0 = &A->v[0]->x;
-                const float* v1 = &A->v[1]->x;
-                const float* v2 = &A->v[2]->x;
+                const float* v0 = &A->v[0]->position.x;
+                const float* v1 = &A->v[1]->position.x;
+                const float* v2 = &A->v[2]->position.x;
                 const Vec3* tn = &A->n;
                 ta.Init(v0, v1, v2, &tn->x, A->d);
                 for (int n = model->nTris; n != 0; n--, m++) {
@@ -993,9 +993,9 @@ int CarBody::Collide(TriCollector* q, int unused)
                         float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
-                            const float* w0 = &m->v[0]->x;
-                            const float* w1 = &m->v[1]->x;
-                            const float* w2 = &m->v[2]->x;
+                            const float* w0 = &m->v[0]->position.x;
+                            const float* w1 = &m->v[1]->position.x;
+                            const float* w2 = &m->v[2]->position.x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
                                 // 2026-12-22 (iteration 312): declared here, not before the loops: the original is in EH state 0x10
                                 // (not 0x11) at the loop entry and goes to 0x12 in one store.
@@ -1169,9 +1169,9 @@ int ColBody::Collide(TriCollector* q, int unused)
             int gen = 1;
             for (Tri* t = head; t != 0; t = t->next, gen++) {
                 Tri* m = mt;
-                const float* v0 = &t->v[0]->x;
-                const float* v1 = &t->v[1]->x;
-                const float* v2 = &t->v[2]->x;
+                const float* v0 = &t->v[0]->position.x;
+                const float* v1 = &t->v[1]->position.x;
+                const float* v2 = &t->v[2]->position.x;
                 const Vec3* tn = &t->n;
                 ta.Init(v0, v1, v2, &tn->x, t->d);
                 for (int n = nTris; n != 0; n--, m++) {
@@ -1180,9 +1180,9 @@ int ColBody::Collide(TriCollector* q, int unused)
                         float dd = dz * dz + dy * dy + dx * dx; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
-                            const float* w0 = &m->v[0]->x;
-                            const float* w1 = &m->v[1]->x;
-                            const float* w2 = &m->v[2]->x;
+                            const float* w0 = &m->v[0]->position.x;
+                            const float* w1 = &m->v[1]->position.x;
+                            const float* w2 = &m->v[2]->position.x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < DAT_004e1348) {
@@ -1355,18 +1355,18 @@ int CarBody::CollideWith(CarBody* other, int flag)
     f2 *= f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
-        float* a0 = &A->v[0]->x;
-        float* a1 = &A->v[1]->x;
-        float* a2 = &A->v[2]->x;
+        float* a0 = &A->v[0]->position.x;
+        float* a1 = &A->v[1]->position.x;
+        float* a2 = &A->v[2]->position.x;
         float* An = &A->n.x;
         ta.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
             int near2 = ((Sph*)A)->Contains(B->c, B->r);
             if (near2) {
-                float* b0 = &B->v[0]->x;
-                float* b1 = &B->v[1]->x;
-                float* b2 = &B->v[2]->x;
+                float* b0 = &B->v[0]->position.x;
+                float* b1 = &B->v[1]->position.x;
+                float* b2 = &B->v[2]->position.x;
                 float* Bn = &B->n.x;
                 if (ta.Overlap(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
@@ -1900,8 +1900,8 @@ void RespBody::Respond(void* car, void* stage, int flag)
             Vec3 unused3;
             Vec3 m;
             Vec3 d = ct->dir;
-            *(int*)&m.x = NEG(d.x) != 0 ? *(int*)&fn.x : *(int*)&fp.x;
-            *(int*)&m.y = NEG(d.y) != 0 ? *(int*)&fn.y : *(int*)&fp.y;
+            m.x = NEG(d.x) ? fn.x : fp.x;
+            m.y = NEG(d.y) ? fn.y : fp.y;
             float m2 = (NEG(d.z) != 0) ? fn.z : fp.z;
 #if 0 // 2026-12-17 (iteration 256): ct->f read three times (same values as below)
             m.x = d.x * m.x;

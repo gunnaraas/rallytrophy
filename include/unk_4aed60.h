@@ -30,8 +30,5 @@ class TextureInsertList : public List<Texture*> {
 public:
     void InsertAfter(Node* previous, Texture* texture);
 };
-
-// Additional operations on the existing, opaque Texture fields.
-void __fastcall TextureDefer(Texture* texture); // 0x4a82b0
-const char* __fastcall TextureName(const void* name); // 0x4bc930
+// 2026-12-24 (iteration 340): TextureDefer was Texture::EnableAlpha, TextureName was CStr::Get. Previous lines: commit a8c87605.
 #endif

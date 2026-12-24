@@ -407,7 +407,7 @@ address,name,type,evidence
 0x579fd8,g_printfWideText,unsigned short[0x400],its wide copy
 0x57a7d8,g_printText,unsigned short[0x400],wide text buffer of Print
 0x57b95c,g_modelLoadFlags,int,flags of the model being loaded
-0x57b980,g_identityMatrix,BYTE[],filled by InitIdentityMatrix 0x4b5360
+0x57b980,g_identityMatrix,BasisMatrix,filled by InitIdentityMatrix 0x4b5360
 0x57b980,BasisMatrix::identity,BasisMatrix,the definition: guarded destructor 0x4b5410 means a static data member
 0x57b9c0,g_projectedAxisY,int,second axis of the triangle projection
 0x57b9c4,g_projectedAxisX,int,first axis of the triangle projection

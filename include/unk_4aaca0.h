@@ -14,7 +14,7 @@ public:
     VidImage();                                   // 0x4aaca0
     VidImage(const char* fileName);               // 0x4aacd0
     VidImage(int w, int h, int fmt);              // 0x4aad10
-    VidImage(const VidImage* source, char convert); // 0x4aae80
+    VidImage(VidImage* source, char convert);  // 0x4aae80
     ~VidImage();                                  // 0x4aafa0
     void Convert(int format);                     // 0x4ab010
     int Save(const char* name);                   // 0x4ac730: writes a .tga, nonzero on success (2026-12-15, iteration 245: was SaveImageTga / SessionObject::Save)
@@ -26,14 +26,7 @@ public:
 #endif
     int LoadTga(const char* name);                // 0x4abf30: reads a .tga, 0 for an unsupported image type
     void Base();                                  // 0x48e660 (empty, folded)
-    VidImage* Init0();                            // 0x4aaca0
-    // 2026-12-18 (iteration 268): Init1's argument is the file name (VidImage(const char* fileName)). Old line:
-#if 0
-    VidImage* Init1(int a);                          // 0x4aacd0
-#endif
-    VidImage* Init1(const char* fileName);        // 0x4aacd0
-    VidImage* Create(int w, int h, int fmt);      // 0x4aad10
-    VidImage* Copy(VidImage* src, char convert);  // 0x4aae80
-    void Free();                                  // 0x4aafa0
+    // 2026-12-24 (iteration 340): Init0, Init1, Create, Copy and Free were the constructors and the destructor; ConvertImageFormat was Convert.
+    // Previous lines: commit a8c87605.
     void Clear();                                 // 0x4aafc0
 };

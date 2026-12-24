@@ -18,7 +18,7 @@ static __forceinline int RoundF(float v)
 
 // Formats value as a one-decimal fixed-point string ("123.4"), leading zeros of the first two digits suppressed.
 // FUNCTION: RALLYTROPHY 0x401000
-void __cdecl TD_FloatToText_(char* out, float value)
+void __cdecl FormatOneDecimal(char* out, float value)
 {
     int n = 0;
     bool started = false;

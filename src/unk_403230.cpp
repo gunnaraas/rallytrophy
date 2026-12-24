@@ -94,38 +94,32 @@ LoadScreen::~LoadScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x4033f0
-// colorA[3] stored through volatile pins "pop edi" after the colorA stores, before wrapV.
+// 2026-12-24 (iteration 341): the quad's own members and Sprite::SetColor (was a volatile store). Previous lines: commit a8c87605.
+// 2026-12-24 (iteration 340): real std::string; the colours through Sprite::SetColor (the volatile store: commit 14e29c31).
 void LoadScreen::Init(int level)
 {
     _itoa(level, g_loadLevelText, 10);
-    PathText path;
-    path.AssignGrow("data/menu/LoadingT");
-    path.AppendCall(g_loadLevelText);
-    path.AppendCall(".tga");
+    std::string path;
+    path = "data/menu/LoadingT";
+    path += g_loadLevelText;
+    path += ".tga";
     back = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
-    path.AssignInline("data/menu/LoadingT");
-    path.AppendInline(g_loadLevelText);
-    path.AppendInline("C.tga");
+    path = "data/menu/LoadingT";
+    path += g_loadLevelText;
+    path += "C.tga";
     front = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
     front->SetBlend(5, 6);
     // 2026-12-24 (iteration 336): the real Sprite and Texture. Previous lines (views SpriteA / Res403): commit f36ec135.
     quad = new Sprite;
     quad->texture = new Texture("data/menu/loadpattern.tga", 0x841, 1);
     quad->texture->Upload(g_renderDevice);
-    Sprite* q = quad;
-    q->flags = 2;
-    q->srcBlend = 5;
-    q->destBlend = 6;
-    q->colorOp = 2;
-    q->emissive[0] = 1.0f;
-    q->emissive[1] = 1.0f;
-    q->emissive[2] = 1.0f;
-    *(volatile float*)&q->emissive[3] = 1.0f;
-    q->alphaOp = 2;
-    q->diffuse[0] = 1.0f;
-    q->diffuse[1] = 1.0f;
-    q->diffuse[2] = 1.0f;
-    q->diffuse[3] = 1.0f;
+    quad->flags = 2;
+    quad->srcBlend = 5;
+    quad->destBlend = 6;
+    quad->colorOp = 2;
+    Sprite::SetColor(quad->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    quad->alphaOp = 2;
+    Sprite::SetColor(quad->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x403770

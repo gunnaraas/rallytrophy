@@ -63,18 +63,6 @@ HudPoint* __stdcall GetMousePosition()
 }
 #endif
 
-// FUNCTION: RALLYTROPHY 0x4243d0
-HudPoint UIRect::GetTopLeft()
-{
-    return *(HudPoint*)&left;
-}
-
-// FUNCTION: RALLYTROPHY 0x4243f0
-HudPoint UIRect::GetBottomRight()
-{
-    return *(HudPoint*)&right;
-}
-
 // FUNCTION: RALLYTROPHY 0x424410
 MenuScreen8DC::MenuScreen8DC()
 {
@@ -177,17 +165,7 @@ struct C_Warp {
     ~C_Warp() {}
     float x, y;
 };
-struct C_Pt {
-    C_Pt(const C_Pt& o) { x = o.x; y = o.y; }
-    ~C_Pt() {}
-    float x, y;
-};
-class C_Item {
-public:
-    C_Pt GetTopLeft();      // 0x4243d0
-    C_Pt GetBottomRight();  // 0x4243f0
-};
-#define CI(i) ((C_Item*)m_items[i])
+// 2026-12-24 (iteration 340): C_Item was the UIRect, C_Pt its Vec2. Previous lines: commit a8c87605.
 ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
     { "ConfigureControllersText_UpperLeft", CONFIG_VECTOR2 },
     { "ConfigureControllersText_LowerRight", CONFIG_VECTOR2 },
@@ -298,10 +276,10 @@ int MenuScreen8DC::Frame()
             } else if (m_selected >= 6) {
                 m_selected = 0;
             }
-            int cx = (int)(CI(m_selected)->GetTopLeft().x +
-                           (CI(m_selected)->GetBottomRight().x - CI(m_selected)->GetTopLeft().x) * 0.5f);
-            int cy = (int)(CI(m_selected)->GetTopLeft().y +
-                           (CI(m_selected)->GetBottomRight().y - CI(m_selected)->GetTopLeft().y) * 0.5f);
+            int cx = (int)(m_items[m_selected]->GetTopLeft().x +
+                           (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
+            int cy = (int)(m_items[m_selected]->GetTopLeft().y +
+                           (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
         }
@@ -449,6 +427,30 @@ void MenuScreen8DC::LoadLayout()
     ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow2");
 }
 
+// 2026-12-24 (iteration 340): below Frame, which holds an unwind state around each call: VC6 drops the state when it has already
+// compiled the callee and knows it cannot throw.
+// FUNCTION: RALLYTROPHY 0x4243d0
+HudPoint UIRect::GetTopLeft()
+{
+    return *(HudPoint*)&left;
+}
+
+// FUNCTION: RALLYTROPHY 0x4243f0
+HudPoint UIRect::GetBottomRight()
+{
+    return *(HudPoint*)&right;
+}
+
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void MenuScreen8DC::Draw(int) {}
 void WrappedGlyphFont::SetColor(DWORD argb) { color.value = argb; }
+
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+void MenuScreen8DC::Release()
+{
+    if (m_state) {
+        m_state = 0;
+        m_game = 0;
+        DeleteItemRects();
+    }
+}

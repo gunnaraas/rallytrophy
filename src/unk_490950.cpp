@@ -515,11 +515,12 @@ void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* t
 }
 
 // FUNCTION: RALLYTROPHY 0x491620
+// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
 // Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
 // oldest slot that is older than the new sample.
 void Player::QueueSample(const void* packet)
 {
-    PlayerSample* sample = (PlayerSample*)((BYTE*)packet + 2);
+    PlayerSample* sample = (PlayerSample*)&((const MsgCarState*)packet)->state;
     int slot = -1;
     Lock();
     if (samples.pendingCount < 32) {
@@ -541,6 +542,7 @@ void Player::QueueSample(const void* packet)
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
+// 2026-12-24 (iteration 341): the message struct MsgCarFix (were raw offsets). Previous lines: commit a8c87605.
 // Case 2 reads the existing MsgStage struct (11 bytes = the return value) and delta re-reads msg->time, so VC6 keeps
 // delta live. Case 3 is memcpy(appearance); delta is the plain if-form `delta = time; if (sections > 0) delta -=
 // ...`. Handles one network message about this player and returns its length.
@@ -553,15 +555,17 @@ int Player::HandleMessage(const void* data, int size)
     case 0:
         splitTimes[0]++;
         QueueSample(p);
-        return 0x5e;
-    case 1:
+        return offsetof(MsgCarState, extended);
+    case 1: {
+        const MsgCarFix* msg = (const MsgCarFix*)p;
         Lock();
-        if (*(int*)(p + 2) > samples.newestFix.value[0]) {
-            samples.newestFix = *(CarSetup*)(p + 2);
+        if (msg->fix.value[0] > samples.newestFix.value[0]) {
+            samples.newestFix = msg->fix;
         }
-        reportedClockOffset = *(short*)(p + 0x16);
+        reportedClockOffset = msg->clockOffset;
         Unlock();
-        return 0x18;
+        return sizeof(MsgCarFix);
+    }
     case 2: {
         const MsgStage* msg = (const MsgStage*)p;
         Lock();
@@ -604,13 +608,14 @@ int Player::HandleMessage(const void* data, int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4916a0
+// 2026-12-24 (iteration 341): the sample arrays by name (were raw offsets). Previous lines: commit a8c87605.
 // Takes the received samples over, then moves the car up to the newest sample not later than
 // `time`, stepping the physics and interpolating in between.
 void Player::ApplyReceivedSamples(int time)
 {
     Lock();
     int n = samples.pendingCount;
-    memcpy((BYTE*)&samples + 8, (BYTE*)&samples + 0xba4, 0xb80);
+    memcpy(samples.received, samples.pending, sizeof(samples.received));
     samples.count = n;
     BYTE appearancePending = appearanceReceived;
     samples.lastFix = samples.newestFix;

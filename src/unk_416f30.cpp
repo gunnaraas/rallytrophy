@@ -233,6 +233,7 @@ struct AnimTraceView {
     AnimTrace trace;                                    // 0x13b8
 };
 #endif
+// fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
 struct AnimTraceView {
     BYTE pad0[0x13b8];
     TriCollector trace;                                 // 0x13b8

@@ -76,14 +76,14 @@ typedef void Generated_459250();
 typedef void Generated_459260();
 
 // FUNCTION: RALLYTROPHY 0x459270
+// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read). Old line:
 #if 0
 void Car::Draw459270(ViewManager* view, DrawContext* context)
 #endif
 void Car::Draw459270(Camera* view, DrawContext* context)
 {
-    EnvCar* car = (EnvCar*)this;
-    if (!car->target) {
+    if (!obj1bce4) {
         return;
     }
     EnvDevice* device = (EnvDevice*)g_renderDevice;
@@ -100,14 +100,14 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     lv.local = *frameSrc;
     lv.world = view->world;
     // 2026-12-24 (iteration 340): a reference to Car::body (the original reads it again), was a volatile read. Previous line: commit 2e8ec187.
-    EnvBody* const& body = car->body;
+    CarBody* const& body = this->body;
     Vec3 p;
-    p.x = body->center.x;
-    p.y = body->center.y;
-    p.z = body->center.z;
-    p.x += body->boxBx;
-    const float* trans = body->pos;
-    const float* mat = body->rows;
+    p.x = body->boundsA.a.x;
+    p.y = body->boundsA.a.y;
+    p.z = body->boundsA.a.z;
+    p.x += body->boundsA.b.x;
+    const float* trans = &body->position.x;
+    const float* mat = body->local.m;
     p.y += mat[0x24];
     p.z += mat[0x25];
     const float* in = (const float*)&p;
@@ -118,7 +118,7 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     ENV_TRANSFORM();
     s_context.ClearViews();
     FUN_0048e660_plain();
-    Stage* stage = car->stage;
+    Stage* stage = stageRef.stage;
     stage->CollectVisible(&lv, &s_context);
     MirrorContext* ctx = (MirrorContext*)&s_context;
     MirrorStage* ms = (MirrorStage*)stage;
@@ -134,22 +134,22 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     g_renderDevice->SetRenderState(0xb, 1);
     int count = 1;
     unsigned start = 0;
-    int frame = car->frame;
+    int frame = unk1428;
     if (frame > 0) {
         count = 2;
         if (frame & 1) {
             start = 1;
         }
     }
-    car->frame = frame + 1;
-    EnvTarget* target = car->target;
+    unk1428 = frame + 1;
+    EnvTarget* target = (EnvTarget*)obj1bce4;
     if (target->cursor == 0) {
         target->cursor = 1;
         start = 0;
         count = 1;
     }
     for (unsigned face = start; face < 6; face += count) {
-        ((EnvDevice*)g_renderDevice)->BeginFace(car->target, face, 1, 1);
+        ((EnvDevice*)g_renderDevice)->BeginFace((EnvTarget*)obj1bce4, face, 1, 1);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
         g_renderDevice->Clear(2);
         Vec3 fwd, up;

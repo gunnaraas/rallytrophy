@@ -15,7 +15,8 @@
 // The global clock (DAT_0056b0ac); only the time stamp is read.
 struct StageClock {
     BYTE unk0[0x24];
-    float time;                        // 0x24
+    // 2026-12-24 (iteration 341): an int (was float). Previous lines: commit a8c87605.
+    int time;                          // 0x24
 };
 
 class TexScroller : public StageAnimator {

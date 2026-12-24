@@ -398,18 +398,8 @@ typedef EmptyBlock<0x34> CarSpring;
 // give the constructor/destructor other symbols). Every gauge quad is scaled from it.
 // 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the declaration shape, not evidence: plain `float x, y;` flips FUN_004a2440
 // (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
-template <>
-struct EmptyBlock<8> {
-    EmptyBlock() {}
-    ~EmptyBlock() {}
-    union {
-        struct {
-            float x;                   // 0x00
-            float y;                   // 0x04
-        };
-        float xy[2];
-    };
-};
+// 2026-12-24 (iteration 341): that fakematch is gone: dashPos is a Vec2, the EmptyBlock<8> specialization is retired. driverType is an int
+// (LoadCarIni stores all four bytes). Previous lines: commit a8c87605.
 
 // The 0x10-byte member at Car+0x1498 (the EmptyBlock<0x10> instantiation, as for CarSpring): the copy of the body's four
 // state ints (body+0x14c) that PhysicsStep restores after a collision.
@@ -514,8 +504,7 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    void PlaceAt(struct StartPosition* start, void* world);
-    void PlaceAt(const class Vec3& start, struct IdentityMatrix* world); // same function, start given as a temporary Vec3
+    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30: on the ground below start, turned as world
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
     // 2026-12-20 (iteration 282): the mirror's visibility test of another car's body (Car::DrawCar calls it on the viewer car; was
@@ -627,8 +616,7 @@ public:
     RawVec3 hoodLoc;                   // 0x100c
     RawVec3 driverLoc;                 // 0x1018
     RawVec3 coDriverLoc;               // 0x1024
-    BYTE driverType;                   // 0x1030: digit of the driver model data/drivers/driver<N>/
-    BYTE unk1031[3];
+    int driverType;                    // 0x1030: digit of the driver model data/drivers/driver<N>/
     float bodyParam;                   // 0x1034: second argument of the CarBody constructor
     RawVec3 bodyVecA;                  // 0x1038
     RawVec3 bodyVecB;                  // 0x1044
@@ -762,7 +750,7 @@ public:
     CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
-    BYTE unk1e00[4];
+    float unk1e00;                     // 0x1e00
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
@@ -770,6 +758,7 @@ public:
     Vec3 hitDepth[4];                  // 0x1e84: state 0x1c
     int cockpit;                       // 0x1eb4: set to 1 by the constructor
     int damaged;                       // 0x1eb8
+    float DamageZone1() const { return damageZone1; }
     int model;                         // 0x1ebc: arg c
     int slot;                          // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
@@ -781,7 +770,7 @@ public:
 #endif
     class Sprite* metersKmh;           // 0x1ec8
     class Sprite* metersMph;           // 0x1ecc
-    EmptyBlock<8> dashPos;             // 0x1ed0: state 0x1d (dashboard position x, y)
+    Vec2 dashPos;                      // 0x1ed0: state 0x1d (dashboard position x, y)
     float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, unk_45e480.cpp)
     float overlaySpeedLocation[2];     // 0x1ee0
     float overlayGearLocation[2];      // 0x1ee8
@@ -814,30 +803,31 @@ public:
 #endif
     MeshSet*  set1ff8;                 // 0x1ff8
     int rainy;                         // 0x1ffc
-    BYTE unk2000[0x2004 - 0x2000];
+    float wiperPhase;                  // 0x2000
     ModelObject* obj2004;              // 0x2004
     ModelObject* obj2008;              // 0x2008
-    int unk200c;                       // 0x200c
+    ModelObject* interior;             // 0x200c: interiorLo or interiorHi (SetCockpitView)
     ModelObject* interiorLo;           // 0x2010
     ModelObject* interiorHi;           // 0x2014
     ModelObject* obj2018;              // 0x2018
     ModelObject* obj201c;              // 0x201c
-    int unk2020;                       // 0x2020
-    int unk2024;                       // 0x2024
+    ModelObject* unk2020;              // 0x2020
+    ModelObject* unk2024;              // 0x2024
     ModelObject* obj2028;              // 0x2028
     ModelObject* obj202c;              // 0x202c
     Vec3 vec2030;                      // 0x2030: state 0x22
     Vec3 vec203c;                      // 0x203c: state 0x23
-    int driver;                        // 0x2048
+    ModelObject* steering;             // 0x2048: steeringLo or steeringHi (SetCockpitView)
     ModelObject* steeringLo;           // 0x204c
     ModelObject* steeringHi;           // 0x2050
     ModelObject* indicatorSpeed;       // 0x2054
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c: state 0x24
     Vec3 vec2068;                      // 0x2068: state 0x25
-    int colourA;                       // 0x2074
-    int colourB;                       // 0x2078
-    int colourC;                       // 0x207c
+    // 2026-12-24 (iteration 341): colourA..C are the MeshSets UpdateLighting interpolates; unk200c, unk2020, unk2024 and driver are model parts; unk2000 is the wiper phase. Previous lines: commit a8c87605.
+    MeshSet* colourA;                  // 0x2074
+    MeshSet* colourB;                  // 0x2078
+    MeshSet* colourC;                  // 0x207c
 #if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
@@ -854,9 +844,9 @@ public:
     MeshSet*  set2094;                 // 0x2094
     float mix0;                        // 0x2098: 0.5 after PlaceAt
     float mix1;                        // 0x209c
-    int unk20a0;                       // 0x20a0
-    int unk20a4;                       // 0x20a4
-    int noise;                         // 0x20a8
+    float shiftProgress;               // 0x20a0: the gear change of a replayed car (SetState); UpdateVisuals moves the driver's hand by it
+    int shifting;                      // 0x20a4: the hand is off the wheel (UpdateVisuals)
+    float noise;                       // 0x20a8: smoothed steering shake
     Vec3 vec20ac;                      // 0x20ac: states 0x26..0x2a
     Vec3 vec20b8;                      // 0x20b8
     Vec3 vec20c4;                      // 0x20c4
@@ -908,8 +898,8 @@ public:
     LightRec lightBrake[2];            // 0x1be20: state 0x38
     LightRec lightReverse[2];          // 0x1be58: state 0x39
     Sprite* sprite1be90;               // 0x1be90 (deleted with ~Sprite + operator delete)
-    int lightsLit;                     // 0x1be94
-    int lightsBraking;                 // 0x1be98
+    Texture* lightsLit;                // 0x1be94
+    Texture* lightsBraking;            // 0x1be98
     ModelObject* glow[8];              // 0x1be9c: virtual-deleted
     void* flareTex[4];                 // 0x1bebc: front, rear, brake, reverse flare textures (LoadTextures)
 #if 0 // 2026-12-15 (iteration 208): superseded by the typed members below
@@ -985,10 +975,10 @@ public:
     int prevClock;                     // 0x1f154
     BYTE tracks;                       // 0x1f158: cleared by the constructor
     BYTE unk1f159[0x1f15c - 0x1f159];
-    int unk1f15c;                      // 0x1f15c
+    struct SurfaceZone* lastZone;      // 0x1f15c: the zone whose sounds were queued last (UpdateSurfaceSound)
     TrailQueue queue;                  // 0x1f160: state 0x49 (dtor 0x4649f0)
-    int ring16[16];                    // 0x1f208: cleared by PlaceAt
-    int unk1f248;                      // 0x1f248
+    struct SurfaceZone* zoneRing[16];  // 0x1f208: the last 16 zones (UpdateSurfaceSound); cleared by PlaceAt
+    int zoneRingHead;                  // 0x1f248
     CarSlot12 crashSlot[8];            // 0x1f24c: first int cleared by Reset
     int crashHead;                     // 0x1f2ac: cleared by Reset
 #if 0 // 2026-12-15 (iteration 210): superseded by the nine named words below (CarSoundView of include/unk_4666a0.h, CarDamageView, the respawn and light views)
@@ -1071,8 +1061,8 @@ typedef char Car_ffOffset_check[CAR_OFFSET(ffCenteringOffset) == 0x12b8 && CAR_O
 typedef char Car_skipInput_check[CAR_OFFSET(skipInput) == 0x1334 && CAR_OFFSET(throttle) == 0x1338 ? 1 : -1];
 typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OFFSET(metersMph) == 0x1ecc ? 1 : -1];
 typedef char Car_unk1c73c_check[CAR_OFFSET(wheelDamage) == 0x1c73c && CAR_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
-typedef char Car_unk2074_check[CAR_OFFSET(colourA) == 0x2074 && CAR_OFFSET(noise) == 0x20a8 && CAR_OFFSET(driver) == 0x2048 ? 1 : -1];
-typedef char Car_unk1f158_check[CAR_OFFSET(tracks) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(unk200c) == 0x200c ? 1 : -1];
+typedef char Car_unk2074_check[CAR_OFFSET(colourA) == 0x2074 && CAR_OFFSET(noise) == 0x20a8 && CAR_OFFSET(steering) == 0x2048 ? 1 : -1];
+typedef char Car_unk1f158_check[CAR_OFFSET(tracks) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(interior) == 0x200c ? 1 : -1];
 typedef char Car_stage_check[CAR_OFFSET(stageRef) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];

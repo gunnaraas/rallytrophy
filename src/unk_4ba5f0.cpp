@@ -165,15 +165,18 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
         return 1;
     }
     if (b->flags & 2) {
-        volatile float* vb = (volatile float*)bf;
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
         const int* e = &idx[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &tplanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
-            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
-            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            ScenePoint corner;
+            corner.x = bf[e[-6]];
+            corner.y = bf[e[0]];
+            corner.z = bf[e[6]];
+            float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
             if (Negative(v))
                 return 0;
         }
@@ -196,10 +199,13 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
         const int* e = &idx[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &tplanes[0].normal.y;
-        volatile float* vb = (volatile float*)bf;
         for (; i < 6; i++, e++, p += 4) {
-            float a = vb[e[-6]]; float c = vb[e[0]]; float d = vb[e[6]];
-            float v = (d * p[1] + a * p[-1]) + c * p[0] - p[2];
+            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            ScenePoint corner;
+            corner.x = bf[e[-6]];
+            corner.y = bf[e[0]];
+            corner.z = bf[e[6]];
+            float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
             if (*(unsigned*)&v & 0x80000000)
                 return 0;
         }

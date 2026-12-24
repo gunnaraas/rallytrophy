@@ -34,7 +34,17 @@ public:
     ~MenuLabel() {}
     void SetY(float py) { y = py; }
     void SetX(float px) { x = px; }
-    void SetPos(float px, float py) { *(volatile int*)&unk20 = -1; SetX(px); SetY(py); }
+    const std::string& GetText() const { return text; } // 2026-12-24 (iteration 340): see include/input_state.h
+    // fakematch: 2026-12-24 (iteration 341): the two references keep the -1 store ahead of x's load, as in RaceOptionsMenu::Setup and
+    // SoundMenu::Setup (0x451040); plain `unk20 = -1; SetX(px); SetY(py);` swaps these two instructions (7 bytes).
+    void SetPos(float px, float py)
+    {
+        int& state = unk20;
+        float& left = x;
+        state = -1;
+        left = px;
+        SetY(py);
+    }
     std::string text;                  // 0x00
     float width;                       // 0x10: text width in pixels (set by the menu manager's Setup)
     float height;                      // 0x14: text line height

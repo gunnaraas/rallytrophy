@@ -6,9 +6,19 @@
 #include "unk_47c460.h"
 #include "unk_474c50.h"
 #include "unk_479170.h"
+#include "texture_cache.h"
 #include <math.h>
 #include <stdlib.h>
 
+// 2026-12-24 (iteration 340): the known numbers of the snow by name.
+enum SnowNumbers {
+    SNOW_QUAD_VERTICES = 4,            // per flake
+    SNOW_QUAD_INDICES = 6,
+    SNOW_SWAY_STEPS = 1024,            // entries of a sway table
+    SNOW_SWAY_MASK = SNOW_SWAY_STEPS - 1,
+    SNOW_RANDOM_MASK = 0x3fff,         // bits of rand() used
+    SNOW_BOX_MASK = 0xffff             // the weather box in fixed point, wraps around
+};
 extern int g_effectDetail; // graphics quality: 0 = effects off, 2 = high [0x501428]
 
 // 2026-12-22 (iteration 302): macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
@@ -84,7 +94,7 @@ static __forceinline void FillSnowVerts(EffectVertex* v, int n)
 // 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
 // the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
 // If it flips, the same loop written in the constructor is exact at +5 to +26.
-SnowFall::SnowFall(TextureLoader* loader, int count_)
+SnowFall::SnowFall(TextureCacheState* loader, int count_)
 // 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
     if (g_effectDetail == 2) {
@@ -121,12 +131,12 @@ SnowFall::SnowFall(TextureLoader* loader, int count_)
     DynamicMesh* m = new DynamicMesh;
     m->material = material;
     mesh = m;
-    m->vertices = new EffectVertex[n * 4];
-    m->indices = new WORD[n * 6];
+    m->vertices = new EffectVertex[n * SNOW_QUAD_VERTICES];
+    m->indices = new WORD[n * SNOW_QUAD_INDICES];
     mesh->lightMask = 0;
     int w = (WORD)count;
     mesh->triangleCount = w * 2;
-    mesh->vertexCount = w * 4;
+    mesh->vertexCount = w * SNOW_QUAD_VERTICES;
     WORD* idx = mesh->indices;
     for (int i = 0; i < n; i++) {
         int b = i << 2; // `i * 4` here made VC6 fold b to 0 (wrong index stores)
@@ -168,10 +178,10 @@ SnowFall::~SnowFall()
 void SnowFall::InitParticles()
 {
     for (int i = 0; i < count; i++) {
-        flakes[i].x = (int)((rand() & 0x3fff) * kFixedScale);
-        flakes[i].y = (int)((rand() & 0x3fff) * kFixedScale);
-        flakes[i].z = (int)((rand() & 0x3fff) * kFixedScale);
-        flakes[i].fall = ((rand() & 0x3fff) / 16384.0f) * kOnePointFive + kZeroPointSeven;
+        flakes[i].x = (int)((rand() & SNOW_RANDOM_MASK) * kFixedScale);
+        flakes[i].y = (int)((rand() & SNOW_RANDOM_MASK) * kFixedScale);
+        flakes[i].z = (int)((rand() & SNOW_RANDOM_MASK) * kFixedScale);
+        flakes[i].fall = ((rand() & SNOW_RANDOM_MASK) / 16384.0f) * kOnePointFive + kZeroPointSeven;
         float u = 0.0f;
         float v = 0.0f;
         if (rand() & 1)
@@ -181,9 +191,9 @@ void SnowFall::InitParticles()
         flakes[i].u = u;
         flakes[i].v = v;
         flakes[i].speed = (rand() & 0xff) << 16;
-        flakes[i].phase = (rand() & 0x3ff) << 16;
+        flakes[i].phase = (rand() & SNOW_SWAY_MASK) << 16;
     }
-    for (i = 0; i < 1024; i++) {
+    for (i = 0; i < SNOW_SWAY_STEPS; i++) {
         float angle = i * kTwoPiOver1024;
         sway[0][i] = FloatToInt((float)cos(angle) * (kPointTwo / box.x) * kMaxFixed);
         sway[1][i] = FloatToInt((float)sin(angle) * (kPointTwo / box.z) * kMaxFixed);
@@ -273,16 +283,16 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     for (int i = 0; i < drawCount; p++, i++) {
         p->y -= FloatToInt(fallScale * p->fall);
         if (p->y < 0) {
-            p->y &= 0xffff;
-            p->x = (int)((float)(rand() & 0x3fff) * kFixedScale);
-            p->z = (int)((float)(rand() & 0x3fff) * kFixedScale);
+            p->y &= SNOW_BOX_MASK;
+            p->x = (int)((float)(rand() & SNOW_RANDOM_MASK) * kFixedScale);
+            p->z = (int)((float)(rand() & SNOW_RANDOM_MASK) * kFixedScale);
         }
         p->phase += FloatToInt((float)p->speed * dt);
-        int idx = (p->phase >> 16) & 0x3ff;
+        int idx = (p->phase >> 16) & SNOW_SWAY_MASK;
         Vec3 rel;
-        float fx = (float)((sway[0][idx] - offX + p->x) & 0xffff) * unit.x;
-        rel.y = (float)((p->y - offY) & 0xffff) * unit.y;
-        rel.z = (float)((sway[1][idx] + p->z - offZ) & 0xffff) * unit.z;
+        float fx = (float)((sway[0][idx] - offX + p->x) & SNOW_BOX_MASK) * unit.x;
+        rel.y = (float)((p->y - offY) & SNOW_BOX_MASK) * unit.y;
+        rel.z = (float)((sway[1][idx] + p->z - offZ) & SNOW_BOX_MASK) * unit.z;
         rel.x = fx - box.x * 0.5f;
         rel.y = rel.y - box.y * 0.5f;
         rel.z = rel.z - box.z * 0.5f;
@@ -314,7 +324,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     }
     DynamicMesh* m = mesh;
     m->triangleCount = drawn * 2;
-    m->vertexCount = drawn * 4;
+    m->vertexCount = drawn * SNOW_QUAD_VERTICES;
     device->SetWorldMatrix(world.m, 1);
     device->SetCameraMatrix((const float*)&camera->Right(), 1);
     float fov = camera->fov; float nb = camera->nearPlane; float fb = camera->farPlane;
