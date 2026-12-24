@@ -93,7 +93,7 @@ void Texture::Init(const char* fileName)
     flags = 0;
     uploaded = 0;
     unk50 = 1;
-    unk14 = 0;
+    id = 0;
     unk20 = 0;
     device = 0;
     image = 0;

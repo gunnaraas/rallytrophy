@@ -2,6 +2,7 @@
 // constructors, destructor and init (group B1); see analysis/range-48fe20.md.
 #include <string.h>
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "net_messages.h"
 #include "unk_4843e0.h"
@@ -406,7 +407,7 @@ void Player::ResetStageTimes()
     maxSpeed = 0;
     stageTimes = 0;
     for (int i = 0; i < 9; i++) {
-        splitTimes[(0x19f0 - 0x1884) / 4 + i] = 0;
+        lapTimes[i] = 0;
     }
     int time = 60000;
     int* split = &splitTimes[1];
@@ -459,7 +460,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return ((CarSub*)car->stageRef.stage)->aiPath;
+    return car->stageRef.stage->aiPath;
 }
 
 // FUNCTION: RALLYTROPHY 0x491f70
@@ -581,7 +582,7 @@ int Player::HandleMessage(const void* data, int size)
             int delta = msg->time;
             if (sections > 0)
                 delta -= splitTimes[sections * perSection];
-            splitTimes[(0x19f0 - 0x1884) / 4 + sections] = delta;
+            lapTimes[sections] = delta;
             laps++;
         }
         if (splitsPassed >= total) {

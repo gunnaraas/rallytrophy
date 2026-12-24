@@ -295,7 +295,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
         }
         if ((g_modelLoadFlags & 1) && texture3 != "") {
             texture3.insert(0, path);
-            result->texture3 = (int)textures->LoadSpecial(texture3.c_str(), 0x40);
+            result->texture3 = textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
     CarList<Sprite*>::Node* node = materials->m_free;

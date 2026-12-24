@@ -1,6 +1,7 @@
 // Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, checkpoint and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -26,7 +27,7 @@ void Car::DetectStuck(float dt)
                 lt5++;
             if (s < 15)
                 lt15++;
-            int c = ((CarSub*)stageRef.stage)->surface[s];
+            int c = stageRef.stage->reset[s];
             if (c) {
                 ground++;
                 if (c > 1)
@@ -95,19 +96,19 @@ void Car::RespawnAtIndex(int lap)
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateCheckpoints(int ms)
 {
-    int sections = ((RaceStage*)stageRef.stage)->sections;
+    int sections = stageRef.stage->sectionCount;
     int total = g_lapCount * sections;
     int gate = passed;
     if (gate < total) {
-        RaceCheckpoint* cp = &((RaceStage*)stageRef.stage)->checkpoints[gate % sections];
+        PlaceRec* cp = &stageRef.stage->splits[gate % sections];
         Vec3 d = body->position;
-        d -= cp->centre;
-        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radiusSq) {
+        d -= cp->pos;
+        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radius2) {
             Vec3 r = body->position;
-            r -= cp->origin;
-            float a = r.x * cp->normalA.x + r.y * cp->normalA.y + r.z * cp->normalA.z;
+            r -= cp->start;
+            float a = r.x * cp->dir.x + r.y * cp->dir.y + r.z * cp->dir.z;
             if (a >= 0 && a <= cp->length) {
-                float b = d.x * cp->normalB.x + d.y * cp->normalB.y + d.z * cp->normalB.z;
+                float b = d.x * cp->side.x + d.y * cp->side.y + d.z * cp->side.z;
                 if (b >= 0 && b <= 5.0f) {
                     passed++;
                     if (player) {
@@ -123,14 +124,14 @@ void Car::UpdateCheckpoints(int ms)
                                 int e = t;
                                 if (n > 0)
                                     e = t - player->splitTimes[n * sections];
-                                player->splitTimes[91 + n] = e;
+                                player->lapTimes[n] = e;
                                 player->laps++;
                             }
                             player->splitTimes[passed] = t;
                             player->splitsPassed = passed;
                         }
                         if (passed >= total) {
-                            int n = ((RaceStage*)stageRef.stage)->stageCount;
+                            int n = stageRef.stage->stageCount;
                             player->finished = 1;
                             player->results[n - 1] = t;
                             player->resultCount = n;

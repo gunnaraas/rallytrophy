@@ -345,8 +345,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     device->SetWorldMatrix(world.m, 1);
     device->SetCameraMatrix((const float*)&camera->Right(), 1);
     SetProjection(device, camera->fov, camera->nearPlane, camera->farPlane);
-    device->SetRenderState(5, 0);
-    device->SetDepthFunc(4);
+    device->SetRenderState(RS_DEPTH_WRITE, 0);
+    device->SetDepthFunc(DEPTH_LESS_EQUAL);
     device->SetMaterial(material);
     device->DrawBufferedMesh(dropMesh);
 

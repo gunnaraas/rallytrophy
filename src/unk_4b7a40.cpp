@@ -8,27 +8,22 @@
 
 DrawQueue g_drawQueue;  // 0x57bda0
 
-// Item draw call: slot 6 of the scene node vtable.
-class DrawItem {
-public:
-    virtual void S0(); virtual void S1(); virtual void S2(); virtual void S3(); virtual void S4(); virtual void S5();
-    virtual void Draw(DrawDevice* device, int flag, DrawQueue* queue);
-};
+// 2026-12-24 (iteration 341): DrawItem (unused) is retired. Previous lines: commit 14e29c31.
 
 #if 0 // 2026-12-20 (iteration 283): the destructor thunk is compiler-generated (s_cullFrustum below). Old line (6fad110):
 extern "C" void __cdecl Thunk_004b7c70();
 #endif
 
 // FUNCTION: RALLYTROPHY 0x4b7a10
-// SYMBOL: _$E14
+// SYMBOL: _$E18
 void Anchor4b7a10();
 
 // FUNCTION: RALLYTROPHY 0x4b7a20
-// SYMBOL: _$E16
+// SYMBOL: _$E20
 void Anchor4b7a20();
 
 // FUNCTION: RALLYTROPHY 0x4b7a30
-// SYMBOL: _$E15
+// SYMBOL: _$E19
 void Anchor4b7a30();
 
 
@@ -40,10 +35,10 @@ DrawContext::DrawContext()
     name = "Scene";
     ambient = Vec3(0, 0, 0);
     fogColor.value = 0;
-    fog.mode = 0;
-    fog.a = 0;
-    fog.c = 0;
-    fog.b = 1.0f;
+    fogMode = 0;
+    fog.x = 0;
+    fog.z = 0;
+    fog.y = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b7bd0
@@ -72,19 +67,19 @@ void __stdcall RegisterDrawFrustumExit()
 static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50
-// SYMBOL: _$E19
+// SYMBOL: _$E23
 typedef void Generated_4b7c50();
 
 // FUNCTION: RALLYTROPHY 0x4b7c60
-// SYMBOL: _$E21
+// SYMBOL: _$E25
 typedef void Generated_4b7c60();
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
-// The three lists are reset through the inline DrawArray::Clear() (hand-written stores mis-schedule the Init push).
+// The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/unk_4b7a40.md
 // 2026-12-20 (iteration 283): RenderDevice (previous line `void DrawContext::CullViews(DrawDevice* device, int)`: commit 6fad110).
-void DrawContext::CullViews(RenderDevice* device, int)
+void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
     solids.Clear();
     normals.Clear();
@@ -171,35 +166,35 @@ void DrawContext::CullViews(RenderDevice* device, int)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8160
-void DrawContext::DrawViews(DrawDevice* device, void* view)
+void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
     // 2026-12-24 (iteration 340): the queue's own three lists (previous lines, through stand-ins at 0x581db4 / dc4 / dd4: commit aa0cbe30).
     g_drawQueue.Clear();
-    g_drawQueue.zero = device->GetRenderState(0xb);
+    g_drawQueue.zero = device->GetRenderState(RS_NO_BLENDING);
     device->SetAmbient(&ambient);
-    if (fog.mode) {
-        device->SetRenderState(0xd, 1);
-        device->SetFog(fog.mode, &fogColor, fog.a, fog.b, fog.c);
+    if (fogMode) {
+        device->SetRenderState(RS_FOG, 1);
+        device->SetFog(fogMode, &fogColor, fog.x, fog.y, fog.z);
     } else {
-        device->SetRenderState(0xd, 0);
+        device->SetRenderState(RS_FOG, 0);
     }
     device->DisableLights();
     for (int i = 0; i < specials.Count(); i++)
         device->SetLight(specials[i], i);
-    device->SetMatrix(1);
+    device->ResetWorldMatrix(1);
     for (SceneNode** it = solids.Begin(); it != solids.End(); ++it) {
         if (*it)
-            (*it)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
+            (*it)->Draw(device, view, &g_drawQueue);
     }
     for (SceneNode** nit = normals.Begin(); nit != normals.End(); ++nit) {
         if (*nit)
-            (*nit)->Draw((RenderDevice*)device, (Camera*)view, &g_drawQueue);
+            (*nit)->Draw(device, view, &g_drawQueue);
     }
     g_drawQueue.Flush(device, 1);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b82f0
-void DrawContext::BeginQueue(DrawDevice* device, int unused)
+void DrawContext::BeginQueue(RenderDevice* device, Camera*)
 {
     g_drawQueue.Begin(device);
 }

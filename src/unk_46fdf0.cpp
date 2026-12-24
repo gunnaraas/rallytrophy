@@ -18,7 +18,6 @@
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-#define SHADOW_DEVICE ((ShadowDevice*)g_renderDevice)
 
 // FUNCTION: RALLYTROPHY 0x46fdf0
 // SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
@@ -390,9 +389,9 @@ static inline void SetColour(float* c, float r, float g, float b, float a)
 // unk18/unk24 = 1 are written before the first quad. Allocates the shadow texture: a render target when the device
 // can draw into textures, else a texture filled by the software rasteriser through a system-memory copy.
 // History: analysis/history/unk_46fdf0.md
-void ParallelShadow::Create(ShadowEngine* engine, int size)
+void ParallelShadow::Create(RenderDevice* device, int size)
 {
-    ShadowFactory* factory = engine->factory;
+    VidDevice* textures = device->textures;
     Texture* tex = new Texture("ParallelShadow");
     spriteA.texture = tex;
     int w = size;
@@ -411,7 +410,7 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
         Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
         spriteA.fogColorMode = 2;
         spriteA.effect = 0;
-        if (factory->CreateRenderTarget(tex, w, h, 0)) {
+        if (textures->MakeRenderTarget(tex, w, h, 0)) {
             ready = 1;
         }
     } else {
@@ -428,17 +427,17 @@ void ParallelShadow::Create(ShadowEngine* engine, int size)
         Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
         spriteA.fogColorMode = 2;
         spriteA.effect = 0;
-        int fmt = factory->GetFormat(2, 2);
-        factory->AdjustSize(&w, &h, 0);
+        int fmt = textures->PickFormat(2, 2);
+        textures->FitSize(&w, &h, 0);
         format = fmt;
         sysTexture = new Texture("sys");
-        sysTexture = factory->CreateSystemTexture(sysTexture, fmt, w, h, 7);
+        sysTexture = textures->MakeSurface(sysTexture, fmt, w, h, 7);
         if (fmt == 4 || fmt == 7) {
             is32bit = 1;
         } else {
             is32bit = 0;
         }
-        if (factory->CreateTexture(tex, fmt, w, h, 0x17)) {
+        if (textures->MakeTexture(tex, fmt, w, h, 0x17)) {
             ready = 1;
         }
     }
@@ -852,7 +851,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
         return;
     }
     int vx, vy, vw, vh;
-    SHADOW_DEVICE->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     SceneTransform proj;
     memset(&proj, 0, sizeof(proj));
     proj.m[0] = 1.0f / g_shadowHalfWidth;
@@ -861,33 +860,33 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
     proj.m[14] = -1.0f / 99.0f;
     proj.m[15] = 1.0f;
     g_shadowView.Row(3) -= 10.0f * g_shadowView.Row(2);
-    SHADOW_DEVICE->SetRenderState(1, 2);
-    SHADOW_DEVICE->DisableLights();
-    SHADOW_DEVICE->EnableLights(0);
-    SHADOW_DEVICE->PushRenderTarget();
-    SHADOW_DEVICE->SetRenderTarget(spriteA.texture, 0, 0, 0);
-    ShadowColor white(1.0f, 1.0f, 1.0f, 1.0f);
-    SHADOW_DEVICE->SetClearColor(white);
-    if (SHADOW_DEVICE->BeginScene()) {
-        SHADOW_DEVICE->SetRenderState(5, 0);
-        SHADOW_DEVICE->SetDepthFunc(8);
-        SHADOW_DEVICE->Clear(1);
-        SHADOW_DEVICE->SetWorldMatrix(g_shadowCarWorld.m, 0);
-        SHADOW_DEVICE->SetViewMatrix(g_shadowView.m, 0);
-        SHADOW_DEVICE->SetOrtho(proj.m, 1.0f, 1.0f, 100.0f, 1);
-        SHADOW_DEVICE->SetMaterial(&spriteB);
+    g_renderDevice->SetRenderState(1, 2);
+    g_renderDevice->DisableLights();
+    g_renderDevice->EnableLights(0);
+    g_renderDevice->PushRenderTarget();
+    g_renderDevice->SetRenderTarget(spriteA.texture, 0, 0, 0);
+    ColorF white(1.0f, 1.0f, 1.0f, 1.0f);
+    g_renderDevice->SetClearColor(white);
+    if (g_renderDevice->BeginScene()) {
+        g_renderDevice->SetRenderState(5, 0);
+        g_renderDevice->SetDepthFunc(8);
+        g_renderDevice->Clear(1);
+        g_renderDevice->SetWorldMatrix(g_shadowCarWorld.m, 0);
+        g_renderDevice->SetCameraMatrix(g_shadowView.m, 0);
+        g_renderDevice->SetOrtho(proj.m, 1.0f, 1.0f, 100.0f, 1);
+        g_renderDevice->SetMaterial(&spriteB);
         DrawCaster(lead);
         for (int i = 0; i < 4; i++) {
             if (casters[i]) {
                 DrawCaster(casters[i]);
             }
         }
-        SHADOW_DEVICE->EndScene();
+        g_renderDevice->EndScene();
     }
-    SHADOW_DEVICE->PopRenderTarget();
-    SHADOW_DEVICE->SetViewport(vx, vy, vw, vh);
-    SHADOW_DEVICE->SetRenderState(5, 1);
-    SHADOW_DEVICE->SetDepthFunc(4);
+    g_renderDevice->PopRenderTarget();
+    g_renderDevice->SetViewport(vx, vy, vw, vh);
+    g_renderDevice->SetRenderState(5, 1);
+    g_renderDevice->SetDepthFunc(4);
 }
 
 
@@ -1402,13 +1401,13 @@ void FillTriangleFlat(ProjVertex** tri)
 // Draws every mesh of a caster with the shadow material, in its world matrix.
 void ParallelShadow::DrawCaster(ModelObject* caster)
 {
-    SHADOW_DEVICE->SetWorldMatrix(caster->world.m, 1);
+    g_renderDevice->SetWorldMatrix(caster->world.m, 1);
     MeshNode* node = caster->meshes.At(0);
     for (unsigned i = 0; i < node->chunks.size(); i++) {
         MeshChunk* m = node->chunks[i];
         int saved = m->lightState;
         m->lightState = 0;
-        SHADOW_DEVICE->DrawMesh(m);
+        g_renderDevice->DrawBufferedMesh((DynamicMesh*)m);
         m->lightState = saved;
     }
 }

@@ -169,6 +169,10 @@ inline void PlaceCross(const float* ca, const float* cb, float* cresult)
     __asm fstp dword ptr [eax+8]
 }
 
+// 2026-12-24 (iteration 341): AddSplit's two plain locals (no destructor, so no unwind state); the gate's members are Vec3 now. Previous lines: commit 14e29c31.
+struct PlaceVec {
+    float x, y, z;
+};
 // 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08). Old text:
 #if 0
 struct PlaceVec {
@@ -232,8 +236,8 @@ void Stage::AddSplit(PlaceObj* o)
     float* pd2 = &rec->end.x;
     PlaceTransform(pe, pm, pd2, pt);
     rec->end.y = o->position.y;
-    { PlaceVec* p=(PlaceVec*)&o->position.x; PlaceVec* q=&rec->pos; q->x=p->x; q->y=p->y; q->z=p->z; }
-    { PlaceVec* d=&rec->dir; PlaceVec* s=&rec->end; d->x=s->x; d->y=s->y; d->z=s->z; }
+    rec->pos = o->position;
+    rec->dir = rec->end;
     rec->dir -= rec->start;
     float len = rec->dir.Length();
     rec->length = len;
@@ -310,9 +314,9 @@ void Stage::LoadSounds()
     }
     std::string fx;
     for (int k = 0; k < 15; k++) {
-        if (names23c8[k].length() >= 2) {
+        if (surfaceSounds[k].length() >= 2) {
             base = "data/global/surfacesounds/";
-            base += names23c8[k];
+            base += surfaceSounds[k];
             cfg.Define(SurfaceKeys, 0x1e);
             cfg.Load(base.c_str(), true, false, 0);
             base = "data/soundfx/";

@@ -204,7 +204,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     float height = lineHeight * scale;
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
-    int mirrored = device->GetRenderState(0xe);
+    int mirrored = device->GetRenderState(RS_MIRRORED);
     const float* m = device->GetViewMatrix();
     float depth = m[6] * position->y + m[10] * position->z + m[2] * position->x + m[14];
     Vec3 cursor = *position;

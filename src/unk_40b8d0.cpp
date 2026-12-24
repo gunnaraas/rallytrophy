@@ -9,6 +9,8 @@
 #include "hud_layout.h"
 #include "unk_40b560.h"
 #include "unk_40c280.h"
+#include "draw_context.h"
+#include "unk_414750.h"
 
 // 2026-12-24 (iteration 336): StageInsert was the std::vector<int>::push_back. Previous lines: commit f36ec135.
 
@@ -23,26 +25,21 @@ TimedLists::~TimedLists()
 {
 }
 
-// Entry payload: the handle at +4 is what Collect appends.
-struct TimedItem {
-    int unk0;
-    int handle; // +0x4
-};
-
-static __forceinline void AddHandles(std::vector<TimedEntry>& v, GrowArray* out)
+// 2026-12-24 (iteration 341): the entries are the cell's StageBase objects (Stage::FillCells) and their nodes go to the draw context's roots; TimedItem and
+// GrowArray were views of the two. Previous lines: commit 14e29c31.
+static __forceinline void AddHandles(std::vector<TimedEntry>& v, DrawContext* out)
 {
-    for (std::vector<TimedEntry>::iterator it = v.begin(); it != v.end(); ++it)
-        out->Add(((TimedItem*)it->ptr)->handle);
+    for (std::vector<TimedEntry>::iterator it = v.begin(); it != v.end(); ++it) {
+        SceneNode* node = ((StageBase*)it->ptr)->node;
+        out->roots.Add(node);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x40b9b0
-// History: second loop's slots drifted (9 bytes) with a pointer param; a reference local `o` for the second loop matches.
-void TimedLists::Collect(GrowArray* out)
+void TimedLists::Collect(DrawContext* out)
 {
     AddHandles(b, out);
-    GrowArray& o = *out;
-    for (std::vector<TimedEntry>::iterator it = a.begin(); it != a.end(); ++it)
-        o.Add(((TimedItem*)it->ptr)->handle);
+    AddHandles(a, out);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bb40

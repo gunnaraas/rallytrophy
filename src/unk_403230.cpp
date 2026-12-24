@@ -214,8 +214,8 @@ void LoadScreen::Draw(float t)
                 pos[i].y *= sy;
             }
             if (g_renderDevice->BeginScene()) {
-                g_renderDevice->SetRenderState(5, 0);
-                g_renderDevice->SetDepthFunc(8);
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+                g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
                 g_renderDevice->EnableLights(0);
                 back->Draw(g_renderDevice, 0);
                 ((float*)front)[0xf] = t * scale + offset;

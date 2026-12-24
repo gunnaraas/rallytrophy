@@ -182,8 +182,8 @@ struct M3_Sc { float x, y; M3_Sc() {} ~M3_Sc() {} };
 int MenuManager::Frame()
 {
     int done = 0;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;

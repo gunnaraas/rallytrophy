@@ -139,7 +139,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
         }
         ((ParallelShadow*)reflection)->Prepare(g_renderDevice, view, context, target, 1);
     }
-    if (obj1bce4 && visible) {
+    if (cubeMap && visible) {
         Draw459270(view, context);
     }
 }
@@ -204,16 +204,16 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         UpdateShadowTarget(view, context);
         MeshSet* p = colourA;
         if (p && p->owner->IsCurrent()) {
-            p->Interp(mix0);
+            p->Interp(steerHalf);
         }
         p = colourB;
         if (p || colourC) {
             if (p->owner->IsCurrent()) {
-                p->Interp(mix1);
+                p->Interp(armLevel);
             } else {
                 p = colourC;
                 if (p->owner->IsCurrent()) {
-                    p->Interp(mix1);
+                    p->Interp(armLevel);
                 }
             }
         }

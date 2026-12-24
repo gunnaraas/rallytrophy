@@ -1,7 +1,7 @@
 /* Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; SkidFrustum ctor/dtor 0x4653f0/0x465460).
  * Map: analysis/range-4649f0.md section 1. Include after unk_481390.h and rallytrophy.h (and
  * unk_469630.h / unk_4741a0.h for CanSee and the frustum static).
- * The Car members read their fields through MirrorCar (Car itself is not restructured). */
+ */
 #ifndef UNK_464AB0_H
 #define UNK_464AB0_H
 
@@ -33,59 +33,14 @@ struct MirrorBody {
 };
 
 #endif
-// The Stage fields copied into the draw context (Car+0x14fc).
-struct MirrorStage {
-    BYTE unk0[0x1a4];
-    int fogMode;                       // 0x1a4
-    int fogColor;                      // 0x1a8
-    int fogNear;                       // 0x1ac
-    int fogFar;                        // 0x1b0
-    float fogDensity;                  // 0x1b4 (copied through the FPU)
-    BYTE unk1b8[0x1c4 - 0x1b8];
-    int ambientR;                      // 0x1c4
-    int ambientG;                      // 0x1c8
-    int ambientB;                      // 0x1cc
-};
-
-// The Car as the mirror code sees it.
-struct MirrorCar {
-    BYTE unk0[0x24];
-#if 0 // 2026-12-15 (iteration 218): the CarBody
-    MirrorBody* body;                  // 0x24
-#endif
-    class CarBody* body;               // 0x24
-    BYTE unk28[0x14fc - 0x28];
-    Stage* stage;                      // 0x14fc
-#if 0 // 2026-12-20 (iteration 282): Car::CanSee (include/unk_45e480.h). Old line (f3876b9):
-    int CanSee(struct MirrorObject* object); // 0x464ea0 (declared as CarRenderView::CanSee elsewhere)
-#endif
-};
+// 2026-12-24 (iteration 341): MirrorStage and MirrorCar were the Stage (its scene) and the Car. Previous lines: commit 14e29c31.
 
 // MirrorView (the view helper static at 0x509080, 0x1cc bytes) moved to include/unk_481390.h: ViewManager derives from it.
 
 // The draw context static at 0x509250 (DrawContext, 0x194 bytes) as the mirror fills it, plus the
 // method 0x4b8310 that DrawContext does not declare.
 // 2026-12-20 (iteration 282): DrawContext declares 0x4b8310 (Slot1, the view broadcast to its roots); the method is retired here.
-struct MirrorContext {
-    BYTE unk0[0x124];
-#if 0 // 2026-12-18 (iteration 266): NodeArray (the DrawContext's scene roots). Old line:
-    ViewArray views;                   // 0x124
-#endif
-    NodeArray roots;                   // 0x124
-    BYTE unk138[0x174 - 0x138];
-    int fogColor;                      // 0x174
-    int fogNear;  // 0x178
-    int fogFar;  // 0x17c
-    float fogDensity;  // 0x180
-    int fogMode;  // 0x184
-    int ambientR;  // 0x188
-    int ambientG;  // 0x18c
-    int ambientB;  // 0x190
-#if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1(void* view) (include/unk_4b7a40.h, src/unk_4b7a40.cpp); the callers call it on
-// the DrawContext statics. Old line (f3876b9):
-    void FUN_004b8310(int arg);        // 0x4b8310
-#endif
-};
+// 2026-12-24 (iteration 341): MirrorContext was the DrawContext (include/draw_context.h). Previous lines: commit 14e29c31.
 
 // 2026-12-20 (iteration 283): the frustum static at 0x508f68 is ViewFrustum (include/view_frustum.h); MirrorFrustum was its view.
 // Old lines (6fad110):
@@ -111,28 +66,7 @@ struct MirrorObject {
 };
 #endif
 
-// The renderer's viewport slots (0x38 set, 0x3c get), which RaceDeviceSlots leaves as filler.
-#define MIRROR_SLOT(n) virtual void slot##n();
-class MirrorDevice {
-public:
-    MIRROR_SLOT(0)
-    MIRROR_SLOT(1)
-    MIRROR_SLOT(2)
-    MIRROR_SLOT(3)
-    MIRROR_SLOT(4)
-    MIRROR_SLOT(5)
-    MIRROR_SLOT(6)
-    MIRROR_SLOT(7)
-    MIRROR_SLOT(8)
-    MIRROR_SLOT(9)
-    MIRROR_SLOT(10)
-    MIRROR_SLOT(11)
-    MIRROR_SLOT(12)
-    MIRROR_SLOT(13)
-    virtual void SetViewport(int x, int y, int w, int h);          // 0x38
-    virtual void GetViewport(int* x, int* y, int* w, int* h);      // 0x3c
-};
-#undef MIRROR_SLOT
+// 2026-12-24 (iteration 341): MirrorDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
 
 // 2026-12-15 (iteration 211): MirrorCar stays. CarBody::boxC (0xb8) and box/boxB are IV (plain floats) and rot/world are Mat4/PlainMat4 where
 // MirrorBody reads Vec3 at 0xb8, 0x40 and 0x80 (`Vec3 eye = body->centre`, `-body->axisZ` is the out-of-line Vec3::operator-() 0x4203b0);

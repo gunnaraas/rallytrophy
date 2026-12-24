@@ -26,10 +26,10 @@ void Game::PlayVictoryVideo()
     BinkVideo* video = new BinkVideo("data/video/victory.bik", g_renderDevice, 1);
     int skip = 0;
     int first = 1;
-    g_renderDevice->SetRenderState(1, 2);
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetRenderState(13, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetRenderState(RS_FOG, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     while (PumpMessages(0) && !skip) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -113,10 +113,10 @@ void Game::ShowCountryVideo(int n)
     bigFont->wrapWidth = g_screenScaleX * 780.0f;
     int skip = 0;
     int first = 1;
-    g_renderDevice->SetRenderState(1, 2);
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetRenderState(13, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetRenderState(RS_FOG, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     const char* caption1 = GetText(n + 0xb4);
     const char* caption2 = GetText(n + 0xb9);
     float x1 = g_screenScaleX * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;

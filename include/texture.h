@@ -19,8 +19,8 @@ public:
     virtual int PickFormat(int a, int b);                                        // 0x08
     virtual void FitSize(int* width, int* height, int powerOfTwo);               // 0x0c: round up to a size the device supports
     virtual Texture* MakeTextureFromImage(Texture* t, VidImage* img, int fmt, int z); // 0x10
-    virtual void s5();
-    virtual void s6();
+    virtual int MakeCubeMap(Texture* t, int size, int usage);                    // 0x14 (LoadTextures: a render target of 6 faces)
+    virtual int MakeRenderTarget(Texture* t, int w, int h, int usage);           // 0x18
     virtual Texture* MakeTexture(Texture* t, int fmt, int w, int h, int usage);  // 0x1c
     virtual Texture* MakeSurface(Texture* t, int fmt, int w, int h, int usage);     // 0x20
     virtual void CopyFrom(Texture* t, Texture* source, int x, int y);           // 0x24
@@ -30,7 +30,7 @@ public:
     virtual void s13();
     virtual void s14();
     virtual void s15();
-    virtual void s16();
+    virtual void* GetSurface(Texture* t);                                        // 0x40: the Direct3D surface
     virtual void Lock(Texture* t, VidImage* surface);                            // 0x44
     virtual void Unlock(Texture* t);                                             // 0x48
 };
@@ -55,7 +55,7 @@ public:
     int flags;                         // 0x08: 0x10 = mip chain, 2 = cube map, 0x100/0x200 = shrink, 0x400 = keep size
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = created from an image with a mip chain
-    int unk14;                         // 0x14
+    unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50)
     int unk18, unk1c;                  // 0x18, 0x1c
     int unk20;                         // 0x20
     RenderDevice* device;              // 0x24

@@ -29,36 +29,14 @@ struct TimedEntry {
     float key;
 };
 
-// Plain int vector the 0x40b9b0 routine appends to (begin 0x124, end 0x128, size 0x12c, cap 0x130, grow 0x134).
-struct GrowArray {
-    BYTE pad[0x124];
-    int* begin;
-    int* end;
-    int size;
-    int cap;
-    int grow;
-    // The game's growable array append (see Array<T>::Add in rallytrophy.h).
-    void Add(int item)
-    {
-        if (size == cap) {
-            int* data = (int*)operator new((cap + grow) * sizeof(int));
-            memcpy(data, begin, cap * sizeof(int));
-            cap += grow;
-            operator delete(begin);
-            begin = data;
-            end = begin + size;
-        }
-        *end = item;
-        size++;
-        end++;
-    }
-};
+// 2026-12-24 (iteration 341): GrowArray was the DrawContext (its `roots`, an Array<SceneNode*> at +0x124). Previous lines: commit 14e29c31.
+class DrawContext;
 
 class TimedLists {
 public:
     TimedLists();                      // 0x40b8d0
     ~TimedLists();                     // 0x40b930
-    void Collect(GrowArray* out);      // 0x40b9b0
+    void Collect(DrawContext* out);    // 0x40b9b0
     void InsertA(int ptr, float key);  // 0x40bb40
     void InsertB(int ptr, float key);  // 0x40bd30
     void PushC(int v);                 // 0x40bf20

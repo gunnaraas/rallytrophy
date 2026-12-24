@@ -34,11 +34,11 @@ void CarSnapshot::Clear()
     damage[1] = 0;
     damage[2] = 0;
     for (i = 0; i < 4; i++) {
-        values[i] = 0;
-        angleB[i] = 0;
-        angleA[i] = 0;
+        wheelDamage[i] = 0;
+        steer[i] = 0;
+        brakeDamage[i] = 0;
     }
-    int* block = (int*)&shiftLimit;
+    int* block = (int*)&damageZone1;
     for (i = 0; i < 8; i++)
         block[i] = 0;
     lamps[0] = 0;
@@ -83,12 +83,12 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     s->damage[1] = damageZone2;
     s->damage[2] = damageZone3;
     for (i = 0; i < 4; i++) {
-        s->values[i] = wheelDamage[i];
+        s->wheelDamage[i] = wheelDamage[i];
         Wheel* w = &wheel[i];
-        s->angleB[i] = w->Steer();
-        s->angleA[i] = w->BrakeDamage();
+        s->steer[i] = w->Steer();
+        s->brakeDamage[i] = w->BrakeDamage();
     }
-    s->shiftLimit = DamageZone1();
+    s->damageZone1 = DamageZone1();
     s->lamps[0] = lamp0.state;
     s->lamps[1] = lamp1.state;
     s->lamps[2] = lamp2.state;
@@ -140,12 +140,12 @@ void Car::RestoreSnapshot(int slot)
     damageZone2 = s->damage[1];
     damageZone3 = s->damage[2];
     for (i = 0; i < 4; i++) {
-        wheelDamage[i] = s->values[i];
+        wheelDamage[i] = s->wheelDamage[i];
         Wheel* w = &wheel[i];
-        w->steer = s->GetAngleB(i);
-        w->brakeDamage = s->GetAngleA(i);
+        w->steer = s->Steer(i);
+        w->brakeDamage = s->BrakeDamage(i);
     }
-    damageZone1 = s->shiftLimit;
+    damageZone1 = s->damageZone1;
     BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
     lamp3.state = l3;
     lamp0.state = l0;

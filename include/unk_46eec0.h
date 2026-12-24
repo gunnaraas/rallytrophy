@@ -57,7 +57,7 @@ struct LightSource {
 
 class CityLight : public EffectBase {
 public:
-    CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
+    CityLight(LightSource* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite); // 0x46eec0
     ~CityLight();                      // 0x46f300 (scalar deleting dtor 0x46f2e0)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46f360
 

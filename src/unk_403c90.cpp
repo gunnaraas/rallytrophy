@@ -299,67 +299,8 @@ bool ReplayFiles::Load(int index)
     }
 }
 
-#define H6AT(type, base, off) (*(type*)((char*)(base) + (off)))
-
-// 2026-12-15 (iteration 221): the stage of the race mode is the Stage (include/stage.h); this TU cannot include it (unk_481390.h clashes with the
-// local mirrors), so only the declaration of the real method 0x416e70 is repeated; it was S10Stage::Save (S10Stage view retired).
-#if 0 // 2026-12-16 (iteration 247): the TU includes stage.h (the real Stage::Save)
-class Stage { public: void Save(File* f); };   // 0x416e70
-#endif
-
-// Current race mode DAT_00501450 (RaceMode in unk_481390.h): players vector at +8/+0xc, local player +0x24, stage +0x30.
-struct H6Race {
-    char pad0[8];
-    int* first;                        // 0x08
-    int* last;                         // 0x0c
-    char pad10[0x14];
-    class H6Player* player;            // 0x24
-    int m_rally;                       // 0x28
-    int m_stageNumber;                 // 0x2c
-#if 0   // 2026-12-15 (iteration 221): the Stage; old line:
-    S10Stage* stage;                   // 0x30
-#endif
-    Stage* stage;                      // 0x30
-    int GetRally() const { return m_rally; }
-    int GetStage() const { return m_stageNumber; }
-};
-// The sound/recording part of a car as the replay writer sees it (offsets from CarObject in unk_45e480.h).
-struct H6Snapshot {                    // CarSnapshot (0x8c bytes, Car+0x1c75c)
-    BYTE unk0[0x74];
-    int size[3];                       // 0x74: byte sizes of the three deformation buffers
-    void* buffer[3];                   // 0x80
-};
-struct H6Car {
-    BYTE unk0[0x1bed0];
-#if 0 // 2026-12-16 (iteration 247): RecList is RecPool (include/unk_401000.h)
-    RecList recorder;                  // 0x1bed0
-#endif
-    RecPool recorder;                  // 0x1bed0
-    BYTE unk1befc[0x1c75c - 0x1befc];
-    H6Snapshot snapshot;               // 0x1c75c
-};
-class H6Player {
-public:
-    char name[0x20];                   // 0x00
-    int nationality;                   // 0x20
-    int automaticGears;                // 0x24
-    H6Car* car;                        // 0x28
-    int carModel;                      // 0x2c
-    BYTE unk30[0x1888 - 0x30];
-    int block[0x5a];                   // 0x1888
-    BYTE unk19f0[0x1a14 - 0x19f0];
-    int bestLapTime;                   // 0x1a14
-    BYTE unk1a18[0x1a20 - 0x1a18];
-    float maxSpeed;                    // 0x1a20
-    BYTE unk1a24[4];
-    int tail[10];                      // 0x1a28
-    int resultCount;                   // 0x1a50
-    BYTE unk1a54[4];
-    int stagePlace;                    // 0x1a58
-    BYTE unk1a5c[0x1a6c - 0x1a5c];
-    int startSlot;                     // 0x1a6c
-};
-extern H6Race* g_netRace_;  // 0x501450
+// 2026-12-24 (iteration 341): the replay writer uses the real RaceMode, Player, Car and CarSnapshot (include/unk_481390.h, unk_45e480.h, unk_46bb90.h);
+// NetRace, Player, Car and H6Snapshot were views of them. Previous lines: commit 14e29c31.
 extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMode, g_lapCount;  // 0x50132c, 0x501454, 0x501458, 0x50145c, 0x501464, 0x501468
 
 // 2026-12-24 (iteration 340): H6Str (a std::string stand-in) is retired: SaveChamp uses std::string. Previous lines: commit 1a8123d8.
@@ -372,7 +313,7 @@ extern int g_difficulty, g_networkGame, g_arcadeMode, g_damageEnabled, g_gameMod
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
-    H6Player* player = g_netRace_->player;
+    Player* player = g_netRace->m_localPlayer;
     if (player == 0)
         return false;
     char num[2];
@@ -388,8 +329,8 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
-    H6Race* race = g_netRace_;
-    H6Player* pl = g_netRace_->player;
+    NetRace* race = g_netRace;
+    Player* pl = g_netRace->m_localPlayer;
     if (pl == 0)
         return false;
     std::string s("savegame/champ");
@@ -407,7 +348,7 @@ bool ReplayFiles::SaveChamp(void)
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
-    H6Player* player = g_netRace_->player;
+    Player* player = g_netRace->m_localPlayer;
     if (player == 0)
         return false;
     File* f = new File(filename, 0x82);
@@ -417,14 +358,14 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     f->Write(&magic, 4);
     memset(this, 0, 0x70);
     strcpy(this->label, label);
-    rally = g_netRace_->m_rally;
-    value = g_netRace_->m_stageNumber;
+    rally = g_netRace->m_rally;
+    value = g_netRace->m_stageNumber;
     difficulty = g_difficulty;
     gameMode = g_gameMode;
     lapCount = g_lapCount;
     damageEnabled = g_damageEnabled != 0;
     GetSystemTime(&date);
-    strcpy(driver, g_netRace_->player->name);
+    strcpy(driver, g_netRace->m_localPlayer->name);
     carClass = player->carModel;
     if (g_networkGame != 0)
         networkGame = 1;
@@ -432,41 +373,26 @@ bool ReplayFiles::Write(const char* filename, const char* label)
         arcadeMode = 1;
     empty = 0;
     if (networkGame != 0 || arcadeMode != 0) {
-        int n;
-        if (g_netRace_->first == 0)
-            n = 0;
-        else
-            n = g_netRace_->last - g_netRace_->first;
-        otherPlayers = n - 1;
+        otherPlayers = g_netRace->m_players.size() - 1;
     }
     f->Write(this, 0x70);
-    H6Player* local = g_netRace_->player;
+    Player* local = g_netRace->m_localPlayer;
     WriteState(local, f);
     if (otherPlayers != 0) {
-        for (int i = 0;; i++) {
-            int n;
-            if (g_netRace_->first == 0)
-                n = 0;
-            else
-                n = g_netRace_->last - g_netRace_->first;
-            if (i >= n)
-                break;
-            // shortcut: volatile read keeps the original's second load of the vector start
-            // 2026-12-24 (iteration 340): a reference to the vector start does it too. Previous line: commit 2e8ec187.
-            int* const& players = g_netRace_->first;
-            H6Player* p = (H6Player*)players[i];
+        for (int i = 0; i < (int)g_netRace->m_players.size(); i++) {
+            Player* p = g_netRace->m_players[i];
             if (p != local)
                 WriteState(p, f);
         }
     }
-    g_netRace_->stage->Save(f);
+    g_netRace->m_stage->Save(f);
     f->Close();
     delete f;
     return true;
 }
 
 // FUNCTION: RALLYTROPHY 0x4047c0
-void ReplayFiles::WriteState(H6Player* p, File* f)
+void ReplayFiles::WriteState(Player* p, File* f)
 {
     // The 0x1d4-byte per-player block, in the order the original fills it.
     struct {
@@ -478,13 +404,13 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
         int tail[10];                  // player +0x1a28
         int e, g, h, i;                // player +0x1a50, +0x1a58, +0x1a14, +0x1a6c
     } rec;
-    strcpy(rec.name, (char*)p);
+    strcpy(rec.name, p->name);
     rec.a = p->nationality;
     rec.b = p->automaticGears;
     rec.c = p->carModel;
-    memcpy(rec.tail, p->tail, 0x28);
+    memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
-    memcpy(rec.block, p->block, 0x168);
+    memcpy(rec.block, &p->splitTimes[1], 0x168);
     // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
     rec.d = (p->maxSpeed);
@@ -493,8 +419,8 @@ void ReplayFiles::WriteState(H6Player* p, File* f)
     rec.i = p->startSlot;
     rec.size = 0x1d4;
     f->Write(&rec, 0x1d4);
-    H6Car* car = p->car;
-    H6Snapshot* sub = &car->snapshot;
+    Car* car = p->car;
+    CarSnapshot* sub = &car->snapshot[0];
     f->Write(sub, 0x8c);
     if (sub->size[0] != 0)
         f->Write(sub->buffer[0], sub->size[0] << 2);

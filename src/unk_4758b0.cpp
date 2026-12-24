@@ -154,7 +154,7 @@ extern int g_effectDetail;  // 0x501428
 extern int g_reflectionDetail;  // 0x50142c
 
 // FUNCTION: RALLYTROPHY 0x475c00
-void Sky::Render(SkyDevice* device, Camera* camera)
+void Sky::Render(RenderDevice* device, Camera* camera)
 {
     if (!hasBase) {
         return;
@@ -162,19 +162,19 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     Vec4 clip;
     device->ResetWorldMatrix(1);
     Vec3 point = direction + camera->world.translation();
-    device->Project(&clip, point);
+    device->ProjectPoint(&clip, point);
     if (clip.z <= 0.0f) {
         return;
     }
-    device->ToScreen(&clip);
-    int iw = device->width;
+    device->ClipToScreen(&clip);
+    int iw = device->m_width;
     float w = (float)iw;
-    int ih = device->height;
+    int ih = device->m_height;
     float h = (float)ih;
     float k = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)g_renderDevice)->GetAspect() * w;
+    float y = g_renderDevice->GetAspect() * w;
     int vx, vy, vw, vh;
-    ((SkyDevice*)g_renderDevice)->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     float ar = w / h;
     y = (float)vw / vh / ar * y;
     float hx = k * scale * 0.5f;
@@ -188,7 +188,7 @@ void Sky::Render(SkyDevice* device, Camera* camera)
     if (right < -10.0f || left > maxX || bottom < -10.0f || top > maxY) {
         return;
     }
-    device->SetTexture(&base);
+    device->SetMaterial(&base);
     Color color(0xffffffff);
     Vec2 quad[4];
     quad[0].x = left;
@@ -237,7 +237,7 @@ static __forceinline float Length3(const Vec3& v)
 // held in a local (56 -> 38 differing lines). Found by trying on top of it: the lead of iteration 257 (v reused for the y half extent) with
 // (float)cos beside sinf; neither gives 0 without the other. Both are tagged fakematch below.
 // History: analysis/history/unk_4758b0.md
-void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt)
+void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
 {
     int hasLens = camera->hasPrevious;
     float prev = visibility;
@@ -250,10 +250,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt
 #if 0 // 2026-12-17 (iteration 257): renamed point -> sun (the projected sun position). VC6 breaks the equal-weight frame tie
       // between this local and d by the names (pos/point/zz/dir keep it swapped, p/sun give the original's slots). Old lines:
     Vec3 point = direction + camera->world.translation();
-    device->Project(&clip, point);
+    device->ProjectPoint(&clip, point);
 #endif
     Vec3 sun = direction + camera->world.translation();
-    device->Project(&clip, sun);
+    device->ProjectPoint(&clip, sun);
     if (clip.z <= 0.0f) {
         return;
     }
@@ -266,10 +266,10 @@ void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt
     n.z = inv * n.z;
 #endif
     Normalize(n);
-    device->ToScreen(&clip);
-    int iw = device->width;
+    device->ClipToScreen(&clip);
+    int iw = device->m_width;
     float w = (float)iw;
-    int ih = device->height;
+    int ih = device->m_height;
     float h = (float)ih;
     Vec2 half(w * 0.5f, h * 0.5f);
     Vec2 corner;
@@ -304,7 +304,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt
     float g = 1.0f - a;
     device->EnableLights(0);
     prev = kHalfPi / (camera->fov) * w;
-    float y = ((SkyDevice*)g_renderDevice)->GetAspect() * prev;
+    float y = g_renderDevice->GetAspect() * prev;
 #if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,
       // screenW/screenH, portW/portH, cx/cy, w0/h0 keep the two slots swapped; wide/high give the original's). Old lines:
     int vx, vy, vw, vh;
@@ -313,7 +313,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt
     y = (float)vw / vh / ar * y;
 #endif
     int vx, vy, wide, high;
-    ((SkyDevice*)g_renderDevice)->GetViewport(&vx, &vy, &wide, &high);
+    g_renderDevice->GetViewport(&vx, &vy, &wide, &high);
     float ar = w / h;
     y = (float)wide / high / ar * y;
     float px = clip.x / w;
@@ -368,7 +368,7 @@ void Sky::Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt
         quad[1] = P + A - B;
         quad[2] = P + A + B;
         quad[3] = P - A + B;
-        device->SetTexture(l);
+        device->SetMaterial(l);
         device->DrawRect(quad, color, 1.0f, 1.0f);
     }
 }

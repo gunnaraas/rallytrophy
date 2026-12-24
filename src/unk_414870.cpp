@@ -128,7 +128,7 @@ Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
         int idx = best->index - flag;
         if (idx < 0) idx = 0;
         else if (idx >= count) idx = count - 1;
-        return &((Checkpoint*)arra08)[idx];
+        return &checkpoints[idx];
     }
     def.index = 0; def.distance = 0;
     def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
@@ -144,7 +144,7 @@ Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 Checkpoint* Stage::GetCheckpoint(int index)
 {
     Checkpoint* r = 0;
-    if (index >= 0 && index < checkpointCount) r = &((Checkpoint*)arra08)[index];
+    if (index >= 0 && index < checkpointCount) r = &checkpoints[index];
     return r;
 }
 
@@ -171,10 +171,10 @@ void Stage::LoadReset()
     f.Open(path.c_str(), 0x81);
     int count;
     f.Read(&count, 4);
-    PlaceRec* recs = new PlaceRec[count]; // 2026-12-15 (iteration 237): was StE48
-    arra08 = recs;
+    Checkpoint* recs = new Checkpoint[count];
+    checkpoints = recs;
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
     checkpointCount = count;
-    if (0 < count) unka00 = ((int*)&recs[count - 1])[16];
+    if (0 < count) unka00 = *(int*)&recs[count - 1].distance;
 }

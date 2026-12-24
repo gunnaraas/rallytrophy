@@ -58,9 +58,9 @@ TexScroller::~TexScroller()
 // FUNCTION: RALLYTROPHY 0x4765d0
 void TexScroller::Update()
 {
-    StageClock* clock = (StageClock*)g_renderDevice;
-    if (clock != 0) {
-        stamp = clock->time;
+    RenderDevice* device = g_renderDevice;
+    if (device != 0) {
+        stamp = device->frame;
         float t = (float)(g_raceLoopTime & 0xffff);
         float du = t * speedU * 1.52587890625e-05f;
         scrollU = du;

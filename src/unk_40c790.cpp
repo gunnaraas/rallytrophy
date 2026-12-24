@@ -43,7 +43,7 @@
 #include "unk_4666a0.h"
 #include <memory>
 #include "unk_472c90.h"
-#include "unk_4137c0.h"
+// 2026-12-24 (iteration 341): include/unk_4137c0.h (the FlareString stand-ins, no user left) is gone. Previous lines: commit 14e29c31.
 #include "unk_45e480.h"
 #include "unk_450ee0.h"
 #include "unk_44ea60.h"
@@ -127,7 +127,6 @@ struct StEntryVec : std::vector<StGridEntry*> {
 };
 #endif
 // 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
-#include "unk_411600.h"
 #include "config_type.h"
 
 
@@ -486,7 +485,7 @@ Stage::Stage(int a, int b, int c, int d)
     cfg += "data/stage";
     cfg += _itoa(stageCount, g_stageNumberText, 10);
     cfg += ".txt";
-    ((StageConfigLoader*)this)->LoadConfig(cfg.c_str()); // Stage::LoadConfig, defined on its view class
+    LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
     unk130 = g_drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
@@ -498,7 +497,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    trackRecording = 0; checkpointCount = 0; arra08 = 0; sectionCount = 0;
+    trackRecording = 0; checkpointCount = 0; checkpoints = 0; sectionCount = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
@@ -586,7 +585,9 @@ Stage::Stage(int a, int b, int c, int d)
                     if (len > 1e-5f) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;
+                        // 2026-12-24 (iteration 341): the row's y in a local: one inline site less, as StageScene's Color and Vec3 members (fogColor, fog) add two. Previous lines: commit 14e29c31.
+                        float up = light->local.Row(2).y;
+                        float k = 1.0f - up * up;
                         if (k <= 0.0f)
                             k = 0.0f;
                         float s = (float)sqrt(k);
@@ -860,7 +861,7 @@ public:
 #endif
     BYTE pad0[8];
     SceneDt4 m08;
-    SceneDt12 m0c, m18, m24, m30, m3c;
+    Vec3 m0c, m18, m24, m30, m3c;
     SceneDt8 m48, m50;
     SceneColor particleColor;
     SceneColor interiorWindowColor;
@@ -914,7 +915,7 @@ Stage::~Stage()
     listc0.DeleteAll();
     delete sprite9e0;
     delete sprite9dc;
-    delete[] arra08;
+    delete[] checkpoints;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
     ReleaseSample(ambientTrack);
@@ -1584,7 +1585,7 @@ void Stage::LoadEffect(int* p)
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
+void Stage::CollectHandles(StageLoader* cell, DrawContext* out)
 {
     cell->lists.Collect(out);
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
@@ -1595,7 +1596,7 @@ void Stage::CollectHandles(StageLoader* cell, GrowArray* out)
 #endif
         CarBody* handle = signs[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
-            out->Add((int)handle);
+            out->roots.Add(handle);
     }
 }
 

@@ -152,7 +152,7 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
 // 2026-12-19 (iteration 276): the constructor on the SceneNode (kind / unk8 = type / id, matrix = local, position14 = position,
 // bounds = boundsA's c / d / e / flags, Name() = name, the source's child = its parent). Old definition (previous commit bed2c18):
 #if 0
-CityLight::CityLight(LightSource* source, TextureLoader* loader, Sprite* glowSprite, Sprite* flareSprite)
+CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     unk8 = 0;
     Name() = source->Name();

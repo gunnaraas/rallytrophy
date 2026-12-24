@@ -49,7 +49,6 @@ WaterAnimator::~WaterAnimator()
 
 // original: FUN_0046fc10
 static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
-struct ClockI { BYTE pad[0x24]; int time; };
 // FUNCTION: RALLYTROPHY 0x46fc10
 // 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.
 // Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
@@ -58,7 +57,7 @@ struct ClockI { BYTE pad[0x24]; int time; };
 // History: analysis/history/unk_46fa80.md
 void WaterAnimator::Update()
 {
-    int now = ((ClockI*)g_renderDevice)->time;
+    int now = g_renderDevice->frame;
     stamp = now;
     float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;

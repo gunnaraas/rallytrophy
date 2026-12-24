@@ -1040,8 +1040,8 @@ int Game::RunMainMenu()
     g_startDemo = 0;
     wait = 0;
     changed = 0;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     widthScale = (float)g_renderDevice->GetWidth() * 0.0009765625f;
     leave = 0;
     heightScale = (float)g_renderDevice->GetHeight() * 0.0013020834f;
@@ -1974,8 +1974,8 @@ void Game::RunNetworkGame()
 {
     g_carsCreated = 0;
     LoadingScreen* image = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1); // 2026-12-16 (iteration 246): was OverlayImage
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->BeginScene();
     g_renderDevice->EnableLights(0);
     image->Draw(g_renderDevice, 0);
@@ -2594,7 +2594,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
         y = g_screenScaleY * 350.0f;
-        color.value = g_menuItemColor;
+        color = g_menuItemColor;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
@@ -2606,19 +2606,21 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         const char* p = line.c_str();
         x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
-            color.value = g_menuSelectedColor;
+            color = g_menuSelectedColor;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-        color.value = g_menuItemColor;
+        color = g_menuItemColor;
         t->SetColorObj(color);
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
         // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
         // the two extra inline constructor calls set the inline budget that decides how the string members expand.
+        // 2026-12-24 (iteration 341): only the last one now (it copies through Color::operator=(const Color&), one site more); the other four are plain
+        // `color = argb`. Previous lines: commit 14e29c31.
         if (choice == 1) {
-            color = Color(g_menuSelectedColor);
+            color = g_menuSelectedColor;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);

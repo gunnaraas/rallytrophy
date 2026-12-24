@@ -41,15 +41,9 @@ int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
 int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
 int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
 
-// The display adapter list (DAT_0056b968, declared as an Array<AdapterEntry> in rallytrophy.h): preallocates 64
-// entries and frees the storage in an inline destructor. Defined under its own name here, because making the
-// derived class visible in rallytrophy.h shifts the code generated for unrelated files (SnowFall::SnowFall).
-class AdapterArray : public Array<AdapterEntry> {
-public:
-    AdapterArray() : Array<AdapterEntry>(64, 64) {}
-    ~AdapterArray() { operator delete(m_data); }
-};
-AdapterArray g_displayAdapters;
+// The display adapter list: preallocates 64 entries.
+// 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
+Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
 
 // FUNCTION: RALLYTROPHY 0x4a19f0
 // SYMBOL: _$E18
@@ -315,6 +309,7 @@ int SelectSavedDevice(void)
 enum SetupControl {
     IDC_ADAPTER            = 0x3e8, // display adapter list
     IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
+    IDC_TRIPLE_BUFFERING   = 0x3eb, // check box (2026-12-24, iteration 341: this one and IDC_PRODUCT_KEY; were numbers)
     IDC_TEXTURE_QUALITY    = 0x3ed,
     IDC_TEXTURE_FILTER     = 0x3ee,
     IDC_MIP_FILTER         = 0x3ef,
@@ -323,6 +318,7 @@ enum SetupControl {
     IDC_REFRESH_RATE       = 0x3f4,
     IDC_ANTIALIASING       = 0x3f5,
     IDC_SPEAKERS           = 0x3f6,
+    IDC_PRODUCT_KEY        = 0x3f9, // edit field of the product key dialog
     IDC_JOWOOD_LOGO        = 0x3fb, // opens the web page of the publisher
     IDC_BUGBEAR_LOGO       = 0x3fc, // opens the web page of the developer
     IDC_ADVANCED           = 0x3fd, // switches the advanced options on and off
@@ -367,7 +363,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         }
         SendDlgItemMessageA(dialog, IDC_ADAPTER, CB_SETCURSEL, g_selectedAdapter, 0);
         SendDlgItemMessageA(dialog, IDC_SOUND_DEVICE, CB_SETCURSEL, g_selectedSoundDevice, 0);
-        SendDlgItemMessageA(dialog, 0x3eb, BM_SETCHECK, g_settings.tripleBuffered != 0, 0);
+        SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_SETCHECK, g_settings.tripleBuffered != 0, 0);
         SendDlgItemMessageA(dialog, 0x3fa, BM_SETCHECK, g_settings.unk7d != 0, 0);
 
         item = SendDlgItemMessageA(dialog, IDC_SPEAKERS, CB_ADDSTRING, 0, (LPARAM)"2 Speakers");
@@ -459,7 +455,7 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
-            g_settings.tripleBuffered = SendDlgItemMessageA(dialog, 0x3eb, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            g_settings.tripleBuffered = SendDlgItemMessageA(dialog, IDC_TRIPLE_BUFFERING, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.unk7d = SendDlgItemMessageA(dialog, 0x3fa, BM_GETCHECK, 0, 0) == BST_CHECKED;
             g_settings.adapter = *g_adapterEntries[g_selectedAdapter].adapter->GetGuid();
             memset(g_settings.device, 0, sizeof(g_settings.device));
@@ -670,15 +666,15 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
         }
     }
 
-    g_renderDevice->SetRenderState(6, g_settings.textureQuality);
-    g_renderDevice->SetRenderState(7, g_settings.textureFilter);
-    g_renderDevice->SetRenderState(8, g_settings.mipFilter);
+    g_renderDevice->SetRenderState(RS_TEXTURE_QUALITY, g_settings.textureQuality);
+    g_renderDevice->SetRenderState(RS_TEXTURE_FILTER, g_settings.textureFilter);
+    g_renderDevice->SetRenderState(RS_MIP_FILTER, g_settings.mipFilter);
     int value = g_settings.mipFilter ? 12 : 0;
-    g_renderDevice->SetRenderState(9, value);
+    g_renderDevice->SetRenderState(RS_MIP_LEVELS, value);
     g_screenScaleX = g_renderDevice->GetWidth() / 1024.0f;
     g_screenScaleY = g_renderDevice->GetHeight() / 768.0f;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->EnableLights(0);
 
     memset(g_shaderFiles, 0, sizeof(g_shaderFiles));
@@ -797,8 +793,8 @@ void PlayBugbearLogo(void)
     BinkVideo* video = new BinkVideo("data/video/bugbear.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -848,8 +844,8 @@ void RunGameFlow(const char* commandLine)
                 PlayIntroVideo();
                 if (!g_quitRequested) {
                     LoadingScreen* loading = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1);
-                    g_renderDevice->SetRenderState(5, 0);
-                    g_renderDevice->SetDepthFunc(8);
+                    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+                    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
                     g_renderDevice->BeginScene();
                     g_renderDevice->EnableLights(0);
                     loading->Draw(g_renderDevice, 0);
@@ -878,8 +874,8 @@ void PlayJoWooDLogo(void)
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -923,8 +919,8 @@ void PlayIntroVideo(void)
     BinkVideo* video = new BinkVideo("data/video/intro.bik", g_renderDevice, 1);
     int done = 0;
     int first = 1;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     while (PumpMessages(0) && !done) {
         if (first) {
             g_keyboardInput->ClearKeys();
@@ -1026,11 +1022,11 @@ void StoreProductKey(int keyAccepted)
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
-        SetDlgItemTextA(dialog, 0x3f9, g_typedProductKey);
+        SetDlgItemTextA(dialog, IDC_PRODUCT_KEY, g_typedProductKey);
         return TRUE;
     } else if (message == WM_COMMAND) {
         if (LOWORD(wParam) == IDOK) {
-            GetDlgItemTextA(dialog, 0x3f9, g_typedProductKey, MAX_PATH);
+            GetDlgItemTextA(dialog, IDC_PRODUCT_KEY, g_typedProductKey, MAX_PATH);
             EndDialog(dialog, 1);
             return TRUE;
         } else if (LOWORD(wParam) == IDCANCEL) {

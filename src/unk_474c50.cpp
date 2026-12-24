@@ -329,8 +329,8 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     device->SetCameraMatrix((const float*)&camera->Right(), 1);
     float fov = camera->fov; float nb = camera->nearPlane; float fb = camera->farPlane;
     device->SetPerspective(fov, 1.0f, nb, fb, 1);
-    device->SetRenderState(5, 0);
-    device->SetDepthFunc(4);
+    device->SetRenderState(RS_DEPTH_WRITE, 0);
+    device->SetDepthFunc(DEPTH_LESS_EQUAL);
     device->SetMaterial(material);
     device->DrawBufferedMesh(m);
 }

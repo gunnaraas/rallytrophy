@@ -66,7 +66,7 @@ public:
     int unk04;                         // 0x04
 #endif
     Texture* texture2;                 // 0x04
-    int texture3;                      // 0x08
+    Texture* texture3;                 // 0x08
     int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14

@@ -73,12 +73,7 @@ void Anchor4bb240();
 
 // ---- former unk_4bb260.cpp ----
 // Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
-// unk_481390.h carries a partial view of the draw context under the same name; keep it out of the way.
-#define DrawContext SessionDrawContextView
-#define g_drawContext g_sessionDrawContext
 #include "unk_481390.h"
-#undef DrawContext
-#undef g_drawContext
 #include "unk_4ba440.h"
 #include "unk_4bb260.h"
 #include "unk_4b7a40.h"

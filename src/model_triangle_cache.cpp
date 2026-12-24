@@ -307,7 +307,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
 {
     int baked = flags & 4;
     MeshNode* mesh;
-    void* owner;
+    SceneNode* owner;
     if (baked) {
         device->ResetWorldMatrix(1);
         ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
@@ -328,8 +328,8 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
             MeshMaterial* material = chunk->material;
             chunk->lightState = lightState;
             chunk->transformOwner = owner;
-            if (chunk->resource && chunk->resource->version != device->resourceVersion)
-                chunk->resource->Reload();
+            if (chunk->animator && chunk->animator->stamp != device->frame)
+                chunk->animator->Update();
             // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
             if (material->kind1c == 1 && material->kind18 == 2) {
                 device->SetMaterial((Sprite*)material);

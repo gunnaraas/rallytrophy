@@ -22,7 +22,6 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 #include "input_state.h"
-#include "text_device.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,6 +117,7 @@ int SlotMenu::Run(MenuGame* game)
 }
 
 // ---- Group C: Frame ----
+// 2026-12-24 (iteration 341): C_Device was the RenderDevice (m_textInput, m_charCount). Previous lines: commit 14e29c31.
 // The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
 // 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h); the old text follows.
 // class C_Game : public MenuGame {
@@ -153,8 +153,8 @@ int SlotMenu::Frame()
     int done = 0;
     std::string saved;
     std::string unused;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     clock = timeGetTime();
@@ -163,8 +163,8 @@ int SlotMenu::Frame()
     int first = 1;
     m_selected = 0;
     RefreshSlots();
-    ((TextInputDevice*)g_renderDevice)->textInput = 1;
-    g_renderDevice->vf09();
+    g_renderDevice->m_textInput = 1;
+    g_renderDevice->FlushChars();
     int wait = 0;
     while (PumpMessages(wait) && !done) {
         int hit;
@@ -180,7 +180,8 @@ int SlotMenu::Frame()
                 m_selected = hit;
             }
         }
-        if (!g_renderDevice->m_active) {
+        // fakematch: 2026-12-24 (iteration 341): `== 0`, not `!`: the inline budget counts the comparison (3281 bytes with `!`).
+        if (g_renderDevice->m_active == 0) {
             wait = (int)g_renderDevice;
             continue;
         }
@@ -320,7 +321,7 @@ int SlotMenu::Frame()
                 }
             }
         }
-        if (editing && ((TextInputDevice*)g_renderDevice)->pending > 0) {
+        if (editing && g_renderDevice->m_charCount > 0) {
             char c = g_renderDevice->ReadChar();
             if (c == 8) {
                 int n = (int)labels[m_selected].GetText().length() - 1;
@@ -348,7 +349,7 @@ int SlotMenu::Frame()
         SetLeftPressed(0);
         SetRightPressed(0);
     }
-    ((TextInputDevice*)g_renderDevice)->SetTextInput(0);
+    g_renderDevice->SetTextInput(0);
     int r = m_selected;
     if (done || GetQuitRequested()) {
         r = -1;

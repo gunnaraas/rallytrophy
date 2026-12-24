@@ -1,5 +1,6 @@
 // Race session (in-race game loop object, 0x491fb0-0x4952af): the small
 // functions. Types are in include/unk_481390.h.
+#include "color_f.h"
 #include "nullstr.h"
 #include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
 #include <string>
@@ -467,9 +468,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     {
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
-        g_renderDevice->SetClearColor(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
-        g_renderDevice->Clear(1);
+        g_renderDevice->Clear(CLEAR_COLOR);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
         g_renderDevice->Present();
     }
@@ -615,9 +616,9 @@ int RaceSession::RunAttract(RaceMode* mode)
     }
     {
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
-        g_renderDevice->SetClearColor(RectArg(0.0f, 0.0f, 0.0f, 0.0f));
+        g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
-        g_renderDevice->Clear(1);
+        g_renderDevice->Clear(CLEAR_COLOR);
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
         g_renderDevice->Present();
     }
@@ -690,13 +691,7 @@ inline Car* CarOf(Player* player) { return player->car; }
 inline int GearMode(Player* player) { return player->automaticGears; }       // goes to CarInput::unk0, which gates the gear-shift path
 inline int HasFinished(Player* player) { return player->finished; }    // starts the stage's end (record, end speech, timer)
 
-// A float triple as the vector it is: ambient colour and fog range are copied with Vec3::operator=.
-// fakematch: 2026-12-23 (iteration 320) the cast stays only until DrawContext 0x178 / 0x188 and StageScene::fog / ambientColor are Vec3 in
-// the headers (the float-row AsVec3 of src/unk_464ab0.cpp was retired in iteration 282 the same way, by typing the rows).
-static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
-// fakematch: 2026-12-23 (iteration 320) one use: the colour's class assignment (the original's schedule has the alias edges of an operator=
-// through a reference). Header wish: DrawContext 0x174 and StageScene::fogColor as one colour class with a user-written operator=.
-inline int& SetFogColor(int& to, const SceneDt4& from) { to = from.v; return to; }
+// 2026-12-24 (iteration 341): AsVec3 and SetFogColor (both fakematch) are retired: DrawContext and StageScene hold Color and Vec3 members. Previous lines: commit 14e29c31.
 
 // FUNCTION: RALLYTROPHY 0x493650
 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call) (previous line `int RaceSession::FUN_00493650(int demo)`: commit bf7c959).
@@ -732,15 +727,8 @@ int RaceSession::RaceLoop(int demo)
     CameraTable::presets[7].position.z = car->bumperLoc.z;
     camera->SetInCarCamera(&car->hoodLoc);
     SceneTransform world;
-    world.m[1] = world.m[2] = world.m[3] = 0.0f;
-    world.m[4] = world.m[6] = world.m[7] = 0.0f;
-    world.m[8] = world.m[9] = world.m[11] = 0.0f;
-    world.m[12] = world.m[13] = world.m[14] = 0.0f;
-    world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
+    world.SetIdentity();
     car->EmptyStub();
-#if 0 // 2026-12-19 (iteration 273): world is the IdentityMatrix already (identity cast dropped). Old line:
-    car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), (struct IdentityMatrix*)&world);
-#endif
     car->PlaceAt(Vec3(0.0f, 5.0f, 3.0f), world);
 
     m_paused = 0;
@@ -756,15 +744,15 @@ int RaceSession::RaceLoop(int demo)
     m_view->SelectView(view);
     m_view->PlaceCamera();
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(1, 2);`: commit 495f1c4).
-    g_renderDevice->SetRenderState(1, 2);
+    g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);`: commit 495f1c4).
     SetViewColor(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot41(5, 0.04f, 0.49f);`: commit 495f1c4).
     g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
-    g_renderDevice->SetRenderState(5, 1);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
-    g_renderDevice->SetDepthFunc(4);
+    g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot23(1.0f);`: commit 495f1c4).
     g_renderDevice->SetClearDepth(1.0f);
 
@@ -927,9 +915,9 @@ int RaceSession::RaceLoop(int demo)
                 }
             }
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
-            g_renderDevice->SetRenderState(0xd, 0);
+            g_renderDevice->SetRenderState(RS_FOG, 0);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot24(2);`: commit 495f1c4).
-            g_renderDevice->Clear(2);
+            g_renderDevice->Clear(CLEAR_DEPTH);
             if (state != 0xb) {
                 HandleCameraKeys(m_view, demo);
             }
@@ -993,9 +981,9 @@ int RaceSession::RaceLoop(int demo)
             ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
 #endif
             // 2026-12-23 (iteration 320): whole assignments (previous lines, member by member: commit ec81b350)
-            AsVec3(&ctx->ambientR) = AsVec3(&stage->scene.ambientColor.x);
-            SetFogColor(ctx->fogColor, stage->scene.fogColor);
-            AsVec3(&ctx->fogNear) = AsVec3(&stage->scene.fog.x);
+            ctx->ambient = stage->scene.ambientColor;
+            ctx->fogColor = stage->scene.fogColor;
+            ctx->fog = stage->scene.fog;
             ctx->fogMode = g_fogEnabled ? stage->scene.fogMode : 0;
             // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
             ctx->roots.Add(v);
@@ -1047,19 +1035,19 @@ int RaceSession::RaceLoop(int demo)
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);`: commit bed2c18).
                 m_stage->UpdateWeather(g_renderDevice, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
-                g_renderDevice->SetRenderState(5, 1);
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
-                g_renderDevice->SetDepthFunc(4);
+                g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
                 ctx->BeginQueue(g_renderDevice, v);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
-                g_renderDevice->SetRenderState(5, 0);
+                g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(8);`: commit 495f1c4).
-                g_renderDevice->SetDepthFunc(8);
+                g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
-                g_renderDevice->SetRenderState(0xd, 0);
+                g_renderDevice->SetRenderState(RS_FOG, 0);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateSky(DEVICE, v, ctx, dtSec);`: commit bed2c18).
                 m_stage->UpdateSky(g_renderDevice, v, ctx, dtSec);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
@@ -1470,7 +1458,7 @@ int RaceSession::RaceLoop(int demo)
 #if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
 #endif
-                        Vec3* limits = &m_stage->vec24d8;   // 2026-12-23 (iteration 323): was StVec3*
+                        Vec3* limits = &m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {

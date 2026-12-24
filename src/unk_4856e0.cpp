@@ -14,6 +14,7 @@
 #undef private
 #include <string>
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -31,7 +32,6 @@
 #include "unk_441370.h"
 #include "unk_4303e0.h"
 #include "input_state.h"
-#include "text_device.h"
 #include "model_triangle_cache.h"
 #include "game_options.h"
 #include <math.h>
@@ -2002,6 +2002,7 @@ done:
     DrawCursor(*mouse);
     return result;
 }
+// 2026-12-24 (iteration 341): TextDevice was the RenderDevice (ReadChar, FlushChars, m_textInput, m_charCount). Previous lines: commit 14e29c31.
 // FUNCTION: RALLYTROPHY 0x48bd10
 // Name menu: two buttons and eight name slots, chosen by mouse or keys; a filled slot opens a confirmation dialog.
 // mouse is a HudPoint copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
@@ -2016,11 +2017,11 @@ int RaceMode::NameMenu(int reset)
         for (int i = 0; i < 8; i++) {
             files->Load(i, (ReplayRecord*)&m_slots[i]);
         }
-        ((TextInputDevice*)g_renderDevice)->textInput = 0;
+        g_renderDevice->m_textInput = 0;
         m_selectedItem = 0;
         m_editing = 0;
         m_confirming = 0;
-        g_renderDevice->vf09();
+        g_renderDevice->FlushChars();
         m_caret = 0;
     }
     bool clicked = false;
@@ -2111,7 +2112,7 @@ int RaceMode::NameMenu(int reset)
             }
             if (m_editing) {
                 m_editing = 0;
-                ((TextInputDevice*)g_renderDevice)->textInput = 0;
+                g_renderDevice->m_textInput = 0;
             } else {
                 m_selectedItem = 0;
                 if (g_screenScaleX * 500.0f < mouse.x) {
@@ -2126,7 +2127,7 @@ int RaceMode::NameMenu(int reset)
             if (m_editing) {
                 if (m_text.size() > 0) {
                     m_editing = 0;
-                    ((TextInputDevice*)g_renderDevice)->textInput = 0;
+                    g_renderDevice->m_textInput = 0;
                     ReplayFiles* files = g_game->replayStore;
                     files->SaveReplay(m_selectedItem - 2, m_text.c_str());
                     files->Load(m_selectedItem - 2, (ReplayRecord*)&m_slots[m_selectedItem - 2]);
@@ -2162,8 +2163,8 @@ int RaceMode::NameMenu(int reset)
             case 1:
                 result = 1;
                 g_keyboardInput->ClearKeys();
-                g_renderDevice->vf09();
-                ((TextInputDevice*)g_renderDevice)->textInput = 0;
+                g_renderDevice->FlushChars();
+                g_renderDevice->m_textInput = 0;
                 break;
             default:
                 if (!m_slots[clickSel - 2].IsEmpty()) {
@@ -2172,13 +2173,13 @@ int RaceMode::NameMenu(int reset)
                 } else {
                     m_editing = 1;
                     m_text = g_emptyString;
-                    ((TextInputDevice*)g_renderDevice)->textInput = 1;
-                    g_renderDevice->vf09();
+                    g_renderDevice->m_textInput = 1;
+                    g_renderDevice->FlushChars();
                 }
                 break;
             }
         } else if (m_editing) {
-            while (((TextInputDevice*)g_renderDevice)->pending > 0) {
+            while (g_renderDevice->m_charCount > 0) {
                 char ch = g_renderDevice->ReadChar();
                 if (ch == 8) {
                     int length = m_text.size() - 1;
@@ -2250,8 +2251,8 @@ int RaceMode::NameMenu(int reset)
             m_confirming = 0;
             if (answer == 0) {
                 m_editing = 1;
-                ((TextInputDevice*)g_renderDevice)->textInput = 1;
-                g_renderDevice->vf09();
+                g_renderDevice->m_textInput = 1;
+                g_renderDevice->FlushChars();
             }
             g_keyboardInput->ClearKeys();
             SetLeftPressed(0);

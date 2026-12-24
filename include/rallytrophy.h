@@ -35,6 +35,23 @@ struct DisplayMode {
     int refresh[1];   // 0x18: refresh rates in Hz (0 = default)
 };
 
+// The numbers of RenderDevice::SetRenderState, Clear and SetDepthFunc.
+// 2026-12-24 (iteration 341): read from the switch of bbdx8.dll (1.00) at 0x10009410; 2, 3, 4 and 10 do nothing there.
+enum RenderState {
+    RS_CULL_MODE = 1,          // CullMode
+    RS_DEPTH_WRITE = 5,    // D3DRS_ZWRITEENABLE
+    RS_TEXTURE_QUALITY = 6,
+    RS_TEXTURE_FILTER = 7, // 0 point, 1 linear, 2 anisotropic
+    RS_MIP_FILTER = 8,     // 0 none, 1 point, 2 linear
+    RS_MIP_LEVELS = 9,     // stored, not read
+    RS_NO_BLENDING = 11,   // materials are alpha tested instead of blended
+    RS_FOG = 13,          // D3DRS_FOGENABLE
+    RS_MIRRORED = 14      // stored for the game (the mirror's view is flipped)
+};
+enum CullMode { CULL_NONE, CULL_CLOCKWISE, CULL_COUNTERCLOCKWISE };
+enum ClearFlags { CLEAR_COLOR = 1, CLEAR_DEPTH = 2 };   // RenderDevice::Clear
+enum DepthFunc { DEPTH_LESS_EQUAL = 4, DEPTH_ALWAYS = 8 }; // the values of D3DCMPFUNC
+
 // Renderer device implemented by the plugin DLL (Device/bbdx8.dll). Only the
 // vtable slots and fields the game uses so far are named; slot N is at +4*N.
 class RenderDevice {
@@ -48,7 +65,7 @@ public:
     virtual void vf06();
     virtual void vf07();
     virtual char ReadChar(); // 0x20: next typed character
-    virtual void vf09();
+    virtual void FlushChars(); // 0x24: forget the typed characters
     virtual void vf10();
     virtual HWND OpenWindow(HINSTANCE instance, const char* title, HICON icon, HCURSOR cursor,
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
@@ -66,7 +83,7 @@ public:
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
     virtual void vf16();
-    virtual void vf17();
+    virtual float GetAspect(); // 0x44: pixel aspect of the display mode
     // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
     // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
     // (include/unk_481390.h) declares them. Old lines:
@@ -84,7 +101,7 @@ public:
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
 #endif
-    virtual void SetClearColor(class RectArg color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
+    virtual void SetClearColor(class ColorF color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
     // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
     // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
@@ -93,7 +110,7 @@ public:
     virtual void vf24();
 #endif
     virtual void SetClearDepth(float value); // 0x5c
-    virtual void Clear(int value);  // 0x60
+    virtual void Clear(int flags);  // 0x60: ClearFlags
     virtual void vf25();
     virtual void vf26();
     virtual int BeginScene(); // 0x6c
@@ -120,7 +137,7 @@ public:
 #if 0
     virtual void vf36();
 #endif
-    virtual void SetFog(int mode, void* value, float a, float b, float c); // 0x90
+    virtual void SetFog(int mode, class Color* color, float a, float b, float c); // 0x90
     virtual void DisableLights();  // 0x94
     virtual void EnableLights(int value); // 0x98
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
@@ -130,7 +147,7 @@ public:
 #if 0
     virtual void vf39();
 #endif
-    virtual void SetLight(void* light, int index); // 0x9c
+    virtual void SetLight(class SceneNode* light, int index); // 0x9c
 #if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
       // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
       // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
@@ -199,11 +216,11 @@ public:
 #if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
     virtual void vf70();
 #endif
-    virtual void DrawImage(class ConfigImage* image); // 0x118
-    virtual void CreateVertexBuffer();  // 0x11c
-    virtual void DestroyVertexBuffer();  // 0x120
-    virtual void CreateIndexBuffer();  // 0x124
-    virtual void DestroyIndexBuffer();  // 0x128
+    virtual void DrawImage(class Texture* image); // 0x118
+    virtual class ModelUploadBuffer* CreateVertexBuffer(int format, int count, int flags, int type); // 0x11c (0 on failure)
+    virtual void DestroyVertexBuffer(ModelUploadBuffer* buffer); // 0x120
+    virtual ModelUploadBuffer* CreateIndexBuffer(int count, int flags, int type); // 0x124 (0 on failure)
+    virtual void DestroyIndexBuffer(ModelUploadBuffer* buffer); // 0x128
     virtual void LoadFileData(const char* name, void* data, int size, int slot); // 0x12c
     virtual char HasEffect(int feature);                               // 0x130
 
@@ -216,8 +233,12 @@ public:
     // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
     char unk10[0x10];
     class VidDevice* textures; // 0x20: texture/surface factory
-    int resourceVersion; // 0x24: compared with the chunk resources' version
+    int frame;      // 0x24: compared with the mesh animators' stamp (each runs once per frame)
     char m_active;  // 0x28: rendering possible (window active)
+    void SetTextInput(int on) { m_textInput = on; }
+    int m_textInput; // 0x2c: typed characters are queued
+    char unk30[0x5c - 0x30];
+    int m_charCount; // 0x5c: queued characters
 };
 
 // Programs the projection (field of view, aspect 1, near, far) through vf51. The original stores the three float
@@ -431,6 +452,12 @@ public:
         m_end++;
     }
 
+    // 2026-12-24 (iteration 341): the destructor and the four accessors come from DrawArray (include/unk_4b7a40.h), the same template.
+    ~Array() { operator delete(m_data); }
+    void Clear() { m_end = m_data; m_count = 0; }
+    T* Begin() { return m_data; }
+    T* End() { return m_end; }
+    int Count() { return m_count; }
     T& operator[](int index) { return m_data[index]; }
 
     T* m_data;      // 0x0
@@ -745,7 +772,8 @@ public:
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
 struct ConfigVector2 { ~ConfigVector2() {} float values[2]; };
 struct ConfigVector3 { ~ConfigVector3() {} float values[3]; };
-struct ConfigVector4 { ~ConfigVector4() {} float values[4]; };
+// 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
+struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
 template<class T, int Type> class ConfigValue : public ConfigEntry {
 public:

@@ -19,8 +19,9 @@ public:
     int grouped;
     RenderDevice* device;
     List<void*> entries;
-    std::vector<void*> vertices;
-    std::vector<void*> indices;
+    // 2026-12-24 (iteration 341): the device's buffers (were std::vector<void*>).
+    std::vector<class ModelUploadBuffer*> vertices;
+    std::vector<ModelUploadBuffer*> indices;
     ModelCacheState();                 // 0x4ade40 (2026-12-15, iteration 239: was CarModelCache::CarModelCache, include/unk_4ade40.h)
     ~ModelCacheState();
     void Clear();

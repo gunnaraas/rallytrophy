@@ -51,10 +51,7 @@ struct BinkVideoLayout {
 };
 
 // Polymorphic part owned by a video quad holder; the holder's dtor 0x4a86d0 is called out of line.
-class VidPoly {
-public:
-    virtual ~VidPoly();
-};
+// 2026-12-24 (iteration 341): VidPoly retired (no user left). Previous lines: commit 14e29c31.
 // Texture slice target (CopyFrom 0x4a8490, dirty flag at 0x50).
 // 2026-12-24 (iteration 336): VidTex, VidSurface and VidHolder were the Texture and the Sprite (include/texture.h, include/sprite.h). Previous lines: commit f36ec135.
 class VidEmpty {

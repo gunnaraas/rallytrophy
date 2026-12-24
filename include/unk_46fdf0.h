@@ -52,111 +52,13 @@ Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointe
 #endif
 
 // A clear colour passed by value to the renderer (empty ctor/dtor: gives its users an EH state).
-class ShadowColor {
-public:
-    ShadowColor() {}
-    ShadowColor(float x_, float y_, float z_, float w_) { x = x_; y = y_; z = z_; w = w_; }
-    ~ShadowColor() {}
-    float x, y, z, w;
-};
+// 2026-12-24 (iteration 341): ShadowColor is ColorF. Previous lines: commit 14e29c31.
+#include "color_f.h"
 
 struct ShadowMesh;
-// The renderer plugin's slots the shadow uses (module-local view of DAT_0056b0ac).
-#define SHADOW_SLOT(n) virtual void Slot##n();
-class ShadowDevice {
-public:
-    SHADOW_SLOT(0)
-    SHADOW_SLOT(1)
-    SHADOW_SLOT(2)
-    SHADOW_SLOT(3)
-    SHADOW_SLOT(4)
-    SHADOW_SLOT(5)
-    SHADOW_SLOT(6)
-    SHADOW_SLOT(7)
-    SHADOW_SLOT(8)
-    SHADOW_SLOT(9)
-    SHADOW_SLOT(10)
-    SHADOW_SLOT(11)
-    SHADOW_SLOT(12)
-    SHADOW_SLOT(13)
-    virtual void SetViewport(int x, int y, int w, int h);        // 0x38
-    virtual void GetViewport(int* x, int* y, int* w, int* h);    // 0x3c
-    SHADOW_SLOT(16)
-    SHADOW_SLOT(17)
-    SHADOW_SLOT(18)
-    SHADOW_SLOT(19)
-    SHADOW_SLOT(20)
-    SHADOW_SLOT(21)
-    virtual void SetClearColor(ShadowColor color);               // 0x58
-    SHADOW_SLOT(23)
-    virtual void Clear(int value);                               // 0x60
-    SHADOW_SLOT(25)
-    SHADOW_SLOT(26)
-    virtual int BeginScene();                                    // 0x6c
-    virtual void EndScene();                                     // 0x70
-    virtual void PushRenderTarget();                             // 0x74
-    virtual void PopRenderTarget();                              // 0x78: leave the render target
-    virtual void SetRenderTarget(Texture* texture, int a, int b, int c); // 0x7c
-    SHADOW_SLOT(32)
-    virtual void SetRenderState(int state, int value);           // 0x84
-    SHADOW_SLOT(34)
-    virtual void SetMaterial(Sprite* material);                  // 0x8c
-    SHADOW_SLOT(36)
-    virtual void DisableLights();                                // 0x94
-    virtual void EnableLights(int value);                        // 0x98
-    SHADOW_SLOT(39)
-    SHADOW_SLOT(40)
-    SHADOW_SLOT(41)
-    virtual void SetDepthFunc(int value);                        // 0xa8
-    SHADOW_SLOT(43)
-    SHADOW_SLOT(44)
-    SHADOW_SLOT(45)
-    virtual void SetWorldMatrix(const float* m, int flag);       // 0xb8
-    SHADOW_SLOT(47)
-    virtual void SetViewMatrix(const float* m, int flag);        // 0xc0
-    SHADOW_SLOT(49)
-    virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
-    SHADOW_SLOT(51)
-    SHADOW_SLOT(52)
-    SHADOW_SLOT(53)
-    SHADOW_SLOT(54)
-    SHADOW_SLOT(55)
-    SHADOW_SLOT(56)
-    SHADOW_SLOT(57)
-    SHADOW_SLOT(58)
-    SHADOW_SLOT(59)
-    SHADOW_SLOT(60)
-    SHADOW_SLOT(61)
-    SHADOW_SLOT(62)
-    SHADOW_SLOT(63)
-    // 2026-12-15 (iteration 226): the parameter is the caster's MeshChunk (MeshChunk is the old ShadowMesh); old line:
-#if 0
-    virtual void DrawMesh(ShadowMesh* mesh);                     // 0x100
-#endif
-    virtual void DrawMesh(MeshChunk* mesh);                      // 0x100
-};
-#undef SHADOW_SLOT
+// 2026-12-24 (iteration 341): ShadowDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
 
-// The factory the engine hands to Create (Engine+0x20); the slots allocate texture storage.
-class ShadowFactory {
-public:
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual int GetFormat(int a, int b);                         // 0x08
-    virtual void AdjustSize(int* w, int* h, int flag);           // 0x0c: round the size up to what the device supports
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual int CreateRenderTarget(Texture* texture, int w, int h, int flag); // 0x18
-    virtual int CreateTexture(Texture* texture, int format, int w, int h, int flags); // 0x1c
-    virtual Texture* CreateSystemTexture(Texture* texture, int format, int w, int h, int flags); // 0x20
-};
-
-// The engine argument of Create: only the factory is read.
-class ShadowEngine {
-public:
-    BYTE unk0[0x20];
-    ShadowFactory* factory;            // 0x20
-};
+// 2026-12-24 (iteration 341): ShadowEngine / ShadowFactory were the RenderDevice and its VidDevice (include/texture.h). Previous lines: commit 14e29c31.
 
 // The locked pixels of the system-memory texture (4a84c0).
 
@@ -338,7 +240,7 @@ class ParallelShadow : public SceneNode {
 public:
     ParallelShadow();                  // 0x4703c0
     virtual ~ParallelShadow();         // 0x470560 (scalar deleting dtor 0x470540)
-    void Create(ShadowEngine* engine, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
+    void Create(RenderDevice* device, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4708e0 (slot 5)
     // 2026-12-19 (iteration 272): the fourth parameter is the lead caster (Car::DrawCar passes the car body or its caster copy; Prepare
     // hands it on to RenderToTexture / RasteriseSoftware as their lead), not a camera. Old line:

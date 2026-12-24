@@ -21,7 +21,6 @@
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
 #include "input_state.h"
-#include "text_device.h"
 #include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
@@ -55,6 +54,7 @@ static float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 
 
 // ---- from group draft X4 ----
+// 2026-12-24 (iteration 341): A4_Device was the RenderDevice (m_textInput, m_charCount). Previous lines: commit 14e29c31.
 // The mouse-warp temporary: inline constructor and empty destructor (see SME_WarpPoint in unk_445e80.cpp).
 // 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // 2026-12-24 (iteration 340): the std::string stand-in A4_Str is gone (Run uses std::string). Previous lines: commit 1742f9c1.
@@ -205,8 +205,8 @@ int PlayerNameMenu::Run()
 {
     HudPoint mouse;
     int done = 0;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     int picked = 0;
@@ -222,8 +222,8 @@ int PlayerNameMenu::Run()
     for (int k = 0; k < 6; k++) {
         editing[k] = 1;
     }
-    ((TextInputDevice*)g_renderDevice)->textInput = 1;
-    g_renderDevice->vf09();
+    g_renderDevice->m_textInput = 1;
+    g_renderDevice->FlushChars();
     int wait = 0;
     while (PumpMessages(wait) && !done && !picked) {
         int hit;
@@ -275,7 +275,7 @@ int PlayerNameMenu::Run()
                     name[m_selected] = scratch;
                 }
             }
-            g_renderDevice->vf09();
+            g_renderDevice->FlushChars();
             if (editing[m_selected]) {
                 editing[m_selected] = 0;
                 name[m_selected] = "";
@@ -290,7 +290,7 @@ int PlayerNameMenu::Run()
         } else if (GetKeyPressed(VK_UP)) {
             vert = -1;
             typing = 0;
-        } else if (m_selected < rowCount && typing && ((TextInputDevice*)g_renderDevice)->pending > 0) {
+        } else if (m_selected < rowCount && typing && g_renderDevice->m_charCount > 0) {
             unsigned char c = g_renderDevice->ReadChar();
             if (c == 8) {
                 int n = (int)GetName(m_selected).length() - 1;
@@ -470,7 +470,7 @@ int PlayerNameMenu::Run()
     }
     int r = m_selected;
     DeleteItemRects();
-    ((TextInputDevice*)g_renderDevice)->SetTextInput(0);
+    g_renderDevice->SetTextInput(0);
     for (int i = 0; i < 6; i++) {
         memcpy(((ProfileNamesView*)g_playerProfile)->name[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
         g_playerProfile[0x3b + i] = GetIcon(i);

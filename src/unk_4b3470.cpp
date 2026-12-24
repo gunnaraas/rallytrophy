@@ -1,10 +1,5 @@
 // Triangle/sphere sweep code (0x4b3470..0x4b4090). 2026-12-14 (iteration 173): split from unk_4b3050.cpp: own TU, segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
-#define DrawContext SessionDrawContextView
-#define g_drawContext g_sessionDrawContext
 #include "unk_4b3050.h"
-#include "unk_4b3470.h"
-#undef DrawContext
-#undef g_drawContext
 #include "unk_4b7a40.h"
 #include "unk_4ba440.h"
 #include <math.h>

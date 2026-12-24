@@ -3,6 +3,7 @@
 // Map: analysis/range-4649f0.md section 1.
 #include <string>
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -235,21 +236,20 @@ void Car::DrawMirror(float dt)
     s_view.world.m[13] = s_view.position.y;
     s_view.world.m[14] = s_view.position.z;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xe, 1);`: commit f85f30c).
-    g_renderDevice->SetRenderState(0xe, 1);
+    g_renderDevice->SetRenderState(RS_MIRRORED, 1);
     s_context.ClearViews();
     EmptyFunction();
-    MirrorStage* stage = (MirrorStage*)stageRef.stage;
+    Stage* stage = stageRef.stage;
     stageRef.stage->CollectVisible(&s_view, &s_context);
-    MirrorContext* ctx = (MirrorContext*)&s_context;
-    ctx->ambientR = stage->ambientR;
-    ctx->ambientR = stage->ambientR;
-    ctx->fogDensity = PassFloat(stage->fogDensity);
-    ctx->ambientG = stage->ambientG;
-    ctx->ambientB = stage->ambientB;
-    ctx->fogColor = stage->fogColor;
-    ctx->fogNear = stage->fogNear;
-    ctx->fogFar = stage->fogFar;
-    ctx->fogMode = g_fogEnabled ? stage->fogMode : 0;
+    DrawContext* ctx = &s_context;
+    // 2026-12-24 (iteration 341): whole assignments as in the race loop, and the store of ambient.x is no longer written twice; the density goes through
+    // the FPU (PassFloat). Previous lines: commit 14e29c31.
+    ctx->ambient = stage->scene.ambientColor;
+    ctx->fogColor = stage->scene.fogColor;
+    ctx->fog.x = stage->scene.fog.x;
+    ctx->fog.y = stage->scene.fog.y;
+    ctx->fog.z = PassFloat(stage->scene.fog.z);
+    ctx->fogMode = g_fogEnabled ? stage->scene.fogMode : 0;
     // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
 #if 0
     DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, this);
@@ -266,15 +266,15 @@ void Car::DrawMirror(float dt)
     int y = FloatToInt(my);
     int w = FloatToInt(s_mirrorSize.x * g_screenScaleX);
     int h = FloatToInt(s_mirrorSize.y * g_screenScaleY);
-    ((MirrorDevice*)g_renderDevice)->GetViewport(&vx, &vy, &vw, &vh);
-    ((MirrorDevice*)g_renderDevice)->SetViewport(x, y, w, h);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->SetViewport(x, y, w, h);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     RenderDevice* device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot24(2);`: commit f85f30c).
-    device->Clear(2);
+    device->Clear(CLEAR_DEPTH);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
-    device->SetRenderState(1, 1);
+    device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->SetMatrix(s_view.world.m, 1);`: commit f85f30c).
@@ -290,7 +290,7 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, this);
 #endif
-    g_netRace->DrawShadowsExcept(&s_context, &s_view, this);
+    g_netRace->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     stageRef.stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
@@ -302,7 +302,7 @@ void Car::DrawMirror(float dt)
     g_netRace->DrawLightsExcept(&s_context, &s_view, this);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
-    device->SetRenderState(1, 1);
+    device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);
     g_netRace->DrawNameTags(&s_view);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
@@ -316,14 +316,14 @@ void Car::DrawMirror(float dt)
     device->Flush(3);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
-    device->SetRenderState(0xe, 0);
+    device->SetRenderState(RS_MIRRORED, 0);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
-    device->SetRenderState(1, 2);
-    ((MirrorDevice*)g_renderDevice)->SetViewport(vx, vy, vw, vh);
+    device->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
+    g_renderDevice->SetViewport(vx, vy, vw, vh);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
-    device->SetRenderState(0xd, 0);
+    device->SetRenderState(RS_FOG, 0);
 }
 
 // Compiler-generated pieces of the file-scope statics (four per static: init-table wrapper, constructor,

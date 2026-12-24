@@ -1237,41 +1237,7 @@ void ForceEffect::SetParameters(int a, int b, int c)
 }
 
 
-// Render-device slots used by the configure UI (module-local view of the
-// renderer plugin's interface; rallytrophy.h's RenderDevice declares these
-// slots without parameters).
-#define SLOTS(a, b) virtual void slot##a##_##b();
-class ConfigImage {
-public:
-    virtual ~ConfigImage();
-};
-// 2026-12-24 (iteration 336): Bitmap was the Texture (include/texture.h). Previous lines: commit f36ec135.
-class ImageLoader {
-public:
-    SLOTS(0, 0) SLOTS(0, 1) SLOTS(0, 2) SLOTS(0, 3) SLOTS(0, 4) SLOTS(0, 5) SLOTS(0, 6) SLOTS(0, 7)
-    virtual ConfigImage* Load(Texture* bitmap, int format, int width, int height, int flags); // 0x20
-    SLOTS(1, 9) SLOTS(1, 10) SLOTS(1, 11) SLOTS(1, 12) SLOTS(1, 13) SLOTS(1, 14) SLOTS(1, 15)
-    virtual void* GetSurface(ConfigImage* image); // 0x40
-};
-class RenderDeviceSlots {
-public:
-    SLOTS(0, 0) SLOTS(0, 1) SLOTS(0, 2) SLOTS(0, 3) SLOTS(0, 4) SLOTS(0, 5) SLOTS(0, 6) SLOTS(0, 7)
-    SLOTS(0, 8) SLOTS(0, 9) SLOTS(0, 10) SLOTS(0, 11) SLOTS(0, 12)
-    virtual void Present(); // 0x34
-    SLOTS(1, 14) SLOTS(1, 15) SLOTS(1, 16) SLOTS(1, 17) SLOTS(1, 18) SLOTS(1, 19)
-    virtual void SetPaused(int paused); // 0x50
-    SLOTS(2, 21) SLOTS(2, 22) SLOTS(2, 23) SLOTS(2, 24) SLOTS(2, 25) SLOTS(2, 26) SLOTS(2, 27) SLOTS(2, 28)
-    SLOTS(2, 29) SLOTS(2, 30) SLOTS(2, 31) SLOTS(2, 32) SLOTS(2, 33) SLOTS(2, 34) SLOTS(2, 35) SLOTS(2, 36)
-    SLOTS(2, 37) SLOTS(2, 38) SLOTS(2, 39) SLOTS(2, 40) SLOTS(2, 41) SLOTS(2, 42) SLOTS(2, 43) SLOTS(2, 44)
-    SLOTS(2, 45) SLOTS(2, 46) SLOTS(2, 47) SLOTS(2, 48) SLOTS(2, 49) SLOTS(2, 50) SLOTS(2, 51) SLOTS(2, 52)
-    SLOTS(2, 53) SLOTS(2, 54) SLOTS(2, 55) SLOTS(2, 56) SLOTS(2, 57) SLOTS(2, 58) SLOTS(2, 59) SLOTS(2, 60)
-    SLOTS(2, 61) SLOTS(2, 62) SLOTS(2, 63) SLOTS(2, 64) SLOTS(2, 65) SLOTS(2, 66) SLOTS(2, 67) SLOTS(2, 68)
-    SLOTS(2, 69)
-    virtual void DrawImage(ConfigImage* image); // 0x118
-    char unk04[0x20 - 0x04];
-    ImageLoader* m_loader; // 0x20
-};
-#undef SLOTS
+// 2026-12-24 (iteration 341): RenderDeviceSlots, ImageLoader and ConfigImage were the RenderDevice, its VidDevice and the Texture. Previous lines: commit 14e29c31.
 extern bool g_configureUiInGame; // configure UI drawn by the game (windowed) [0x569e59]
 
 // FUNCTION: RALLYTROPHY 0x497d80
@@ -1280,17 +1246,17 @@ extern bool g_configureUiInGame; // configure UI drawn by the game (windowed) [0
 // DAT_00569e59 is set; otherwise rendering is paused meanwhile.
 void ControllerInput::ConfigureDevices()
 {
-    ConfigImage* image = 0;
+    Texture* image = 0;
     void* target = 0;
     if (g_configureUiInGame) {
         Texture* bitmap = new Texture("config");
-        ImageLoader* loader = ((RenderDeviceSlots*)g_renderDevice)->m_loader;
-        image = loader->Load(bitmap, -3, 640, 480, 7);
+        VidDevice* textures = g_renderDevice->textures;
+        image = textures->MakeSurface(bitmap, -3, 640, 480, 7);
         if (image) {
-            target = loader->GetSurface(image);
+            target = textures->GetSurface(image);
         }
     } else {
-        ((RenderDeviceSlots*)g_renderDevice)->SetPaused(1);
+        g_renderDevice->SetPaused(1);
         PumpMessages(0);
     }
     m_configImage = image;
@@ -1317,7 +1283,7 @@ void ControllerInput::ConfigureDevices()
     EnumerateDevices();
     CreateEffects();
     if (!g_configureUiInGame) {
-        ((RenderDeviceSlots*)g_renderDevice)->SetPaused(0);
+        g_renderDevice->SetPaused(0);
         PumpMessages(0);
     }
 }
@@ -1334,8 +1300,8 @@ static BOOL __stdcall ConfigureCallback(void* surface, void* context)
 void ControllerInput::DrawConfigImage()
 {
     if (m_configImage) {
-        ((RenderDeviceSlots*)g_renderDevice)->DrawImage(m_configImage);
-        ((RenderDeviceSlots*)g_renderDevice)->Present();
+        g_renderDevice->DrawImage(m_configImage);
+        g_renderDevice->Present();
     }
 }
 

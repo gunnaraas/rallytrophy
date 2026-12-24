@@ -230,7 +230,7 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
         g_renderToTexture = 0;
     }
     g_alphaBlendingOff = g_detailSettings[6] == 0;
-    g_renderDevice->SetRenderState(0xb, g_alphaBlendingOff);
+    g_renderDevice->SetRenderState(RS_NO_BLENDING, g_alphaBlendingOff);
     g_loadCarEnvMaps = 0;
     float distance = g_detailSettings[0] * 0.01f;
     g_drawDistance = distance * 400.0f + 100.0f;
@@ -276,8 +276,8 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 int MenuScreen2A8::Frame()
 {
     int done = 0;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     int clicked = 0;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;

@@ -9,19 +9,19 @@
 BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
 
 // FUNCTION: RALLYTROPHY 0x4b5350
-// SYMBOL: _$E19
+// SYMBOL: _$E23
 void Anchor4b5350();
 
 // FUNCTION: RALLYTROPHY 0x4b5360
-// SYMBOL: _$E15
+// SYMBOL: _$E19
 void Anchor4b5360();
 
 // FUNCTION: RALLYTROPHY 0x4b5400
-// SYMBOL: _$E18
+// SYMBOL: _$E22
 void Anchor4b5400();
 
 // FUNCTION: RALLYTROPHY 0x4b5410
-// SYMBOL: _$E16
+// SYMBOL: _$E20
 void Anchor4b5410();
 
 // FUNCTION: RALLYTROPHY 0x4b5430

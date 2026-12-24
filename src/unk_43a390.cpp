@@ -275,8 +275,8 @@ int LobbyScreen::Frame()
     int wait = 0;
     int quit = 0;
     HudPoint mouse;
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     Layout();
     int finished = 0;
     g_keyboardInput->ClearKeys();

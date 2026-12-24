@@ -29,7 +29,6 @@ class Player;
 class PlayerSample;
 class AiPath;
 class Vec3;
-struct RotMatrix;                      // 4x4 rotation about an axis (ctor 0x4b5760)
 // 2026-12-21 (iteration 284): Vec3Slot stays a class of its own beside Vec3 (include/vec3.h): the same x / y / z layout and empty
 // ctor / dtor, but it carries Spline (0x4a7f30, the AI driver's spline parameter block unk134) and no operators or user copy
 // constructor. The AI driver's other vectors (AIDriver, Obstacle, AiSegment::control) are Vec3 now.
@@ -184,14 +183,7 @@ public:
     float unk56c;                      // 0x56c
     BYTE unk570[0x574 - 0x570];        // object size 0x574
 };
-// One wheel of a car (0x330 bytes; Car+0x2c0).
-struct CarWheel {
-    int active;                        // 0x00
-    int touching;                      // 0x04
-    BYTE unk8[0x68 - 0x8];
-    float value;                       // 0x68
-    BYTE unk6c[0x330 - 0x6c];
-};
+// 2026-12-24 (iteration 341): CarWheel retired (no user left). Previous lines: commit 14e29c31.
 // 2026-12-15 (iteration 210, Car plan step 5): Car is one class now, include/unk_45e480.h (the complete layout and every
 // Car method; the former CarObject). Only the forward declaration stays here; the old partial view is kept below, disabled.
 class Car;
@@ -242,7 +234,8 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30: on the ground below start, turned as world
+    // 2026-12-24 (iteration 341): one declaration: the position is a Vec3 (StartPosition was a view), the matrix a SceneTransform. Previous lines: commit 14e29c31.
+    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
     void DrawGauges();
@@ -390,12 +383,7 @@ public:
     void Draw459270(class Camera* view, class DrawContext* context); // 0x459270
 };
 #endif
-struct CarSub {                        // object at Car+0x14fc
-    BYTE unk0[0x33c];
-    int surface[1];                    // 0x33c: per surface index (read by FUN_0049f560)
-    BYTE unk340[0x1368 - 0x340];
-    class AiPath* aiPath;              // 0x1368
-};
+// 2026-12-24 (iteration 341): CarSub was the Stage (reset 0x33c, aiPath 0x1368). Previous lines: commit 14e29c31.
 
 // 2026-12-15 (iteration 223): Vec3 is in include/vec3.h (one class with ScenePoint, which is a typedef of it). Old text:
 #include "vec3.h"
@@ -479,10 +467,11 @@ struct ViewPoint {
 
 // The stage being raced (another module).
 // 2026-12-24 (iteration 340): StartPosition was the Vec3. Previous lines: commit a8c87605.
-
-// A checkpoint of the stage (only the position).
+// A checkpoint of the stage (0x48 bytes, data/reset<N>.bin): the place a car is reset to.
 struct Checkpoint {
-    BYTE unk0[0x30];
+    Checkpoint() {}
+    ~Checkpoint() {}
+    float rows[12];                    // 0x00: rows of the rotation (stride 0x10)
     Vec3 position;                     // 0x30
     int unk3c;
     const SceneTransform& Transform() const { return *(const SceneTransform*)this; } // the gate's matrix; position is its last row
@@ -490,74 +479,8 @@ struct Checkpoint {
     int index;                         // 0x44
 };
 
-#ifndef STAGE_FULL_LAYOUT   // the full layout is in stage.h (Stage TUs include it first)
-class Stage {
-public:
-    Checkpoint* GetCheckpoint(int index);
-    class Sprite* WeatherMaterial();        // 0x414360: of the rain or snow, 0 without weather
-    Stage(int a, int b, int c, int d);  // 0x40c9b0
-    ~Stage();                          // 0x40ebc0
-    void ReloadModels(int a);
-    void SyncElements();
-    void SetRace(class RaceMode* race);
-    void LoadSaveBlock(void* data);     // 0x416ec0
-    void SetReplayMode(int mode);       // 0x416ef0
-    // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
-    void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
-    Checkpoint* NearestCheckpoint(Vec3* position, int flag); // nearest checkpoint
-    void StepElements(int dt);
-    void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
-    void PlayAll();               // 0x416010: begin the race loop
-    void StopAll();               // 0x416050: end the race loop
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
-#endif
-    void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
-#endif
-    void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
-#endif
-    void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-#endif
-    void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-    int trackNumber;                   // 0x00
-    int stageCount;                    // 0x04
-    BYTE unk08[0x1a4 - 0x08];
-    int unk1a4;                        // 0x1a4: copied to the draw context (+0x184) when DAT_00501434
-    int unk1a8;                        // 0x1a8 .. 0x1b4: copied to the draw context (+0x174..+0x180)
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    BYTE unk1b8[0x1c4 - 0x1b8];
-    int unk1c4;                        // 0x1c4 .. 0x1cc: copied to the draw context (+0x188..+0x190)
-    int unk1c8;
-    int unk1cc;
-    BYTE unk1d0[0xa04 - 0x1d0];
-    int checkpointCount;                        // 0xa04
-    BYTE unka08[0x130c - 0xa08];
-    int sectionCount;                       // 0x130c: splits per section
-    Vec3 starts[8];                    // 0x1310
-    BYTE unk1370[0x24d8 - 0x1370];
-    float unk24d8[2];                  // 0x24d8: speech thresholds (seconds? scaled by 1000 against the split time)
-    BYTE unk24e0[0x24e4 - 0x24e0];
-    int aiBaseTimes[10];                   // 0x24e4
-    int aiTimeSpread[10];                   // 0x250c
-};
-#endif
+// 2026-12-24 (iteration 341): the partial Stage that stood here is retired: the files that use the members include stage.h. Previous lines: commit 14e29c31.
+class Stage;
 
 // 2026-12-15 (iteration 238): Color and ColorArg are in include/color.h (included here, where they were).
 #include "color.h"
@@ -609,21 +532,7 @@ class SessionObject;
 class VidImage;
 // The renderer's vtable slots this module uses (module-local view).
 #define SLOTS(n) virtual void slot##n();
-// The by-value colour argument (r, g, b, a) of the renderer's Clear slot 0x58 (ShadowColor in unk_46fdf0.h): a
-// class with an empty destructor, so the caller registers it for unwinding. (Named RectArg before its slot was
-// identified; a new class name in this header shifts register picks in src/unk_474c50.cpp, so the name stays.)
-class RectArg {
-public:
-    RectArg(float r, float g, float b, float a)
-    {
-        v[0] = r;
-        v[1] = g;
-        v[2] = b;
-        v[3] = a;
-    }
-    ~RectArg() {}
-    float v[4];
-};
+// 2026-12-24 (iteration 341): RectArg is ColorF (include/color_f.h). Previous lines: commit 14e29c31.
 // 2026-12-20 (iteration 278): RaceDeviceSlots retired: every user calls the RenderDevice (include/rallytrophy.h): the last five
 // SetTexture (0x8c) calls pass Sprites (StageScreen::DrawBook, Car::DrawGauges) to RenderDevice::vf35. Old text:
 #if 0
@@ -1035,7 +944,8 @@ public:
     BYTE challengeEnd;  // 0x1838
     char chatText[0x4f - 6];           // 0x1839: chat text
     BYTE unk1882[0x1884 - 0x1882];
-    int splitTimes[(0x1a14 - 0x1884) / 4]; // 0x1884
+    int splitTimes[91];                // 0x1884: pass time per split gate ([0] = 0)
+    int lapTimes[9];                   // 0x19f0: time per lap (2026-12-24, iteration 341: were splitTimes[91..99])
     int bestLapTime;                   // 0x1a14: best lap time (0 = none)
     int splitsPassed;                  // 0x1a18: splits passed
     int laps;                          // 0x1a1c
@@ -1746,98 +1656,8 @@ struct ViewArray {
             ViewManager** data = (ViewManager**)operator new((m_capacity + m_grow) * sizeof(ViewManager*));
             memcpy(data, m_data, m_capacity * sizeof(ViewManager*));
 #endif
-struct NodeArray {
-    SceneNode** m_data;                // 0x0
-    SceneNode** m_end;                 // 0x4
-    int m_count;                       // 0x8
-    int m_capacity;                    // 0xc
-    int m_grow;                        // 0x10
-    void Add(SceneNode* const& item)
-    {
-        if (m_count == m_capacity) {
-            SceneNode** data = (SceneNode**)operator new((m_capacity + m_grow) * sizeof(SceneNode*));
-            memcpy(data, m_data, m_capacity * sizeof(SceneNode*));
-            m_capacity += m_grow;
-            operator delete(m_data);
-            m_data = data;
-            m_end = m_data + m_count;
-        }
-        *m_end = item;
-        m_count++;
-        m_end++;
-    }
-};
-
-// The 0x194-byte draw context of the session (ctor 0x4b7a40): a vtable, the list
-// of views drawn this frame at +0x124 and the stage's fog/light settings.
-class DrawContext {
-public:
-    DrawContext();                     // 0x4b7a40
-    virtual ~DrawContext();            // slot 0 (scalar deleting destructor)
-    virtual void UpdateWorldTransforms(Camera* view); // 2026-12-15 (iteration 236): was ViewManager* (the camera) [0x4]
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void FUN_004b7c80(class RaceDeviceSlots* device, ViewManager* view); // 0x4b7c80
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
-    void FUN_004b7c80(class RaceDeviceSlots* device, Camera* view); // 0x4b7c80
-#endif
-    void CullViews(class RenderDevice* device, Camera* view); // 0x4b7c80
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void FUN_004b8160(class RaceDeviceSlots* device, ViewManager* view); // 0x4b8160
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
-    void FUN_004b8160(class RaceDeviceSlots* device, Camera* view); // 0x4b8160
-#endif
-    void DrawViews(class RenderDevice* device, Camera* view); // 0x4b8160
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void FUN_004b82f0(class RaceDeviceSlots* device, ViewManager* view); // 0x4b82f0
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (callers pass DAT_0056b0ac). Old line:
-    void FUN_004b82f0(class RaceDeviceSlots* device, Camera* view); // 0x4b82f0
-#endif
-    void BeginQueue(class RenderDevice* device, Camera* view); // 0x4b82f0
-    // 2026-12-18 (iteration 267): Car::Draw459270 stamps its context's nodes at the end (was the EnvContext view of include/unk_459230.h).
-    // fakematch: 2026-12-18 (iteration 267) residue choice (NOTES iteration 199): the declaration is real and needed, but declaring it
-    // here (for every user of this header) is what settles StageConfigLoader::LoadConfig 0x411600 after the draw-context typing
-    // (typedef probes: exact at +1 only).
-    void StampVisible();               // 0x4b8340
-    void ClearViews()
-    {
-        roots.m_end = roots.m_data;
-        roots.m_count = 0;
-    }
-    BYTE unk04[0x124 - 4];
-#if 0 // 2026-12-18 (iteration 266): the scene roots (DrawContext::roots of include/unk_4b7a40.h). Old line:
-    ViewArray views;                   // 0x124
-#endif
-    NodeArray roots;                   // 0x124: the scene nodes drawn this frame
-#if 0 // 2026-12-18 (iteration 267): the other three node arrays of DrawContext (include/unk_4b7a40.h); Car::DrawCar reads the first light
-      // of `specials` (the type-2 nodes DrawContext hands to the device's light slot 0x9c). Old line:
-    BYTE unk138[0x174 - 0x138];
-#endif
-    NodeArray solids;                  // 0x138: flagged-4 (translucent-bounds) nodes
-    NodeArray normals;                 // 0x14c
-    NodeArray specials;                // 0x160: type-2 nodes (the lights)
-#if 0 // 2026-12-16 (iteration 247): the fog range / density and the light colour are floats (Stage::scene fog, ambientColor; include/unk_40c830.h)
-    int unk174;                        // 0x174 .. 0x180: stage +0x1a8..+0x1b4
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;                        // 0x184: stage +0x1a4 when DAT_00501434
-    int unk188;                        // 0x188 .. 0x190: stage +0x1c4..+0x1cc
-    int unk18c;
-    int unk190;
-#endif
-    int fogColor;                      // 0x174 .. 0x180: stage +0x1a8..+0x1b4
-    float fogNear;                     // 0x178: fog near (Stage::scene.fog)
-    float fogFar;                      // 0x17c: fog far
-    float fogDensity;                  // 0x180: fog density
-    int fogMode;                       // 0x184: stage +0x1a4 when DAT_00501434
-    float ambientR;                    // 0x188 .. 0x190: stage +0x1c4..+0x1cc (Stage::scene.ambientColor)
-    float ambientG;  // 0x18c
-    float ambientB;  // 0x190
-};
-extern DrawContext* g_drawContext;  // 0x581de4
+// 2026-12-24 (iteration 341): NodeArray is Array<SceneNode*> (rallytrophy.h); DrawContext is in include/draw_context.h. Previous lines: commit 14e29c31.
+#include "draw_context.h"
 
 // The 0x7c-byte control state of the followed car (ctor 0x458700): include/unk_458700.h.
 #include "unk_458700.h"

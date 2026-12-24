@@ -109,10 +109,7 @@ struct CarSlot12 {
 // Anything the car owns through a pointer and deletes virtually (`push 1; call [vtable+0]`): the
 // car body (0x24, 0x284 bytes, ctor 0x41bab0), the shadow caster (0x1f18, 0x178 bytes, ctor
 // 0x4ba5a0), the shadow renderer (0x20ec, ParallelShadow, 0x330 bytes, ctor 0x4703c0) and 0x1bce4.
-class PolyObject {
-public:
-    virtual ~PolyObject();
-};
+// 2026-12-24 (iteration 341): PolyObject retired (no user left). Previous lines: commit 14e29c31.
 
 // A model-part object (0x12c bytes, ctor 0x4a6910(partName), vtable 0x4e2930): wipers, interior,
 // steering wheel, indicators, tyre shadows, crash parts, window/glow sprites. Virtual destructor.
@@ -504,7 +501,8 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30: on the ground below start, turned as world
+    // 2026-12-24 (iteration 341): one declaration: the position is a Vec3 (StartPosition was a view), the matrix a SceneTransform. Previous lines: commit 14e29c31.
+    void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
     // 2026-12-20 (iteration 282): the mirror's visibility test of another car's body (Car::DrawCar calls it on the viewer car; was
@@ -541,7 +539,7 @@ public:
     // Work group X2 (unk_4654f0.cpp, replay and network state glue)
     void CollectNearbyGeometry();               // 0x4581f0: called by SetState after the wheels are placed
     // Work group WG3 (unk_45e480.cpp, tire.ini loader and wiring helpers)
-    void SetObjectField(int value);    // 0x464940
+    void SetObjectField(class Texture* texture);    // 0x464940
     // Work group W1 (src/unk_459890.cpp, damage helpers; FUN_0045a850 = RepairAll, FUN_0045a890 = RepairBody)
     void AddContact(class Vec3* a, class Vec3* b, float strength); // 0x459890
     void ApplyWheel(int n);            // 0x45a7a0
@@ -735,7 +733,7 @@ public:
     float tracksTimer;                 // 0x141c: 0.02 s steps of UpdateTyreTracks
     int unk1420;                       // 0x1420: cleared by PlaceAt
     int unk1424;                       // 0x1424
-    int unk1428;                       // 0x1428
+    int cubeMapDraws;                  // 0x1428: draw counter of the environment map (Draw459270: even draws render two faces)
     int airborne;                      // 0x142c: cleared by ResetControls
 #if 0 // 2026-12-15 (iteration 233): TriCollector
     CarTrace vec1430;                  // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
@@ -750,7 +748,7 @@ public:
     CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
     RawMatrix mat1500[6];              // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
-    float unk1e00;                     // 0x1e00
+    float unk1e00;                     // 0x1e00: its size sets how much the steering wheel shakes (UpdateVisuals, between unkfe8.y and .z)
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
@@ -803,16 +801,17 @@ public:
 #endif
     MeshSet*  set1ff8;                 // 0x1ff8
     int rainy;                         // 0x1ffc
-    float wiperPhase;                  // 0x2000
-    ModelObject* obj2004;              // 0x2004
-    ModelObject* obj2008;              // 0x2008
+    float wiperPhase;                  // 0x2000: 0..1, the position in the wiper cycle
+    // 2026-12-24 (iteration 341): the rain on the windows and on the body (were ModelObject* obj2004 / obj2008; Car::LoadRainDrops creates them).
+    class WindowRain* windowRain;      // 0x2004
+    class CarRain* bodyRain;           // 0x2008
     ModelObject* interior;             // 0x200c: interiorLo or interiorHi (SetCockpitView)
     ModelObject* interiorLo;           // 0x2010
     ModelObject* interiorHi;           // 0x2014
     ModelObject* obj2018;              // 0x2018
     ModelObject* obj201c;              // 0x201c
-    ModelObject* unk2020;              // 0x2020
-    ModelObject* unk2024;              // 0x2024
+    ModelObject* obj2020;              // 0x2020
+    ModelObject* obj2024;              // 0x2024
     ModelObject* obj2028;              // 0x2028
     ModelObject* obj202c;              // 0x202c
     Vec3 vec2030;                      // 0x2030: state 0x22
@@ -824,10 +823,9 @@ public:
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 vec205c;                      // 0x205c: state 0x24
     Vec3 vec2068;                      // 0x2068: state 0x25
-    // 2026-12-24 (iteration 341): colourA..C are the MeshSets UpdateLighting interpolates; unk200c, unk2020, unk2024 and driver are model parts; unk2000 is the wiper phase. Previous lines: commit a8c87605.
-    MeshSet* colourA;                  // 0x2074
-    MeshSet* colourB;                  // 0x2078
-    MeshSet* colourC;                  // 0x207c
+    MeshSet* colourA;                  // 0x2074: set2080 or set2084 (SetCockpitView)
+    MeshSet* colourB;                  // 0x2078: set2088 or set208c
+    MeshSet* colourC;                  // 0x207c: set2090 or set2094
 #if 0 // 2026-12-15 (iteration 239): MeshSet (OwnedSet retired)
     OwnedSet* set2080;                 // 0x2080
     OwnedSet* set2084;                 // 0x2084
@@ -842,8 +840,8 @@ public:
     MeshSet*  set208c;                 // 0x208c
     MeshSet*  set2090;                 // 0x2090
     MeshSet*  set2094;                 // 0x2094
-    float mix0;                        // 0x2098: 0.5 after PlaceAt
-    float mix1;                        // 0x209c
+    float steerHalf;                   // 0x2098: the steering position, 0 left .. 1 right (0.5 after PlaceAt)
+    float armLevel;                    // 0x209c: steerHalf, or the gear shift / handbrake movement while shifting
     float shiftProgress;               // 0x20a0: the gear change of a replayed car (SetState); UpdateVisuals moves the driver's hand by it
     int shifting;                      // 0x20a4: the hand is off the wheel (UpdateVisuals)
     float noise;                       // 0x20a8: smoothed steering shake
@@ -853,7 +851,7 @@ public:
     Vec3 vec20d0;                      // 0x20d0
     Vec3 exhaustPos;                   // 0x20dc: ext_pipe01 location
     int exhaustFlag;                   // 0x20e8: set when the model has ext_pipe01
-    PolyObject* reflection;            // 0x20ec: 0x330-byte ParallelShadow (ctor 0x4703c0)
+    class ParallelShadow* reflection;  // 0x20ec: 0x330-byte ParallelShadow (ctor 0x4703c0)
 #if 0 // 2026-12-15 (iteration 239): ChunkList (MeshHandleList retired)
     MeshHandleList meshes;             // 0x20f0: state 0x2b
 #endif
@@ -880,7 +878,7 @@ public:
 #endif
     std::vector<Sprite*> vec1bcc4;     // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<Sprite*> vec1bcd4;     // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
-    PolyObject* obj1bce4;              // 0x1bce4
+    class Texture* cubeMap;            // 0x1bce4: the environment map (shadowMode 2)
     int kind;                          // 0x1bce8: arg d
     int arg1bcec;                      // 0x1bcec: arg e
     CarLamp lamp0;                     // 0x1bcf0

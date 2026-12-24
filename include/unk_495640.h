@@ -153,7 +153,7 @@ public:
     int m_retry;                          // 0x178
     int unk17c;                           // 0x17c
     int unk180;                           // 0x180
-    class ConfigImage* m_configImage;     // 0x184: shown behind the DirectInput configure UI
+    class Texture* m_configImage;         // 0x184: shown behind the DirectInput configure UI
 };
 
 extern IDirectInput8A* g_directInput;  // DirectInput object [0x569e5c]

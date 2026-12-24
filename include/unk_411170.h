@@ -4,7 +4,6 @@
 #include <vector>
 #include "unk_40a7b0.h"
 #include "unk_40b560.h"
-#include "unk_468c40.h"
 #include "unk_418570.h" // 2026-12-15 (iteration 233): TriCollector / TriMesh (RaceScene::CollectNearPoint / CollectInSphere)
 
 // 2026-12-15 (iteration 234): RaceScene is the Stage (include/stage.h; its methods are Stage members in src/unk_411170.cpp). Its member

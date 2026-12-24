@@ -12,9 +12,9 @@ void ModelCacheState::Clear()
 {
     unsigned i;
     for (i = 0; i < vertices.size(); ++i)
-        ((CacheBufferDevice*)device)->ReleaseVertices(vertices[i]);
+        device->DestroyVertexBuffer(vertices[i]);
     for (i = 0; i < indices.size(); ++i)
-        ((CacheBufferDevice*)device)->ReleaseIndices(indices[i]);
+        device->DestroyIndexBuffer(indices[i]);
     vertices.resize(0);
     indices.resize(0);
     entries.RemoveAll();

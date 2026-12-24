@@ -49,7 +49,7 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         if (!buffer) throw std::runtime_error(*(std::string*)&AStr("failed to create vertexbuffer"));
 #endif
         Bal(1); // fakematch: 2026-12-17 (iteration 262): inline-budget ballast (one call; was five with the AStr stand-in)
-        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
+        ModelUploadBuffer* buffer = device->CreateVertexBuffer(format, count, 0, 2);
         if (!buffer) throw std::runtime_error(std::string("failed to create vertexbuffer"));
         if (!buffer->Lock(0, 0, 0)) throw std::runtime_error(std::string("failed to lock vertexbuffer"));
         int index = 0;
@@ -118,7 +118,7 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
 {
     if (count > 0) {
         DebugLogStub("create ib: %i", count);
-        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateIndices(count, 0, 2);
+        ModelUploadBuffer* buffer = device->CreateIndexBuffer(count, 0, 2);
         if (!buffer) throw std::runtime_error(std::string("failed to create indexbuffer"));
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);
         if (!destination) throw std::runtime_error(std::string("failed to lock indexbuffer"));
@@ -136,7 +136,7 @@ void ModelCacheState::UploadIndices(int count, std::vector<void*>* meshList)
             index += n;
         }
         if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock indexbuffer"));
-        std::vector<ModelUploadBuffer*>& buffers = *(std::vector<ModelUploadBuffer*>*)&indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
+        std::vector<ModelUploadBuffer*>& buffers = indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
         buffers.push_back(buffer);
     }
 }

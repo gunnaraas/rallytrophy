@@ -11,82 +11,7 @@ public:
     float x, y, z, w;
 };
 
-// The renderer vtable slots the sky uses (module-local view; a 4-int Vec4 is the projection result).
-#define SKY_SLOT(n) virtual void Slot##n();
-class SkyDevice {
-public:
-    SKY_SLOT(0)
-    SKY_SLOT(1)
-    SKY_SLOT(2)
-    SKY_SLOT(3)
-    SKY_SLOT(4)
-    SKY_SLOT(5)
-    SKY_SLOT(6)
-    SKY_SLOT(7)
-    SKY_SLOT(8)
-    SKY_SLOT(9)
-    SKY_SLOT(10)
-    SKY_SLOT(11)
-    SKY_SLOT(12)
-    SKY_SLOT(13)
-    SKY_SLOT(14)
-    virtual void GetViewport(int* x, int* y, int* w, int* h); // 0x3c
-    SKY_SLOT(16)
-    virtual float GetAspect();         // 0x44
-    SKY_SLOT(18)
-    SKY_SLOT(19)
-    SKY_SLOT(20)
-    SKY_SLOT(21)
-    SKY_SLOT(22)
-    SKY_SLOT(23)
-    SKY_SLOT(24)
-    SKY_SLOT(25)
-    SKY_SLOT(26)
-    SKY_SLOT(27)
-    SKY_SLOT(28)
-    SKY_SLOT(29)
-    SKY_SLOT(30)
-    SKY_SLOT(31)
-    SKY_SLOT(32)
-    SKY_SLOT(33)
-    SKY_SLOT(34)
-    virtual void SetTexture(void* texture); // 0x8c
-    SKY_SLOT(36)
-    SKY_SLOT(37)
-    virtual void EnableLights(int value); // 0x98
-    SKY_SLOT(39)
-    SKY_SLOT(40)
-    SKY_SLOT(41)
-    SKY_SLOT(42)
-    SKY_SLOT(43)
-    virtual void ResetWorldMatrix(int value); // 0xb0
-    SKY_SLOT(45)
-    SKY_SLOT(46)
-    SKY_SLOT(47)
-    SKY_SLOT(48)
-    SKY_SLOT(49)
-    SKY_SLOT(50)
-    SKY_SLOT(51)
-    SKY_SLOT(52)
-    SKY_SLOT(53)
-    SKY_SLOT(54)
-    SKY_SLOT(55)
-    SKY_SLOT(56)
-    SKY_SLOT(57)
-    SKY_SLOT(58)
-    SKY_SLOT(59)
-    SKY_SLOT(60)
-    virtual void Project(Vec4* out, const Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
-    virtual void ToScreen(Vec4* point); // 0xf8: clip space to screen, in place
-    SKY_SLOT(63)
-    SKY_SLOT(64)
-    SKY_SLOT(65)
-    SKY_SLOT(66)
-    virtual void DrawRect(Vec2* position, Color color, float sx, float sy); // 0x10c
-    int width;                         // 0x04
-    int height;                        // 0x08
-};
-#undef SKY_SLOT
+// 2026-12-24 (iteration 341): SkyDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
 
 // The texture loader behind Stage+0xd4 (another module): include/texture_loader.h (unified with unk_474c50.h, iteration 175).
 class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: the alias TextureLoader and its header texture_loader.h are retired)
@@ -96,7 +21,9 @@ class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: 
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 #endif
 
-class DrawContext;                     // include/unk_4b7a40.h: TraceRay's scene (SkyWorld was an opaque name for it)
+// The world object the sky traces against (another module).
+// 2026-12-24 (iteration 341): SkyWorld was the DrawContext, and TraceRay was declared twice. Previous lines: commit 14e29c31.
+#include "unk_4bb260.h"
 
 // The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
 // rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
@@ -119,8 +46,8 @@ public:
     ~Sky();                            // 0x475a10
     void SetBase(const char* path, TextureCacheState* loader, float scale); // 0x475a70
     void AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4); // 0x475b20
-    void Render(SkyDevice* device, Camera* camera); // 0x475c00
-    void Update(SkyDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
+    void Render(RenderDevice* device, Camera* camera); // 0x475c00
+    void Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
 
     SkyLayer layers[16];               // 0x000
     int layerCount;                    // 0xe80

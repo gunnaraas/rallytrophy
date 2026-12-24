@@ -9,5 +9,5 @@ public:
     virtual ~StageAnimator() {}        // 0x46fe80 out of line, scalar deleting destructor 0x46fe90
     virtual void Update() = 0;
     // 2026-12-24 (iteration 341): an int (was float). Previous lines: commit a8c87605.
-    int stamp;                         // 0x04: clock time of the last Update (-1 until the first one)
+    int stamp;                         // 0x04: RenderDevice::frame of the last Update (-1 until the first one)
 };

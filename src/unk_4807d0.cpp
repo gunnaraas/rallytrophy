@@ -2,6 +2,7 @@
 // race-mode class for a normal race. It derives from RaceMode (base ctor
 // 0x485bb0, dtor 0x485da0) like the network race mode.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "basis_matrix.h"
 #include "rallytrophy.h"

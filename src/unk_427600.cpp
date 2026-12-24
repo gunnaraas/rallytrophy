@@ -267,8 +267,8 @@ int GameScreen11A4::Frame()
     int done = 0;
     HudPoint mouse;
     LoadLayout();
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     int clicked = 0;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;

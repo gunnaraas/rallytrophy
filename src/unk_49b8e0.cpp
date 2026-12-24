@@ -2,6 +2,7 @@
 // This part of the file holds the path tracking and small helpers; see
 // analysis/range-49b630.md for the function map.
 #include "unk_45e480.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -1675,7 +1676,7 @@ void AIDriver::UpdateStuckState(float dt)
                 if (surface < 5) {
                     inRange++;
                 }
-                int grip = ((CarSub*)car->stageRef.stage)->surface[surface];
+                int grip = car->stageRef.stage->reset[surface];
                 if (grip) {
                     surfaced++;
                     if (grip > 1) {

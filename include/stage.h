@@ -93,7 +93,7 @@ struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 
 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 // 2026-12-23 (iteration 323): StVec3 retired: Vec3. Previous lines: commit 1a3dffb7.
-struct StVec2 { StVec2() {} ~StVec2() {} float x, y; };
+// 2026-12-24 (iteration 341): StVec2 retired: Vec2. Previous lines: commit 14e29c31.
 // 2026-12-19 (iteration 272): the vector class of the roaming animal (Stage::UpdateAnimal 0x417540; was file-local in src/unk_416f30.cpp):
 // in-place operators and the length in the original's z / y / x reload order; ScenePoint operands for the animal's centre (vec1378) and
 // the path records' points. AnimVec adds the empty destructor (the update's locals: cleanup states; Stage::animalSide / animalDir).
@@ -130,42 +130,21 @@ struct AVec {
     }
 };
 // 2026-12-24 (iteration 339): AnimVec, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
-struct StE10 { StE10() {} ~StE10() {} BYTE b[0x10]; };
 // 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
 // 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:
 #if 0
 struct StE48 { StE48() {} ~StE48() {} BYTE b[0x48]; };
 #endif
-struct PlaceVec {
-    float x, y, z;
-    void operator-=(const PlaceVec& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator*=(float k)
-    {
-        x = k * x;
-        y = k * y;
-        z = k * z;
-    }
-    float Length() const
-    {
-        float c = z, b = y, a = x;
-        return (float)sqrt(a * a + b * b + c * c);
-    }
-};
 
 // One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
 struct PlaceRec {
     PlaceRec() {}
     ~PlaceRec() {}
-    PlaceVec start;                    // 0x00
-    PlaceVec end;                      // 0x0c
-    PlaceVec pos;                      // 0x18
-    PlaceVec side;                     // 0x24
-    PlaceVec dir;                      // 0x30
+    Vec3 start;                        // 0x00: a point of the gate plane
+    Vec3 end;                          // 0x0c
+    Vec3 pos;                          // 0x18: centre of the gate's sphere
+    Vec3 side;                         // 0x24: normal of the gate plane
+    Vec3 dir;                          // 0x30: along the gate, `length` long
     float length;                      // 0x3c
     float radius, radius2;             // 0x40, 0x44
 };
@@ -280,7 +259,7 @@ public:
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
     void LoadEffect(int* p);               // 0x410720: river / waterfall / water effect of one mesh chunk (p = the MeshChunk, read as words)
-    void CollectHandles(StageLoader* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    void CollectHandles(StageLoader* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StageLoader* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
     SampleHolder* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
@@ -303,6 +282,7 @@ public:
     ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
 #endif
     Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
+    void LoadConfig(const char* path);     // 0x411600: the stage ini, then the CPU split times (2026-12-24, iteration 341: was StageConfigLoader::LoadConfig)
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the checkpoint records (StageResetLoader view retired)
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
     void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets (2026-12-15, iteration 240: was StageSoundLoader::LoadSounds)
@@ -364,9 +344,9 @@ public:
     int gridCols;                             // 0x194
     int gridRows;                             // 0x198
     StageLoader* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
-    StageScene scene;                       // 0x1a0 (0x1a0 bytes; its destructor is inlined here)
-    BYTE pad340[0x38c - 0x340];
-    StVec2 vec2s[20];                       // 0x38c
+    StageScene scene;                       // 0x1a0 (0x19c bytes; its destructor is inlined here)
+    int reset[20];                          // 0x33c: Reset per surface (2026-12-24, iteration 341: CarSub::surface; a car on such a surface is stuck, > 1 = at once)
+    Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (StageConfigLoader; the x and y of Wheel::params)
 #if 0 // 2026-12-19 (iteration 277): the stage ini's per-surface BodyFriction / Roughness / Sparks values (StageConfigLoader, include/unk_411600.h;
       // CarBody::Respond 0x41ef60 reads bodyFriction[tri->id] as the contact grip and keeps the strongest friction work where sparks[] is set). Old line:
     BYTE pad42c[0x65c - 0x42c];
@@ -380,8 +360,8 @@ public:
     int skidmark[20];                       // 0x56c: Skidmark per surface
     int effect1[20];                        // 0x5bc: Effect1 per surface
     int effect2[20];                        // 0x60c: Effect2 per surface
-    StE10 e10[4];                           // 0x65c
-    int unk69c[4];                          // 0x69c
+    ConfigVector4 splashColor[4];                 // 0x65c: SplashColor1-4
+    float splashRate[4];                    // 0x69c: SplashRate1-4
     Sky* sky;                               // 0x6ac
     WeatherEffect* obj6b0;                       // 0x6b0
     Sprite sprite6b4;                       // 0x6b4
@@ -415,7 +395,8 @@ public:
     StE48* arra08;                          // 0xa08
     StE48 e48[32];                          // 0xa0c
 #endif
-    PlaceRec* arra08;                       // 0xa08: checkpoint gates of data/reset<N>.bin
+    // 2026-12-24 (iteration 341): the reset places are Checkpoints (were PlaceRec* arra08, the split gates' class). Previous lines: commit 14e29c31.
+    Checkpoint* checkpoints;                // 0xa08: data/reset<N>.bin
     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
     int sectionCount;                            // 0x130c: splits per section
     Vec3 starts[7];                         // 0x1310
@@ -483,7 +464,7 @@ public:
     SampleHolder samples1b88[16];               // 0x1b88
     SampleHolder samples1e48[16];               // 0x1e48
     SampleHolder samples2108[16];               // 0x2108
-    std::string names23c8[16];              // 0x23c8
+    std::string surfaceSounds[16];          // 0x23c8: R0-R4, T0-T9 Sound (the last one is not read from the ini)
 #if 0 // 2026-12-15 (iteration 234): the .npf speech records (Stage::LoadSoundFiles 0x416260; StageSoundLoader view retired)
     StSign2c* signs24c8;                    // 0x24c8
     int signCount;                            // 0x24cc
@@ -495,7 +476,7 @@ public:
     StSoundSrc* sounds24d4;                 // 0x24d4
 #endif
     SoundSource* sounds24d4;                // 0x24d4: pointCount positional sounds (stage<N>.spf)
-    Vec3 vec24d8;                           // 0x24d8: speech thresholds
+    Vec3 commentTimes;                         // 0x24d8: speech thresholds
     int aiBaseTimes[10];                        // 0x24e4
     int aiTimeSpread[10];                        // 0x250c
 };

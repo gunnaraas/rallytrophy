@@ -662,25 +662,7 @@ struct W6_Body : public WheelBody {
 };
 #endif
 
-// 2026-12-18 (iteration 265): the stage table at 0x38c is the settings' float forceRange[20][2] (include/unk_411600.h), copied
-// element by element into Wheel::params.x / .y (UpdateWheelContact 235 -> 182 differing with the arm order below); W6_Pair is unused. Old text:
-#if 0
-// Two per surface tyre parameters (copied as one struct into the wheel at 0x2c0).
-struct W6_Pair {
-    int a, b;
-};
-#endif
-
-// The Stage at Car+0x14fc: per surface id tables.
-struct W6_Stage {
-    BYTE unk0[0x24c];
-    int surfaceType[80];               // 0x24c
-#if 0 // 2026-12-18 (iteration 265): the forceRange table of include/unk_411600.h; the old line:
-    W6_Pair pair[30];                  // 0x38c
-#endif
-    float range[30][2];                // 0x38c: forceRange (include/unk_411600.h)
-    float grip[30];                    // 0x47c
-};
+// 2026-12-24 (iteration 341): W6_Stage was the Stage (scene.dynamics, forceRange, roughness). Previous lines: commit 14e29c31.
 
 // 2026-12-15 (iteration 233): W6_Query is TriCollector (Car::vec1464; Cast 0x418b90, ContactList 0x419be0). Old text:
 #if 0
@@ -1071,7 +1053,7 @@ struct W7_Car {
     SpringFollower follower0;             // 0x1f30
     SpringFollower follower1;             // 0x1f4c
     BYTE unk1f68[0x2098 - 0x1f68];
-    float mix0, mix1;                  // 0x2098
+    float steerHalf, armLevel;                  // 0x2098
     int z20a0, z20a4;                  // 0x20a0
     int z20a8;                         // 0x20a8
     float z20ac[3];                    // 0x20ac
@@ -1965,15 +1947,15 @@ void Car::UpdateWheelContact()
             if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 active = 0;
             } else {
-                W6_Stage* st = (W6_Stage*)stageRef.stage;
-                int tyre = st->surfaceType[wheelSurface[i]];
+                Stage* st = stageRef.stage;
+                int tyre = st->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
                 *(void**)&w->surface = &tyreSurface[tyre];
-                w->friction = W6_PassFloat(st->grip[wheelSurface[i]]);
-                const float* range = st->range[wheelSurface[i]];
+                w->friction = W6_PassFloat(st->roughness[wheelSurface[i]]);
+                const Vec2* range = &st->forceRange[wheelSurface[i]];
                 // fakematch: 2026-12-23 (iteration 328): `range` and `params` are used once; see the note above the function.
                 Vec3& params = w->params;
-                memcpy(&params, range, sizeof(st->range[0]));
+                memcpy(&params, range, sizeof(st->forceRange[0]));
             }
         }
     }
@@ -2024,7 +2006,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     contactCount = 0;
     unk1420 = 0;
     unk1424 = 0;
-    unk1428 = 0;
+    cubeMapDraws = 0;
     ringMonotonic = 0;
     ringIndex = 0;
     for (i = 0; i < 4; i++)
@@ -2034,8 +2016,8 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     dust.Clear();
     debris.Clear();
     exhaust.Clear();
-    mix0 = 0.5f;
-    mix1 = 0.5f;
+    steerHalf = 0.5f;
+    armLevel = 0.5f;
     shifting = 0;
     shiftProgress = 0;
     lastZone = 0;

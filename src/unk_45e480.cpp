@@ -2,6 +2,7 @@
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/unk_45e480.h.
 #include "nullstr.h"
+#include "stage.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
 #include "rallytrophy.h"
@@ -12,7 +13,8 @@
 #include "unk_465e90.h"
 #include "unk_47c460.h"
 #include "unk_4741a0.h"
-#include "unk_468c40.h"
+#include "unk_4766d0.h"
+#include "unk_46d830.h"
 #include "unk_4ba440.h"
 #include "unk_46fdf0.h"
 #include <math.h>
@@ -430,8 +432,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     wipers = 0;
     set1ff8 = 0;
     rainy = 0;
-    obj2004 = 0;
-    obj2008 = 0;
+    windowRain = 0;
+    bodyRain = 0;
     exhaustFlag = 0;
     body = 0;
     shadow = 0;
@@ -441,8 +443,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     obj1ff0 = 0;
     obj2018 = 0;
     obj201c = 0;
-    unk2020 = 0;
-    unk2024 = 0;
+    obj2020 = 0;
+    obj2024 = 0;
     obj2028 = 0;
     obj202c = 0;
     steering = 0;
@@ -472,7 +474,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     cockpit = 1;
     reflection = 0;
     player = 0;
-    obj1bce4 = 0;
+    cubeMap = 0;
     for (i = 0; i < 4; i++) {
         shadowTyre[i] = 0;
     }
@@ -871,8 +873,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     ResetControls();
     if (!(flags & 2) && g_renderDevice->HasEffect(0x12) && slot != 0) {
         ParallelShadow* ro = new ParallelShadow;
-        reflection = (PolyObject*)ro;
-        ro->Create((ShadowEngine*)g_renderDevice, row->shadowSize);
+        reflection = ro;
+        ro->Create(g_renderDevice, row->shadowSize);
     }
     float skidWidth = tireWidth;
     for (i = 0; i < 4; i++) {
@@ -953,7 +955,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
 
     // ---- phase I: the materials of the model ----
-    void* dirt = 0;
+    Texture* dirt = 0;
     MaterialIter it(materials.m_head);
     for (; it.node; it.Advance()) {
         Sprite* m = it.Data();
@@ -1145,7 +1147,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
                 path.AppendLate("dirt.tga");
                 dirt = textureCache->Load(path.CStrOut(), 0x40);
             }
-            m->texture3 = (int)dirt;
+            m->texture3 = dirt;
         }
     }
 
@@ -1290,11 +1292,11 @@ Car::~Car()
     delete trunkCrash;
     delete wipers;
     delete set1ff8;
-    delete obj2004;
-    delete obj2008;
+    delete windowRain;
+    delete bodyRain;
     delete body;
     delete reflection;
-    delete obj1bce4;
+    delete cubeMap;
     // fakematch: 2026-12-16 (iteration 246): the lists hold Sprites (CarList<Sprite*>); the original calls the compiler's scalar deleting destructor 0x462330
     // out of line where our VC6 inlines `delete node->data`, so the three deletes go through the MaterialSprite view (static_cast; was a CarList<MaterialSprite*> node).
     CarList<Sprite*>::Node* node;
@@ -1828,20 +1830,7 @@ public:
 // 2026-12-23 (iteration 334): the FlareSprite / FlareBlend / FlareMaterial / FlareState views of Sprite are retired, LoadTextures uses the real
 // Sprite (sprite.h). Previous lines: commit 64e2ee8e
 
-// The object DAT_0056b0ac + 0x20 (a texture sink with a vtable); slot 5 takes the environment map.
-class CarEnvironment {
-public:
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual void Slot4();
-    virtual void SetTexture(Texture* texture, int slot, int flag); // 0x14
-};
-struct CarClock {
-    BYTE unk0[0x20];
-    CarEnvironment* environment;       // 0x20
-};
+// 2026-12-24 (iteration 341): CarClock / CarEnvironment were the RenderDevice and its VidDevice (include/texture.h). Previous lines: commit 14e29c31.
 
 // The Texture's alpha boost (Texture::alphaBoost, texture.h, needs TEXTURE_FULL_LAYOUT).
 // The Car as LoadTextures sees it (a view; Car itself is in unk_481390.h).
@@ -2025,10 +2014,10 @@ void Car::LoadTextures(const std::string& dir)
     }
 
     if (v->shadowMode == 2) {
-        CarEnvironment* environment = ((CarClock*)g_renderDevice)->environment;
-        Texture* cube = (Texture*)new Texture("CubeMap");
+        VidDevice* textures = g_renderDevice->textures;
+        Texture* cube = new Texture("CubeMap");
         v->cubeMap = cube;
-        environment->SetTexture(cube, 0x80, 0);
+        textures->MakeCubeMap(cube, 0x80, 0);
     }
 }
 
@@ -2080,61 +2069,8 @@ void Car::SetLightIntensity(float level)
     }
 }
 
-// The Stage fields that AttachStage hands to the car's parts.
-struct StageWiring {
-    BYTE unk0[0x1a0];
-    float lightLevel;                  // 0x1a0: car light intensity of the stage
-    BYTE unk1a4[0x1f8 - 0x1a4];
-    Vec3 effectColor;                  // 0x1f8: particle colour
-    BYTE unk204[4];
-    int shadowColour[4];               // 0x208: copied to the car.ini light at Car+0x1bd30 (+0x88)
-    BYTE unk218[0x22c - 0x218];
-    int rainy;                         // 0x22c: 1 when the stage is wet
-    float wetness;                     // 0x230
-    BYTE unk234[0x908 - 0x234];
-    BYTE skidMarkData;                 // 0x908: address handed to the four SkidMarks
-    BYTE unk909[0x9dc - 0x909];
-    int unk9dc;                        // 0x9dc
-    int* unk9e0;                       // 0x9e0
-    int carEnvTex;                     // 0x9e4: object value for the vector at Car+0x1bcd4
-};
-struct Int4 {
-    int a, b, c, d;
-};
-
-// The objects AttachStage hands the stage values to: a shadow caster (wetness at +0x174), the lamp parts
-// (value at +0x124) and the marker at +0x1bd30 (a 16-byte colour at +0x88).
-struct StageShadow {
-    BYTE unk0[0x174];
-    float wetness;                     // 0x174
-};
-struct StagePart {
-    BYTE unk0[0x124];
-    int value;                         // 0x124
-};
-struct StageMarker {
-    BYTE unk0[0x88];
-    Int4 colour;                       // 0x88
-};
-
-// The flat Car fields AttachStage touches (the emitters are reached through CarObject).
-struct StageCarView {
-    BYTE unk0[0x14fc];
-    StageWiring* stage;                // 0x14fc
-    BYTE unk1500[0x1f18 - 0x1500];
-    StageShadow* shadow;               // 0x1f18
-    BYTE unk1f1c[0x1ffc - 0x1f1c];
-    int rainy;                         // 0x1ffc: the stage is wet
-    BYTE unk2000[4];
-    StagePart* part2004;               // 0x2004
-    StagePart* part2008;               // 0x2008
-    BYTE unk200c[0x1bce4 - 0x200c];
-    int objectValue;                   // 0x1bce4: object value used when kind == 2
-    int kind;                          // 0x1bce8
-    BYTE unk1bcec[0x1bd30 - 0x1bcec];
-    StageMarker* marker;               // 0x1bd30
-};
-
+// 2026-12-24 (iteration 341): AttachStage uses the real Car and Stage: StageWiring (Stage::scene and its sprites), StageCarView (the Car), StageShadow
+// (ShadowCaster::f174), StagePart (WindowRain / CarRain) and StageMarker (the "windows" sprite) were views. Previous lines: commit 14e29c31.
 // Each emitter's texture is set through its Effect base, as the original does (the derived member
 // spelling lets VC6 hoist the debris store above the others).
 static __forceinline void SetEffectTexture(Effect* e, void* tex)
@@ -2150,43 +2086,42 @@ static __forceinline void SetEffectTexture(Effect* e, void* tex)
 // History: analysis/history/unk_45e480.md
 void Car::AttachStage(Stage* stage, int)
 {
-    StageWiring* w = (StageWiring*)stage;
     stageRef.stage = stage;
     if (kind != 0) {
-        int value;
+        Texture* environment;
         if (kind == 2) {
-            value = (int)obj1bce4;
+            environment = cubeMap;
         } else {
-            value = w->carEnvTex;
+            environment = stage->carEnvTex;
         }
-        SetObjectField(value);
+        SetObjectField(environment);
     }
-    SetLightIntensity(PassFloat(w->lightLevel));
+    SetLightIntensity(PassFloat(stage->scene.flareAlphaScale));
     for (int i = 0; i < 4; i++) {
-        skid[i].texture = &w->skidMarkData;
+        skid[i].texture = &stage->sprites908[0];
     }
     if (shadow) {
-        ((StageShadow*)shadow)->wetness = PassFloat(w->wetness);
+        shadow->f174 = PassFloat(stage->scene.driveLightIntensity);
     }
-    int* tex = w->unk9e0;
-    int dirt = w->unk9dc;
-    SetEffectTexture(&dust, tex);
-    SetEffectTexture(&spray, tex);
-    SetEffectTexture(&smokeB, tex);
-    SetEffectTexture(&debris, (void*)dirt);
-    SetEffectTexture(&exhaust, tex);
-    dust.SetColor(&w->effectColor);
+    Sprite* smoke = stage->sprite9e0;
+    Sprite* dirt = stage->sprite9dc;
+    SetEffectTexture(&dust, smoke);
+    SetEffectTexture(&spray, smoke);
+    SetEffectTexture(&smokeB, smoke);
+    SetEffectTexture(&debris, dirt);
+    SetEffectTexture(&exhaust, smoke);
+    dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (marker) {
-        ((StageMarker*)marker)->colour = *(Int4*)((StageWiring*)stageRef.stage)->shadowColour;
+        memcpy(marker->factorColor, stageRef.stage->scene.interiorWindowColor.v, sizeof(marker->factorColor));
     }
-    if (obj2004) {
-        ((StagePart*)obj2004)->value = *w->unk9e0;
+    if (windowRain) {
+        windowRain->sprite.texture = stage->sprite9e0->texture;
     }
-    if (obj2008) {
-        ((StagePart*)obj2008)->value = (int)stage->WeatherMaterial();
+    if (bodyRain) {
+        bodyRain->texture = stage->WeatherMaterial();
     }
     int wet = 0;
-    if (stageRef.stage && ((StageWiring*)stageRef.stage)->rainy == 1) {
+    if (stageRef.stage && stageRef.stage->scene.weatherEffect == 1) {
         wet = 1;
     }
     rainy = wet;
@@ -2312,16 +2247,13 @@ void Car::ResetState()
     car->messageTime = -60000;
 }
 
-// An object of the vector at Car+0x1bcd4 (one int field at +4 is set by SetObjectField).
-// 2026-12-24 (iteration 341): the view ObjectField is the Sprite: SetObjectField sets the second texture of the vec1bcd4 materials. Previous lines: commit a8c87605.
-
 // original: FUN_00464940
 // FUNCTION: RALLYTROPHY 0x464940
-// 2026-12-24 (iteration 341): the vector by name (was a raw offset). Previous lines: commit a8c87605.
-void Car::SetObjectField(int value)
+// 2026-12-24 (iteration 341): the elements are Sprites and the field their second texture (ObjectField was the view). Previous lines: commit 14e29c31.
+void Car::SetObjectField(Texture* texture)
 {
     for (unsigned int i = 0; i < vec1bcd4.size(); i++) {
-        vec1bcd4[i]->texture2 = (Texture*)value;
+        vec1bcd4[i]->texture2 = texture;
     }
 }
 

@@ -216,10 +216,10 @@ void TrailQueue::Draw(int now)
     float h;
     HudPoint uv[4];
     float step;
-    height = ((int*)g_renderDevice)[1];
+    height = g_renderDevice->m_width;
     dimension = height;
     float ys = (float)dimension * (1.0f / 1024.0f);
-    width = ((int*)g_renderDevice)[2];
+    width = g_renderDevice->m_height;
     dimension = width;
     float xs = (float)dimension * (1.0f / 768.0f);
     uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;

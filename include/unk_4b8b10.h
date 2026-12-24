@@ -26,12 +26,8 @@ struct MeshMaterial {
     unsigned char padA0[0xc0 - 0xa0];
     int overlay;                       // 0xc0 (Sprite::unkc0): nonzero = DrawQueue's overlay list (2026-12-24, iteration 339)
 };
-// Resource a chunk draws with (texture-like object, vtable slot 1 reloads it).
-struct ChunkResource {
-    virtual void s0();
-    virtual void Reload();             // slot 1
-    int version;                       // 0x04: compared with RenderDevice::resourceVersion
-};
+// 2026-12-24 (iteration 341): ChunkResource was the StageAnimator (its stamp against RenderDevice::frame). Previous lines: commit 14e29c31.
+#include "stage_animator.h"
 struct MeshChunk {                     // element of MeshModel::chunks (0x38 bytes)
     MeshChunk(const MeshChunk& o);     // 0x4baf70
     ~MeshChunk();                      // 0x4baf90
@@ -41,11 +37,14 @@ struct MeshChunk {                     // element of MeshModel::chunks (0x38 byt
     unsigned short count;              // 0x0c: vertex count
     unsigned short triangleCount;      // 0x0e
     float depth;                       // 0x10: along the camera axis, the draw queue's sort key (2026-12-24, iteration 339)
-    ChunkResource* resource;           // 0x14
-    void* transformOwner;              // 0x18: object whose matrix draws this chunk (0 = untransformed)
+    StageAnimator* animator;           // 0x14: moves the vertices or changes the texture, once per frame
+    SceneNode* transformOwner;         // 0x18: object whose matrix draws this chunk (0 = untransformed)
     int pad1c, pad20;
     int lightState;                    // 0x24
-    unsigned char pad28[0x38 - 0x28];
+    int vertexStart;                   // 0x28: first vertex in vertexBuffer
+    int indexStart;                    // 0x2c: first index in indexBuffer
+    class ModelUploadBuffer* vertexBuffer; // 0x30
+    ModelUploadBuffer* indexBuffer;    // 0x34
 };
 struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00

@@ -321,8 +321,8 @@ int GameScreen1E9C::Frame()
     int done = 0;
     H4b_String str;
     char buf[32];
-    g_renderDevice->SetRenderState(5, 0);
-    g_renderDevice->SetDepthFunc(8);
+    g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
+    g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float s = g_renderDevice->GetWidth() * 0.0009765625f;
     g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;

@@ -12585,3 +12585,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Existing names that are WRONG or vague (open): Car::damaged 0x1eb8 is the transparent ghost-car mode; RaceMode::GetStageValue tells whether cars have a shadow on the stage; CarInput button24 / button28 are reverse / pause; the empty calls on the BinkVideo should be
   its member; g_carByRankingFilter, g_kickoutLimits and g_stageCarShadows start before their real table (first entry at +4, +4 and +11 ints). 18 fun_004xxxxx names of alternatename stand-ins are left.
 - Dead in the original: g_startDemo and g_loadCarEnvMaps are only ever 0, button28 (Escape) is never read.
+
+## Iteration 342, second part (one RenderDevice, one DrawContext, one Stage, one Car) (2026-12-24)
+
+- 15 copies of the render device's vtable are RenderDevice now; DrawContext has its own header (draw_context.h) in place of SessionDrawContextView, MirrorContext and SkyWorld; StageWiring, MirrorStage, W6_Stage, StageConfigLoader are Stage (LoadConfig is a Stage method: about 40 words
+  typed only for the symbol count went away); H6*, CarSnapView, StageCarView, CarModelView, RaceCar, H_Car, F/J_CarView are Car / Player / RaceMode. unk_411600.h, unk_4137c0.h, unk_468c40.h and text_device.h are deleted. 951 lines added, 2868 removed.
+- BEHAVIOUR BUGS FIXED: the four throws of ColLogicError are std::runtime_error (an outer catch of runtime_error would have missed them); g_adapterEntries (0x56b968) had two storages.
+- Slot types proved by the callers: GetAspect returns float, SetClearColor(ColorF), Clear(int), SetFog(int, Color*, ...), SetLight(SceneNode*, int), DrawImage(Texture*), the buffer slots take ModelUploadBuffer*.
+- Exact 2108 / 2110; phantoms 71 / 31; undefined 555, 70 with the generated data (alias 60, folded 7, zlib 3); x87check 0 findings. Steered: LoadConfig (order of four of six gap products), SlotMenu::Frame (`m_active == 0` instead of `!`).
+- Left: G_Car (UpdateSpringPoints, 28 bytes of operand order), F2_CarView, LoadDriverView, CarIniView, W4 / W6 / W7_Car, G1 / G2_Car, M2_Car, IC_Car, AnimStageView; MeshChunk and DynamicMesh are one class under two names.
+- MERGE LESSON: a workspace must be merged with ITS OWN base commit. With a newer one the three-way merge silently reverts what main gained in between (caught by the agent before anything was committed; the committed merges were checked: nothing lost).

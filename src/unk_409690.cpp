@@ -39,7 +39,8 @@ __declspec(dllimport) int __stdcall BinkNextFrame(void*);
 __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
 extern int g_menuMusicVolume;   // volume setting (0..100 scaled) [0x501448]
-// 2026-12-24 (iteration 340): the constructor throws std::logic_error (the stand-ins VidString, ErrStr and ColLogicError: commit 14e29c31).
+// 2026-12-24 (iteration 341): VidString, ErrStr and ColLogicError are retired: the three throws are std::runtime_error with a real std::string (the ThrowInfo
+// names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
 struct EmptyCall { void Run(); };   // folded empty function 0x48e660
 
 // FUNCTION: RALLYTROPHY 0x409690
@@ -80,7 +81,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     void* h = BinkOpen(name, bf | 0x1000000);
     vid()->bink = (BinkHandle*)h;
     if (h == 0) {
-        throw std::logic_error("Cannot open video");
+        throw std::runtime_error(std::string("Cannot open video"));
     }
     if (flags != 0) {
         BinkSetVolume(h, (g_menuMusicVolume << 15) / 100);
@@ -118,7 +119,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
         vid()->slots[2]->texture = dev->MakeTexture(new Texture("avi2"), vid()->format, 0x100, 0x80, 0x15);
         vid()->slots[3]->texture = dev->MakeTexture(new Texture("avi3"), vid()->format, 0x100, 0x80, 0x15);
     } else {
-        throw std::logic_error("Unsupported video resolution");
+        throw std::runtime_error(std::string("Unsupported video resolution"));
     }
     Texture* bt = new Texture("bink");
     vid()->surface = bt;
@@ -129,7 +130,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     case 3: vid()->copyFlags = 1; break;
     case 6: vid()->copyFlags = 7; break;
     case 4: case 7: vid()->copyFlags = 3; break;
-    default: throw std::logic_error("Invalid video format");
+    default: throw std::runtime_error(std::string("Invalid video format"));
     }
     for (int i = 0; i < vid()->slotCount; i++) {
         Sprite* s = vid()->slots[i];

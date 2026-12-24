@@ -100,7 +100,7 @@ void Car::GetState(CarState* packet)
         state->load[i] = ClampShort(spring[i].vel);
     }
     if (shifting)
-        state->damage = ClampByte(mix1);
+        state->damage = ClampByte(armLevel);
     else
         state->damage = 0;
 }

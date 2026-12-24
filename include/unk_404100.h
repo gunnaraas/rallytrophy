@@ -12,7 +12,7 @@ class File;
 //     bool SaveReplay(int index, const char* label);          // 0x404100: savegame/replay<index>.dat
 //     bool SaveChamp(void);                                   // 0x4042c0: savegame/champ<a>_<b>.dat, label "autosave"
 //     bool Write(const char* filename, const char* label);    // 0x404590: header + player/car/stage state
-//     void WriteState(class H6Player* player, File* f);       // 0x4047c0: per-player block
+//     void WriteState(class Player* player, File* f);         // 0x4047c0: per-player block
 //     char Load(int index, ReplayFiles* record);              // 0x404930: read the header of savegame/replay<index>.dat
 //     char label[0x20];                                       // 0x00: replay name
 //     int carClass;                                           // 0x20: the local player's +0x2c (car class)
@@ -64,7 +64,7 @@ public:
     bool SaveReplay(int index, const char* label);          // 0x404100: savegame/replay<index>.dat
     bool SaveChamp(void);                                   // 0x4042c0: savegame/champ<a>_<b>.dat, label "autosave"
     bool Write(const char* filename, const char* label);    // 0x404590: header + player/car/stage state
-    void WriteState(class H6Player* player, File* f);       // 0x4047c0: per-player block
+    void WriteState(class Player* player, File* f);         // 0x4047c0: per-player block
     char Load(int index, ReplayRecord* record);             // 0x404930: read the header of savegame/replay<index>.dat
 };
 #endif
