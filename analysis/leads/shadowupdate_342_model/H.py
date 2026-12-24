@@ -1,6 +1,6 @@
 import os,re,sys,subprocess,difflib,collections,shutil
 import concurrent.futures as cf
-W='/tmp/claude-1000/s/979455810726/scratchpad/ws/bi4'; X=W+'-scratch'
+W=os.environ['RT_WS']; X=W+'-scratch'
 sys.path[:0]=[W+'/tools',W+'/tools/c2trace']
 from vscan import compare,original_size,pe,RL
 A=0x4b9d30; FL='/nologo /c /O2 /Oa /G6 /W3 /GX'.split()

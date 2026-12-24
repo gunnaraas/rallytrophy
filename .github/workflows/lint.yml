@@ -1,11 +1,25 @@
-name: Lint
+name: Checks
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  # A new push to a pull request replaces the running check; every commit on main keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
-      # Matching needs VC6 and the retail executable, so CI only checks the tooling.
-      - run: python3 -I -m compileall -q tools
+        with:
+          persist-credentials: false
+      # Matching needs VC6 and the retail executable, so CI checks everything around it: tools/README.md, "Checks".
+      - run: python3 -I tools/ci.py
