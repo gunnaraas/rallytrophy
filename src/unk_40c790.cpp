@@ -1772,6 +1772,16 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // Replayed (a model, not compiled): 1 to 15 extra webs made with the locals and freed before that split or after the block, or 1 to 6 neighbouring webs or any one symbol removed, never
 // give 1 a number between the other two. Two of those six not split there would, and so would some sets of 2 or more webs freed there. No source for either found.
 // Setters for the ints (blend pair, 0x98 / 0x9c, depth = 1, all five) shift the inline budget: 108 to 630 lines (now 12); chained 0x3c / 0x98: 24.
+// 2026-12-24 (iteration 336, still 6), traced and replayed. The third region split pops -1 / 0xb / 1 as the 4th, 5th and 6th of the seven web numbers that the second split
+// freed; a batch is popped in descending order, so 1 always gets the lowest, whatever the numbers are (64 file symbol counts moved the numbers, never the order).
+// The original's order needs 0xb on the LOWEST number of that batch. The smallest way found: `rings` has no register web (it lives in memory) and the web of 10 reuses a low
+// number (23). Checked with a diagnostic (the address of `rings` stored in a global, 20 or 33 file typedefs, chained digit stores): -1 / 0xb / 1 = 97 / 23 / 36 and the
+// original's registers. No natural source for it found: `rings` through an inlined int& or int*, a const int&, an array of one, long, declared outside, while / break loops: a web.
+// Neutral: the real type TextureCacheState for the loader.
+// 2026-12-24 (iteration 336, follow-up, still 6): inline budget computed (inlsim.py): with these 55 inline sites the original's calls need a body of 1943 to 1973 nodes; this one has
+// 1945, so `glow`, `map`, `msg`, `pp` and `sk` could go (before the direct digits the body was too small: _Eos of `env += num` became a call). The skid colour through
+// Sprite::SetColor gives another store order also inside its window (1967 to 1997). One helper for both glow sprites: 20 raw lines, one for both particle sprites: 32, both with
+// the original's calls. None of 24 mixes of string and glow forms changes the six webs of the second split, so 0xb and 1 keep the wrong registers.
 void Stage::InitEnvironment(const std::string& dir)
 {
 #if 0 // 2026-12-15 (iteration 234): `this` is the Stage
@@ -1787,30 +1797,32 @@ void Stage::InitEnvironment(const std::string& dir)
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            const char* pp = path.c_str();
-            std::string msg("Invalid storage file: ");
-            throw std::logic_error(msg + pp);
+            // 2026-12-24 (iteration 336): without the locals pp and msg. Previous lines: commit 8f43c1f6.
+            throw std::logic_error(std::string("Invalid storage file: ") + path.c_str());
         }
-        Sky* sky = new Sky;
-        this->sky = sky;   // the member (the local `sky` is the new Sky)
-        sky->direction = vec1c;
+        // 2026-12-24 (iteration 336): the Sky through the member, without a local. Previous lines: commit 8f43c1f6.
+        this->sky = new Sky;
+        this->sky->direction = vec1c;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
         // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
         std::string layer(path);
-        const char* glow = config.GetString("GlowMap");
-        layer += glow;
+        // 2026-12-24 (iteration 336): without the locals glow, and map in the loop. Previous lines: commit 8f43c1f6.
+        layer += config.GetString("GlowMap");
         float glowSize = config.GetFloat("GlowSize");
-        sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
+        this->sky->SetBase(layer.c_str(), (TextureLoader*)&texCache, glowSize);
         for (int i = 0; i < rings; i++) {
-            char t = "0123456789"[i / 10];
-            char o = "0123456789"[i % 10];
-            mapKey[4] = t; sizeKey[4] = t; locKey[4] = t;
-            mapKey[5] = o; sizeKey[5] = o; locKey[5] = o;
+            // 2026-12-24 (iteration 336): the digits written straight into each key (the spelling of src/unk_441370.cpp and src/unk_445e80.cpp),
+            // without locals. Previous lines: commit 8f43c1f6.
+            mapKey[4] = "0123456789"[i / 10];
+            mapKey[5] = "0123456789"[i % 10];
+            sizeKey[4] = "0123456789"[i / 10];
+            sizeKey[5] = "0123456789"[i % 10];
+            locKey[4] = "0123456789"[i / 10];
+            locKey[5] = "0123456789"[i % 10];
             layer = path;
-            const char* map = config.GetString(mapKey);
-            layer += map;
+            layer += config.GetString(mapKey);
             const ConfigVector2& s2 = config.GetVector2(sizeKey);
             ConfigVector2 size = { s2.values[0], s2.values[1] };
             const ConfigVector3& l3 = config.GetVector3(locKey);
@@ -1831,11 +1843,11 @@ void Stage::InitEnvironment(const std::string& dir)
 #define loader ((TextureLoader*)&texCache)
     std::string skid;
     skid = dir + "SkidMark1.tga";
-    Texture* sk = loader->Load(skid.c_str(), 0x40);
     // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
     // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
     // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
-    sprites908[0].texture = sk;
+    // 2026-12-24 (iteration 336): without the locals sk. Previous lines: commit 8f43c1f6.
+    sprites908[0].texture = loader->Load(skid.c_str(), 0x40);
     sprites908[0].unk24 = 4;
     sprites908[0].unk98 = 0xd;
     sprites908[0].unk9c = 2;

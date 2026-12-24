@@ -12357,3 +12357,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   ScaleBySign (5 signatures, 4 to 208 lines) and ClampAway (its constants differ between the two functions) are NOT the original's: respond_335_four_helpers.patch is numbering evidence only. Best supported lead:
   analysis/leads/respond_335_shared_helpers.patch (GripForce, ClampAbove, Invert; slot -304, ResolveContacts exact, 12 diff lines left: the n.x order in `depth` and `q.x`, the force.x add). Missing: one symbol
   fewer between loop 1 and `depth` without dropping a named scalar (dropping `eps` gives the numbers but slot -300).
+
+## Iteration 336, third part (InitEnvironment: natural source, condition computed) (2026-12-24)
+
+- Stage::InitEnvironment 0x4137c0: 6 bytes, unchanged, but eight invented locals are gone (sky, t, o, glow, map, msg, pp, sk). Correction to 335: the grid of 303 found "neutral alone, 72 lines in pairs" because the
+  inline budget (2 x body size, share = what is left / sites left) was used up exactly at `env += num`; the digits written straight into the keys add the 19 nodes that all the natural forms together need (1945 of 1943 to 1973).
+  Lesson: when natural forms fail only in pairs, compute the body size with inlsim.py before calling them wrong.
+- Condition (traced, replayed, confirmed by a diagnostic): -1 / 0xb / 1 are the 4th to 6th of the seven web numbers freed by the second region split; a batch pops in descending order, so no change of numbers helps. The
+  original needs 0xb on the LOWEST: `rings` must have no register web (live in memory) and the web of 10 must reuse a low number (23). The second holds now, the first does not. No natural construct for it is known:
+  inlined int& / int*, const int&, array of one, long, declared outside, while / break: still a web; volatile 94 lines; GetInt in the condition 530.
+- Ruled out: colour members (108 raw lines), blend pair (374), colour class (1016), digit helper (108), glow helper (20 to 80), particle helper (32 to 128), npos spellings (24, 790).
+- Checks: 2083 / 2, DIFF 0, FAILED 0; the object checks unchanged.
