@@ -556,7 +556,7 @@ struct FB1_GameView {
 #define FB1_GAME ((FB1_GameView*)g_game)
 
 // std::vector::size() as the original expands it inline (null begin -> 0).
-inline int FB1_Count(const PlayerVector& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
+inline int FB1_Count(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
 
 // original: FUN_0044e960
 // FUNCTION: RALLYTROPHY 0x44e960

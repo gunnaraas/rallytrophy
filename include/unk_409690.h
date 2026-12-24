@@ -4,25 +4,7 @@
 #include <string>
 #include <windows.h>
 
-// Base with a string (0x14 bytes; dtor 0x409690, deleting dtor 0x409700). vtable 0x4e1384.
-class NamedBase {
-public:
-    virtual ~NamedBase() {}
-    std::string m_name; // 0x04
-};
-
-// Derived (0x2c bytes; dtor 0x409720, deleting dtor 0x4096e0).
-class NamedHolder {
-public:
-    virtual ~NamedHolder();   // 0x409690
-    std::string m_name;
-};
-class NamedDerived : public NamedBase {
-public:
-    int m_unk14[2];     // 0x14
-    std::string m_str2; // 0x1c
-    int m_unk2c;
-};
+// 2026-12-24 (iteration 343): NamedBase, NamedHolder and NamedDerived were ConfigEntry and ConfigValue<std::string> (src/config.cpp). Previous lines: commit 34835ac4.
 
 // The head of a Bink video handle (binkw32): size and playback position.
 struct BinkHandle {

@@ -6,7 +6,9 @@
 #ifndef INPUT_STATE_H
 #define INPUT_STATE_H
 
-inline HudPoint& GetMouseCursor() { return *(HudPoint*)&g_mouseX; }
+#include "mouse_cursor.h"
+
+inline Vec2& GetMouseCursor() { return MouseState::cursor; }
 inline int GetLeftPressed() { return g_leftButtonPressed; }
 inline void SetLeftPressed(int pressed) { g_leftButtonPressed = pressed; }
 inline void SetRightPressed(int pressed) { g_rightButtonPressed = pressed; }

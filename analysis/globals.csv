@@ -491,8 +491,7 @@ address,name,type,evidence
 0x57b9d0,g_otherTriangleA,const float*,first vertex of the second triangle
 0x57b9d8,g_message,MSG,MSG of the message pump
 0x57b9f4,g_quitRequested,char,set when the window closes; every menu loop tests it
-0x57ba00,g_mouseX,float,cursor x written by the mouse hook
-0x57ba04,g_mouseY,float,cursor y written by the mouse hook
+0x57ba00,MouseState::cursor,Vec2,the mouse cursor (include/mouse_cursor.h): written by the mouse hook and MouseInput::SetPosition; was g_mouseX / g_mouseY
 0x57ba08,g_mouseHook,HHOOK,HHOOK of SetWindowsHookEx(WH_MOUSE)
 0x57ba0c,g_mouseHookUsers,int,reference count of the mouse hook
 0x57ba10,g_leftButtonDown,int,left button held

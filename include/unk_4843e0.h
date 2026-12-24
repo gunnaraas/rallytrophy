@@ -38,6 +38,7 @@ public:
     void SetSessionDesc(DWORD maxPlayers); // 0x485540
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
     void EmptyStub();           // 0x48e660 (another module)
+    IDirectPlay8Peer* GetPeer() const { return m_peer; }
 
     IDirectPlay8Peer* m_peer;                  // 0x000
     IDirectPlay8LobbiedApplication* m_lobby;   // 0x004

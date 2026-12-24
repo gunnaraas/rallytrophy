@@ -3,10 +3,8 @@
 // ctype<wchar_t>::id initialiser pair at 0x4b6d90; the keyboard code (0x4b6dc0..0x4b7490, pair at 0x4b7460) is the next TU (input.cpp).
 // Merging by interleave was wrong: the _$E stubs sit after this TU's pair, not between its functions.
 #include "rallytrophy.h"
-#include "vec2.h"
+#include "mouse_cursor.h"
 
-float g_mouseX;  // 0x57ba00
-float g_mouseY;  // 0x57ba04
 HHOOK g_mouseHook;  // 0x57ba08
 int g_mouseHookUsers;  // 0x57ba0c
 int g_leftButtonDown;  // 0x57ba10
@@ -48,9 +46,8 @@ MousePosition MouseInput::cursor;
 // with `static int` / `static float[2]` / `static Vec2` probes: winmain.cpp's _$E18.. become _$E19..), so the shared header
 // would renumber the static-initialiser symbols of every TU (487 `// SYMBOL: _$E` anchors in 98 files) and it flips the
 // LoadConfig 0x411600 / SaveGame::LoadSlot 0x44d6a0 reactors. MouseInput::GetPosition 0x4243c0 returns the same 0x57ba00.
-struct MouseState {
-    static Vec2 cursor;                // 0x57ba00: MouseInput's cursor
-};
+// 2026-12-24 (iteration 343): the holder is in include/mouse_cursor.h and is the only storage: the hook and the menus had g_mouseX / g_mouseY.
+// Previous lines: commit 34835ac4.
 Vec2 MouseState::cursor(0, 0);
 
 // FUNCTION: RALLYTROPHY 0x4b6ac0
@@ -95,8 +92,8 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
     int* point = (int*)data;
     switch (message) {
     case 0x200:
-        g_mouseX = (float)point[0];
-        g_mouseY = (float)point[1];
+        MouseState::cursor.x = (float)point[0];
+        MouseState::cursor.y = (float)point[1];
         break;
     case 0x201:
         g_leftButtonDown = 1;

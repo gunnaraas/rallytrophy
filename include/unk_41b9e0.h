@@ -230,6 +230,12 @@ public:
     float invMass;                      // 0x130
     float Mass() const { return mass; }        // 2026-12-23 (iteration 318): both read by Wheel::UpdateForces
     float InvMass() const { return invMass; }
+    // 2026-12-24 (iteration 343): inferred inline call sites of StageSign::Step 0x40a850 (vector::size stays a call there); the names are ours.
+    Vec3& GetPosition() { return position; }
+    const Vec3& GetVelocity() const { return vel; }
+    const Vec3& GetAngularVelocity() const { return angVel; }
+    ColHolder* GetAttach() const { return attach; }
+    void SetTimeStep(float seconds) { dt = seconds; }
     Vec3 scale;                          // 0x134
     FV3 scaleInv;                       // 0x140
 #if 0 // 2026-12-15 (iteration 218): Quat

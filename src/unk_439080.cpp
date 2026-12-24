@@ -33,7 +33,10 @@ struct A_Rect {
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
 // 2026-12-19 (iteration 275): HudPoint is a typedef of Vec2, so the parameter mangles as Vec2 (the line above is the old symbol):
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VVec2@@@Z
-A_Rect::A_Rect(Pair topLeft, HudPoint bottomRight)
+// 2026-12-24 (iteration 343): the class's own constructor, out of line as its place between the functions of this file says; the layout twin A_Rect beside an inline
+// constructor in unk_450ee0.h made two copies of it (tools/link.py --list folds). Previous lines: commit 34835ac4.
+// SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
+UIRect::UIRect(HudPoint topLeft, HudPoint bottomRight)
 {
     left = topLeft.x;
     top = topLeft.y;

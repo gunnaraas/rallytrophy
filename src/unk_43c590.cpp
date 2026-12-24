@@ -322,4 +322,4 @@ typedef void Generated_43d740();
 typedef void Generated_43d760();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void MenuManager::Draw(int) {}
+// 2026-12-24 (iteration 343): MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

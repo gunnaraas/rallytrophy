@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+#include "mouse_cursor.h"
 
 // ---- Group H2a ----
 
@@ -53,11 +54,11 @@ static const float H2b_listW = 350.0f;       // 0x4e1574
 static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the toggles end where the list does
 
 // FUNCTION: RALLYTROPHY 0x427600
-// SYMBOL: _$E29
+// SYMBOL: _$E30
 typedef void Generated_427600();
 
 // FUNCTION: RALLYTROPHY 0x427610
-// SYMBOL: _$E28
+// SYMBOL: _$E29
 typedef void Generated_427610();
 
 // The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
@@ -130,7 +131,7 @@ public:
     UIRect** unk1d0;
 };
 #define H2c_NEW(ul, lr) \
-    (rect = (UIRect*)new A_Rect(*(const Pair*)&config.GetVector2(ul), *(const HudPoint*)&config.GetVector2(lr)))
+    (rect = new UIRect(*(const Vec2*)&config.GetVector2(ul), *(const Vec2*)&config.GetVector2(lr)))
 #define H2c_ADD(ul, lr) \
     do { \
         H2c_NEW(ul, lr); \
@@ -276,7 +277,7 @@ int GameScreen11A4::Frame()
     int wait = 0;
     while (PumpMessages(wait) && !done && !clicked) {
         m_game->Update();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
@@ -583,12 +584,12 @@ typedef void Generated_4293c0();
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 
 // FUNCTION: RALLYTROPHY 0x429590
-// SYMBOL: _$E36
+// SYMBOL: _$E37
 typedef void Generated_429590();
 
 // FUNCTION: RALLYTROPHY 0x4295b0
-// SYMBOL: _$E35
+// SYMBOL: _$E36
 typedef void Generated_4295b0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void GameScreen11A4::Draw(int) {}
+// 2026-12-24 (iteration 343): GameScreen11A4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

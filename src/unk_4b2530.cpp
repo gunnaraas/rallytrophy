@@ -20,5 +20,11 @@ void ModelFile::Attach(SceneNode* obj, int parent)
 // FUNCTION: RALLYTROPHY 0x4b26f0
 // SYMBOL: ?insert@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@IABV12@II@Z
 typedef void Generated_4b26f0();
-typedef std::string& (std::string::*StringInsertSub)(unsigned int, const std::string&, unsigned int, unsigned int);
-StringInsertSub g_stringInsertSub_4b26f0 = &std::string::insert; // the address-of forces the out-of-line instance
+// Forces the instance into this object; nothing calls this function.
+// 2026-12-24 (iteration 343): was a pointer to the member, whose initialiser the original does not have. Previous lines: commit 34835ac4.
+#pragma inline_depth(0)
+void UseStringInsert(std::string& s, const std::string& other)
+{
+    s.insert(0, other, 0, std::string::npos);
+}
+#pragma inline_depth()

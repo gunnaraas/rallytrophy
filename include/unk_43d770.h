@@ -44,7 +44,7 @@ public:
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
-    virtual void Draw(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
+    virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     int Open(MenuGame* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70

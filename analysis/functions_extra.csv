@@ -409,3 +409,4 @@ entry,size,note
 0x4a4c30,23,g_archiveSignatureLength (0x56bbb8) = strlen(g_archiveSignature) + 1
 0x4a7ee0,5,fast math tables: initialiser wrapper
 0x4a7ef0,10,fast math tables (0x56bbbc): constructor call
+0x4b8580,10,"destructor of Array<SceneNode*> (operator delete of m_data), called only by the unwind funclets of DrawContext's constructor"

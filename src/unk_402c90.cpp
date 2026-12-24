@@ -138,16 +138,13 @@ void HashMap::Grow()
 }
 
 // FUNCTION: RALLYTROPHY 0x403130
-void __stdcall DestroyTrivialRange(int, int)
-{
-}
+// SYMBOL: ?_Destroy@?$vector@PAUHashNode@@V?$allocator@PAUHashNode@@@std@@@std@@IAEXPAPAUHashNode@@0@Z
+// 2026-12-24 (iteration 343): this and the next are std::vector<HashNode*>'s own helpers, called by insert in Grow; were Noop403130 and ConstructPointer. Previous lines:
+// commit 34835ac4.
+typedef void Generated_403130();
 
 // VC6 std::_Construct helper for pointer elements: copy one pointer when the destination is non-null.
 // FUNCTION: RALLYTROPHY 0x403140
-void __cdecl ConstructPointer(void** dest, void* const* value)
-{
-    if (dest) {
-        *dest = *value;
-    }
-}
+// SYMBOL: ?_Construct@std@@YAXPAPAUHashNode@@ABQAU2@@Z
+typedef void Generated_403140();
 

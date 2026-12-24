@@ -36,6 +36,7 @@ static const float B2_COLW = 400.0f;     // 0x4e171c
 
 
 #include "hud_pair.h"
+#include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct NR_Point {
     NR_Point() {}
@@ -223,7 +224,7 @@ int MenuScreenA48::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = *(HudPoint*)&g_mouseX;
+            HudPoint mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[6]->Contains(mouse)) {
@@ -311,7 +312,7 @@ int MenuScreenA48::Frame()
 // Evidence: docs/analysis/network-options-rects.md.
 void MenuScreenA48::BuildRects()
 {
-    Pair top, bottom;
+    Vec2 top, bottom;
     float y = NR_Y - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
@@ -319,39 +320,39 @@ void MenuScreenA48::BuildRects()
         bottom.x = NR_X + 960.0f;
         top.y = y + (float)i * NR_Step;
         bottom.y = y + (float)(i + 1) * NR_Step;
-        r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+        r = new UIRect(top, bottom);
         m_items.push_back(r);
     }
     top.x = NR_X;
     top.y = 607.0f;
     bottom.x = NR_X + 420.0f;
     bottom.y = NR_Step * 607.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
     top.y = NR_Y;
     bottom.y = NR_Y + 221.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    r = new UIRect(top, bottom);
     m_items.push_back(r);
 }
 
 // FUNCTION: RALLYTROPHY 0x43a360
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_43a360();
 
 // FUNCTION: RALLYTROPHY 0x43a380
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_43a380();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void MenuScreenA48::Draw(int) {}
+// 2026-12-24 (iteration 343): MenuScreenA48::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void MenuScreenA48::Release()

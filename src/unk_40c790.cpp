@@ -871,30 +871,25 @@ Stage::Stage(int a, int b, int c, int d)
 
 
 // FUNCTION: RALLYTROPHY 0x40eb80
-// SYMBOL: ??1StageSceneOut@@QAE@XZ
+// SYMBOL: ??1StageScene@@QAE@XZ
 // Out-of-line copy of the inline StageScene destructor (the unwind thunks of Stage's constructor and destructor call
 // it); the ten empty-destructor members reproduce the original unwind state 9 for the member at 0x7c.
-class StageSceneOut {
-public:
-    ~StageSceneOut();
-#if 0 // 2026-12-15 (iteration 219): the members are StageScene's now (unk_40c830.h)
-    BYTE pad0[0x28 - 10];
-    SceneDt dt0, dt1, dt2, dt3, dt4, dt5, dt6, dt7, dt8, dt9;
-    BYTE pad28[0x7c - 0x28];
-    SceneObj7c obj7c;
-#endif
-    BYTE pad0[8];
-    SceneDt4 m08;
-    Vec3 m0c, m18, m24, m30, m3c;
-    SceneDt8 shadowRange, shadowScale;
-    SceneColor particleColor;
-    SceneColor interiorWindowColor;
-    int lensFlare;
-    std::string lensFlareSettings;
-};
-StageSceneOut::~StageSceneOut()
-{
-}
+// 2026-12-24 (iteration 343): it is the implicit destructor of StageScene (include/unk_40c830.h) itself; the copy StageSceneOut is gone. Previous lines: commit 34835ac4.
+typedef void Generated_40eb80();
+
+// 2026-12-24 (iteration 343): the next three are vector members that Stage's constructor and destructor use; were Vec48::Clear, Vec24::Clear and DwordVec::Size in
+// unk_414330.cpp. Previous lines: commit 34835ac4.
+// FUNCTION: RALLYTROPHY 0x4143e0
+// SYMBOL: ??1?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAE@XZ
+typedef void Generated_4143e0();
+
+// FUNCTION: RALLYTROPHY 0x414420
+// SYMBOL: ??1?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAE@XZ
+typedef void Generated_414420();
+
+// FUNCTION: RALLYTROPHY 0x414460
+// SYMBOL: ?size@?$vector@PAUCheckpoint@@V?$allocator@PAUCheckpoint@@@std@@@std@@QBEIXZ
+typedef void Generated_414460();
 
 static inline void ReleaseSample(const SoundSource* source)
 {

@@ -177,6 +177,7 @@ struct C_Str {
 // ---- from group draft V4 ----
 #include "hud_pair.h"
 #include "game_options.h"
+#include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct SMD_Point {
     SMD_Point() {}
@@ -711,7 +712,7 @@ int ServiceMenu::Frame()
         if (g_race.networkGame) {
             g_race.netRace->ServiceNetwork();
         }
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         m_game->Update();
         if (first) {
             first = 0;
@@ -1027,7 +1028,7 @@ int ServiceMenu::Frame()
             }
         }
         if (mode == 2) {
-            float x = g_mouseX;
+            float x = MouseState::cursor.x;
             float lo = SMD_TUNEX * g_screenScaleX;
             if (x < lo) {
                 x = lo;
@@ -1574,7 +1575,7 @@ void ServiceMenu::BuildRects()
     int i;
     int n;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = SMD_TOP - 10.0f;
     n = 0;
@@ -1584,7 +1585,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_TABX;
         a.y = i * SMD_PITCH + shift + top;
         b.y = (i + 1) * SMD_PITCH + shift + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         if (((i == 1 || i == 2) && g_race.arcadeMode && !g_race.networkGame) || ((g_race.gameMode || g_race.networkGame) && i == 3) ||
             (g_race.networkGame && i == 2 && !g_race.damageEnabled) || (i == 2 && (g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE))) {
             rect->enabled = 0;
@@ -1597,7 +1598,7 @@ void ServiceMenu::BuildRects()
     a.x = SMD_TABX;
     a.y = 607.0f;
     b.y = SMD_PITCH * 607.0f;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     n++;
     rowRectFirst = n;
@@ -1608,7 +1609,7 @@ void ServiceMenu::BuildRects()
         a.x = SMD_ROWX;
         a.y = i * SMD_PITCH + top;
         b.y = (i + 1) * SMD_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
     tuneRectFirst = n;
@@ -1617,7 +1618,7 @@ void ServiceMenu::BuildRects()
         a.y = SMD_TUNEY;
         b.x = (i + 1) * 80.8f + SMD_TUNEX;
         b.y = SMD_TUNEY + 32.0f;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }
@@ -1708,9 +1709,9 @@ void ServiceMenu::Draw(int skipPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x44b900
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_44b900();
 
 // FUNCTION: RALLYTROPHY 0x44b920
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_44b920();

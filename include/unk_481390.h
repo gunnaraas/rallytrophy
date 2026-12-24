@@ -900,6 +900,19 @@ public:
     int GetRoundState() const { return roundState; }
     int GetStartSlotAssigned() const { return startSlotAssigned; }
     void SetSplitTime(int i, int time) { splitTimes[i] = time; }
+    void SetActive(int value) { active = value; }
+    // 2026-12-24 (iteration 343): these are the inline call sites of NetRace::ServiceNetwork 0x4831c0: 28 or more after its last m_removed.resize(0) make the compiler
+    // call vector::size and vector::erase there, as the original does (was the class PlayerVector with out-of-line stand-ins).
+    DWORD GetId() const { return id; }
+    int IsHost() const { return isHost; }
+    int IsLocal() const { return local; }
+    int GetState() const { return state; }
+    int GetHostClockOffset() const { return hostClockOffset; }
+    int GetReportedClockOffset() const { return reportedClockOffset; }
+    int GetAuthFlags() const { return authFlags; }
+    void SetAuthFlags(int value) { authFlags = value; }
+    int* GetChallenge() { return &challenge; }
+    const char* GetChatText() const { return chatText; }
 
     char name[0x20];                   // 0x00
     int nationality;                   // 0x20
@@ -968,68 +981,7 @@ public:
     float* aiTable;                    // 0x1a84: 50 floats of AI skill data (object size 0x1a88)
 };
 
-// std::vector wrappers whose size() and erase() the original calls out of
-// line (0x414460, 0x484380) from an inlined resize(0); the members are
-// defined out of line in unk_481390.cpp under auto_inline(off).
-class PlayerVector : public std::vector<Player*> {
-public:
-    void Resize(unsigned int n, Player* const& x = (Player*)0)
-    {
-        if (n && Size() < n) {
-            insert(end(), n - Size(), x);
-        } else if (n < Size()) {
-            Erase(begin() + n, end());
-        }
-    }
-    unsigned int Size() const;
-    iterator Erase(iterator first, iterator last);
-    void Destroy(iterator first, iterator last);
-    void Insert(iterator pos, unsigned int n, Player* const& x); // the shared fill-insert instance (0x4bc680), out of line
-    void PushBack(Player* const& x) { Insert(end(), 1, x); }
-    // resize(n) with size() inline: the default argument gives the zeroed stack slot before the erase.
-    void ResizeA(unsigned int n, Player* const& x = (Player*)0)   // erase out of line (0x484380)
-    {
-        if (size() < n) {
-            insert(end(), n - size(), x);
-        } else if (n < size()) {
-            Erase(begin() + n, end());
-        }
-    }
-    iterator EraseOut(iterator first, iterator last) // erase(first, last) with _Destroy out of line
-    {
-        iterator s = std::copy(last, end(), first);
-        Destroy(s, end());
-        _Last = s;
-        return first;
-    }
-    void EraseY(unsigned int n, Player* const& x = (Player*)0)
-    {
-        if (n < size()) {
-            EraseOut(begin() + n, end());
-        } else if (size() < n) {
-            insert(end(), n - size(), x); // dead for n == 0, but keeps the default-argument temporary
-        }
-    }
-    void Erase1(iterator pos)          // erase(pos) with _Destroy out of line
-    {
-        std::copy(pos + 1, end(), pos);
-        Destroy(_Last - 1, _Last);
-        --_Last;
-    }
-};
-class IntVector : public std::vector<int> {
-public:
-    void Resize(unsigned int n, const int& x = 0)
-    {
-        if (n && Size() < n) {
-            insert(end(), n - Size(), x);
-        } else if (n < Size()) {
-            Erase(begin() + n, end());
-        }
-    }
-    unsigned int Size() const;
-    iterator Erase(iterator first, iterator last);
-};
+// 2026-12-24 (iteration 343): PlayerVector and IntVector were std::vector<Player*> and std::vector<int>. Previous lines: commit 34835ac4.
 
 // A line of the race-mode base's standings table at 0x7b0 (0x14 bytes).
 struct RaceEntry {
@@ -1087,6 +1039,8 @@ struct NameSlot {
 // The race-mode base class (module at 0x485bb0). 30 virtual slots.
 class RaceMode {
 public:
+    // 2026-12-24 (iteration 343): the wrapper's own share of the inline budget is too small for vector::size: StageSign::Step 0x40a850 calls it (0x414460).
+    int CountPlayers() const { return m_players.size(); }
     RaceMode();                        // 0x485bb0
     virtual ~RaceMode();               // slot 0; 0x485da0
     virtual void Update(int dt) = 0;   // slot 1 (2026-12-24, iteration 339: slots 1, 4 and 5 are pure, __purecall in the vtable)
@@ -1150,12 +1104,13 @@ public:
     virtual void SetRemovalAllowed(int value); // slot 28
     virtual void SendState(int state); // slot 29
 
-    PlayerVector m_players;            // 0x04
-    PlayerVector m_localPlayers;       // 0x14
+    std::vector<Player*> m_players;            // 0x04
+    std::vector<Player*> m_localPlayers;       // 0x14
     Player* m_localPlayer;             // 0x24
     void SetStage(int rally, int stage) { m_rally = rally; m_stageNumber = stage; }
     int GetRally() const { return m_rally; }
     int GetStage() const { return m_stageNumber; }
+    void SetLocalPlayer(Player* player) { m_localPlayer = player; }
     int m_rally;                       // 0x28
     int m_stageNumber;                 // 0x2c
     Stage* m_stage;                    // 0x30
@@ -1331,6 +1286,7 @@ class NetRace : public RaceMode {
 public:
     NetRace();                         // 0x481390
     virtual ~NetRace();                // 0x4815a0
+    int IsHost() const { return m_host; } // 2026-12-24 (iteration 343): an inline call site after push_back in AddPlayer / RemovePlayer keeps vector::insert a call there
     virtual void Lock();               // 0x4824b0
     virtual void Unlock();             // 0x4824c0
     virtual int IsPlayerActive(Player* player); // 0x483d60 [0x38]
@@ -1401,9 +1357,9 @@ public:
     int lastSentStage;                 // 0x880
     Player* m_hostPlayer;              // 0x884
     CRITICAL_SECTION m_lock;           // 0x888
-    PlayerVector m_removed;            // 0x8a0
+    std::vector<Player*> m_removed;            // 0x8a0
     std::vector<int> unk8b0;           // 0x8b0
-    IntVector removeQueue;             // 0x8c0
+    std::vector<int> removeQueue;             // 0x8c0
     int frameDeltaCount;               // 0x8d0
     int frameDeltaPos;                 // 0x8d4
     int frameDeltas[8];                // 0x8d8
@@ -1473,9 +1429,6 @@ extern int g_sortedPlayerCount;               // players sorted by stage time [0
 extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
-int ComparePlayers1884(const void* a, const void* b);
-int ComparePlayersStanding(const void* a, const void* b);
-int ComparePlayersTotal(const void* a, const void* b);
 // Race session loop state (0x493650).
 extern int g_cameraViews[];             // camera view per DAT_00501328 [0x4ffab8]
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]

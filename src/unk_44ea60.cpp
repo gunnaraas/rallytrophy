@@ -370,27 +370,27 @@ void SlotMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = A_TOP - 20.0f;
     b.x = 420.0f + A_LEFT;
     a.x = A_LEFT;
     a.y = top;
     b.y = A_PITCH + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     b.x = A_LEFT + 200.0f;
     a.x = A_LEFT;
     a.y = A_BACKY - 10.0f;
     b.y = A_BACKY + A_PITCH;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = 430.0f + A_COLX;
         a.x = A_COLX;
         a.y = i * A_PITCH + top;
         b.y = (i + 1) * A_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
 }
@@ -595,11 +595,11 @@ void SlotMenu::Draw(int skipPresent)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x450eb0
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_450eb0();
 
 // FUNCTION: RALLYTROPHY 0x450ed0
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_450ed0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

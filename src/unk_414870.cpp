@@ -88,7 +88,7 @@ void Stage::AddPoint()
     TrackBody* body = o->body;
     Vec3 pos(body->m.translation());
     TrackPoint* p = trackPoints.begin();
-    Vec3 d = pos - *(Vec3*)p[i].pos;
+    Vec3 d = pos - p[i].matrix.Position();
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
@@ -101,6 +101,18 @@ void Stage::AddPoint()
 
 // 2026-12-24 (iteration 336): CpStage was the Stage, its CpCell the TimedLists of the grid cell (StageLoader::lists, include/unk_40c280.h). Previous lines: commit f36ec135.
 
+// The checkpoint handed out when there is none: the layout of Checkpoint (include/unk_481390.h) in plain floats. 2026-12-24 (iteration 343): was TrackPoint, whose matrix has a
+// constructor and a destructor; a Checkpoint itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
+struct DefaultCheckpoint {
+    float m[12];                          // 0x00 matrix rows
+    float pos[3];                         // 0x30
+    float m3c;                            // 0x3c
+    float distance;                       // 0x40
+    int index;                            // 0x44
+    DefaultCheckpoint() {}
+    ~DefaultCheckpoint() {}
+};
+
 // Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // FUNCTION: RALLYTROPHY 0x414dc0
 // 2026-12-22 (iteration 303): exact, no steering. The count is one local used by the guard and by the clamp: a global register web that is split
@@ -109,7 +121,7 @@ void Stage::AddPoint()
 // History: analysis/history/unk_414870.md
 Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
 {
-    static TrackPoint def;
+    static DefaultCheckpoint def;
     TimedLists* lists = &Cell(&position->x)->lists;   // d holds the checkpoints that pass through the cell
     int count = checkpointCount;
     if (count != 0 && lists->d.size() != 0) {

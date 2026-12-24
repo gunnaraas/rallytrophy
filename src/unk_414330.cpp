@@ -1,29 +1,6 @@
 #include "stage.h"
 #include "unk_474c50.h"
 
-struct Elem48 { Elem48(); ~Elem48(); char pad[0x48]; }; // dtor 0x402c90
-struct Elem24 { Elem24(); ~Elem24(); char pad[0x24]; }; // dtor 0x402c90 (same shared helper)
-
-struct Vec48 {
-    int pad0;
-    Elem48* first;
-    Elem48* last;
-    Elem48* end;
-    void Clear(); // 0x4143e0
-};
-struct Vec24 {
-    int pad0;
-    Elem24* first;
-    Elem24* last;
-    Elem24* end;
-    void Clear(); // 0x414420
-};
-struct DwordVec {
-    int pad0;
-    int* first;
-    int* last;
-    int Size(); // 0x414460
-};
 // 2026-12-24 (iteration 340): Holder6b0 was the Stage (obj6b0, its weather effect). Previous lines: commit a8c87605.
 
 // FUNCTION: RALLYTROPHY 0x414330
@@ -63,38 +40,7 @@ int SceneSphere::Contains(const float* p, float extra) const
     return *(int*)&d2 <= *(int*)&rr2;
 }
 
-// FUNCTION: RALLYTROPHY 0x4143e0
-void Vec48::Clear()
-{
-    for (Elem48* p = first; p != last; ++p) {
-        p->~Elem48();
-    }
-    operator delete(first);
-    first = 0;
-    last = 0;
-    end = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x414420
-void Vec24::Clear()
-{
-    for (Elem24* p = first; p != last; ++p) {
-        p->~Elem24();
-    }
-    operator delete(first);
-    first = 0;
-    last = 0;
-    end = 0;
-}
-
-// FUNCTION: RALLYTROPHY 0x414460
-int DwordVec::Size()
-{
-    if (first == 0) {
-        return 0;
-    }
-    return last - first;
-}
+// 2026-12-24 (iteration 343): 0x4143e0, 0x414420 and 0x414460 are vector members emitted by unk_40c790.cpp (their markers are there). Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x414480
 // 2026-12-24 (iteration 343): std::string::_Nullstr(); its static is the zero byte at 0x4e1344.
@@ -125,16 +71,8 @@ void SpriteList::RemoveNodeDelete(Node* node)
     m_count--;
 }
 
-#pragma comment(linker, "/alternatename:?Grow@StMsg@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Tidy@StMsg@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?AssignCall@StMsg@@QAEAAV1@PBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
-#pragma comment(linker, "/alternatename:?MaxSize@StMsg@@QBEIXZ=?max_size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ")
-#pragma comment(linker, "/alternatename:?Eos@StMsg@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-#pragma comment(linker, "/alternatename:?Copy@StMsg@@QAEXI@Z=?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-Elem48::~Elem48() {}
-Elem24::~Elem24() {}
 
 // The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
 void SpriteList::RemoveNode(Node* node) // 0x414490

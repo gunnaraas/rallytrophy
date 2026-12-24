@@ -61,6 +61,7 @@ public:
 // 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 #include "config_type.h"
+#include "mouse_cursor.h"
 ConfigKey g_soundMenuKeys[34] = {   // 0x4fa330
     { "EngineText_UpperLeft", CONFIG_VECTOR2 },
     { "EngineText_LowerRight", CONFIG_VECTOR2 },
@@ -255,7 +256,7 @@ int SoundMenu::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = *(HudPoint*)&g_mouseX;
+            HudPoint mouse = MouseState::cursor;
             if (m_items[7]->Contains(mouse)) {
                 dir--;
             }
@@ -378,15 +379,15 @@ void SoundMenu::LoadLayout()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452350
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_452350();
 
 // FUNCTION: RALLYTROPHY 0x452370
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_452370();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void SoundMenu::Draw(int) {}
+// 2026-12-24 (iteration 343): SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void SoundMenu::Release()

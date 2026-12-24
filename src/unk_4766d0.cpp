@@ -111,10 +111,8 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 }
 
 // FUNCTION: RALLYTROPHY 0x477080
-void WindowRain::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
-{
-    Render(device, camera);
-}
+// SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
+typedef void Generated_477080();
 
 // Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
 static __forceinline void SetVec(Vec3* v, float x, float y, float z)

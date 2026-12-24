@@ -48,7 +48,7 @@ public:
     void AddView(int unused, const Vec3* position, float a, float b, float c, float d); // 0x476b70
     void Init(RainScene* scene);       // 0x476be0
     void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0
-    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // 0x477080
+    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class, 2026-12-24, iteration 343: folded with the other Draw bodies of this kind)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4770a0
 
     Sprite sprite;                     // 0x124

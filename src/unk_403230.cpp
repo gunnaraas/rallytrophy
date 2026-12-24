@@ -157,11 +157,7 @@ struct Col403 {                                      // packed ARGB colour with 
 };
 #endif
 
-struct Pt403 {
-    float x, y;
-    Pt403();
-    ~Pt403();
-};
+// 2026-12-24 (iteration 343): Pt403, with its own out-of-line empty constructor and destructor, was Vec2. Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
@@ -189,8 +185,8 @@ void LoadScreen::Draw(float t)
         g_game->Update();
         lastDraw = now;
         if ((char)g_renderDevice->m_active) {
-            Pt403 pos[4];
-            Pt403 uv[4];
+            Vec2 pos[4];
+            Vec2 uv[4];
             Color white(0xffffffff);
             float sx = g_renderDevice->GetWidth() * 0.0009765625f;
             float sy = g_renderDevice->GetHeight() * 0.0013020833721384406f;
@@ -222,7 +218,7 @@ void LoadScreen::Draw(float t)
                 front->Draw(g_renderDevice, 0);
                 g_renderDevice->SetMaterial(quad);
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
-                g_renderDevice->DrawTexturedQuad((HudPoint*)pos, (HudPoint*)uv, white, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad(pos, uv, white, 1.0f, 1.0f);
                 // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
                 // fakematch (resolved 2026-12-24, iteration 338: with SetScale no local is needed. Previous lines: commit 4b5812f9): 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
                 // sx / sy; writing font-> directly is 7 bytes off (one load moved).
@@ -241,6 +237,3 @@ void LoadScreen::Draw(float t)
 // std::string::append(const char*, size_t)
 typedef void Inst_403ba0();
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-Pt403::Pt403() {}
-Pt403::~Pt403() {}

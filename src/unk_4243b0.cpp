@@ -24,8 +24,8 @@
 #include "hud_prims.h"
 #include "unk_4303e0.h"
 #include "config_type.h"
+#include "mouse_cursor.h"
 
-extern float g_mouseX;  // 0x57ba00
 // The input object DAT_0056b0b4 (class T_56b0b4 in unk_495640.h, which conflicts with rallytrophy.h).
 // 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 // 2026-12-24 (iteration 336): InputConfig was the ControllerInput. Previous lines: commit f36ec135.
@@ -53,9 +53,10 @@ void MenuScreen8DC::SetValue120(int v)
 // 2026-12-19 (iteration 275): MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in
 // rallytrophy.h); the cursor 0x57ba00 is MouseInput's static cursor (declared in src/input_mouse.cpp's TU only, see there; its
 // first float is DAT_0057ba00). Old text below the function.
+// 2026-12-24 (iteration 343): the cursor itself, include/mouse_cursor.h. Previous lines: commit 34835ac4.
 Vec2* MouseInput::GetPosition()
 {
-    return (Vec2*)&g_mouseX;
+    return &MouseState::cursor;
 }
 #if 0
 HudPoint* __stdcall GetMousePosition()
@@ -443,8 +444,8 @@ HudPoint UIRect::GetBottomRight()
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void MenuScreen8DC::Draw(int) {}
-void WrappedGlyphFont::SetColor(DWORD argb) { color.value = argb; }
+// 2026-12-24 (iteration 343): MenuScreen8DC::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// 2026-12-24 (iteration 343): the DWORD overload of WrappedGlyphFont::SetColor takes a Color and is defined in the class (include/glyph_font.h).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void MenuScreen8DC::Release()

@@ -322,7 +322,7 @@ typedef void Generated_4275d0();
 typedef void Generated_4275f0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void GameScreen2DD4::Draw(int) {}
+// 2026-12-24 (iteration 343): GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void GameScreen2DD4::Release()

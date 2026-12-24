@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+#include "mouse_cursor.h"
 
 // ---- Group H4a ----
 // The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
@@ -332,7 +333,7 @@ int GameScreen1E9C::Frame()
     int wait = 0;
     while (PumpMessages(wait) && !done) {
         m_game->Update();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
@@ -393,7 +394,7 @@ int GameScreen1E9C::Frame()
             m_selected = hit;
         }
         if (g_leftButtonPressed) {
-            HudPoint click = *(HudPoint*)&g_mouseX;
+            HudPoint click = MouseState::cursor;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[6]->Contains(*g_mouseInput->GetPosition());
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -578,7 +579,7 @@ public:
 // History: analysis/history/unk_42c2b0.md
 void GameScreen1E9C::BuildRects()
 {
-    Pair a;
+    Vec2 a;
     HudPoint b;
     UIRect* rect;
     float top = H4c_base - 20.0f;
@@ -586,49 +587,49 @@ void GameScreen1E9C::BuildRects()
     a.x = H4c_x;
     a.y = top;
     b.y = H4a_step + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     std::vector<UIRect*>& items = m_items;
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + top;
     b.y = H4a_step + H4a_step + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step + H4a_step + top;
     b.y = H4a_step * 3.0f + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     ((H4c_Vec&)items).insert(((H4c_Vec&)items).end(), 1, rect);
     b.x = H4c_w + H4c_x;
     a.x = H4c_x;
     a.y = H4a_step * 3.0f + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     items.push_back(rect);
     b.x = H4c_x + 200.0f;
     a.x = H4c_x;
     a.y = H4a_backY - 10.0f;
     b.y = H4a_backY + H4a_step;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     items.push_back(rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     items.push_back(rect);
     b.x = (a.x = H4b_valueX - 8.0f) + H4c_btn;
     a.y = H4a_step + top;
     b.y = H4a_step * 4.0f + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     items.push_back(rect);
     b.y = H4a_step + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     items.push_back(rect);
 }
 
@@ -759,12 +760,12 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x42e900
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_42e900();
 
 // FUNCTION: RALLYTROPHY 0x42e920
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_42e920();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void GameScreen1E9C::Draw(int) {}
+// 2026-12-24 (iteration 343): GameScreen1E9C::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

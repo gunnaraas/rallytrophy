@@ -46,19 +46,19 @@ void CarBody::SetScale(Vec3 s)
 static Color g_opaqueBlack(0xff000000);  // 0x50892c
 
 // FUNCTION: RALLYTROPHY 0x4205a0
-// SYMBOL: _$E31
+// SYMBOL: _$E32
 void Anchor4205a0();
 
 // FUNCTION: RALLYTROPHY 0x4205b0
-// SYMBOL: _$E28
+// SYMBOL: _$E29
 void Anchor4205b0();
 
 // FUNCTION: RALLYTROPHY 0x4205c0
-// SYMBOL: _$E30
+// SYMBOL: _$E31
 void Anchor4205c0();
 
 // FUNCTION: RALLYTROPHY 0x4205d0
-// SYMBOL: _$E29
+// SYMBOL: _$E30
 void Anchor4205d0();
 
 // FUNCTION: RALLYTROPHY 0x4242a0
@@ -128,45 +128,21 @@ DWORD* PtrArray::At(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x424300
-// SYMBOL: ??0Pair@@QAE@ABU0@@Z
+// SYMBOL: ??0Vec2@@QAE@ABV0@@Z
 // 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
-Pair::Pair(const Pair& other)
-{
-    x = other.x;
-    y = other.y;
-}
-// The same code for a Vec2 (folded).
-Pair::Pair(const Vec2& other)
-{
-    x = other.x;
-    y = other.y;
-}
+// 2026-12-24 (iteration 343): it is Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up; the stand-in Pair, which made a second
+// copy of it (tools/link.py --list folds), is gone. Previous lines: commit 34835ac4.
+typedef void Generated_424300();
 
+// 2026-12-24 (iteration 343): the next two are the helpers of std::vector<UIRect*>::insert, which this file expands; were the hand-written Fun_00424320 / Fun_00424350.
+// Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x424320
-DWORD* __stdcall Fun_00424320(DWORD* f, DWORD* l, DWORD* d)
-{
-    if (f != l) {
-        do {
-            if (d != 0) {
-                *d = *f;
-            }
-            f++;
-            d++;
-        } while (f != l);
-    }
-    return d;
-}
+// SYMBOL: ?_Ucopy@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEPAPAVUIRect@@PBQAV3@0PAPAV3@@Z
+typedef void Generated_424320();
 
 // FUNCTION: RALLYTROPHY 0x424350
-void __stdcall Fun_00424350(DWORD* d, unsigned int n, DWORD* x)
-{
-    for (; n > 0; n--) {
-        if (d != 0) {
-            *d = *x;
-        }
-        d++;
-    }
-}
+// SYMBOL: ?_Ufill@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEXPAPAVUIRect@@IABQAV3@@Z
+typedef void Generated_424350();
 
 // FUNCTION: RALLYTROPHY 0x4205e0
 StageScreen::StageScreen()
@@ -1133,4 +1109,4 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void StageScreen::Draw(int) {}
+// 2026-12-24 (iteration 343): StageScreen::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

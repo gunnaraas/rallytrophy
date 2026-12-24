@@ -133,3 +133,15 @@ type, make up or bypass it. With that file in both folders the comparison can go
 4. ~~zlib with the original's compiler options~~ (done 2026-12-24: `/Od`, linked as a library: 28 functions exact, same size and order), and the SDK import libraries of the original (16 objects by a newer implib: they decide the order inside the import tables).
 5. All data in source, in the original's order, with the unused tables (0x500e9c..0x5012d0).
 6. The time stamp, and the sections SecuROM added: the comparison target is the linker's output, which only the protected file is left of; 20 KB of its .text are stored encrypted and its import calls redirected.
+
+## Update 2026-12-24 (iteration 343)
+
+Points 2 to 5 above are done: `runtime_error` everywhere, one `MouseState::cursor` (include/mouse_cursor.h), no `#define private public`, and 0x4b8580 is
+`Array<SceneNode*>`'s destructor (10 bytes, emitted by unk_4b7a40.cpp). Ordered link: **7 places, +16 / -144 bytes** (was 31, +3888 / -752); 2096 of 2111 functions
+placed, 2095 in order; initialisers 274 against 265.
+
+- Most second copies were stand-ins with an out-of-line body beside the real inline or template one. With the real class the call or expansion follows from the
+  number of inline call sites (accessors) in the caller: NetRace, StageSign::Step and RainEffect::Update are exact with plain `std::vector`.
+- An address of a function (qsort) that is `inline` and defined after its use gives an inline-kind body in place: 0x482850 beside 0x485ad0.
+- Left: the guards 0x40c4f0 and 0x4a4ab0 of two units we lack, the import thunk 0x4a4b06, the empty 0x495640 that the original does not fold with 0x48e660
+  (`static` does not separate them), and the order of 0x403c90 (out-of-line empty constructors) against 0x490ad0 (inline ones).

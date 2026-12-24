@@ -30,6 +30,7 @@
 // ---- Group FA-1 ----
 // A 2D point whose copy constructor is out of line (0x424300).
 #include "hud_pair.h"
+#include "mouse_cursor.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct FA1_Point {
     FA1_Point() {}
@@ -151,7 +152,7 @@ int ReplayMenu::Frame()
     while (PumpMessages(wait) && !done && !picked) {
         int hit;
         m_game->Update();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
@@ -280,27 +281,27 @@ void ReplayMenu::BuildRects()
 {
     float top;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = FA1_TOP - 20.0f;
     b.x = 420.0f + FA1_LEFT;
     a.x = FA1_LEFT;
     a.y = top;
     b.y = FA1_PITCH + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     b.x = FA1_LEFT + 200.0f;
     a.x = FA1_LEFT;
     a.y = FA1_BACKY - 10.0f;
     b.y = FA1_BACKY + FA1_PITCH;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = 430.0f + FA1_COLX;
         a.x = FA1_COLX;
         a.y = i * FA1_PITCH + top;
         b.y = (i + 1) * FA1_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
 }
@@ -452,11 +453,11 @@ void ReplayMenu::Draw(int skipPresent)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x44d230
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_44d230();
 
 // FUNCTION: RALLYTROPHY 0x44d250
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_44d250();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

@@ -491,7 +491,7 @@ void MenuScreen::DrawCursor(HudPoint position)
 }
 
 // FUNCTION: RALLYTROPHY 0x438f90
-int MenuScreen::HitTest(Pair position, int first, int last)
+int MenuScreen::HitTest(Vec2 position, int first, int last)
 {
     int end;
     if (first == -1) {

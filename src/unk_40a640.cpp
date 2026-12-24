@@ -197,27 +197,27 @@ void StageSign::Step(int dt)
 {
     time += dt;
     int hits = 0;
-    for (int i = 0; i < (int)race->m_players.Size(); i++) {
+    for (int i = 0; i < race->CountPlayers(); i++) {
         Player* it = PlayerAt(race, i);
         if (!race->IsPlayerActive(it)) continue;
-        if (PlayerAt(race, i)->roundState == 3) continue;
-        if (PlayerAt(race, i)->roundState == 2) continue;
-        Car* car = it->car;
+        if (PlayerAt(race, i)->GetRoundState() == 3) continue;
+        if (PlayerAt(race, i)->GetRoundState() == 2) continue;
+        Car* car = it->GetCar();
         CarBody* a = body;
         CarBody* b = car->body;
-        Vec3 d = a->position; d -= b->position;
+        Vec3 d = a->GetPosition(); d -= b->GetPosition();
         // 2026-12-24 (iteration 335): one expression. Previous lines: commit e8b2e06c.
         float distSq = d.y * d.y + (d.z * d.z + d.x * d.x);
         if (distSq > 1000.0f) continue;
         // 2026-12-19 (iteration 274): the boxes are the holders' SceneBounds (previous line `if (FUN_004ad1d0((float*)a->attach + 1,
         // (float*)b->attach + 1, a->local.m, b->local.m, &a->position.x, &b->position.x)) {`: commit 893319e).
         // 2026-12-22 (iteration 310): the holders are locals as in Car::CollideWithCar 0x458590 (box pointer locals: see the note above Step).
-        ColHolder* holderA = a->attach;
-        ColHolder* holderB = b->attach;
+        ColHolder* holderA = a->GetAttach();
+        ColHolder* holderB = b->GetAttach();
         // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
         float* boxA = &holderA->box.a.x;
         float* boxB = &holderB->box.a.x;
-        if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
+        if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
         car->stageRef.applied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
@@ -231,8 +231,8 @@ void StageSign::Step(int dt)
     }
     if (active) {
         CarBody* a = body;
-        Vec3 v0 = a->vel;
-        Vec3 w0 = a->angVel;
+        Vec3 v0 = a->GetVelocity();
+        Vec3 w0 = a->GetAngularVelocity();
 #if 0 // 2026-12-19 (iteration 274): the box is the holder's SceneBounds (U40A850Box retired, include/unk_40a850.h). Old lines:
         U40A850Box* bx = (U40A850Box*)a->attach;
         float* m = a->local.m;
@@ -242,7 +242,7 @@ void StageSign::Step(int dt)
 #if 0 // 2026-12-20 (iteration 282): the body matrix as its SceneTransform (rows through SceneTransform::Row; bytes identical). Old line (f3876b9):
         float* m = a->local.m;
 #endif
-        ColHolder* bx = a->attach;
+        ColHolder* bx = a->GetAttach();
         SceneTransform& m = a->local;
         Vec3 lo = bx->box.a;
         Vec3 hi = bx->box.b;
@@ -269,7 +269,7 @@ void StageSign::Step(int dt)
 #if 0 // 2026-12-20 (iteration 282): m is the SceneTransform. Old line (f3876b9):
         XformT(&mn.x, &lo.x, m, &a->position.x);
 #endif
-        XformT(&mn.x, &lo.x, m.m, &a->position.x);
+        XformT(&mn.x, &lo.x, m.m, &a->GetPosition().x);
         mx = mn;
         ExtendAxis(ax.x, mn.x, mx.x);
         ExtendAxis(ax.y, mn.y, mx.y);
@@ -330,14 +330,14 @@ void StageSign::Step(int dt)
         st->CollectNearPoint(&U40A850Pool::Shared, &sp);
 
         CarBody* c = body;
-        c->dt = (float)dt * 0.001f;
+        c->SetTimeStep((float)dt * 0.001f);
         // 2026-12-24 (iteration 335): the gravity vector is built with its y (was zero, then g.y assigned). Previous lines: commit e8b2e06c.
         Vec3 g(0.0f, c->Mass() * -14.715f, 0.0f);
 #if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
         SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
 #endif
         c->force += g;
-        Vec3 dir = c->vel;
+        Vec3 dir = c->GetVelocity();
         float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
             dir *= 1.0f / dir.Length(); // 2026-12-24 (iteration 335): the member operator (was the free helper Scale).
@@ -358,10 +358,10 @@ void StageSign::Step(int dt)
         }
         c->IntegrateRotation();
         c->Damp(0.1f, 0.15f);
-        float a1 = c->vel.x, a2 = c->vel.y;
+        float a1 = c->GetVelocity().x, a2 = c->GetVelocity().y;
         // 2026-12-23 (iteration 319): b / dv / dw are Vec3 (same bytes). Previous lines: commit 73a3db46.
-        Vec3 b = c->angVel; // 2026-12-24 (iteration 335): was copied per member. Previous lines: commit e8b2e06c.
-        float a3 = c->vel.z;
+        Vec3 b = c->GetAngularVelocity(); // 2026-12-24 (iteration 335): was copied per member. Previous lines: commit e8b2e06c.
+        float a3 = c->GetVelocity().z;
         Vec3 dv; dv.x = a1 - v0.x; dv.y = a2 - v0.y; dv.z = a3 - v0.z;
         Vec3 dw; dw.x = b.x - w0.x; dw.y = b.y - w0.y; dw.z = b.z - w0.z;
         if (a1 * a1 + a2 * a2 + a3 * a3 < 0.001f && b.SquaredLength() < 0.001f &&

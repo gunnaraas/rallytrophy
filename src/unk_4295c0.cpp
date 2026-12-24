@@ -107,6 +107,7 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
 // Inline-budget ballast (as B3_Nop in unk_43f9e0.cpp): VC6 spends its inline budget from the last call site
 // backwards, so these shift which push_back sites expand and how deeply.
 #include "hit_rects.h"
+#include "mouse_cursor.h"
 
 
 
@@ -353,7 +354,7 @@ int MenuScreen2A8::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = *(HudPoint*)&g_mouseX;
+            HudPoint mouse = MouseState::cursor;
             if (m_items[9]->Contains(mouse)) {
                 dir--;
             }
@@ -544,15 +545,15 @@ void MenuScreen2A8::LoadLayout()
 }
 
 // FUNCTION: RALLYTROPHY 0x42c280
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_42c280();
 
 // FUNCTION: RALLYTROPHY 0x42c2a0
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_42c2a0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void MenuScreen2A8::Draw(int) {}
+// 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
 void MenuScreen2A8::Release()

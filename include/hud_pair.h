@@ -23,12 +23,6 @@ struct Pair {
 
 // The HUD rectangle constructor (0x4390a0), out of line, taking the upper left corner as a Pair. Same layout as UIRect
 // (unk_450ee0.h), whose own constructor is the inline copy of it.
-class A_Rect {
-public:
-    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `A_Rect(Pair topLeft, HudPoint bottomRight);   // 0x4390a0`: commit 495f1c4).
-    A_Rect(Pair topLeft, Vec2 bottomRight);       // 0x4390a0
-    float left, top, right, bottom;
-    int enabled;
-};
+// 2026-12-24 (iteration 342): it is the constructor of UIRect itself; nothing used A_Rect any more. Previous lines: commit fff434ed.
 
 #endif

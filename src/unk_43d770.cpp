@@ -494,7 +494,7 @@ void PlayerNameMenu::BuildRects()
     float top;
     int i;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = A3_TOP - 10.0f;
     for (i = 0; i < 6; i++) {
@@ -502,7 +502,7 @@ void PlayerNameMenu::BuildRects()
         a.x = A3_X;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -511,20 +511,20 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 420.0f;
     a.y = rowCount * A3_PITCH + top;
     b.y = (rowCount + 1) * A3_PITCH + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
     b.y = A3_BACKY + 42.0f;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
         b.x = A3_ARROWX + 32.0f;
         a.x = A3_ARROWX;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
@@ -532,7 +532,7 @@ void PlayerNameMenu::BuildRects()
         b.x = A3_ARROWX + 128.0f;
         a.y = i * A3_PITCH + top;
         b.y = (i + 1) * A3_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         std::vector<UIRect*>& v = m_items;
@@ -630,12 +630,12 @@ int PlayerNameMenu::CheckCheatName(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x43f9b0
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_43f9b0();
 
 // FUNCTION: RALLYTROPHY 0x43f9d0
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_43f9d0();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void PlayerNameMenu::Draw(int) {}
+// 2026-12-24 (iteration 343): PlayerNameMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

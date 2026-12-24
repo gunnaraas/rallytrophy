@@ -219,9 +219,6 @@ inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
 inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
 #endif
 
-#pragma auto_inline(off)
-CollTriVector::iterator CollTriVector::Erase(iterator first, iterator last) { return erase(first, last); }
-#pragma auto_inline(on)
 
 #include "x87_cross.h"
 
@@ -360,11 +357,10 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
     hi += Vec3(20.0f, 20.0f, 20.0f);
-    Tris()->Clear();
     TrackQuery* q = &query;
-    q->queryKind = 0xf;
+    q->Reset(0xf);
     query.SetSphere(&sphere);
-    q->SetBox(lo, hi);
+    query.SetBox(lo, hi);
     std::vector<CollTri*>* r = 0;
     int shown = 0;
     bool searched = false;

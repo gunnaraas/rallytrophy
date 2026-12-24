@@ -21,6 +21,7 @@ extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bf
 #include <math.h>
 #include <string.h>
 #include <vector>
+#include "mouse_cursor.h"
 
 // The layout of this menu, as in src/unk_427600.cpp; nothing reads the sum, in the original either.
 static const float kToggleWidth = 64.0f;  // 0x4e1754
@@ -29,11 +30,11 @@ static const float kListX = 200.0f;       // 0x4e1760
 static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 
 // FUNCTION: RALLYTROPHY 0x43a390
-// SYMBOL: _$E19
+// SYMBOL: _$E20
 typedef void Generated_43a390();
 
 // FUNCTION: RALLYTROPHY 0x43a3a0
-// SYMBOL: _$E18
+// SYMBOL: _$E19
 typedef void Generated_43a3a0();
 
 // ---- Group C1 ----
@@ -291,7 +292,7 @@ int LobbyScreen::Frame()
         m_game->Update();
         NetRace* n = net;
         n->ServiceNetwork();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         if (!entered && g_netSession->GetStatus() == 1) {
             Player* player = n->m_localPlayer;
             entered = 1;
@@ -539,25 +540,25 @@ static float LL_BackMargin = 10.0f;
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Layout()`: commit bf7c959).
 void LobbyScreen::Layout()
 {
-    Pair top, bottom;
+    Vec2 top, bottom;
     float y = LL_Y - LL_Margin;
     top.x = LL_X;
     top.y = y;
     bottom.x = LL_X + 420.0f;
     bottom.y = LL_Step + y;
-    UIRect* r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    UIRect* r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = LL_X;
     bottom.x = LL_X + 420.0f;
     top.y = LL_Step + y;
     bottom.y = (LL_Step + LL_Step) + y;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = LL_X;
     bottom.x = LL_X + 200.0f;
     top.y = LL_BackY - LL_BackMargin;
     bottom.y = LL_BackY + 42.0f;
-    r = (UIRect*)new A_Rect(top, *(HudPoint*)&bottom);
+    r = new UIRect(top, bottom);
     m_items.push_back(r);
 }
 
@@ -813,9 +814,9 @@ void LobbyScreen::Draw(int noPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x43c560
-// SYMBOL: _$E26
+// SYMBOL: _$E27
 typedef void Generated_43c560();
 
 // FUNCTION: RALLYTROPHY 0x43c580
-// SYMBOL: _$E25
+// SYMBOL: _$E26
 typedef void Generated_43c580();

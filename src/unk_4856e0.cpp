@@ -8,10 +8,9 @@
 // gives the module-end guard-bit + atexit(empty dtor 0x402c90) pair at 0x48f100/0x48f120. With the hack around the
 // whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
 // 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
-#define private public
+// 2026-12-24 (iteration 343): the hack is gone with LapString: it gave the private members other decorated names, so _Grow, _Copy and _Split
+// (0x402980, 0x402ab0, 0x402bd0) were linked twice (tools/link.py). Previous lines: commit 34835ac4.
 #include "nullstr.h"
-#include <xstring>
-#undef private
 #include <string>
 #include "unk_45e480.h"
 #include "stage.h"
@@ -35,6 +34,7 @@
 #include "input_state.h"
 #include "model_triangle_cache.h"
 #include "game_options.h"
+#include "game_state.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -88,19 +88,19 @@ Color MenuColors::selected(0xffeaf1f7);
 Color MenuColors::normal(0xff000000);
 
 // FUNCTION: RALLYTROPHY 0x4859c0
-// SYMBOL: _$E75
+// SYMBOL: _$E76
 typedef void Generated_4859c0();
 
 // FUNCTION: RALLYTROPHY 0x4859d0
-// SYMBOL: _$E78
+// SYMBOL: _$E79
 typedef void Generated_4859d0();
 
 // FUNCTION: RALLYTROPHY 0x485a10
-// SYMBOL: _$E81
+// SYMBOL: _$E82
 typedef void Generated_485a10();
 
 // FUNCTION: RALLYTROPHY 0x485a20
-// SYMBOL: _$E83
+// SYMBOL: _$E84
 typedef void Generated_485a20();
 
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
@@ -1590,110 +1590,27 @@ void RaceMode::DrawNameTags(Camera* camera)
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 340): two users left. DrawLapCounter 0x487b50: with std::string and MenuPoint 25 bytes differ (one call expanded inline).
 // PauseMenu 0x48cf80: 569 bytes (2120 instead of 2145); about two inline sites are missing after the lap time texts (site 42 and up).
-class LapString : public std::string {
-public:
-    void AppendN(const char* s, size_t n);
-    bool Grow(size_t n, bool trim);
-    void Eos(size_t n);
-    char* Ptr() { return _Ptr; }
-    void Split();                      // 0x402bd0 (_Split)
-    void AppendFill(size_t n, char c); // 0x408d10 (append(n, c))
-    // erase(pos, count) as xstring has it, with _Split, _Grow and _Eos out of line.
-    void EraseCall(size_t pos, size_t count = npos)
-    {
-        if (_Len < pos) {
-            std::_Xran();
-        }
-        Split();
-        if (_Len - pos < count) {
-            count = _Len - pos;
-        }
-        if (0 < count) {
-            memmove(_Ptr + pos, _Ptr + pos + count, _Len - pos - count);
-            size_t length = _Len - count;
-            if (Grow(length, false)) {
-                Eos(length);
-            }
-        }
-    }
-    void EraseInline(size_t pos, size_t count = npos)
-    {
-        if (_Len < pos) {
-            std::_Xran();
-        }
-        Split();
-        if (_Len - pos < count) {
-            count = _Len - pos;
-        }
-        if (0 < count) {
-            memmove(_Ptr + pos, _Ptr + pos + count, _Len - pos - count);
-            size_t length = _Len - count;
-            if (Grow(length, false)) {
-                _Eos(length);
-            }
-        }
-    }
-    void ResizeCall(size_t n)
-    {
-        if (n <= _Len) {
-            EraseCall(n);
-        } else {
-            AppendFill(n - _Len, 0);
-        }
-    }
-    void ResizeInline(size_t n)
-    {
-        if (n <= _Len) {
-            EraseInline(n);
-        } else {
-            AppendFill(n - _Len, 0);
-        }
-    }
-    void AppendOne(char c)             // append(1, c) with _Grow out of line
-    {
-        if (npos - _Len <= 1) {
-            std::_Xlen();
-        }
-        if (Grow(_Len + 1, false)) {
-            memset(_Ptr + _Len, c, 1);
-            _Eos(_Len + 1);
-        }
-    }
-};
-#pragma auto_inline(off)
-void LapString::AppendN(const char* s, size_t n)
+// 2026-12-24 (iteration 343): retired, both are exact with std::string: DrawLapCounter with LimitTo (two inline sites after the last append), PauseMenu
+// with the accessors of game_state.h. Previous lines: commit 34835ac4.
+
+inline void LimitTo(float& value, float limit)
 {
-    append(s, n);
+    if (value > limit) {
+        value = limit;
+    }
 }
-bool LapString::Grow(size_t n, bool trim)
-{
-    return _Grow(n, trim);
-}
-void LapString::Eos(size_t n)
-{
-    _Eos(n);
-}
-void LapString::Split()
-{
-    _Split();
-}
-void LapString::AppendFill(size_t n, char c)
-{
-    append(n, c);
-}
-#pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x487b50
 // char buffer[4] (the original overflows it for 4+ digit numbers); sx/sy are copies of scale multiplied in place.
 // Draws the lap counter "N/M" with the large font, with a unit label under it.
 void RaceMode::DrawLapCounter()
 {
-    LapString lapText;
+    std::string lapText;
     Color color(0xffffffff);
     WrappedGlyphFont* text = g_game->GetBigText();
     int lap = m_localPlayer->laps + 1;
     int laps = g_race.lapCount;
-    text->color.value = color.value;
+    text->SetColorObj(color);
     if (lap > laps) {
         lap = laps;
     }
@@ -1703,14 +1620,10 @@ void RaceMode::DrawLapCounter()
     float x2 = g_distancePos.x * g_screenScaleX;
     char buffer[4];
     _itoa(lap, buffer, 10);
-    size_t length = strlen(buffer);
-    if (lapText.Grow(length, true)) {
-        memcpy(lapText.Ptr(), buffer, length);
-        lapText.Eos(length);
-    }
-    lapText.AppendN("/", strlen("/"));
+    lapText = buffer;
+    lapText += "/";
     _itoa(laps, buffer, 10);
-    lapText.AppendN(buffer, strlen(buffer));
+    lapText += buffer;
     float x = g_screenScaleX * 1014.0f - text->GetWidth(lapText.c_str(), 0);
     text->Print(g_renderDevice, x, y, lapText.c_str(), 0, 1.0f, 1.0f);
     float scale = 48.0f / text->GetWidth(label, 0);
@@ -1718,12 +1631,8 @@ void RaceMode::DrawLapCounter()
     float sy = scale;
     sx *= g_screenScaleX;
     sy *= g_screenScaleY;
-    if (sx > 0.85f) {
-        sx = 0.85f;
-    }
-    if (sy > 0.85f) {
-        sy = 0.85f;
-    }
+    LimitTo(sx, 0.85f);
+    LimitTo(sy, 0.85f);
     text->SetScale(g_screenScaleX * sx, g_screenScaleY * sy);
     text->Print(g_renderDevice, x2, y, label, 0, 1.0f, 1.0f);
     text->SetScale(g_screenScaleX, g_screenScaleY);
@@ -1785,7 +1694,6 @@ struct NameMenuGame {
     CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
 };
 #endif
-extern float g_mouseX, g_mouseY;   // mouse position [0x57ba00, 0x57ba04]
 extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
 
 // FUNCTION: RALLYTROPHY 0x48cf80
@@ -1793,13 +1701,14 @@ extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button
 // mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
 // `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
 // delta chain tests 1 before -1. LapString (not std::string) keeps _Tidy out of line; the row copies are the inlined assign.
+// 2026-12-24 (iteration 343): std::string with the accessors of game_state.h and SetColorObj gives the original's calls; LapString is gone. Previous lines: commit 34835ac4.
 // History: analysis/history/unk_4856e0.md
 int RaceMode::PauseMenu(int reset, int noRestart)
 {
     int result = 0;
     WrappedGlyphFont* smallFont = g_game->smallText;
     WrappedGlyphFont* big = g_game->GetBigText();
-    LapString text;
+    std::string text;
     int atBest = 0;
     Vec2 pos;
     if (reset) {
@@ -1810,11 +1719,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&pos);
     }
-    if (g_race.gameMode == MODE_SINGLE_RALLY || g_race.gameMode == MODE_CHAMPIONSHIP) {
+    if (GetGameMode() == MODE_SINGLE_RALLY || GetGameMode() == MODE_CHAMPIONSHIP) {
         int stage = m_rally;
         int time = m_stageNumber;
         int best = g_game->trackSelect.GetStageCount(stage);
-        if (g_race.arcadeMode) {
+        if (IsArcadeMode()) {
             best = g_game->trackSelect.GetNumArcade(stage);
             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
         }
@@ -1825,11 +1734,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     smallFont->SetScale(g_screenScaleX, g_screenScaleY);
     int showFirst = 1;
     int showSecond = 1;
-    if (g_race.gameMode == MODE_TIME_TRIAL || (g_race.gameMode == MODE_SINGLE_STAGE && g_options.playerCount == 1) || m_runEnded != 0
-        || (g_race.gameMode == MODE_SINGLE_RALLY && atBest && noRestart)) {
+    if (GetGameMode() == MODE_TIME_TRIAL || (GetGameMode() == MODE_SINGLE_STAGE && GetPlayerCount() == 1) || m_runEnded != 0
+        || (GetGameMode() == MODE_SINGLE_RALLY && atBest && noRestart)) {
         showFirst = 0;
     }
-    if (g_race.networkGame || g_race.relayRace) {
+    if (IsNetworkGame() || g_race.relayRace) {
         showSecond = 0;
     }
     int enter = 0;
@@ -1887,8 +1796,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         if (g_keyPressed[VK_RETURN]) {
             enter = 1;
         }
-        pos.x = g_mouseX;
-        pos.y = g_mouseY;
+        pos.x = MouseState::cursor.x;
+        pos.y = MouseState::cursor.y;
         if (g_screenScaleY * 304.0f > pos.y) {
             if (showFirst) {
                 m_selectedItem = 0;
@@ -1928,21 +1837,17 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         for (int i = 0; i < 3; i++) {
             Color color;
             color.value = (i == sel) ? MenuColors::selected.value : MenuColors::normal.value;
-            big->color.value = color.value;
+            big->SetColorObj(color);
             switch (i) {
             case 0:
                 if (!showFirst) {
-                    size_t length = strlen("");
-                    if (text.Grow(length, true)) {
-                        memcpy(text.Ptr(), "", length);
-                        text.Eos(length);
-                    }
+                    text = "";
                 } else {
-                    if (g_race.gameMode == MODE_CHAMPIONSHIP) {
+                    if (GetGameMode() == MODE_CHAMPIONSHIP) {
                         int stage = m_rally;
                         int time = m_stageNumber;
                         int best = g_game->trackSelect.GetStageCount(stage);
-                        if (g_race.arcadeMode) {
+                        if (IsArcadeMode()) {
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
@@ -1955,11 +1860,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                         } else {
                             text.assign(GetText(0x156));
                         }
-                    } else if (g_race.gameMode == MODE_SINGLE_RALLY) {
+                    } else if (GetGameMode() == MODE_SINGLE_RALLY) {
                         int stage = m_rally;
                         int time = m_stageNumber;
                         int best = g_game->trackSelect.GetStageCount(stage);
-                        if (g_race.arcadeMode) {
+                        if (IsArcadeMode()) {
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
@@ -1969,16 +1874,16 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             text.assign(GetText(0x156));
                         }
                     }
-                    if (g_options.playerCount > 1 && !noRestart) {
+                    if (GetPlayerCount() > 1 && !noRestart) {
                         text.assign(GetText(0x155));
                     }
                 }
                 break;
             case 1:
-                if (g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE) {
+                if (GetGameMode() == MODE_TIME_TRIAL || GetGameMode() == MODE_SINGLE_STAGE) {
                     text.assign(GetText(0x153));
                 }
-                if (g_race.gameMode == MODE_SINGLE_RALLY || g_race.gameMode == MODE_CHAMPIONSHIP) {
+                if (GetGameMode() == MODE_SINGLE_RALLY || GetGameMode() == MODE_CHAMPIONSHIP) {
                     text.assign(GetText(0x154));
                 }
                 if (!showSecond) {
@@ -1987,7 +1892,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 }
                 break;
             case 2:
-                if (g_race.networkGame == 0) {
+                if (IsNetworkGame() == 0) {
                     text.assign(GetText(0x1e));
                 } else {
                     text.assign(GetText(0x30));
@@ -2289,6 +2194,8 @@ struct ReplayHeader {
     int magic;                         // 0x20010730
     int carModel;                      // player+0x2c
     CarSetup setup;
+    void SetCarModel(int model) { carModel = model; }
+    void SetSetup(int index, int preset) { setup.value[index] = preset; }
 };
 ReplayHeader g_replayHeaderOut;  // 0x565370
 ReplayHeader g_replayHeaderIn;  // 0x565390
@@ -2304,28 +2211,7 @@ ReplayHeader g_replayHeaderIn;  // 0x565390
 #define STAGES (&g_game->trackSelect)
 
 // A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
-typedef std::string StdString;
-class PathString : public StdString {
-public:
-    PathString() {}
-    PathString& operator=(const char* s)
-    {
-        StdString::operator=(s);
-        return *this;
-    }
-    void AppendN(const char* s, size_t n);
-    PathString& operator+=(const char* s)
-    {
-        AppendN(s, strlen(s));
-        return *this;
-    }
-};
-#pragma auto_inline(off)
-void PathString::AppendN(const char* s, size_t n)
-{
-    append(s, n);
-}
-#pragma auto_inline(on)
+// 2026-12-24 (iteration 343): retired, LoadReplay and SaveReplay are exact with std::string and the accessors of Player and ReplayHeader. Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x4866b0
 // Enters the finished stage in the record tables (local and, with /s, remote at game+0x139074) and fills the
@@ -2508,7 +2394,7 @@ void RaceMode::SubmitRally()
 void RaceMode::LoadReplay()
 {
     DeleteGhost();
-    PathString path;
+    std::string path;
     path = "data/replay/replay";
     char number[8];
     _itoa(m_rally, number, 10);
@@ -2516,7 +2402,7 @@ void RaceMode::LoadReplay()
     path += "_";
     _itoa(m_stageNumber, number, 10);
     path += number;
-    PathString ini, rep;
+    std::string ini, rep;
     ini = path;
     ini += ".ini";
     rep = path;
@@ -2532,10 +2418,10 @@ void RaceMode::LoadReplay()
         file.Close();
         if (g_replayHeaderIn.magic == 0x20010730) {
             Player* ghost = new Player(0, 1);
-            ghost->carModel = g_replayHeaderIn.carModel;
+            ghost->SetCarModel(g_replayHeaderIn.carModel);
             m_ghost = ghost;
             ghost->CreateCar();
-            Car* car = ghost->car;
+            Car* car = ghost->GetCar();
             car->AttachStage(m_stage, 0);
             car->LoadTyreDynamics(g_replayHeaderIn.setup.value[0]);
             car->SetGearingPreset(g_replayHeaderIn.setup.value[1]);
@@ -2553,11 +2439,12 @@ void RaceMode::LoadReplay()
 
 // FUNCTION: RALLYTROPHY 0x48e1f0
 // Each header value goes through its own block-scoped temp; that keeps the loads from being hoisted over stores.
+// 2026-12-24 (iteration 343): the temps were the parameters of the header's setters.
 // Saves the ghost of a player: data/replay/replay<rally>_<stage>.ini holds the header (the car's
 // five setup values), .rep the recorded car data (Car 0x465550).
 void RaceMode::SaveReplay(Player* player)
 {
-    PathString path;
+    std::string path;
     path = "data/replay/replay";
     char number[8];
     _itoa(m_rally, number, 10);
@@ -2565,19 +2452,19 @@ void RaceMode::SaveReplay(Player* player)
     path += "_";
     _itoa(m_stageNumber, number, 10);
     path += number;
-    PathString ini, rep;
+    std::string ini, rep;
     ini = path;
     ini += ".ini";
     rep = path;
     rep += ".rep";
-    Car* car = player->car;
-    { int t = player->carModel; g_replayHeaderOut.carModel = t; }
-    { int t = car->setup[0]; g_replayHeaderOut.setup.value[0] = t; }
-    { int t = car->setup[1]; g_replayHeaderOut.setup.value[1] = t; }
-    { int t = car->setup[2]; g_replayHeaderOut.setup.value[2] = t; }
-    { int t = car->setup[3]; g_replayHeaderOut.setup.value[3] = t; }
+    Car* car = player->GetCar();
+    g_replayHeaderOut.SetCarModel(player->GetCarModel());
+    g_replayHeaderOut.SetSetup(0, car->setup[0]);
+    g_replayHeaderOut.SetSetup(1, car->setup[1]);
+    g_replayHeaderOut.SetSetup(2, car->setup[2]);
+    g_replayHeaderOut.SetSetup(3, car->setup[3]);
     g_replayHeaderOut.magic = 0x20010730;
-    { int t = car->setup[4]; g_replayHeaderOut.setup.value[4] = t; }
+    g_replayHeaderOut.SetSetup(4, car->setup[4]);
     File file;
     file.Open(ini.c_str(), 0x82);
     file.Write(&g_replayHeaderOut, 0x1c);
@@ -2972,147 +2859,147 @@ int RaceMode::DrawTotalResults(int sort)
 // destructor thunk. The _$E numbers follow the order of the definitions and the headers.
 
 // FUNCTION: RALLYTROPHY 0x4856e0
-// SYMBOL: _$E31
+// SYMBOL: _$E32
 typedef void Generated_4856e0();
 
 // FUNCTION: RALLYTROPHY 0x4856f0
-// SYMBOL: _$E28
+// SYMBOL: _$E29
 typedef void Generated_4856f0();
 
 // FUNCTION: RALLYTROPHY 0x485710
-// SYMBOL: _$E30
+// SYMBOL: _$E31
 typedef void Generated_485710();
 
 // FUNCTION: RALLYTROPHY 0x485720
-// SYMBOL: _$E29
+// SYMBOL: _$E30
 typedef void Generated_485720();
 
 // FUNCTION: RALLYTROPHY 0x485730
-// SYMBOL: _$E36
+// SYMBOL: _$E37
 typedef void Generated_485730();
 
 // FUNCTION: RALLYTROPHY 0x485740
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_485740();
 
 // FUNCTION: RALLYTROPHY 0x485760
-// SYMBOL: _$E35
+// SYMBOL: _$E36
 typedef void Generated_485760();
 
 // FUNCTION: RALLYTROPHY 0x485770
-// SYMBOL: _$E34
+// SYMBOL: _$E35
 typedef void Generated_485770();
 
 // FUNCTION: RALLYTROPHY 0x485780
-// SYMBOL: _$E41
+// SYMBOL: _$E42
 typedef void Generated_485780();
 
 // FUNCTION: RALLYTROPHY 0x485790
-// SYMBOL: _$E38
+// SYMBOL: _$E39
 typedef void Generated_485790();
 
 // FUNCTION: RALLYTROPHY 0x4857b0
-// SYMBOL: _$E40
+// SYMBOL: _$E41
 typedef void Generated_4857b0();
 
 // FUNCTION: RALLYTROPHY 0x4857c0
-// SYMBOL: _$E39
+// SYMBOL: _$E40
 typedef void Generated_4857c0();
 
 // FUNCTION: RALLYTROPHY 0x4857d0
-// SYMBOL: _$E46
+// SYMBOL: _$E47
 typedef void Generated_4857d0();
 
 // FUNCTION: RALLYTROPHY 0x4857e0
-// SYMBOL: _$E43
+// SYMBOL: _$E44
 typedef void Generated_4857e0();
 
 // FUNCTION: RALLYTROPHY 0x485800
-// SYMBOL: _$E45
+// SYMBOL: _$E46
 typedef void Generated_485800();
 
 // FUNCTION: RALLYTROPHY 0x485810
-// SYMBOL: _$E44
+// SYMBOL: _$E45
 typedef void Generated_485810();
 
 // FUNCTION: RALLYTROPHY 0x485820
-// SYMBOL: _$E51
+// SYMBOL: _$E52
 typedef void Generated_485820();
 
 // FUNCTION: RALLYTROPHY 0x485830
-// SYMBOL: _$E48
+// SYMBOL: _$E49
 typedef void Generated_485830();
 
 // FUNCTION: RALLYTROPHY 0x485850
-// SYMBOL: _$E50
+// SYMBOL: _$E51
 typedef void Generated_485850();
 
 // FUNCTION: RALLYTROPHY 0x485860
-// SYMBOL: _$E49
+// SYMBOL: _$E50
 typedef void Generated_485860();
 
 // FUNCTION: RALLYTROPHY 0x485870
-// SYMBOL: _$E56
+// SYMBOL: _$E57
 typedef void Generated_485870();
 
 // FUNCTION: RALLYTROPHY 0x485880
-// SYMBOL: _$E53
+// SYMBOL: _$E54
 typedef void Generated_485880();
 
 // FUNCTION: RALLYTROPHY 0x4858a0
-// SYMBOL: _$E55
+// SYMBOL: _$E56
 typedef void Generated_4858a0();
 
 // FUNCTION: RALLYTROPHY 0x4858b0
-// SYMBOL: _$E54
+// SYMBOL: _$E55
 typedef void Generated_4858b0();
 
 // FUNCTION: RALLYTROPHY 0x4858c0
-// SYMBOL: _$E61
+// SYMBOL: _$E62
 typedef void Generated_4858c0();
 
 // FUNCTION: RALLYTROPHY 0x4858d0
-// SYMBOL: _$E58
+// SYMBOL: _$E59
 typedef void Generated_4858d0();
 
 // FUNCTION: RALLYTROPHY 0x4858f0
-// SYMBOL: _$E60
+// SYMBOL: _$E61
 typedef void Generated_4858f0();
 
 // FUNCTION: RALLYTROPHY 0x485900
-// SYMBOL: _$E59
+// SYMBOL: _$E60
 typedef void Generated_485900();
 
 // FUNCTION: RALLYTROPHY 0x485910
-// SYMBOL: _$E66
+// SYMBOL: _$E67
 typedef void Generated_485910();
 
 // FUNCTION: RALLYTROPHY 0x485920
-// SYMBOL: _$E63
+// SYMBOL: _$E64
 typedef void Generated_485920();
 
 // FUNCTION: RALLYTROPHY 0x485940
-// SYMBOL: _$E65
+// SYMBOL: _$E66
 typedef void Generated_485940();
 
 // FUNCTION: RALLYTROPHY 0x485950
-// SYMBOL: _$E64
+// SYMBOL: _$E65
 typedef void Generated_485950();
 
 // FUNCTION: RALLYTROPHY 0x485960
-// SYMBOL: _$E71
+// SYMBOL: _$E72
 typedef void Generated_485960();
 
 // FUNCTION: RALLYTROPHY 0x485970
-// SYMBOL: _$E68
+// SYMBOL: _$E69
 typedef void Generated_485970();
 
 // FUNCTION: RALLYTROPHY 0x485990
-// SYMBOL: _$E70
+// SYMBOL: _$E71
 typedef void Generated_485990();
 
 // FUNCTION: RALLYTROPHY 0x4859a0
-// SYMBOL: _$E69
+// SYMBOL: _$E70
 typedef void Generated_4859a0();
 
 // FUNCTION: RALLYTROPHY 0x485d80
@@ -3172,7 +3059,6 @@ public:
     void SetPosition(HudPoint* position);          // 0x4b6d00
 };
 #endif
-extern float g_mouseX;  // 0x57ba00
 // A sound object inside the game object (offset from DAT_0056b0c8).
 // 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
 // 2026-12-15 (iteration 199): GameView has soundMove/soundSelect/soundBack/soundLimit now (Game's names); the SOUND_AT macro is gone.
@@ -3250,7 +3136,7 @@ int RaceMode::OptionsMenu(bool init)
         step++;
     }
     if (g_leftButtonPressed) {
-        HudPoint mouse = *(HudPoint*)&g_mouseX;
+        HudPoint mouse = MouseState::cursor;
         if (m_ui[5]->Contains(mouse)) {
             step--;
         }
@@ -3397,7 +3283,7 @@ int RaceMode::InGameMenu(int reset)
         if (g_keyPressed[0x0d]) {
             activate = 1;
         }
-        position = *(HudPoint*)&g_mouseX;
+        position = MouseState::cursor;
         if (position.y < g_screenScaleY * 304.0f) {
             m_selectedItem = 0;
         } else if (position.y < g_screenScaleY * 362.0f) {
@@ -3492,27 +3378,27 @@ done:
 // one per static in declaration order; the linker lays them out in reverse order after each function.
 
 // FUNCTION: RALLYTROPHY 0x48a060
-// SYMBOL: _$E89
+// SYMBOL: _$E90
 // Static destructor of FUN_004899a0
 typedef void Generated_48a060();
 
 // FUNCTION: RALLYTROPHY 0x48a910
-// SYMBOL: _$E91
+// SYMBOL: _$E92
 // Static destructor of DrawStageResults
 typedef void Generated_48a910();
 
 // FUNCTION: RALLYTROPHY 0x48b070
-// SYMBOL: _$E93
+// SYMBOL: _$E94
 // Static destructor of DrawTotalResults (first static)
 typedef void Generated_48b070();
 
 // FUNCTION: RALLYTROPHY 0x48b060
-// SYMBOL: _$E94
+// SYMBOL: _$E95
 // Static destructor of DrawTotalResults (second static)
 typedef void Generated_48b060();
 
 // FUNCTION: RALLYTROPHY 0x48b050
-// SYMBOL: _$E95
+// SYMBOL: _$E96
 // Static destructor of DrawTotalResults (third static)
 typedef void Generated_48b050();
 
@@ -3644,7 +3530,7 @@ int RaceMode::ReplayBar(int reset)
     if (*(char*)&m_replayBarHidden) {
         return 0;
     }
-    Vec2 mouse = (*(Vec2*)&g_mouseX);
+    Vec2 mouse = MouseState::cursor;
     char over = 0;
     if (mouse.y >= g_screenScaleY * 720.0f && mouse.y <= g_screenScaleY * 752.0f) {
         for (int i = 0; i < 7; i++) {
@@ -3845,7 +3731,7 @@ skip:
 }
 
 // FUNCTION: RALLYTROPHY 0x48b610
-// SYMBOL: _$E97
+// SYMBOL: _$E98
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 typedef void Generated_48b610();
 
@@ -3854,11 +3740,11 @@ typedef void Generated_48b610();
 // std::ctype<unsigned short>::id (see the include note at the top of this file).
 
 // FUNCTION: RALLYTROPHY 0x48f100
-// SYMBOL: _$E103
+// SYMBOL: _$E104
 typedef void Generated_48f100();
 
 // FUNCTION: RALLYTROPHY 0x48f120
-// SYMBOL: _$E102
+// SYMBOL: _$E103
 typedef void Generated_48f120();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

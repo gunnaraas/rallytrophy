@@ -26,20 +26,22 @@
 // file in the original, so it is the same TU.
 #include "debug_log.h"
 
+// 2026-12-24 (iteration 343): inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise (was declared in unk_481390.h).
+inline int ComparePlayersTotal(const void* a, const void* b);
+int ComparePlayers1884(const void* a, const void* b);      // these two are only used here as well
+int ComparePlayersStanding(const void* a, const void* b);
+
 const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
 
-#pragma auto_inline(off)
-unsigned int PlayerVector::Size() const { return size(); }
+// 2026-12-24 (iteration 343): this file uses the real push_back / erase / resize; the out-of-line members of PlayerVector and IntVector that stood in for vector's own are gone
+// (the accessors of Player and NetRace::IsHost are the inline call sites that make the compiler call insert, size and erase here).
+// Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x484380
-PlayerVector::iterator PlayerVector::Erase(iterator first, iterator last) { return erase(first, last); }
-void PlayerVector::Destroy(iterator first, iterator last) { _Destroy(first, last); }
-void PlayerVector::Insert(iterator pos, unsigned int n, Player* const& x) { insert(pos, n, x); }
-unsigned int IntVector::Size() const { return size(); }
-IntVector::iterator IntVector::Erase(iterator first, iterator last) { return erase(first, last); }
-#pragma auto_inline(on)
+// SYMBOL: ?erase@?$vector@PAVPlayer@@V?$allocator@PAVPlayer@@@std@@@std@@QAEPAPAVPlayer@@PAPAV3@0@Z
+typedef void Generated_484380();
 
 // FUNCTION: RALLYTROPHY 0x481390
-// EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
+// (2026-12-24, iteration 343: it is the plain resize(0) now.) EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
 // The store to the volatile unk844 orders `mov ecx,esi` before ClearMessages.
 // History: analysis/history/unk_481390.md
 NetRace::NetRace()
@@ -54,7 +56,7 @@ NetRace::NetRace()
     hostChanged = 0;
     challengeReceived = 0;
     InitializeCriticalSection(&m_lock);
-    m_removed.EraseY(0);
+    m_removed.resize(0);
     hostState = 0;
     lastSentStage = 0;
     ClearMessages();
@@ -89,7 +91,7 @@ NetRace::~NetRace()
             delete player;
         }
     }
-    m_players.ResizeA(0);
+    m_players.resize(0);
     Unlock();
     DeleteCriticalSection(&m_lock);
     delete m_pingSprite->texture;
@@ -735,7 +737,7 @@ int NetRace::GetLatency(Player* player)
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x482850
-int ComparePlayersTotal(const void* a, const void* b)
+inline int ComparePlayersTotal(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
@@ -770,12 +772,12 @@ Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
     }
     if (local) {
         m_localPlayer = player;
-        m_localPlayers.PushBack(player);
+        m_localPlayers.push_back(player);
     }
-    m_players.PushBack(player);
+    m_players.push_back(player);
     statesChanged = 1;
     playerInfoChanged = 1;
-    if (m_host && !g_netSession->m_connected) {
+    if (IsHost() && !g_netSession->m_connected) {
         RemovePlayer(player);
     }
     Unlock();
@@ -788,8 +790,8 @@ void NetRace::RemovePlayer(Player* player)
     Lock();
     player->active = 0;
     player->leaveAnnounced = 0;
-    m_removed.PushBack(player);
-    if (m_host) {
+    m_removed.push_back(player);
+    if (IsHost()) {
         gcd_disconnect_user(player->id);
     }
     Unlock();
@@ -1061,12 +1063,12 @@ void NetRace::ServiceNetwork()
         g_netSession->ResendSettings();
     }
     UpdateMessages();
-    if (m_host) {
+    if (IsHost()) {
         if (removeQueue.size() > 0) {
             for (i = 0; i < removeQueue.size(); i++) {
                 RemovePlayer((Player*)removeQueue[i]);
             }
-            removeQueue.Resize(0);
+            removeQueue.resize(0);
         }
     }
     if (removalAllowed) {
@@ -1078,12 +1080,12 @@ void NetRace::ServiceNetwork()
                 for (it = m_players.begin(); it != m_players.end(); it++) {
                     if (player == *it) {
                         delete player;
-                        m_players.Erase1(it);
+                        m_players.erase(it);
                         break;
                     }
                 }
             }
-            m_removed.Resize(0);
+            m_removed.resize(0);
             Unlock();
         }
     }
@@ -1096,20 +1098,20 @@ void NetRace::ServiceNetwork()
         message.type = 0;
         Lock();
         Player* local = m_localPlayer;
-        gcd_compute_response(GetProductKey(), (const char*)&local->challenge, message.text);
+        gcd_compute_response(GetProductKey(), (const char*)local->GetChallenge(), message.text);
         buffer.size = sizeof(message);
         buffer.data = &message;
-        IDirectPlay8Peer* peer = g_netSession->m_peer; // fakematch: one-use local, m_peer load after the buffer setup as in the original
-        message.id = local->id;
-        peer->SendTo(m_hostPlayer->id, &buffer, 1, 0, 0, &handle, 8);
+        IDirectPlay8Peer* peer = g_netSession->GetPeer(); // fakematch: one-use local, m_peer load after the buffer setup as in the original
+        message.id = local->GetId();
+        peer->SendTo(m_hostPlayer->GetId(), &buffer, 1, 0, 0, &handle, 8);
         challengeReceived = 0;
         Unlock();
     } } while (0);
-    if (m_host) {
+    if (IsHost()) {
         Lock();
         for (unsigned int h = 0; h < m_players.size(); h++) {
             Player* player = m_players[h];
-            int flags = player->authFlags;
+            int flags = player->GetAuthFlags();
             if (!(flags & 1)) {
                 MsgName message;
                 BufferDesc buffer;
@@ -1120,22 +1122,22 @@ void NetRace::ServiceNetwork()
                 message.end = 0;
                 buffer.size = sizeof(message);
                 buffer.data = &message;
-                memcpy(&player->challenge, message.name, 8);
-                player->authFlags = 1;
-                g_netSession->m_peer->SendTo(player->id, &buffer, 1, 0, 0, &handle, 8);
+                memcpy(player->GetChallenge(), message.name, 8);
+                player->SetAuthFlags(1);
+                g_netSession->GetPeer()->SendTo(player->GetId(), &buffer, 1, 0, 0, &handle, 8);
             } else if (flags == 3) {
                 IDirectPlay8Address* address = 0;
-                IDirectPlay8Peer* peer = g_netSession->m_peer;
+                IDirectPlay8Peer* peer = g_netSession->GetPeer();
                 IDirectPlay8Address** addresses;
                 DWORD size;
                 DWORD type;
                 struct { char ansi[0x100]; WCHAR wide[0x100]; } text;
-                player->authFlags = 7;
+                player->SetAuthFlags(7);
                 size = 0x100;
                 text.wide[0] = 0;
                 text.ansi[0] = 0;
-                if (!player->local || !player->isHost) {
-                    HRESULT hr = peer->GetPeerAddress(player->id, &address, 0);
+                if (!player->IsLocal() || !player->IsHost()) {
+                    HRESULT hr = peer->GetPeerAddress(player->GetId(), &address, 0);
                     if (hr < 0) {
                         DEBUG_LOG("error: %s", DXErrorString(hr));
                     } else if (address) {
@@ -1163,12 +1165,12 @@ void NetRace::ServiceNetwork()
                     }
                 }
                 unsigned long address_ = inet_addr(text.ansi);
-                gcd_authenticate_user(player->id, address_, (const char*)&player->challenge, player->chatText, ServiceCallback, player);
+                gcd_authenticate_user(player->GetId(), address_, (const char*)player->GetChallenge(), player->GetChatText(), ServiceCallback, player);
             } else if (flags & 8) {
-                IDirectPlay8Peer* peer = g_netSession->m_peer;
-                player->authFlags = 0;
-                if (!m_host || !player->local) {
-                    peer->DestroyPeer(player->id, 0, 0, 0);
+                IDirectPlay8Peer* peer = g_netSession->GetPeer();
+                player->SetAuthFlags(0);
+                if (!IsHost() || !player->IsLocal()) {
+                    peer->DestroyPeer(player->GetId(), 0, 0, 0);
                 } else {
                     g_netSession->Close();
                     Unlock();
@@ -1178,7 +1180,7 @@ void NetRace::ServiceNetwork()
         }
         Unlock();
         gcd_think();
-        IDirectPlay8Peer* peer = g_netSession->m_peer;
+        IDirectPlay8Peer* peer = g_netSession->GetPeer();
         if (playerInfoChanged) {
             MsgPlayerInfo messages[19];
             Lock();
@@ -1187,14 +1189,11 @@ void NetRace::ServiceNetwork()
             for (i = 0; (int)i < count; i++) {
                 messages[i].type = 0;
                 messages[i].sub = 1;
-                int c = m_players[i]->carModel; // fakematch: int temps keep the original's dword loads of the int Player fields
-                messages[i].carModel = c;
-                int d = m_players[i]->automaticGears;
-                messages[i].automaticGears = d;
-                messages[i].id = m_players[i]->id;
-                int e = m_players[i]->nationality;
-                messages[i].nationality = e;
-                strcpy(messages[i].name, m_players[i]->name);
+                messages[i].carModel = m_players[i]->GetCarModel();
+                messages[i].automaticGears = m_players[i]->GetAutomaticGears();
+                messages[i].id = m_players[i]->GetId();
+                messages[i].nationality = m_players[i]->GetNationality();
+                strcpy(messages[i].name, m_players[i]->GetName());
             }
             Unlock();
             buffer.size = count * sizeof(MsgPlayerInfo);
@@ -1209,8 +1208,8 @@ void NetRace::ServiceNetwork()
             for (i = 0; (int)i < count; i++) {
                 messages[i].type = 0;
                 messages[i].sub = 0;
-                messages[i].id = m_players[i]->id;
-                messages[i].state = m_players[i]->state;
+                messages[i].id = m_players[i]->GetId();
+                messages[i].state = m_players[i]->GetState();
             }
             Unlock();
             buffer.size = count * sizeof(MsgState);
@@ -1233,16 +1232,16 @@ void NetRace::ServiceNetwork()
             int count = m_players.size();
             for (i = 0; (int)i < count; i++) {
                 Player* player = m_players[i];
-                if (!player->isHost) {
-                    int offset = player->hostClockOffset;
-                    int other = player->reportedClockOffset;
+                if (!player->IsHost()) {
+                    int offset = player->GetHostClockOffset();
+                    int other = player->GetReportedClockOffset();
                     int delta = abs(offset) - sum;
                     if (delta > 0) {
                         if (offset < 0) {
                             delta = -delta;
                         }
                         if (delta * other < 0) {
-                            DWORD id = player->id; // fakematch: one-use local, loads id after the delta*other test as the original
+                            DWORD id = player->GetId(); // fakematch: one-use local, loads id after the delta*other test as the original
                             int half = (delta - other) >> 1;
                             if (abs(half) > 20) {
                                 if (half > 300) {

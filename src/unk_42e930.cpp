@@ -27,6 +27,7 @@
 #include "unk_441370.h"
 #include "unk_45e480.h"
 #include "unk_4303e0.h"
+#include "mouse_cursor.h"
 
 // ---- Group H5a ----
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
@@ -131,7 +132,7 @@ int GameScreen24FC::Frame()
     while (PumpMessages(wait) && !done && !clicked) {
         int hit;
         m_game->Update();
-        mouse = *(HudPoint*)&g_mouseX;
+        mouse = MouseState::cursor;
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
@@ -262,27 +263,27 @@ void GameScreen24FC::BuildRects()
 {
     float top;
     UIRect* rect;
-    Pair a;
+    Vec2 a;
     HudPoint b;
     top = H5a_TOP - 20.0f;
     b.x = H5a_LEFT + 420.0f;
     a.x = H5a_LEFT;
     a.y = top;
     b.y = H5a_PITCH + top;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     b.x = H5a_LEFT + 200.0f;
     a.x = H5a_LEFT;
     a.y = H5a_BACKY - 10.0f;
     b.y = H5a_PITCH + H5a_BACKY;
-    rect = (UIRect*)new A_Rect(a, b);
+    rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
         b.x = H5a_COLX + 430.0f;
         a.x = H5a_COLX;
         a.y = i * H5a_PITCH + top;
         b.y = (i + 1) * H5a_PITCH + top;
-        rect = (UIRect*)new A_Rect(a, b);
+        rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
 }
@@ -422,11 +423,11 @@ void GameScreen24FC::Draw(int skipPresent)
 }
 
 // FUNCTION: RALLYTROPHY 0x4303b0
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_4303b0();
 
 // FUNCTION: RALLYTROPHY 0x4303d0
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_4303d0();
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).

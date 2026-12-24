@@ -175,8 +175,7 @@ void UseStringMembers(std::string& s, const char* c)
     s = c + s;
 }
 
-// Address-taking forces the out-of-line members that other code calls.
-std::string& (std::string::*const g_erase)(size_t, size_t) = &std::string::erase;
+// 2026-12-24 (iteration 343): g_erase, a pointer that forced std::string::erase, is gone: the code above calls it. Previous lines: commit 34835ac4.
 // _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
 // code puts it in the first group of late instances; the references that inlined string code makes do not.
 // What the original source did to get the same order is unknown.
@@ -504,17 +503,10 @@ void CopyFileError(file_error* dest, const file_error& source)
 }
 
 // FUNCTION: RALLYTROPHY 0x408ba0
-// SYMBOL: ??0logic_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
+// SYMBOL: ??0runtime_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
 typedef void Generated_408ba0();
-#pragma inline_depth(0)
-#pragma auto_inline(off)
-void ConstructLogicError(std::logic_error* dest, const std::string& message)
-{
-    new (dest) std::logic_error(message);
-}
-
-#pragma auto_inline(on)
-#pragma inline_depth()
+// 2026-12-24 (iteration 343): this is the constructor of runtime_error, the base of file_error; ConstructLogicError, which forced a second copy as logic_error, is gone.
+// Previous lines: commit 34835ac4.
 
 
 // FUNCTION: RALLYTROPHY 0x408d10
@@ -584,6 +576,23 @@ inline ConfigEntry::ConfigEntry()
     m_assigned = 0;
 }
 
+// The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five ConfigValue types without a string share ConfigEntry's.
+// 2026-12-24 (iteration 343): were NamedHolder / NamedDerived in unk_409690.cpp. Previous lines: commit 34835ac4.
+// FUNCTION: RALLYTROPHY 0x409690
+// SYMBOL: ??1ConfigEntry@@UAE@XZ
+typedef void Generated_409690();
+
+// FUNCTION: RALLYTROPHY 0x4096e0
+// SYMBOL: ??_G?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAEPAXI@Z
+typedef void Generated_4096e0();
+
+// FUNCTION: RALLYTROPHY 0x409700
+// SYMBOL: ??_GConfigEntry@@UAEPAXI@Z
+typedef void Generated_409700();
+
+// FUNCTION: RALLYTROPHY 0x409720
+// SYMBOL: ??1?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAE@XZ
+typedef void Generated_409720();
 
 // The table of the CRC-16 of the config files' checksum line (polynomial 0x1021, most significant bit first).
 unsigned short g_crcTable[256] = {   // 0x4f2c10

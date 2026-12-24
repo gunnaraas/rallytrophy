@@ -12648,3 +12648,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 
 - docs/formats and tools/formats: every format the game reads or writes, from the source, with readers that parse all 3017 data files of the disc and patch 1.01 (461 MB of archives, 1.4 GB unpacked) without an unexplained byte. Not proved on real files: replays, ghosts, saves, high scores, options.cfg.
 - It lists original bugs and the wrong types or names found in our source: Checkpoint::unk3c is a float, CarSnapshot::size counts floats, MsgChatLine / MsgName are the product key challenge, SurfaceZone is a pace note, SaveBody::kind / unk8c, Sprite::unkb8 / unkbc, AiSegment::unk8, swapped comments of aeroDragLoc / downForceCenter (to do).
+
+## Iteration 342, eleventh part (one cursor, the missing function, folds and distances) (2026-12-24)
+
+- Behaviour bug of OURS fixed: the mouse cursor (0x57ba00) had two storages in the linked program (g_mouseX / g_mouseY and MouseState::cursor); now one static Vec2 MouseState::cursor (include/mouse_cursor.h), used by the hook, SetPosition and all menus.
+- The function missing from every list, 0x4b8580, is Array<SceneNode*>::~Array (10 bytes, unwinding of DrawContext's constructor): total 2111, 2109 exact.
+- Folds that the original has and we had not: 24 -> 2. They came from stand-ins beside the real body: Pair / Pt403 -> Vec2, A_Rect -> UIRect, NamedHolder / NamedDerived -> ConfigEntry / ConfigValue<string>, StageSceneOut -> StageScene, S10* -> TrackPoint, PlayerVector / IntVector / CollTriVector and
+  their helpers -> std::vector, LapString / PathString / TitleString / ReplayName -> std::string; `#define private public` is gone. Inferred accessors (names ours) in include/game_state.h, Player, NetRace, CarBody, TrackQuery, NetSession give the original's inline / call choices.
+- link.py, ordered: 31 -> 7 places where a distance changes (+16 / -144 bytes); 2096 of 2111 functions placed, 2095 in order; game code 771852 bytes (original 770048).
+- Dead after the merge, removed: StMsg (string stand-in of unk_414330) and A_Rect of hud_pair.h; that settled LoadConfig and SetupDlgProc.
+- Left: 0x495640 (an empty function) folds in ours and not in the original; the guards 0x40c4f0 and 0x4a4ab0 belong to units we lack; Checkpoint / TrackPoint as the type of NearestCheckpoint's static `def` emits a constructor the original lacks.

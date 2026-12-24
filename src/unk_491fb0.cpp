@@ -27,6 +27,7 @@
 #include "unk_4563e0.h"                 // CameraTable::presets
 #include "config_type.h"
 #include "game_options.h"
+#include "game_state.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -106,22 +107,9 @@ void RaceSession::DestroyCountdown()
 // A std::string whose append(s, n) the original calls out of line (0x403ba0) at every site.
 // 2026-12-24 (iteration 340): Run 0x4921d0 and RunAttract 0x492e40 with std::string (ReplayName too) are 4238 / 3171 and 2890 / 2050 bytes: every
 // append is expanded, so many inline sites are missing in both; not found.
-class TitleString : public std::string {
-public:
-    TitleString() {}
-    void AppendN(const char* s, size_t n);
-    TitleString& operator+=(const char* s)
-    {
-        AppendN(s, strlen(s));
-        return *this;
-    }
-};
-#pragma auto_inline(off)
-void TitleString::AppendN(const char* s, size_t n)
-{
-    append(s, n);
-}
-#pragma auto_inline(on)
+// 2026-12-24 (iteration 343): found: TitleString and ReplayName are gone, both functions are exact with std::string. Measured with tools/c2trace (inlsim.py): Run needs
+// 19 to 24 inline sites after the second title, RunAttract 3 or more between its two loading texts; the accessors of game_state.h, LoadScreen, Player, RaceMode and
+// Camera are those sites (inferred; their names are ours). Previous lines: commit 34835ac4.
 
 // 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
 inline void SceneName::Assign(const char* text)
@@ -134,46 +122,6 @@ inline void SceneName::Assign(const char* text)
 }
 
 
-// A std::string (VC6 layout) whose _Tidy, _Grow and _Eos the original calls out of line
-// (0x402700, 0x402980, 0x402960) while assign/append are expanded inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-class ReplayName {
-public:
-    ReplayName(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~ReplayName() { Tidy(true); }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim); // 0x402980
-    void Eos(unsigned int n);          // 0x402960
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            memcpy(ptr, s, n);
-            len = n;
-            ptr[n] = 0;
-        }
-    }
-    void Append(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-    const char* c_str() const { return ptr ? ptr : NullStr::Get(); }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
 
 extern int g_gameOverVariant, g_finalStageOfRally, g_lastLocalPlayer;  // 0x565508 [0x5654fc, 0x565500]
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
@@ -219,16 +167,16 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_lastStage = a;
     m_lastRally = b;
     LoadScreen* label = new LoadScreen;
-    TitleString text;
-    TitleString title;
+    std::string text;
+    std::string title;
     char number[5]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; RunAttract is exact with the same size
-    int rally = mode->m_rally;
+    int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!g_race.arcadeMode) {
+    if (!IsArcadeMode()) {
         title += GetText(0x1a);
         title += " ";
-        int stageNumber = mode->m_stageNumber;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
@@ -236,7 +184,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += " ";
         title += GetText(0x1b);
         title += " ";
-        int stageNumber = mode->m_stageNumber;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
@@ -244,12 +192,12 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text = title;
     text += GetText(0x136);
     WrappedGlyphFont* font = g_game->text;
-    label->mode = 0;
-    label->font = font;
+    label->SetMode(0);
+    label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->offset = 0.0f;
-    label->scale = 0.5f;
+    label->SetOffset(0.0f);
+    label->SetScale(0.5f);
     label->Draw(0.0f);
     g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
@@ -258,9 +206,9 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_drawContext = helper;
     view->name.Assign("Car camera");
     float cameraDistance = g_renderOptions.drawDistance;
-    view->farPlane = cameraDistance;
-    view->nearPlane = 0.2f;
-    view->fov = 1.3508849f;
+    view->SetFarPlane(cameraDistance);
+    view->SetNearPlane(0.2f);
+    view->SetFov(1.3508849f);
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->m_drawContext = (int)helper;
     DEBUG_LOG("load track");
@@ -287,14 +235,14 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     }
     text = title;
     text += GetText(0x138);
-    label->mode = 50;
+    label->SetMode(50);
     label->SetText(text.c_str());
 #if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
     label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
 #endif
     // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
-    label->offset = 0.5f;
-    label->scale = 0.5f;
+    label->SetOffset(0.5f);
+    label->SetScale(0.5f);
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
@@ -322,18 +270,18 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     m_input->StopEffects();
     if (m_demo) {
         Player* player = mode->m_localPlayers[0];
-        player->active = 1;
-        mode->m_localPlayer = player;
-        Car* car = player->car;
+        player->SetActive(1);
+        mode->SetLocalPlayer(player);
+        Car* car = player->GetCar();
         m_car = car;
         g_game->SwitchMusic(1, 1);
         {
-        ReplayName name;
+        std::string name;
         char digits[32]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; the original's frame has 32 bytes here
         _itoa(m_demo, digits, 10);
-        name.Assign("data/replay/demomode");
-        name.Append(digits);
-        name.Append(".rep");
+        name = "data/replay/demomode";
+        name += digits;
+        name += ".rep";
         car->LoadReplay(name.c_str());
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
         FUN_00493650(1);
@@ -341,32 +289,32 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         RaceLoop(1);
         }
     } else {
-        int step = mode->m_rally;
-        if (g_race.arcadeMode) {
+        int step = mode->GetRally();
+        if (IsArcadeMode()) {
             step += 8;
         } else {
             step += 3;
         }
-        if (g_race.gameMode >= MODE_SINGLE_STAGE) {
+        if (GetGameMode() >= MODE_SINGLE_STAGE) {
             int again = 1;
             do {
-                if (g_race.gameMode != MODE_TIME_TRIAL) {
+                if (GetGameMode() != MODE_TIME_TRIAL) {
                     mode->SimulateStageTimes();
                 }
                 for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
-                    mode->m_localPlayers[i]->active = 0;
+                    mode->m_localPlayers[i]->SetActive(0);
                     mode->m_localPlayers[i]->ResetStageTimes();
                 }
                 for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
-                    if (idx + 1 == (int)mode->m_localPlayers.size() && g_race.gameMode == MODE_SINGLE_STAGE) {
+                    if (idx + 1 == (int)mode->m_localPlayers.size() && GetGameMode() == MODE_SINGLE_STAGE) {
                         g_lastLocalPlayer = 1;
                     } else {
                         g_lastLocalPlayer = 0;
                     }
                     Player* p = mode->m_localPlayers[idx];
-                    Car* car = p->car;
-                    p->active = 1;
-                    mode->m_localPlayer = p;
+                    Car* car = p->GetCar();
+                    p->SetActive(1);
+                    mode->SetLocalPlayer(p);
                     m_car = car;
                     car->RepairAll();
                     mode->SaveSnapshots(0, 0);
@@ -390,7 +338,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                         r = FUN_00493650(1);
 #endif
                         r = RaceLoop(1);
-                        p->active = 0;
+                        p->SetActive(0);
                     }
                     if (r == -1) {
                         again = 1;
@@ -408,7 +356,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         } else {
             mode->SimulateStageTimes();
             for (int i = 0; i < (int)mode->m_localPlayers.size(); i++) {
-                mode->m_localPlayers[i]->active = 0;
+                mode->m_localPlayers[i]->SetActive(0);
                 mode->m_localPlayers[i]->ResetStageTimes();
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
@@ -421,10 +369,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     g_lastLocalPlayer = 0;
                 }
                 Player* p = mode->m_localPlayers[idx];
-                Car* car = p->car;
+                Car* car = p->GetCar();
                 m_car = car;
-                p->active = 1;
-                mode->m_localPlayer = p;
+                p->SetActive(1);
+                mode->SetLocalPlayer(p);
                 mode->SaveSnapshots(0, 0);
                 g_game->SwitchMusic(step, 1);
 #if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
@@ -447,7 +395,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     result = FUN_00493650(1);
 #endif
                     result = RaceLoop(1);
-                    p->active = 0;
+                    p->SetActive(0);
                 } else {
                     result = r;
                 }
@@ -497,16 +445,16 @@ int RaceSession::RunAttract(RaceMode* mode)
     m_lastStage = 0;
     m_lastRally = 0;
     LoadScreen* label = new LoadScreen;
-    TitleString text;
-    TitleString title;
+    std::string text;
+    std::string title;
     char number[5];
-    int rally = mode->m_rally;
+    int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
-    if (!g_race.arcadeMode) {
+    if (!IsArcadeMode()) {
         title += GetText(0x1a);
         title += " ";
-        int stageNumber = mode->m_stageNumber;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber, number, 10);
         title += number;
     } else {
@@ -514,7 +462,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += " ";
         title += GetText(0x1b);
         title += " ";
-        int stageNumber = mode->m_stageNumber;
+        int stageNumber = mode->GetStage();
         _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
@@ -522,12 +470,12 @@ int RaceSession::RunAttract(RaceMode* mode)
     text = title;
     text += GetText(0x136);
     WrappedGlyphFont* font = g_game->text;
-    label->mode = 0;
-    label->font = font;
+    label->SetMode(0);
+    label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->offset = 0.0f;
-    label->scale = 0.5f;
+    label->SetOffset(0.0f);
+    label->SetScale(0.5f);
     label->Draw(0.0f);
     g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
@@ -535,10 +483,10 @@ int RaceSession::RunAttract(RaceMode* mode)
     DrawContext* helper = new DrawContext;
     m_drawContext = helper;
     view->name.Assign("Car camera");
-    view->nearPlane = 0.2f;
+    view->SetNearPlane(0.2f);
     float cameraDistance = g_renderOptions.drawDistance;
-    view->farPlane = cameraDistance;
-    view->fov = 1.3508849f;
+    view->SetFarPlane(cameraDistance);
+    view->SetFov(1.3508849f);
     mode->m_camera = view;   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
     mode->m_drawContext = (int)helper;
     mode->CreateStage((int)label, g_race.arcadeMode);
@@ -561,8 +509,8 @@ int RaceSession::RunAttract(RaceMode* mode)
         total += tasks[i]->Count();
     }
     text = title;
-    static_cast<std::string&>(text) += GetText(0x138);
-    label->mode = 50;
+    text += GetText(0x138);
+    label->SetMode(50);
     label->SetText(text.c_str());
     label->scale = label->offset = 0.5f;
     int done = 1;
@@ -590,14 +538,14 @@ int RaceSession::RunAttract(RaceMode* mode)
     g_lastLocalPlayer = 0;
     m_input = new CarInput(g_gameWindow, inputArgument);
     m_input->StopEffects();
-    int step = mode->m_rally + 8;
-    if (!g_race.arcadeMode) {
-        step = mode->m_rally + 3;
+    int step = mode->GetRally() + 8;
+    if (!IsArcadeMode()) {
+        step = mode->GetRally() + 3;
     }
     Player* player = mode->m_localPlayers[0];
-    player->active = 1;
-    mode->m_localPlayer = player;
-    Car* car = player->car;
+    player->SetActive(1);
+    mode->SetLocalPlayer(player);
+    Car* car = player->GetCar();
     m_car = car;
     g_lastLocalPlayer = 0;
     mode->SaveSnapshots(0, 0);

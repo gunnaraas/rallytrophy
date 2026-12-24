@@ -25,11 +25,7 @@ struct CollTri {
 // std::vector<CollTri*> whose erase(first, last) the original calls out of line (0x484380).
 // 2026-12-15 (iteration 233): renamed CollTriVector (was TriVector): TriVector is the std::vector<Tri*> of TriCollector (include/unk_418570.h), of
 // which TrackQuery below is a view (CollTri a view of Tri). Old line: class TriVector : public std::vector<CollTri*> {
-class CollTriVector : public std::vector<CollTri*> {
-public:
-    void Clear() { Erase(begin(), end()); }
-    iterator Erase(iterator first, iterator last);
-};
+// 2026-12-24 (iteration 343): the class is gone, TrackQuery::Reset calls the real clear(). Previous lines: commit 34835ac4.
 
 // 2026-12-15 (iteration 233): QuerySphere is SceneSphere (include/scene_object.h: the same Vec3 center and float radius). Old text:
 #if 0
@@ -63,7 +59,7 @@ struct RainSplash {
 // kind, so that store lands between the vector init and the EH state of the completed member.
 struct TrackQuery {
     TrackQuery() { queryKind = 0x11; }
-    std::vector<CollTri*> tris;        // 0x48 (plain member: a derived vector type adds EH states to the dtor; use Tris() for the out-of-line erase): triangles near the camera (allocator byte, begin 0x4c, end 0x50, cap 0x54)
+    std::vector<CollTri*> tris;        // 0x48 (plain member: a derived vector type adds EH states to the dtor): triangles near the camera (allocator byte, begin 0x4c, end 0x50, cap 0x54)
     BYTE unk58[4];
     Vec3 queryMin;                     // 0x5c: query box around the camera (written by Update)
     Vec3 queryMax;                     // 0x68
@@ -75,6 +71,9 @@ struct TrackQuery {
     // 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
     // gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
     void SetSphere(SceneSphere* s) { querySphere = s; }
+    // 2026-12-24 (iteration 343): as TriCollector::Reset: the setter is a second inline site, so clear() calls vector::erase (was the class CollTriVector).
+    void SetKind(int kind) { queryKind = kind; }
+    void Reset(int kind) { tris.clear(); SetKind(kind); }
     void SetBox(const Vec3& lo, const Vec3& hi)
     {
         queryMin.x = lo.x;
@@ -108,7 +107,6 @@ public:
     float splashSizeOld;               // 0x40: splash half-size at age 255 (0.025)
     float splashSizeNew;               // 0x44: splash half-size at age 0 (0.085)
     TrackQuery query;                  // 0x48
-    CollTriVector* Tris() { return (CollTriVector*)&query.tris; }
 };
 
 #endif

@@ -79,14 +79,39 @@ struct ZoneStage {
 // `*(Vec3*)p[i].pos` cast of TrackOwner::AddPoint, which stayed exact) moves Stage::NearestCheckpoint 0x414dc0 (the static `def` TrackPoint)
 // 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation, the original's TrackPoint
 // has plain float members. Kept as it was:
+// 2026-12-24 (iteration 343): the matrix is a class after all (element-wise copy constructor, memcpy assignment, empty destructor): with it std::vector<TrackPoint>::insert is
+// 0x416a40 exactly, and S10Elem / S10Mat / S10Rec of src/unk_416240.cpp are gone. Only the static of NearestCheckpoint is plain floats (DefaultCheckpoint
+// in src/unk_414870.cpp). Previous lines: commit 34835ac4.
+struct TrackMatrix {
+    float m[16];
+    TrackMatrix() {}
+    ~TrackMatrix() {}
+    TrackMatrix(const TrackMatrix& o)
+    {
+        m[0] = o.m[0];
+        m[1] = o.m[1];
+        m[2] = o.m[2];
+        m[3] = o.m[3];
+        m[4] = o.m[4];
+        m[5] = o.m[5];
+        m[6] = o.m[6];
+        m[7] = o.m[7];
+        m[8] = o.m[8];
+        m[9] = o.m[9];
+        m[10] = o.m[10];
+        m[11] = o.m[11];
+        m[12] = o.m[12];
+        m[13] = o.m[13];
+        m[14] = o.m[14];
+        m[15] = o.m[15];
+    }
+    TrackMatrix& operator=(const TrackMatrix& o) { memcpy(this, &o, sizeof(*this)); return *this; }
+    const Vec3& Position() const { return *(const Vec3*)&m[12]; } // row 3
+};
 struct TrackPoint {
-    float m[12];                          // 0x00 matrix rows
-    float pos[3];                         // 0x30
-    float m3c;                            // 0x3c
+    TrackMatrix matrix;                   // 0x00
     float distance;                       // 0x40
     int index;                            // 0x44
-    TrackPoint() {}
-    ~TrackPoint() {}
     void Destroy(int flag);               // 0x4147a0: scalar deleting destructor (Stage's TrackPointVec destroys the records through it; was StRecord48::Destroy, 2026-12-15 iteration 234)
 };
 // 2026-12-15 (iteration 234): TrackVec is Stage::trackPoints (TrackPointVec, include/stage.h) and TrackOwner is the Stage (Stage::AddPoint); both retired:

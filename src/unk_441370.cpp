@@ -346,19 +346,19 @@ static float TSG_DESC_X = 575.0f;
 static float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
-// SYMBOL: _$E31
+// SYMBOL: _$E32
 typedef void Generated_441370();
 
 // FUNCTION: RALLYTROPHY 0x441380
-// SYMBOL: _$E28
+// SYMBOL: _$E29
 typedef void Generated_441380();
 
 // FUNCTION: RALLYTROPHY 0x441390
-// SYMBOL: _$E30
+// SYMBOL: _$E31
 typedef void Generated_441390();
 
 // FUNCTION: RALLYTROPHY 0x4413a0
-// SYMBOL: _$E29
+// SYMBOL: _$E30
 typedef void Generated_4413a0();
 
 // FUNCTION: RALLYTROPHY 0x4413b0
@@ -376,9 +376,10 @@ TrackSelectMenu::TrackSelectMenu()
 
 // FUNCTION: RALLYTROPHY 0x4414c0
 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void TrackSelectMenu::Slot3(int unused)`: commit bf7c959).
-void TrackSelectMenu::Draw(int unused)
-{
-}
+// SYMBOL: ?Draw@TrackSelectMenu@@UAEXH@Z
+// 2026-12-24 (iteration 343): defined in the class, as in the other eleven menus: the linker folds inline functions only with each other, and the original keeps this
+// copy apart from RaceMode's out-of-line 0x4890b0; it also stands where VC6 emits inline virtuals, between the constructor and the deleting destructor.
+typedef void Generated_4414c0();
 
 // FUNCTION: RALLYTROPHY 0x4414d0
 // SYMBOL: ??_GTrackSelectMenu@@UAEPAXI@Z
@@ -1128,7 +1129,7 @@ void TrackSelectMenu::DrawDetails()
     sx = g_renderDevice->GetWidth() * (1.0f / 1024.0f);
     sy = g_renderDevice->GetHeight() * (1.0f / 768.0f);
     WrappedGlyphFont* text = m_game->rankText;
-    text->SetColor(g_infoTextColor.value);
+    text->SetColor(g_infoTextColor);
     y = TF_Y0 * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
         x = TF_X1 * sx;
@@ -1226,7 +1227,7 @@ void TrackSelectMenu::DrawDescription()
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     WrappedGlyphFont* font = m_game->rankText;
-    font->SetColor(g_infoTextColor.value);
+    font->SetColor(g_infoTextColor);
     float y = TSG_DESC_Y * sy;
     float x = TSG_DESC_X * sx;
     font->wrapping = 1;
@@ -1342,9 +1343,9 @@ void TrackSelectMenu::DrawTrackBook()
 }
 
 // FUNCTION: RALLYTROPHY 0x445e50
-// SYMBOL: _$E59
+// SYMBOL: _$E60
 typedef void Generated_445e50();
 
 // FUNCTION: RALLYTROPHY 0x445e70
-// SYMBOL: _$E58
+// SYMBOL: _$E59
 typedef void Generated_445e70();

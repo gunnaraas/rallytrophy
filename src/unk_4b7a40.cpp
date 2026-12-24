@@ -221,3 +221,8 @@ void DrawContext::StampVisible()
         (*p)->stamp = stamp;
 }
 
+// 2026-12-24 (iteration 343): the destructor of the four node lists, called only by the constructor's unwind funclets 0x4df7b1..0x4df7db;
+// tools/link.py found it missing from our lists.
+// FUNCTION: RALLYTROPHY 0x4b8580
+// SYMBOL: ??1?$Array@PAVSceneNode@@@@QAE@XZ
+typedef void Generated_4b8580();

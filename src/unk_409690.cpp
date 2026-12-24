@@ -42,23 +42,8 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int
 // names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
 // 2026-12-24 (iteration 342): EmptyCall::Run was BinkVideo::EmptyStub. Previous line: commit 1c250117.
 
-// FUNCTION: RALLYTROPHY 0x409690
-NamedHolder::~NamedHolder()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x4096e0
-// SYMBOL: ??_GNamedDerived@@UAEPAXI@Z
-typedef void Generated_4096e0();
-
-// FUNCTION: RALLYTROPHY 0x409700
-// SYMBOL: ??_GNamedHolder@@UAEPAXI@Z
-typedef void Generated_409700();
-
-// FUNCTION: RALLYTROPHY 0x409720
-// SYMBOL: ??1NamedDerived@@UAE@XZ
-// Compiler-generated: no user dtor, so VC6 skips the derived vptr store.
-NamedDerived* NewNamedDerived() { return new NamedDerived; } // forces the vtable/dtor emission
+// 2026-12-24 (iteration 343): 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their markers are there); NamedBase,
+// NamedHolder and NamedDerived were second copies of them. Previous lines: commit 34835ac4.
 
 // fakematch: 2026-12-24 (iteration 341): the members of BinkVideo are only known here; the class (include/rallytrophy.h) holds them as char m_data[0xac].
 // Not tried with real members (that header was in other hands). EmptyCall::Run is the folded empty function 0x48e660.

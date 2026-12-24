@@ -88,6 +88,10 @@ public:
         float value = fov;
         return value;
     }
+    // 2026-12-24 (iteration 343): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    void SetNearPlane(float distance) { nearPlane = distance; }
+    void SetFarPlane(float distance) { farPlane = distance; }
+    void SetFov(float angle) { fov = angle; }
     float nearPlane;                // 0x124
     float farPlane;                 // 0x128
     float fov;                      // 0x12c

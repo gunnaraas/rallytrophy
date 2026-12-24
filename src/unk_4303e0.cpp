@@ -707,16 +707,16 @@ void Game::CreateUiResources()
     G4_Quad(sureBox->diffuse, 1.0f);
     sureBox->alphaOp = 2;
 
-    Pair p1;
+    Vec2 p1;
     HudPoint p2;
     p1.x = 420.0f;
     p2.x = 512.0f;
     p1.y = 385.0f;
     p2.y = 427.0f;
-    yesRect = (UIRect*)new A_Rect(p1, p2);
+    yesRect = new UIRect(p1, p2);
     p1.x = 512.0f;
     p2.x = 604.0f;
-    noRect = (UIRect*)new A_Rect(p1, p2);
+    noRect = new UIRect(p1, p2);
 
     Config config;
     config.Define(g_soundsKeys, 0x80);
@@ -2303,10 +2303,10 @@ extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
 // FUNCTION: RALLYTROPHY 0x490ad0
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.
 // original: FUN_00490ad0
-void* __fastcall EmptyConstructor(void* self)
-{
-    return self;
-}
+// SYMBOL: ??0Vec2@@QAE@XZ
+// 2026-12-24 (iteration 343): Vec2's own inline constructor (was a free function EmptyConstructor). The out-of-line empty constructors (ReplayFiles, SaveGame) are the other
+// copy, 0x403c90: the linker does not fold the two kinds.
+typedef void Generated_490ad0();
 
 // FUNCTION: RALLYTROPHY 0x435430
 // Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).

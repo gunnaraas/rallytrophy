@@ -73,6 +73,7 @@ static float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: 
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): B3_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
+#include "mouse_cursor.h"
 
 
 // Retain the existing inline-budget balance for the matching first twelve blocks;
@@ -249,7 +250,7 @@ int RaceOptionsMenu::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            HudPoint mouse = *(HudPoint*)&g_mouseX;
+            HudPoint mouse = MouseState::cursor;
             if (m_items[5]->Contains(mouse)) {
                 dir--;
             } else if (m_items[7]->Contains(mouse)) {
@@ -367,12 +368,12 @@ void RaceOptionsMenu::LoadLayout()
 }
 
 // FUNCTION: RALLYTROPHY 0x441340
-// SYMBOL: _$E33
+// SYMBOL: _$E34
 typedef void Generated_441340();
 
 // FUNCTION: RALLYTROPHY 0x441360
-// SYMBOL: _$E32
+// SYMBOL: _$E33
 typedef void Generated_441360();
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void RaceOptionsMenu::Draw(int) {}
+// 2026-12-24 (iteration 343): RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

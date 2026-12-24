@@ -53,27 +53,4 @@ struct SpriteList {
 #include <string>
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct StMsg {
-    StMsg(const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { ptr = 0; len = 0; res = 0; }
-    // basic_string(first, last): the iterator-range constructor (assign(first, last) = replace(begin(), end(), ...))
-    StMsg(const char* first, const char* last, const std::allocator<char>& a = std::allocator<char>()) : alloc(a)
-    {
-        ptr = 0; len = 0; res = 0;
-        Format(begin(), end(), first, last);
-    }
-    ~StMsg();
-    void Freeze();
-    char* begin() { Freeze(); return ptr; }
-    char* end() { Freeze(); return ptr == 0 ? 0 : ptr + len; }
-    bool Grow(unsigned int n, bool trim);
-    void Tidy(bool built);
-    StMsg& AssignCall(const char* text, unsigned int n);
-    unsigned int MaxSize() const;
-    void Copy(unsigned int n);
-    void Eos(unsigned int n);
-    StMsg& Format(char* first, char* last, const char* fmt, const char* arg);
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-};
+// 2026-12-24 (iteration 342): StMsg, a stand-in for std::string, had no use left. Previous lines: commit fff434ed.

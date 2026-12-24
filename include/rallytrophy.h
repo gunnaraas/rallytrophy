@@ -538,7 +538,7 @@ public:
     ~MouseInput();                     // 0x4b6bf0: removes it with the last
     Vec2* GetPosition();               // 0x4243c0: &cursor
     void SetPosition(Vec2* position);  // 0x4b6d00: moves the system cursor there
-    // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in src/input_mouse.cpp's TU only (a
+    // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in include/mouse_cursor.h (a
     // static data member declaration in this header renumbers every TU's `_$E` symbols; see the dated note there).
 };
 // A loaded renderer plugin DLL.
