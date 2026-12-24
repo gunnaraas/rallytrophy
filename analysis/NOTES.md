@@ -12672,3 +12672,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Layout checks (`typedef char x_check[cond ? 1 : -1];`, 110 of them) stand behind `#ifdef RT_LAYOUT_CHECKS`: they are ours, and each was one symbol more than the original had. `RT_EXTRA_FLAGS=/DRT_LAYOUT_CHECKS python3 -I tools/match.py` must end with COMPILE FAILED 0 (two symbol-count ties differ in that run).
 - Ties settled by removing what the original cannot have had in front: CrashSlot, the aliases ScenePoint, HudPoint, ConfigVector2 / 3, DisplayAdapter, StTexCache and StModelCache, and shared declarations of globals with a single user (g_...ByLevel, g_sampleRates, g_voiceCounts, g_priorityBias, g_cameraViews, g_crcTable, g_arcadeLapCounts, g_musicSets, g_raceMenuKeys, g_trackInfoKeys). LoadConfig 0x411600 is exact when the number of its first string literal mod 64 is 15, 16, 30 or 35.
 - RunAttract and ServiceMenu::Init needed the accessors SetCamera, SetDrawContext, IsArcadeMode and UseImperialUnits (inferred, names ours). std::vector / std::string replace H4c_Vec, H4a_Str, CreditVector, G1_IntVec and SpriteName. Lead for MeshChunkVec: analysis/leads/mesh_chunk_vector_344.
+
+## Iteration 344 (2026-12-24, evening)
+
+- Data in place: .data 84471 -> 86167 of 86191 bytes. Causes: the pace-note editor's tables are `static` in headers, one copy per unit (include/editor_note_icons.h, editor_stage_icons.h; names ours); literals that were arrays; layout floats that are `static const`; menu tables of unk_445e80.cpp that are not const, in the original's order. The size of some buffers is inferred from the unused space behind them; the owners of 0x4fa794 and of 0x501138 are guesses.
+- GameSpy: the validation part of gcdkeyc.c is a second object (gcdkeys.c).
+- linkcheck.py compared the alignment bytes behind an item with the next item: the 4 "different contents" were none. 1011 definitions compared, 0 differ.
+- SlotMenu::Frame reads `.text` at one of two sites and `GetText()` at the other: tuned, tagged as fakematch.

@@ -378,8 +378,12 @@ def content_findings(P):
             continue
         lo, hi = o.extent(k)
         code, _ = o.content(k)
-        # a 4-byte zero with alignment padding behind it
-        padding = code == bytes(8) and not any(P.image[a - BASE:a - BASE + 4])
+        # Zeros up to the next multiple of 8 (or the end of the section) can be the alignment of the next item, which another item of the original may
+        # fill: up to 4 of them are not compared.
+        padding = False
+        if code and len(code) >= 8 and len(code) % 4 == 0 and code[-4:] == bytes(4) and (hi % 8 == 0 or hi == o.secs[sec][1]):
+            masked = {r - lo + j for r, _, _ in o.rel[sec] if lo <= r < hi for j in range(4)}
+            padding = all(code[i] == P.image[a - BASE + i] for i in range(len(code) - 4) if i not in masked)
         if not padding and not P.overlay(o, k, a)[0]:
             why = "zero here, initialized in the original" if o.secs[sec][5] & 0x80 else "bytes differ"
             out.append((a, n, o.name, hi - lo, why))

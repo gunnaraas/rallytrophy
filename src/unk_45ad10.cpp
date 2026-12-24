@@ -912,7 +912,7 @@ inline void W7_Normalize(float* p)
 }
 
 // Non-folded constants (loaded from memory in the original: .rdata 0x4e1c18 / 0x4e1c1c / 0x4e1c20).
-static const float W7_kTyreScale = 0.45f;
+#define W7_kTyreScale 0.45f
 static const float W7_kOne = 1.0f;
 static const float W7_kRay = 15.0f;
 

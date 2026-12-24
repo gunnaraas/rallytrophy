@@ -31,7 +31,7 @@
 // ---- Group A1 ----
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
 static const float A1_NameX = 381.0f;      // 0x4e17f0
-static const float A1_NameXAdd = 58.0f;    // 0x4e14c4
+#define A1_NameXAdd 58.0f    // 0x4e14c4
 // A1_RowY is A3_TOP: one static serves both groups (iteration 188).
 // A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
 // A1_Up (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
@@ -39,17 +39,18 @@ static const float A1_NameXAdd = 58.0f;    // 0x4e14c4
 
 
 // ---- from group draft X2 ----
-int g_continueBackTextIds[2] = {23, 24};  // 0x4f8f1c: Continue, Back
+// 2026-12-24 (iteration 345): three texts; nothing reads the first one. Previous line: commit f87e8a77.
+int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 
 
 // ---- from group draft X3 ----
 // 2026-12-15 (iteration 203): A3_Point is HudPointOut in include/hud_prims.h.
 // 2026-12-15 (iteration 203): A3_Rect is HudRectNew in include/hud_prims.h.
-static float A3_X = 54.0f;             // 0x4e17ec: name column x
-static float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
-static float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
-static float A3_TOP = 262.0f;          // 0x4e17d8: first row y
-static float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
+static const float A3_X = 54.0f;             // 0x4e17ec: name column x
+static const float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
+static const float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
+static const float A3_TOP = 262.0f;          // 0x4e17d8: first row y
+static const float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 
 
 // ---- from group draft X4 ----
@@ -59,7 +60,7 @@ static float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 // 2026-12-24 (iteration 340): the std::string stand-in A4_Str is gone (Run uses std::string). Previous lines: commit 1742f9c1.
 // Constants the original reads from .rdata as separate objects.
 static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
-static const float A4_ONE = 1.0f;
+#define A4_ONE 1.0f
 // A4_ARROW_X is A3_ARROWX: one static serves both groups (iteration 188).
 static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
 static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
@@ -569,10 +570,10 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
 void PlayerNameMenu::SetupLabels()
 {
     rowCount = g_options.playerCount;
-    labels[6].text = GetText(g_continueBackTextIds[0]);
+    labels[6].text = GetText(g_continueBackTextIds[1]);
     labels[6].x = g_screenScaleX * 54.0f;
     labels[6].y = (rowCount * 42.0f + 262.0f) * g_screenScaleY;
-    labels[7].text = GetText(g_continueBackTextIds[1]);
+    labels[7].text = GetText(g_continueBackTextIds[2]);
     labels[7].x = g_screenScaleX * 54.0f;
     labels[7].y = A3_BACKY * g_screenScaleY;
     blinkTick = timeGetTime();

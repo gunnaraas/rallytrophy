@@ -400,18 +400,18 @@ static const float kInv32767 = 1.0f / 32767.0f;
 
 // Core 2 constants (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
 static const float C2_lo0 = 1.0f, C2_hi0 = 4.0f, C2_lo1 = 5.0f, C2_hi1 = 40.0f, C2_lo2 = 4.0f, C2_hi2 = 35.0f;
-static const float C_inv255 = 1.0f / 255.0f;                      // 0x4e200c
+#define C_inv255 (1.0f / 255.0f)                      // 0x4e200c
 static const float C_inv512 = 1.0f / 512.0f;                      // 0x4e222c
 static const float C_spinScale = 1.0f / 10240.0f;                 // 0x4e2230
-static const float C_jit = 9.1552734375e-5f;                      // 0x4e2234
-static const float C_off = 1.0f / 2560.0f;                        // 0x4e2238
+#define C_jit 9.1552734375e-5f                      // 0x4e2234
+#define C_off (1.0f / 2560.0f)                        // 0x4e2238
 static const float C2_mixB = 0.00207031239f, C2_mixA = 0.00175781245f; // 0x4e223c, 0x4e2240
 
 
 // Core 3 constants (.rdata 0x4e21bc..0x4e21d0, 0x4e2244..0x4e2250).
 static const float C3_lo0 = 1.0f, C3_hi0 = 4.0f, C3_lo1 = 5.0f, C3_hi1 = 30.0f, C3_lo2 = 1.0f, C3_hi2 = 5.0f;
 static const float C3_grav = 0.000683593738f;                     // 0x4e2244
-static const float C3_jit = 3.0517578125e-5f;                     // 0x4e2248
+#define C3_jit 3.0517578125e-5f                     // 0x4e2248
 static const float C3_mixB = 0.00253906241f, C3_mixA = 0.00134765625f; // 0x4e224c, 0x4e2250
 
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.

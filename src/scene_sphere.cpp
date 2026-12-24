@@ -64,7 +64,7 @@ static void __cdecl SphereBoundary2(SceneSphere*, int, Vec3**, const Vec3*, cons
 static void __cdecl SphereBoundary3(SceneSphere*, int, Vec3**, const Vec3*, const Vec3*, const Vec3*);
 
 int DAT_0057b970;
-static const float kInitialSquaredRadius = 0.0f; // original bits at 0x4e134c
+#define kInitialSquaredRadius 0.0f // original bits at 0x4e134c
 
 // FUNCTION: RALLYTROPHY 0x4b4870
 // original: FUN_004b4870
@@ -163,7 +163,7 @@ void SceneSphere::SetPoint(const Vec3* point)
     radius = 0;
 }
 
-static const double kSphereHalf = 0.5; // original double at 0x4e2958
+#define kSphereHalf 0.5 // original double at 0x4e2958
 
 // FUNCTION: RALLYTROPHY 0x4b4c60
 // original: FUN_004b4c60
@@ -250,7 +250,7 @@ void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
 }
 static const double kSphereDetEpsilon = 1.0e-6; // original: 0x4e29b0, bits 0x3eb0c6f7a0b5ed8d
 
-static const double kSphereOne = 1.0;       // original: 0x4e2978
+#define kSphereOne 1.0       // original: 0x4e2978
 
 // FUNCTION: RALLYTROPHY 0x4b4e80
 // original: FUN_004b4e80

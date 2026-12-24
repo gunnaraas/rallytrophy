@@ -56,7 +56,7 @@ static const float FA1_TOP = 262.0f;     // first row
 static const float FA1_PITCH = 42.0f;    // row pitch
 static const float FA1_BACKY = 610.0f;   // back text y
 static const float FA1_COLX = 485.0f;    // replay column x
-static const float FA1_ROWY = 260.0f;    // replay rows y
+#define FA1_ROWY 260.0f    // replay rows y
 // FA1_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 // FA1_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).

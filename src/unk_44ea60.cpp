@@ -335,6 +335,8 @@ int SlotMenu::Frame()
                                           "0123456789!%&/()=-+* ";
             for (unsigned i = 0; i < strlen(allowed); i++) {
                 if (allowed[i] == c) {
+                    // fakematch: 2026-12-24 (iteration 345): `.text` here but GetText() in the same expression above: exactly one of the two sites may be the
+                    // accessor (`.text` at both: 3384 of 3386 bytes, GetText() at both: 3281; the inline budget). The original's own spelling is not known.
                     if (labels[m_selected].text.length() == 0x16) {
                         labels[m_selected].text.resize(0x15);
                     }

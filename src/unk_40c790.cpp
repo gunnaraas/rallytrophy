@@ -268,23 +268,11 @@ struct StageIntVec {                       // std::vector<int> layout (0x10 byte
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
-ConfigKey g_waterfallKeys[4] = {   // 0x4f3b50
-    { "Fx1UVScale", CONFIG_VECTOR2 },
-    { "Fx1UVSpeed", CONFIG_VECTOR2 },
-    { "Fx2UVScale", CONFIG_VECTOR2 },
-    { "Fx2UVSpeed", CONFIG_VECTOR2 },
-};
-char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0: the last two digits are patched in place
-ConfigKey g_riverKeys[2] = {   // 0x4f3b70
-    { "Fx1UVScale", CONFIG_VECTOR2 },
-    { "Fx1UVSpeed", CONFIG_VECTOR2 },
-};
-ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
-    { "FxAnimSpeed", CONFIG_FLOAT },
-    { "FxUVScale", CONFIG_VECTOR2 },
-    { "Fx1UVSpeed", CONFIG_VECTOR2 },
-    { "Fx2UVSpeed", CONFIG_VECTOR2 },
-};
+// 2026-12-24 (iteration 345): defined behind LoadConfig, in the order of the original's data. Previous lines: commit f87e8a77.
+extern ConfigKey g_waterfallKeys[4];   // 0x4f3b50
+extern ConfigKey g_riverKeys[2];       // 0x4f3b70
+extern ConfigKey g_lakeKeys[4];        // 0x4f3b80
+extern char g_waterLoopPath[];         // 0x4f3ba0
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 // 2026-12-24 (iteration 344): _stricmp is declared by <string.h>. Previous line: commit 5a50847e.
 
@@ -1890,6 +1878,7 @@ enum StageSurface {
 //   with Set4 directly (was SetColor) and the four Vec2 values of the scene by component.
 // - the symbol-count tie: exact when the symbol number of the first string literal mod 64 is 15, 16, 30 or 35. Settled by real cleanup: SceneDt4, SceneDt8, S6Item,
 //   S6Inner and the declarations that only carry a marker or repeat a header. Taking one of the 42 marker declarations out of its `#if 0` adds one symbol.
+// 2026-12-24 (iteration 345): the water tables lie behind this function now, as in the original; exact with 7, 12, 56 or 57 more symbols in front (scan of 0..63).
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
@@ -2882,6 +2871,23 @@ ConfigKey g_stageTimesKeys[26] = {   // 0x4f3a80
     { "CPUFTCSplit8", CONFIG_VECTOR3 },
     { "CPUFTCSplit9", CONFIG_VECTOR3 },
 };
+ConfigKey g_waterfallKeys[4] = {   // 0x4f3b50
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVScale", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
+ConfigKey g_riverKeys[2] = {   // 0x4f3b70
+    { "Fx1UVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+};
+ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
+    { "FxAnimSpeed", CONFIG_FLOAT },
+    { "FxUVScale", CONFIG_VECTOR2 },
+    { "Fx1UVSpeed", CONFIG_VECTOR2 },
+    { "Fx2UVSpeed", CONFIG_VECTOR2 },
+};
+char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0: the last two digits are patched in place
 // 2026-12-24 (iteration 341): the two key names whose digit LoadConfig patches follow the tables in the original (were only declared).
 char g_cpuFtcSplitKey[] = "CPUFTCSplit0";   // 0x4f3bc8
 char g_cpuSplitKey[] = "CPUSplit0";         // 0x4f3bd8

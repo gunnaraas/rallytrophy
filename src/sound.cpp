@@ -12,6 +12,8 @@
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
 
+// 2026-12-24 (iteration 345): an array: it lies in front of the table, while the literals of this file follow it.
+static char s_noSound[] = "No Sound";  // 0x50031c
 char* g_speechFiles[68] = {   // 0x500328
     "data/speech/left1_eng.wav",
     "data/speech/left2_eng.wav",
@@ -265,7 +267,7 @@ void T_56b0b0::Startup()
     HPROENUM next = 0;
     DeviceInfo info;
     info.provider = 0;
-    info.name = "No Sound";
+    info.name = s_noSound;
     m_devices.push_back(info);
     int i = 1;
     while (AIL_enumerate_3D_providers(&next, &info.provider, &info.name)) {
@@ -307,7 +309,7 @@ DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, i
     m_voicesCount = voices;
     m_voices3DCount = voices3D;
     m_speakers = speakers;
-    if (wanted && strcmp(wanted->name, "No Sound") == 0) {
+    if (wanted && strcmp(wanted->name, s_noSound) == 0) {
         m_disabled = true;
         return wanted;
     }

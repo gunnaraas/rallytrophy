@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "editor_stage_icons.h" // 2026-12-24 (iteration 343): this unit's copy at 0x4ff918, behind it g_nextScreenshot
 int g_nextScreenshot = 1;  // 0x4ffaac
 ConfigKey g_videoKeys[1] = {   // 0x4ffab0
     { "VideoOutFps", CONFIG_INT },

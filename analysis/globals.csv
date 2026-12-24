@@ -120,7 +120,7 @@ address,name,type,evidence
 0x4f76e8,g_soundsKeys,ConfigKey[],ConfigKey table of 3dsounds.ini
 0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
 0x4f7bc8,g_opponentCarModels,int[][5],car model of each opponent by difficulty
-0x4f7c08,g_arcadeTyreDynamics,int[][2],tyre dynamics id of each arcade stage
+0x4f7c08,g_arcadeTyreDynamics,ArcadeRallyTyres[5],tyre dynamics id of each arcade stage
 0x4f7c30,g_opponents,G8_Opponent[][5],name and icon of each opponent by difficulty
 0x4f8d14,g_rallyOptionTextIds,int[],text ids by the lobby's rally option [3]
 0x4f8d24,g_ghostModeTextIds,int[],text ids by ghost mode
@@ -128,7 +128,7 @@ address,name,type,evidence
 0x4f8d34,g_carsTextIds,int[],text ids by cars option
 0x4f8d44,g_kickoutTexts,const char*[],texts by the lobby's kickout option
 0x4f8da0,g_optionsMenuKeys,ConfigKey[],ConfigKey table of data/menu/optionsmenu.ini
-0x4f8f1c,g_continueBackTextIds,int[2],text ids of Continue and Back
+0x4f8f18,g_continueBackTextIds,int[3],"text ids: one that nothing reads, Continue, Back"
 0x4f8f58,g_raceMenuKeys,ConfigKey[],ConfigKey table of data/extras/racemenu.ini
 0x4f92c8,g_trackInfoKeys,ConfigKey[],"ConfigKey table of info.ini, track selection's copy"
 0x4f94d8,g_rallyMenuKeys,while (0) ConfigKey[],ConfigKey table of the rally menu
@@ -180,7 +180,7 @@ address,name,type,evidence
 0x500d20,g_aiNoviceThrottleCut,float,0.2: the AI's throttle is at most 1 - 0.2 at difficulty Novice
 0x500d38,g_aiKeys,ConfigKey[],ConfigKey table of data/extras/ai_<n>.ini
 0x500d78,g_aiSkillMultipliers,float[][3],skill factors by difficulty
-0x500db8,g_aiWanderAmplitudes,int[][6],steering wander by difficulty
+0x500db8,g_aiWander,AIWander[3],steering and throttle wander by difficulty
 0x500e98,g_aiAvoidDistance,float,base avoidance distance
 0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
 0x5012e0,g_renderOptions,RenderOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)

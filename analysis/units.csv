@@ -93,7 +93,7 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 92,0x47b4c0,0x47c3d0,unk_47b4c0.cpp,CarEmitterC,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47c3a0
 93,0x47c3d0,0x47c460,unk_47c3d0.cpp,,6,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47c430
 94,0x47c460,0x47ef80,unk_47c460.cpp,CarParticles,24,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47ef50
-95,0x47ef80,0x481390,unk_4807d0.cpp,SingleRace,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x481360; the C or library objects gcdkeyc.c md5c.c nonport.c stand in front inside this range: they have no guard
+95,0x47ef80,0x481390,unk_4807d0.cpp,SingleRace,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x481360; the C or library objects gcdkeyc.c gcdkeys.c md5c.c nonport.c stand in front inside this range: they have no guard
 96,0x481390,0x4843e0,unk_481390.cpp,NetRace,53,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4843b0
 97,0x4843e0,0x4856e0,unk_4843e0.cpp,NetSession,19,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4856b0
 98,0x4856e0,0x48f130,unk_4856e0.cpp,RaceMode,124,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x48f100; markers outside (folded or shared inline bodies): 0x4243b0
@@ -156,7 +156,8 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 155,0x4bc390,0x4bc8b0,mesh_triangle_cache.cpp,MeshTriangleCache,3,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4bc880
 156,0x4bc8b0,0x4bc970,unk_4bc8b0.cpp,CStr,3,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4bc940
 157,0x4bc970,0x4bd000,unk_4bc680.cpp,DrawQueue,5,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4bcfd0
-C,0x47ef80,0x47fb80,gcdkeyc.c,,19,,likely,likely,"public C source: no guard, C linkage; end is the last function's start"
+C,0x47ef80,0x47ef80,gcdkeyc.c,,1,,likely,likely,"public C source: no guard, C linkage; end is the last function's start"
+C,0x47f090,0x47fb80,gcdkeys.c,,18,,likely,likely,"public C source: no guard, C linkage; end is the last function's start; its data (0x4fe550) starts behind the strings of gcdkeyc.c"
 C,0x47fbb0,0x4806f0,md5c.c,,10,,likely,likely,"public C source: no guard, C linkage; end is the last function's start"
 C,0x480740,0x480780,nonport.c,,4,,likely,likely,"GameSpy C source: no guard, C linkage; end is the last function's start"
 C,0x4a4ae0,0x4a4ae0,winmain_init.c,,1,,guess,guess,"a member of mss32.lib: no guard, directly before the mss32 call thunks; the Rich header has a fourth C object"

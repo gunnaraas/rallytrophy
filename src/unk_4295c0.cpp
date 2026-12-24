@@ -139,10 +139,10 @@ MenuScreen2A8::~MenuScreen2A8()
 }
 
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
-static float H3a_firstY = 262.0f;      // 0x4e1594
-static float H3a_step = 42.0f;         // 0x4e1598
-static float H3a_textX = 54.0f;        // 0x4e159c
-static float H3a_backY = 610.0f;       // 0x4e15b0
+static const float H3a_firstY = 262.0f;      // 0x4e1594
+static const float H3a_step = 42.0f;         // 0x4e1598
+static const float H3a_textX = 54.0f;        // 0x4e159c
+static const float H3a_backY = 610.0f;       // 0x4e15b0
 
 // FUNCTION: RALLYTROPHY 0x4298c0
 // Plain stores in the label loop (not SetPos: its three inline calls spend VC6's inline budget) leave exactly the
@@ -260,7 +260,7 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
-static float MS2A8_COLW = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept)
+static const float MS2A8_COLW = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept)
 
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x42a330
