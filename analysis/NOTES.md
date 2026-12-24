@@ -12605,3 +12605,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - MISSING FUNCTION: 0x4b8580 (14 bytes, called by four unwind funclets 0x4df7b1..0x4df7db): the total will be 2111.
 - LINK 6 never folds an inline / template body with an out-of-line one: this tells how the original defined its trivial functions (16 bodies are double in ours). The Rich header says 157 C++ and 4 C objects; we have 171 and 3.
 - unk_4856e0.cpp sees std::string's private members as public: second copies of _Grow, _Copy, _Split.
+
+## Iteration 342, fourth part (ShadowUpdater::Update, parked again at 16 bytes) (2026-12-24)
+
+- CORRECTION to the iteration 338 number model: symbol numbers of row fields are given in three passes (inlining, forward substitution, shared expressions); the temporaries of the third lie in between, so its first block starts at 1408 or 1440, not 768. With it, and
+  16 more own symbols (diagnosis only), all nine sums of invBody, invCam and invProd come out right on lead E; the up and forward sums of invAxes are left: they need y / z keys numbered before x, z before y. No natural text found.
+- Guess at the cause: invBody and invProd are computed and never read, so the original had code here that VC6 removed as dead; it cannot be read from the binary. Do not retry without evidence of that code. A new form can be judged with one traced compile and s5.py.
+- Leads: shadowupdate_342_E_refreshed.patch (21 bytes, natural text), shadowupdate_342_model/ (scripts; paths need fixing), shadowupdate_342_model_auto.patch.

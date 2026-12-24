@@ -185,6 +185,12 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // other two invProd sums. Computed: invProd needs 2 * number(position.x) + number(up.x) < 2048 <= 2 * number(position.x) + number(forward.x): position.x at 648 to 650 where up.x is
 // 747 and forward.x 752 (it is 391). invAxes needs forward's and up's y / z below about 648, z before y, while right's stay above. The scaling loads y and z before k, so they are
 // numbered after k: rows named in the body itself are ruled out. CORRECTION to iteration 336: up.x and forward.x with own numbers do not make the invAxes sums right on lead E.
+// 2026-12-24 (iteration 342): 16 bytes, code unchanged; the vertex has Vec3 members (same bytes). Traced on lead E: numbers are given in three passes: (1) inlining: x of every row used directly;
+// (2) forward substitution: y / z of prod.right and of the axes rows (a 12-byte row reference in statement order, a 4-byte `this` at the inverse sums, z before y); (3) the shared-expression pass: the
+// rest. CORRECTION to iteration 338: the shared-expression temporaries lie in between, so a block opened in pass (3) starts at 1408 or 1440, not at 768. With 16 more own symbols (diagnosis only) the
+// block ends between forward.y and forward.x of prod and all nine sums of invBody, invCam and invProd are right on lead E; only axes' up and forward are left. Their sums need y / z keys above x: own
+// numbers, z before y, for both rows (`axes.up.x = axes.up.z = 0.0f; axes.up.y = 1.0f;` gives up's), while right keeps its numbers from the helpers. No natural text found that names forward's z first.
+// invBody and invProd are never read, so the original had code here that VC6 removed as dead; such code would give the missing numbers (a guess).
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -301,9 +307,9 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
 #endif
             // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
             // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).
-            Vec2 a((cl[8] * v->pos[2] + cl[4] * v->pos[1]) + cl[0] * v->pos[0], (cl[9] * v->pos[2] + cl[5] * v->pos[1]) + cl[1] * v->pos[0]);
-            Vec2 b(q.m[0] * v->normal[0] + q.m[8] * v->normal[2] + q.m[4] * v->normal[1],
-                   q.m[1] * v->normal[0] + q.m[9] * v->normal[2] + q.m[5] * v->normal[1]);
+            Vec2 a((cl[8] * v->position.z + cl[4] * v->position.y) + cl[0] * v->position.x, (cl[9] * v->position.z + cl[5] * v->position.y) + cl[1] * v->position.x);
+            Vec2 b(q.m[0] * v->normal.x + q.m[8] * v->normal.z + q.m[4] * v->normal.y,
+                   q.m[1] * v->normal.x + q.m[9] * v->normal.z + q.m[5] * v->normal.y);
             v->u = a.x + b.x + uOffset; v->v = f8 - a.y - b.y;
             v++;
         }

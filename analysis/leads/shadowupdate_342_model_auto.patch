@@ -1,0 +1,50 @@
+--- analysis/leads/shadowupdate_338_model/auto.py	2026-12-24 14:24:02.000000000 -0600
++++ ../bi4-scratch/m/auto.py	2026-12-24 14:35:14.678525100 -0600
+@@ -1,4 +1,5 @@
+ from T import *
++from t import tr,prof
+ import t as TT, sim, sys
+ import concurrent.futures as cf2
+ from vscan import compare,original_size,pe,RL
+@@ -20,7 +21,7 @@
+     v.raw=len([x for x in difflib.unified_diff(r[0],r[1],lineterm='',n=0) if x[0] in '+-' and x[:3] not in('+++','---')]); v.prof=prof(r[0],r[1])
+     ev=sim.load(f); live={}
+     # link frees
+-    LATE[0]=None
++    LATE[0]=None; CS[0]=next((i for i,e in enumerate(ev) if e[0]=='a' and e[1]!=3 and len(e)>4 and e[4]),None)
+     v.ev=ev; v.ops=mk(ev); N=go(v.ops)
+     b0=[i for i,e in enumerate(ev) if e[0]=='a' and e[1] not in (3,7,8) and e[2]!='new' and int(e[2])!=N[i]]
+     if b0: LATE[0]=b0[0]-(ev[b0[0]-1][2]=='new'); LATE[1]=int(ev[b0[0]][2])-N[b0[0]]; N=go(v.ops)
+@@ -37,7 +38,7 @@
+     # source order in g for body/cam is x product last (y,z temps): map by code only for prod/axes; for body/cam take the /4 pair
+     last={}
+     for i,k in N.items():
+-        if i not in('g','l') and k is not None: last[k]=i
++        if i not in('g','l','c') and k is not None: last[k]=i
+     v.X=[]; v.last=last
+     for i in range(12):
+         if i in (6,7,8,9,10,11):
+@@ -70,10 +71,11 @@
+                 x=n1;n1+=1
+             own[x]=i; ops.append(('a',i,i))
+     return ops
+-LATE=[None,0]
++LATE=[None,0]; CS=[None,1408]
+ def go(ops,ins={}):
+     n1,e1,nt,et,G=0,32,64,96,128; free=[]; N={}
+     for q,(k,x,i_) in enumerate(ops):
++        if CS[0] is not None and i_>=CS[0] and not N.get('c'): G=max(G,CS[1]); N['c']=1
+         if LATE[0] is not None and i_>=LATE[0] and not N.get('l'): G+=LATE[1]; N['l']=1
+         if q in ins:
+             a,b=ins[q]
+--- analysis/leads/shadowupdate_338_model/pads.py	2026-12-24 14:24:02.000000000 -0600
++++ ../bi4-scratch/m/pads.py	2026-12-24 14:35:33.184050279 -0600
+@@ -49,7 +49,7 @@
+     P={'own':q0[12],'mid':q0[[i for i,q in enumerate(q0) if q>ownend][0]]}
+     for n,q in P.items():
+         for c in range(0,mx): 
+-            N=go(v.ops,{q:(c,0)}); s=sc(C,N); res.setdefault((s.count('x')+s.count('f')+s.count('?'),s),[]).append(f"{n[0]}{c}{'' if N['g']==v.N['g'] else '^'}")
++            N=go(v.ops,{q:(c,4*c if n=='own' else 0)}); s=sc(C,N); res.setdefault((s.count('x')+s.count('f')+s.count('?'),s),[]).append(f"{n[0]}{c}{'' if N['g']==v.N['g'] else '^'}")
+     return res
+ def rep(items):
+     with cf2.ThreadPoolExecutor(4) as ex: vs=list(ex.map(lambda k:(k[0],sa(*k)),items))

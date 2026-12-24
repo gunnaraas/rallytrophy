@@ -6,8 +6,9 @@
 #include "scene_object.h"
 
 struct ShadowVertex {              // 0x2c bytes
-    float pos[3];                  // 0x00
-    float normal[3];               // 0x0c
+    // 2026-12-24 (iteration 342): Vec3s, as SceneVertex (include/scene_object.h), which this vertex is a view of (was float pos[3] / normal[3]).
+    Vec3 position;                 // 0x00
+    Vec3 normal;                   // 0x0c
     float unk18[3];
     float u, v;                    // 0x24, 0x28
 };
