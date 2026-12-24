@@ -50,13 +50,7 @@ struct SoundSlot {
     class SampleHolder* surface;       // 0x70 (set by UpdateSounds, cleared by the start/stop code)
 };
 
-// A queued speech/effect entry of the own car (8-slot ring at Car+0x1f24c; 12 bytes). id = speech sample index, 0 = free;
-// aux = priority; timeout = queue time.
-struct CrashSlot {
-    int id;
-    int aux;
-    int timeout;
-};
+// 2026-12-24 (iteration 343): CrashSlot (12-byte ring entry at Car+0x1f24c) had no user left: the ring is Car's own member. Previous lines: commit f0c34a90.
 
 // A surface zone with up to four sound ids, found under the car by Stage::0x416980 (0x28+ bytes).
 // 2026-12-24 (iteration 336): SurfaceZone moved to include/surface_zone.h. Previous lines: commit f36ec135.
