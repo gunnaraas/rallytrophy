@@ -12595,3 +12595,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Exact 2108 / 2110; phantoms 71 / 31; undefined 555, 70 with the generated data (alias 60, folded 7, zlib 3); x87check 0 findings. Steered: LoadConfig (order of four of six gap products), SlotMenu::Frame (`m_active == 0` instead of `!`).
 - Left: G_Car (UpdateSpringPoints, 28 bytes of operand order), F2_CarView, LoadDriverView, CarIniView, W4 / W6 / W7_Car, G1 / G2_Car, M2_Car, IC_Car, AnimStageView; MeshChunk and DynamicMesh are one class under two names.
 - MERGE LESSON: a workspace must be merged with ITS OWN base commit. With a newer one the three-way merge silently reverts what main gained in between (caught by the agent before anything was committed; the committed merges were checked: nothing lost).
+
+## Iteration 342, third part (THE PROGRAM LINKS) (2026-12-24)
+
+- tools/link.py (22 s after match.py) links all objects, the generated data and the import libraries with LINK 6.0 into build/link/RallyTrophy.exe: no /FORCE, nothing unresolved, nothing double; 11 of 11 header fields, the DLL order and the resources equal the original's. Never run.
+  70 names are stand-ins of the link (60 alias, 7 folded, 3 zlib that break): build/link/stubs.txt. Settings, tables and the way to a byte-identical file: analysis/linking.md. build/link holds game data and is not tracked.
+- Functions placed 2085 of 2110; in the original's order with /ORDER 2082, and then only 31 places change the distance to the original (+3888 / -752 bytes).
+- BEHAVIOUR BUG (open): the mouse cursor 0x57ba00 has two storages, g_mouseX / g_mouseY (hook, menus) and MouseState::cursor (SetPosition).
+- MISSING FUNCTION: 0x4b8580 (14 bytes, called by four unwind funclets 0x4df7b1..0x4df7db): the total will be 2111.
+- LINK 6 never folds an inline / template body with an out-of-line one: this tells how the original defined its trivial functions (16 bodies are double in ours). The Rich header says 157 C++ and 4 C objects; we have 171 and 3.
+- unk_4856e0.cpp sees std::string's private members as public: second copies of _Grow, _Copy, _Split.
