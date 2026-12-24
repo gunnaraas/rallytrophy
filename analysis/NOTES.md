@@ -12385,3 +12385,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   the exe (no cleanup entry; a literal used only in dead code is not written to the object). CLOSED: not landed, because any text would be invented. Corrects iteration 231 ("no extra font name in the exe" proves nothing).
 - Ruled out as live causes: Color by value / reference / temporary, classes with empty destructors, null delete, early return, unused std::string in `if (0)`, inline font helper, empty try (code grows).
 - METHOD: compare the unwind table and the code with the 1.00 build before looking for a cause: it dates the difference.
+
+## Iteration 337, second part (ShadowUpdater::Update: one Normalize member) (2026-12-24)
+
+- 16 bytes, code unchanged. FOUND (traced): the three normalizations fit ONE inline member for all rows, `MatrixRow::Normalize() { len = (float)sqrt(x*x + y*y + z*z); k = 1.0f / len; *this *= k; }`, without our `double` locals. k is
+  numbered before right.x (first used in the helper) and after forward.x / up.x (assigned earlier), which gives the original's x / k factor orders. Lead: analysis/leads/shadowupdate_336_D_member_normalize.patch (71 bytes, 46 raw
+  lines, reads like source; forward's length still rounds as (z+x)+y against (z+y)+x, so not merged).
+- Left, computed on lead D: (1) forward's y / z temporaries need numbers <= 1023 and right's >= 1024 (now 1054 / 1056, 1083 / 1085): 33 to 59 numbers fewer before them; (2) forward.x and up.x need low numbers of the body's own symbols
+  (below about 203, now 581 / 585), y and z late; (3) +6 own symbols (mod 8). (2) and (3) met by an illegal diagnostic: all twelve inverse sums right.
+- Ruled out: rows as Vec3& (y and z leave the x87 stack), Step's nested spelling (inline budget), free Normalize, SetRow, reference locals; the cross product with named rows (&axes.up.x), m + 4 or MatrixRow& (same code as &axes.m[4]).
+- Idea in work: the inverse helper runs three times before forward, so a form of it that is 11 to 19 numbers cheaper per call meets (1).

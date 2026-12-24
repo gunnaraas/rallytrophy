@@ -176,6 +176,13 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // Left, traced, in invAxes only: right needs its x term first and z before y; up and forward need y, z, x. A chained `axes.m[4] = axes.m[6] = 0.0f` names up's z
 // first and makes up's sum right, but moves the sums before it. Length() as a member of MatrixRow (no y / z locals, x * x + y * y + z * z) gives side's and up's lengths
 // with one text (lead C); in dir its x is numbered too high. A free Length with z, y doubles makes up's and forward's sums right, not three length orders (lead B).
+// 2026-12-24 (iteration 336, body unchanged, 16; 143 compiles). LEAD D, not merged (71 bytes, x87check: 1 regrouped, the forward length): lead A with one inline member
+// MatrixRow::Normalize() { len = (float)sqrt(x * x + y * y + z * z); k = 1.0f / len; *this *= k; } for all three rows, no y / z / k locals here. Traced: k is numbered before
+// the x of `right` (first used inside the helper) but after the x of `forward` and `up` (assigned before it): this gives the original's x / k factor orders from one text.
+// Rows as Vec3& (Row(i), accessors) or through a float* do not hold y and z on the x87 stack as the original does: ruled out. Left, computed: (1) forward's y and z
+// temporaries need numbers <= 1023 and right's >= 1024, now 1054 / 1056 and 1083 / 1085: 33 to 59 numbers fewer before them; (2) up.x and forward.x need numbers of the body's
+// own symbols (below 203, now 585 / 581), their y and z the late ones; (3) own symbols + 6 (mod 8), the two of (2) included. With (2) and (3) met by a diagnostic all twelve
+// inverse sums are right and only forward's length order is left. No source for (1) to (3) found. The DAT_ constants as literals (1.0 / 3.1415927f for the last): same bytes.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
