@@ -12419,3 +12419,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Stage::InitEnvironment, CORRECTION to 336: "`rings` lives in memory" is not the original's cause (there it shares [esp+0x38] with the throw's temporary; every form that keeps it in memory moves the frame: 94 to 602 lines).
   Condition recounted: the third region split leaves seven web numbers and -1 / 0xb / 1 take the 4th to 6th; the original needs 0xb on the last one: two numbers fewer, or two more pieces taken before -1. 33 forms with equal
   code all keep seven and three. Open lead: the web of &texCache shared by SetBase and AddLayer is one of the seven; no form found that unshares it.
+
+## Iteration 338, second part (ShadowUpdater::Update parked) (2026-12-24)
+
+- 16 bytes in the source, lead E 21; no gain from 163 more compiles. The symbol numbers of the function replay exactly from one trace (scripts: analysis/leads/shadowupdate_338_model/, paths need fixing): own / field symbols and
+  temporaries take blocks of 32 from one counter, freed numbers are reused last in, first out. On lead E no single shift (up to 96 symbols at any point, or any one removal) makes the three open sums right; the two lengths fix the
+  block count. Needed: position.x of prod at 648 to 650 (it is 391), up's and forward's y / z below about 648 with z before y, right's above. The rows are not named in the body (the scaling loads y and z before k).
+- CORRECTION to iteration 337, second part: condition (2) (own numbers for up.x and forward.x) does not make the invAxes sums right on lead E.
+- PARKED until there is a new structural idea.

@@ -183,6 +183,15 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // temporaries need numbers <= 1023 and right's >= 1024, now 1054 / 1056 and 1083 / 1085: 33 to 59 numbers fewer before them; (2) up.x and forward.x need numbers of the body's
 // own symbols (below 203, now 585 / 581), their y and z the late ones; (3) own symbols + 6 (mod 8), the two of (2) included. With (2) and (3) met by a diagnostic all twelve
 // inverse sums are right and only forward's length order is left. No source for (1) to (3) found. The DAT_ constants as literals (1.0 / 3.1415927f for the last): same bytes.
+// 2026-12-24 (iteration 338, body unchanged, 16; about 230 compiles). LEAD E, not merged: lead D with two more row members, prod.position.Clear() and axes.up.Set(0, 1, 0), instead of
+// `= Vec3(x, y, z)`. Traced (with Set for both): condition (1) of iteration 336 is met, forward's y / z temporaries are 1014 / 1016 and right's 1035 / 1037, so forward's length is summed as in
+// the original; the six body / cam sums are right without dummies. Left: the term order of invProd.m[14], invAxes.m[13] and invAxes.m[14] (y, z, x wanted, the x term comes first).
+// Condition (2) stands: up.x and forward.x below about 205, position.x and right.x late. No source found.
+// 2026-12-24 (iteration 338, follow-up on lead E, code unchanged). The symbol numbers are replayed exactly from a trace (temporaries and own / field symbols take
+// blocks of 32 from one counter, freed numbers are reused last in first out). No single insertion or removal at any place makes invProd.m[14] right together with the
+// other two invProd sums. Computed: invProd needs 2 * number(position.x) + number(up.x) < 2048 <= 2 * number(position.x) + number(forward.x): position.x at 648 to 650 where up.x is
+// 747 and forward.x 752 (it is 391). invAxes needs forward's and up's y / z below about 648, z before y, while right's stay above. The scaling loads y and z before k, so they are
+// numbered after k: rows named in the body itself are ruled out. CORRECTION to iteration 336: up.x and forward.x with own numbers do not make the invAxes sums right on lead E.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
