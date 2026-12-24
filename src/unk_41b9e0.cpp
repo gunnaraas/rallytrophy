@@ -1523,6 +1523,9 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 // 2026-12-24 (iteration 335, code unchanged): the free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each); for fv and m it is neutral.
 // LEAD, not merged: GripForce plus helpers for the sign-selected scale of `a`, the clamps and the reciprocals, loop 3's `d` called `dir`: unused3 at -304 as in the original
 // and one swap left (4 diff lines, the sum of loop 1's d). Condition fitted to three traces: number(v.x) - 2 * number(v.y) >= -1536 there; it is 625 - 2 * 1100 (here 662 - 2 * 1068).
+// 2026-12-24 (iteration 335, second pass, code unchanged): the helpers of that lead tried in ResolveContacts: a clamp per float (`ClampAbove(pos.x, 0.001f)`) alone or with
+// Invert(neg) / Invert(pos) keeps it exact; ScaleBySign does not in any of 5 signatures, and ClampAway cannot be shared (there neg.y / neg.z store the loaded DAT_004e1448, here -eps).
+// With the shared two, GripForce as one ?: and `fv *= ct->f`: slot -304 and 12 diff lines left; one symbol fewer is needed between loop 1 and loop 2's `depth`.
 // History: analysis/history/unk_41b9e0.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {

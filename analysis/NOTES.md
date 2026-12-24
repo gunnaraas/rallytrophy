@@ -12353,3 +12353,7 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - CarBody::Respond, unwind state 17: LEAD analysis/leads/respond_335_four_helpers.patch: the slot is the original's, one swap left in loop 1 (the y product before the x product). In Respond the free Scale is right
   (member `*=` for av, vel, F: 34 lines each). Collide / CollideWith share no force code with it; ResolveContacts is the sibling (follow-up running).
 - Checks: 2083 / 2, DIFF 0, FAILED 0; reloccheck 4 / 0, relocset 0 of 2, ehcheck 2, phantoms 401.
+- Respond follow-up (40 variants): the helpers tested in ResolveContacts. ClampAbove(float& v, float low), one call per float: 0 lines there; Invert(Vec3&): 0 with ClampAbove (4 alone); both fit, not proved.
+  ScaleBySign (5 signatures, 4 to 208 lines) and ClampAway (its constants differ between the two functions) are NOT the original's: respond_335_four_helpers.patch is numbering evidence only. Best supported lead:
+  analysis/leads/respond_335_shared_helpers.patch (GripForce, ClampAbove, Invert; slot -304, ResolveContacts exact, 12 diff lines left: the n.x order in `depth` and `q.x`, the force.x add). Missing: one symbol
+  fewer between loop 1 and `depth` without dropping a named scalar (dropping `eps` gives the numbers but slot -300).
