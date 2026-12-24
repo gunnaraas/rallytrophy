@@ -12658,3 +12658,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - link.py, ordered: 31 -> 7 places where a distance changes (+16 / -144 bytes); 2096 of 2111 functions placed, 2095 in order; game code 771852 bytes (original 770048).
 - Dead after the merge, removed: StMsg (string stand-in of unk_414330) and A_Rect of hud_pair.h; that settled LoadConfig and SetupDlgProc.
 - Left: 0x495640 (an empty function) folds in ours and not in the original; the guards 0x40c4f0 and 0x4a4ab0 belong to units we lack; Checkpoint / TrackPoint as the type of NearestCheckpoint's static `def` emits a constructor the original lacks.
+
+## Iteration 343 (2026-12-24, evening)
+
+- Classes: MeshChunk and DynamicMesh are one class (include/mesh_chunk.h), one List template (include/list.h) replaces seven, about 70 view structs of Stage, Car, Wheel and CarBody are gone; SceneNode::name is a std::string. Lead: MeshChunkVec as a real std::vector (analysis/leads/mesh_chunk_vector_342).
+- The original's division into source files: .text holds 157 ctype<wchar_t>::id guards, one at the end of each C++ object, as many as the Rich header counts. Ours is the same now: 157 C++ and 4 C (analysis/units.csv: evidence per unit). All 265 static initialisers are in the original's order.
+- Emission order: inline members written out of the class body in a header come behind the unit's guard, members in the class body in place. `const char x[]` lies in .rdata, a literal in .data: 46 strings are named constants. The unused tables of a pace-note editor (0x500ea0..0x5012cf) are defined; their unit is a guess.
+- Linked image: .rdata 65849 of 65854 bytes, .data 84471 of 86191, 7 distance differences with the function order forced.
+- Names and types found by the file formats (docs/formats) corrected: 81 declarations. Original quirks: Car::aligningTorque is read but never written, so WheelAligningTorqueLimits has no effect; the setup dialog has no control 0x3fa.

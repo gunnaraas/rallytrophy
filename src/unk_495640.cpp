@@ -144,7 +144,6 @@ void TraceAxisGuid(const GUID* type);
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
 // otherwise the matching input.ini axis range. Evidence:
 // ev_825188dc1a8a079e74990b56fb8aad7b0c8a9d2859529c45eb9182ca2c534d25.
-static const char kGetAxisRangeError[] = "input: get objectinfo failed";
 // FUNCTION: RALLYTROPHY 0x495410
 // One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
 // An inline AxisIndex helper (-1 if none) fixes the layout; i is for X/Y/Z, j for RX/RY/RZ.
@@ -206,7 +205,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 return false;
             }
         } else {
-            DebugLogStub(kGetAxisRangeError);
+            DebugLogStub("input: get objectinfo failed"); // 0x5002b0, in .data: a literal (2026-12-24, iteration 344)
         }
     }
     return ok;

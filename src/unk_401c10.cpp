@@ -288,7 +288,7 @@ void MeshSet::Interp(float t)
 // 2026-12-24 (units): from here on the former src/unk_4024f0.cpp, the same object of the original (no ctype guard between them).
 // VC6 <string>/<stdexcept> instantiations at the start of the image (see include/unk_4024f0.h).
 
-template class std::basic_string<char>;
+// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 
 // FUNCTION: RALLYTROPHY 0x4024f0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
@@ -325,14 +325,7 @@ typedef void Inst_402bd0();
 // std::string::max_size()
 typedef void Inst_402aa0();
 
-// 2026-12-24 (iteration 343): runtime_error, as the ThrowInfo records of the image say (was std::logic_error, UseLogicError). Previous lines: commit 34835ac4.
-// Forces the implicit std::runtime_error members into this object.
-void UseRuntimeError(const std::runtime_error& e, std::runtime_error* p)
-{
-    std::runtime_error copy(e);
-    delete p;
-    throw copy;
-}
+// 2026-12-24 (iteration 344): the lines that forced runtime_error's members are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 
 // FUNCTION: RALLYTROPHY 0x402750
 // SYMBOL: ??1runtime_error@std@@UAE@XZ

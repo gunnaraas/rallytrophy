@@ -93,8 +93,11 @@ UnlockState g_unlocks = {   // 0x501498
     1, 1, {4}, {2}, 0, 0, 0x155555, 0x155555,
     {0xff, 0x3f3ff, 0x3fffff}, {0x55, 0x15155, 0x155555, 0x3fffff},
 };
-// Not used by the game: at 0x5014f0 four pointers ("data/menu/credits.tga", "data/menu/creditsger.tga", "data/menu/loading0.tga",
-// "data/menu/loading0ger.tga"), at 0x501500 the floats 1.2, 1.0 and 0.9.
+// Nothing reads the next seven.
+const char* g_unusedPictures[4] = {"data/menu/credits.tga", "data/menu/creditsger.tga", "data/menu/loading0.tga", "data/menu/loading0ger.tga"};  // 0x5014f0
+float g_unusedFactorHigh = 1.2f;  // 0x501500
+float g_unusedFactorMiddle = 1.0f;  // 0x501504
+float g_unusedFactorLow = 0.9f;  // 0x501508
 float g_cpuGapsNovice = 0.25f;  // 0x50150c
 float g_cpuGapsIntermediate = 0.25f;  // 0x501510
 float g_cpuGapsExpert = 0.25f;  // 0x501514

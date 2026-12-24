@@ -40,12 +40,19 @@ float g_aiOversteeringStrength = 0.8f;  // 0x500cf8
 float g_aiPathStep = 1.25f;  // 0x500cfc
 float g_aiLookAheadTime = 1.43f;  // 0x500d00: seconds
 float g_aiBrakingHardness = 1.0f;  // 0x500d04
-float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08; an unused 15.0f follows
+float g_aiMaxPredictionSpeed = 15.0f;  // 0x500d08
+float g_aiUnusedSpeed = 15.0f;  // 0x500d0c: nothing reads it
 float g_aiSlowDownHardness = 8.0f;  // 0x500d10
 float g_aiSlowDownStart = 3.0f;  // 0x500d14
 float g_aiBrakingStart = 4.0f;  // 0x500d18
 float g_aiBrakingEnd = 6.0f;  // 0x500d1c
-float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20; five unused floats follow (0.08, 0.1, 0.15, 32, 16)
+float g_aiNoviceThrottleCut = 0.2f;  // 0x500d20
+// Nothing reads these five.
+float g_aiUnusedTuning0 = 0.08f;  // 0x500d24
+float g_aiUnusedTuning1 = 0.1f;  // 0x500d28
+float g_aiUnusedTuning2 = 0.15f;  // 0x500d2c
+float g_aiUnusedTuning3 = 32.0f;  // 0x500d30
+float g_aiUnusedTuning4 = 16.0f;  // 0x500d34
 ConfigKey g_aiKeys[8] = {   // 0x500d38
     { "DriverName", CONFIG_STRING },
     { "DriverNationality", CONFIG_INT },

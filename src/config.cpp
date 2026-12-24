@@ -169,11 +169,6 @@ void Config::ParseString(ConfigStringEntry* entry)
 }
 
 
-// Forces the std::string/logic_error members that only other code reaches into this object.
-void UseStringMembers(std::string& s, const char* c)
-{
-    s = c + s;
-}
 
 // 2026-12-24 (iteration 343): g_erase, a pointer that forced std::string::erase, is gone: the code above calls it. Previous lines: commit 34835ac4.
 // _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
@@ -497,10 +492,6 @@ typedef void Inst_408a60();
 // SYMBOL: ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV01@@Z
 // string(const string&)
 typedef void Inst_408a80();
-void CopyFileError(file_error* dest, const file_error& source)
-{
-    new (dest) file_error(source);
-}
 
 // FUNCTION: RALLYTROPHY 0x408ba0
 // SYMBOL: ??0runtime_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z

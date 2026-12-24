@@ -2983,7 +2983,7 @@ CpRecord::~CpRecord() {}  // original: folded into 0x402c90
 // std::string::_Freeze(), with _Grow(_Len) expanded inline; the Stage code calls it out of line from begin()/end().
 // 2026-12-15 (iteration 222): was the FreezeStringData::Freeze copy below (a std::string view); now the <xstring> member itself.
 // Explicit instantiation, as in src/unk_4024f0.cpp: emits the out-of-line _Freeze (and the other members, as COMDATs).
-template class std::basic_string<char>;
+// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 
 #if 0 // 2026-12-15 (iteration 222): replaced by the explicit instantiation of std::string::_Freeze above
 void FreezeStringData::Freeze()

@@ -21,6 +21,9 @@ struct FrustumPlane {
 class RenderDevice;
 class ViewFrustum {
 public:
+    // 2026-12-24 (iteration 344): both written out: they stand behind the ctype guard of src/unk_464ab0.cpp, where VC6 puts explicit inline members.
+    ViewFrustum() {}                   // 0x4653f0
+    ~ViewFrustum() {}                  // 0x465460
     void Init(RenderDevice* device);                             // original: FUN_004ba620
     int TestSphere(const SceneBounds* b, const float* m);        // original: FUN_004ba830
     int TestBounds(const SceneBounds* b);                        // original: FUN_004ba9d0

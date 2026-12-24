@@ -11,6 +11,8 @@ struct MeshChunk;
 class DrawQueue {
 public:
     DrawQueue();                                        // 0x4bc970
+    // 2026-12-24 (iteration 344): written out: it stands behind the ctype guard of src/unk_4b7a40.cpp, where VC6 puts explicit inline members.
+    ~DrawQueue() {}                                     // 0x4b85c0
     void Flush(RenderDevice* device, int flag);           // 0x4bcb50
     void Begin(RenderDevice* device);                     // 0x4bce80
     void Clear() { a.resize(0); b.resize(0); c.resize(0); }  // inlined in DrawContext::DrawViews

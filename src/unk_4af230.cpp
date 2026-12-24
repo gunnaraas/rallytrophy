@@ -778,9 +778,3 @@ void ModelFile::Attach(SceneNode* obj, int parent)
 typedef void Generated_4b26f0();
 // Forces the instance into this object; nothing calls this function.
 // 2026-12-24 (iteration 343): was a pointer to the member, whose initialiser the original does not have. Previous lines: commit 34835ac4.
-#pragma inline_depth(0)
-void UseStringInsert(std::string& s, const std::string& other)
-{
-    s.insert(0, other, 0, std::string::npos);
-}
-#pragma inline_depth()

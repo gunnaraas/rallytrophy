@@ -42,6 +42,10 @@
 #include <stdlib.h>
 
 int g_championshipPoints[6] = {10, 6, 4, 3, 2, 1};  // 0x4ff054
+// Nothing reads these three.
+int g_unusedRace0 = 337;  // 0x4ff06c
+int g_unusedRace1 = 29;  // 0x4ff070
+int g_unusedRace2 = 30;  // 0x4ff074
 int g_replayButtonColumns[7] = {0, 1, 2, 3, 4, 6, 7};  // 0x4ff078
 // Per rally and stage: the section of the tyre dynamics.
 int g_tyreDynamicsIds[5][10] = {   // 0x4ff094

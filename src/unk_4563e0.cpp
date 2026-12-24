@@ -535,6 +535,7 @@ inline void G2_Cross(const Vec3& ca, const float* cb, float* cresult)
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
+static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata (2026-12-24, iteration 344)
 
 // 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes). Old text:
 #if 0
@@ -1168,8 +1169,8 @@ void LoadCameraPresets()
 {
     Config config;
     config.Define(G3CameraKeys, 36);
-    if (!config.Load("data/settings/camera.txt", true, false, 0)) {
-        throw std::runtime_error((std::string("Missing variables in file: ") + "data/settings/camera.txt").c_str());
+    if (!config.Load(kCameraConfigFile, true, false, 0)) {
+        throw std::runtime_error((std::string("Missing variables in file: ") + kCameraConfigFile).c_str());
     }
 // Reads one camera's four settings.
 #define LOAD_CAMERA(n) \

@@ -227,6 +227,12 @@ void SceneNode::Render(RenderDevice* device, Camera* camera)
 {
 }
 
+// 2026-12-24 (iteration 344): out of line, because the linker folded it with the out-of-line DebugOverlay::DrawDebugText (0x4031e0, which holds the
+// marker): LINK 6 never merges an inline body with an out-of-line one. The vtables name 0x4031e0 in slot 6.
+void SceneNode::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
+{
+}
+
 // FUNCTION: RALLYTROPHY 0x4b3010
 // original: FUN_004b3010
 void SceneNode::SetBaked(int baked)

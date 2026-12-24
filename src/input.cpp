@@ -32,7 +32,7 @@ inline assertion_error::assertion_error(const std::string& what)
 std::deque<unsigned char> g_keyboardCharacterQueue;
 #pragma inline_depth()
 
-template class std::deque<unsigned char>;
+// 2026-12-24 (iteration 344): the lines that forced every member of deque<unsigned char> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 
 
 // FUNCTION: RALLYTROPHY 0x4b6dc0

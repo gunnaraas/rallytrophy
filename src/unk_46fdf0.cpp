@@ -19,34 +19,6 @@
 #include "float_to_int.h"
 
 
-// FUNCTION: RALLYTROPHY 0x46fdf0
-// SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator-(const Vec2& o) const
-{
-    return Vec2(x - o.x, y - o.y);
-}
-
-// FUNCTION: RALLYTROPHY 0x46fe20
-// SYMBOL: ??DVec2@@QBE?AV0@M@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator*(float s) const
-{
-    return Vec2(s * x, s * y);
-}
-
-// FUNCTION: RALLYTROPHY 0x46fe50
-// SYMBOL: ??KVec2@@QBE?AV0@M@Z
-// (match.py's definition matcher cannot read an operator name; the line below stands in for it)
-void Vec2OperatorPlaceholder();
-Vec2 Vec2::operator/(float s) const
-{
-    float t = 1.0f / s;
-    return Vec2(t * x, t * y);
-}
-
 // 2026-12-14 (iteration 189): ShadowInterface is StageAnimator (stage_animator.h); the names below keep the old spelling.
 // The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class

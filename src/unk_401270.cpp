@@ -355,9 +355,9 @@ BOOL RecPool::ReadFrom(File* f)
 }
 
 // FUNCTION: RALLYTROPHY 0x401bb0
-// SYMBOL: ??1?$vector@PAXV?$allocator@PAX@std@@@std@@QAE@XZ
+// SYMBOL: ??1?$vector@PAURecSlot@@V?$allocator@PAURecSlot@@@std@@@std@@QAE@XZ
 // std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
 // unk_40a850_query.h).
 // History: analysis/history/unk_4018f0.md
-template class std::vector<void*>;
+// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
 typedef void Generated_401bb0();

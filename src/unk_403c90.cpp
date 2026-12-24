@@ -13,7 +13,6 @@
 #include "unk_416240.h"
 #include "unk_45e480.h"          // 2026-12-16 (iteration 247): the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
-template class std::basic_string<char>;
 
 void* __cdecl operator new(unsigned int bytes);
 #include "loading_replay.h"

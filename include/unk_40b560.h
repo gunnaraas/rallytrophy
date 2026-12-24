@@ -9,6 +9,8 @@
 class TrailQueue {
 public:
     TrailQueue();                      // 0x40b4e0
+    // 2026-12-24 (iteration 344): written out: it stands behind the ctype guard of src/unk_45e480.cpp, where VC6 puts explicit inline members.
+    ~TrailQueue() {}                   // 0x4649f0
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580
     void Draw(int now);                // 0x40b600

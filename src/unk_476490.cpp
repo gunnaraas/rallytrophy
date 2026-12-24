@@ -7,16 +7,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-// FUNCTION: RALLYTROPHY 0x476490
-// SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
-Vec2 Vec2::operator+(const Vec2& o) const
-{
-    Vec2 r;
-    r.x = o.x + x;
-    r.y = o.y + y;
-    return r;
-}
-
 // FUNCTION: RALLYTROPHY 0x4764c0
 TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 {

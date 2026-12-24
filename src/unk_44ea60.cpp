@@ -181,8 +181,7 @@ int SlotMenu::Frame()
                 m_selected = hit;
             }
         }
-        // fakematch: 2026-12-24 (iteration 341): `== 0`, not `!`: the inline budget counts the comparison (3281 bytes with `!`).
-        if (g_renderDevice->m_active == 0) {
+        if (!g_renderDevice->m_active) { // 2026-12-24 (iteration 344): was `== 0`, tuned while `allowed` below was a literal
             wait = (int)g_renderDevice;
             continue;
         }
@@ -330,12 +329,12 @@ int SlotMenu::Frame()
                     labels[m_selected].text.resize(n);
                 }
             }
-            for (unsigned i = 0; i < strlen("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
-                                            "0123456789!%&/()=-+* ");
-                 i++) {
-                if ("ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
-                    "0123456789!%&/()=-+* "[i] == c) {
-                    if (labels[m_selected].GetText().length() == 0x16) {
+            // 2026-12-24 (iteration 344): 0x4e19f8, in .rdata: a constant array, as in RaceMode (src/unk_4856e0.cpp). Previous lines: commit 7529a67e.
+            static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
+                                          "0123456789!%&/()=-+* ";
+            for (unsigned i = 0; i < strlen(allowed); i++) {
+                if (allowed[i] == c) {
+                    if (labels[m_selected].text.length() == 0x16) {
                         labels[m_selected].text.resize(0x15);
                     }
                     labels[m_selected].text += c;

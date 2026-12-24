@@ -32,6 +32,9 @@ struct SoundRange {
 // A sound layer of a Car (0x8c bytes): a sample, its 3D source and the per-layer settings
 // read from Sounds.ini. Car+0x1c2b4 + k*0x8c: engine idle, engine 1-3, exhaust idle, exhaust 1-3.
 struct SoundLayer {
+    // 2026-12-24 (iteration 344): written out: both stand behind the ctype guard of src/unk_45e480.cpp, where VC6 puts explicit inline members.
+    SoundLayer() {}                    // 0x464a90
+    ~SoundLayer() {}                   // 0x464aa0
     Sample* sample;                    // 0x00
     SoundSource source;                // 0x04 (0x70 bytes)
     SoundRange range;                  // 0x74: EngineSound<n>Range (low, rate divisor, high)

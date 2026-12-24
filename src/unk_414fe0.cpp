@@ -841,9 +841,3 @@ typedef void Inst_416a40();
 typedef void Inst_416d40();
 
 // Forces the instance into this object (Stage::AddPoint in src/unk_414870.cpp is what calls it); nothing calls this function.
-#pragma inline_depth(0)
-void UseTrackPointInsert(std::vector<TrackPoint>& points, const TrackPoint& point)
-{
-    points.insert(points.end(), 1, point);
-}
-#pragma inline_depth()

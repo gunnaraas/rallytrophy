@@ -41,6 +41,48 @@ int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the
 // 2026-12-23 (iteration 324): SetLampMaterial is replaced by one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above the constructor; the
 // original's store order comes out of those. Previous lines: commit 56a4a7e1.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
+// 2026-12-24 (iteration 344): the names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
+// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+static const char kBodyName[] = "body";  // 0x4e1c3c
+static const char kBodyLodName[] = "body_lod";  // 0x4e1c44
+static const char kTrunkName[] = "trunk";  // 0x4e1c50
+static const char kHoodName[] = "hood";  // 0x4e1c58
+static const char kBodyCrashName[] = "body_crash";  // 0x4e1c60
+static const char kTrunkCrashName[] = "trunk_crash";  // 0x4e1c6c
+static const char kHoodCrashName[] = "hood_crash";  // 0x4e1c78
+static const char kWipersName[] = "wipers";  // 0x4e1c84
+static const char kTireFlName[] = "tire_fl";  // 0x4e1c8c
+static const char kTireFrName[] = "tire_fr";  // 0x4e1c94
+static const char kTireRrName[] = "tire_rr";  // 0x4e1c9c
+static const char kTireRlName[] = "tire_rl";  // 0x4e1ca4
+static const char kTireFlLodName[] = "tire_fl_lod";  // 0x4e1cac
+static const char kTireFrLodName[] = "tire_fr_lod";  // 0x4e1cb8
+static const char kTireRrLodName[] = "tire_rr_lod";  // 0x4e1cc4
+static const char kTireRlLodName[] = "tire_rl_lod";  // 0x4e1cd0
+static const char kCollisionName[] = "collision";  // 0x4e1cdc
+static const char kInteriorLoName[] = "interior_lo";  // 0x4e1ce8
+static const char kInteriorHiName[] = "interior_hi";  // 0x4e1cf4
+static const char kSteeringWheelLoName[] = "steering_wheel_lo";  // 0x4e1d00
+static const char kSteeringWheelHiName[] = "steering_wheel_hi";  // 0x4e1d14
+static const char kIndicatorRpmName[] = "indicator_rpm";  // 0x4e1d28
+static const char kIndicatorSpeedName[] = "indicator_speed";  // 0x4e1d38
+static const char kShadowTireFlName[] = "shadow_tire_fl";  // 0x4e1d48
+static const char kShadowTireFrName[] = "shadow_tire_fr";  // 0x4e1d58
+static const char kShadowTireRlName[] = "shadow_tire_rl";  // 0x4e1d68
+static const char kShadowTireRrName[] = "shadow_tire_rr";  // 0x4e1d78
+static const char kLightFrontLeft01Name[] = "light_front_left01";  // 0x4e1d88
+static const char kLightFrontLeft02Name[] = "light_front_left02";  // 0x4e1d9c
+static const char kLightFrontLeft03Name[] = "light_front_left03";  // 0x4e1db0
+static const char kLightFrontRight01Name[] = "light_front_right01";  // 0x4e1dc4
+static const char kLightFrontRight02Name[] = "light_front_right02";  // 0x4e1dd8
+static const char kLightFrontRight03Name[] = "light_front_right03";  // 0x4e1dec
+static const char kLightRearLeftName[] = "light_rear_left";  // 0x4e1e00
+static const char kLightRearRightName[] = "light_rear_right";  // 0x4e1e10
+static const char kLightBrakeLeftName[] = "light_brake_left";  // 0x4e1e24
+static const char kLightBrakeRightName[] = "light_brake_right";  // 0x4e1e38
+static const char kLightReverse01Name[] = "light_reverse01";  // 0x4e1e4c
+static const char kLightReverse02Name[] = "light_reverse02";  // 0x4e1e5c
+static const char kExtPipe01Name[] = "ext_pipe01";  // 0x4e1e6c
 extern CarDetailLevel g_carDetailLevels[];     // the car class table (12 bytes per row) [0x4fb0f8]
 extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model, model - 1 [0x4fb134]
 extern unsigned int g_engineIniChecksums[];    // engine.ini checksum, model - 1 [0x4fb18c]
@@ -540,73 +582,73 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         ModelObject* part = modelFile.parts[i];
         part->id = 1 << g_carsCreated;
         const char* name = part->name.c_str();
-        if (!_stricmp(name, "body")) {
+        if (!_stricmp(name, kBodyName)) {
             bodyPart = part;
             DEBUG_LOG("body imported");
-        } else if (!_stricmp(name, "body_lod")) {
+        } else if (!_stricmp(name, kBodyLodName)) {
             bodyLod = part;
             DEBUG_LOG("lod imported");
-        } else if (!_stricmp(name, "hood")) {
+        } else if (!_stricmp(name, kHoodName)) {
             hoodMatrix = part->local;
             hoodPart = part;
             DEBUG_LOG("hood imported");
-        } else if (!_stricmp(name, "trunk")) {
+        } else if (!_stricmp(name, kTrunkName)) {
             trunkMatrix = part->local;
             trunkPart = part;
             DEBUG_LOG("trunk imported");
-        } else if (!_stricmp(name, "wipers")) {
+        } else if (!_stricmp(name, kWipersName)) {
             wipers = new ModelObject(part);
             DEBUG_LOG("wipers imported");
-        } else if (!_stricmp(name, "interior_lo")) {
+        } else if (!_stricmp(name, kInteriorLoName)) {
             interiorLo = new ModelObject(part);
             DEBUG_LOG("interior imported");
-        } else if (!_stricmp(name, "interior_hi")) {
+        } else if (!_stricmp(name, kInteriorHiName)) {
             interiorHiPart = part;
-        } else if (!_stricmp(name, "steering_wheel_lo")) {
+        } else if (!_stricmp(name, kSteeringWheelLoName)) {
             steeringLo = new ModelObject(part);
             DEBUG_LOG("lo-wheel imported");
-        } else if (!_stricmp(name, "steering_wheel_hi")) {
+        } else if (!_stricmp(name, kSteeringWheelHiName)) {
             steeringHi = new ModelObject(part);
             DEBUG_LOG("hi-wheel imported");
-        } else if (!_stricmp(name, "indicator_rpm")) {
+        } else if (!_stricmp(name, kIndicatorRpmName)) {
             indicatorRpm = new ModelObject(part);
             vec2068 = part->local.Row(2);
             DEBUG_LOG("rpm indicators imported");
-        } else if (!_stricmp(name, "indicator_speed")) {
+        } else if (!_stricmp(name, kIndicatorSpeedName)) {
             indicatorSpeed = new ModelObject(part);
             vec205c = part->local.Row(2);
             DEBUG_LOG("speed indicators imported");
-        } else if (!_stricmp(name, "tire_fl")) {
+        } else if (!_stricmp(name, kTireFlName)) {
             tyre[0] = part;
             DEBUG_LOG("fl tire imported");
-        } else if (!_stricmp(name, "tire_fr")) {
+        } else if (!_stricmp(name, kTireFrName)) {
             tyre[1] = part;
             DEBUG_LOG("fr tire imported");
-        } else if (!_stricmp(name, "tire_rr")) {
+        } else if (!_stricmp(name, kTireRrName)) {
             tyre[2] = part;
             DEBUG_LOG("rr tire imported");
-        } else if (!_stricmp(name, "tire_rl")) {
+        } else if (!_stricmp(name, kTireRlName)) {
             tyre[3] = part;
             DEBUG_LOG("rl tire imported");
-        } else if (!_stricmp(name, "tire_fl_lod")) {
+        } else if (!_stricmp(name, kTireFlLodName)) {
             tyreLod[0] = part;
             DEBUG_LOG("fl lod tire imported");
-        } else if (!_stricmp(name, "tire_fr_lod")) {
+        } else if (!_stricmp(name, kTireFrLodName)) {
             tyreLod[1] = part;
             DEBUG_LOG("fr lod tire imported");
-        } else if (!_stricmp(name, "tire_rl_lod")) {
+        } else if (!_stricmp(name, kTireRlLodName)) {
             tyreLod[3] = part;
             DEBUG_LOG("rl lod tire imported");
-        } else if (!_stricmp(name, "tire_rr_lod")) {
+        } else if (!_stricmp(name, kTireRrLodName)) {
             tyreLod[2] = part;
             DEBUG_LOG("rr lod tire imported");
-        } else if (!_stricmp(name, "shadow_tire_fl")) {
+        } else if (!_stricmp(name, kShadowTireFlName)) {
             shadowTyre[0] = new ModelObject(part);
-        } else if (!_stricmp(name, "shadow_tire_fr")) {
+        } else if (!_stricmp(name, kShadowTireFrName)) {
             shadowTyre[1] = new ModelObject(part);
-        } else if (!_stricmp(name, "shadow_tire_rr")) {
+        } else if (!_stricmp(name, kShadowTireRrName)) {
             shadowTyre[2] = new ModelObject(part);
-        } else if (!_stricmp(name, "shadow_tire_rl")) {
+        } else if (!_stricmp(name, kShadowTireRlName)) {
             shadowTyre[3] = new ModelObject(part);
         }
 #define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
@@ -626,32 +668,32 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             light->exponent = PassFloat(flare[K].exponent);                                         \
             SLOT.light = light;                                                                     \
         }
-        LIGHT_BRANCH("light_front_left01", lightFrontLeft[0], 0, 0)
-        LIGHT_BRANCH("light_front_left02", lightFrontLeft[1], 0, 0)
-        LIGHT_BRANCH("light_front_left03", lightFrontLeft[2], 0, 0)
-        LIGHT_BRANCH("light_front_right01", lightFrontRight[0], 0, 1)
-        LIGHT_BRANCH("light_front_right02", lightFrontRight[1], 0, 1)
-        LIGHT_BRANCH("light_front_right03", lightFrontRight[2], 0, 1)
-        LIGHT_BRANCH("light_rear_left", lightRear[0], 1, 0)
-        LIGHT_BRANCH("light_rear_right", lightRear[1], 1, 1)
-        LIGHT_BRANCH("light_brake_left", lightBrake[0], 2, 0)
-        LIGHT_BRANCH("light_brake_right", lightBrake[1], 2, 1)
-        LIGHT_BRANCH("light_reverse01", lightReverse[0], 3, 0)
-        LIGHT_BRANCH("light_reverse02", lightReverse[1], 3, 1)
-        else if (!_stricmp(name, "ext_pipe01"))
+        LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], 0, 0)
+        LIGHT_BRANCH(kLightFrontLeft02Name, lightFrontLeft[1], 0, 0)
+        LIGHT_BRANCH(kLightFrontLeft03Name, lightFrontLeft[2], 0, 0)
+        LIGHT_BRANCH(kLightFrontRight01Name, lightFrontRight[0], 0, 1)
+        LIGHT_BRANCH(kLightFrontRight02Name, lightFrontRight[1], 0, 1)
+        LIGHT_BRANCH(kLightFrontRight03Name, lightFrontRight[2], 0, 1)
+        LIGHT_BRANCH(kLightRearLeftName, lightRear[0], 1, 0)
+        LIGHT_BRANCH(kLightRearRightName, lightRear[1], 1, 1)
+        LIGHT_BRANCH(kLightBrakeLeftName, lightBrake[0], 2, 0)
+        LIGHT_BRANCH(kLightBrakeRightName, lightBrake[1], 2, 1)
+        LIGHT_BRANCH(kLightReverse01Name, lightReverse[0], 3, 0)
+        LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], 3, 1)
+        else if (!_stricmp(name, kExtPipe01Name))
         {
             exhaustFlag = 1;
             exhaustPos.x = part->position.x;
             exhaustPos.y = part->position.y;
             exhaustPos.z = part->position.z;
         }
-        if (!_stricmp(name, "body_crash") || !_stricmp(name, "crash")) {
+        if (!_stricmp(name, kBodyCrashName) || !_stricmp(name, "crash")) {
             crashPart = part;
         }
-        if (!_stricmp(name, "trunk_crash")) {
+        if (!_stricmp(name, kTrunkCrashName)) {
             trunkCrashPart = part;
         }
-        if (!_stricmp(name, "hood_crash")) {
+        if (!_stricmp(name, kHoodCrashName)) {
             hoodCrashPart = part;
         }
     }
@@ -696,7 +738,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelObject* part = collisionFile.parts[i];
-        if (!_stricmp(part->name.c_str(), "collision")) {
+        if (!_stricmp(part->name.c_str(), kCollisionName)) {
             body->SetCollision(part);
         }
     }

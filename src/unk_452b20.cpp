@@ -466,6 +466,12 @@ inline float H_Dot(const H_Vec* a, const float* b)
     return a->x * b[0] + a->y * b[1] + a->z * b[2];
 }
 
+// 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
+// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
+static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
+static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
+static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
@@ -1183,13 +1189,13 @@ void Car::LoadDriver(const char* dir)
         ModelObject* part = driver.parts[i];
         const char* name = part->name.c_str();
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
-        if (!_stricmp(name, "driver_body")) {
+        if (!_stricmp(name, kDriverBodyName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             driverBody = o;
             driverBodyPosition.x = o->position.x;
             driverBodyPosition.y = o->position.y;
             driverBodyPosition.z = o->position.z;
-        } else if (!_stricmp(name, "driver_head")) {
+        } else if (!_stricmp(name, kDriverHeadName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             driverHead = o;
             driverHeadPosition.x = o->position.x;
@@ -1217,14 +1223,14 @@ void Car::LoadDriver(const char* dir)
 #endif
         ModelObject* part = coDriver.parts[i];
         const char* name = part->name.c_str();
-        if (!_stricmp(name, "co_driver_body")) {
+        if (!_stricmp(name, kCoDriverBodyName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             coDriverBody = o;
             coDriverBodyPosition.x = o->position.x;
             coDriverBodyPosition.y = o->position.y;
             coDriverBodyPosition.z = o->position.z;
             o->AttachTo(body);
-        } else if (!_stricmp(name, "co_driver_head")) {
+        } else if (!_stricmp(name, kCoDriverHeadName)) {
             ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
             coDriverHead = o;
             coDriverHeadPosition.x = o->position.x;

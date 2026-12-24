@@ -145,3 +145,51 @@ placed, 2095 in order; initialisers 274 against 265.
 - An address of a function (qsort) that is `inline` and defined after its use gives an inline-kind body in place: 0x482850 beside 0x485ad0.
 - Left: the guards 0x40c4f0 and 0x4a4ab0 of two units we lack, the import thunk 0x4a4b06, the empty 0x495640 that the original does not fold with 0x48e660
   (`static` does not separate them), and the order of 0x403c90 (out-of-line empty constructors) against 0x490ad0 (inline ones).
+
+## Update 2026-12-24 (iteration 344)
+
+Measured with `link.py --list all` after a full match (2106 exact, 2 NONMATCHING, 4 DIFF: Stage::Stage, LoadConfig, ServiceMenu::Init, RunAttract).
+
+| | original | before | now |
+|---|---:|---:|---:|
+| .rdata | 65854 | 65129 | 65849 |
+| .data, initialized part | 86191 | 82871 | 84471 |
+| .data with .bss (the original's exact size is 596584) | 598016 | 588616 | 592264 |
+| .text, the game's own code | 770048 | 771100 | 771100 |
+| address fields | 26312 | 26100 | 26202 |
+| functions out of order, inline or template / out of line | 0 | 61 / 15 | 45 / 11 |
+| places where the distance changes, by units / ordered | 0 | 146 / 7 | 129 / 7 |
+
+**Order inside an object** (tested with small sources and the game's flags):
+
+1. Functions defined out of line, in the order of definition.
+2. Implicit members, and inline functions of classes the precompiled header does not hold, directly behind the first function that needs them.
+3. Template members, behind the last function.
+4. The `ctype<wchar_t>::id` guard pair.
+5. Inline members that are written out in a header of the precompiled part, in the order of declaration, BEHIND the guard.
+
+So a small function between a guard and the first real function of the next unit belongs to the unit in front, and was written in a class. Exceptions seen: when the group of 5 needs a template
+nothing else needs, it comes before the guard (config.cpp); in unk_45e480.cpp and sound.cpp it does too, reason not known.
+
+**Folded bodies.** The address of a merged group is not that of its first member: LINK 6 sorts all COMDATs with an unstable sort, and the survivor follows from the position in the whole list. Those addresses
+(0x402c90, 0x403140, 0x4414c0, 0x490ad0 ...) can only become right when the whole list is equal; until then they say nothing about our units.
+
+**Constant or literal.** VC6 puts a string literal into .data and a `const char x[]` into .rdata. That showed 46 named constants: the part names of the car and driver models, the camera file's path and the set of characters a player may type.
+
+**Unused data**: an unused variable with external linkage stays in the image, an unused static one is dropped by the compiler. Defined now: 0x500ea0..0x5012cf (two tables of a pace-note editor; they lie where only the seven units without
+functions, 0x4a1500..0x4a1750, can have put them), 0x500d0c, 0x500d24, 0x4ff06c, 0x5014f0, 0x4fe6e0 (four wide strings with the game's title) and 0x564768 (2048 bytes of .bss).
+
+### What a byte-identical image still needs, in order
+
+1. **The 6 inexact functions.** Stage::Stage is 30 bytes too long and RunAttract 4 too short: with 0x414490, which only follows from the first, they make 3 of the 7 places of the ordered link. They come first because their size moves everything behind them.
+2. **Three small places of the ordered link**: the empty 0x495640 (16 bytes; we fold it with 0x48e660), the second copy of `AddTail` (`AddTailCall`, 16 bytes; goes with the string stand-ins of Car::Car), and the thunk 0x4a4b06 (ours stands with the import code at the end).
+3. **Definition order**: 56 functions. About 20 are folded bodies (above). Known causes for others: `UIRect::GetTopLeft` / `GetBottomRight` are inline members in the original (see below); `Car::ResetMessage` and `LightRec` too, but Car::Car then expands
+   ResetMessage (13 bytes); the `ConfigEntry` classes; `StageAnimator` and `WeatherEffect` are implicit or outside the precompiled part.
+4. **.data, 1720 bytes, and .bss, about 2600.** The original has 636 zero words more in .data, probably variables initialised with 0 and alignment. Known and unread: 0x4fa7b0 (17 ints), a "0123456789" at 0x4f6068. Order: 134 of 148 public items of .data and 97 of 208 of .bss.
+5. **.rdata, 5 bytes**; 96 of 105 public items in order.
+6. **Stand-ins**: 34 other names and 5 folded ones in `build/link/stubs.txt`; 28 of them are string classes.
+7. **Runtime, 236 bytes less than the original**, 129 of 145 found members in order, import libraries of a newer SDK (16 objects) and `GetSystemTimeAsFileTime`.
+8. The time stamp and what SecuROM changed (see above).
+
+**Lead for 3 and 6.** With the six small members of UIRect written in the class (the two getters make the difference), everything stays exact except three functions. GameScreen11A4::LoadLayout 0x4286d0 then comes within 18 bytes with twelve plain `push_back` and without its vector stand-in (if 4 of the 10 `SetEnabled(0)` stay
+calls of the accessor and 6 are plain stores). SlotMenu::Frame 0x44ed90 gets too little inline budget (3104 of 3386 bytes), and SetupDlgProc 0x4a2440 is a symbol-count tie.

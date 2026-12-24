@@ -55,7 +55,6 @@ void Anchor403250();
 // SYMBOL: _$E19
 void Anchor403260();
 
-template class std::basic_string<char>;
 #include "loading_replay.h"
 #include "unk_481390.h"             // 2026-12-15 (iteration 244): NetRace (its one definition; loading_replay.h's copy is retired)
 // 2026-12-15 (iteration 244): Game (include/unk_4303e0.h) and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
