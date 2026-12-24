@@ -669,7 +669,7 @@ inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
     device->SetClear(z, 1.0f, x, y, 1);
 }
 #endif
-inline void SetViewColor(RenderDevice* device, float z, float x, float y)
+inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 {
     device->SetPerspective(z, 1.0f, x, y, 1);
 }
@@ -746,7 +746,7 @@ int RaceSession::RaceLoop(int demo)
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(1, 2);`: commit 495f1c4).
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);`: commit 495f1c4).
-    SetViewColor(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
+    SetViewPerspective(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot41(5, 0.04f, 0.49f);`: commit 495f1c4).
     g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
     // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
@@ -960,7 +960,7 @@ int RaceSession::RaceLoop(int demo)
             v->UpdateWorldTransforms(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
             v->UpdateBasis();
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
-            SetViewColor(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+            SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
             g_renderDevice->SetCameraMatrix(v->world.m, 1);
             DrawContext* ctx = m_drawContext;
@@ -1007,7 +1007,7 @@ int RaceSession::RaceLoop(int demo)
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
                 g_renderDevice->SetCameraMatrix(v->world.m, 1);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
-                SetViewColor(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+                SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
                 m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
@@ -1056,7 +1056,7 @@ int RaceSession::RaceLoop(int demo)
                     car->DrawMirror(dtSec);
                     car->DrawGauges();
                     car->FlushMessageQueue();
-                    if (car->ringMonotonic) {
+                    if (car->wrongWay) {
                         mode->DrawWrongWay();
                     }
                     mode->DrawCarMessage();
@@ -1476,7 +1476,7 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->QueueSpeech(speechId, 1, 0);
                         }
                     }
-                    if (CarOf(local)->finished) {
+                    if (CarOf(local)->wrecked) {
                         timer = 0x1388;
                         phase = 1;
                         EndRun(m_mode);
@@ -1502,7 +1502,7 @@ int RaceSession::RaceLoop(int demo)
                                 m_view->PlaceCamera();
                             }
                         } else if (g_networkGame) {
-                            LocalPlayer(m_mode)->SetRetired(1, RaceTime(m_mode));
+                            LocalPlayer(m_mode)->SetGhosted(1, RaceTime(m_mode));
                         }
                         RaceMode* m = m_mode;
                         timer = -1;

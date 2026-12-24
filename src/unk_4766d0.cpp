@@ -10,8 +10,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-extern "C" void fun_004c1404();
-extern "C" void fun_004c1998();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
 // references are what give the original's six per-field induction pointers (CarRain's loop has the same form).

@@ -13,8 +13,9 @@ struct CarStateData {
     int time;                          // 0x00: written by the caller
     BYTE throttle;                     // 0x04: Car+0x1338 * 255
     BYTE brake;                        // 0x05: Car+0x133c * 255
-    BYTE clutch;                       // 0x06: Car+0x1340 * 255
-    BYTE handbrake;                    // 0x07: Car+0xf80 * 255
+    // 2026-12-24 (iteration 342): 0x06 is the hand brake and 0x07 the clutch (Car+0xf80 = Drivetrain::clutch); the two names were swapped.
+    BYTE handbrake;                    // 0x06: Car+0x1340 * 255
+    BYTE clutch;                       // 0x07: Car+0xf80 * 255
     BYTE steer;                        // 0x08: Car+0x134c * 127 + 128
     BYTE gear;                         // 0x09: Car+0xf8c
     unsigned short rpm;                // 0x0a: Car+0xf88
@@ -27,7 +28,7 @@ struct CarStateData {
     BYTE compression[4];               // 0x42: wheel travel * 255
     short spin[4];                     // 0x46: wheel +0x284 * 255
     short load[4];                     // 0x4e: Car+0xd10 + n*0x34 * 255
-    BYTE damage;                       // 0x56: Car+0x209c * 255 when Car+0x20a4
+    BYTE shiftProgress;                // 0x56: Car+0x209c * 255 when Car+0x20a4
 };
 // The wear packet (0x14 bytes).
 struct CarWearData {
@@ -57,11 +58,11 @@ struct StateWheel {
     int active;                        // 0x298
     BYTE unk29c[0x2a0 - 0x29c];
     float brakeDamage;                 // 0x2a0
-    float steer;                       // 0x2a4
-    float GetWearA() { return brakeDamage; }
-    float GetWearC() { return steer; }
-    void SetWearA(float f) { brakeDamage = f; }
-    void SetWearC(float f) { steer = f; }
+    float steerDamage;                 // 0x2a4
+    float GetBrakeDamage() { return brakeDamage; }
+    float GetSteerDamage() { return steerDamage; }
+    void SetBrakeDamage(float f) { brakeDamage = f; }
+    void SetSteerDamage(float f) { steerDamage = f; }
     BYTE unk2a8[0x2b0 - 0x2a8];
     void* surface;                     // 0x2b0: tyre record of the surface under the wheel
     float normal[3];                   // 0x2b4
@@ -83,11 +84,11 @@ public:
 // The terrain surface arrays of the stage (Car+0x14fc).
 struct StateStage {
     BYTE unk0[0x24c];
-    int tyre[1];                       // 0x24c: tyre record index per surface
+    int dynamics[1];                   // 0x24c: tyre record index per surface
     BYTE unk250[0x38c - 0x250];
-    float normal[1][2];                // 0x38c
+    float forceRange[1][2];            // 0x38c
     BYTE unk394[0x47c - 0x394];
-    float friction[1];                 // 0x47c
+    float roughness[1];                // 0x47c
 };
 
 // One suspension record (Car+0xd00 + n*0x34).
@@ -143,7 +144,7 @@ struct CarStateView {
     float hitDepth[4][3];              // 0x1e84
     BYTE unk1eb4[0x209c - 0x1eb4];
     float damage;                      // 0x209c
-    float damageOut;                   // 0x20a0
+    float shiftProgress;               // 0x20a0
     int damageSet;                     // 0x20a4
     BYTE unk20a8[0x1c73c - 0x20a8];
     float wheelDamage[4];              // 0x1c73c: second byte group of the wear packet

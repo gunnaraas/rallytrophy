@@ -14,7 +14,7 @@ public:
     LoadingScreen* back;  // +0x04: LoadingT<level>.tga
     LoadingScreen* front; // +0x08: LoadingT<level>C.tga
     int lastDraw;       // +0x0c
-    int lastLevel;      // +0x10
+    int lastSendTime;   // +0x10
     std::string text;   // +0x14
     // 2026-12-15 (iteration 238): the font is WrappedGlyphFont*; old text:
 #if 0

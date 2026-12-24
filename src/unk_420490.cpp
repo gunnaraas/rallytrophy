@@ -174,7 +174,7 @@ StageScreen::StageScreen()
     carSel[1] = 0;
     entries = 0;
     count = 3;
-    pairIndex = 1;
+    automaticGears = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x420710
@@ -358,8 +358,8 @@ void StageScreen::Setup(MenuGame* game)
     strD = GetText(0x18);
     strB = GetText(0x61);
     strC = GetText(0x62);
-    pair[0] = GetText(0x63);
-    pair[1] = GetText(0x64);
+    gearboxTexts[0] = GetText(0x63);
+    gearboxTexts[1] = GetText(0x64);
     m_game = game;
     m_state = 1;
     LoadCars();
@@ -738,7 +738,7 @@ int StageScreen::Layout()
             }
             case 1:
                 if (avail) {
-                    AdjustValue(&pairIndex, delta, 0, 1);
+                    AdjustValue(&automaticGears, delta, 0, 1);
                 } else {
                     m_game->Play(3);
                 }
@@ -805,9 +805,9 @@ int StageScreen::Layout()
                     text->Print(g_renderDevice, x, y, strC.c_str(), 0, 1.0f, 1.0f);
                     float xa = K250 * sx;
                     if (!avail) {
-                        DrawSpinner(text, &pair[pairIndex], xa, y, K230 * sx, 1, g_menuUnavailableColor, 0, 0, 0);
+                        DrawSpinner(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, 1, g_menuUnavailableColor, 0, 0, 0);
                     } else {
-                        DrawSelector(text, &pair[pairIndex], xa, y, K230 * sx, selected, pairIndex, 0, 1);
+                        DrawSelector(text, &gearboxTexts[automaticGears], xa, y, K230 * sx, selected, automaticGears, 0, 1);
                     }
                     break;
                 }

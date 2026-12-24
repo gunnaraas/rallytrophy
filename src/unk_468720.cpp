@@ -86,9 +86,9 @@ void Car::RespawnAtCheckpoint(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
-void Car::RespawnAtIndex(int lap)
+void Car::RespawnAtIndex(int checkpoint)
 {
-    Checkpoint* cp = stageRef.stage->GetCheckpoint(lap);
+    Checkpoint* cp = stageRef.stage->GetCheckpoint(checkpoint);
     PlaceAt(cp->position, cp->Transform());
 }
 
@@ -96,7 +96,7 @@ void Car::RespawnAtIndex(int lap)
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateCheckpoints(int ms)
 {
-    int sections = stageRef.stage->sectionCount;
+    int sections = stageRef.stage->splitsPerLap;
     int total = g_lapCount * sections;
     int gate = passed;
     if (gate < total) {
@@ -131,7 +131,7 @@ void Car::UpdateCheckpoints(int ms)
                             player->splitsPassed = passed;
                         }
                         if (passed >= total) {
-                            int n = stageRef.stage->stageCount;
+                            int n = stageRef.stage->stageNumber;
                             player->finished = 1;
                             player->results[n - 1] = t;
                             player->resultCount = n;

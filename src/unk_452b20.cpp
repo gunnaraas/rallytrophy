@@ -337,7 +337,7 @@ void Car::UpdateSpringPoints(float dt)
     ctrl11.y *= 0.65f;
     ctrl11.z *= 0.65f;
     G_AddRev(ctrl11, ctrl6 * (1.0f - 0.65f));
-    if (hitB) {
+    if (hoodLoose) {
         Vec3 a;
         Vec3 b;
         {
@@ -356,7 +356,7 @@ void Car::UpdateSpringPoints(float dt)
         float s = d * (float)fabs(d) * 0.001f;
         follower1.Update(dt, G_DotC(a, ctrl9), a.y - s);
     }
-    if (hitA) {
+    if (trunkLoose) {
         Vec3 a;
         Vec3 b;
         {
@@ -717,13 +717,13 @@ void Car::UpdateVisuals(float k)
         obj2024->Detach();
     }
     steerHalf = (steer + 1.0f) * 0.5f;
-    if (colourA) {
-        ModelObject* p = colourA->owner;
+    if (leftArmAnim) {
+        ModelObject* p = leftArmAnim->owner;
         obj2020 = p;
         if (p) {
-            p->position.x = colourA->tint.x;
-            p->position.y = colourA->tint.y;
-            p->position.z = colourA->tint.z;
+            p->position.x = leftArmAnim->position.x;
+            p->position.y = leftArmAnim->position.y;
+            p->position.z = leftArmAnim->position.z;
             p->AttachTo(body);
         }
     }
@@ -741,23 +741,23 @@ void Car::UpdateVisuals(float k)
     if (level > 0.0f) {
         armLevel = level;
         shifting = 1;
-        if (colourC) {
-            ModelObject* p = colourC->owner;
+        if (transmissionAnim) {
+            ModelObject* p = transmissionAnim->owner;
             obj2024 = p;
             if (p) {
-                p->position.x = colourC->tint.x;
-                p->position.y = colourC->tint.y;
-                p->position.z = colourC->tint.z;
+                p->position.x = transmissionAnim->position.x;
+                p->position.y = transmissionAnim->position.y;
+                p->position.z = transmissionAnim->position.z;
                 p->AttachTo(body);
             }
         }
-    } else if (colourB) {
-        ModelObject* p = colourB->owner;
+    } else if (rightArmAnim) {
+        ModelObject* p = rightArmAnim->owner;
         obj2024 = p;
         if (p) {
-            p->position.x = colourB->tint.x;
-            p->position.y = colourB->tint.y;
-            p->position.z = colourB->tint.z;
+            p->position.x = rightArmAnim->position.x;
+            p->position.y = rightArmAnim->position.y;
+            p->position.z = rightArmAnim->position.z;
             p->AttachTo(body);
         }
         armLevel = steerHalf;
@@ -1334,20 +1334,20 @@ void Car::LoadDriver(const char* dir)
     }
 #define ASSIGN(s, d) s.AssignA(d)
 #define APPEND(s, f) s.AppendOut(f, strlen(f))
-    LOADDRIVER_OPTIONAL("arm_left_lo.bmf", set2080)
+    LOADDRIVER_OPTIONAL("arm_left_lo.bmf", leftArmLo)
 #undef ASSIGN
 #undef APPEND
 #define ASSIGN(s, d) s.AssignStd(d)
 #define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_left_hi.bmf", set2084)
-    LOADDRIVER_OPTIONAL("arm_right_lo.bmf", set2088)
+    LOADDRIVER_OPTIONAL("arm_left_hi.bmf", leftArmHi)
+    LOADDRIVER_OPTIONAL("arm_right_lo.bmf", rightArmLo)
 #undef APPEND
 #define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_right_hi.bmf", set208c)
-    LOADDRIVER_OPTIONAL("transmission_lo.bmf", set2090)
+    LOADDRIVER_OPTIONAL("arm_right_hi.bmf", rightArmHi)
+    LOADDRIVER_OPTIONAL("transmission_lo.bmf", transmissionLo)
 #undef ASSIGN
 #define ASSIGN(s, d) s.AssignC(d)
-    LOADDRIVER_OPTIONAL("transmission_hi.bmf", set2094)
+    LOADDRIVER_OPTIONAL("transmission_hi.bmf", transmissionHi)
     Bal(1); Bal(1); Bal(1); Bal(1); 
 }
 
@@ -1387,7 +1387,7 @@ void Car::LoadWipers(const std::string& dir)
 {
     rainy = 0;
     wiperPhase = 0.0f;
-    if (slot == 0) {
+    if (effectDetail == 0) {
         return;
     }
     std::string path(dir);

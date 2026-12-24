@@ -64,7 +64,7 @@ void ReplayRace::Reset(int)
     held = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->ClearRetired();
+        m_players[i]->ClearGhosted();
         car->SetReplayMode(2);
         car->ClearPartPositions();
     }
@@ -76,7 +76,7 @@ void ReplayRace::Reset(int)
 // One simulation step of dt ms (the replay drives the cars): the physics runs in steps of at most 4 ms.
 void ReplayRace::Update(int dt)
 {
-    ResetFlaggedPlayers();
+    ClearGhostedPlayers();
     if (++tickCount >= 10 && startReady) {
         running = 1;
     }
@@ -111,10 +111,10 @@ void ReplayRace::Update(int dt)
             m_players[i]->car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->flagged) {
+            if (!m_players[i]->ghosted) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->flagged) {
+                    if (!m_players[j]->ghosted) {
                         car->CollideWithCar(m_players[j]->car);
                     }
                 }
@@ -139,17 +139,18 @@ void ReplayRace::Update(int dt)
 // FUNCTION: RALLYTROPHY 0x48f500
 // Players that have been flagged long enough and whose car is not in contact with any other unflagged car are reset
 // by FUN_00491110(0, 0).
+// 2026-12-24 (iteration 342): "flagged" is Player::ghosted, FUN_00491110 is Player::SetGhosted: the ghost state ends.
 // History: analysis/history/unk_48f130.md
-void RaceMode::ResetFlaggedPlayers()
+void RaceMode::ClearGhostedPlayers()
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
+        if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
             Car* car = player->car;
             if (!car->stageRef.applied) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
-                    if (j != i && !m_players[j]->flagged) {
+                    if (j != i && !m_players[j]->ghosted) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
                         if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
@@ -157,7 +158,7 @@ void RaceMode::ResetFlaggedPlayers()
                         }
                     }
                 }
-                player->SetRetired(0, 0);
+                player->SetGhosted(0, 0);
             }
         }
     next:;

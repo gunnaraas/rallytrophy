@@ -79,7 +79,7 @@ LoadScreen::LoadScreen()
     back = 0;
     quad = 0;
     lastDraw = 0;
-    lastLevel = 0;
+    lastSendTime = 0;
     text = GetText(0x136);
     font = 0;
     offset = 0;
@@ -168,7 +168,7 @@ void LoadScreen::Draw(float t)
 {
     int now = timeGetTime();
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
-        if ((unsigned)(now - lastLevel) > 0x96) {
+        if ((unsigned)(now - lastSendTime) > 0x96) {
             if (g_networkGame) {
                 int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
                 if (v < 0)
@@ -181,7 +181,7 @@ void LoadScreen::Draw(float t)
                 g_netRace->m_localPlayer->loadProgress = v;
                 g_netRace->SendByte((BYTE)v);
             }
-            lastLevel = now;
+            lastSendTime = now;
         }
 #if 0 // 2026-12-15 (iteration 244): GameView retired (Game::Update)
         ((GameView*)DAT_0056b0c8)->FUN_00432c00();

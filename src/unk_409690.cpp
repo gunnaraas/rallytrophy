@@ -41,7 +41,7 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int
 extern int g_menuMusicVolume;   // volume setting (0..100 scaled) [0x501448]
 // 2026-12-24 (iteration 341): VidString, ErrStr and ColLogicError are retired: the three throws are std::runtime_error with a real std::string (the ThrowInfo
 // names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
-struct EmptyCall { void Run(); };   // folded empty function 0x48e660
+// 2026-12-24 (iteration 342): EmptyCall::Run was BinkVideo::EmptyStub. Previous line: commit 1c250117.
 
 // FUNCTION: RALLYTROPHY 0x409690
 NamedHolder::~NamedHolder()
@@ -138,7 +138,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
         s->materialSources = 0xf;
         Sprite::SetColor(s->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     }
-    ((EmptyCall*)this)->Run();
+    EmptyStub();
 }
 #undef vid
 
@@ -263,7 +263,7 @@ int BinkVideo::Update()
         BinkNextFrame(bink);
         if (failed == 0) {
             if (self->width == 0x140)
-                ((VidEmpty*)this)->Empty();
+                EmptyStub();
             else
                 FillVideoTextures(this);
         } else if (result != -1)
@@ -294,5 +294,4 @@ void __fastcall FillVideoTextures(BinkVideo* v)
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void VidEmpty::Empty() {}
-void EmptyCall::Run() {}
+void BinkVideo::EmptyStub() {}

@@ -26,7 +26,7 @@ struct RallyInfo {
     std::string recordTime[12];        // 0x368
     std::string recordSpeed[12];       // 0x428
     std::string recordTopSpeed[12];    // 0x4e8
-    BYTE carClass[12];                   // 0x5a8: per-stage record car class (LoadRallyData)
+    BYTE recordCarModel[12];             // 0x5a8: per-stage record car class (LoadRallyData)
     Sprite* photo;                     // 0x5b4: Sprite+0 InfoPhotoWire.tga, Sprite+4 InfoPhotoFull.tga
     Sprite* stageInfo[12];             // 0x5b8: StageInfo<k+1>.tga
 };
@@ -58,7 +58,7 @@ public:
     std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
     std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
-    int GetRecordCarClass(int n, int m) { return rally[n - 1].carClass[m - 1]; }
+    int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
     int Open(MenuGame* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40

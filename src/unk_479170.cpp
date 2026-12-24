@@ -306,7 +306,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     int n1 = 0;
     int n2 = 0;
     int n3 = 0;
-    float sv = (float)fabs(s_wheel->slipA);
+    float sv = (float)fabs(s_wheel->lonSlipVelocity);
     if (sv < C1_SLIP_HI) {
         if (sv > C1_SLIP_LO) {
             n1 = FloatToInt((sv - C1_SLIP_LO) * kSlip * 256.0f);
@@ -322,7 +322,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     } else {
         n2 = 256;
     }
-    sv = (float)fabs(s_wheel->slipB);
+    sv = (float)fabs(s_wheel->latSlipVelocity);
     if (sv < C1_SLIP2_HI) {
         if (sv > C1_SLIP2_LO) {
             n3 = FloatToInt((sv - C1_SLIP2_LO) * kSlip2 * 256.0f);
@@ -379,7 +379,7 @@ float CarEmitterB::SpawnCore1(float scale, float age)
     vel->x = v.x;
     vel->y = v.y;
     vel->z = v.z;
-    float sl = s_wheel->slipA;
+    float sl = s_wheel->lonSlipVelocity;
     *vel -= s_body->Forward() * sl * 0.15f;
     float yv = p->velocity.y * 0.5f;
     p->velocity.y = yv;
@@ -434,7 +434,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     static float inv2 = 1.0f / (C2_hi2 - C2_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_wheel->slipA);
+    v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < C2_hi0) {
         if (v > C2_lo0) {
             n0 = FloatToInt((v - C2_lo0) * inv0 * 256.0f);
@@ -450,7 +450,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < C2_hi2) {
         if (v > C2_lo2) {
             n2 = FloatToInt((v - C2_lo2) * inv2 * 256.0f);
@@ -506,7 +506,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_wheel->slipA;
+    float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     float yv = p->velocity.y + 0.1f;
     p->velocity.y = yv;
@@ -541,7 +541,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     static float inv2 = 1.0f / (C3_hi2 - C3_lo2);
     float v;
     int n0 = 0, n1 = 0, n2 = 0;
-    v = (float)fabs(s_wheel->slipA);
+    v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < C3_hi0) {
         if (v > C3_lo0) {
             n0 = FloatToInt((v - C3_lo0) * inv0 * 256.0f);
@@ -557,7 +557,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     } else {
         n1 = 0x100;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < C3_hi2) {
         if (v > C3_lo2) {
             n2 = FloatToInt((v - C3_lo2) * inv2 * 256.0f);
@@ -613,7 +613,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    float slip = s_wheel->slipA;
+    float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     p->velocity.y = p->velocity.y * 0.1f;
     p->velocity.x = (float)((rand() & 0x3fff) - 0x1fff) * C3_jit + p->velocity.x;
@@ -650,7 +650,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     static float inv1 = 1.0f / (F4_hi1 - F4_lo1);
     static float inv2 = 1.0f / (F4_hi2 - F4_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(s_wheel->slipA);
+    float v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < F4_hi0) {
         if (v > F4_lo0) {
             c0 = FloatToInt((v - F4_lo0) * inv0 * 256.0f);
@@ -666,7 +666,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < F4_hi2) {
         if (v > F4_lo2) {
             c2 = FloatToInt((v - F4_lo2) * inv2 * 256.0f);
@@ -722,7 +722,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.05f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
@@ -752,7 +752,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     static float inv1 = 1.0f / (F5_hi1 - F5_lo1);
     static float inv2 = 1.0f / (F5_hi2 - F5_lo2);
     int c0 = 0, c1 = 0, c2 = 0;
-    float v = (float)fabs(s_wheel->slipA);
+    float v = (float)fabs(s_wheel->lonSlipVelocity);
     if (v < F5_hi0) {
         if (v > F5_lo0) {
             c0 = FloatToInt((v - F5_lo0) * inv0 * 256.0f);
@@ -768,7 +768,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     } else {
         c1 = 256;
     }
-    v = (float)fabs(s_wheel->slipB);
+    v = (float)fabs(s_wheel->latSlipVelocity);
     if (v < F5_hi2) {
         if (v > F5_lo2) {
             c2 = FloatToInt((v - F5_lo2) * inv2 * 256.0f);
@@ -823,7 +823,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     pv->x = vel.x;
     pv->y = vel.y;
     pv->z = vel.z;
-    p->velocity -= s_body->Forward() * s_wheel->SlipA() * 0.15f;
+    p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.1f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
     p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;

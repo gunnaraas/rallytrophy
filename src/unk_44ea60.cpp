@@ -453,8 +453,8 @@ void SlotMenu::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].GetCount1() > 0) {
-            itoa(records[k].GetCount1(), buf, 10);
+        if (records[k].GetPlace() > 0) {
+            itoa(records[k].GetPlace(), buf, 10);
             left = buf;
         } else {
             left = "-";
@@ -467,8 +467,8 @@ void SlotMenu::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        if (records[k].GetCount2() > 0) {
-            itoa(records[k].GetCount2(), buf, 10);
+        if (records[k].GetRank() > 0) {
+            itoa(records[k].GetRank(), buf, 10);
             left = buf;
         } else {
             left = "-";

@@ -8,7 +8,7 @@
 #include "unk_4bb260.h"
 #include <math.h>
 
-extern "C" void* fun_004aef30();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).

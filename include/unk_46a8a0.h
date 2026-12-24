@@ -25,7 +25,7 @@ struct DriveCar {
     DriveWheel wheel[4];               // 0x28, stride 0x330
     BYTE unkce8[0x1c74c - 0xce8];
     float damage[3];                   // 0x1c74c: engine / engine torque (+0x1c750) / drive torque (+0x1c754) wear
-    float shiftLimit;                  // 0x1c758: compared with 0.9 by ShiftBy
+    float gearboxDamage;               // 0x1c758: compared with 0.9 by ShiftBy
 };
 
 // One point of the engine torque curve.

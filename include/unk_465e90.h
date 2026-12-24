@@ -63,9 +63,9 @@ struct CarWheelSetup {
 // The Car fields of the setup module.
 struct CarSetupView {
     CarSetup setup;                    // 0x00: the five preset numbers
-    float balance;                     // 0x14: SetBalancePreset
-    float steerRange;                  // 0x18: SetSteeringPreset
-    float steerRange2;                 // 0x1c
+    float brakeFrontShare;             // 0x14: SetBalancePreset
+    float lockLeft;                    // 0x18: SetSteeringPreset
+    float lockRight;                   // 0x1c
     BYTE unk20[0xce8 - 0x20];
     CarWheelSetup spring[4];           // 0xce8: rate of wheel 0..3 at 0xd00, 0xd34, 0xd68, 0xd9c
     Drivetrain drivetrain;             // 0xdb8

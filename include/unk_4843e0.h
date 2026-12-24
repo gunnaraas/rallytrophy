@@ -60,7 +60,7 @@ public:
     int m_ghostMode;                           // 0x480: mirrors DAT_00501314 (+ghostmode 1)
     int m_damage;                              // 0x484: mirrors DAT_00501318 (+damage 0 turns it off)
     int m_cars;                                // 0x488: mirrors DAT_00501320 (novice, intermediate, expert, all)
-    int m_option4;                             // 0x48c: mirrors DAT_00501324
+    int m_kickoutTime;                         // 0x48c: mirrors DAT_00501324
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
@@ -88,7 +88,7 @@ struct SessionSettings {
     int ghostMode;
     int damage;
     int cars;
-    int option4;
+    int kickoutTime;
 };
 
 // Message type 2: the host's session settings (0x16 bytes, packed).

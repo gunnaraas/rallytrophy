@@ -298,7 +298,7 @@ int LobbyScreen::Frame()
             player->carModel = cls + 1;
             player->automaticGears = unk;
             player->SetName(g_playerNames[0]);
-            player->nationality = g_playerIcons[0];
+            player->nationality = g_playerNationalities[0];
             player->Unlock();
             n->SendPlayerInfo();
             if (n->m_host) {
@@ -569,9 +569,9 @@ inline int ReadyText(const LobbyScreen* screen, int before) { return screen->rea
 inline int GhostMode(const NetSession* session) { return session->m_ghostMode; }
 inline int Damage(const NetSession* session) { return session->m_damage; }
 inline int Cars(const NetSession* session) { return session->m_cars; }
-inline int Option4(const NetSession* session) { return session->m_option4; }
+inline int KickoutTime(const NetSession* session) { return session->m_kickoutTime; }
 inline int IsJoined(const NetSession* session) { return session->m_joined; }
-inline int CarIcon(const Player* player) { return player->nationality; }
+inline int Nationality(const Player* player) { return player->nationality; }
 inline int CarModel(const Player* player) { return player->carModel; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
@@ -634,7 +634,7 @@ void LobbyScreen::Draw(int noPresent)
                 Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);
-                out->nationality = CarIcon(p);
+                out->nationality = Nationality(p);
                 int st = p->state;
                 out->state = st;
                 out->ping = net->GetLatency(p);
@@ -740,7 +740,7 @@ void LobbyScreen::Draw(int noPresent)
             y += rowH;
             line = GetText(0x11b);
             line += ": ";
-            line += g_kickoutTexts[Option4(g_netSession)];
+            line += g_kickoutTexts[KickoutTime(g_netSession)];
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }
 

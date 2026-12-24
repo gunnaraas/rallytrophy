@@ -26,7 +26,7 @@ struct WheelCar {
 typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
 typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
-typedef char AssertWheelF28c[offsetof(Wheel, slipB) == 0x28c ? 1 : -1];
+typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
 typedef char AssertBodyCentre[offsetof(WheelBody, centre) == 0x224 ? 1 : -1];
 typedef char AssertBodyTorque[offsetof(WheelBody, torque) == 0x1f0 ? 1 : -1];
 extern float g_physicsRate;             // runtime friction scale (.data, written elsewhere) [0x509418]
@@ -137,7 +137,7 @@ Wheel::Wheel()
     invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
     ffFrictionOffset = 1.5f;
     ffCenteringOffset = 2.0f;
-    friction = 0;
+    roughness = 0;
     Reset();
     SetVector(normal, 0, 1.0f, 0);
     touching = 0;
@@ -145,8 +145,8 @@ Wheel::Wheel()
     ClearVector(forceA);
     surface = 0;
     brakeDamage = 0;
-    steer = 0;
-    radius = 0.3f;
+    steerDamage = 0;
+    groundClearance = 0.3f;
 }
 
 // FUNCTION: RALLYTROPHY 0x46c400
@@ -182,7 +182,7 @@ void Wheel::UpdateSpinMatrix(float dt)
     RawMatrix steerMatrix;
     RawMatrix spinMatrix;
     steerMatrix.SetIdentity();
-    steerMatrix.FromAxisAngle(Vec3(0, 0, 1.0f), steer * 0.0872664675116539f);
+    steerMatrix.FromAxisAngle(Vec3(0, 0, 1.0f), steerDamage * 0.0872664675116539f);
     spinMatrix.FromEuler(angle, 0, 0);
     tire.local.Multiply(&steerMatrix, &spinMatrix); // 2026-12-15 (iteration 237): SceneNode::local (was the view's matrix)
 }
@@ -200,12 +200,12 @@ void Wheel::Reset()
     unk27c = 0;
     extraTorque = 0;
     spin = 0;
-    slipA = 0;
-    slipB = 0;
+    lonSlipVelocity = 0;
+    latSlipVelocity = 0;
     load = 0;
     angle = 0;
     active = 0;
-    gripForce = 0;
+    rollingResistance = 0;
     params.z = 0;
     driveShare = 1.0f;
     normal = Vec3(0, 1.0f, 0);
@@ -216,7 +216,7 @@ void Wheel::Reset()
     latSlipState = 0;
     lonSlipState = 0;
     lastLonVel = 0;
-    value = 0;
+    lonSlipRatio = 0;
     slipAngle = 0;
     lonSlipSpeed = 0;
     latSlipSpeed = 0;
@@ -265,7 +265,7 @@ void Wheel::UpdateForces()
 {
     rollRadius = tireRadius;
     CarBody* body = car->body;
-    value = 0.0f;
+    lonSlipRatio = 0.0f;
     slipAngle = 0.0f;
     lonSlipSpeed = 0.0f;
     latSlipSpeed = 0.0f;
@@ -342,23 +342,23 @@ void Wheel::UpdateForces()
         WheelTyreSurface* S = surface;
         float L = Load() * kLoadScale;
         float L2 = L * L;
-        float stiffLat = L2 * S->p10 + L * S->p14;
-        float peakLat = sinf(2.0 * atan(L / S->loadRef)) * S->peakScale;
-        float stiffLon = L2 * S->p28 + L * S->p2c;
-        float peakLon = L * S->p34 + S->p30;
-        float peakLat2 = L * S->p3c + S->p38;
-        params.z = (peakLat2 + peakLon) * Load() * 0.5f;
-        float ratio = peakLon * peakLat / (peakLat2 * stiffLat);
-        float invLoad = 1.0f / (Load() * peakLat2);
+        float stiffLon = L2 * S->lonStiffnessSquare + L * S->lonStiffnessLinear;
+        float stiffLat = sinf(2.0 * atan(L / S->latStiffnessLoad)) * S->latStiffnessMax;
+        float stiffCamber = L2 * S->camberStiffnessSquare + L * S->camberStiffnessLinear;
+        float frictionLon = L * S->lonFrictionPerLoad + S->lonFriction;
+        float frictionLat = L * S->latFrictionPerLoad + S->latFriction;
+        params.z = (frictionLat + frictionLon) * Load() * 0.5f;
+        float ratio = frictionLon * stiffLat / (frictionLat * stiffLon);
+        float invLoad = 1.0f / (Load() * frictionLat);
 
         // Contact velocity along the ground directions.
         float latVel; latVel = vel.x * lat.x; latVel = vel.z * lat.z + latVel; latVel = vel.y * lat.y + latVel;
         float lonVel; lonVel = vel.x * lon.x; lonVel = vel.z * lon.z + lonVel; lonVel = vel.y * lon.y + lonVel;
-        slipB = latVel;
+        latSlipVelocity = latVel;
         latSlipSpeed = latVel;
         float wheelSpeed = spin * rollRadius;
         float slipSpeed0 = wheelSpeed - lonVel;
-        slipA = slipSpeed0;
+        lonSlipVelocity = slipSpeed0;
 
         // Slip ratio: direct at speed, relaxed (first order) below the stiction speed.
         float blendSpeed; blendSpeed = Abs(lonVel) * g_physicsStep; blendSpeed = blendSpeed * lonRelaxRate; blendSpeed = blendSpeed * 2.0f;
@@ -380,8 +380,8 @@ void Wheel::UpdateForces()
         }
         lastLonVel = lonVel;
         lonSlipSpeed = slipSpeed0;
-        value = slipRatio;
-        float slipRatioN = slipRatio * stiffLat / (Load() * peakLon);
+        lonSlipRatio = slipRatio;
+        float slipRatioN = slipRatio * stiffLon / (Load() * frictionLon);
 
         // Lateral slip tangent, relaxed in the same way.
         latSlipState = (latVel - latSlipState * Abs(lonVel)) * latRelaxRate * g_physicsStep + latSlipState;
@@ -391,10 +391,10 @@ void Wheel::UpdateForces()
         }
         float slipTan = latSlipState;
         float alpha = atanf(slipTan);
-        float latSlipN = slipTan * invLoad * peakLat;
+        float latSlipN = slipTan * invLoad * stiffLat;
         slipAngle = alpha;
 
-        float t = camber * (invLoad * stiffLon);
+        float t = camber * (invLoad * stiffCamber);
         if (alpha >= 0.0f) {
             t = 1.0f - t;
         } else {
@@ -407,11 +407,11 @@ void Wheel::UpdateForces()
             latSlip = latSlipN / t;
         }
 
-        float fy = Pacejka(latSlipN * S->lonPeakScale, 0.852f, 2.3f, 0.51f, -2.75f);
+        float fy = Pacejka(latSlipN * S->pneumaticOffset, 0.852f, 2.3f, 0.51f, -2.75f);
         if (side >= 2) {
             fy = -fy;
         }
-        fy = Load() * S->latScale * fy * peakLat2;
+        fy = Load() * S->pneumaticTrail * fy * frictionLat;
 
         // Combined slip, friction circle.
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
@@ -448,8 +448,8 @@ void Wheel::UpdateForces()
         if (!(alpha < 0.0f)) {
             latForce = -latForce;
         }
-        lonForce = Load() * lonForce * peakLon;
-        latForce = Load() * latForce * peakLat2 + InvRadius() * fy;
+        lonForce = Load() * lonForce * frictionLon;
+        latForce = Load() * latForce * frictionLat + InvRadius() * fy;
 
         // Weakens the rolling resistance terms for large slip angles.
         float limit = params.x * 1.5707964f;
@@ -461,9 +461,9 @@ void Wheel::UpdateForces()
             u = u * u;
             ffCentering = 1.0f - u;
         }
-        ffCentering = (Load() * invFfCenteringLoad) * ffCentering * peakLat2;
-        ffFriction = friction * invFfFrictionLoad * Load() * peakLon;
-        torqueB.z = (float)fabs(sin(alpha) * latForce) * S->alignScale;
+        ffCentering = (Load() * invFfCenteringLoad) * ffCentering * frictionLat;
+        ffFriction = roughness * invFfFrictionLoad * Load() * frictionLon;
+        torqueB.z = (float)fabs(sin(alpha) * latForce) * S->inducedDrag;
 #if 0 // 2026-12-17 (iteration 257): sign test through FloatBits like the load test (the original's [ebp-0x44] home and `mov eax,edx` copy, now exact). Old line:
         if ((*(int*)&spin & 0x80000000) != 0) {
 #endif
@@ -475,9 +475,9 @@ void Wheel::UpdateForces()
 
         // Static friction at very low speed: pull the sliding velocity to zero, limited by the car's inertia.
         if (blendSpeed < 1.0f) {
-            bool latStick = (float)fabs(latVel * g_physicsRate) < peakLat2 * 9.81f;
+            bool latStick = (float)fabs(latVel * g_physicsRate) < frictionLat * 9.81f;
             float lonSlipForce = slipSpeed0 * g_physicsRate; // computed before the limit in the original
-            bool lonStick = (float)fabs(lonSlipForce) < peakLon * 9.81f;
+            bool lonStick = (float)fabs(lonSlipForce) < frictionLon * 9.81f;
             if (latStick || lonStick) {
                 Vec3 slip, dir;
                 slip = latVel * lat;
@@ -509,7 +509,7 @@ void Wheel::UpdateForces()
                     latForce = latForce * blendSpeed - Dot(dir, lat) * (1.0f - blendSpeed) * k * g_physicsRate;
                 }
                 if (lonStick) {
-                    float r2 = (float)fabs(slipSpeed0 * g_physicsRate) / (peakLon * 9.81f);
+                    float r2 = (float)fabs(slipSpeed0 * g_physicsRate) / (frictionLon * 9.81f);
                     float y = Dot(dir, lon) * k * g_physicsRate;
                     lonForce = r2 * lonForce + (1.0f - r2) * y;
                 }
@@ -534,13 +534,13 @@ void Wheel::UpdateForces()
         WheelAddTorque(body->torque, CrossProduct(F, arm));
 #endif
         WheelAddForceAt(body, F, contact);
-        gripForce = Load() * S->grip;
+        rollingResistance = Load() * S->rollingResistance;
     } else {
-        latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = gripForce = forceA.x = forceA.y = forceA.z = 0.0f;
+        latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = rollingResistance = forceA.x = forceA.y = forceA.z = 0.0f;
     }
     // 2026-12-23 (iteration 318): the original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g; was one sum with long literals.
     float momentum = spin * tireMass * tireRadius;
-    torqueB.z += steer * (0.1f * 9.81f) * momentum;
+    torqueB.z += steerDamage * (0.1f * 9.81f) * momentum;
     torqueB.z += 0.001f * 9.81f * momentum;
 }
 
@@ -573,7 +573,7 @@ void Wheel::IntegrateSpin(float dt)
     }
     I = 1.0f / I;
     spin = (driveTorque + wheelTorque) * I * dt + spin;
-    float f = (gripForce * rollRadius + brakeTorque) * I * dt;
+    float f = (rollingResistance * rollRadius + brakeTorque) * I * dt;
     float af = (float)fabs(f);
     float as = (float)fabs(spin);
     if (af > as)

@@ -6,6 +6,6 @@
 #if 0
 ScenePoint operator*(float k, const ScenePoint& v); // 0x420430 (cdecl, hidden return pointer; the Vec3 overload is the same code)
 #endif
-unsigned int __fastcall SpecialsMask(SceneNode* node); // 0x4b3050
+unsigned int __fastcall LightMask(SceneNode* node); // 0x4b3050
 // 2026-12-24 (iteration 340): the helpers of src/unk_4b3470.cpp are in include/unk_4b3470.h. Previous lines: commit a8c87605.
 #endif

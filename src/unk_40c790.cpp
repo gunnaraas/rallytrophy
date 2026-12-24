@@ -467,10 +467,10 @@ Stage::Stage(int a, int b, int c, int d)
     sounds24d4 = 0; pointCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
-    owned13a4 = 0; replayMode = 0; saveHead = 0; unka00 = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
+    owned13a4 = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
     SetDeferred(texCache, 1);                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
-    stageCount = b;
+    stageNumber = b;
 
     // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
     _itoa(a, g_stageNumberText, 10);
@@ -483,7 +483,7 @@ Stage::Stage(int a, int b, int c, int d)
     // stage config: <root>data/stage<N>.txt
     std::string cfg(root);
     cfg += "data/stage";
-    cfg += _itoa(stageCount, g_stageNumberText, 10);
+    cfg += _itoa(stageNumber, g_stageNumberText, 10);
     cfg += ".txt";
     LoadConfig(cfg.c_str());
 
@@ -497,7 +497,7 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    trackRecording = 0; checkpointCount = 0; checkpoints = 0; sectionCount = 0;
+    trackRecording = 0; checkpointCount = 0; checkpoints = 0; splitsPerLap = 0;
     sky = 0; obj6b0 = 0; sprite9dc = 0; sprite9e0 = 0;
     obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
 
@@ -531,7 +531,7 @@ Stage::Stage(int a, int b, int c, int d)
     // model file names
     std::string stageModel(root);
     stageModel += "models/stage";
-    stageModel += _itoa(stageCount, g_stageNumberText, 10);
+    stageModel += _itoa(stageNumber, g_stageNumberText, 10);
     stageModel += ".bmf";
     std::string texDir(root);
     texDir += "textures/";
@@ -540,7 +540,7 @@ Stage::Stage(int a, int b, int c, int d)
 
     std::string skyModel(root);
     skyModel += "models/stage";
-    skyModel += _itoa(stageCount, g_stageNumberText, 10);
+    skyModel += _itoa(stageNumber, g_stageNumberText, 10);
     skyModel += "sky.bmf";
     ModelFile mf2(skyModel.c_str(), texDir.c_str(), &texCache, (CarList<Sprite*>*)&listc0, 0);
 
@@ -572,9 +572,9 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = mf1.objects[i];
         SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
-            if (((ShadowObject*)node)->kind == 1) {
+            if (((Light*)node)->kind == 1) {
                 node->id = 126;
-                ShadowObject* light = (ShadowObject*)p;
+                Light* light = (Light*)p;
                 light->color.x = scene.lightColor.x;
                 light->color.y = scene.lightColor.y;
                 light->color.z = scene.lightColor.z;
@@ -604,7 +604,7 @@ Stage::Stage(int a, int b, int c, int d)
                         Scale(light->local.Row(1), 1.0f / Length3(light->local.Row(1)));
                     }
                 }
-            } else if (((ShadowObject*)node)->kind == 2 && node->parent != 0) {
+            } else if (((Light*)node)->kind == 2 && node->parent != 0) {
                 CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
                 node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
                 preloadObjs.push_back(light);
@@ -653,9 +653,9 @@ Stage::Stage(int a, int b, int c, int d)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
             // (2026-12-14: written == 1 first; its push is cross-jumped into the plain-object push below)
-            if (((ShadowObject*)node)->kind == 1) {
+            if (((Light*)node)->kind == 1) {
                 preloadObjs.push_back(p);
-            } else if (((ShadowObject*)node)->kind == 2) {
+            } else if (((Light*)node)->kind == 2) {
                 CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
                 preloadObjs.push_back(light);
                 sceneObjs.push_back(light);
@@ -749,7 +749,7 @@ Stage::Stage(int a, int b, int c, int d)
     // collision model (c.bmf)
     std::string colModel(root);
     colModel += "models/stage";
-    colModel += _itoa(stageCount, g_stageNumberText, 10);
+    colModel += _itoa(stageNumber, g_stageNumberText, 10);
     colModel += "c.bmf";
     ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, (CarList<Sprite*>*)&listac, 0);
 
@@ -833,7 +833,7 @@ Stage::Stage(int a, int b, int c, int d)
     if (d != 0) {
         std::string ai(root);
         ai += "data/stage";
-        ai += _itoa(stageCount, g_stageNumberText, 10);
+        ai += _itoa(stageNumber, g_stageNumberText, 10);
         ai += ".ai";
         aiPath->Load(ai.c_str());
     }
@@ -862,7 +862,7 @@ public:
     BYTE pad0[8];
     SceneDt4 m08;
     Vec3 m0c, m18, m24, m30, m3c;
-    SceneDt8 m48, m50;
+    SceneDt8 shadowRange, shadowScale;
     SceneColor particleColor;
     SceneColor interiorWindowColor;
     int lensFlare;
@@ -1894,7 +1894,7 @@ void Stage::InitEnvironment(const std::string& dir)
     // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
-    _itoa(stageCount, num, 10);
+    _itoa(stageNumber, num, 10);
     env += num;
     env += ".tga";
     carEnvTex = texCache.Load(env.c_str(), 0x40);

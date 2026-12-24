@@ -12,8 +12,7 @@ extern int g_difficulty;               // difficulty class [0x50132c]
 extern float g_aiAvoidDistance;             // base avoidance distance [0x500e98]
 extern float g_floatOne;  // 0x4e1348
 extern "C" void* dat_004de1d8;
-extern "C" void fun_0049ffa0();
-extern "C" void fun_004a0420();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 // 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
 // through the indexed `ob->corners[n].x` (no Pod ints, no corner pointer): VC6 copies the floats with mov and builds
 // the original's .y-based induction pointer ((3n + 0x18) * 4) itself; (2) the transform loop as a plain

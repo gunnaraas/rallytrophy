@@ -220,7 +220,7 @@ void StageSign::Step(int dt)
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->position.x, &b->position.x)) continue;
         car->stageRef.applied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
-        if (it->flagged != 0 || !a->CollideWith(b, 1)) continue;
+        if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
         hits++;
         // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
         car->stageRef.hits++;

@@ -166,9 +166,9 @@ static inline void InvertRigid(float* m)
 // above the removed lines are kept. Previous lines: commit 73a3db46.
 // The records at Car+0x1c914 (declared as EmptyBlock<0x28> in the header).
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
-inline float Steer(const Wheel& w) { return w.steer; }
+inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
-inline void SetSteerDamage(Wheel& w, float f) { w.steer = f; }
+inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
 inline HitRec* Records(Car* c) { return (HitRec*)c->contacts; }
 // original: FUN_00459910
 
@@ -272,11 +272,11 @@ void Car::ProcessContacts()
         mesh->Push(&r->pos.x, fx, fy, fz);
         damageBody += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
-            damageZone1 += fx * 0.01f;
+            damageGearbox += fx * 0.01f;
         }
     }
     Clamp01(damageBody);
-    Clamp01(damageZone1);
+    Clamp01(damageGearbox);
 
     // dents in the trunk and hood parts, in their own frame
 #if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
@@ -376,7 +376,7 @@ void Car::ProcessContacts()
         if (Brake(wheel[w]) < 1.0f) {
             float a = Brake(wheel[w]) + extra;
             HitVec wp(wheel[w].position);
-            float b = Steer(wheel[w]);
+            float b = SteerDamage(wheel[w]);
             for (i6 = 0; i6 < contactCount; i6++) {
                 HitRec* r = &Records(this)[i6];
                 HitVec d = wp - r->pos;
@@ -407,12 +407,12 @@ void Car::ProcessContacts()
     }
 
     // front zone
-    if (damageZone2 < 1.0f) {
+    if (damageEngine < 1.0f) {
         HitVec p;
         p.x = body->boundsA.c.x;
         p.y = 0.0f;
         p.z = body->boundsA.b.z - 0.25f;
-        float acc = damageZone2;
+        float acc = damageEngine;
         for (i7 = 0; i7 < contactCount; i7++) {
             HitRec* r = &Records(this)[i7];
             HitVec d = p - r->pos;
@@ -432,12 +432,12 @@ void Car::ProcessContacts()
                 }
             }
         }
-        damageZone2 = acc;
-        Clamp01(damageZone2);
+        damageEngine = acc;
+        Clamp01(damageEngine);
     }
     // rear zone
-    if (damageZone3 < 1.0f) {
-        float acc = damageZone3;
+    if (damageDriveshaft < 1.0f) {
+        float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
             HitRec* r = &Records(this)[i8];
             const HitVec& p = r->pos;
@@ -459,8 +459,8 @@ void Car::ProcessContacts()
                 }
             }
         }
-        damageZone3 = acc;
-        Clamp01(damageZone3);
+        damageDriveshaft = acc;
+        Clamp01(damageDriveshaft);
     }
     ApplyWheel(0);
     ApplyWheel(1);
@@ -497,16 +497,16 @@ void Car::ProcessContacts()
         }
         if (s > 25.0f) {
             if (rand() & 1) {
-                hitB = 1;
+                hoodLoose = 1;
             } else {
-                hitA = 1;
+                trunkLoose = 1;
             }
         } else if (s > 15.0f) {
             if (s * Records(this)[i9].dir.z < -15.0f) {
-                hitB = 1;
+                hoodLoose = 1;
             }
             if (s * Records(this)[i9].dir.z > 15.0f) {
-                hitA = 1;
+                trunkLoose = 1;
             }
         }
     }
@@ -531,8 +531,8 @@ void Car::ProcessContacts()
                 windowBreaks++;
             }
             *t = value;
-            if (marker) {
-                marker->effect = 0x11;
+            if (windowsMaterial) {
+                windowsMaterial->effect = 0x11;
             }
         }
     }
@@ -595,13 +595,13 @@ void Car::ApplyWheel(int n)
 void Car::RepairAll()
 {
     RepairBody();
-    ResetZone1();
-    ResetZone2();
-    ResetZone3();
+    RepairGearbox();
+    RepairEngine();
+    RepairDriveshaft();
     ResetBrakeDamage();
     ResetWheelDamage();
     ResetSteeringDamage();
-    finished = 0;
+    wrecked = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
@@ -618,8 +618,8 @@ void Car::RepairBody()
     if (lamp0.target) {
         *lamp0.target = lamp0.off;
     }
-    if (marker) {
-        marker->effect = 0;
+    if (windowsMaterial) {
+        windowsMaterial->effect = 0;
     }
     if (lamp1.target) {
         *lamp1.target = lamp1.off;
@@ -634,8 +634,8 @@ void Car::RepairBody()
     lamp1.state = 0;
     lamp2.state = 0;
     lamp3.state = 0;
-    hitA = 0;
-    hitB = 0;
+    trunkLoose = 0;
+    hoodLoose = 0;
     damageLatch[0] = 0;
     RebuildLights();
 }
@@ -716,25 +716,25 @@ void Car::RebuildLights()
 
 // FUNCTION: RALLYTROPHY 0x45ab30
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::ResetZone1()
+void Car::RepairGearbox()
 {
-    damageZone1 = 0;
+    damageGearbox = 0;
     damageLatch[1] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab40
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::ResetZone2()
+void Car::RepairEngine()
 {
-    damageZone2 = 0;
+    damageEngine = 0;
     damageLatch[2] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45ab50
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::ResetZone3()
+void Car::RepairDriveshaft()
 {
-    damageZone3 = 0;
+    damageDriveshaft = 0;
     damageLatch[3] = 0;
 }
 
@@ -764,7 +764,7 @@ void Car::ResetWheelDamage()
 void Car::ResetSteeringDamage()
 {
     for (int i = 0; i < 4; i++) {
-        wheel[i].steer = 0;
+        wheel[i].steerDamage = 0;
     }
     damageLatch[6] = 0;
 }
@@ -813,7 +813,7 @@ float Car::GetSteeringDamage()
 {
     float sum = 0;
     for (int i = 0; i < 4; i++) {
-        sum += wheel[i].steer;
+        sum += wheel[i].steerDamage;
     }
     sum *= 0.5f;
     int bits = *(int*)&sum;

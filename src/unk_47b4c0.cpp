@@ -12,12 +12,7 @@
 #include <math.h>
 #include <stdlib.h>
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
-extern "C" void fun_00478960();
-extern "C" void fun_004c1998();
-extern "C" void fun_0040b0c0();
-#pragma comment(linker, "/alternatename:_fun_00478960=?Grow@ParticlePool@@QAEXXZ")
-#pragma comment(linker, "/alternatename:_fun_004c1998=_rand")
-#pragma comment(linker, "/alternatename:_fun_0040b0c0=??DVec3@@QBE?AV0@M@Z")
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).

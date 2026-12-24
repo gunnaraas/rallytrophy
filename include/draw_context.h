@@ -24,7 +24,7 @@ public:
     Array<SceneNode*> roots;                        // 0x124
     Array<SceneNode*> solids;                       // 0x138: flagged-4 (translucent-bounds) nodes
     Array<SceneNode*> normals;                      // 0x14c
-    Array<SceneNode*> specials;                     // 0x160: type-2 nodes
+    Array<SceneNode*> lights;                       // 0x160: type-2 nodes
     // Three destructible members (EH states 5-7 in the constructor; 0x184 is plain); their roles are unknown.
     // 2026-12-15 (iteration 219): 0x184 is not plain, see below.
     // 2026-12-15 (iteration 219): the original destroys members at 0x174, 0x178 and 0x188 (ehcheck.py), not at 0x174 / 0x180 / 0x188.

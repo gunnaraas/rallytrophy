@@ -144,12 +144,12 @@ public:
     std::string strA;                    // 0xc4
     std::string strB;                    // 0xd4
     std::string strC;                    // 0xe4
-    std::string pair[2];               // 0xf4
+    std::string gearboxTexts[2];       // 0xf4
     std::string strD;                    // 0x114
     int carSel[2];                     // 0x124: selected index, number of listed cars
     struct { int car; int flag; } list[32]; // 0x12c: car id and availability flag
 
-    int pairIndex;                     // 0x22c: index into pair[] (two-valued option of the chosen car)
+    int automaticGears;                // 0x22c: index into pair[] (two-valued option of the chosen car)
     // 2026-12-20 (iteration 278): Sprites (see StageEntry::h0). Old lines:
 #if 0
     Holder1* carBookNo;                // 0x230: carbook_no.tga item
@@ -167,7 +167,7 @@ public:
     // 2026-12-16 (iteration 246): the chosen car and its two-valued option, read by Game after Start (were GameScreen59E4::SelectedClass / SelectedValue)
     // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
     int SelectedCar() { return list[carSel[0]].car; }
-    int SelectedPair() { return pairIndex; }
+    int SelectedAutomaticGears() { return automaticGears; }
 };
 
 

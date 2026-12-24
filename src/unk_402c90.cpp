@@ -138,7 +138,7 @@ void HashMap::Grow()
 }
 
 // FUNCTION: RALLYTROPHY 0x403130
-void __stdcall Noop403130(int, int)
+void __stdcall DestroyTrivialRange(int, int)
 {
 }
 

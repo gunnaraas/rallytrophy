@@ -29,12 +29,13 @@ public:
     int unk124;                        // 0x124: 0 (ctor, never read)
     int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes limitA/limitB, text 0xb4 + rally)
     int stage;                        // 0x12c: 1 (ctor): selected stage row, 1..limit (guess)
-    int carClass;                      // 0x130: 0 (ctor): car class filter of the ranking (0 = all classes, 1..22), item 3
+    // 2026-12-24 (iteration 342): the filter picks a car (g_carByRankingFilter), not a class.
+    int carFilter;                     // 0x130: 0 (ctor): car class filter of the ranking (0 = all classes, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int value0;                        // 0x138: 1 (ctor)
     int value1;                        // 0x13c: 1 (ctor)
-    int limitA[5];                  // 0x140: TrackSelectMenu count[i].limitA (+0x2c), copied in Setup
-    int limitB[5];                  // 0x154: TrackSelectMenu count[i].limitB (+0x30)
+    int numExpert[5];               // 0x140: TrackSelectMenu count[i].limitA (+0x2c), copied in Setup
+    int numArcade[5];               // 0x154: TrackSelectMenu count[i].limitB (+0x30)
     int unk168;                        // 0x168: unused
 };
 

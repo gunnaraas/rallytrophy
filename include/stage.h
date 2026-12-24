@@ -299,7 +299,7 @@ public:
     SampleHolder* GetBrakeSound(int i);    // 0x416220: samples1e48[i]
 
     int trackNumber;                               // 0x000: track number
-    int stageCount;                         // 0x004: stage number
+    int stageNumber;                        // 0x004: stage number
     std::string name;                          // 0x008: track directory (std::string layout)
     SceneNode* obj18;                       // 0x018
     Vec3 vec1c;                             // 0x01c
@@ -389,7 +389,7 @@ public:
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
     TrackObj* trackObj;                     // 0x9ec: the recorded object (its body at +0x24)
     std::vector<TrackPoint> trackPoints;              // 0x9f0
-    int unka00;                             // 0xa00
+    int trackLength;                        // 0xa00
     int checkpointCount;                             // 0xa04
 #if 0 // 2026-12-15 (iteration 237): the records are PlaceRec (Stage::AddSplit fills e48, Stage::LoadReset allocates arra08)
     StE48* arra08;                          // 0xa08
@@ -398,7 +398,7 @@ public:
     // 2026-12-24 (iteration 341): the reset places are Checkpoints (were PlaceRec* arra08, the split gates' class). Previous lines: commit 14e29c31.
     Checkpoint* checkpoints;                // 0xa08: data/reset<N>.bin
     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
-    int sectionCount;                            // 0x130c: splits per section
+    int splitsPerLap;                            // 0x130c: splits per section
     Vec3 starts[7];                         // 0x1310
     int loadingLabel;                            // 0x1364: loading label
     AiPath* aiPath;                           // 0x1368
@@ -436,7 +436,7 @@ public:
 #if 0
     StRecVec<StRecord24> recs13a8;          // 0x13a8
 #endif
-    std::vector<StageProp> recs13a8;          // 0x13a8
+    std::vector<AnimalPath> animalPaths;       // 0x13a8
 #if 0
     std::vector<void*> ptrs13b8;             // 0x13b8
 #endif
@@ -447,9 +447,9 @@ public:
     BYTE pad13f4[0x15f8 - 0x13f4];
 #endif
     int replayMode;                         // 0x13ec: Stage::SetReplayMode (was query13c8.unk24)
-    int saveHead;                           // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
-    int saveHead2;                          // 0x13f4
-    int saveBlock[0x80];                    // 0x13f8: saved second (0x200 bytes)
+    int animalLogCount;                     // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
+    int animalLogCursor;                    // 0x13f4
+    int animalLog[0x80];                    // 0x13f8: saved second (0x200 bytes)
 #if 0 // 2026-12-15 (iteration 237): the stage's looping background sound and its ambient events (StageSounds view retired)
     StSoundSrc* sound15f8;                  // 0x15f8
     StSound88* sounds15fc;                  // 0x15fc

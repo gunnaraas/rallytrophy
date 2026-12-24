@@ -127,10 +127,7 @@ extern int g_damageEnabled;  // 0x50145c
 extern int g_startDemo;  // 0x508bdc
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern const ConfigKey G9_GameIniKeys[12];
-extern "C" void fun_0049a550();
-extern "C" void fun_0049a4f0();
-extern "C" void fun_0049a580();
-extern "C" void fun_0049a5a0();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // FUNCTION: RALLYTROPHY 0x4309d0
 // while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto).
@@ -158,7 +155,7 @@ void Game::Run() {
     CreateUiResources();
     BuildFrontEnd();
     if (video)
-        ((RaceMode*)video)->RaceMode::Lock();
+        video->EmptyStub();
     menu.ApplyDetailSettings(0);
     StartMusic();
     while (1) {
@@ -546,7 +543,7 @@ MusicSet g_musicSets[14] = {   // 0x4f7ae8
     { 1, 0, { "data/music/tr4_a.mp3", "" } },
     { 1, 0, { "data/music/tr5_a.mp3", "" } },
 };
-int g_opponentCarClasses[3][5] = {   // 0x4f7bc8
+int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 1, 3, 7, 5, 1 },
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
@@ -560,7 +557,7 @@ int g_arcadeTyreDynamics[5][2] = {   // 0x4f7c08
 };
 struct G8_Opponent {
     const char* name;
-    int icon;
+    int nationality;
 };
 G8_Opponent g_opponents[3][5] = {   // 0x4f7c30
     { { "P. Svensson", 28 },
@@ -1228,9 +1225,9 @@ public:
 // fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
 class G7_Player : public Player {
 public:
-    void SetIcon(int v) { nationality = v; }
-    void SetCarClass(int v) { carModel = v; }
-    void SetCarValue(int v) { automaticGears = v; }
+    void SetNationality(int v) { nationality = v; }
+    void SetCarModel(int v) { carModel = v; }
+    void SetAutomaticGears(int v) { automaticGears = v; }
 };
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
@@ -1268,8 +1265,8 @@ int Game::StartRace()
     int stage = 1;
     int rally = 1;
     int resumed = 0;
-    int carClass[6];
-    int carValue[6];
+    int carModel[6];
+    int automaticGears[6];
     if (g_relayRace && save->LoadRelay()) {
         rally = race.m_rally;
         stage = race.m_stageNumber;
@@ -1336,8 +1333,8 @@ int Game::StartRace()
                     i--;
                 } else {
                     // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
-                    carClass[i] = screen59e4.SelectedCar();
-                    carValue[i] = screen59e4.SelectedPair();
+                    carModel[i] = screen59e4.SelectedCar();
+                    automaticGears[i] = screen59e4.SelectedAutomaticGears();
                     i++;
                 }
             }
@@ -1376,15 +1373,15 @@ int Game::StartRace()
     if (!resumed) {
         int i;
         g_ftcRace = 0;
-        if (g_playerCount == 1 && (carClass[0] & 1)) {
+        if (g_playerCount == 1 && (carModel[0] & 1)) {
             g_ftcRace = 1;
         }
         for (i = 0; i < g_playerCount; i++) {
             Player* player = new Player(i + 1, 0);
             player->SetName(g_playerNames[i]);
-            ((G7_Player*)player)->SetIcon(g_playerIcons[i]); // fakematch: see G7_Player
-            ((G7_Player*)player)->SetCarClass(carClass[i] + 1);
-            ((G7_Player*)player)->SetCarValue(carValue[i]);
+            ((G7_Player*)player)->SetNationality(g_playerNationalities[i]); // fakematch: see G7_Player
+            ((G7_Player*)player)->SetCarModel(carModel[i] + 1);
+            ((G7_Player*)player)->SetAutomaticGears(automaticGears[i]);
             player->CreateCar();
             player->active = 0;
             race.AddPlayer(player);
@@ -1643,13 +1640,13 @@ int Game::RunArcade()
     SingleRace mode;
     // Locals as the frame shows them: rally/stage/count/n/s are the current rally, its stage, the number of rallies
     // left to drive, the stages left in this rally and the next stage; state is the front-end state machine.
-    int state, carClass, stage, rally, carValue, resumed, limit, count, k;
+    int state, carModel, stage, rally, automaticGears, resumed, limit, count, k;
     Player* local;
     state = 0;
-    carClass = 0;
+    carModel = 0;
     stage = 1;
     rally = 1;
-    carValue = 1;
+    automaticGears = 1;
     resumed = 0;
     limit = 4;
     for (;;) {
@@ -1695,8 +1692,8 @@ int Game::RunArcade()
             } else {
                 // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
                 state = 4;
-                carClass = screen59e4.SelectedCar();
-                carValue = screen59e4.SelectedPair();
+                carModel = screen59e4.SelectedCar();
+                automaticGears = screen59e4.SelectedAutomaticGears();
             }
             break;
         case 4:
@@ -1736,19 +1733,19 @@ int Game::RunArcade()
     if (!resumed) {
         Player* p = new Player(1, 0);
         p->SetName(g_playerNames[0]);
-        ((G7_Player*)p)->SetIcon(g_playerIcons[0]);
-        ((G7_Player*)p)->SetCarClass(carClass + 1);
+        ((G7_Player*)p)->SetNationality(g_playerNationalities[0]);
+        ((G7_Player*)p)->SetCarModel(carModel + 1);
         p->startSlot = 6;
-        ((G7_Player*)p)->SetCarValue(carValue);
+        ((G7_Player*)p)->SetAutomaticGears(automaticGears);
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ((G7_Player*)ai)->SetCarClass(g_opponentCarClasses[g_difficulty][k]);
-            ((G7_Player*)ai)->SetCarValue(1);
+            ((G7_Player*)ai)->SetCarModel(g_opponentCarModels[g_difficulty][k]);
+            ((G7_Player*)ai)->SetAutomaticGears(1);
             ai->startSlot = k + 1;
             ai->SetName(g_opponents[g_difficulty][k].name);
-            ((G7_Player*)ai)->SetIcon(g_opponents[g_difficulty][k].icon);
+            ((G7_Player*)ai)->SetNationality(g_opponents[g_difficulty][k].nationality);
             mode.AddPlayer(ai);
         }
     }
@@ -2015,7 +2012,7 @@ void Game::RunNetworkGame()
         CreateUiResources();
         BuildFrontEnd();
         if (video) {
-            ((RaceMode*)video)->RaceMode::Lock();
+            video->EmptyStub();
         }
         menu.ApplyDetailSettings(0);
         StartMusic();

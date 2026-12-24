@@ -99,7 +99,7 @@ void SingleRace::Reset(int mode)
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->ClearRetired();
+        m_players[i]->ClearGhosted();
         car->SetReplayMode(state);
         car->ClearPartPositions();
     }
@@ -113,7 +113,7 @@ void SingleRace::Reset(int mode)
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
-    ResetFlaggedPlayers();
+    ClearGhostedPlayers();
     warmupTicks++;
     if (warmupTicks >= 10 && startReady) {
         running = 1;
@@ -165,10 +165,10 @@ void SingleRace::Update(int dt)
             car->Update(step);
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->flagged) {
+            if (!m_players[i]->ghosted) {
                 Car* car = m_players[i]->car;
                 for (j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->flagged) {
+                    if (!m_players[j]->ghosted) {
                         car->CollideWithCar(m_players[j]->car);
                     }
                 }
@@ -185,7 +185,7 @@ void SingleRace::Update(int dt)
             Player* player = m_players[i];
             player->car->EndFrame();
             if (player->finished && player != m_localPlayer) {
-                player->SetRetired(1, m_time);
+                player->SetGhosted(1, m_time);
             }
         }
     }
@@ -281,9 +281,9 @@ void SingleRace::FinishRace()  // 0x18
         DEBUG_LOG("driven dist: %f", before);
         int rounded = FloatToInt(scaled / before * m_time);
         stage = m_stage;
-        ((int*)&player->stageTimes)[stage->stageCount] = rounded;
+        ((int*)&player->stageTimes)[stage->stageNumber] = rounded;
         player->laps = g_lapCount;
-        player->resultCount = stage->stageCount;
+        player->resultCount = stage->stageNumber;
         player->finished = 1;
     }
     DEBUG_LOG("finish done");
@@ -314,7 +314,7 @@ int SingleRace::RespawnPlayer(Player* player)  // 0x34
         if (lap < 0) {
             lap += m_stage->checkpointCount;
         }
-        player->SetRetired(1, m_time);
+        player->SetGhosted(1, m_time);
         car->RespawnAtIndex(lap);
         result = 1;
     }

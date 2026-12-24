@@ -150,7 +150,7 @@ void GhostRace::Reset(int mode)
     m_splitsShown = 0;
     m_time = -3000;
     intro = 1;
-    player->ClearRetired();
+    player->ClearGhosted();
     car->SetReplayMode(state);
     car->ClearPartPositions();
     m_stage->SyncElements();

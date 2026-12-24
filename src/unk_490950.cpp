@@ -138,8 +138,8 @@ void Player::Init()
     ping = 0;
     remoteMask = 0;
     appearanceReceived = 0;
-    flagged = 0;
-    flagTime = -60000;
+    ghosted = 0;
+    ghostTime = -60000;
     car = 0;
     carModel = 0;
     splitsPassed = 0;
@@ -286,13 +286,14 @@ void Player::SetName(const char* newName)
 
 // FUNCTION: RALLYTROPHY 0x491110
 // Marks the player as finished (retire != 0, with the given time) or clears the result.
-void Player::SetRetired(int retire, int time)
+// 2026-12-24 (iteration 342): wrong: it sets or clears the ghost state (transparent, no car collisions); the player goes on racing.
+void Player::SetGhosted(int ghost, int time)
 {
-    flagged = retire;
-    if (retire) {
-        flagTime = time;
+    ghosted = ghost;
+    if (ghost) {
+        ghostTime = time;
     } else {
-        flagTime = -60000;
+        ghostTime = -60000;
     }
 }
 
@@ -338,10 +339,10 @@ void Player::CreateCar()
 }
 
 // FUNCTION: RALLYTROPHY 0x491350
-void Player::ClearRetired()
+void Player::ClearGhosted()
 {
-    flagged = 0;
-    flagTime = -60000;
+    ghosted = 0;
+    ghostTime = -60000;
     if (car) {
         car->SetMaterialMode(0);
     }
@@ -388,8 +389,8 @@ void Player::ResetRaceState()
     remoteMask = 0;
     lagLevel = 0;
     ping = 0;
-    flagged = 0;
-    flagTime = -60000;
+    ghosted = 0;
+    ghostTime = -60000;
 }
 
 // FUNCTION: RALLYTROPHY 0x491370
@@ -575,7 +576,7 @@ int Player::HandleMessage(const void* data, int size)
         splitsPassed = msg->stage + 1;
         maxSpeed = distance;
         Stage* stage = g_netRace->m_stage;
-        int perSection = stage->sectionCount;
+        int perSection = stage->splitsPerLap;
         int total = g_lapCount * perSection;
         if (splitsPassed % perSection == 0) {
             int sections = laps;
@@ -586,7 +587,7 @@ int Player::HandleMessage(const void* data, int size)
             laps++;
         }
         if (splitsPassed >= total) {
-            int index = stage->stageCount;
+            int index = stage->stageNumber;
             finished = 1;
             (&stageTimes)[index] = msg->time;
             resultCount = index;
@@ -665,15 +666,15 @@ void Player::ApplyReceivedSamples(int time)
         }
     }
     if (best) {
-        int sent = best->flagTime;
+        int sent = best->ghostTime;
         int age = time - sent;
         remoteMask = best->remoteMask;
         int limit = 60000;
-        if (flagged) {
-            limit = time - flagTime;
+        if (ghosted) {
+            limit = time - ghostTime;
         }
         if ((float)age < 5000.0f && age < limit) {
-            SetRetired(1, sent);
+            SetGhosted(1, sent);
         }
         samples.time = newest;
         car->EnableTyreTracks();
@@ -681,7 +682,7 @@ void Player::ApplyReceivedSamples(int time)
         int dt = time - newest;
         if (dt > 300) {
             dt = 300;
-            SetRetired(1, time);
+            SetGhosted(1, time);
         }
         int step = dt >> 4;
         if (step <= 4) {
@@ -808,7 +809,7 @@ void Player::SimulateStageTimes(Stage* stage)
     finished = 1;
     laps = 1;
     int* base = stage->aiBaseTimes;
-    int index = stage->stageCount;
+    int index = stage->stageNumber;
     resultCount = index;
     int* target = stage->aiTimeSpread;
     float* ai = aiTable;

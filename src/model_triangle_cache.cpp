@@ -176,7 +176,7 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
     if (queue) {
-        int lightState = SpecialsMask(this);
+        int lightState = LightMask(this);
         if (flags & 4) {
             ScenePoint offset = boundsA.c - (const ScenePoint&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
@@ -319,7 +319,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
-    int lightState = SpecialsMask(this);
+    int lightState = LightMask(this);
     if (mesh) {
         std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();

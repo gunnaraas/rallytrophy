@@ -65,8 +65,8 @@ void Car::GetState(CarState* packet)
         int i;
     state->throttle = ClampByte(throttle);
     state->brake = ClampByte(brake);
-    state->clutch = ClampByte(handbrake);
-    state->handbrake = ClampByte(drivetrain.clutch);
+    state->handbrake = ClampByte(handbrake);
+    state->clutch = ClampByte(drivetrain.clutch);
     {
         int s = FloatToInt(steerAnalog * 127.0f) + 128;
         if (s < 0)
@@ -100,9 +100,9 @@ void Car::GetState(CarState* packet)
         state->load[i] = ClampShort(spring[i].vel);
     }
     if (shifting)
-        state->damage = ClampByte(armLevel);
+        state->shiftProgress = ClampByte(armLevel);
     else
-        state->damage = 0;
+        state->shiftProgress = 0;
 }
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
@@ -184,8 +184,8 @@ void Car::SetState(PlayerSample* packet)
     CarStateData* state = (CarStateData*)packet;
     throttle = ByteToUnitF(state->throttle);
     SetBrake(ByteToUnitF(state->brake));
-    handbrake = ByteToUnitF(state->clutch);
-    Drive(this)->clutch = ByteToUnitF(state->handbrake);
+    handbrake = ByteToUnitF(state->handbrake);
+    Drive(this)->clutch = ByteToUnitF(state->clutch);
     analog = 1;
     steerAnalog = (float)(state->steer - 128) * 0.007874016f;
     int rpm = state->rpm;
@@ -226,16 +226,16 @@ void Car::SetState(PlayerSample* packet)
         if (!vec1464.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = ((StateStage*)stageRef.stage)->tyre[wheelSurface[i]];
+            int tyre = ((StateStage*)stageRef.stage)->dynamics[wheelSurface[i]];
             w->normal = hitNormal[i];
             w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-            { float fr = ((StateStage*)stageRef.stage)->friction[wheelSurface[i]]; w->friction = fr; }
-            const float* surfaceParams = ((StateStage*)stageRef.stage)->normal[wheelSurface[i]];
+            { float fr = ((StateStage*)stageRef.stage)->roughness[wheelSurface[i]]; w->roughness = fr; }
+            const float* surfaceParams = ((StateStage*)stageRef.stage)->forceRange[wheelSurface[i]];
             w->params.x = surfaceParams[0];
             w->params.y = surfaceParams[1];
         }
     }
-    shiftProgress = (float)state->damage * 0.003921569f;
+    shiftProgress = (float)state->shiftProgress * 0.003921569f;
 }
 
 static unsigned char ClampScale(float v, float scale, int lo, int hi);
@@ -249,12 +249,12 @@ void Car::GetState2(CarState2* packet)
     for (int i = 0; i < 4; i++) {
         state->a[i] = ClampScale(wheel[i].BrakeDamage(), 255.0f, 0, 255);
         state->b[i] = ClampScale(wheelDamage[i], 255.0f, 0, 255);
-        state->c[i] = ClampScale(wheel[i].Steer(), 255.0f, 0, 255);
+        state->c[i] = ClampScale(wheel[i].SteerDamage(), 255.0f, 0, 255);
     }
-    state->damage[0] = ClampScale(damageZone2, 255.0f, 0, 255);
+    state->damage[0] = ClampScale(damageEngine, 255.0f, 0, 255);
     state->damage[1] = ClampScale(damageBody, 255.0f, 0, 255);
-    state->damage[2] = ClampScale(damageZone3, 255.0f, 0, 255);
-    state->damage[3] = ClampScale(damageZone1, 255.0f, 0, 255);
+    state->damage[2] = ClampScale(damageDriveshaft, 255.0f, 0, 255);
+    state->damage[3] = ClampScale(damageGearbox, 255.0f, 0, 255);
 }
 
 // FUNCTION: RALLYTROPHY 0x465d50
@@ -278,12 +278,12 @@ void Car::SetState2(CarSetup* setup)
     for (int i = 0; i < 4; i++) {
         wheel[i].SetBrakeDamage(ByteToUnit(state->a[i]));
         wheelDamage[i] = ByteToUnit(state->b[i]);
-        wheel[i].SetSteer(ByteToUnit(state->c[i]));
+        wheel[i].SetSteerDamage(ByteToUnit(state->c[i]));
     }
-    damageZone2 = ByteToUnit(state->damage[0]);
+    damageEngine = ByteToUnit(state->damage[0]);
     damageBody = ByteToUnit(state->damage[1]);
-    damageZone3 = ByteToUnit(state->damage[2]);
-    damageZone1 = ByteToUnit(state->damage[3]);
+    damageDriveshaft = ByteToUnit(state->damage[2]);
+    damageGearbox = ByteToUnit(state->damage[3]);
 }
 
 // FUNCTION: RALLYTROPHY 0x465e40

@@ -190,9 +190,9 @@ void Car::ReleaseSounds()
 void Car::StartSounds()
 {
     int i;
-    crashHead = 0;
+    speechQueueHead = 0;
     for (i = 0; i < 8; i++) {
-        crashSlot[i].id = 0;
+        speechQueue[i].id = 0;
     }
     for (i = 1; i <= 3; i++) {
         engineLayer[i].source.SetVolume(0);
@@ -245,9 +245,9 @@ void Car::StartSounds()
 void Car::StopSounds()
 {
     int i;
-    crashHead = 0;
+    speechQueueHead = 0;
     for (i = 0; i < 8; i++) {
-        crashSlot[i].id = 0;
+        speechQueue[i].id = 0;
     }
     for (i = 1; i <= 3; i++) {
         engineLayer[i].source.Stop();
@@ -380,7 +380,7 @@ void Car::UpdateSounds(int dt)
     int own = player->local;
     if (own) {
         for (i = 0; i < 8; i++) {
-            CarSlot12* q = &crashSlot[i];
+            CarSlot12* q = &speechQueue[i];
             if (q->id > 0 && q->timeout >= raceTime) {
                 g_soundSystem->QueueSpeech(q->id, q->aux, 0);
                 q->id = 0;
@@ -394,11 +394,11 @@ void Car::UpdateSounds(int dt)
                         id = 0x2f;
                     else
                         id = rand() % 10 + 0x2f;
-                    int slot = crashHead;
-                    crashSlot[slot].id = id;
-                    crashSlot[slot].aux = 0;
-                    crashSlot[slot].timeout = raceTime + 1000;
-                    crashHead = (crashHead + 1) & 7;
+                    int slot = speechQueueHead;
+                    speechQueue[slot].id = id;
+                    speechQueue[slot].aux = 0;
+                    speechQueue[slot].timeout = raceTime + 1000;
+                    speechQueueHead = (speechQueueHead + 1) & 7;
                     hitSpeechTime = raceTime;
                 }
                 if (respawnCount) {
@@ -576,7 +576,7 @@ void Car::UpdateSounds(int dt)
         for (i = 0; i < 4; i++) {
             Wheel* w = &wheel[i];
             if (w->active) {
-                sum68 += w->value;
+                sum68 += w->lonSlipRatio;
                 // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the three temps are the members in parentheses (redundant parentheses keep the value's own x87 copy). Previous lines: commit 4b5812f9.
                 sum64 += (w->slipAngle);
                 sum6c += (w->lonSlipSpeed);

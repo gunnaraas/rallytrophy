@@ -203,7 +203,7 @@ bool ReplayFiles::Load(int index)
             g_lapCount = lapCount;
             g_arcadeMode = t6e;
             g_damageEnabled = damageEnabled;
-            g_netRace->SetStage(rally, value);
+            g_netRace->SetStage(rally, stage);
             // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired); old lines:
 #if 0
             NetRace* race = DAT_00501450;
@@ -359,14 +359,14 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     memset(this, 0, 0x70);
     strcpy(this->label, label);
     rally = g_netRace->m_rally;
-    value = g_netRace->m_stageNumber;
+    stage = g_netRace->m_stageNumber;
     difficulty = g_difficulty;
     gameMode = g_gameMode;
     lapCount = g_lapCount;
     damageEnabled = g_damageEnabled != 0;
     GetSystemTime(&date);
     strcpy(driver, g_netRace->m_localPlayer->name);
-    carClass = player->carModel;
+    carModel = player->carModel;
     if (g_networkGame != 0)
         networkGame = 1;
     if (g_arcadeMode != 0)

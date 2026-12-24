@@ -90,7 +90,7 @@ PlayerNameMenu::PlayerNameMenu()
         labels[i].text += ":";
         labels[i].x = A3_X * g_screenScaleX;
         labels[i].y = ((float)i * A3_PITCH + A3_TOP) * g_screenScaleY;
-        icon[i] = g_playerIcons[i];
+        nationality[i] = g_playerNationalities[i];
     }
 }
 
@@ -123,12 +123,12 @@ void PlayerNameMenu::Setup(MenuGame* game)
         return;
     }
     m_game = game;
-    iconTexture = game->flags;
+    flagsTexture = game->flags;
     m_state = 1;
     int row = 0;
     int col = 0;
     for (int i = 0; i < 64; i++) {
-        cells[i].texture = iconTexture;
+        cells[i].texture = flagsTexture;
         cells[i].width = 64.0f;
         cells[i].height = 32.0f;
         cells[i].uv[0].x = col * 0.25f;
@@ -220,7 +220,7 @@ int PlayerNameMenu::Run()
     BuildRects();
     m_selected = 0;
     for (int k = 0; k < 6; k++) {
-        editing[k] = 1;
+        clearOnEdit[k] = 1;
     }
     g_renderDevice->m_textInput = 1;
     g_renderDevice->FlushChars();
@@ -276,8 +276,8 @@ int PlayerNameMenu::Run()
                 }
             }
             g_renderDevice->FlushChars();
-            if (editing[m_selected]) {
-                editing[m_selected] = 0;
+            if (clearOnEdit[m_selected]) {
+                clearOnEdit[m_selected] = 0;
                 name[m_selected] = "";
             }
         } else if (GetKeyPressed(VK_LEFT)) {
@@ -360,8 +360,8 @@ int PlayerNameMenu::Run()
                 hit = HitTest(mouse, 0, rowCount - 1);
                 if (hit != -1 && A3_ARROWX * g_screenScaleX > mouse.x) {
                     typing = 1;
-                    if (editing[m_selected]) {
-                        editing[m_selected] = 0;
+                    if (clearOnEdit[m_selected]) {
+                        clearOnEdit[m_selected] = 0;
                         name[m_selected] = "";
                     }
                 }
@@ -370,22 +370,22 @@ int PlayerNameMenu::Run()
         if (horiz != 0) {
             switch (m_selected) {
             case 0:
-                AdjustValue(&icon[0], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[0], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             case 1:
-                AdjustValue(&icon[1], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[1], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             case 2:
-                AdjustValue(&icon[2], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[2], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             case 3:
-                AdjustValue(&icon[3], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[3], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             case 4:
-                AdjustValue(&icon[4], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[4], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             case 5:
-                AdjustValue(&icon[5], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[5], horiz, 0, (int)(A4_ICONS - A4_ONE));
                 break;
             }
         }
@@ -457,7 +457,7 @@ int PlayerNameMenu::Run()
                 if (i < rowCount) {
                     col.value = selected ? g_menuSelectedColor : g_menuItemColor;
                     text->SetColorObj(col);
-                    DrawIconCell(text, &cells[GetIcon(i)], cell.x, cell.y, selected, GetIcon(i), 0, (int)A4_ICONS);
+                    DrawIconCell(text, &cells[GetNationality(i)], cell.x, cell.y, selected, GetNationality(i), 0, (int)A4_ICONS);
                 }
             }
             DrawCursor(mouse);
@@ -473,7 +473,7 @@ int PlayerNameMenu::Run()
     g_renderDevice->SetTextInput(0);
     for (int i = 0; i < 6; i++) {
         memcpy(((ProfileNamesView*)g_playerProfile)->name[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
-        g_playerProfile[0x3b + i] = GetIcon(i);
+        g_playerProfile[0x3b + i] = GetNationality(i);
     }
     nameText->SetScale(g_screenScaleX, g_screenScaleY);
     if (done || GetQuitRequested()) {

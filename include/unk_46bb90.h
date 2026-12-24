@@ -39,13 +39,13 @@ struct CarSnapshot {
     BYTE unk5[3];
     float damage[3];                   // 0x08: Car+0x1c74c..
     float wheelDamage[4];              // 0x14: Car+0x1c73c..
-    float steer[4];                    // 0x24: Wheel::steer
+    float steerDamage[4];              // 0x24: Wheel::steer
     float brakeDamage[4];              // 0x34: Wheel::brakeDamage
-    float damageZone1;                 // 0x44: Car+0x1c758
+    float gearboxDamage;               // 0x44: Car+0x1c758
     BYTE unk48[0x64 - 0x48];
     BYTE lamps[4];                     // 0x64: state of the four lamp entries
-    BYTE flagA;                        // 0x68
-    BYTE flagB;                        // 0x69
+    BYTE trunkLoose;                   // 0x68
+    BYTE hoodLoose;                    // 0x69
     BYTE lightsA[3];                   // 0x6a
     BYTE lightsB[3];                   // 0x6d
     BYTE lights2A[2];                  // 0x70
@@ -56,8 +56,8 @@ struct CarSnapshot {
 #endif
     float* buffer[3];                  // 0x80
     float BrakeDamage(int i) const { return brakeDamage[i]; }
-    float Steer(int i) const { return steer[i]; }
-    float GetUnk44() const { return damageZone1; }
+    float SteerDamage(int i) const { return steerDamage[i]; }
+    float GetGearboxDamage() const { return gearboxDamage; }
 };
 
 // 2026-12-24 (iteration 341): CarSnapView, SnapObject, SnapWheel, SnapLamp and SnapMarker were views of the Car, its ModelObjects, Wheels, CarLamps and

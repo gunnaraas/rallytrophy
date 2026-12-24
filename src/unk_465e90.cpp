@@ -387,7 +387,7 @@ void Car::SetGearingPreset(int value)
     drivetrain.SetGearing(value);
 }
 
-static __forceinline void SetRate(CarSpring& spring, float rate)
+static __forceinline void SetRestLength(CarSpring& spring, float rate)
 {
     spring.rest = rate;
 }
@@ -403,10 +403,10 @@ static __forceinline void SetRate(CarSpring& spring, float rate)
 void Car::SetSuspensionPreset(int value)
 {
     setup[2] = value;
-    SetRate(spring[0], frontRest[setup[2]]);
-    SetRate(spring[1], frontRest[setup[2]]);
-    SetRate(spring[2], rearRest[setup[2]]);
-    SetRate(spring[3], rearRest[setup[2]]);
+    SetRestLength(spring[0], frontRest[setup[2]]);
+    SetRestLength(spring[1], frontRest[setup[2]]);
+    SetRestLength(spring[2], rearRest[setup[2]]);
+    SetRestLength(spring[3], rearRest[setup[2]]);
     ApplyWheel(0);
     ApplyWheel(1);
     ApplyWheel(2);

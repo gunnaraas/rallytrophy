@@ -85,7 +85,7 @@ void CarInput::Reset()
     steerAnalog = 0;
     throttleAnalog = 0;
     brakeAnalog = 0;
-    button24 = 0;
+    reverseDigital = 0;
     steerRight = 0;
     steerLeft = 0;
     handbrakeDigital = 0;
@@ -126,7 +126,7 @@ void CarInput::StopEffects()
 // FUNCTION: RALLYTROPHY 0x458940
 void CarInput::ClearOneShots()
 {
-    button28 = 0;
+    pauseButton = 0;
     cameraButton = 0;
     resetButton = 0;
 }
@@ -189,14 +189,14 @@ void CarInput::SetHandbrake(int pressed)
 // FUNCTION: RALLYTROPHY 0x458a40
 void CarInput::SetReverse(int pressed)
 {
-    button24 = pressed;
+    reverseDigital = pressed;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a50
 // original: FUN_00458a50
 void CarInput::RequestPause()
 {
-    button28 = 1;
+    pauseButton = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x458a60
@@ -386,7 +386,7 @@ Car* car = carPtr;
             if (d < 0) {
                 torque = -torque;
             }
-            int t = FloatToInt(torque + (car->wheel[1].steer - car->wheel[0].steer) * 5000.0f);
+            int t = FloatToInt(torque + (car->wheel[1].steerDamage - car->wheel[0].steerDamage) * 5000.0f);
             if (t < -10000) {
                 t = -10000;
             } else if (t > 10000) {
@@ -532,7 +532,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
 {
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
-    if (button24) {
+    if (reverseDigital) {
         const ScenePoint& velocity = carPtr->body->vel;
         if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
             carPtr->drivetrain.ShiftTo(-1);
@@ -540,7 +540,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
             shiftTimerDown = 0;
         }
     }
-    if (!button24) {
+    if (!reverseDigital) {
         int wanted = carPtr->drivetrain.gear;
         int gear = carPtr->drivetrain.SelectGear();
         if (gear != wanted) {

@@ -282,3 +282,198 @@ StageScreen,0x244,,unk244,photoFadeStart,"timeGetTime() at the start of the phot
 StageWiring,0x9e4,,unk9e4,carEnvTex,Stage::carEnvTex at the same offset
 Wheel,0x310,,unk310,ffCentering,"scaled by invFfCenteringLoad, read by the force-feedback update"
 Wheel,0x314,,unk314,ffFriction,"scaled by invFfFrictionLoad, read by the force-feedback update"
+ShadowObject,,,color134,colorAlpha,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f138,specular,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f148,ambient,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f158,range,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f15c,falloff,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f160,attenuation0,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f164,attenuation1,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f168,attenuation2,"sure: the 0x54 bytes are read by ModelReader's ReadLight 0x4b1640 and passed to device->SetLight: D3DLIGHT8 order Diffuse, Specular, Ambient, Range, Falloff, Attenuation0..2"
+ShadowObject,,,f16c,theta,sure: D3DLIGHT8 Theta and Phi: the car's drive light sets 0.0873 (5 degrees) and 1.047 (60 degrees)
+ShadowObject,,,f170,phi,sure: D3DLIGHT8 Theta and Phi: the car's drive light sets 0.0873 (5 degrees) and 1.047 (60 degrees)
+ShadowObject,,,f174,intensity,sure: AttachStage writes the stage ini's DriveLightIntensity here
+DrawContext,,,specials,lights,"sure: the nodes of kind light, each passed to device->SetLight(node, i)"
+Car,,,shadow,driveLight,"sure: a SpotLight whose SceneNode is named ""drive light""; position, colour and angle come from car.ini DriveLightLocation / Color / Angle"
+Car,,,shadowPos,driveLightPos,sure: car.ini DriveLightLocation
+Car,,,shadowTint,driveLightColor,sure: car.ini DriveLightColor
+Car,,,shadowAngle,driveLightAngle,sure: car.ini DriveLightAngle (degrees)
+RaceMode,,,GetStageValue,HasDriveLights,sure: BuildVisibleParts hides the car's drive light (not a shadow) when the table value is 0
+Car,,,reflection,parallelShadow,"sure: the object is a ParallelShadow (0x330 bytes, ctor 0x4703c0): the ground shadow of the car"
+Car,,,alphaA,reflectivity,sure: car.ini key Reflection
+Car,,,alphaB,opacityBias,sure: car.ini key OpacityBias
+Car,,,damaged,transparent,"sure: SetMaterialMode sets it for the ghost look, SetBodyAlpha(0.25f) blends the materials, BuildVisibleParts then hides shadow, lights and interior; no damage value sets it"
+Player,,,flagged,ghosted,"sure: such a car is drawn transparent (SetMaterialMode(1), alpha 0.25) and is left out of the car collisions; set at respawn, wrong way and lag, cleared when it is clear of the others"
+Player,,,flagTime,ghostTime,sure: race time at which Player::ghosted was set; cleared 5000 ms later
+PlayerSample,,,flagTime,ghostTime,sure: race time at which Player::ghosted was set; cleared 5000 ms later
+RecSample,,,flagTime,ghostTime,sure: race time at which Player::ghosted was set; cleared 5000 ms later
+MsgCarState,,,flagTime,ghostTime,sure: race time at which Player::ghosted was set; cleared 5000 ms later
+Player,,,SetRetired,SetGhosted,sure: sets ghosted and ghostTime and the transparent look; the player goes on racing
+Player,,,ClearRetired,ClearGhosted,sure: clears ghosted
+NetRace,,,RetireFlaggedPlayers,UpdateGhostedPlayers,"sure: calls SetGhosted(0, 0) for the ghosted players that touch no other car; retires nobody"
+RaceMode,,,ResetFlaggedPlayers,ClearGhostedPlayers,"sure: calls SetGhosted(0, 0) after 5000 ms without contact"
+Car,,,ringMonotonic,wrongWay,sure: 1 when the last four checkpoint indexes strictly fall; DrawWrongWay tests it
+Car,,,ring,checkpointHistory,sure: the last four nearest checkpoint indexes
+Car,,,ringIndex,checkpointHistoryIndex,sure: the last four nearest checkpoint indexes
+Car,,,distanceDriven,distanceToFinish,sure: stage length (distance of the last checkpoint) minus the distance of the nearest checkpoint
+Car,,,finished,wrecked,"sure: set when too many parts are damaged (message 8, the race ends), reset by RepairAll; the finish is Player::finished"
+Car,,,damageZone1,damageGearbox,"sure: the service menu repairs it with RepairTime_GearBox; slows the gear change (0x46a8a0 file, ShiftBy)"
+Car,,,damageZone2,damageEngine,sure: the service menu repairs it with RepairTime_Engine; lowers the engine torque
+Car,,,damageZone3,damageDriveshaft,sure: the service menu repairs it with RepairTime_DriveShaft; lowers the drive torque
+Car,,,DamageZone1,DamageGearbox,sure: returns damageGearbox
+Car,,,ResetZone1,RepairGearbox,sure: clears damageGearbox and its warning latch
+Car,,,ResetZone2,RepairEngine,sure: clears damageEngine and its warning latch
+Car,,,ResetZone3,RepairDriveshaft,sure: clears damageDriveshaft and its warning latch
+DriveCar,,,shiftLimit,gearboxDamage,"sure: Car +0x1c758 (Car::damageGearbox): 0 = whole, from 0.9 on no shift"
+CarSnapshot,,,GetUnk44,GetGearboxDamage,sure: returns gearboxDamage
+Car,,,hitA,trunkLoose,sure: gates the hinge step and the drawing of the trunk part
+CarDamageView,,,hitA,trunkLoose,sure: gates the hinge step and the drawing of the trunk part
+Car,,,hitB,hoodLoose,sure: gates the hinge step and the drawing of the hood part
+CarDamageView,,,hitB,hoodLoose,sure: gates the hinge step and the drawing of the hood part
+CarSnapshot,,,flagA,trunkLoose,sure: saved copy of Car::trunkLoose / hoodLoose (0x1c730 / 0x1c734)
+CarSnapshot,,,flagB,hoodLoose,sure: saved copy of Car::trunkLoose / hoodLoose (0x1c730 / 0x1c734)
+Wheel,,,steer,steerDamage,"sure: damage 0..1 of the wheel's steering (ResetSteeringDamage clears it, GetSteeringDamage sums it); it tilts the wheel by up to 5 degrees"
+Wheel,,,Steer,SteerDamage,"sure: damage 0..1 of the wheel's steering (ResetSteeringDamage clears it, GetSteeringDamage sums it); it tilts the wheel by up to 5 degrees"
+Wheel,,,SetSteer,SetSteerDamage,"sure: damage 0..1 of the wheel's steering (ResetSteeringDamage clears it, GetSteeringDamage sums it); it tilts the wheel by up to 5 degrees"
+DmgWheel,,,steer,steerDamage,sure: Wheel::steerDamage at the same offset
+StateWheel,,,steer,steerDamage,sure: Wheel::steerDamage at the same offset
+StateWheel,,,GetWearA,GetBrakeDamage,sure: the bodies read and write brakeDamage and steerDamage
+StateWheel,,,SetWearA,SetBrakeDamage,sure: the bodies read and write brakeDamage and steerDamage
+StateWheel,,,GetWearC,GetSteerDamage,sure: the bodies read and write brakeDamage and steerDamage
+StateWheel,,,SetWearC,SetSteerDamage,sure: the bodies read and write brakeDamage and steerDamage
+WheelTyreSurface,,,grip,rollingResistance,sure: tire.ini key RollingResistance (first value of the 0x40-byte record)
+WheelTyreSurface,,,alignScale,inducedDrag,sure: tire.ini key InducedDrag
+WheelTyreSurface,,,latScale,pneumaticTrail,sure: tire.ini key PneumaticTrail
+WheelTyreSurface,,,lonPeakScale,pneumaticOffset,sure: tire.ini key PneumaticOffset
+WheelTyreSurface,,,p10,lonStiffnessSquare,sure: tire.ini zStiffness (z = along the wheel): factors of load^2 and load
+WheelTyreSurface,,,p14,lonStiffnessLinear,sure: tire.ini zStiffness (z = along the wheel): factors of load^2 and load
+WheelTyreSurface,,,peakScale,latStiffnessMax,"sure: tire.ini xStiffness (x = sideways): sin(2 atan(load / b)) * a, a stiffness and no peak"
+WheelTyreSurface,,,loadRef,latStiffnessLoad,"sure: tire.ini xStiffness (x = sideways): sin(2 atan(load / b)) * a, a stiffness and no peak"
+WheelTyreSurface,,,p28,camberStiffnessSquare,sure: tire.ini cStiffness: multiplies the camber angle
+WheelTyreSurface,,,p2c,camberStiffnessLinear,sure: tire.ini cStiffness: multiplies the camber angle
+WheelTyreSurface,,,p30,lonFriction,sure: tire.ini zFriction and xFriction
+WheelTyreSurface,,,p34,lonFrictionPerLoad,sure: tire.ini zFriction and xFriction
+WheelTyreSurface,,,p38,latFriction,sure: tire.ini zFriction and xFriction
+WheelTyreSurface,,,p3c,latFrictionPerLoad,sure: tire.ini zFriction and xFriction
+Wheel,,,gripForce,rollingResistance,sure: load * surface->rollingResistance
+Wheel,,,value,lonSlipRatio,sure: UpdateForces stores the longitudinal slip ratio
+Wheel,,,radius,groundClearance,guess: height of the body floor above the ground (0.3); the tyre radius is Wheel::tireRadius
+Wheel,,,friction,roughness,sure: copied from the stage's Roughness of the surface; only shakes the wheel
+StateStage,,,tyre,dynamics,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+StateStage,,,normal,forceRange,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+StateStage,,,friction,roughness,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+W7_Stage,,,surfaceType,dynamics,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+W7_Stage,,,pair,forceRange,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+W7_Stage,,,value,roughness,"sure: same offsets as the surface tables Dynamics, ForceRange and Roughness that StageConfigLoader reads"
+Car,,,downPoint,aeroDragLoc,sure: car.ini AeroDragLoc; the air drag along -velocity acts there
+Car,,,dragPoint,downForceCenter,sure: car.ini CenterOfDownForce and DownForceConst; the force along the body's down axis acts there
+Car,,,dragScale,downForceConst,sure: car.ini CenterOfDownForce and DownForceConst; the force along the body's down axis acts there
+Car,,,bodyParam,bodyMass,"sure: car.ini Mass, MomentOfInertia and CenterOfMass"
+Car,,,bodyVecA,momentOfInertia,"sure: car.ini Mass, MomentOfInertia and CenterOfMass"
+Car,,,bodyVecB,centerOfMass,"sure: car.ini Mass, MomentOfInertia and CenterOfMass"
+Car,,,stepA,linearDamping,"sure: car.ini Damping x and y; CarBody::Damp(a, b) scales linMom by a and angMom by b"
+Car,,,stepB,angularDamping,"sure: car.ini Damping x and y; CarBody::Damp(a, b) scales linMom by a and angMom by b"
+Car,,,noTracks,tracksUpdated,sure: set to 1 when Update has drawn the tyre tracks in this step
+Car,,,marker,windowsMaterial,"sure: the material named ""windows"""
+CarDamageView,,,marker,windowsMaterial,sure: Car::windowsMaterial at the same offset
+CarTextureView,,,marker,windowsMaterial,sure: Car::windowsMaterial at the same offset
+Car,,,colourA,leftArmAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+Car,,,colourB,rightArmAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+Car,,,colourC,transmissionAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+CarRenderView,,,colourA,leftArmAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+CarRenderView,,,colourB,rightArmAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+CarRenderView,,,colourC,transmissionAnim,"sure: MeshSets of the driver parts arm_left, arm_right and transmission, one of the lo / hi pair"
+Car,,,set2080,leftArmLo,sure: loaded from arm_left_lo / arm_left_hi
+Car,,,set2084,leftArmHi,sure: loaded from arm_left_lo / arm_left_hi
+Car,,,set2088,rightArmLo,sure: loaded from arm_right_lo / arm_right_hi
+Car,,,set208c,rightArmHi,sure: loaded from arm_right_lo / arm_right_hi
+Car,,,set2090,transmissionLo,sure: loaded from transmission_lo / transmission_hi
+Car,,,set2094,transmissionHi,sure: loaded from transmission_lo / transmission_hi
+Car,,,crashSlot,speechQueue,sure: QueueSpeech writes speech ids with a timeout of 1000 ms here; nothing of a crash
+Car,,,crashHead,speechQueueHead,sure: QueueSpeech writes speech ids with a timeout of 1000 ms here; nothing of a crash
+MeshSet,,,tint,position,"sure: copied from owner->position and back (a place, no colour)"
+CarStateData,,,clutch,handbrake,"sure: byte 0x06: GetState stores Car::handbrake, SetState restores it"
+CarStateData,,,handbrake,clutch,"sure: byte 0x07: GetState stores drivetrain.clutch, SetState restores it"
+CarStateData,,,damage,shiftProgress,"sure: byte 0x56: stored from Car::rightArmPhase during a gear change, restored into Car::shiftProgress"
+CarStateView,,,damageOut,shiftProgress,sure: Car::shiftProgress at the same offset (0x20a0)
+RenderStage,,,light,shadowRangeScale,"sure: same offset as shadowRange[2] and shadowScale[2] of StageConfigLoader; the ranges of the shadow, no light"
+RenderStage,,,dust,splash,sure: same offsets as the surface tables Splash and SplashRate of StageConfigLoader
+RenderStage,,,scale,splashRate,sure: same offsets as the surface tables Splash and SplashRate of StageConfigLoader
+EmitSurfaceTable,,,dust,effect1,"sure: same offsets as Effect1, Effect2 and Skidmark of StageConfigLoader"
+EmitSurfaceTable,,,smoke,effect2,"sure: same offsets as Effect1, Effect2 and Skidmark of StageConfigLoader"
+EmitSurfaceTable,,,trackMark,skidmark,"sure: same offsets as Effect1, Effect2 and Skidmark of StageConfigLoader"
+StageSceneOut,,,m48,shadowRange,sure: same offsets as ShadowRange and ShadowScale of StageConfigLoader
+StageSceneOut,,,m50,shadowScale,sure: same offsets as ShadowRange and ShadowScale of StageConfigLoader
+Stage,,,stageCount,stageNumber,"sure: goes into the file names (reset<n>.bin, props<n>); StageConfigLoader calls the same member stageNumber"
+Player,,,GetUnk20,GetNationality,sure: body: nationality
+Player,,,SetUnk20,SetNationality,sure: body: nationality
+Player,,,GetUnk24,GetAutomaticGears,sure: body: automaticGears
+Player,,,SetUnk24,SetAutomaticGears,sure: body: automaticGears
+Player,,,GetUnk1a54,GetPoints,sure: body: points
+Player,,,SetUnk1a54,SetPoints,sure: body: points
+Player,,,GetUnk1a68,GetSavedPoints,sure: body: savedPoints
+Player,,,SetUnk1a68,SetSavedPoints,sure: body: savedPoints
+Player,,,GetUnk1a64,GetSavedRank,sure: body: savedRank
+Player,,,SetUnk1a64,SetSavedRank,sure: body: savedRank
+NetRace,,,AddUnk8c0,QueueRemoval,sure: appends the player to the vector the update loop removes
+G7_Player,,,SetIcon,SetNationality,"sure: the bodies set nationality, carModel and automaticGears"
+G7_Player,,,SetCarClass,SetCarModel,"sure: the bodies set nationality, carModel and automaticGears"
+G7_Player,,,SetCarValue,SetAutomaticGears,"sure: the bodies set nationality, carModel and automaticGears"
+G8_Opponent,,,icon,nationality,sure: goes to SetNationality
+PlayerNameMenu,,,icon,nationality,sure: config key Nationality; index of the flags atlas cell
+PlayerNameMenu,,,GetIcon,GetNationality,sure: config key Nationality; index of the flags atlas cell
+PlayerNameMenu,,,iconTexture,flagsTexture,"sure: = game->flags, the flags atlas"
+SlotPlayerRecord,,,id,nationality,sure: copied from and to Player::nationality and Player::carModel
+SlotPlayerRecord,,,flags,carModel,sure: copied from and to Player::nationality and Player::carModel
+SaveBody,,,flags,carModel,sure: copied from and to Player::carModel
+SlotRecord,,,index,rally,sure: GetRally() / GetStage() return them; text 0xb4 + rally
+SlotRecord,,,value,stage,sure: GetRally() / GetStage() return them; text 0xb4 + rally
+SlotRecord,,,pad2c,difficulty,sure: not a pad: set from the save's difficulty
+SlotRecord,,,count1,place,"sure: the header's place, shown when > 0"
+SlotRecord,,,GetCount1,GetPlace,"sure: the header's place, shown when > 0"
+SlotRecord,,,count2,rank,"sure: the header's championship rank, shown when > 0"
+SlotRecord,,,GetCount2,GetRank,"sure: the header's championship rank, shown when > 0"
+ReplayRecord,,,value,stage,sure: GetStage() returns it; set from m_stageNumber
+ReplayRecord,,,carClass,carModel,sure: set from Player::carModel (text 0x138 + n)
+OldScoreRecord,,,carClass,nationality,"sure: converted into ScoreRecord::nationality; the car is the next member, carModel"
+RallyInfo,,,carClass,recordCarModel,sure: set from the record's car; text 0x138 + n is the car name
+TrackSelectMenu,,,GetRecordCarClass,GetRecordCarModel,sure: returns recordCarModel
+StageScreen,,,pairIndex,automaticGears,sure: the choice goes to Player::automaticGears
+StageScreen,,,pair,gearboxTexts,sure: the choice goes to Player::automaticGears
+StageScreen,,,SelectedPair,SelectedAutomaticGears,sure: the choice goes to Player::automaticGears
+NetSession,,,m_option4,m_kickoutTime,sure: copied from and to g_kickoutTime
+SessionSettings,,,option4,kickoutTime,sure: copied from and to g_kickoutTime
+GameScreen1E9C,,,limitA,numExpert,sure: copied from RallyInfo::numExpert / numArcade
+GameScreen1E9C,,,limitB,numArcade,sure: copied from RallyInfo::numExpert / numArcade
+GameScreen1E9C,,,carClass,carFilter,"sure: 0 = all, 1..22 selects one car through g_carByRankingFilter (it filters by car, not by class)"
+LoadScreen,,,lastLevel,lastSendTime,sure: timeGetTime() of the last progress message; one is sent when 150 ms have passed
+CarInput,,,button24,reverseDigital,"sure: input action ""reverse"" of the keyboard / pad; drives the car backwards"
+CarInput,,,button28,pauseButton,sure: set by RequestPause (Esc)
+CarSnapshot,,,steer,steerDamage,sure: saved copies of Wheel::steerDamage and Car::damageGearbox
+CarSnapshot,,,Steer,SteerDamage,sure: saved copies of Wheel::steerDamage and Car::damageGearbox
+CarSnapshot,,,damageZone1,gearboxDamage,sure: saved copies of Wheel::steerDamage and Car::damageGearbox
+Car,,,kind,reflectionDetail,"sure: Player::CreateCar passes g_reflectionDetail (capped for opponents): 0 none, 1 the stage's environment map, 2 an own cube map"
+CarTextureView,,,shadowMode,reflectionDetail,sure: Car::reflectionDetail at the same offset (0x1bce8)
+CarRenderView,,,shadowMode,reflectionDetail,sure: Car::reflectionDetail at the same offset (0x1bce8)
+Car,,,model,detailLevel,"sure: constructor argument 3: CreateCar passes g_playerDetail / g_opponentDetail, 4 for the ghost car; the car model is argument 2 and is not stored here"
+Car,,,slot,effectDetail,sure: constructor argument 6: CreateCar passes g_effectDetail (capped for opponents); gives the skid mark quality and the spray
+CarClassRow,,,kind,textureDetail,sure: goes to CarTextureCache::SetDetail
+CarClassRow,,,noLod,useBodyLod,"sure: when set, the low-detail body (without crash parts) and the low-detail tyres are used: noLod said the opposite"
+CarClassRow,,,tyreLod,useTyreLod,"sure: when set, the low-detail body (without crash parts) and the low-detail tyres are used: noLod said the opposite"
+Stage,,,sectionCount,splitsPerLap,"sure: the highest split number + 1; UpdateCheckpoints: g_lapCount * it splits in all, a lap ends when splitsPassed % it is 0"
+Stage,,,saveHead,animalLogCount,"sure: UpdateAnimal logs (path, race time) pairs when recording and reads them back in a replay"
+Stage,,,saveHead2,animalLogCursor,"sure: UpdateAnimal logs (path, race time) pairs when recording and reads them back in a replay"
+Stage,,,saveBlock,animalLog,"sure: UpdateAnimal logs (path, race time) pairs when recording and reads them back in a replay"
+Stage,,,recs13a8,animalPaths,"sure: Load fills it from the animal path file (""cannot find nearest resetpoint for animal path"")"
+Stage,,,unka00,trackLength,sure: distance of the last checkpoint; Car::distanceToFinish = it minus the checkpoint's distance
+StageProp,,,flag,available,"sure: 1 after Load and Reset, 0 once the animal has used the path; UpdateAnimal skips the paths with 0"
+Wheel,,,slipA,lonSlipVelocity,"sure: UpdateForces: spin * rollRadius - forward speed, and the sideways speed of the contact (m/s)"
+Wheel,,,slipB,latSlipVelocity,"sure: UpdateForces: spin * rollRadius - forward speed, and the sideways speed of the contact (m/s)"
+MixWheel,,,slipA,lonSlipVelocity,"sure: UpdateForces: spin * rollRadius - forward speed, and the sideways speed of the contact (m/s)"
+MixWheel,,,slipB,latSlipVelocity,"sure: UpdateForces: spin * rollRadius - forward speed, and the sideways speed of the contact (m/s)"
+Wheel,,,SlipA,LonSlipVelocity,sure: return lonSlipVelocity and latSlipVelocity
+Wheel,,,SlipB,LatSlipVelocity,sure: return lonSlipVelocity and latSlipVelocity
+PlayerNameMenu,,,editing,clearOnEdit,sure: 1 until the row is edited for the first time; the first edit empties the default name
+CarSetupView,,,balance,brakeFrontShare,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"
+CarSetupView,,,steerRange,lockLeft,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"
+CarSetupView,,,steerRange2,lockRight,"sure: Car members at the same offsets (0x14, 0x18, 0x1c)"

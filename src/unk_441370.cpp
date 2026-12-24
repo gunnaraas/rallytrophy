@@ -639,7 +639,7 @@ void TrackSelectMenu::LoadRallyData()
                 TD_S(info->recordSpeed[k]).AssignC(g_emptyString);
             }
             TD_S(info->recordTopSpeed[k]).AssignC(record->name);
-            info->carClass[k] = record->car;
+            info->recordCarModel[k] = record->car;
         }
     }
 }
@@ -1157,7 +1157,7 @@ void TrackSelectMenu::DrawDetails()
             text->Print(g_renderDevice, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(g_screenScaleX);
             y2 = dy + y2;
-            const char* ct = GetText(0x138 + r->carClass[curStage]);
+            const char* ct = GetText(0x138 + r->recordCarModel[curStage]);
             text->Print(g_renderDevice, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
             if (r->recordSpeed[curStage].size() > 0) {
                 y2 = 30.0f * sy + y2;

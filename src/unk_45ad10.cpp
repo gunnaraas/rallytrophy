@@ -237,7 +237,7 @@ struct W4_Body {
 #endif
 
 // The shadow caster at Car+0x1f18.
-struct W4_Shadow {
+struct W4_DriveLight {
     BYTE unk0[0x14];
     W4_Vec3 pos;                      // 0x14
 };
@@ -865,11 +865,11 @@ inline float W7_PassFloat(float v)
 
 struct W7_Stage {
     BYTE unk0[0x24c];
-    int surfaceType[1];                // 0x24c
+    int dynamics[1];                   // 0x24c
     BYTE unk250[0x38c - 0x250];
-    W7_Pair pair[1];                   // 0x38c
+    W7_Pair forceRange[1];             // 0x38c
     BYTE unk394[0x47c - 0x394];
-    float value[1];                    // 0x47c
+    float roughness[1];                // 0x47c
 #if 0 // 2026-12-15 (iteration 233): TriCollector
     void Collect(CarTrace* query, SceneSphere* sphere); // 0x4114c0
 #endif
@@ -1135,8 +1135,8 @@ void Car::UpdateSteering(float dt)
     else tb = (sp1 - dt) * v->frontInvTravel[v->setup[2]] * v->frontCamberTravelDown + tb;
     float y = tb;
     float steer = v->steerAnalog;
-    float l0 = (1.0f - v->wheel[0].steer * 0.5f) * steer - v->wheel[0].steer * 0.25f;
-    float l1 = (1.0f - v->wheel[1].steer * 0.5f) * steer + v->wheel[1].steer * 0.25f;
+    float l0 = (1.0f - v->wheel[0].steerDamage * 0.5f) * steer - v->wheel[0].steerDamage * 0.25f;
+    float l1 = (1.0f - v->wheel[1].steerDamage * 0.5f) * steer + v->wheel[1].steerDamage * 0.25f;
     float a0, a1;
     if (*(unsigned int*)&steer & 0x80000000) {
         a0 = l0 * v->lockRight;
@@ -1232,7 +1232,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
     W4_Zero(b->torque);
     W4_Zero(b->force2);
     W4_Zero(b->torque2);
-    noTracks = 0;
+    tracksUpdated = 0;
     if (camera) {
         ((ViewManager*)camera)->UpdateZone();
     }
@@ -1245,15 +1245,15 @@ void Car::BeginFrame(void* camera, int time, int dt)
 // delta store reproduces its stack spill. Evidence: `ev_482eda42dbfbd7e19e133ac34ae46d58a20274d24bb34531c85f16e68882584a`.
 void Car::EndFrame()
 {
-    if (shadow) {
+    if (driveLight) {
         W4_Vec3 t;
-        W4_Set(t, shadowPos);
+        W4_Set(t, driveLightPos);
         float y = t.y;
         CarBody* b = body;
         t.x = t.x + y * b->local.m[1];
         t.y = y * b->local.m[5];
         t.z = t.z + y * b->local.m[9];
-        ((W4_Shadow*)shadow)->pos.Set(t);
+        ((W4_DriveLight*)driveLight)->pos.Set(t);
     }
     float dtSec = dtMs * 0.001f;
     W4_Set(ctrl0, body->vel);
@@ -1270,9 +1270,9 @@ void Car::EndFrame()
         dust.Update(dtSec);
         debris.Update(dtSec);
         exhaust.Update(dtSec);
-        if (noTracks == 0) {
+        if (tracksUpdated == 0) {
             tracksTimer = 0.02f;
-            if (damaged == 0)
+            if (transparent == 0)
                 UpdateTyreTracks();
         }
     }
@@ -1290,27 +1290,27 @@ void Car::EndFrame()
             float distanceSq = d.SquaredLength();
             if (distanceSq < 100.0f) {
                 checkpoint = cp->index;
-                distanceDriven = ((W4_StageLength*)stage)->length - cp->distance;
+                distanceToFinish = ((W4_StageLength*)stage)->length - cp->distance;
             }
         }
         if (player->local && replayMode != 2) {
             int id = cp->index;
-            int n = ringIndex;
-            if (id != ring[n]) {
+            int n = checkpointHistoryIndex;
+            if (id != checkpointHistory[n]) {
                 n = (n + 1) & 3;
-                ringIndex = n;
-                ring[n] = id;
+                checkpointHistoryIndex = n;
+                checkpointHistory[n] = id;
             }
-            int idx = ringIndex;
-            int cur = ring[idx];
+            int idx = checkpointHistoryIndex;
+            int cur = checkpointHistory[idx];
             n = idx - 1;
             if (n < 0)
                 n = 3;
-            ringMonotonic = 1;
+            wrongWay = 1;
             for (int i = 0; i < 3; i++) {
-                int prev = ring[n];
+                int prev = checkpointHistory[n];
                 if (prev <= cur) {
-                    ringMonotonic = 0;
+                    wrongWay = 0;
                     break;
                 }
                 n--;
@@ -1333,23 +1333,23 @@ void Car::EndFrame()
                         break;
                     }
                 }
-                if (!finished) {
+                if (!wrecked) {
                     if (!damageLatch[0] && damageBody > limit) {
                         damageLatch[0] = 1;
                         messageId = 1;
                         messageTime = raceTime;
                     }
-                    if (!damageLatch[1] && damageZone1 > limit) {
+                    if (!damageLatch[1] && damageGearbox > limit) {
                         damageLatch[1] = 1;
                         messageId = 7;
                         messageTime = raceTime;
                     }
-                    if (!damageLatch[2] && damageZone2 > limit) {
+                    if (!damageLatch[2] && damageEngine > limit) {
                         damageLatch[2] = 1;
                         messageId = 2;
                         messageTime = raceTime;
                     }
-                    if (!damageLatch[3] && damageZone3 > limit) {
+                    if (!damageLatch[3] && damageDriveshaft > limit) {
                         damageLatch[3] = 1;
                         messageId = 3;
                         messageTime = raceTime;
@@ -1369,7 +1369,7 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
-                    if (!finished && !g_networkGame && !g_arcadeMode && !g_gameMode
+                    if (!wrecked && !g_networkGame && !g_arcadeMode && !g_gameMode
                         && g_netRace->m_localPlayers.size() == 1) {
                         int n = 0;
                         if (damageLatch[0])
@@ -1387,7 +1387,7 @@ void Car::EndFrame()
                         if (damageLatch[6])
                             n++;
                         if (n > 3) {
-                            finished = 1;
+                            wrecked = 1;
                             messageId = 8;
                             messageTime = raceTime;
                         }
@@ -1436,7 +1436,7 @@ void Car::Update(int dt)
         effectsTimer -= dtSec;
         if (effectsTimer <= 0) {
             effectsTimer += 0.02f;
-            if (slot)
+            if (effectDetail)
                 EmitEffects(0.02f, dtClock, this->dtSec - dtClock);
             // 2026-12-19 (iteration 276): CarBody::bestWork (previous line `b->d268 = 0;`: commit bed2c18).
             b->bestWork = 0;
@@ -1444,9 +1444,9 @@ void Car::Update(int dt)
         tracksTimer -= dtSec;
         if (tracksTimer <= 0) {
             tracksTimer += 0.02f;
-            if (damaged == 0)
+            if (transparent == 0)
                 UpdateTyreTracks();
-            noTracks = 1;
+            tracksUpdated = 1;
         }
         contactTimer -= dtSec;
         if (contactTimer <= 0) {
@@ -1462,7 +1462,7 @@ void Car::Update(int dt)
         float speed2 = vel->x * vel->x + vel->y * vel->y + vel->z * vel->z;
         if (speedSq < speed2)
             speedSq = speed2;
-        if (ringMonotonic == 0)
+        if (wrongWay == 0)
             UpdateSurfaceSound();
         DetectStuck(dtSec);
     }
@@ -1541,7 +1541,7 @@ void Car::PhysicsStep(float dt)
     float speed2 = W5_LengthSq(vel);
     float e;
     {
-        float q0 = this->wheel[0].radius, q1 = this->wheel[1].radius, q2 = this->wheel[2].radius, q3 = this->wheel[3].radius;
+        float q0 = this->wheel[0].groundClearance, q1 = this->wheel[1].groundClearance, q2 = this->wheel[2].groundClearance, q3 = this->wheel[3].groundClearance;
         float s = (q3 + q2 + q1 + q0) * 0.625f;
         float sq = s * s;
         double ex = exp(sq * sq * -3.0f);
@@ -1551,38 +1551,38 @@ void Car::PhysicsStep(float dt)
     {
         const float* matrix = b->local.m;
         const float* trans = &b->position.x;
-        const float* point = (const float*)&this->dragPoint;
+        const float* point = (const float*)&this->downForceCenter;
         float* result = (float*)&wp;
         W6_XFORM_ADD();
     }
-    Vec3 drag;
-    W5_Set(drag, &b->local.m[4]);
+    Vec3 downForce;
+    W5_Set(downForce, &b->local.m[4]);
     // fakematch (resolved 2026-12-24, iteration 340): the scaling by a double k in three lines is Vec3::operator*=. Previous lines: commit 2e8ec187.
-    drag *= -(e * this->dragScale * speed2);
-    W5_AddForceAt(b, drag, wp);
+    downForce *= -(e * this->downForceConst * speed2);
+    W5_AddForceAt(b, downForce, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
         float inv;
         vel.x *= (inv = 1.0f / (float)sqrt(W5_LengthSqN(vel)));
         vel.y = vel.y * inv;
         vel.z = vel.z * inv;
-        float down;
+        float dragForce;
         {
             float d0 = W5_Dot(vel, &b->local.m[0]);
             float d1 = W5_Dot(vel, &b->local.m[4]);
             float d2 = W5_Dot(vel, &b->local.m[8]);
             float sc = this->damageBody * 0.4f + 1.0f;
             float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
-            down = factor * speed2;
+            dragForce = factor * speed2;
         }
         {
             const float* matrix = b->local.m;
             const float* trans = &b->position.x;
-            const float* point = (const float*)&this->downPoint;
+            const float* point = (const float*)&this->aeroDragLoc;
             float* result = (float*)&wp2;
             W6_XFORM_ADD();
         }
-        W5_AddForceAt(b, vel * -(down + 0.0f), wp2); // fakematch: flips fchs/push order and the torque add
+        W5_AddForceAt(b, vel * -(dragForce + 0.0f), wp2); // fakematch: flips fchs/push order and the torque add
     }
     ApplySuspensionForces();
     b->Integrate();
@@ -1614,7 +1614,7 @@ void Car::PhysicsStep(float dt)
         b->local = this->mat14a8;
         b->UpdateDerived();
         b->IntegrateRotation();
-        b->Damp(this->stepA, this->stepB);
+        b->Damp(this->linearDamping, this->angularDamping);
         if (wasAirborne) {
             delta.x *= 0.05f;
             delta.y *= 0.05f;
@@ -1629,7 +1629,7 @@ void Car::PhysicsStep(float dt)
             b->centre.z = centre.z;
         }
     } else {
-        b->Damp(this->stepA, this->stepB);
+        b->Damp(this->linearDamping, this->angularDamping);
     }
     UpdateWheelContact();
     for (i = 0; i < 4; i++) {
@@ -1880,7 +1880,7 @@ void Car::UpdateWheelContact()
         if (comp < 0.0f) {
             comp = 0.0f;
         }
-        w->radius = comp;
+        w->groundClearance = comp;
         float x;
         if (hFrac * t >= rideTop) {
             active = 0;
@@ -1951,7 +1951,7 @@ void Car::UpdateWheelContact()
                 int tyre = st->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
                 *(void**)&w->surface = &tyreSurface[tyre];
-                w->friction = W6_PassFloat(st->roughness[wheelSurface[i]]);
+                w->roughness = W6_PassFloat(st->roughness[wheelSurface[i]]);
                 const Vec2* range = &st->forceRange[wheelSurface[i]];
                 // fakematch: 2026-12-23 (iteration 328): `range` and `params` are used once; see the note above the function.
                 Vec3& params = w->params;
@@ -2007,10 +2007,10 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     unk1420 = 0;
     unk1424 = 0;
     cubeMapDraws = 0;
-    ringMonotonic = 0;
-    ringIndex = 0;
+    wrongWay = 0;
+    checkpointHistoryIndex = 0;
     for (i = 0; i < 4; i++)
-        ring[i] = 0;
+        checkpointHistory[i] = 0;
     spray.Clear();
     smokeB.Clear();
     dust.Clear();
@@ -2210,7 +2210,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         float c = base + (dist + rr - qp.y);
         if (c < 0.0f)
             c = 0.0f;
-        w->radius = c;
+        w->groundClearance = c;
         float e;
         if (dist > a) {
             w->active = 0;
@@ -2238,8 +2238,8 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         w->unk27c = 0;
         w->extraTorque = 0;
         w->spin = 0;
-        w->slipA = 0;
-        w->slipB = 0;
+        w->lonSlipVelocity = 0;
+        w->latSlipVelocity = 0;
         wheelSurface[i] = 0;
         lastLoad[i] = 0;
         skid[i].Expire();
@@ -2257,11 +2257,11 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 w->active = 0;
             } else {
-                int s = ((W7_Stage*)stageRef.stage)->surfaceType[wheelSurface[i]];
+                int s = ((W7_Stage*)stageRef.stage)->dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[s];
-                w->friction = W7_PassFloat(((W7_Stage*)stageRef.stage)->value[wheelSurface[i]]);
-                const W7_Pair* pr = &((W7_Stage*)stageRef.stage)->pair[wheelSurface[i]];
+                w->roughness = W7_PassFloat(((W7_Stage*)stageRef.stage)->roughness[wheelSurface[i]]);
+                const W7_Pair* pr = &((W7_Stage*)stageRef.stage)->forceRange[wheelSurface[i]];
                 w->params.x = pr->a;
                 w->params.y = pr->b;
             }

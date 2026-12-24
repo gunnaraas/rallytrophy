@@ -149,7 +149,7 @@ void __fastcall RunCredits(MenuGame* game)
 {
     LoadCredits((int)game);
     BinkVideo* video = new BinkVideo("data/video/credits.bik", g_renderDevice, 0);
-    ((NetSession*)video)->EmptyStub();
+    video->EmptyStub();
     WrappedGlyphFont* text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
     int done = 0;
     int first = 1;

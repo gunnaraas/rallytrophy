@@ -13,8 +13,8 @@ void Stage::Save(File* f)
 {
     int version = 0x204;
     f->Write(&version, 4);
-    f->Write(&saveHead, 4);
-    f->Write(saveBlock, 0x200);
+    f->Write(&animalLogCount, 4);
+    f->Write(animalLog, 0x200);
 }
 
 // FUNCTION: RALLYTROPHY 0x416ec0
@@ -27,8 +27,8 @@ void Stage::LoadSaveBlock(void* data)
     //     b[0x13f0 / 4] = s[0];
     //     for (int i = 0; i < 0x80; i++) b[0x13f8 / 4 + i] = s[1 + i];
     int* s = (int*)data;
-    saveHead = s[0];
-    for (int i = 0; i < 0x80; i++) saveBlock[i] = s[1 + i];
+    animalLogCount = s[0];
+    for (int i = 0; i < 0x80; i++) animalLog[i] = s[1 + i];
 }
 
 // FUNCTION: RALLYTROPHY 0x416ef0
@@ -40,11 +40,11 @@ void Stage::SetReplayMode(int mode)
     //     b[0x13f4 / 4] = 0; b[0x13f0 / 4] = 0; (mode 1) / b[0x13f4 / 4] = 0; (mode 2) / b[0x13ec / 4] = mode;
     switch (mode) {
     case 1:
-        saveHead2 = 0;
-        saveHead = 0;
+        animalLogCursor = 0;
+        animalLogCount = 0;
         break;
     case 2:
-        saveHead2 = 0;
+        animalLogCursor = 0;
         break;
     }
     replayMode = mode;

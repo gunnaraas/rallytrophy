@@ -187,6 +187,7 @@ static float H4b_valueW = 270.0f;      // 0x4e1628
 
 
 // ---- from group draft H4d ----
+// 2026-12-24 (iteration 342): no row counts: car index by filter 1..22. The filter starts at 1, so the symbol lies one int before the real table (0x4f7554).
 extern int g_carByRankingFilter[];             // per-class row count table [0x4f7550]
 
 // 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). Setup and Frame below keep theirs:
@@ -215,7 +216,7 @@ GameScreen1E9C::GameScreen1E9C()
     m_selected = 0;
     m_state = 0;
     unk124 = 0;
-    carClass = 0;
+    carFilter = 0;
     rally = 1;
     value0 = 1;
     value1 = 1;
@@ -283,8 +284,8 @@ void GameScreen1E9C::Setup(MenuGame* game)
     box->alphaOp = 2;
     flags = m_game->flags;
     for (int i = 0; i < 5; i++) {
-        limitA[i] = m_game->trackSelect.rally[i].numExpert;
-        limitB[i] = m_game->trackSelect.rally[i].numArcade;
+        numExpert[i] = m_game->trackSelect.rally[i].numExpert;
+        numArcade[i] = m_game->trackSelect.rally[i].numArcade;
     }
     BuildRects();
 }
@@ -423,8 +424,8 @@ int GameScreen1E9C::Frame()
                 AdjustValue(&mode, dx, 0, 1);
                 if (mode) {
                     stage = value1;
-                    if (limitA[rally - 1] + 3 < stage) {
-                        stage = limitA[rally - 1] + 3;
+                    if (numExpert[rally - 1] + 3 < stage) {
+                        stage = numExpert[rally - 1] + 3;
                     }
                 } else {
                     stage = value0;
@@ -433,24 +434,24 @@ int GameScreen1E9C::Frame()
             case 1:
                 AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    if (limitA[rally - 1] + 3 < stage) {
-                        stage = limitA[rally - 1] + 3;
+                    if (numExpert[rally - 1] + 3 < stage) {
+                        stage = numExpert[rally - 1] + 3;
                     }
                 } else {
-                    if (limitB[rally - 1] < stage) {
-                        stage = limitB[rally - 1];
+                    if (numArcade[rally - 1] < stage) {
+                        stage = numArcade[rally - 1];
                     }
                 }
                 break;
             case 2:
                 if (!mode) {
-                    AdjustValue(&stage, dx, 1, limitA[rally - 1] + 3);
+                    AdjustValue(&stage, dx, 1, numExpert[rally - 1] + 3);
                 } else {
-                    AdjustValue(&stage, dx, 1, limitB[rally - 1]);
+                    AdjustValue(&stage, dx, 1, numArcade[rally - 1]);
                 }
                 break;
             case 3:
-                AdjustValue(&carClass, dx, 0, 22);
+                AdjustValue(&carFilter, dx, 0, 22);
                 break;
             }
         }
@@ -502,17 +503,17 @@ int GameScreen1E9C::Frame()
                         str.Assign(buf);
                     }
                     DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, stage, 1,
-                                 !mode ? limitA[rally - 1] + 3 : limitB[rally - 1]);
+                                 !mode ? numExpert[rally - 1] + 3 : numArcade[rally - 1]);
                     break;
                 case 3:
                     x = H4b_valueX * s;
-                    if (!carClass) {
+                    if (!carFilter) {
                         str.Assign(GetText(0x26));
                     } else {
-                        _itoa(carClass, buf, 10);
+                        _itoa(carFilter, buf, 10);
                         str.Assign(buf);
                     }
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, carClass, 0, 22);
+                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, carFilter, 0, 22);
                     break;
                 }
             }
@@ -685,10 +686,10 @@ void GameScreen1E9C::DrawRanking()
             line += GetText(0xb1 + rally * 10 + stage);
         }
     } else {
-        line += GetText(limitA[rally - 1] + (rally * 5 + 0x5a) * 2 + stage);
+        line += GetText(numExpert[rally - 1] + (rally * 5 + 0x5a) * 2 + stage);
     }
     text->Printf(g_renderDevice, x, y, line.c_str());
-    int n = carClass;
+    int n = carFilter;
     if (n) {
         n = g_carByRankingFilter[n] + 1;
     }
@@ -706,7 +707,7 @@ void GameScreen1E9C::DrawRanking()
                 rec = m_game->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = m_game->records.GetRecordSkip3(rally - 1, limitA[rally - 1] + stage - 1, i, n);
+            rec = m_game->records.GetRecordSkip3(rally - 1, numExpert[rally - 1] + stage - 1, i, n);
         }
         x = H4D_COLRANK * g_screenScaleX;
         itoa(i + 1, buf, 10);

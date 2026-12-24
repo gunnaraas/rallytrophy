@@ -112,7 +112,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
     if (unk1424 <= 0) {
         unk1424 = 0x28;
     }
-    if (((ParallelShadow*)reflection)) {
+    if (((ParallelShadow*)parallelShadow)) {
         float* wp;
         ModelObject** lp;
         int i;
@@ -123,10 +123,10 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
                 light->position.x = wp[-2];
                 light->position.y = wp[-1];
                 light->position.z = wp[0];
-                ((ParallelShadow*)reflection)->SetCaster(light, i);
+                ((ParallelShadow*)parallelShadow)->SetCaster(light, i);
             }
         }
-        ((ParallelShadow*)reflection)->SetLightMatrix(context->specials.m_data[0]->world.m);
+        ((ParallelShadow*)parallelShadow)->SetLightMatrix(context->lights.m_data[0]->world.m);
         ModelObject* target = body;
         if (obj1ff0) {
             target = obj1ff0;
@@ -137,7 +137,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
             memcpy(target->local.m, src->local.m, 64);
             memcpy(target->world.m, src->world.m, 64);
         }
-        ((ParallelShadow*)reflection)->Prepare(g_renderDevice, view, context, target, 1);
+        ((ParallelShadow*)parallelShadow)->Prepare(g_renderDevice, view, context, target, 1);
     }
     if (cubeMap && visible) {
         Draw459270(view, context);
@@ -170,10 +170,10 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         }
         Vec2 range1, range2;
         if (stageRef.stage) {
-            range1.x = ((RenderStage*)stageRef.stage)->light[0];
-            range1.y = ((RenderStage*)stageRef.stage)->light[1];
-            range2.x = ((RenderStage*)stageRef.stage)->light[2];
-            range2.y = ((RenderStage*)stageRef.stage)->light[3];
+            range1.x = ((RenderStage*)stageRef.stage)->shadowRangeScale[0];
+            range1.y = ((RenderStage*)stageRef.stage)->shadowRangeScale[1];
+            range2.x = ((RenderStage*)stageRef.stage)->shadowRangeScale[2];
+            range2.y = ((RenderStage*)stageRef.stage)->shadowRangeScale[3];
         } else {
             range1.x = 0.0f;
             range1.y = 1.0f;
@@ -202,16 +202,16 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
             d->ambient[2] = 1.0f;
         }
         UpdateShadowTarget(view, context);
-        MeshSet* p = colourA;
+        MeshSet* p = leftArmAnim;
         if (p && p->owner->IsCurrent()) {
             p->Interp(steerHalf);
         }
-        p = colourB;
-        if (p || colourC) {
+        p = rightArmAnim;
+        if (p || transmissionAnim) {
             if (p->owner->IsCurrent()) {
                 p->Interp(armLevel);
             } else {
-                p = colourC;
+                p = transmissionAnim;
                 if (p->owner->IsCurrent()) {
                     p->Interp(armLevel);
                 }
@@ -234,7 +234,7 @@ void Car::UpdateShadowTarget(Camera* view, int b)
 #endif
 void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
-    if (kind == 1) {
+    if (reflectionDetail == 1) {
         // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
         CarBody* body = this->body;
         ((ShadowUpdater&)meshes).Update(body, view, &body->boundsA.c.x, body->boundsA.d);
@@ -250,8 +250,8 @@ void Car::RenderShadow(int a, int b)
 #endif
 void Car::RenderShadow(Camera* view, DrawContext* context)
 {
-    if (((ParallelShadow*)reflection)) {
-        ((ParallelShadow*)reflection)->Render(g_renderDevice, view);
+    if (((ParallelShadow*)parallelShadow)) {
+        ((ParallelShadow*)parallelShadow)->Render(g_renderDevice, view);
     }
 }
 
@@ -264,7 +264,7 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 // 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::EmitEffects(float a, float b, float c)
 {
-    if (slot) {
+    if (effectDetail) {
         if (exhaustFlag) {
             float level = drivetrain.GetRpmFraction() * throttle;
             float r = (float)rand() * kInv32767;
@@ -293,7 +293,7 @@ void Car::EmitEffects(float a, float b, float c)
                 exhaust.Emit(&pos, &vel2, level, b, c);
             }
         }
-        if (slot > 1) {
+        if (effectDetail > 1) {
             if (body->bestWork > 0.0f) {
                 // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
@@ -313,12 +313,12 @@ void Car::EmitEffects(float a, float b, float c)
         Wheel* w = wheel; int* sp = wheelSurface;
         for (int i = 0; i < 4; i++, sp++, w++) {
             if (w->active) {
-                int type = ((EmitSurfaceTable*)stageRef.stage)->dust[*sp];
-                int effect = ((EmitSurfaceTable*)stageRef.stage)->smoke[*sp];
+                int type = ((EmitSurfaceTable*)stageRef.stage)->effect1[*sp];
+                int effect = ((EmitSurfaceTable*)stageRef.stage)->effect2[*sp];
                 if (type) { dust.Spawn(type - 1, b, c, w, body); }
                 if (effect) {
                     smokeB.Spawn(effect - 1, b, c, w, body);
-                    if (slot == 2) { spray.Spawn(effect - 1, b, c, w, body); }
+                    if (effectDetail == 2) { spray.Spawn(effect - 1, b, c, w, body); }
                 }
             }
         }
@@ -347,8 +347,8 @@ void Car::UpdateSurfaceMix(float k)
         if (wheel[i].active) {
             RenderStage* stage = (RenderStage*)stageRef.stage;
             int surface = wheelSurface[i];
-            if (stage->dust[surface] > 0) {
-                int idx = stage->dust[surface] - 1;
+            if (stage->splash[surface] > 0) {
+                int idx = stage->splash[surface] - 1;
                 const Vec3* vel = &body->vel;
                 float m = (float)sqrt((float)fabs(wheel[i].lonSlipSpeed) + (float)fabs(wheel[i].latSlipSpeed)) * (1.0f / 6.0f);
                 float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z);
@@ -358,7 +358,7 @@ void Car::UpdateSurfaceMix(float k)
                 } else if (*(int*)&w > 0x3f800000) {
                     w = 1.0f;
                 }
-                w = w * stage->scale[idx] * k;
+                w = w * stage->splashRate[idx] * k;
                 mix[idx] += w;
                 for (int j = 0; j < 4; j++) {
                     if (j != idx) {
@@ -394,7 +394,7 @@ void Car::UpdateTyreTracks()
 {
     for (int i = 0; i < 4; i++) {
         int surf = wheelSurface[i];
-        if (!wheel[i].active || !((EmitSurfaceTable*)stageRef.stage)->trackMark[surf]) {
+        if (!wheel[i].active || !((EmitSurfaceTable*)stageRef.stage)->skidmark[surf]) {
             skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
             continue;
         }
@@ -414,7 +414,7 @@ void Car::UpdateTyreTracks()
         if (alpha > 1.0f) {
             alpha = 1.0f;
         }
-        int mark = ((EmitSurfaceTable*)stageRef.stage)->trackMark[surf];
+        int mark = ((EmitSurfaceTable*)stageRef.stage)->skidmark[surf];
         skid[i].AddSegment(&pos, &hitPoint[i], &body->Right(), alpha, mark);
     }
 }

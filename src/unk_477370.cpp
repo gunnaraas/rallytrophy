@@ -300,7 +300,7 @@ void WheelSpray::SpawnCore(float scale, float age)
         } else {
             a = (t - kSpeedLo) * kMax * kInvSpeed;
         }
-        t = (float)fabs(s_wheel->slipB);
+        t = (float)fabs(s_wheel->latSlipVelocity);
         if (t > kLatLo) {
             if (t > kLatHi) {
                 b = kMax;
@@ -308,7 +308,7 @@ void WheelSpray::SpawnCore(float scale, float age)
                 b = (t - kLatLo) * kMax * kInvLat;
             }
         }
-        t = (float)fabs(s_wheel->slipA);
+        t = (float)fabs(s_wheel->lonSlipVelocity);
         if (t > kLongLo) {
             if (t > kLongHi) {
                 c = kMax;

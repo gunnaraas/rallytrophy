@@ -360,7 +360,7 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
         if (player->roundState != 3 && IsPlayerActive(player)) {
             Car* car = player->car;
             if (car) {
-                if (player->flagged) {
+                if (player->ghosted) {
                     car->SetMaterialMode(1);
                     car->SetBodyAlpha(0.25f);
                 } else {
@@ -408,7 +408,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
         if (player->roundState != 3 && IsPlayerActive(player)) {
             Car* car = player->car;
             if (car && car != skip) {
-                if (player->flagged) {
+                if (player->ghosted) {
                     car->SetMaterialMode(1);
                     car->SetBodyAlpha(0.25f);
                 } else {
@@ -747,9 +747,9 @@ int RaceMode::GetTyreDynamicsId(int rally, int stage)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e820
-int RaceMode::GetStageValue()
+int RaceMode::HasDriveLights()
 {
-    return g_stageCarShadows[m_rally * 10 + m_stageNumber];
+    return g_stageDriveLights[m_rally * 10 + m_stageNumber];
 }
 
 // FUNCTION: RALLYTROPHY 0x48e4c0
@@ -1200,12 +1200,13 @@ void RaceMode::DrawCarMessage()
 
 // FUNCTION: RALLYTROPHY 0x487920
 // Draws the driven distance ("12.3" with a unit label) with the large font.
+// 2026-12-24 (iteration 342): it is the distance that is left to the finish (Car::distanceToFinish).
 void RaceMode::DrawDistance()
 {
     WrappedGlyphFont* text = g_game->GetBigText();
     Color color(0xffffffff);
     text->color.value = color.value;
-    float value = m_localPlayer->car->distanceDriven;
+    float value = m_localPlayer->car->distanceToFinish;
     int distance = FloatToInt(value);
     const char* label;
     if (g_playerProfile[0]) {                // profile option: miles instead of kilometres
@@ -2695,7 +2696,7 @@ static inline const char* CarTypeName(int type)
 int RaceMode::DrawStageResults(int recompute)
 {
     WrappedGlyphFont* text = g_game->text;
-    int stageCount = m_stage->stageCount;
+    int stageCount = m_stage->stageNumber;
     if (recompute) {
         resultsFinal = 0;
     } else if (resultsFinal) {
@@ -2809,7 +2810,7 @@ draw:
             text->SetScaleX(scale * sx);
             text->Print(g_renderDevice, x234, y, g_sortedPlayers[i]->GetName(), 0, 1.0f, 1.0f);
             text->SetScaleX(sx85);
-            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetUnk20());
+            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
@@ -2933,7 +2934,7 @@ int RaceMode::DrawTotalResults(int sort)
             text->SetScaleX(scale * sx);
             text->Print(g_renderDevice, x234, y, g_sortedPlayers[i]->GetName(), 0, 1.0f, 1.0f);
             text->SetScaleX(sx85);
-            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetUnk20());
+            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);

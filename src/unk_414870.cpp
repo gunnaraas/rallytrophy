@@ -163,7 +163,7 @@ void Stage::LoadReset()
 {
     std::string path = name + "data/reset";   // 2026-12-23 (iteration 322): Stage::name is a std::string. Previous line: commit 0ef44b3d.
     char* num = g_resetStageNumberText;
-    _itoa(stageCount, num, 10);
+    _itoa(stageNumber, num, 10);
     path += num;
     path += ".bin";
     if (!File::Exists(path.c_str())) return;
@@ -176,5 +176,5 @@ void Stage::LoadReset()
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
     checkpointCount = count;
-    if (0 < count) unka00 = *(int*)&recs[count - 1].distance;
+    if (0 < count) trackLength = *(int*)&recs[count - 1].distance;
 }

@@ -50,11 +50,12 @@ public:
     int steerLeft;                     // 0x18
     int steerRight;                    // 0x1c
     int handbrakeDigital;              // 0x20
-    int button24;                      // 0x24: second button
-    int button28;                      // 0x28: one-shot
+    int reverseDigital;                // 0x24: second button
+    int pauseButton;                   // 0x28: one-shot
     int cameraButton;                  // 0x2c
     int resetButton;                   // 0x30
     int gearRequest;                   // 0x34: -10 = none
+    // 2026-12-24 (iteration 342): the digital left / right step: it also goes to ShiftBy as the gear step.
     int step;                          // 0x38: followed-player step requested this frame
     float unk3c;                       // 0x3c: 1.0
     float throttle;                    // 0x40

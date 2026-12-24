@@ -213,7 +213,7 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-extern "C" float fun_004a7f30();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // original: FUN_0046ae70
 // Vec3Slot built from its three values. The original constructed the spline parameter in one step:
@@ -371,7 +371,7 @@ void Drivetrain::SetThrottle(float v)
 void Drivetrain::ShiftBy(int delta)
 {
     int top = numGears;
-    if (car->shiftLimit >= 0.9f)
+    if (car->gearboxDamage >= 0.9f)
         top--;
     int g;
     switch (shiftState) {
@@ -412,7 +412,7 @@ void Drivetrain::ShiftTo(int g)
 {
     if (g < -1 || g > numGears || g == targetGear)
         return;
-    if (g == numGears && car->shiftLimit >= 0.9f)
+    if (g == numGears && car->gearboxDamage >= 0.9f)
         return;
     targetGear = g;
     if (shiftState != 0) {
@@ -503,7 +503,7 @@ void Drivetrain::Update(int driveType, float dt)
             }
             break;
         case 2:
-            if ((car->shiftLimit * 2.25f + 1.0f) * gearShiftTime <= t) {
+            if ((car->gearboxDamage * 2.25f + 1.0f) * gearShiftTime <= t) {
                 gear = targetGear;
                 throttleEff = 0;
                 clutch = 0;

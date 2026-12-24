@@ -51,19 +51,8 @@ extern float g_aiOversteeringStrength, g_aiBrakingHardness, g_aiSlowDownHardness
 extern float g_aiSkillMultipliers[][3];        // skill multipliers per difficulty [0x500d78]
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
 void ClosestPointOnSegment(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
-extern "C" void fun_00491e10();
-extern "C" void fun_0049fe70();
-extern "C" void fun_0049d720();
-#pragma comment(linker, "/alternatename:_fun_00491e10=?GetAiPath@Player@@QAEPAVAiPath@@XZ")
-#pragma comment(linker, "/alternatename:_fun_0049fe70=?At@AiPath@@QAEPAVAiSegment@@H@Z")
-#pragma comment(linker, "/alternatename:_fun_0049d720=?DistanceToSegment@AIDriver@@QAEMPAVVec3@@PAVAiSegment@@@Z")
-extern "C" void fun_00414330();
-extern "C" void fun_004b3dd0();
-#pragma comment(linker, "/alternatename:_fun_00414330=??GVec3@@QBE?AV0@ABV0@@Z")
-#pragma comment(linker, "/alternatename:_fun_004b3dd0=?ClosestPointOnSegment@@YAXPBVVec3@@00PAV1@@Z")
-extern "C" void fun_00419f00();
+// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 extern "C" void __ftol();
-#pragma comment(linker, "/alternatename:_fun_00419f00=??HVec3@@QBE?AV0@ABV0@@Z")
 // FUNCTION: RALLYTROPHY 0x49b8e0
 AIDriver::AIDriver(Player* owner)
 {
@@ -1620,7 +1609,7 @@ void AIDriver::UpdateTractionLimits()
     for (int i = 0; i < 4; i++) {
         Wheel* wheel = &car->wheel[i];
         if (wheel->touching && wheel->active) {
-            float v = car->wheel[i].value;
+            float v = car->wheel[i].lonSlipRatio;
             count++;
             sum += v;
             if (v > max) {
@@ -1719,11 +1708,11 @@ void AIDriver::UpdateStuckState(float dt)
 
 // FUNCTION: RALLYTROPHY 0x49f790
 // SetSkill: copies the three skill multipliers of a difficulty.
-void AIDriver::SetSkill(int stage)
+void AIDriver::SetSkill(int rally)
 {
-    skill[0] = g_aiSkillMultipliers[stage][0];
-    skill[1] = g_aiSkillMultipliers[stage][1];
-    skill[2] = g_aiSkillMultipliers[stage][2];
+    skill[0] = g_aiSkillMultipliers[rally][0];
+    skill[1] = g_aiSkillMultipliers[rally][1];
+    skill[2] = g_aiSkillMultipliers[rally][2];
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0

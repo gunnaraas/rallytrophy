@@ -22,7 +22,7 @@ public:
 // Default player names: six 30-byte slots (0x501338) and the icon index of each (0x5013ec); the row count (0x501334,
 // initially 1) and the career flag (0x501458).
 extern char g_playerNames[6][30];  // 0x501338
-extern int g_playerIcons[6];  // 0x5013ec
+extern int g_playerNationalities[6];  // 0x5013ec
 extern int g_playerCount;  // 0x501334
 extern int g_arcadeMode;  // 0x501458
 
@@ -71,18 +71,19 @@ public:
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
     // 2026-12-24 (iteration 340): accessors; the string operations of Run need their inline call sites (see include/input_state.h).
     const std::string& GetName(int row) const { return name[row]; }
-    int GetIcon(int row) const { return icon[row]; }
+    int GetNationality(int row) const { return nationality[row]; }
 
     MenuLabel labels[8];               // 0x20: [0..5] "Player n:", [6] Continue (text 0x17), [7] Back (text 0x18)
     MenuLabel positions[6];            // 0x140: only x/y written by the constructor
-    int icon[6];                       // 0x218: copy of the global 0x5013ec
-    int editing[6];                    // 0x230: set to 1 by Run
+    int nationality[6];                // 0x218: copy of the global 0x5013ec
+    // 2026-12-24 (iteration 342): 1 while the row still holds the name it opened with: the first edit empties it.
+    int clearOnEdit[6];                // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
     int rowCount;                      // 0x948: = DAT_00501334
 #if 0 // 2026-12-19 (iteration 273): Game::flags is a Sprite* (Setup copies it here and into every cell). Old line:
     void* iconTexture;                 // 0x94c: = game + 0x1390f8
 #endif
-    Sprite* iconTexture;               // 0x94c: = game + 0x1390f8
+    Sprite* flagsTexture;              // 0x94c: = game + 0x1390f8
     Sprite* plate;                     // 0x950: data/menu/linename.tga
     DWORD blinkTick;                   // 0x954
     int blinkOn;                       // 0x958

@@ -19,17 +19,17 @@ static __forceinline float Row(const ScenePoint& d, const float* m) { return d.x
 // goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
 // inner-sphere and cone `or` blocks, one `or` short).
 // History: analysis/history/unk_4b3050.md
-unsigned int __fastcall SpecialsMask(SceneNode* node)
+unsigned int __fastcall LightMask(SceneNode* node)
 {
     DrawContext* ctx = g_drawContext;
     if (ctx == 0)
         return 0;
-    SceneNode** it = ctx->specials.m_data;
+    SceneNode** it = ctx->lights.m_data;
     unsigned int mask = 0;
     unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read ctx->specials.m_end
     if (node->flags & 4) {
-        for (; it != ctx->specials.m_end; ++it, bit <<= 1) {
-            ShadowObject* s = (ShadowObject*)*it;
+        for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
+            Light* s = (Light*)*it;
             if (!(s->id & node->id))
                 continue;
             ScenePoint d;          // fakematch: declared above so `goto hit` skips no initialiser
@@ -41,7 +41,7 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
                 d = *(ScenePoint*)&s->world.m[12];
                 d -= node->boundsA.c;
                 distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                reach = s->f158 + node->boundsA.d;
+                reach = s->range + node->boundsA.d;
                 if (distSq < reach * reach) {
                     if (distSq < node->boundsA.d * node->boundsA.d) {
                     hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
@@ -64,8 +64,8 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
             }
         }
     } else {
-        for (; it != ctx->specials.m_end; ++it, bit <<= 1) {
-            ShadowObject* s = (ShadowObject*)*it;
+        for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
+            Light* s = (Light*)*it;
             if (!(s->id & node->id))
                 continue;
             if (s->kind == 1) {
@@ -74,7 +74,7 @@ unsigned int __fastcall SpecialsMask(SceneNode* node)
                 ScenePoint d = *(ScenePoint*)&s->world.m[12];
                 d -= *(ScenePoint*)&node->world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->f158 + node->boundsA.e;
+                float reach = s->range + node->boundsA.e;
                 if (distSq < reach * reach) {
                     if (distSq < node->boundsA.e * node->boundsA.e) {
                         mask |= bit;

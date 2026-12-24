@@ -670,7 +670,7 @@ void Stage::LoadConfig(const char* path)
     ((XS&)surfaceSounds[SURFACE_T9]).Asg(cfg.GetString("T9Sound"));
     cfg.Close();
     char buf[8];
-    itoa(stageCount, buf, 10);
+    itoa(stageNumber, buf, 10);
     NameStr nm(name);
     std::string& timesPath = nm;
     AppS(timesPath, "data/stagetimes");

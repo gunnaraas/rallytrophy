@@ -334,7 +334,7 @@ void ReplayMenu::DrawField(int k)
     left = GetText(0x61);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    left = GetText(0x138 + rec->carClass);
+    left = GetText(0x138 + rec->carModel);
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;

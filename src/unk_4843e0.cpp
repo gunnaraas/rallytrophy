@@ -98,7 +98,7 @@ NetSession::NetSession()
     m_rally = 0;
     m_damage = g_damageEffects;
     m_cars = g_availableCars;
-    m_option4 = g_kickoutTime;
+    m_kickoutTime = g_kickoutTime;
     settingsChanged = 0;
     m_asyncOperation = 0;
     m_result = 0x80158480;
@@ -417,7 +417,7 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
                 g_ghostMode = m_ghostMode = data->settings.ghostMode;
                 g_damageEffects = m_damage = data->settings.damage;
                 g_availableCars = m_cars = data->settings.cars;
-                g_kickoutTime = m_option4 = data->settings.option4;
+                g_kickoutTime = m_kickoutTime = data->settings.kickoutTime;
                 m_rally = rally;
                 m_rallyInfo[0] = g_rallyTable[rally].info[0];
                 m_rallyInfo[1] = g_rallyTable[rally].info[1];
@@ -504,7 +504,7 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
             g_ghostMode = m_ghostMode = data->ghostMode;
             g_damageEffects = m_damage = data->damage;
             g_availableCars = m_cars = data->cars;
-            g_kickoutTime = m_option4 = data->option4;
+            g_kickoutTime = m_kickoutTime = data->kickoutTime;
             m_rally = rally;
             m_rallyInfo[0] = g_rallyTable[rally].info[0];
             m_rallyInfo[1] = g_rallyTable[rally].info[1];
@@ -593,7 +593,7 @@ HRESULT NetSession::Start()
     ss.ghostMode = m_ghostMode;
     ss.damage = m_damage;
     ss.cars = m_cars;
-    ss.option4 = m_option4;
+    ss.kickoutTime = m_kickoutTime;
     ls.session.applicationData = &ss;
     ls.deviceAddressCount = 1;
     memset(&info, 0, sizeof(info));
@@ -676,7 +676,7 @@ void NetSession::HostSendSettings()
         settings.ghostMode = g_ghostMode;
         settings.damage = g_damageEffects;
         settings.cars = g_availableCars;
-        settings.option4 = g_kickoutTime;
+        settings.kickoutTime = g_kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -691,7 +691,7 @@ void NetSession::HostSendSettings()
         message.settings.ghostMode = g_ghostMode;
         message.settings.damage = g_damageEffects;
         message.settings.cars = g_availableCars;
-        message.settings.option4 = g_kickoutTime;
+        message.settings.kickoutTime = g_kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {
@@ -716,7 +716,7 @@ void NetSession::SetSessionDesc(DWORD maxPlayers)
         settings.ghostMode = g_ghostMode;
         settings.damage = g_damageEffects;
         settings.cars = g_availableCars;
-        settings.option4 = g_kickoutTime;
+        settings.kickoutTime = g_kickoutTime;
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
@@ -738,7 +738,7 @@ void NetSession::ResendSettings()
         message.settings.ghostMode = g_ghostMode;
         message.settings.damage = g_damageEffects;
         message.settings.cars = g_availableCars;
-        message.settings.option4 = g_kickoutTime;
+        message.settings.kickoutTime = g_kickoutTime;
         buffer.size = sizeof(message);
         buffer.data = &message;
         if (m_peer) {

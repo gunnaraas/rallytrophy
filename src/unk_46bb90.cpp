@@ -35,18 +35,18 @@ void CarSnapshot::Clear()
     damage[2] = 0;
     for (i = 0; i < 4; i++) {
         wheelDamage[i] = 0;
-        steer[i] = 0;
+        steerDamage[i] = 0;
         brakeDamage[i] = 0;
     }
-    int* block = (int*)&damageZone1;
+    int* block = (int*)&gearboxDamage;
     for (i = 0; i < 8; i++)
         block[i] = 0;
     lamps[0] = 0;
     lamps[1] = 0;
     lamps[2] = 0;
     lamps[3] = 0;
-    flagA = 0;
-    flagB = 0;
+    trunkLoose = 0;
+    hoodLoose = 0;
     for (i = 0; i < 3; i++) {
         lightsA[i] = 0;
         lightsB[i] = 0;
@@ -80,21 +80,21 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     s->setup[3] = e;
     s->setup[4] = f;
     s->damage[0] = damageBody;
-    s->damage[1] = damageZone2;
-    s->damage[2] = damageZone3;
+    s->damage[1] = damageEngine;
+    s->damage[2] = damageDriveshaft;
     for (i = 0; i < 4; i++) {
         s->wheelDamage[i] = wheelDamage[i];
         Wheel* w = &wheel[i];
-        s->steer[i] = w->Steer();
+        s->steerDamage[i] = w->SteerDamage();
         s->brakeDamage[i] = w->BrakeDamage();
     }
-    s->damageZone1 = DamageZone1();
+    s->gearboxDamage = DamageGearbox();
     s->lamps[0] = lamp0.state;
     s->lamps[1] = lamp1.state;
     s->lamps[2] = lamp2.state;
     s->lamps[3] = lamp3.state;
-    s->flagA = hitA != 0;
-    s->flagB = hitB != 0;
+    s->trunkLoose = trunkLoose != 0;
+    s->hoodLoose = hoodLoose != 0;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light)
             s->lightsA[i] = lightFrontLeft[i].broken;
@@ -137,15 +137,15 @@ void Car::RestoreSnapshot(int slot)
     SetBalancePreset(s->setup[3]);
     SetSteeringPreset(s->setup[4]);
     damageBody = s->damage[0];
-    damageZone2 = s->damage[1];
-    damageZone3 = s->damage[2];
+    damageEngine = s->damage[1];
+    damageDriveshaft = s->damage[2];
     for (i = 0; i < 4; i++) {
         wheelDamage[i] = s->wheelDamage[i];
         Wheel* w = &wheel[i];
-        w->steer = s->Steer(i);
+        w->steerDamage = s->SteerDamage(i);
         w->brakeDamage = s->BrakeDamage(i);
     }
-    damageZone1 = s->damageZone1;
+    damageGearbox = s->gearboxDamage;
     BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
     lamp3.state = l3;
     lamp0.state = l0;
@@ -157,12 +157,12 @@ void Car::RestoreSnapshot(int slot)
         else
             *lamp0.target = lamp0.off;
     }
-    if (marker)
+    if (windowsMaterial)
     {
         if (l0)
-            marker->effect = 0x11;
+            windowsMaterial->effect = 0x11;
         else
-            marker->effect = 0;
+            windowsMaterial->effect = 0;
     }
     if (lamp1.target) {
         if (l1)
@@ -182,8 +182,8 @@ void Car::RestoreSnapshot(int slot)
         else
             *lamp3.target = lamp3.off;
     }
-    hitA = s->flagA;
-    hitB = s->flagB;
+    trunkLoose = s->trunkLoose;
+    hoodLoose = s->hoodLoose;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
             BYTE st = s->lightsA[i];

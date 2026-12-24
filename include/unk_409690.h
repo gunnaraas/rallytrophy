@@ -54,10 +54,7 @@ struct BinkVideoLayout {
 // 2026-12-24 (iteration 341): VidPoly retired (no user left). Previous lines: commit 14e29c31.
 // Texture slice target (CopyFrom 0x4a8490, dirty flag at 0x50).
 // 2026-12-24 (iteration 336): VidTex, VidSurface and VidHolder were the Texture and the Sprite (include/texture.h, include/sprite.h). Previous lines: commit f36ec135.
-class VidEmpty {
-public:
-    void Empty();      // 0x48e660 (empty, folded)
-};
+// 2026-12-24 (iteration 342): VidEmpty::Empty was a member of BinkVideo (BinkVideo::EmptyStub). Previous lines: commit 1c250117.
 
 // 2026-12-15 (iteration 240): SceneXform is U40A7B0Owner (include/unk_40a7b0.h: its constructor 0x40a680; pos / m / unk4c / unk50 are
 // pos / mat / unk4c / m_target, ScenePoint / SceneTransform with the same empty destructors). Old text:

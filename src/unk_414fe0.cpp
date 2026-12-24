@@ -255,8 +255,8 @@ void Stage::AddSplit(PlaceObj* o)
     rec->radius = rad;
     rec->radius2 = rad * rad;
     int m = n + 1;
-    if (m > sectionCount)
-        sectionCount = m;
+    if (m > splitsPerLap)
+        splitsPerLap = m;
 }
 
 // FUNCTION: RALLYTROPHY 0x415370
@@ -273,7 +273,7 @@ void Stage::LoadSounds()
     std::string base(name);
     base += "data/stage";
     char num[4];
-    itoa(stageCount, num, 10);
+    itoa(stageNumber, num, 10);
     base += num;
     base += ".snd";
     Config cfg;

@@ -1,5 +1,6 @@
 // Car model parts (0x468c40-0x46962f, stub 0x469600): texture reload, part visibility, cockpit
 // view, damaged model and body alpha. Map: analysis/range-4666a0.md section 4.
+// 2026-12-24 (iteration 342): not a damaged model but the transparent (ghost) look of the car: Car::transparent.
 #include "unk_45e480.h"
 #include "unk_481390.h"
 #include "unk_4843e0.h"
@@ -15,7 +16,7 @@
 
 // Table of 12-byte entries at 0x4fb0f4; the byte at +0xa says whether the damage-free model shows the part.
 // 2026-12-24 (iteration 340): that byte is CarClassRow::hasInterior of g_carClasses (0x4fb0f8, unk_45e480.cpp).
-extern CarClassRow g_carClasses[];
+extern CarDetailLevel g_carDetailLevels[];
 
 // These are the reconstructed scene-node operations at 0x4b2b30/0x4b2b90.
 extern "C" void __cdecl RT_SceneNode_AttachTo(void);
@@ -63,9 +64,9 @@ void Car::BuildVisibleParts(int a)
 #endif
 void Car::BuildVisibleParts(DrawContext* context)
 {
-    if (damaged) {
-        if (player->roundState == 2 && shadow)
-            shadow->flags |= 1;
+    if (transparent) {
+        if (player->roundState == 2 && driveLight)
+            driveLight->flags |= 1;
         if (obj2018) obj2018->flags |= 1;
         if (obj2028) obj2028->flags |= 1;
         if (obj201c) obj201c->flags |= 1;
@@ -78,7 +79,7 @@ void Car::BuildVisibleParts(DrawContext* context)
         if (indicatorRpm) indicatorRpm->flags |= 1;
         if (trunkCrash) trunkCrash->flags &= 0xfe;
         if (hoodCrash) hoodCrash->flags &= 0xfe;
-        if (reflection) reflection->flags |= 1;
+        if (parallelShadow) parallelShadow->flags |= 1;
         for (int i = 0; i < 3; i++) {
             if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags |= 1;
             if (lightFrontRight[i].light) lightFrontRight[i].light->flags |= 1;
@@ -93,18 +94,18 @@ void Car::BuildVisibleParts(DrawContext* context)
         if (glow[0]) glow[0]->flags |= 1;
         if (glow[1]) glow[1]->flags |= 1;
     } else {
-        if (shadow) {
+        if (driveLight) {
             int visible = 1;
             if (!noFrontLight) {
                 visible = 1;
             } else if (!g_networkGame && !g_arcadeMode && g_gameMode != MODE_TIME_TRIAL && g_difficulty == DIFFICULTY_EXPERT) {
                 visible = 0;
             }
-            if (!g_netRace->GetStageValue())
+            if (!g_netRace->HasDriveLights())
                 visible = 0;
-            SetVisible(shadow, visible);
+            SetVisible(driveLight, visible);
         }
-        if (reflection) reflection->flags &= 0xfe;
+        if (parallelShadow) parallelShadow->flags &= 0xfe;
         for (int i = 0; i < 3; i++) {
             if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags &= 0xfe;
             if (lightFrontRight[i].light) lightFrontRight[i].light->flags &= 0xfe;
@@ -130,7 +131,7 @@ void Car::BuildVisibleParts(DrawContext* context)
             if (obj202c) obj202c->flags |= 1;
             if (trunkCrash) trunkCrash->flags |= 1;
         } else {
-            BYTE shownIntact = g_carClasses[model].hasInterior;
+            BYTE shownIntact = g_carDetailLevels[detailLevel].hasInterior;
             if (obj2018) {
                 if (shownIntact) obj2018->flags &= 0xfe;
                 else obj2018->flags |= 1;
@@ -234,9 +235,9 @@ void Car::SetCockpitView(int cockpit)
         fx2->flags |= 1;
         fx3->flags |= 1;
         fx4->flags |= 1;
-        colourA = set2084;
-        colourB = set208c;
-        colourC = set2094;
+        leftArmAnim = leftArmHi;
+        rightArmAnim = rightArmHi;
+        transmissionAnim = transmissionHi;
         for (int i = 0; i < 4; i++)
             wheel[i].flags |= 2;
     } else {
@@ -249,9 +250,9 @@ void Car::SetCockpitView(int cockpit)
         fx2->flags &= 0xfe;
         fx3->flags &= 0xfe;
         fx4->flags &= 0xfe;
-        colourA = set2080;
-        colourB = set2088;
-        colourC = set2090;
+        leftArmAnim = leftArmLo;
+        rightArmAnim = rightArmLo;
+        transmissionAnim = transmissionLo;
         for (int i = 0; i < 4; i++)
             wheel[i].flags &= 0xfd;
     }
@@ -261,15 +262,16 @@ void Car::SetCockpitView(int cockpit)
 // Switches the car between the intact and the damaged model: on damage every live material (materials) gets a fixed
 // flat-colour blend setup, otherwise the materials are restored from the saved copies (materials3, walked in step);
 // the lamp state is reset too.
+// 2026-12-24 (iteration 342): wrong above: this switches the transparent (ghost) look on and off, no damage is involved.
 // Test the alternate-blend flag as `orig->unk9c & 0x4000`, not ((BYTE*)o)[0x9d] & 0x40: it settles the live/saved/1/2
 // register order.
 // Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
 // History: analysis/history/unk_468c40.md
 void Car::SetMaterialMode(int mode)
 {
-    if (mode == damaged)
+    if (mode == transparent)
         return;
-    damaged = mode;
+    transparent = mode;
     if (mode) {
         CarList<Sprite*>::Node* live = materials.m_head;
         CarList<Sprite*>::Node* saved = materials3.m_head;
@@ -325,11 +327,11 @@ void Car::SetMaterialMode(int mode)
             mat->materialSources = orig->materialSources;
             saved = saved->next;
         }
-        if (marker) {
+        if (windowsMaterial) {
             if (lamp0.state)
-                marker->effect = 0x11;
+                windowsMaterial->effect = 0x11;
             else
-                marker->effect = 0;
+                windowsMaterial->effect = 0;
         }
     }
 }
@@ -337,9 +339,10 @@ void Car::SetMaterialMode(int mode)
 // FUNCTION: RALLYTROPHY 0x4695c0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Body alpha: while damaged, sets the alpha of every live material to fade * 0.75.
+// 2026-12-24 (iteration 342): "damaged" is Car::transparent: the alpha of the ghost look.
 void Car::SetBodyAlpha(float fade)
 {
-    if (damaged) {
+    if (transparent) {
         fade *= 0.75f;
         for (CarList<Sprite*>::Node* n = materials.m_head; n; n = n->next)
             n->data->diffuse[3] = fade;

@@ -131,7 +131,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
             m_players[i]->ResetStageTimes();
         }
         if (g_ghostMode && !m_players[i]->local) {
-            m_players[i]->SetRetired(1, -3000);
+            m_players[i]->SetGhosted(1, -3000);
         }
     }
     frameDeltaCount = 0;
@@ -182,7 +182,7 @@ void NetRace::Update(int dt)
             startPending = 0;
         }
     }
-    RetireFlaggedPlayers();
+    UpdateGhostedPlayers();
     int time = m_time;
     m_time = time + dt;
     if (m_time >= 1000 || !started) {
@@ -215,7 +215,7 @@ void NetRace::Update(int dt)
                     if (time > 1000) {
                         int age = time - m_players[i]->samples.time;
                         if (m_host && g_kickoutTime && age > g_kickoutLimits[g_kickoutTime]) {
-                            AddUnk8c0((int)m_players[i]);
+                            QueueRemoval((int)m_players[i]);
                         }
                         int ping = 0;
                         if (age > 450) {
@@ -232,7 +232,7 @@ void NetRace::Update(int dt)
                         }
                         m_players[i]->lagLevel = lag;
                         if (lag || (m_players[i]->remoteMask & localBit)) {
-                            m_players[i]->SetRetired(1, time);
+                            m_players[i]->SetGhosted(1, time);
                         }
                     }
                 }
@@ -266,10 +266,10 @@ void NetRace::Update(int dt)
             }
         }
         for (i = 0; i < m_players.size(); i++) {
-            if (!m_players[i]->flagged && IsPlayerActive(m_players[i])) {
+            if (!m_players[i]->ghosted && IsPlayerActive(m_players[i])) {
                 Car* car = m_players[i]->car;
                 for (unsigned int j = i + 1; j < m_players.size(); j++) {
-                    if (!m_players[j]->flagged && IsPlayerActive(m_players[j])) {
+                    if (!m_players[j]->ghosted && IsPlayerActive(m_players[j])) {
                         car->CollideWithCar(m_players[j]->car);
                     }
                 }
@@ -290,8 +290,8 @@ void NetRace::Update(int dt)
             }
         }
     }
-    if (m_localPlayer->car->ringMonotonic) {
-        m_localPlayer->SetRetired(1, m_time);
+    if (m_localPlayer->car->wrongWay) {
+        m_localPlayer->SetGhosted(1, m_time);
     }
     if (started) {
         if (!held) {
@@ -325,7 +325,7 @@ void NetRace::Reset(int mode)
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
-        m_players[i]->ClearRetired();
+        m_players[i]->ClearGhosted();
         car->SetReplayMode(state);
         car->ClearPartPositions();
     }
@@ -443,22 +443,23 @@ void FormatTimeDelta(int time, char* text)
 // FUNCTION: RALLYTROPHY 0x481e20
 // Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
 // enough and not in contact.
+// 2026-12-24 (iteration 342): "flagged" is Player::ghosted; the ghost state ends here, nobody retires.
 // A while loop with i++ at the label (a for loop enregisters the outer index in edi).
 // History: analysis/history/unk_481390.md
-void NetRace::RetireFlaggedPlayers()
+void NetRace::UpdateGhostedPlayers()
 {
     unsigned int i = 0;
     while (i < m_players.size()) {
         Player* player = m_players[i];
         if (IsPlayerActive(player)) {
             if (g_ghostMode && !player->local) {
-                player->SetRetired(1, m_time);
-            } else if (player->flagged && (float)(m_time - player->flagTime) >= 5000.0f) {
+                player->SetGhosted(1, m_time);
+            } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
                 Car* car = player->car;
                 if (!car->stageRef.applied) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
-                        if (j != i && !m_players[j]->flagged) {
+                        if (j != i && !m_players[j]->ghosted) {
                             CarBody* own = car->body;
                             CarBody* other = m_players[j]->car->body;
                             if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
@@ -466,7 +467,7 @@ void NetRace::RetireFlaggedPlayers()
                             }
                         }
                     }
-                    player->SetRetired(0, 0);
+                    player->SetGhosted(0, 0);
                 }
             }
         }
@@ -490,7 +491,7 @@ int NetRace::RespawnPlayer(Player* player)  // 0x34
             lap = 0;
         }
     }
-    player->SetRetired(1, m_time);
+    player->SetGhosted(1, m_time);
     car->RespawnAtIndex(lap);
     return 1;
 }
@@ -608,7 +609,7 @@ void NetRace::CloseLobbyAndSendGrid()
 bool NetRace::HasAllResults()  // 0x1c
 {
     bool result = true;
-    int stages = m_stage->stageCount;
+    int stages = m_stage->stageNumber;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         if (player->active && player->resultCount != stages) {
@@ -795,7 +796,7 @@ void NetRace::RemovePlayer(Player* player)
 }
 
 // FUNCTION: RALLYTROPHY 0x482a40
-void NetRace::AddUnk8c0(int value)
+void NetRace::QueueRemoval(int value)
 {
     removeQueue.push_back(value);
 }
@@ -1311,7 +1312,7 @@ void NetRace::SendUpdate()
         message.sub = 0;
         car->GetState(&message.state);
         message.state.time = now;
-        message.flagTime = local->flagTime;
+        message.ghostTime = local->ghostTime;
         message.remoteMask = 0;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];

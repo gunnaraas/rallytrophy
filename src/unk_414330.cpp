@@ -98,7 +98,7 @@ int DwordVec::Size()
 
 // FUNCTION: RALLYTROPHY 0x414480
 extern int g_nullStr;  // 0x4e1344
-int* __cdecl Func414480()
+int* __cdecl StringNullstr()
 {
     return &g_nullStr;
 }

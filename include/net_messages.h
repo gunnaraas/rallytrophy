@@ -48,7 +48,7 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     BYTE sub;
     CarState state;
     BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
-    int flagTime;                      // 0x5a [0x44]
+    int ghostTime;                     // 0x5a [0x44]
     BYTE extended;                     // 0x5e
     BYTE unk5f;
     CarState2 state2;                  // 0x60

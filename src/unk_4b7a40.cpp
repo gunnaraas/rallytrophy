@@ -29,7 +29,7 @@ void Anchor4b7a30();
 
 // FUNCTION: RALLYTROPHY 0x4b7a40
 DrawContext::DrawContext()
-    : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), specials(0x40, 0x40)
+    : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), lights(0x40, 0x40)
 {
     type = 4;
     name = "Scene";
@@ -83,7 +83,7 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
     solids.Clear();
     normals.Clear();
-    specials.Clear();
+    lights.Clear();
     // 2026-12-20 (iteration 283): ViewFrustum (previous line `DAT_0057bc88.Init(device);`: commit 6fad110).
     s_cullFrustum.Init(device);
     g_drawStamp++;
@@ -119,7 +119,7 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
             case 2:
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
                 if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->boundsA, node->world.m, 25.0f)) {
-                    specials.Add(node);
+                    lights.Add(node);
                     node->stamp = g_drawStamp;
                 }
                 break;
@@ -179,8 +179,8 @@ void DrawContext::DrawViews(RenderDevice* device, Camera* view)
         device->SetRenderState(RS_FOG, 0);
     }
     device->DisableLights();
-    for (int i = 0; i < specials.Count(); i++)
-        device->SetLight(specials[i], i);
+    for (int i = 0; i < lights.Count(); i++)
+        device->SetLight(lights[i], i);
     device->ResetWorldMatrix(1);
     for (SceneNode** it = solids.Begin(); it != solids.End(); ++it) {
         if (*it)
@@ -215,7 +215,7 @@ void DrawContext::StampVisible()
         (*p)->stamp = stamp;
     for (p = normals.m_data; p != normals.m_end; p++)
         (*p)->stamp = stamp;
-    for (p = specials.m_data; p != specials.m_end; p++)
+    for (p = lights.m_data; p != lights.m_end; p++)
         (*p)->stamp = stamp;
 }
 

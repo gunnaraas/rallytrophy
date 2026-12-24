@@ -12624,3 +12624,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - First start of build/link/RallyTrophy.exe, on an invisible display (tools/playtest.py): no crash, no source change needed. As far as the product key dialog, and through the whole `setup` mode, it opens the same files in the same order as the
   original (17 to 59 files), all screenshots are equal in every pixel and the written device.cfg is equal byte for byte. analysis/linking.md, "Running the linked program".
 - Not covered: everything behind the product key (window, menus, races). The key is in data/options.cfg of the game folder; only the owner may type it.
+
+## Iteration 342, seventh part (existing names that were wrong) (2026-12-24)
+
+- 7,688 member and method names compared by tool with what the code does (ini keys, D3D structures, copies between fields, debug texts), candidates read by hand: about 200 declarations corrected in 96 files, all evidence in names.csv / fields.csv. The largest:
+  the car's "shadow" is its drive light (ShadowObject -> Light, DirectionalLight, SpotLight), "retired" / "flagged" players are ghosts, "damaged" is the ghost look, damage zones are gearbox / engine / driveshaft, distanceDriven is distanceToFinish, `finished` is `wrecked`,
+  drag and downforce were swapped, clutch and handbrake of CarStateData too, `noTracks` and `noLod` meant the opposite, g_carClasses is the table of detail levels, StageProp is an AnimalPath.
+- Bug of the ORIGINAL (kept, exact): the replay / ghost interpolation (src/unk_401270.cpp) sets the hand brake from state.brake instead of the stored hand brake byte.
+- For the port: Stage::trackLength was declared int but holds a float's bits.
+- Left open: Particle::gravity (two meanings), Wheel::params, CarBody::depth, WheelTyreSurface p18 / p24.

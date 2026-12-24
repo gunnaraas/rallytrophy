@@ -11,7 +11,7 @@ enum { SAVE_STEPS = 32, SAVE_SPLITS = 10, RELAY_BODY_SIZE = 0x5a5 };   // career
 struct SaveBody {
     char name[0x1e];                   // 0x6c
     BYTE kind;                         // 0x8a
-    BYTE flags;                        // 0x8b
+    BYTE carModel;                     // 0x8b
     BYTE unk8c;                        // 0x8c
     BYTE rally;                        // 0x8d
     BYTE stage;                        // 0x8e

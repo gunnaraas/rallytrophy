@@ -113,11 +113,11 @@ struct RenderView {
 // The Stage object at Car+0x14fc: lighting range and the per-surface dust counts and scales.
 struct RenderStage {
     BYTE unk0[0x1e8];
-    float light[4];                    // 0x1e8
+    float shadowRangeScale[4];         // 0x1e8
     BYTE unk1f8[0x51c - 0x1f8];
-    int dust[16];                      // 0x51c: per surface id
+    int splash[16];                    // 0x51c: per surface id
     BYTE unk55c[0x69c - 0x55c];
-    float scale[16];                   // 0x69c: per surface id - 1
+    float splashRate[16];              // 0x69c: per surface id - 1
 };
 
 // One wheel of a Car as the shadow lights read it (Car+0x28, stride 0x330).
@@ -169,9 +169,9 @@ struct CarRenderView {
     BYTE unk1f70[0x1ff0 - 0x1f70];
     ModelObject* caster;               // 0x1ff0
     BYTE unk1ff4[0x2074 - 0x1ff4];
-    MeshSet* colourA;               // 0x2074
-    MeshSet* colourB;               // 0x2078
-    MeshSet* colourC;               // 0x207c
+    MeshSet* leftArmAnim;           // 0x2074
+    MeshSet* rightArmAnim;          // 0x2078
+    MeshSet* transmissionAnim;      // 0x207c
     BYTE unk2080[0x2098 - 0x2080];
     float colourScaleA;                // 0x2098
     float colourScaleB;                // 0x209c
@@ -184,7 +184,7 @@ struct CarRenderView {
     ShadowUpdater shadowUpdater;       // 0x20f0
     BYTE unk2100[0x1bce4 - 0x2100];
     int cubeMap;                       // 0x1bce4
-    int shadowMode;                    // 0x1bce8
+    int reflectionDetail;              // 0x1bce8
 };
 
 struct PartSub {
@@ -195,8 +195,8 @@ struct PartSub {
 struct MixWheel {
     int active;                        // 0x00
     BYTE unk4[0x6c - 4];
-    float slipA;                       // 0x6c
-    float slipB;                       // 0x70
+    float lonSlipVelocity;             // 0x6c
+    float latSlipVelocity;             // 0x70
     BYTE unk74[0x330 - 0x74];
 };
 struct MixBody {
@@ -288,9 +288,9 @@ struct EmitBody : public ParticleBody {
 // The table object at Car+0x14fc: per surface id effect handles (1-based, 0 = none).
 struct EmitSurfaceTable {
     BYTE unk0[0x56c];
-    int trackMark[20];                 // 0x56c: tyre-track mark id
-    int dust[20];                      // 0x5bc: CarParticles type
-    int smoke[20];                     // 0x60c: CarEmitterB / WheelSpray type
+    int skidmark[20];                  // 0x56c: tyre-track mark id
+    int effect1[20];                   // 0x5bc: CarParticles type
+    int effect2[20];                   // 0x60c: CarEmitterB / WheelSpray type
 };
 
 // 2026-12-20 (iteration 280): EmitWheel is the Wheel (include/unk_46c2c0.h: position 0x14, combinedSlip 0x294, active 0x298). Old text:

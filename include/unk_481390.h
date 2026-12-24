@@ -67,7 +67,7 @@ public:
     AIDriver(Player* player);       // 0x49b8e0
     void Update(float dt, int local);
     void Reset();            // Reset
-    void SetSkill(int stage);   // SetSkill
+    void SetSkill(int rally);   // SetSkill
     ~AIDriver();                    // 0x49ba00
     void AddListener(Player* player) { listeners.push_back(player); }
     void Init();                    // 0x49bb80: defaults, then data/extras/ai_<car>.ini
@@ -197,7 +197,7 @@ public:
     ~Car();                            // 0x461a40
     void SetReplayMode(int mode);
     void ClearPartPositions();
-    void RespawnAtIndex(int lap);
+    void RespawnAtIndex(int checkpoint);
     void GetState(struct CarState* state);    // 0x465570
     void GetState2(struct CarState2* state);  // 0x465c40
     void FUN_0048e660();               // empty (folded)
@@ -813,7 +813,7 @@ public:
     short unkc;                        // 0x0c
     BYTE unke[0x57 - 0xe];
     BYTE remoteMask;                   // 0x57
-    int flagTime;                      // 0x58
+    int ghostTime;                     // 0x58
 };
 
 // The two 32-sample rings of a Player (at Player+0x5c, 0x176c bytes);
@@ -855,10 +855,10 @@ public:
     void ResetRallyProgress();
     void ClearChampionship();
     void SetName(const char* name);
-    void SetRetired(int retire, int time);
+    void SetGhosted(int ghost, int time);
     void SimulateStageTimes(Stage* stage);   // 0x491e20
     void UpdateAI(float dt, int local); // forwards to AIDriver::FUN_0049c020
-    void ClearRetired();
+    void ClearGhosted();
     void ResetRaceState();
     void ResetStageTimes();
     void RestoreChampionship();
@@ -875,26 +875,26 @@ public:
     // 2026-12-24 (iteration 340): the saved fields are read and written through accessors: SaveGame::SaveSlot / LoadSlot need their inline call sites
     // (about 20 and 50) for the original's choice of calls in the std::string operations.
     Car* GetCar() const { return car; }
-    int GetUnk20() const { return nationality; }
-    void SetUnk20(int value) { nationality = value; }
-    int GetUnk24() const { return automaticGears; }
-    void SetUnk24(int value) { automaticGears = value; }
+    int GetNationality() const { return nationality; }
+    void SetNationality(int value) { nationality = value; }
+    int GetAutomaticGears() const { return automaticGears; }
+    void SetAutomaticGears(int value) { automaticGears = value; }
     int GetCarModel() const { return carModel; }
     void SetCarModel(int value) { carModel = value; }
     int GetResultCount() const { return resultCount; }
     void SetResultCount(int value) { resultCount = value; }
-    int GetUnk1a54() const { return points; }
-    void SetUnk1a54(int value) { points = value; }
+    int GetPoints() const { return points; }
+    void SetPoints(int value) { points = value; }
     int GetPlace() const { return place; }
     void SetPlace(int value) { place = value; }
     int GetRank() const { return rank; }
     void SetRank(int value) { rank = value; }
     int GetStartSlot() const { return startSlot; }
     void SetStartSlot(int value) { startSlot = value; }
-    int GetUnk1a68() const { return savedPoints; }
-    void SetUnk1a68(int value) { savedPoints = value; }
-    int GetUnk1a64() const { return savedRank; }
-    void SetUnk1a64(int value) { savedRank = value; }
+    int GetSavedPoints() const { return savedPoints; }
+    void SetSavedPoints(int value) { savedPoints = value; }
+    int GetSavedRank() const { return savedRank; }
+    void SetSavedRank(int value) { savedRank = value; }
     const char* GetName() const { return name; }
     int GetResult(int i) const { return results[i]; }
     void SetResult(int i, int time) { results[i] = time; }
@@ -912,8 +912,9 @@ public:
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
     int roundState;                    // 0x40: round state: 3 = not racing, 2 = finished
-    int flagTime;                      // 0x44: m_time when flagged
-    int flagged;                       // 0x48
+    // 2026-12-24 (iteration 342): the race time when the car became a ghost.
+    int ghostTime;                     // 0x44: m_time when flagged
+    int ghosted;                       // 0x48
     int lagLevel;                      // 0x4c
     int remoteMask;                    // 0x50: start slots this player cannot see
     int ping;                          // 0x54: ping class shown in the standings (0..2)
@@ -1216,7 +1217,7 @@ public:
     std::vector<UIRect*> m_ui;         // 0x834: 7 HUD rectangles
 
     // Base-class methods (0x487200-0x488420).
-    void ResetFlaggedPlayers();               // 0x48f500
+    void ClearGhostedPlayers();               // 0x48f500
     void DrawBars();
     void DrawSplitDelta(int delta);    // 0x4884e0 (does not use this)
     void DrawBarsLeft();
@@ -1259,7 +1260,7 @@ public:
     void UpdateSounds(int a);
     // 2026-12-15 (iteration 240): 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800
-    int GetStageValue();               // 0x48e820
+    int HasDriveLights();              // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
     int NameMenu(int reset);           // 0x48bd10
     int DrawGameOver(int unused, int variant); // 0x48cca0
@@ -1307,11 +1308,13 @@ int CompareByStageTime(const void* a, const void* b); // 0x485a50
 int CompareByTotal(const void* a, const void* b);        // 0x485ad0
 int CompareBy1a54(const void* a, const void* b);         // 0x485b50
 extern int g_championshipPoints[];  // 0x4ff054
+// 2026-12-24 (iteration 342): indexed by rally * 10 + stage, both from 1: the symbol lies 11 ints before the real table (0x4ff094).
 extern int g_tyreDynamicsIds[];  // 0x4ff068
 extern DWORD g_localPlayerColor;  // 0x508bf0
 extern int g_replayButtonColumns[];  // 0x4ff078
 extern int g_gameMode;  // 0x501464
-extern int g_stageCarShadows[];  // 0x4ff130
+// 2026-12-24 (iteration 342): indexed by rally * 10 + stage, both from 1: the symbol lies 11 ints before the real table (0x4ff15c). 0 = cars without drive light.
+extern int g_stageDriveLights[];  // 0x4ff130
 extern char g_hudText[];  // 0x56541c
 
 // 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
@@ -1383,8 +1386,8 @@ public:
     void DrawEntry(float x, float y, int kind); // 0x484190
     void BuildStandings();
     void ServiceNetwork();             // 0x4831c0
-    void RetireFlaggedPlayers();
-    void AddUnk8c0(int value);         // 0x482a40
+    void UpdateGhostedPlayers();
+    void QueueRemoval(int value);      // 0x482a40
     void SendUpdate();                 // 0x4839a0
     void DrawPingIcons();
     void DrawMessages();               // 0x483f60
@@ -1495,6 +1498,7 @@ extern BYTE g_demoMode;              // demo / attract mode [0x501470]
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
 extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
+// 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
 extern int g_kickoutLimits[];             // lag limit (ms) per DAT_00501324 setting [0x4e2424]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 

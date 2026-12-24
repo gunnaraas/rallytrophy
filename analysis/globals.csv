@@ -29,6 +29,7 @@ address,name,type,evidence
 0x485400,HostSendSettings,function,name of the definition
 0x486f80,RaceMode::DrawWrongWay,function,"text 0x118 ""WRONG WAY !"""
 0x48cca0,RaceMode::DrawGameOver,function,"text 0x166 ""Game Over!"""
+0x48e660,BinkVideo::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,Car::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,DebugOverlay::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
@@ -67,7 +68,7 @@ address,name,type,evidence
 0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
-0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, indexed by g_kickoutTime 1..6 (500..3000); [0] belongs to the data before"
+0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is queued for removal, indexed by g_kickoutTime 1..6 (500..3000); the table starts at 0x4e2428, [0] belongs to the data before"
 0x4e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
 0x4e27d0,IID_IDirectPlay8LobbiedApplication,GUID,"{819074A3-016C-11D3-AE14-006097B01411}, the DirectX 8 SDK name"
 0x4e27e0,CLSID_DirectPlay8LobbiedApplication,GUID,"{667955AD-6B3B-43CA-B949-BC69B5BAFF7F}, the DirectX 8 SDK name"
@@ -120,7 +121,7 @@ address,name,type,evidence
 0x4f7618,g_mainMenuKeys,while (0) ConfigKey[],ConfigKey table of the main menu
 0x4f76e8,g_soundsKeys,ConfigKey[],ConfigKey table of 3dsounds.ini
 0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
-0x4f7bc8,g_opponentCarClasses,int[][5],car class of each opponent by difficulty
+0x4f7bc8,g_opponentCarModels,int[][5],car model of each opponent by difficulty
 0x4f7c08,g_arcadeTyreDynamics,int[][2],tyre dynamics id of each arcade stage
 0x4f7c30,g_opponents,G8_Opponent[][5],name and icon of each opponent by difficulty
 0x4f8d14,g_rallyOptionTextIds,int[],text ids by the lobby's rally option [3]
@@ -137,21 +138,21 @@ address,name,type,evidence
 0x4f9d68,g_rallyInfoKeys,ConfigKey[],"ConfigKey table of info.ini, rally screen's copy"
 0x4fa2e4,g_relayCipherKey,DWORD[],cipher key of relay.sav
 0x4fa330,g_soundMenuKeys,while (0) ConfigKey[],ConfigKey table of the sound menu
-0x4fb0f8,g_carClasses,CarClassRow[],"car class table, 12 bytes per row"
+0x4fb0f8,g_carDetailLevels,CarDetailLevel[],"what a car is built of per detail level (0..3 the setting, 4 the ghost car), 12 bytes per row"
 0x4fb134,g_carIniChecksums,unsigned int[],expected checksums of the car ini files
 0x4fb18c,g_engineIniChecksums,unsigned int[],expected checksums of the engine ini files
 0x4fb1e4,g_tiresIniChecksums,unsigned int[],expected checksums of the tyre ini files
 0x4fe7a0,g_commandNames,const char*[8],"network command names, first ""connect"""
 0x4fe7c0,g_rallyTable,RallyEntry[54],per-rally table of the network lobby
 0x4ff054,g_championshipPoints,int[],"10, 6, 4, 3, 2, 1 by place"
-0x4ff068,g_tyreDynamicsIds,int[],read by RaceMode::GetTyreDynamicsId (rally * 10 + stage)
+0x4ff068,g_tyreDynamicsIds,int[],read by RaceMode::GetTyreDynamicsId (rally * 10 + stage); the table starts at 0x4ff094
 0x4ff078,g_replayButtonColumns,int[],atlas column of each replay button
-0x4ff130,g_stageCarShadows,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's ShadowCaster
+0x4ff130,g_stageDriveLights,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's drive light; the table starts at 0x4ff15c
 0x4ff344,g_recordVersion20010823,int,record file version 0x20010823
 0x4ff348,g_recordVersion20011129,int,record file version 0x20011129
 0x4ff34c,g_recordVersion20020111,int,record file version 0x20020111
 0x4ff350,g_recordVersion,int,current record file version 0x20020122
-0x4ff354,g_carClassRemap,int[],car class remap for older record files
+0x4ff354,g_nationalityRemap,int[],nationality of older record files -> nationality
 0x4ff3d4,g_recordCipherKey,DWORD[],cipher key of the record table
 0x4ff3e8,g_cpuKeys,ConfigKey[],ConfigKey table of data/settings/cpu<N>.ini
 0x4ff5b8,g_cpuIniPath,char[],"""data/settings/cpu01.ini"", digits patched"
@@ -205,7 +206,7 @@ address,name,type,evidence
 0x501330,g_arcadeLapsOption,int,index into the arcade lap counts
 0x501334,g_playerCount,int,number of local players
 0x501338,g_playerNames,char[6][30],names of the local players
-0x5013ec,g_playerIcons,int[6],flag icon index of each local player
+0x5013ec,g_playerNationalities,int[6],nationality (flags atlas cell) of each local player
 0x501408,g_forceFeedbackEnabled,int,"controls menu, force feedback on / off"
 0x50140c,g_forceLevel,int,"controls menu ""Force"" slider"
 0x501410,g_forceSensitivity,int,controls menu sensitivity slider

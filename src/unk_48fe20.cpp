@@ -11,7 +11,8 @@ int g_recordVersion20010823 = 0x20010823;   // 0x4ff344
 int g_recordVersion20011129 = 0x20011129;   // 0x4ff348
 int g_recordVersion20020111 = 0x20020111;   // 0x4ff34c
 int g_recordVersion = 0x20020122;   // 0x4ff350
-int g_carClassRemap[32] = {   // 0x4ff354: car class remap for the older file versions
+// 2026-12-24 (iteration 342): it maps nationalities, not car classes.
+int g_nationalityRemap[32] = {   // 0x4ff354: car class remap for the older file versions
     0, 1, 2, 3, 4, 5, 7, 13,
     9, 14, 17, 19, 20, 21, 61, 22,
     28, 26, 30, 37, 39, 41, 42, 45,
@@ -191,9 +192,10 @@ int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 
 
 // The record of the oldest file version (0x68 bytes).
+// 2026-12-24 (iteration 342): 0x20 is the nationality in the old numbering, not a car class (g_nationalityRemap).
 struct OldScoreRecord {
     char name[0x1e];                   // 0x00
-    int carClass;                      // 0x20: index into DAT_004ff354
+    int nationality;                   // 0x20: index into DAT_004ff354
     char carModel;                     // 0x24: car class
     char pad25[3];
     SYSTEMTIME date;                   // 0x28
@@ -235,7 +237,7 @@ void RecordTable::LoadRecords(const char* file)
                             stream.Read(&skipped, 0x60);
                         } else {
                             stream.Read(RT_REC(base + h, k, e), 0x60);
-                            RT_REC(base + h, k, e)->nationality = g_carClassRemap[(char)RT_REC(base + h, k, e)->nationality];
+                            RT_REC(base + h, k, e)->nationality = g_nationalityRemap[(char)RT_REC(base + h, k, e)->nationality];
                         }
                     }
                 }
@@ -254,7 +256,7 @@ void RecordTable::LoadRecords(const char* file)
                     if (g == 0 || h < 8) {
                         ScoreRecord record;
                         memcpy(record.name, old.name, 0x1e);
-                        record.nationality = g_carClassRemap[old.carClass];
+                        record.nationality = g_nationalityRemap[old.nationality];
                         record.carModel = old.carModel;
                         record.date = old.date;
                         memcpy(record.splits, old.splits, sizeof(old.splits));

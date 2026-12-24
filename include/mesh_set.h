@@ -40,6 +40,6 @@ public:
 #if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
     MeshPoint tint;                      // 0x14
 #endif
-    Vec3 tint;                         // 0x14
+    Vec3 position;                     // 0x14
 };
 #endif

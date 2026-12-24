@@ -89,7 +89,7 @@ void MeshSet::Load(ModelFile* file)
         MeshNode* sl = first->meshes.At(0);
 #endif
         owner = new ModelObject(Part(file, 0));
-        tint = owner->position;
+        position = owner->position;
         MeshNode* node = FirstMeshNode(owner);
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
@@ -174,9 +174,9 @@ void MeshSet::Interp(float t)
 {
     if (owner == 0)
         return;
-    ((int*)owner)[5] = ((int*)&tint)[0];
-    ((int*)owner)[6] = ((int*)&tint)[1];
-    ((int*)owner)[7] = ((int*)&tint)[2];
+    ((int*)owner)[5] = ((int*)&position)[0];
+    ((int*)owner)[6] = ((int*)&position)[1];
+    ((int*)owner)[7] = ((int*)&position)[2];
     if (*(int*)&t < 0)
         t = 0.0f;
     else if (*(int*)&t > 0x3f800000)

@@ -487,13 +487,13 @@ void ModelFile::ReadLight(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
     int type = ReadModelInt(file);
-    ShadowObject* o;
+    Light* o;
     if (type == 0)
-        o = new ShadowObject;
+        o = new Light;
     else if (type == 1)
-        o = new ShadowObjectB;
+        o = new DirectionalLight;
     else
-        o = new ShadowCaster;
+        o = new SpotLight;
     Vec3 v = *ReadModelVector(file);
     float vx = v.x, vy = v.y, vz = v.z;
     float a = ReadModelFloat(file);
@@ -507,15 +507,15 @@ void ModelFile::ReadLight(File* file)
     float d = ReadModelFloat(file);
     o->color.x = vx;
     o->color.y = vy;
-    o->color134 = 0;
+    o->colorAlpha = 0;
     o->color.z = vz;
-    o->f174 = a;
-    o->f170 = d;
-    o->f16c = c;
+    o->intensity = a;
+    o->phi = d;
+    o->theta = c;
     if (flag)
-        o->f158 = b;
+        o->range = b;
     else
-        o->f158 = 10000.0f;
+        o->range = 10000.0f;
     o->name.Assign(rec->name, 0, std::string::npos);
     o->position = rec->first;
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));

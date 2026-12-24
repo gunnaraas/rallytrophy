@@ -35,9 +35,10 @@ class File;
 // flagD, flagE) and ReplayFiles' own field names are one layout; the names below are ReplayFiles' (value was unk28).
 struct ReplayRecord {
     char label[0x20];                                       // 0x00: replay name (printed in the list)
-    int carClass;                                           // 0x20: the local player's +0x2c (car class; text id 0x138 + value)
+    // 2026-12-24 (iteration 342): the car model, not a class.
+    int carModel;                                           // 0x20: the local player's +0x2c (car class; text id 0x138 + value)
     int rally;                                              // 0x24: race +0x28 (text id 0xb4 + value; index into the Game stage records at +0x3680)
-    int value;                                              // 0x28: race +0x2c
+    int stage;                                              // 0x28: race +0x2c
     int difficulty;                                         // 0x2c: DAT_0050132c
     int gameMode;                                           // 0x30: DAT_00501464
     int lapCount;                                           // 0x34: DAT_00501468
@@ -50,7 +51,7 @@ struct ReplayRecord {
     BYTE empty;                                             // 0x6f: slot unused (1 when the header could not be read)
     // 2026-12-24 (iteration 340): accessors; ReplayMenu::DrawField needs their inline call sites for the original's std::string calls.
     int GetRally() const { return rally; }
-    int GetStage() const { return value; }
+    int GetStage() const { return stage; }
 };
 
 // The replay store at Game+0x2dd0 (0x70-byte heap object, `new ReplayFiles` in the Game constructor). Its constructor

@@ -92,7 +92,7 @@ void Stage::LoadSoundFiles()
     std::string path = name;
     do {
         path += "data/stage";
-        _itoa(stageCount, num, 10);
+        _itoa(stageNumber, num, 10);
         path += num;
         path += ".npf";
         if (File::Exists(path.c_str())) {
@@ -124,7 +124,7 @@ void Stage::LoadSoundFiles()
         }
         path = name;
         path += "data/stage";
-        _itoa(stageCount, num, 10);
+        _itoa(stageNumber, num, 10);
         path += num;
         path += ".spf";
         DEBUG_LOG("load soundfile %s", path.c_str());

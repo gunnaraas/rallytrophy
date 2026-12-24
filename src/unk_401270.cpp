@@ -105,7 +105,7 @@ RecSlot* RecPool::Alloc()
 struct RecSample {
     CarStateData state;                // 0x00
     BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
-    int flagTime;                      // 0x58: Player::flagTime
+    int ghostTime;                     // 0x58: Player::flagTime
 };
 #pragma pack(pop)
 
@@ -135,7 +135,7 @@ void RecPool::Push(Car* car, int clock)
             RecSlot* s = Alloc();
             car->GetState((CarState*)s);
             RecSample* rs = (RecSample*)s;
-            rs->flagTime = player->flagTime;
+            rs->ghostTime = player->ghostTime;
             rs->state.time = clock;
             int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
             rs->remoteMask = (BYTE)seen;
@@ -157,9 +157,9 @@ void RecPool::Push(Car* car, int clock)
     CarStateView* v = (CarStateView*)car;
     if (((RecSample*)cur)->state.time == clock) {
         car->SetState((PlayerSample*)a);
-        int tm = a->flagTime;
+        int tm = a->ghostTime;
         if ((float)(clock - tm) < 5000.0f)
-            player->SetRetired(1, tm);
+            player->SetGhosted(1, tm);
     } else if (nx != 0) {
         RecSample* b = (RecSample*)nx;
         float t = (float)(clock - a->state.time);
@@ -172,11 +172,11 @@ void RecPool::Push(Car* car, int clock)
         SetControl(v->handbrake, Lerp8(t, a->state.brake, b->state.brake));
         v->steerAnalog = steer;
         v->analog = 1;
-        SetControl(v->damageOut, Lerp8(t, a->state.damage, b->state.damage));
-        SetControl(v->clutch, Lerp8(t, a->state.handbrake, b->state.handbrake));
-        int tm = a->flagTime;
+        SetControl(v->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
+        SetControl(v->clutch, Lerp8(t, a->state.clutch, b->state.clutch));
+        int tm = a->ghostTime;
         if ((float)(clock - tm) < 5000.0f)
-            player->SetRetired(1, tm);
+            player->SetGhosted(1, tm);
     } else {
         cur = 0;
     }

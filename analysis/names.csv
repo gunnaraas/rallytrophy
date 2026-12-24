@@ -63,3 +63,38 @@ FUN_0048e660,"Car::EmptyStub, DebugOverlay::EmptyStub, G7_Session::EmptyStub, Ne
 FUN_0048e660_plain,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
 FUN_00490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
 FUN_004a4b06,DirectInput8CreateThunk,function,jmp through the import address of DirectInput8Create
+ShadowObject,Light,class,sure: read by ReadLight 0x4b1640 and handed to device->SetLight; the members are a D3DLIGHT8
+ShadowObjectB,DirectionalLight,class,"sure: kind 1; the stage's sun is one, its direction is used and no range"
+ShadowCaster,SpotLight,class,"sure: kind 2, with Theta and Phi; the car's ""drive light"" is one"
+ShadowArr4,LightColor4,class,sure: type of the light's specular and ambient colours
+SpecialsMask,LightMask,function,"sure: one bit per light of DrawContext::lights that reaches the node, for EnableLights"
+W4_Shadow,W4_DriveLight,class,sure: view of the drive light (its position)
+g_playerIcons,g_playerNationalities,int[6],sure: config key Nationality; copied from and to Player::nationality
+g_carClassRemap,g_nationalityRemap,int[],sure: both users store the result in ScoreRecord::nationality
+g_stageCarShadows,g_stageDriveLights,int[],sure: BuildVisibleParts hides the car's drive light where it is 0
+CarIcon,Nationality,function,sure: returns player->nationality
+Option4,KickoutTime,function,sure: returns the session's kickout time
+SetViewColor,SetViewPerspective,function,"sure: calls SetPerspective(fov, near, far)"
+Func414480,StringNullstr,function,sure: returns the address of the static zero byte: std::string::_Nullstr()
+Noop403130,DestroyTrivialRange,function,"sure: std::_Destroy(first, last) of a vector with plain elements: empty"
+g_opponentCarClasses,g_opponentCarModels,int[][5],sure: the values 1..21 go to Player::carModel (SetCarModel)
+g_carClasses,g_carDetailLevels,CarDetailLevel[],"sure: indexed by Car::detailLevel (0..3 the detail setting, 4 the ghost car), not by a class of cars"
+CarClassRow,CarDetailLevel,class,"sure: one row per detail level: texture detail, low-detail parts, interior, shadow size"
+StageProp,AnimalPath,class,"sure: a segment that the stage's animal walks (Stage::animalPaths), no prop"
+SetBlend,SetEffect,function,sure: writes Sprite::effect (src/unk_45e480.cpp)
+SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/unk_465e90.cpp)
+nightCar,fullEffects,local,"sure: set when effectDetail is 2; picks the effects 0x13..0x17, nothing about the night (src/unk_45e480.cpp)"
+Steer,SteerDamage,function,sure: returns the wheel's steerDamage (src/unk_459890.cpp)
+carClass,carModel,local,sure: goes to Player::carModel (src/unk_4303e0.cpp)
+carValue,automaticGears,local,sure: goes to Player::automaticGears (src/unk_4303e0.cpp)
+stiffLon,stiffCamber,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+stiffLat,stiffLon,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLat,stiffLat,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLat2,frictionLat,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+peakLon,frictionLon,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
+drag,downForce,local,"sure: the first acts at CenterOfDownForce along the body's down axis, the second at AeroDragLoc against the velocity (void Car::PhysicsStep(float dt))"
+down,dragForce,local,"sure: the first acts at CenterOfDownForce along the body's down axis, the second at AeroDragLoc against the velocity (void Car::PhysicsStep(float dt))"
+retire,ghost,local,"sure: stored in Player::ghosted (void Player::SetGhosted(int retire, int time))"
+stage,rally,local,sure: the caller passes the rally number - 1 (void AIDriver::SetSkill(int stage))
+lap,checkpoint,local,sure: goes to Stage::GetCheckpoint (void Car::RespawnAtIndex(int lap))
+"EmptyCall::Run, VidEmpty::Empty",BinkVideo::EmptyStub,function,sure: 0x48e660 called on the BinkVideo object

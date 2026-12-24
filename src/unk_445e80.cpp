@@ -673,13 +673,13 @@ int ServiceMenu::Run(MenuGame* game, int playerIndex, Car* car)
             car->RepairBody();
         }
         if (repair[1]) {
-            car->ResetZone1();
+            car->RepairGearbox();
         }
         if (repair[2]) {
-            car->ResetZone2();
+            car->RepairEngine();
         }
         if (repair[3]) {
-            car->ResetZone3();
+            car->RepairDriveshaft();
         }
         if (repair[4]) {
             car->ResetBrakeDamage();
@@ -1144,7 +1144,7 @@ void ServiceMenu::DrawInfo()
         y = g_screenScaleY * 15.0f + y;
         text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordTopSpeed(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 15.0f + y;
-        text->Print(g_renderDevice, x, y, GetText(0x138 + g_game->trackSelect.GetRecordCarClass(rally1, stage1)),
+        text->Print(g_renderDevice, x, y, GetText(0x138 + g_game->trackSelect.GetRecordCarModel(rally1, stage1)),
                     0, 1.0f, 1.0f);
         std::string& extra = g_game->trackSelect.GetRecordSpeed(rally1, stage1);
         if (extra.size() > 0) {

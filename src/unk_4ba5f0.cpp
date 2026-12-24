@@ -9,12 +9,12 @@
 #include "unk_4ba440_x87.h"
 
 // FUNCTION: RALLYTROPHY 0x4ba5f0
-ShadowObject::~ShadowObject()
+Light::~Light()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba600
-// SYMBOL: ??_GShadowObject@@UAEPAXI@Z
+// SYMBOL: ??_GLight@@UAEPAXI@Z
 typedef void Generated_4ba600();
 
 // original: 0x4ba620 etc. follow

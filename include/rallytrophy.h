@@ -22,7 +22,7 @@ extern char g_hdPathValueName[];      /* "HDPath" */  // 0x501634
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
-    int GetRefreshCount() const { return refreshCount; }
+    // 2026-12-24 (iteration 342): GetRefreshCount(), which nothing called, is gone (keeps the symbol count LoadConfig 0x411600 depends on). Previous line: commit 1c250117.
     int GetRefresh(int index) const { return refresh[index]; }
     DWORD GetAntialias() const { return antialias; }
 
@@ -571,6 +571,7 @@ public:
     ~BinkVideo();                                                 // 0x40a060
     void Render(RenderDevice* device);                            // 0x40a0f0
     int Update();                                                 // 0x40a4a0: -1 done, 1 new frame
+    void EmptyStub();                                             // 0x48e660 (empty, folded): called after creation and per frame
 
 private:
     char m_data[0xac];
