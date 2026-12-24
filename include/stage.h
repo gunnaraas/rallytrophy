@@ -389,7 +389,7 @@ public:
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
     TrackObj* trackObj;                     // 0x9ec: the recorded object (its body at +0x24)
     std::vector<TrackPoint> trackPoints;              // 0x9f0
-    int trackLength;                        // 0xa00
+    float trackLength;                      // 0xa00  2026-12-24 (iteration 342): was an int holding a float's bits
     int checkpointCount;                             // 0xa04
 #if 0 // 2026-12-15 (iteration 237): the records are PlaceRec (Stage::AddSplit fills e48, Stage::LoadReset allocates arra08)
     StE48* arra08;                          // 0xa08

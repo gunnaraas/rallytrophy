@@ -12631,5 +12631,5 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
   the car's "shadow" is its drive light (ShadowObject -> Light, DirectionalLight, SpotLight), "retired" / "flagged" players are ghosts, "damaged" is the ghost look, damage zones are gearbox / engine / driveshaft, distanceDriven is distanceToFinish, `finished` is `wrecked`,
   drag and downforce were swapped, clutch and handbrake of CarStateData too, `noTracks` and `noLod` meant the opposite, g_carClasses is the table of detail levels, StageProp is an AnimalPath.
 - Bug of the ORIGINAL (kept, exact): the replay / ghost interpolation (src/unk_401270.cpp) sets the hand brake from state.brake instead of the stored hand brake byte.
-- For the port: Stage::trackLength was declared int but holds a float's bits.
+- Stage::trackLength was declared int but holds a float's bits: now a float, the int cast and the view W4_StageLength are gone, same bytes (iteration 342, eighth part).
 - Left open: Particle::gravity (two meanings), Wheel::params, CarBody::depth, WheelTyreSurface p18 / p24.

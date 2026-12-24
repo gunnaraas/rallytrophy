@@ -176,5 +176,5 @@ void Stage::LoadReset()
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
     checkpointCount = count;
-    if (0 < count) trackLength = *(int*)&recs[count - 1].distance;
+    if (0 < count) trackLength = recs[count - 1].distance;
 }

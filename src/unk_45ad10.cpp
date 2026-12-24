@@ -381,7 +381,7 @@ struct W4_CarView {
 #endif
 
 // Stage+0xa00 as a float (rally length used for the stage distance); include/unk_481390.h's Stage does not declare it.
-struct W4_StageLength { BYTE pad[0xa00]; float length; };
+// 2026-12-24 (iteration 342): it does now, as Stage::trackLength (float); the view W4_StageLength is gone (before: commit 68af928a).
 
 extern int g_damageEnabled;  // 0x50145c
 
@@ -1290,7 +1290,7 @@ void Car::EndFrame()
             float distanceSq = d.SquaredLength();
             if (distanceSq < 100.0f) {
                 checkpoint = cp->index;
-                distanceToFinish = ((W4_StageLength*)stage)->length - cp->distance;
+                distanceToFinish = stage->trackLength - cp->distance;
             }
         }
         if (player->local && replayMode != 2) {
