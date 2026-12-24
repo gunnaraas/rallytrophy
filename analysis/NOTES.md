@@ -12618,3 +12618,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - The game's inflate code (0x4cf7b0..0x4d3da3) is zlib 1.1.3 compiled with /Od, no optimisation: from the unmodified official source (third_party/zlib-1.1.3, download approved by the user) all 28 functions are exact, with their jump tables and data (tools/zlibcheck.py).
   Linked as a library it has the original's size and member order: inflate, infblock, adler32, zutil, infcodes, inftrees, infutil, inffast. These functions are not in the total of 2110: they are library code.
 - link.py: 67 stand-ins left (60 alias, 7 folded), none that breaks.
+
+## Iteration 342, sixth part (the linked program starts) (2026-12-24)
+
+- First start of build/link/RallyTrophy.exe, on an invisible display (tools/playtest.py): no crash, no source change needed. As far as the product key dialog, and through the whole `setup` mode, it opens the same files in the same order as the
+  original (17 to 59 files), all screenshots are equal in every pixel and the written device.cfg is equal byte for byte. analysis/linking.md, "Running the linked program".
+- Not covered: everything behind the product key (window, menus, races). The key is in data/options.cfg of the game folder; only the owner may type it.

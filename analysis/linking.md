@@ -1,8 +1,8 @@
 # Linking the whole program
 
 State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
-`match.py`); `--list PART|all` prints what is behind each number. **The linked file is a measuring object: it has never been started,
-must not be, and must not be shared (it holds the game's data).**
+`match.py`); `--list PART|all` prints what is behind each number. **The linked file must not be shared (it holds the game's data).** It was
+first started on 2026-12-24: see "Running the linked program".
 
 It links: exit 0 without `/FORCE`, no unresolved and no duplicate symbols, with 78 stand-ins (68 other names of our own functions,
 7 names whose original address holds a merged body, 3 `int 3` stubs for zlib). The list is `build/link/stubs.txt`.
@@ -88,6 +88,31 @@ Static data has no names in the map file, so the data order is measured on publi
    416f30 into 416e70; 4ade80, 4ae4b0 into 4ade40; 4b2530 into 4af230; 4b3050 into scene_object; 4b83a0 into 4b8b10; 4b9d30 into 4b9b20), nonport as C, winmain_init and
    import_thunks as no units, and the two missing units (guards at 0x40c4f0 and 0x4a4ab0) gives exactly 157 and 4. An inference, but each step has its own evidence.
 
+## Running the linked program
+
+`tools/playtest.py` starts an executable under Wine on an Xvfb display of its own, without sound, with a time limit; it takes screenshots, sends keys
+and clicks, lists the opened files, and compares them with another run. Prepare once: a COPY of the Wine prefix (never the compiler's), and two copies of
+the installed game with patch 1.01 unpacked over them, with DXVK's 32-bit d3d8.dll and d3d9.dll beside the exe: one with the 1.01 no-CD executable, one
+with build/link/RallyTrophy.exe (link.py writes it read-only: `chmod 755` the copy). The zip spells `DEVICE/`: put its bbdx8.dll into the existing `Device/`.
+
+    tools/playtest.py ref/RallyTrophy.exe  --prefix P --out out/ref  --do wait:8,shot:a -- setup
+    tools/playtest.py ours/RallyTrophy.exe --prefix P --out out/ours --do wait:8,shot:a --compare out/ref/files.txt -- setup
+
+State of 2026-12-24 (commit 964b1563, no source change needed so far). Each line was run with both executables; the files opened and their order are the same,
+and every screenshot is equal in all pixels:
+
+| Run | Reaches | Result |
+|---|---|---|
+| normal start | product key dialog | same; Cancel ends both with -1 |
+| `setup` | setup dialog: languages, sound providers, renderer plugin, adapter, modes | same |
+| `setup`, Advanced, three options changed, OK | writes data/device.cfg, exit 0 | same, device.cfg equal byte for byte |
+| `setup` again | reads device.cfg back | same |
+
+This covers the runtime's start, all static constructors, the archive reader, Miles' provider list, the renderer plugin, the settings file and the normal end.
+**Not covered: everything behind the product key** (game window, menus, races). The game keeps the key in data/options.cfg of its own folder, not in the
+registry or the prefix, so a new copy of the game asks for it. The owner has to type it once, or supply their own options.cfg; no test may
+type, make up or bypass it. With that file in both folders the comparison can go on, and the split mouse cursor will matter then.
+
 ## What remains for a program that could run
 
 1. ~~zlib 1.1.3 (inflate part)~~ Done 2026-12-24: `third_party/zlib-1.1.3`, `tools/zlibcheck.py`.
@@ -95,7 +120,7 @@ Static data has no names in the map file, so the data order is measured on publi
 3. The 75 names that need an alias: give the declarations the real class or signature. Until then the link needs `stubs.obj`.
 4. The 4 throws of another type (point 2).
 5. The generated data object (278 names) works but is the game's own data; a build from source alone needs those definitions.
-6. A first start under observation. 6841 addresses in 2063 functions were followed through the image and are consistent; nothing was executed, and
+6. ~~A first start under observation.~~ Started 2026-12-24, as far as the product key dialog. Before that: 6841 addresses in 2063 functions were followed through the image and are consistent; that check executed nothing, and
    the 2 inexact functions, the other functions and pointers inside data were not covered.
 
 ## What remains for a byte-identical program

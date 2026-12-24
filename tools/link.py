@@ -7,7 +7,7 @@ usage: link.py [--list GROUP[,GROUP...]|all] [--no-data]      (run match.py firs
   --no-data  keep build/gamedata.obj as it is instead of running mkdata.py (12 s)
 
 Everything is written under build/link/ (untracked, and it must stay so: the images hold the game's own data):
-  RallyTrophy.exe, .map  the objects in the order of the original's units. NEVER RUN IT: see analysis/linking.md
+  RallyTrophy.exe, .map  the objects in the order of the original's units. Start a copy only with playtest.py: see analysis/linking.md
   ordered.image, .map    the same objects, but every function put at its original place in the order (/ORDER). Only this one
                          tells whether the code would fit, because one early difference moves everything behind it
   stubs.txt              every symbol without a definition of its own and what stands in for it in this link:
