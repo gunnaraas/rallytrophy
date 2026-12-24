@@ -887,6 +887,8 @@ public:
     void SetPoints(int value) { points = value; }
     int GetPlace() const { return place; }
     void SetPlace(int value) { place = value; }
+    float GetMaxSpeed() const { return maxSpeed; }
+    void SetMaxSpeed(float value) { maxSpeed = value; }
     int GetRank() const { return rank; }
     void SetRank(int value) { rank = value; }
     int GetStartSlot() const { return startSlot; }
@@ -1349,8 +1351,8 @@ public:
     int removalAllowed;                // 0x850
     int hostChanged;                   // 0x854
     int challengeReceived;             // 0x858
-    volatile int statesChanged;        // 0x85c; fakematch: volatile, SetHost loads DAT_0056b0b8 after this store
-    volatile int playerInfoChanged;    // 0x860; fakematch: volatile, AddPlayer stores it before the m_host load
+    volatile int statesChanged;        // 0x85c: volatile like hostState: set in SetHost / AddPlayer / OnMessage, all called by NetSession::OnPeerMessage on the DirectPlay thread
+    volatile int playerInfoChanged;    // 0x860: volatile, as statesChanged (AddPlayer stores it before it loads m_host)
     int startTimesSent;                // 0x864
     int lastStateSend;                 // 0x868
     int lastExtendedSend;              // 0x86c

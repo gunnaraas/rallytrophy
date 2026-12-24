@@ -104,24 +104,19 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     id = 0;
     // 2026-12-24 (iteration 343): resolved: the name is a real std::string. Previous lines: commit 8124cf5a.
     name = source->name;
-    const SceneTransform* sm = &source->local;
     glow = glowSprite;
     flare = flareSprite;
-    local = *sm;
-    local.m[12] = source->position.x;
-    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
-    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
-    int ty = *(int*)&source->position.y;
-    *(volatile int*)&type = 5;
-    *(int*)&local.m[13] = ty;
-    local.m[14] = source->position.z;
+    // 2026-12-24 (iteration 344): whole assignments, the matrix read without a pointer of our own: the int copy of y and the volatile store of the type (tagged) are gone. Previous lines: commit 6b33af1f.
+    local = source->local;
+    type = 5;
+    local.position = source->position;
     SceneNode* above = source->parent;
     if (above) {
         TmpLV tmp(above);
         tmp.m[14] = above->position.z;
         local.Multiply(&tmp);
     }
-    CopyTranslation(position, local);
+    position = local.translation();
     ClearTriple(&local.m[12]);
     SetCullSphere(boundsA, boundsA.c, 3.0f);
     EnableCull(boundsA);

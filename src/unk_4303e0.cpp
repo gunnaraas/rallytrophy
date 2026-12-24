@@ -414,8 +414,6 @@ void Game::BuildFrontEnd()
 
 // std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
 // _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
 
 ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
@@ -1252,14 +1250,7 @@ public:
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
 #endif
-// 2026-12-23 (iteration 321): RunArcade uses them too, for the player and the five opponents (three uses each).
-// fakematch: one-use inline setters; they serialise the new-player stores (load, store, load, store) as in the original.
-class G7_Player : public Player {
-public:
-    void SetNationality(int v) { nationality = v; }
-    void SetCarModel(int v) { carModel = v; }
-    void SetAutomaticGears(int v) { automaticGears = v; }
-};
+// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit 6b33af1f.
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
 // 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
@@ -1278,6 +1269,8 @@ public:
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
+// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit 6b33af1f.
+static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1][leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
 // Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
@@ -1410,9 +1403,9 @@ int Game::StartRace()
         for (i = 0; i < g_options.playerCount; i++) {
             Player* player = new Player(i + 1, 0);
             player->SetName(g_options.playerNames[i]);
-            ((G7_Player*)player)->SetNationality(g_options.playerNationalities[i]); // fakematch: see G7_Player
-            ((G7_Player*)player)->SetCarModel(carModel[i] + 1);
-            ((G7_Player*)player)->SetAutomaticGears(automaticGears[i]);
+            player->SetNationality(g_options.playerNationalities[i]);
+            player->SetCarModel(carModel[i] + 1);
+            player->SetAutomaticGears(automaticGears[i]);
             player->CreateCar();
             player->active = 0;
             race.AddPlayer(player);
@@ -1762,19 +1755,19 @@ int Game::RunArcade()
     if (!resumed) {
         Player* p = new Player(1, 0);
         p->SetName(g_options.playerNames[0]);
-        ((G7_Player*)p)->SetNationality(g_options.playerNationalities[0]);
-        ((G7_Player*)p)->SetCarModel(carModel + 1);
+        p->SetNationality(g_options.playerNationalities[0]);
+        p->SetCarModel(carModel + 1);
         p->startSlot = 6;
-        ((G7_Player*)p)->SetAutomaticGears(automaticGears);
+        p->SetAutomaticGears(automaticGears);
         p->CreateCar();
         mode.AddPlayer(p);
         for (k = 0; k < 5; k++) {
             Player* ai = new Player((int)"data/AI/ai1.ini");
-            ((G7_Player*)ai)->SetCarModel(g_opponentCarModels[g_options.difficulty][k]);
-            ((G7_Player*)ai)->SetAutomaticGears(1);
+            ai->SetCarModel(g_opponentCarModels[g_options.difficulty][k]);
+            ai->SetAutomaticGears(1);
             ai->startSlot = k + 1;
             ai->SetName(g_opponents[g_options.difficulty][k].name);
-            ((G7_Player*)ai)->SetNationality(g_opponents[g_options.difficulty][k].nationality);
+            ai->SetNationality(g_opponents[g_options.difficulty][k].nationality);
             mode.AddPlayer(ai);
         }
     }
@@ -1862,8 +1855,7 @@ int Game::RunArcade()
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
-                int tyres = g_arcadeTyreDynamics[rally - 1][leg]; // fakematch: one-use locals (2026-12-23)
-                mode.SetTyreDynamics(tyres);
+                mode.SetTyreDynamics(ArcadeTyres(rally, leg));
                 mode.SendGrid(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
@@ -2932,8 +2924,6 @@ void Game::DrawMainMenu(int noPresent)
 // 2026-12-24 (iteration 343): G15_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
 
 // A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): G15_Str (unused) is retired. Previous lines: commit f36ec135.
 
 // ---- Group G16 (draft GG) ----

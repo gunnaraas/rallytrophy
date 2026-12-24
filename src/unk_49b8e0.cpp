@@ -604,7 +604,7 @@ float AIDriver::UpdatePathTarget()
     racingLinePoint.x = n.x * racingLineOffset + pathPoint.x;
     racingLinePoint.z = n.z * racingLineOffset + pathPoint.z;
 
-    // 2026-12-23 (iteration 318): fakematch: n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
+    // (tag removed 2026-12-24, iteration 344: the original's unwind states and slot show one object for both values) 2026-12-23 (iteration 318): n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
     // a separate object would need a ninth state), as UpdatePredictedTarget does with its n. Previous lines: commit 66df2da8.
     n = racingLinePoint - *POS;
     n.y = 0;

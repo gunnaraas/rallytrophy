@@ -195,6 +195,9 @@ public:
     float load;                        // 0x2ac
     // 2026-12-23 (iteration 319): InvRadius() added; Axle() / Up() / Forward() retired (they doubled SceneNode::local.Row(0 / 1 / 2)). Previous lines: commit 729ce7f3.
     float InvRadius() const { return invRadius; }
+    float GetSlipAngle() const { return slipAngle; } // 2026-12-24 (iteration 344): inferred: Car::UpdateSounds copies the three values as an accessor's result; names ours
+    float GetLonSlipSpeed() const { return lonSlipSpeed; }
+    float GetLatSlipSpeed() const { return latSlipSpeed; }
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
     struct WheelTyreSurface* surface;                       // 0x2b0
 #if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment

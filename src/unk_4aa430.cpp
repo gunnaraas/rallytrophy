@@ -449,6 +449,9 @@ void WrappedGlyphFont::Load(const char* name)
 
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
+// World position of a box point: the point times the rotation rows of m, plus the translation t.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 {
     __asm {

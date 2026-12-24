@@ -404,7 +404,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 #if 0 // 2026-12-15 (iteration 231): renamed, see the next line
     ScenePoint unused; // fakematch: the original unwind map has a storage-less destructible local here (EH state 4)
 #endif
-    ScenePoint p; // fakematch: 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
+    ScenePoint p; // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
     for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
         ScenePoint* pa = &headT->v[0]->position;
         ScenePoint* p1 = &headT->v[1]->position;

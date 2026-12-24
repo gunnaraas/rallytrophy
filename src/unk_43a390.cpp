@@ -563,18 +563,9 @@ void LobbyScreen::Layout()
 // 2026-12-23 (iteration 321): the members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register
 // web of its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads show it. They
 // also give the inliner's count of call sites, which decides where std::string's _Eos is expanded (see the comment of Draw).
-inline int RallyInfo(const NetSession* session, int index) { return session->m_rallyInfo[index]; }
-inline int IsHost(const NetRace* race) { return race->m_host; }
+// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit 6b33af1f.
 // The start button's text id: 0x12f once the start / ready message was sent.
 inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
-// fakematch: 2026-12-23 (iteration 321): one use each (they belong in NetSession, Player and MenuScreen; header wish).
-inline int GhostMode(const NetSession* session) { return session->m_ghostMode; }
-inline int Damage(const NetSession* session) { return session->m_damage; }
-inline int Cars(const NetSession* session) { return session->m_cars; }
-inline int KickoutTime(const NetSession* session) { return session->m_kickoutTime; }
-inline int IsJoined(const NetSession* session) { return session->m_joined; }
-inline int Nationality(const Player* player) { return player->nationality; }
-inline int CarModel(const Player* player) { return player->carModel; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
 // FUNCTION: RALLYTROPHY 0x43b1d0
@@ -636,12 +627,12 @@ void LobbyScreen::Draw(int noPresent)
                 Player* p = net->m_players[i];
                 LobbyEntry* out = &entries[i];
                 strcpy(out->name, p->name);
-                out->nationality = Nationality(p);
+                out->nationality = p->GetNationality();
                 int st = p->state;
                 out->state = st;
                 out->ping = net->GetLatency(p);
                 if (st == 2) {
-                    out->carModel = CarModel(p);
+                    out->carModel = p->GetCarModel();
                 }
             }
             net->Unlock();
@@ -706,43 +697,43 @@ void LobbyScreen::Draw(int noPresent)
             // Session description, one "label: value" line per row.
             line = GetText(0x19);
             line += ": ";
-            line += GetText(RallyInfo(g_netSession, 0) + 0xb4);
+            line += GetText(g_netSession->GetRallyInfo(0) + 0xb4);
             big->Print(g_renderDevice, colF, rowY, line.c_str(), 0, 1.0f, 1.0f);
             float y = rowY + rowH;
             line = GetText(0x133);
             line += ": ";
-            if (RallyInfo(g_netSession, 2)) {
+            if (g_netSession->GetRallyInfo(2)) {
                 line += GetText(0x2a);
                 line += " ";
             }
-            line += GetText(g_rallyOptionTextIds[RallyInfo(g_netSession, 3)]);
+            line += GetText(g_rallyOptionTextIds[g_netSession->GetRallyInfo(3)]);
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x1a);
             line += ": ";
             char buf[32];
-            itoa(RallyInfo(g_netSession, 1), buf, 10);
+            itoa(g_netSession->GetRallyInfo(1), buf, 10);
             line += buf;
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11a);
             line += ": ";
-            line += GetText(g_ghostModeTextIds[GhostMode(g_netSession)]);
+            line += GetText(g_ghostModeTextIds[g_netSession->GetGhostMode()]);
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x119);
             line += ": ";
-            line += GetText(g_damageTextIds[Damage(g_netSession)]);
+            line += GetText(g_damageTextIds[g_netSession->GetDamage()]);
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11c);
             line += ": ";
-            line += GetText(g_carsTextIds[Cars(g_netSession)]);
+            line += GetText(g_carsTextIds[g_netSession->GetCars()]);
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
             y += rowH;
             line = GetText(0x11b);
             line += ": ";
-            line += g_kickoutTexts[KickoutTime(g_netSession)];
+            line += g_kickoutTexts[g_netSession->GetKickoutTime()];
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }
 
@@ -757,8 +748,8 @@ void LobbyScreen::Draw(int noPresent)
             status = GetText(0x120);
             break;
         case 1:
-            if (IsJoined(g_netSession)) {
-                if (!IsHost(net)) {
+            if (g_netSession->IsJoined()) {
+                if (!net->IsHost()) {
                     status = GetText(0x11e);
                 } else {
                     status = GetText(0x11d);
@@ -788,7 +779,7 @@ void LobbyScreen::Draw(int noPresent)
                 text->Print(g_renderDevice, bx, by, GetText(0x2c), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                if (IsHost(net)) {
+                if (net->IsHost()) {
                     text->Print(g_renderDevice, bx, by, GetText(ReadyText(this, 0x7d)), 0, 1.0f, 1.0f);
                 } else {
                     text->Print(g_renderDevice, bx, by, GetText(ReadyText(this, 0x17)), 0, 1.0f, 1.0f);

@@ -153,33 +153,26 @@ struct LensMat : SceneTransform {
         m[11] = camera->previous.m[11];
         m[15] = camera->previous.m[15];
     }
-    __forceinline void SetPos(const float* p)
-    {
-        m[12] = p[0];
-        m[13] = p[1];
-        m[14] = p[2];
-    }
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
 static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 {
     LensMat lens(camera);
-    lens.SetPos(&camera->previousPosition.x);
+    lens.position = camera->previousPosition;
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
-    const float (&L)[16] = lens.m; // fakematch: alias ranks the translation loads first (x87 operand order)
+    // 2026-12-24 (iteration 344): the products are plain since the position is assigned as a vector; two split products and an array reference (all tagged) are gone. Previous lines: commit 6b33af1f.
+    const float* L = lens.m;
     float t0 = L[12] * L[0];
     t0 += L[14] * L[2];
     t0 += L[13] * L[1];
     cam.m[12] = -t0;
-    float t1 = L[4]; // fakematch: split product keeps m4 before m12
-    t1 *= L[12];
+    float t1 = L[12] * L[4];
     t1 += L[14] * L[6];
     t1 += L[13] * L[5];
     cam.m[13] = -t1;
-    float t2 = L[8]; // fakematch: split product keeps m8 before m12
-    t2 *= L[12];
+    float t2 = L[12] * L[8];
     t2 += L[14] * L[10];
     t2 += L[13] * L[9];
     cam.m[14] = -t2;

@@ -173,8 +173,8 @@ static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.
 static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
 static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + a[1] * b.y + a[0] * b.x; }
 static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
-// fakematch: 2026-12-23 (iteration 333): the sweep's one sign test (the original compares the float's bits) as a helper; only its symbol count matters.
-static inline int NotPositive(const float& f) { return *(int*)&f <= 0; }
+// 2026-12-24 (iteration 344): FloatBits as in the collision units (was NotPositive, tagged for its symbol count): the original compares the bits. Previous lines: commit 6b33af1f.
+static inline int FloatBits(const float& f) { return *(const int*)&f; }
 #if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };
 #endif
@@ -250,7 +250,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                         // rec->normal[1] + t2, t2 = s[6] * rec->normal[0] + t2,`, `den = s[2] * rec->normal[2] + s[1] * rec->normal[1] + s[0] *
                         // rec->normal[0];`.
                         // 2026-12-22 (iteration 307): the tests leave through `continue` (were nested ifs: commit 75f23497).
-                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), NotPositive(d))))
+                        if (!(twoSided != 0 || (d = DotZYX(rec->normal, seg->dir), FloatBits(d) <= 0)))
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;

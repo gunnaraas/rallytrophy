@@ -46,8 +46,6 @@ struct ModelUploadVertexUV {
     float u, v;                        // 0x1c
     float u2, v2;                      // 0x24
 };
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members (were ptr, size, capacity) and the destructor's TidyIn are the
 // shared XStringRep (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of
 // the real destructor called through a cast. No function uses this stand-in at present (no bytes involved). Old lines:

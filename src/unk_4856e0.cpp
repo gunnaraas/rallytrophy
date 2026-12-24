@@ -862,8 +862,6 @@ int FormatHudText(const char* format, ...)
 
 // std::string whose _Grow, _Eos and append(s, n) the original calls out of line
 // (0x402980, 0x402960, 0x403ba0) while it inlines the copy between them.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 340): two users left. DrawLapCounter 0x487b50: with std::string and MenuPoint 25 bytes differ (one call expanded inline).
 // PauseMenu 0x48cf80: 569 bytes (2120 instead of 2145); about two inline sites are missing after the lap time texts (site 42 and up).
 // 2026-12-24 (iteration 343): retired, both are exact with std::string: DrawLapCounter with LimitTo (two inline sites after the last append), PauseMenu
@@ -2181,10 +2179,8 @@ int RaceMode::PointsScreen(int award)
         int scored = count < 6 ? count : 6;
         for (int i = 0; i < scored; i++) {
             Player* p = g_sortedPlayers[i];
-            int old = p->points;
-            // fakematch: 2026-12-23: the named sum; `p->unk1a54 = old + DAT_004ff054[i];` leaves `this` in a register.
-            int sum = old + g_championshipPoints[i];
-            p->points = sum;
+            int old = p->GetPoints();
+            p->SetPoints(old + g_championshipPoints[i]); // 2026-12-24 (iteration 344): through the accessor. Previous lines: commit 6b33af1f.
         }
         qsort(g_sortedPlayers, count, 4, CompareBy1a54);
         for (int k = 0; k < g_sortedPlayerCount; k++) {

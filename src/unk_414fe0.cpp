@@ -91,6 +91,8 @@ static __forceinline double SumSq(double z, double y) { double yy = y * y; retur
 // Exact through three fakematch shapes: x*x as a shared double, the float-cast compare (fcomp dword), and SumSq
 // computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
 // 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
+// 2026-12-24 (iteration 344, ~90 compiles). LEAD, not merged: `if (d.SquaredLength() > 100.0f)` and `d.Length() + trackPoints[i].distance`, no steering at all, is the right size
+// and 4 bytes off: Length() squares z before y, the original y before z. The order of the terms in Length() does not change that; what does is not known.
 // History: analysis/history/unk_414750.md
 // 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
 void Stage::AddPoint()
@@ -338,6 +340,9 @@ inline void PlaceTransform(const float* point, const float* matrix, float* resul
     __asm fstp dword ptr [eax+4]
 }
 
+// cresult = ca x cb.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 inline void PlaceCross(const float* ca, const float* cb, float* cresult)
 {
     __asm mov ecx, ca
@@ -683,8 +688,6 @@ extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
 // first appends out of line, then appends expanded around _Grow (0x402980) / _Eos (0x402960) calls, and the
 // in-loop assign/append expanded with _Eos inline.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
 
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.

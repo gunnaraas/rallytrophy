@@ -4,6 +4,8 @@
 // same hand-written inline-assembler helpers (iteration 172 split of the merged unk_4ba440.cpp).
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Xform(float* o, const float* p, const float* m)
 {
     __asm {
@@ -49,6 +51,9 @@ inline void Xform(float* o, const float* p, const float* m)
     }
 }
 
+// The same with the result written over the point: the original stores through ecx, the point, and loads no result pointer (0x4ba6d9).
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void XformSelf(float* o, const float* p, const float* m)
 {
     __asm {
@@ -94,6 +99,8 @@ inline void XformSelf(float* o, const float* p, const float* m)
 }
 
 // Vector times the rotation part of the matrix.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Rot(float* o, const float* p, const float* m)
 {
     __asm {

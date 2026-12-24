@@ -503,6 +503,9 @@ static inline void SetAffineColumn(SceneTransform& out)
     out.m[3] = out.m[7] = out.m[11] = 0.0f;
     out.m[15] = 1.0f;
 }
+// The assembly in the body is forward = right x up of the shadow view, at 0x471390.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 // FUNCTION: RALLYTROPHY 0x470940
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
 // 2026-12-23 (iteration 332): 15 -> EXACT (3336 bytes, x87check 0 of 54). Traced and computed: (1) light tests 1 and 2: exactly six symbols between dir (9) and fwd

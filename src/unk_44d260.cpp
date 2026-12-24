@@ -3,7 +3,7 @@
 // SaveRelay, SaveStats).
 #include "nullstr.h"
 #include <string>
-// 2026-12-14 (iteration 180) fakematch: declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-14 (iteration 180) declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
 // 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.
 #include "unk_45e480.h"
 #include "unk_481390.h"
@@ -499,9 +499,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
-// fakematch: 2026-12-24 (iteration 341): stands for an inline accessor of Player::maxSpeed; the plain member goes through edx instead of the x87
-// stack (SaveStats: 69 bytes, 4 differ).
-inline float FB3_PassFloat(float v) { return v; }
+// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit 6b33af1f.
 
 // FUNCTION: RALLYTROPHY 0x44e650
 // 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
@@ -516,7 +514,7 @@ void SaveGame::SaveStats()
         index += 2;
     }
     step += index;
-    body.topSpeed[step - 1] = FB3_PassFloat(player->maxSpeed);
+    body.topSpeed[step - 1] = player->GetMaxSpeed();
     memcpy(body.splitTimes[step - 1], &player->splitTimes[1], sizeof(body.splitTimes[0]));
 }
 

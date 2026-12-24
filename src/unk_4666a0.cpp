@@ -575,10 +575,10 @@ void Car::UpdateSounds(int dt)
             Wheel* w = &wheel[i];
             if (w->active) {
                 sum68 += w->lonSlipRatio;
-                // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the three temps are the members in parentheses (redundant parentheses keep the value's own x87 copy). Previous lines: commit 4b5812f9.
-                sum64 += (w->slipAngle);
-                sum6c += (w->lonSlipSpeed);
-                sum70 += (w->latSlipSpeed);
+                // 2026-12-24 (iteration 344): the three slips through accessors of the wheel (were members in parentheses). Previous lines: commit 6b33af1f.
+                sum64 += w->GetSlipAngle();
+                sum6c += w->GetLonSlipSpeed();
+                sum70 += w->GetLatSlipSpeed();
                 n++;
             }
         }

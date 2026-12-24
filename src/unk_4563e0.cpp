@@ -608,7 +608,7 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 }
 
 // Field of view of a camera zone.
-// fakematch: 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
 // fld / fstp); one level (zone->Fov() or zone->fov) becomes an integer move. A local copy inside Camera::Fov() itself gives the same
 // bytes here but costs StageConfigLoader::LoadConfig 0x411600 3 bytes.
 // 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again. Old text:
@@ -620,7 +620,7 @@ inline float G2_ZoneFov(Camera* zone)
 #endif
 
 // Sets the sphere of a collision query.
-// fakematch: 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
+// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
 // stores (traced); they place `limit = 0x11` and the box corners before the call's pushes as in the original.
 // 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox. Old text:
 #if 0

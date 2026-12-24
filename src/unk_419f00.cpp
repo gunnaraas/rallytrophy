@@ -605,6 +605,9 @@ inline void ColTransform(float* result, const float* point, const float* matrix)
     __asm fstp dword ptr [eax+4]
 }
 
+// cresult = ca x cb.
+// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 inline void ColCross(const float* ca, const float* cb, float* cresult)
 {
     __asm mov ecx, ca

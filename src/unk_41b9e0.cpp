@@ -36,6 +36,8 @@ static inline const Vec3* Addr(const Vec3& v) { return &v; }
 
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Xform(float* o, const float* p, const float* m)
 {
     __asm {
@@ -82,6 +84,8 @@ inline void Xform(float* o, const float* p, const float* m)
 }
 
 // Vector times the rotation part of the matrix.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Rot(float* o, const float* p, const float* m)
 {
     __asm {
@@ -701,6 +705,9 @@ void PhysBody::SetCollision3(CollisionPart* part)
 // Car body vs. triangle-list collision.
 
 
+// Point times the rotation rows of the matrix, plus a separate translation.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void Xform(float* result, const float* point, const float* matrix, const float* trans)
 {
     __asm {
@@ -908,7 +915,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             CPlane cc;
             CPlane planes[6];
             ScenePoint p;
-            // fakematch: 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
+            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
             // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
             Vec3 v;
             // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
@@ -1679,7 +1686,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     ct = elems;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            // fakematch: 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
+            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
             Vec3 unused3;
             Vec3 m;
             Vec3 dir = ct->dir;

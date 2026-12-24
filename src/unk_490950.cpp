@@ -310,10 +310,9 @@ void Player::CreateCar()
         ai = new AIDriver(this);
     }
 
-    int isLocal = local; // fakematch: copy of local; gives the original's register ranking (mode=esi, setup=ebp)
     int a = g_detail.effects, b = g_detail.reflections, mode = 0, flag = 1, index;
     CarTextureCache* setup;
-    if (isLocal) {
+    if (IsLocal()) { // 2026-12-24 (iteration 344): the accessor (was a copy of the member, tagged as steering). Previous lines: commit 6b33af1f.
         index = g_detail.player;
         setup = &g_game->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
         mode = 1;

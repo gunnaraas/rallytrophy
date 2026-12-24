@@ -39,8 +39,6 @@ extern NetRace* DAT_00501450;
 // Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
 // can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the
 // out-of-line call (the target has it), hence a class of its own. See study/FINDINGS.md.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 322): ReplayPath is retired, Load uses std::string. Previous lines: commit 0ef44b3d.
 
 // FUNCTION: RALLYTROPHY 0x403c90
@@ -98,8 +96,6 @@ struct CarRecord {
     int splitTimes[90];
     int results[10];
     int resultCount, stagePlace, bestLapTime, startSlot;
-    // fakematch: 2026-12-23 (iteration 322): one-use accessor; the distance is copied as a float (fld / fstp) in the original, a plain member read gives mov / mov.
-    float GetMaxSpeed() const { return maxSpeed; }
 };
 // 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
 // Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot). Old text:
@@ -258,7 +254,7 @@ bool ReplayFiles::Load(int index)
                 f->Read(&rec, 0x1d4);
                 car->SetName(rec.r.name);
                 car->nationality = rec.r.nationality;
-                car->maxSpeed = rec.r.GetMaxSpeed();
+                car->SetMaxSpeed(rec.r.maxSpeed);
                 for (j = 0; j < 90; j++)
                     car->splitTimes[j + 1] = rec.r.splitTimes[j];
                 car->automaticGears = rec.r.automaticGears;
@@ -409,9 +405,8 @@ void ReplayFiles::WriteState(Player* p, File* f)
     memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
     memcpy(rec.block, &p->splitTimes[1], 0x168);
-    // 2026-12-14: the member form p->unk1a20 copies with mov; the original loads it with fld (hoisted), only the raw cast does
-    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member in parentheses is the fld; the raw cast is gone. Previous lines: commit 4b5812f9.
-    rec.d = (p->maxSpeed);
+    // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit 6b33af1f.
+    rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
     rec.h = p->bestLapTime;
     rec.i = p->startSlot;

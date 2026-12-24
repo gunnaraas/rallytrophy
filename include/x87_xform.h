@@ -48,6 +48,8 @@ inline void X87Xform(float* o, const float* p, const float* m)
 
 
 // Same, with the translation read from t instead of m[12..14].
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
 inline void X87XformT(float* o, const float* p, const float* m, const float* t)
 {
     __asm {

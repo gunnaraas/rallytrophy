@@ -301,8 +301,6 @@ struct AnimTraceView {
 #endif
 
 // Path strings of PropStage::Load: assign (0x4024f0) and append (0x403ba0) out of line, destructor 0x430720.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
 // (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
 // destructor called through a cast. Every function of this file identical (Stage::FUN_00417540 1480, raw insdiff unchanged).
@@ -377,7 +375,7 @@ void Stage::Load()
             tex += "textures/";
             // 2026-12-15 (iteration 228): the model file is ModelFile; list98 is the same 0x14-byte list as List<Sprite*> (the class's own member would be
             // List<Sprite*>, but ~Stage 0x40ebc0 then builds 1974 bytes instead of 1975: the StList stand-in stays until src/unk_40c790.cpp's loop is adapted).
-            // fakematch: 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
+            // (tag removed 2026-12-24, iteration 344: the cast went in iteration 246, see the next line) 2026-12-15 (iteration 228) StList<StNodeD> stand-in cast, see the note above and analysis/NOTES.md iteration 228.
             // 2026-12-16 (iteration 246): ModelFile takes CarList<Sprite*>* (include/car_list.h); the stand-in cast was `(List<Sprite*>*)&list98`.
             ModelFile m(model.c_str(), tex.c_str(), &texCache, &stageMaterials, 0);
             MeshSet* a = new MeshSet;
@@ -517,7 +515,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
 #endif
             animalDistance = 0.0f;
             animalPhase = 0.0f;
-            // fakematch: 2026-12-23 (iteration 315): reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
+            // (tag removed 2026-12-24, iteration 344: this is the author's plain line; the note is about what the compiler made of it) 2026-12-23 (iteration 315): reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
             // above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y. A port must keep that y.
             animalDir.y = 0.0f;
             animalRecord = idx;

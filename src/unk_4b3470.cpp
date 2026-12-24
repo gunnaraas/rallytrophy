@@ -97,6 +97,8 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
 // Matches: Eberly's det/t/tmp0/tmp1 variables (t keeps fewer counted references, so s takes the 0x40 slot), a float
 // inv, fresh locals for each out partial sum, and tagged store-order/bracketing variants that steer VC6's tail merging.
 // History: analysis/history/unk_4b3050.md
+// 2026-12-24 (iteration 344): the leaves in one spelling, that of the published algorithm (Eberly, distance from a point to a triangle): the different brackets and store orders were not
+// needed any more (three tags removed). Previous lines: commit 6b33af1f.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     ScenePoint diff = *(ScenePoint*)origin - *(ScenePoint*)point;
@@ -115,26 +117,24 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (t < 0.0f) {
                 if (d < 0.0f) {
                     t = 0.0f;
-                    if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+                    if (-d >= a) { s = 1.0f; r = a + 2.0f * d + dist; }
                     else { s = -(d / a); r = s * d + dist; }
                 } else {
                     s = 0.0f;
-                    // fakematch: the two `s = 0` groups differ only in this store order (and the -e >= c leaves in their
-                    // parentheses), so VC6 shares the -e >= c test between them but keeps each e >= 0 fragment, as the original.
-                    if (e >= 0.0f) { r = dist; t = 0.0f; }
-                    else if (-e >= c) { t = 1.0f; r = (e + e + dist) + c; }
+                    if (e >= 0.0f) { t = 0.0f; r = dist; }
+                    else if (-e >= c) { t = 1.0f; r = c + 2.0f * e + dist; }
                     else { t = -(e / c); r = t * e + dist; }
                 }
             } else {
                 s = 0.0f;
                 if (e >= 0.0f) { t = 0.0f; r = dist; }
-                else if (-e >= c) { t = 1.0f; r = (e + e + dist) + c; }
+                else if (-e >= c) { t = 1.0f; r = c + 2.0f * e + dist; }
                 else { t = -(e / c); r = t * e + dist; }
             }
         } else if (t < 0.0f) {
             t = 0.0f;
             if (d >= 0.0f) { s = 0.0f; r = dist; }
-            else if (-d >= a) { s = 1.0f; r = (d + d + dist) + a; }
+            else if (-d >= a) { s = 1.0f; r = a + 2.0f * d + dist; }
             else { s = -(d / a); r = s * d + dist; }
         } else {
             float inv = (float)(1.0 / det);
@@ -148,12 +148,11 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp1 > tmp0) {
                 numer = tmp1 - tmp0;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                if (numer >= denom) { s = 1.0f; t = 0.0f; r = a + 2.0f * d + dist; }
                 else { s = numer / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 s = 0.0f;
-                // fakematch: the three `t = 1` leaves use three bracketings of the same sum so VC6 does not merge them
-                if (tmp1 <= 0.0f) { t = 1.0f; r = e + e + dist + c; }
+                if (tmp1 <= 0.0f) { t = 1.0f; r = c + 2.0f * e + dist; }
                 else if (e >= 0.0f) { t = 0.0f; r = dist; }
                 else { t = -(e / c); r = t * e + dist; }
             }
@@ -163,20 +162,20 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
             if (tmp1 > tmp0) {
                 numer = tmp1 - tmp0;
                 denom = (a - (b + b)) + c;
-                if (numer >= denom) { t = 1.0f; s = 0.0f; r = e + e + dist + c; }
+                if (numer >= denom) { t = 1.0f; s = 0.0f; r = c + 2.0f * e + dist; }
                 else { t = numer / denom; s = 1.0f - t; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             } else {
                 t = 0.0f;
-                if (tmp1 <= 0.0f) { s = 1.0f; r = d + d + dist + a; }
+                if (tmp1 <= 0.0f) { s = 1.0f; r = a + 2.0f * d + dist; }
                 else if (d >= 0.0f) { s = 0.0f; r = dist; }
                 else { s = -(d / a); r = s * d + dist; }
             }
         } else {
             t = ((e + c) - b) - d;
-            if (t <= 0.0f) { s = 0.0f; t = 1.0f; r = (e + e) + dist + c; } // fakematch: bracketing, see above
+            if (t <= 0.0f) { s = 0.0f; t = 1.0f; r = c + 2.0f * e + dist; }
             else {
                 denom = (a - (b + b)) + c;
-                if (t >= denom) { s = 1.0f; t = 0.0f; r = d + d + dist + a; }
+                if (t >= denom) { s = 1.0f; t = 0.0f; r = a + 2.0f * d + dist; }
                 else { s = t / denom; t = 1.0f - s; r = ((t*c + s*b + (e + e)) * t + (t*b + s*a + (d + d)) * s) + dist; }
             }
         }
