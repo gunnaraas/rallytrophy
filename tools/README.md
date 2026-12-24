@@ -10,6 +10,7 @@ They expect locally supplied game files and toolchain components; see
 - [`match.py`](match.py): compile source files and compare every marked
   function with the locally supplied PE. Pass source paths for a focused check;
   use `--quiet` for concise output.
+  With `RT_EXTRA_FLAGS=/DRT_LAYOUT_CHECKS` it also compiles the size and offset checks of the classes: only `COMPILE FAILED 0` counts in that run.
 - [`objcmp.py`](objcmp.py): compare one compiled COFF function against a PE
   range; normally called by `match.py`.
 - [`reloccheck.py`](reloccheck.py): relocation-target audit, the check `objcmp.py` leaves out (it masks

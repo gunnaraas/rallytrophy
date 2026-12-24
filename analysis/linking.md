@@ -1,5 +1,8 @@
 # Linking the whole program
 
+**2026-12-24, iteration 343:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 33 stand-ins (29 alias, 4 folded).
+.rdata 65849 of 65854 bytes, .data 84471 of 86191; with the function order forced, 4 distance differences (+16 and -32 bytes). Numbers further down are older where they differ.
+
 State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
 `match.py`); `--list PART|all` prints what is behind each number. **The linked file must not be shared (it holds the game's data).** It was
 first started on 2026-12-24: see "Running the linked program".
