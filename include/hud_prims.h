@@ -1,5 +1,5 @@
-/* Small UI value classes the menu loaders (src/unk_43d770.cpp ... src/unk_4303e0.cpp) share. Include after
- * nullstr.h, <string> and unk_481390.h (HudPoint).
+/* Small UI value classes the menu loaders (src/player_name_menu.cpp ... src/game.cpp) share. Include after
+ * nullstr.h, <string> and race.h (HudPoint).
  * 2026-12-15 (iteration 203): replaces the per-file copies (A3_Point, B3_Point, G10_Point, H1c_Point, ... , H2b_WarpPoint,
  * G13_WarpPoint, ..., B3_String, G10_String, H1c_String, H3c_String). */
 #ifndef HUD_PRIMS_H

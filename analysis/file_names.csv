@@ -1,0 +1,266 @@
+old,new,basis,description
+src/unk_401000.cpp,src/format_decimal.cpp,function of the code,FormatOneDecimal: a float as text with one decimal
+src/unk_4010f0.cpp,src/file_cipher.cpp,function of the code,Cipher: the XXTEA cipher of the game's files (header file_cipher.h)
+src/unk_401270.cpp,src/rec_pool.cpp,our inferred class name,"RecPool: the records of a replay or ghost car, recorded, saved and loaded"
+src/unk_401c10.cpp,src/mesh_set.cpp,our inferred class name,MeshSet: a set of key-frame meshes and the interpolation between them
+src/unk_402c90.cpp,src/hash_map.cpp,our inferred class name,HashMap: pooled 256-bucket map from an unsigned key to an int
+src/unk_403190.cpp,src/debug_overlay.cpp,our inferred class name,DebugOverlay: zeroed table and an empty text routine of the race loop
+src/unk_403230.cpp,src/load_progress_screen.cpp,function of the code,LoadScreen: the screen with the progress bar while a stage loads
+src/unk_403c90.cpp,src/replay_files.cpp,our inferred class name,ReplayFiles: writes and reads the replay files
+src/unk_409690.cpp,src/bink_video.cpp,our inferred class name,BinkVideo: plays a Bink film into textures
+src/unk_40a640.cpp,src/stage_sign.cpp,our inferred class name,StageSign: a sign beside the road that cars can knock over
+src/unk_40b0c0.cpp,src/trail_queue.cpp,our inferred class name,TrailQueue: queue of fading sprites; the pace-note cells
+src/unk_40b8d0.cpp,src/timed_lists.cpp,our inferred class name,TimedLists: the sorted object lists of a grid cell
+src/unk_40c4f0.cpp,src/unk_40c4f0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_40c520.cpp,src/stage_cell.cpp,function of the code,StageLoader (our class name): constructor and destructor of a cell of the Stage's object grid
+src/unk_40c6f0.cpp,src/sample_holder.cpp,our inferred class name,SampleHolder: owns one sound sample
+src/unk_40c790.cpp,src/stage.cpp,our inferred class name,"Stage: constructor, loading, configuration, environment, grid and drawing"
+src/unk_4147f0.cpp,src/stage_derived.cpp,our inferred class name,"StageDerived: a grid reference to a scene node, derived from StageBase"
+src/unk_414fe0.cpp,src/stage_sounds.cpp,function of the code,Stage: ambient and surface sounds; also its checkpoints and pace-note lookup
+src/unk_416df0.cpp,src/stage_base.cpp,our inferred class name,StageBase: a grid reference to a scene node
+src/unk_416f30.cpp,src/stage_animals.cpp,function of the code,Stage: the animals on their paths; also the stage's save block and replay mode
+src/unk_4182e0.cpp,src/bounds_tree.cpp,our inferred class name,BoundsNode and BoundsTree: bounding-box tree over the triangles of a mesh
+src/unk_418760.cpp,src/tri_collector.cpp,our inferred class name,TriCollector: collects the triangles near a sphere and casts against them
+src/unk_419f00.cpp,src/col_model.cpp,our inferred class name,ColModel: the collision model
+src/unk_41b7f0.cpp,src/col_holder.cpp,our inferred class name,ColHolder: a collision model with its bounds in the world
+src/unk_41b9e0.cpp,src/car_body.cpp,our inferred class name,"CarBody: rigid body, integration, collision and contact response"
+src/unk_420490.cpp,src/car_select_menu.cpp,function of the code,StageScreen (our class name): the car selection screen (data/menu/carmenu.ini)
+src/unk_4243b0.cpp,src/control_menu.cpp,function of the code,MenuScreen8DC: the controls screen (data/menu/controlmenu.ini)
+src/unk_425d80.cpp,src/credits.cpp,function of the code,the credits: text parser and screen
+src/unk_4266c0.cpp,src/game_mode_menu.cpp,function of the code,GameScreen2DD4: the choice of the game mode (data/menu/gamemodemenu.ini)
+src/unk_427600.cpp,src/game_settings_menu.cpp,function of the code,"GameScreen11A4: players, difficulty, laps (data/menu/gamesettingsmenu.ini)"
+src/unk_4295c0.cpp,src/graphics_menu.cpp,function of the code,MenuScreen2A8: the graphics options (data/menu/graphicsmenu.ini)
+src/unk_42c2b0.cpp,src/high_score_menu.cpp,function of the code,GameScreen1E9C: the high-score tables (data/menu/highscorebox.tga)
+src/unk_42e930.cpp,src/load_game_menu.cpp,function of the code,GameScreen24FC: the list of saved games to load
+src/unk_4303e0.cpp,src/game.cpp,our inferred class name,Game: the singleton with every menu screen; front end and race flow
+src/unk_437ea0.cpp,src/menu_screen.cpp,our inferred class name,MenuScreen: base class of the menu screens; the menu colours
+src/unk_439080.cpp,src/ui_rect.cpp,our inferred class name,"UIRect: hit rectangle of the menus, and the end point of the last printed text"
+src/unk_439170.cpp,src/network_options_menu.cpp,function of the code,"MenuScreenA48: damage, ghost mode, available cars and kick-out time of a network game"
+src/unk_43a390.cpp,src/lobby_screen.cpp,our inferred class name,LobbyScreen: the lobby of a network game
+src/unk_43c590.cpp,src/menu_manager.cpp,our inferred class name,MenuManager: the options menu with its six screens
+src/unk_43d770.cpp,src/player_name_menu.cpp,our inferred class name,"PlayerNameMenu: the ""Enter your name"" screen"
+src/unk_43f9e0.cpp,src/race_options_menu.cpp,our inferred class name,"RaceOptionsMenu: units, ghost car, wildlife, pace notes (data/menu/racemenu.ini)"
+src/unk_441370.cpp,src/track_select_menu.cpp,our inferred class name,TrackSelectMenu: the choice of rally and stage
+src/unk_445e80.cpp,src/service_menu.cpp,our inferred class name,ServiceMenu: the service area between the stages of a rally
+src/unk_44b930.cpp,src/replay_menu.cpp,our inferred class name,ReplayMenu: the list of saved replays
+src/unk_44d260.cpp,src/save_game.cpp,our inferred class name,SaveGame: the save-game files
+src/unk_44ea60.cpp,src/slot_menu.cpp,our inferred class name,SlotMenu: the list of eight save slots
+src/unk_450ee0.cpp,src/sound_menu.cpp,our inferred class name,SoundMenu: the sound options
+src/unk_452380.cpp,src/bonus_cars.cpp,function of the code,Game: unlocks bonus cars after a race
+src/unk_452530.cpp,src/front_end_videos.cpp,function of the code,Game: the victory film and the films of the countries
+src/unk_452b20.cpp,src/car_animation.cpp,function of the code,"Car: moving parts, springs, wipers and driver, and the loaders of their models"
+src/unk_4563e0.cpp,src/view_manager.cpp,our inferred class name,ViewManager: the cameras that follow a car
+src/unk_4581f0.cpp,src/car_collision.cpp,function of the code,Car: collects the geometry nearby; car against car
+src/unk_458700.cpp,src/car_input.cpp,our inferred class name,"CarInput: the control state of a car, and force feedback"
+src/unk_459230.cpp,src/car_environment_map.cpp,function of the code,Car: draws the environment map of the paintwork
+src/unk_459890.cpp,src/car_damage.cpp,function of the code,"Car: contacts, damage and repair"
+src/unk_45ad10.cpp,src/car_physics.cpp,function of the code,"Car: update, physics step, suspension, brakes"
+src/unk_45dac0.cpp,src/car_sun_factor.cpp,function of the code,Car::SunFactor: is the car in the sun
+src/unk_45de90.cpp,src/car_update_lights.cpp,function of the code,Car::UpdateLights: state and damage of the lamps
+src/unk_45e480.cpp,src/car.cpp,our inferred class name,"Car: constructor, destructor, configuration and texture loaders"
+src/unk_464ab0.cpp,src/car_mirror.cpp,function of the code,Car: the rear-view mirror
+src/unk_4654c0.cpp,src/unk_4654c0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4654f0.cpp,src/car_state.cpp,function of the code,Car: state packets for replays and the network
+src/unk_465e90.cpp,src/car_setup.cpp,function of the code,"Car: tyre data and the gearing, suspension, balance and steering settings"
+src/unk_4666a0.cpp,src/car_sounds.cpp,function of the code,"Car: engine, surface and crash sounds"
+src/unk_468720.cpp,src/car_checkpoints.cpp,function of the code,"Car: checkpoints and laps, stuck detection, respawn"
+src/unk_468c40.cpp,src/car_model_parts.cpp,function of the code,"Car: visible parts, cockpit view, transparent look"
+src/unk_469630.cpp,src/car_render.cpp,function of the code,"Car: drawing, lighting, shadow, effects and gauges"
+src/unk_46a8a0.cpp,src/drivetrain.cpp,our inferred class name,"Drivetrain: engine, clutch, gearbox and differential"
+src/unk_46bb90.cpp,src/car_snapshot.cpp,our inferred class name,CarSnapshot: saved and restored state of a car
+src/unk_46c2c0.cpp,src/wheel.cpp,our inferred class name,Wheel: a wheel with its tyre forces
+src/unk_46d720.cpp,src/spring_follower.cpp,our inferred class name,SpringFollower: a damped spring between two limits
+src/unk_46d830.cpp,src/car_rain.cpp,our inferred class name,CarRain: rain drops on the car body
+src/unk_46e850.cpp,src/unk_46e850.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_46e880.cpp,src/car_light.cpp,our inferred class name,CarLight: the glow sprite of a car lamp
+src/unk_46eec0.cpp,src/city_light.cpp,our inferred class name,CityLight: glow and lens flare of the street lamps
+src/unk_46fa80.cpp,src/water_animator.cpp,our inferred class name,WaterAnimator: the animated textures of water
+src/unk_46fdf0.cpp,src/parallel_shadow.cpp,our inferred class name,"ParallelShadow: the shadow of a car, in a texture or by software"
+src/unk_472c90.cpp,src/rain_effect.cpp,our inferred class name,RainEffect: rain
+src/unk_4741a0.cpp,src/skid_marks.cpp,our inferred class name,SkidMarks: tyre marks on the road
+src/unk_474c50.cpp,src/snow_fall.cpp,our inferred class name,SnowFall: snow
+src/unk_4758b0.cpp,src/sky.cpp,our inferred class name,Sky: the layers of the sky
+src/unk_476490.cpp,src/tex_scroller.cpp,our inferred class name,TexScroller: scrolls the texture of a mesh
+src/unk_4766a0.cpp,src/unk_4766a0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4766d0.cpp,src/window_rain.cpp,our inferred class name,WindowRain: rain drops on the windscreen
+src/unk_477370.cpp,src/wheel_spray.cpp,our inferred class name,WheelSpray: spray behind the wheels
+src/unk_478020.cpp,src/exhaust_smoke.cpp,our inferred class name,ExhaustSmoke: smoke from the exhaust
+src/unk_478870.cpp,src/particle_pool.cpp,our inferred class name,ParticlePool: free list of the particles
+src/unk_478be0.cpp,src/effect.cpp,our inferred class name,Effect: base class of the particle effects and their tables
+src/unk_479170.cpp,src/car_tyre_smoke.cpp,function of the code,CarEmitterB: smoke and dust of sliding tyres (Car::smokeB)
+src/unk_47b4c0.cpp,src/car_debris.cpp,function of the code,CarEmitterC: particles on ballistic paths (Car::debris)
+src/unk_47c3d0.cpp,src/unk_47c3d0.cpp,unknown: keeps its address,two float constants that nothing reads
+src/unk_47c460.cpp,src/car_particles.cpp,our inferred class name,"CarParticles: dust, smoke and gravel of the wheels"
+src/unk_4807d0.cpp,src/single_race.cpp,our inferred class name,SingleRace: race mode for one player
+src/unk_481390.cpp,src/net_race.cpp,our inferred class name,NetRace: race mode for network games
+src/unk_4843e0.cpp,src/net_session.cpp,our inferred class name,NetSession: DirectPlay session and lobby
+src/unk_4856e0.cpp,src/race_mode.cpp,our inferred class name,"RaceMode: base class of the race modes, with the head-up display and the standings"
+src/unk_48f130.cpp,src/replay_race.cpp,our inferred class name,ReplayRace: race mode that plays a replay
+src/unk_48f670.cpp,src/ghost_race.cpp,our inferred class name,GhostRace: race mode against a ghost car
+src/unk_48fe20.cpp,src/record_table.cpp,our inferred class name,RecordTable: the high scores and their file
+src/unk_490950.cpp,src/player.cpp,our inferred class name,Player: a participant of a race
+src/unk_491fb0.cpp,src/race_session.cpp,our inferred class name,RaceSession: the loop of a running race
+src/unk_495640.cpp,src/controller_input.cpp,our inferred class name,ControllerInput: game controllers through DirectInput
+src/unk_49b630.cpp,src/sound_source.cpp,our inferred class name,SoundSource: one playing sound
+src/unk_49b8e0.cpp,src/ai_driver.cpp,our inferred class name,AIDriver: steering and pedals of the computer players
+src/unk_49f910.cpp,src/ai_path.cpp,our inferred class name,AiPath: the racing line of a stage (<stage>.ai)
+src/unk_49fee0.cpp,src/ai_obstacles.cpp,function of the code,AIDriver: finds the cars in the way
+src/unk_4a14e0.cpp,src/ai_node.cpp,our inferred class name,AiNode: a node of the racing line
+src/unk_4a1530.cpp,src/ai_segment.cpp,our inferred class name,AiSegment: a segment of the racing line
+src/unk_4a16a0.cpp,src/unk_4a16a0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4a16d0.cpp,src/unk_4a16d0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4a1700.cpp,src/unk_4a1700.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4a1730.cpp,src/unk_4a1730.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit; that the editor tables were here is a guess"
+src/unk_4a4ab0.cpp,src/unk_4a4ab0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
+src/unk_4a65c0.cpp,src/mesh_list.cpp,our inferred class name,MeshList: the meshes of a model by distance (header mesh_list.h)
+src/unk_4a7d30.cpp,src/fpu_control.cpp,function of the code,the x87 control word (header fpu_control.h) and FastMathTables
+src/unk_4a7f30.cpp,src/spline.cpp,function of the code,Vec3Slot::Spline: Catmull-Rom spline
+src/unk_4a7fd0.cpp,src/texture.cpp,our inferred class name,Texture (header texture.h)
+src/unk_4a8560.cpp,src/sprite.cpp,our inferred class name,Sprite: sprite and material (header sprite.h)
+src/unk_4a8ae0.cpp,src/loading_screen.cpp,our inferred class name,LoadingScreen: a full-screen picture in tiles (header loading_screen.h)
+src/unk_4aa430.cpp,src/glyph_font.cpp,function of the code,WrappedGlyphFont: the bitmap font (header glyph_font.h)
+src/unk_4aaca0.cpp,src/vid_image.cpp,our inferred class name,"VidImage: pictures in memory: load, save, convert, resize"
+src/unk_4acd60.cpp,src/boxes_overlap.cpp,function of the code,BoxesOverlap: do two oriented boxes overlap
+src/unk_4ae4b0.cpp,src/model_cache.cpp,function of the code,ModelCacheState: the cache of models and their buffers (header model_cache.h)
+src/unk_4aed60.cpp,src/texture_cache.cpp,function of the code,TextureCacheState: the cache of textures (header texture_cache.h)
+src/unk_4af230.cpp,src/model_file.cpp,our inferred class name,ModelFile: reads the .bmf models
+src/unk_4b3470.cpp,src/triangle_math.cpp,function of the code,"point, segment and triangle: nearest points, weights, sweep"
+src/unk_4b5140.cpp,src/quat.cpp,our inferred class name,Quat: quaternion
+src/unk_4b5360.cpp,src/scene_transform.cpp,our inferred class name,SceneTransform and BasisMatrix: matrices
+src/unk_4b5920.cpp,src/triangle_projection.cpp,our inferred class name,TriangleProjection and Tri3: do two triangles overlap
+src/unk_4b69f0.cpp,src/message_pump.cpp,function of the code,PumpMessages: the Windows message loop
+src/unk_4b7390.cpp,src/timer.cpp,our inferred class name,Timer: time from the processor's cycle counter
+src/unk_4b7670.cpp,src/string_convert.cpp,function of the code,text between ANSI and wide characters; SetRegistryString
+src/unk_4b7a40.cpp,src/draw_context.cpp,our inferred class name,DrawContext: what is drawn in a frame (header draw_context.h)
+src/unk_4b8b10.cpp,src/mesh_model.cpp,our inferred class name,MeshModel: a mesh with its chunks and deformation
+src/unk_4b9d30.cpp,src/shadow_updater.cpp,our inferred class name,ShadowUpdater: shadow texture coordinates of a body's meshes; ChunkList
+src/unk_4ba440.cpp,src/light.cpp,our inferred class name,"Light, DirectionalLight and SpotLight: the light nodes"
+src/unk_4ba5f0.cpp,src/view_frustum.cpp,our inferred class name,ViewFrustum: visibility tests (header view_frustum.h)
+src/unk_4baf40.cpp,src/mesh_chunk.cpp,our inferred class name,MeshChunk: the part of a mesh with one material (header mesh_chunk.h)
+src/unk_4bb130.cpp,src/stage_animator.cpp,our inferred class name,StageAnimator: base class of the texture animators (header stage_animator.h)
+src/unk_4bb170.cpp,src/trace_ray.cpp,function of the code,TraceRay: is the sun or a lamp hidden behind the scene
+src/unk_4bbdf0.cpp,src/render_plugin_loader.cpp,our inferred class name,RenderPluginLoader: loads the renderer DLL
+src/unk_4bc680.cpp,src/draw_queue.cpp,our inferred class name,DrawQueue: the sorted transparent chunks of a frame (header draw_queue.h)
+src/unk_4bc8b0.cpp,src/cstr.cpp,our inferred class name,CStr: a string on the heap (header cstr.h)
+include/unk_401000.h,include/rec_pool.h,our inferred class name,RecPool and RecSlot; FormatOneDecimal
+include/unk_4018f0.h,include/recorder_includes.h,function of the code,what the recorder and mesh-set units include; its classes are retired
+include/unk_401cf0.h,include/mesh_set_loader.h,function of the code,retired MeshSetLoader; includes only
+include/unk_4024f0.h,include/mesh_set_empty.h,named after its user,empty
+include/unk_402d70.h,include/hash_map.h,our inferred class name,HashMap and DebugOverlay
+include/unk_403270.h,include/load_progress_includes.h,named after its user,includes of the load screen; its classes are retired
+include/unk_404100.h,include/replay_files.h,our inferred class name,ReplayRecord and ReplayFiles
+include/unk_404ba0.h,include/hash_map_unused.h,function of the code,includes hash_map.h; nothing includes it
+include/unk_409690.h,include/bink_video.h,function of the code,BinkVideoLayout and the Bink handle
+include/unk_4097a0.h,include/bink_video_includes.h,named after its user,includes of the BinkVideo constructor
+include/unk_40a7b0.h,include/stage_sign.h,our inferred class name,StageSign
+include/unk_40a850.h,include/shared_tri_collector.h,function of the code,"U40A850Pool::Shared, the TriCollector that signs and car bodies share"
+include/unk_40a850_query.h,include/shared_tri_collector_query.h,function of the code,retired query view; includes only
+include/unk_40b560.h,include/trail_queue.h,our inferred class name,TrailQueue; also TimedLists
+include/unk_40c280.h,include/stage_cell.h,function of the code,"StageLoader (a grid cell), SampleHolder and SoundPair"
+include/unk_40c830.h,include/stage_scene.h,our inferred class name,"StageScene and StageWeather: colours, fog and weather of a stage"
+include/unk_40c9b0.h,include/stage_caches.h,function of the code,the model and texture cache as stage.h includes them
+include/unk_40fcc0.h,include/stage_grid.h,function of the code,retired views of the object grid; includes only
+include/unk_410720.h,include/stage_water.h,function of the code,scales and speeds of the river and water textures
+include/unk_411170.h,include/race_scene.h,function of the code,retired RaceScene; includes only
+include/unk_414330.h,include/sprite_list.h,our inferred class name,SpriteList
+include/unk_414750.h,include/stage_base.h,our inferred class name,"StageBase, StageDerived, CpRecord and the track points"
+include/unk_414fe0.h,include/stage_sounds.h,function of the code,SoundHolder416000 and PlaceObj
+include/unk_415370.h,include/stage_sound_loader.h,function of the code,retired StageSoundLoader; empty
+include/unk_416240.h,include/stage_zone_lookup.h,function of the code,retired zone and save-block views; includes only
+include/unk_416260.h,include/stage_pace_notes.h,function of the code,retired view of the .npf / .spf loader; includes only
+include/unk_416f30.h,include/animal_path.h,our inferred class name,AnimalPath and PropPoint
+include/unk_417540.h,include/animal_trace.h,function of the code,retired AnimalPart and AnimalTrace; includes only
+include/unk_418570.h,include/tri_collector.h,our inferred class name,"Tri, BoundsNode, BoundsTree, TriMesh and TriCollector"
+include/unk_418b90.h,include/sweep_query.h,function of the code,retired SweepQuery; includes only
+include/unk_419f00.h,include/col_model.h,our inferred class name,"ColModel, ColHolder and their elements"
+include/unk_419f30.h,include/col_model_source.h,function of the code,the source mesh the ColModel constructor reads
+include/unk_41a890.h,include/col_model_octahedron.h,function of the code,includes of the second ColModel constructor
+include/unk_41b9e0.h,include/car_body.h,our inferred class name,"CarBody, Quat and the contact record"
+include/unk_41c390.h,include/car_body_integration.h,function of the code,retired views; includes only
+include/unk_41ca70.h,include/car_body_contact.h,function of the code,CPlane and the edge-pair map of the triangle collision
+include/unk_41d7d0.h,include/triangle_projection.h,our inferred class name,TriangleProjection and Tri3
+include/unk_41ef60.h,include/car_body_respond.h,function of the code,retired views of CarBody::Respond; includes only
+include/unk_41fc60.h,include/car_body_impulse.h,function of the code,retired views of the contact impulses; includes only
+include/unk_420490.h,include/car_select_menu.h,function of the code,"StageScreen, StageEntry and small types of the car selection"
+include/unk_425d80.h,include/credits.h,function of the code,CreditLine and RunCredits
+include/unk_4266c0.h,include/game_mode_menu.h,function of the code,GameScreen2DD4
+include/unk_427600.h,include/game_settings_menu.h,function of the code,GameScreen11A4
+include/unk_4295c0.h,include/graphics_menu.h,function of the code,MenuScreen2A8
+include/unk_42c2b0.h,include/high_score_menu.h,function of the code,GameScreen1E9C
+include/unk_42e930.h,include/load_game_menu.h,function of the code,GameScreen24FC
+include/unk_4303e0.h,include/game.h,our inferred class name,"Game, MusicSet and SfxRecord"
+include/unk_439170.h,include/network_options_menu.h,function of the code,MenuScreenA48
+include/unk_43a390.h,include/lobby_screen.h,our inferred class name,LobbyScreen
+include/unk_43c590.h,include/menu_manager.h,our inferred class name,MenuManager; also MenuScreen8DC
+include/unk_43d770.h,include/player_name_menu.h,our inferred class name,PlayerNameMenu
+include/unk_43f9e0.h,include/race_options_menu.h,our inferred class name,RaceOptionsMenu
+include/unk_441370.h,include/track_select_menu.h,our inferred class name,TrackSelectMenu and RallyInfo
+include/unk_445e80.h,include/service_menu.h,our inferred class name,ServiceMenu
+include/unk_44b930.h,include/replay_menu.h,our inferred class name,ReplayMenu
+include/unk_44d260.h,include/save_game.h,our inferred class name,SaveGame
+include/unk_44ea60.h,include/slot_menu.h,our inferred class name,SlotMenu and SlotRecord
+include/unk_450ee0.h,include/menu_screen.h,our inferred class name,"MenuScreen, MenuLabel and UIRect; also SoundMenu"
+include/unk_452380.h,include/bonus_cars.h,function of the code,MarkCarUnlocked
+include/unk_452530.h,include/front_end_videos.h,function of the code,empty; its functions are members of Game
+include/unk_4563e0.h,include/camera_preset.h,our inferred class name,CameraPreset and CameraTable
+include/unk_458700.h,include/car_input.h,our inferred class name,CarInput and InputExponents
+include/unk_459230.h,include/car_environment_map.h,function of the code,"EnvMat, the matrix of the environment map"
+include/unk_459890.h,include/car_damage.h,function of the code,DmgContact
+include/unk_45dac0.h,include/car_sun_factor.h,function of the code,the mesh views Car::SunFactor reads
+include/unk_45de90.h,include/car_update_lights.h,function of the code,retired views of Car::UpdateLights; empty
+include/unk_45e480.h,include/car.h,our inferred class name,Car: the full layout
+include/unk_464ab0.h,include/car_mirror.h,function of the code,retired views of the mirror; empty
+include/unk_4654f0.h,include/car_state.h,our inferred class name,CarStateData and CarWearData
+include/unk_465e90.h,include/car_setup.h,function of the code,types of the tyre data
+include/unk_4666a0.h,include/car_sounds.h,function of the code,"SoundRange, SoundLayer and SetVector"
+include/unk_468720.h,include/car_checkpoints.h,function of the code,the reset times of a stuck car
+include/unk_469630.h,include/car_render.h,function of the code,RawVec4 and other types of the car's drawing
+include/unk_46a8a0.h,include/drivetrain.h,our inferred class name,Drivetrain
+include/unk_46bb90.h,include/car_snapshot.h,our inferred class name,CarSnapshot
+include/unk_46c2c0.h,include/wheel.h,our inferred class name,Wheel and RawMatrix
+include/unk_46d720.h,include/spring_follower.h,our inferred class name,SpringFollower
+include/unk_46d830.h,include/car_rain.h,our inferred class name,CarRain
+include/unk_46e880.h,include/car_light.h,our inferred class name,CarLight
+include/unk_46eec0.h,include/city_light.h,our inferred class name,CityLight
+include/unk_46fa80.h,include/water_animator.h,our inferred class name,WaterAnimator
+include/unk_46fdf0.h,include/parallel_shadow.h,our inferred class name,ParallelShadow
+include/unk_472c90.h,include/rain_effect.h,our inferred class name,RainEffect
+include/unk_4741a0.h,include/skid_marks.h,our inferred class name,SkidMarks
+include/unk_474c50.h,include/snow_fall.h,our inferred class name,SnowFall and WeatherEffect
+include/unk_4758b0.h,include/sky.h,our inferred class name,Sky
+include/unk_476490.h,include/tex_scroller.h,our inferred class name,TexScroller
+include/unk_4766d0.h,include/window_rain.h,our inferred class name,WindowRain
+include/unk_477370.h,include/wheel_spray.h,our inferred class name,WheelSpray
+include/unk_478020.h,include/exhaust_smoke.h,our inferred class name,ExhaustSmoke
+include/unk_478be0.h,include/effect_tables.h,our inferred class name,EffectTables
+include/unk_479170.h,include/car_tyre_smoke.h,function of the code,CarEmitterB
+include/unk_47b4c0.h,include/car_debris.h,function of the code,CarEmitterC
+include/unk_47c460.h,include/car_particles.h,our inferred class name,"CarParticles; also Particle, ParticlePool and Effect"
+include/unk_481390.h,include/race.h,our inferred class name,"RaceMode and the race modes; also Player, AIDriver, ViewManager, RaceSession and more"
+include/unk_4843e0.h,include/net_session.h,our inferred class name,NetSession
+include/unk_495640.h,include/controller_input.h,our inferred class name,ControllerInput
+include/unk_4aa430.h,include/glyph_record.h,function of the code,FontGlyph: one character of the bitmap font
+include/unk_4aaca0.h,include/vid_image.h,our inferred class name,VidImage
+include/unk_4ab010.h,include/vid_image_convert.h,function of the code,retired view; empty
+include/unk_4ab910.h,include/vid_image_decode.h,function of the code,DecodeArgb32
+include/unk_4acd60.h,include/bitmap_ops.h,our inferred class name,BitmapOps; includes glyph_font.h
+include/unk_4ade40.h,include/car_model_cache.h,function of the code,retired CarModelCache; empty
+include/unk_4ade80.h,include/model_cache_includes.h,named after its user,includes of model_cache.cpp
+include/unk_4ae4b0.h,include/model_upload.h,function of the code,ModelUploadBuffer and the vertex formats of the upload
+include/unk_4aed60.h,include/texture_cache_includes.h,named after its user,includes of texture_cache.cpp
+include/unk_4af230.h,include/model_file_records.h,function of the code,"ModelChunk, ModelNamedValue, ModelPartRecord and their readers"
+include/unk_4af950.h,include/model_file.h,our inferred class name,ModelFile
+include/unk_4af960.h,include/model_file_includes.h,function of the code,retired Bmf views; includes only
+include/unk_4b2530.h,include/triangle_projection_includes.h,named after its user,includes of the triangle projection and its neighbours
+include/unk_4b3050.h,include/light_mask.h,function of the code,LightMask
+include/unk_4b3470.h,include/triangle_math.h,function of the code,"point, segment and triangle functions"
+include/unk_4b5140.h,include/quat_includes.h,named after its user,includes of quat.cpp and scene_transform.cpp
+include/unk_4b7a40.h,include/draw_globals.h,function of the code,g_drawQueue and g_drawStamp
+include/unk_4b83a0.h,include/int_vec.h,our inferred class name,IntVec
+include/unk_4b8b10.h,include/mesh_model.h,our inferred class name,"MeshModel, DeformList and DeformVertex"
+include/unk_4b9d30.h,include/shadow_updater.h,our inferred class name,ShadowUpdater
+include/unk_4ba440.h,include/light.h,our inferred class name,"Light, DirectionalLight and SpotLight; also SegmentInfo"
+include/unk_4ba440_x87.h,include/frustum_x87.h,function of the code,"the original's x87 point transforms, for view_frustum.cpp and trace_ray.cpp"
+include/unk_4bb260.h,include/trace_ray.h,function of the code,TraceRay and the sky samples
+include/unk_4bb3a0.h,include/trace_node_sweep.h,function of the code,TraceNodeSweep
+include/unk_4bc680.h,include/draw_queue_includes.h,named after its user,includes of draw_queue.cpp and cstr.cpp

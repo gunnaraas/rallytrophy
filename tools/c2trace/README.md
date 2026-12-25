@@ -4,7 +4,7 @@
 prints the function's instruction list each time one is reached. It does not change the generated code (checked: identical
 disassembly with and without it). Everything it builds goes to `build/c2trace/`; the toolchain is not touched.
 
-    tools/c2trace/trace.sh src/unk_44ea60.cpp build/c2trace/run 1070592f,1070448f,107281cd
+    tools/c2trace/trace.sh src/slot_menu.cpp build/c2trace/run 1070592f,1070448f,107281cd
 
 Output: `@@ <hook address> <hook ordinal>`, then per instruction (last instruction first) `line address opcode: dst <- operands`.
 An operand is `t`/`r` symbol`{number/storage type}`, `#const`, or `[.. B=base I=index]`; `~key` is its sort key.

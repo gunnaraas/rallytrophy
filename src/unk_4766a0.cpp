@@ -1,7 +1,7 @@
 // Empty translation unit (0x4766a0-0x4766cf): only the compiler-generated module-end
 // functions of the shared header statics exist. Map: analysis/range-4741a0.md section 2.5.
-#include "unk_481390.h"
-#include "unk_4843e0.h"
+#include "race.h"
+#include "net_session.h"
 #include "rallytrophy.h"
 #include <math.h>
 #include <stdlib.h>

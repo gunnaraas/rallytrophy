@@ -1,7 +1,7 @@
 # Country-video caption order (`0x4526e0`)
 
 `GameView::ShowCountryVideo` is defined in
-[`src/unk_452530.cpp`](../../src/unk_452530.cpp) and mapped in
+[`src/front_end_videos.cpp`](../../src/front_end_videos.cpp) and mapped in
 [`analysis/range-450ee0.md`](../../analysis/range-450ee0.md).
 
 The function matched at 1,040 bytes with 78 relocation sites after changing

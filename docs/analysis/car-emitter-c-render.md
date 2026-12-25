@@ -6,7 +6,7 @@ REA function dossier `ev_3eb318ced99d1b1d1e4e4844379dccfa8d2eac04d73d234fe05faf7
 identifies a single contiguous 2,113-byte body at `0x47b730`–`0x47bf70`.
 The function is a `__thiscall` method with two stack arguments and an SEH
 frame. The disassembly saves the device and camera pointers in `EDI` and `ESI`
-before the matrix calls. The source body is in `src/unk_47b4c0.cpp`.
+before the matrix calls. The source body is in `src/car_debris.cpp`.
 
 ## Current comparison
 

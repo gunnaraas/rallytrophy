@@ -11,18 +11,18 @@ Method: rawdis.py plus an annotating wrapper (string/float immediates), refs.py 
 4. **No out-of-line STL/template bodies and no scalar deleting dtors in the range.** The only template code is an inlined `vector<Car*>::push_back` (grow path via `operator new` 0x4c1276 / `operator delete` 0x4bd000, copy with `rep movs`) at the end of 0x468c70, plus the vector reads in 0x469e20. VC6 `vector` vec-ctor/dtor helpers 0x4c11f4 / 0x4c1116 (`__vec_ctor`/`__vec_dtor`, callbacks 0x490ad0 = empty Vec2 ctor, 0x402c90 = empty dtor) appear in 0x46a200 for two local `Vec2[4]` arrays.
 5. **No file-scope statics** in any of the four files (no initialiser pair at the start of a file, stubs only).
 6. No thunk functions in the range. (The small 6-/5-byte thunks near 0x480740/0x480770 are not in this range.)
-7. The module boundaries match what a plain "Car" split would give: **sound** (0x4666a0), **race state / respawn / checkpoint** (0x468720), **model visibility & cockpit/damage views** (0x468c40), **render + effects + gauges** (0x469630). Treat them as four .cpp files sharing the Car header (the Car class lives in include/unk_481390.h and unk_46a8a0.h etc.; new members are listed per module below).
+7. The module boundaries match what a plain "Car" split would give: **sound** (0x4666a0), **race state / respawn / checkpoint** (0x468720), **model visibility & cockpit/damage views** (0x468c40), **render + effects + gauges** (0x469630). Treat them as four .cpp files sharing the Car header (the Car class lives in include/race.h and drivetrain.h etc.; new members are listed per module below).
 
 | # | Range | Guard stub | Content | Suggested file |
 |---|---|---|---|---|
-| F1 | 0x4666a0 - 0x46871f | 0x4686f0 | Car sound setup (Sounds.ini), teardown, per-frame engine/exhaust/crash sound update, surface-change sound | src/unk_4666a0.cpp |
-| F2 | 0x468720 - 0x468c3f | 0x468c10 | Car stuck detection/respawn, checkpoint/lap tracking, wheel-trail flag set/clear | src/unk_468720.cpp |
-| F3 | 0x468c40 - 0x46962f | 0x469600 | Car model part visibility, view switches (cockpit/damage), alpha | src/unk_468c40.cpp |
-| F4 | 0x469630 - 0x46a89f | 0x46a870 | Car render matrices, lighting, dust/spray particle emission, wheel weights, tyre-track update, dashboard/gauge drawing | src/unk_469630.cpp |
+| F1 | 0x4666a0 - 0x46871f | 0x4686f0 | Car sound setup (Sounds.ini), teardown, per-frame engine/exhaust/crash sound update, surface-change sound | src/car_sounds.cpp |
+| F2 | 0x468720 - 0x468c3f | 0x468c10 | Car stuck detection/respawn, checkpoint/lap tracking, wheel-trail flag set/clear | src/car_checkpoints.cpp |
+| F3 | 0x468c40 - 0x46962f | 0x469600 | Car model part visibility, view switches (cockpit/damage), alpha | src/car_model_parts.cpp |
+| F4 | 0x469630 - 0x46a89f | 0x46a870 | Car render matrices, lighting, dust/spray particle emission, wheel weights, tyre-track update, dashboard/gauge drawing | src/car_render.cpp |
 
 Next file after the range starts at 0x46a8a0 (drivetrain, see range-46a8a0.md).
 
-## 1. Car members seen in this range (offsets in Car; "S" = seen; new vs. unk_481390.h/unk_46a8a0.h)
+## 1. Car members seen in this range (offsets in Car; "S" = seen; new vs. race.h/drivetrain.h)
 
 Known/earlier: +0x24 CarBody* (pos +0x14, matrix +0x20..+0x5c, +0x60..+0x9c second matrix, velocity +0x1cc/+0x1d0/+0x1d4); +0x2c0 wheels[4] stride 0x330 (flag word at +0x34 per wheel, bit 2 set/cleared by 0x4691e0; wheel +0x280 within 0x330 stride = slip/force value read in 0x46a000); +0xdb8 Drivetrain (GetRpmFraction 0x46b1a0, GetSmoothedRpm 0x46ba60, 0x46b000 = max gear, see range-46a8a0.md); +0x1338 float throttle; +0x142c int; +0x14fc Stage*; +0x1becc Player*.
 
@@ -30,7 +30,7 @@ Seen here (all guesses for names):
 - **Stage tables** indexed by the per-wheel surface id `Car+0x1e44[i]` (int[4]): Stage+0x33c (per-surface counters), +0x51c (dust count), +0x56c (dust/spray effect handle), +0x5bc (spray effect), +0x60c (track-effect id), +0x69c (float scale). Stage+0x130c = checkpoint count/spacing, Stage+0xa0c (stride 0x48) = checkpoint array, Stage+0xa04/+0xa08 = count/array of the Checkpoint list (accessor 0x414fb0, 0x414dc0 finds nearest), Stage+0x24cc used by 0x416980 (surface lookup by position).
 - **Model part pointers** (each points at an object with a flag byte at +0xc, bit 0 = hidden): +0xfa0, +0xfa4, +0xfa8 (render lists, 0x468c40), +0xfac/+0xfd4 (two lists of nodes; node has next at +0, data at +8; the data has material-like fields +0x18..+0x9c; used by 0x4693a0/0x4695c0/0x4697c0), +0x1bd30, +0x1bcfc/+0x1bce4/+0x1bce8/+0x1bcc8..+0x1bccc (vector of sub-objects, each with a Vec4 at +0x88), +0x1f18, +0x1f68, +0x1f6c, +0x1ff0, +0x1ff4, +0x1ff8, +0x1ffc, +0x2004, +0x2008, +0x200c, +0x2010, +0x2014, +0x2018, +0x201c, +0x2020, +0x2024, +0x2028, +0x202c, +0x2048, +0x204c, +0x2050, +0x2054, +0x2058, +0x2074..+0x207c (current-view body objects, set from +0x2080..+0x2094 pairs), +0x2098/+0x209c (floats), +0x20ec (render object with vtable; slot 5 at +0x14 called in 0x469a00), +0x1bde8.. (arrays of stride 0x1c, 3x and 2x), +0x1bd94, +0x1beb0, +0x1be9c, +0x1bea0.
 - **View/state**: +0x1eb4 int (inside/cockpit view flag), +0x1eb8 int (damage/"model B" flag), +0x1ebc int (index into 12-byte table at 0x4fb0fe, byte [idx*12]), +0x1ec0 int (graphics detail level 0..2), +0x1ec8/+0x1ecc/+0x1ed0..+0x1f0c: dashboard rectangle/needle parameters (floats at +0x1ed0/+0x1ed4 position scale, +0x1ed8..+0x1eec offsets, +0x1ef0..+0x1f08 angles/limits; ints +0x1ec8/+0x1ecc = texture ids chosen by global 0x501300).
-- **Wheel-effect objects**: `WheelTrail[4]` at +0x2748, stride 0x6558 (a 0x6558-byte object, class of range-4741a0.md: `0x474600` = start/reset, `0x4746b0` = update). Effect emitters at +0x2100 (0x477b60), +0x222c (0x479490), +0x2358 (0x47c790), +0x2488 (0x47bf80/0x47c1a0), +0x25e8 (0x4786a0) (classes of unk_47c460.h and neighbours: dust, spray, sparks, smoke, debris).
+- **Wheel-effect objects**: `WheelTrail[4]` at +0x2748, stride 0x6558 (a 0x6558-byte object, class of range-4741a0.md: `0x474600` = start/reset, `0x4746b0` = update). Effect emitters at +0x2100 (0x477b60), +0x222c (0x479490), +0x2358 (0x47c790), +0x2488 (0x47bf80/0x47c1a0), +0x25e8 (0x4786a0) (classes of car_particles.h and neighbours: dust, spray, sparks, smoke, debris).
 - **Sound block**: see section 2.
 - **Race state**: +0x1f114 int, +0x1f118 int *stuck state 0..4* (0 = ok, 1 = no wheel contact and car not "grounded", 2, 3, 4 = progressively different reasons), +0x1f11c float *state timer* (ms), +0x1f120 int *last checkpoint index*, +0x1f144 int *checkpoint progress counter* (crossings so far), +0x1f148 int *race time ms*, +0x1f158 byte *tyre-track enable*, +0x1f15c Surface* (last surface sound object), +0x1f160 (a sound/ message queue object: 0x40b580 push(id,time), 0x40b600 flush(time)), +0x1f208 Surface*[16] ring, +0x1f248 ring head, +0x1f24c crash sound slots (8 x 12-byte {id, aux, timeout}), +0x1f2ac slot head, +0x1f2b0..+0x1f2b8 last-time stamps, +0x1f2bc..+0x1f2d0 pending sound event flags (damage events), +0x1f2d4/+0x1f2e0/+0x1f2f0/+0x1f300 Vec3 positions of crash events, +0x1f2ec/+0x1f2fc ints (volume scalars).
 - +0x1bcac float[4] wheel weight/normalised surface mix, +0x1bef4/+0x1befc ints (Car state: 2 = disabled for the random rattle sounds).
@@ -76,7 +76,7 @@ All Car members; stuck state machine, respawn and trail flag. RaceMode global 0x
 | 0x468c00 | 15 | fastcall, no frame | **Car::DisableTyreTracks**: `[+0x1f158]=0; [+0x1f114]=0` | Player 0x491920 |
 | 0x468c10 | 48 | `_$E` stub | | init table (0xefbe0) |
 
-Decompile: one worker for the five real functions; 0x4689b0 is the only FPU-heavy one. Use the Checkpoint struct from unk_481390.h (`struct Checkpoint`, 0x48 bytes at Stage+0xa0c, pos +0x00..+0x08/+0x14.., normals at +0x24 and +0x30, extents +0x3c, +0x44).
+Decompile: one worker for the five real functions; 0x4689b0 is the only FPU-heavy one. Use the Checkpoint struct from race.h (`struct Checkpoint`, 0x48 bytes at Stage+0xa0c, pos +0x00..+0x08/+0x14.., normals at +0x24 and +0x30, extents +0x3c, +0x44).
 
 ## 4. F3: model visibility and views, 0x468c40 - 0x46962f (5 fns + stub)
 
@@ -89,7 +89,7 @@ Decompile: one worker for the five real functions; 0x4689b0 is the only FPU-heav
 | 0x4695c0 | 53 | thiscall `ret 4` (float a), no frame, FPU | **Car::SetBodyAlpha(float)**: if `+0x1eb8`: `a*0.75` stored to `node->data+0x4c` for every node of list +0xfac | 0x488b08, 0x488c3d, 0x488cde, 0x488e13 |
 | 0x469600 | 48 | `_$E` stub | | init table (0xefbe4) |
 
-Evidence `ev_06648552681e86e21ea85e48e812fce3e34a5089ef0aa3b5ed596e67b326cea5` records the 1,392-byte `BuildVisibleParts` body. The focused matcher on `src/unk_468c40.cpp` reports 4/4 marked functions (3 existing NONMATCHING); `objcmp` reports 1,390 built bytes and 928 differing bytes outside relocations, with most disassembly shifts downstream of the two-byte size gap. Replacing the saved old-buffer temporary with `list->data` at the later delete did not change codegen. An explicit `goto` layout around the `v1c738` test also compiled identically. Both trials were reverted; EH is absent in this function and unaffected.
+Evidence `ev_06648552681e86e21ea85e48e812fce3e34a5089ef0aa3b5ed596e67b326cea5` records the 1,392-byte `BuildVisibleParts` body. The focused matcher on `src/car_model_parts.cpp` reports 4/4 marked functions (3 existing NONMATCHING); `objcmp` reports 1,390 built bytes and 928 differing bytes outside relocations, with most disassembly shifts downstream of the two-byte size gap. Replacing the saved old-buffer temporary with `list->data` at the later delete did not change codegen. An explicit `goto` layout around the `v1c738` test also compiled identically. Both trials were reverted; EH is absent in this function and unaffected.
 
 Decompile: group (all small except 0x468c70 whose long cascades of `if (p) p->flag |= 1` must be matched by order; build with a local helper only if it does not change codegen).
 
@@ -133,7 +133,7 @@ Decompile: group (all small except 0x468c70 whose long cascades of `if (p) p->fl
 | S4 | 0x468720, 0x4688f0, 0x468980, 0x4689b0, 0x468bd0, 0x468c00 | 1219 | Entire file F2 (stuck/respawn/checkpoint). |
 | S5 | 0x468c40, 0x468c70, 0x4691e0, 0x4693a0, 0x4695c0 | 2477 | Entire file F3 (visibility/view). 0x468c70 is the long flag cascade; the rest are small. |
 | S6 | 0x469630, 0x4697c0, 0x4699d0, 0x469a00, 0x469e20, 0x469ea0 | 1449 | Start of F4: transforms, lighting, shadow, forwarder, clears, wheel-surface mix. |
-| S7 | 0x469a20 (alone), 0x46a000 | 1520 | EmitEffects (SEH 0x4dbb68, ~3 states) and UpdateTyreTracks (SEH 0x4dbb88). Needs the effect emitter class signatures from unk_47c460.h / range-47c460.md and the WheelTrail class of range-4741a0.md. |
+| S7 | 0x469a20 (alone), 0x46a000 | 1520 | EmitEffects (SEH 0x4dbb68, ~3 states) and UpdateTyreTracks (SEH 0x4dbb88). Needs the effect emitter class signatures from car_particles.h / range-47c460.md and the WheelTrail class of range-4741a0.md. |
 | S8 | 0x46a200, 0x46a790, 0x46a850 | 1631 | DrawGauges with `__vec_ctor/dtor` locals, RotateQuad (cdecl, `fcos/fsin`), message flush. |
 
 Order: S1 + S3 (Sounds + helpers) first; S5 and S4 are independent; S7 depends on the emitter/WheelTrail headers.
@@ -147,6 +147,6 @@ Order: S1 + S3 (Sounds + helpers) first; S5 and S4 are independent; S7 depends o
 
 ## 10. Corrections / notes for project docs
 
-- range-46a8a0.md and unk_481390.h call this class `Car`; the Car methods in this range should be declared in the same header: UpdateSounds, InitSounds, StartSounds, StopSounds, ReleaseSounds, UpdateSurfaceSound, UpdateStuck, RespawnAtCheckpoint, RespawnAtIndex, UpdateCheckpoints, EnableTyreTracks, DisableTyreTracks, SetCockpitView, SetDamagedModel, SetBodyAlpha, BuildVisibleParts, UpdateRenderTransforms, UpdateLighting, UpdateShadow, EmitEffects, ComputeWheelSurfaceMix, UpdateTyreTracks, DrawGauges.
+- range-46a8a0.md and race.h call this class `Car`; the Car methods in this range should be declared in the same header: UpdateSounds, InitSounds, StartSounds, StopSounds, ReleaseSounds, UpdateSurfaceSound, UpdateStuck, RespawnAtCheckpoint, RespawnAtIndex, UpdateCheckpoints, EnableTyreTracks, DisableTyreTracks, SetCockpitView, SetDamagedModel, SetBodyAlpha, BuildVisibleParts, UpdateRenderTransforms, UpdateLighting, UpdateShadow, EmitEffects, ComputeWheelSurfaceMix, UpdateTyreTracks, DrawGauges.
 - modules.csv: add four modules (names above); the stubs at 0x4686f0/0x468c10/0x469600/0x46a870 are the module ends.
 - RaceMode base vtable thunks (0x48e630-0x48e830) are already documented as calling the Car members at 0x4688f0/0x4670c0/0x4672c0/0x467440.

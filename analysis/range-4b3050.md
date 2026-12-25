@@ -14,7 +14,7 @@ Observed from Ghidra pseudocode, inventory and existing declarations/callers; de
 | 0x4b3050 | 997 | Build per-object influence bitmask from DrawContext (`DAT_00581de4`) list +0x160..+0x164; filter +8 masks, type +0x124 and sphere/cone bounds; object flag +0xc selects bounds representation. |
 | 0x4b3470 | 902 | Compute three triangle interpolation/barycentric weights for a point; used by SkyWorld ray tracing (0x4bb260) and sun geometry (0x45dac0). |
 | 0x4b3800 | 1473 | Closest point on triangle represented by origin and two edge vectors; return squared distance (absolute value guards roundoff); collision callers in unk_418570.cpp. |
-| 0x4b3dd0 | 267 | Closest point on finite segment `a + t*dir`, clamping t to [0,1]; collision callers in unk_49b8e0.cpp. |
+| 0x4b3dd0 | 267 | Closest point on finite segment `a + t*dir`, clamping t to [0,1]; collision callers in ai_driver.cpp. |
 | 0x4b3ee0 | 429 | Point-in-triangle test by dominant-normal-axis projection; boolean result in low byte; used by ray tracing and swept collision. |
 | 0x4b4090 | 1029 | Swept sphere versus finite edge, including endpoint fallback; solve quadratics, update earliest time and contact point; callers in unk_418b90.cpp. |
 

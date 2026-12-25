@@ -37,17 +37,17 @@ AiSegment,0x14,,unk14,curve,read into a local curve; over 70 the driver brakes h
 CarInput,0x0,,unk0,automaticGears,selects ShiftGears (shifts by itself) over ApplyGearRequests
 CarSnapView,,,GetUnk1c758,GetShiftLimit,returns shiftLimit
 DrawContext,0x4,1,Slot1,UpdateWorldTransforms,calls SceneNode slot 1 (UpdateWorldTransforms) for every root
-DrawContext@unk_481390.h,0x174,,unk174,fogColor,second argument of SetFog
-DrawContext@unk_481390.h,0x178,,unk178,fogNear,third argument of SetFog
-DrawContext@unk_481390.h,0x17c,,unk17c,fogFar,fourth argument of SetFog
-DrawContext@unk_481390.h,0x180,,unk180,fogDensity,fifth argument of SetFog
-DrawContext@unk_481390.h,0x184,,unk184,fogMode,first argument of SetFog
-DrawContext@unk_481390.h,0x188,,unk188,ambientR,argument of SetAmbient
-DrawContext@unk_481390.h,0x18c,,unk18c,ambientG,argument of SetAmbient
-DrawContext@unk_481390.h,0x190,,unk190,ambientB,argument of SetAmbient
-DrawContext@unk_4b7a40.h,0x174,,unk174,fogColor,second argument of SetFog
-DrawContext@unk_4b7a40.h,0x178,,unk178,fog,"near, far, density and mode for SetFog"
-DrawContext@unk_4b7a40.h,0x188,,unk188,ambient,argument of SetAmbient
+DrawContext@race.h,0x174,,unk174,fogColor,second argument of SetFog
+DrawContext@race.h,0x178,,unk178,fogNear,third argument of SetFog
+DrawContext@race.h,0x17c,,unk17c,fogFar,fourth argument of SetFog
+DrawContext@race.h,0x180,,unk180,fogDensity,fifth argument of SetFog
+DrawContext@race.h,0x184,,unk184,fogMode,first argument of SetFog
+DrawContext@race.h,0x188,,unk188,ambientR,argument of SetAmbient
+DrawContext@race.h,0x18c,,unk18c,ambientG,argument of SetAmbient
+DrawContext@race.h,0x190,,unk190,ambientB,argument of SetAmbient
+DrawContext@draw_globals.h,0x174,,unk174,fogColor,second argument of SetFog
+DrawContext@draw_globals.h,0x178,,unk178,fog,"near, far, density and mode for SetFog"
+DrawContext@draw_globals.h,0x188,,unk188,ambient,argument of SetAmbient
 DrawDevice,0x84,33,Slot84,SetRenderState,bbdx8.dll vtable slot 31 (game +0x84): IDirect3DDevice8::SetRenderState
 DrawDevice,0x88,34,Slot88,GetRenderState,bbdx8.dll vtable slot 32 (game +0x88): IDirect3DDevice8::GetRenderState
 DrawDevice,0x90,36,Slot90,SetFog,bbdx8.dll vtable slot 34: D3DRS_FOGCOLOR / FOGSTART / FOGEND / FOGDENSITY

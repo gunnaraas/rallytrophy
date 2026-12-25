@@ -10,10 +10,10 @@
 #include "rallytrophy.h"
 
 #include "scene_object.h"
-#include "unk_402d70.h"
-#include "unk_481390.h"
-#include "unk_47c460.h"
-#include "unk_458700.h"           // InputExponents
+#include "hash_map.h"
+#include "race.h"
+#include "car_particles.h"
+#include "car_input.h"           // InputExponents
 
 // 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out

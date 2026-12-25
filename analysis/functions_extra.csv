@@ -362,8 +362,8 @@ entry,size,note
 0x4303b0,25,GameScreen24FC module end: guard-bit initialiser of the STL header statics (_$E)
 0x4303d0,12,GameScreen24FC module end: atexit(0x402c90) registration
 0x4298c0,2384,MenuScreen2A8::Setup (vtable 0x4e15b4 slot 1)
-0x42c280,25,_$E23 module-end STL static guard (unk_4295c0.cpp)
-0x42c2a0,12,_$E22 module-end atexit registration (unk_4295c0.cpp)
+0x42c280,25,_$E23 module-end STL static guard (graphics_menu.cpp)
+0x42c2a0,12,_$E22 module-end atexit registration (graphics_menu.cpp)
 0x426750,29,GameScreen2DD4::Setup (vtable slot 1; missing from functions.csv)
 0x4275d0,25,GameScreen2DD4 module end: guard-bit initialiser of the STL header statics (_$E)
 0x4275f0,12,GameScreen2DD4 module end: atexit(0x402c90) registration

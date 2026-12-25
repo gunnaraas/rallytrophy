@@ -2,8 +2,8 @@
 """Phantom-declaration audit: a member function declared on a class the original does not define it on.
 
 Many per-file "views" (stand-in structs for one original class) declare member functions that the original
-defines on another class, e.g. include/unk_411170.h declares `S6Cell* Cell(float* pos); // original: FUN_00411080`
-on a Stage view while 0x411080 is Stage::Cell (FUNCTION marker in src/unk_40c790.cpp). AGENTS.md forbids that:
+defines on another class, e.g. include/race_scene.h declares `S6Cell* Cell(float* pos); // original: FUN_00411080`
+on a Stage view while 0x411080 is Stage::Cell (FUNCTION marker in src/stage.cpp). AGENTS.md forbids that:
 a method belongs on the class that defines it.
 
 Two independent sources of evidence:

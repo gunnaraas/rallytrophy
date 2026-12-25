@@ -31,7 +31,7 @@ The retained facing expression is `Dot(Forward(), -v)`. In the target
 disassembly, the facing-vector load precedes its corresponding multiply; this
 source order reduces the focused `objcmp` difference by six bytes. It remains
 nonmatching. The current focused matcher reports 10/10 marked functions in
-`src/unk_46e880.cpp`, with `CarLight::Render` the sole `NONMATCHING` function.
+`src/car_light.cpp`, with `CarLight::Render` the sole `NONMATCHING` function.
 
 The current near-plane source uses a positive success branch,
 `if (forwardDistance > nearPlane) { ... } else return;`. It compiles to the

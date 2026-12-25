@@ -8,4 +8,4 @@ list counts. It matches the 105-byte shipped function (Evidence
 `List::RemoveNode` at `0x414490` unlinks the supplied node, pushes it onto the
 free list, and adjusts both counters. It matches all 76 bytes (Evidence
 `ev_43638a515a608910b87edd1dd712414813fe06bdbf682ca3d32f17f5de2eba71`).
-Both pointer-list specializations are in `src/unk_4bbdf0.cpp`.
+Both pointer-list specializations are in `src/render_plugin_loader.cpp`.

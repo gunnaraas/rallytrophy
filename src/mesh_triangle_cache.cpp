@@ -4,7 +4,7 @@
 #include <vector>
 #include "scene_object.h"
 #include "x87_cross.h"
-#include "unk_4b8b10.h"
+#include "mesh_model.h"
 #include "model_triangle_cache.h"
 // 2026-12-14: TriangleCircumcircle::Calculate (0x4b4cd0) moved to scene_sphere.cpp: it sits between SceneSphere::SetPair
 // 0x4b4c60 and SetQuad 0x4b4e80 in the original (that TU); this file is the separate TU of 0x4bc390/0x4bc5d0.

@@ -3,15 +3,15 @@
 #
 # compile: C++ of Visual C++ 6 that clang refuses, one line per file and message (tools/clang/). Not mistakes of the game code.
 # A variable of `for (int i...)` lives on after the loop:
-compile src/unk_474c50.cpp use of undeclared identifier 'i'
+compile src/snow_fall.cpp use of undeclared identifier 'i'
 # Explicit specializations without `template<>`, or after the first use:
-compile src/unk_45e480.cpp template specialization requires 'template<>'
-compile src/unk_45e480.cpp explicit specialization of 'NextCall' after instantiation
-compile src/unk_45e480.cpp explicit specialization of 'DataCall' after instantiation
-compile src/unk_45e480.cpp explicit specialization of 'AddTailCall' after instantiation
+compile src/car.cpp template specialization requires 'template<>'
+compile src/car.cpp explicit specialization of 'NextCall' after instantiation
+compile src/car.cpp explicit specialization of 'DataCall' after instantiation
+compile src/car.cpp explicit specialization of 'AddTailCall' after instantiation
 # A function pointer passed as void*:
 compile src/sound.cpp no matching function for call to 'BinkSetSoundSystem'
-compile src/unk_4843e0.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'HRESULT (void *, DWORD, void *) __attribute__((stdcall))'
-compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const DeviceInstance *, IDirectInputDevice8A *, DWORD, DWORD, void *) __attribute__((stdcall))'
-compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const EffectInfo *, void *) __attribute__((stdcall))'
-compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (void *, void *) __attribute__((stdcall))'
+compile src/net_session.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'HRESULT (void *, DWORD, void *) __attribute__((stdcall))'
+compile src/controller_input.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const DeviceInstance *, IDirectInputDevice8A *, DWORD, DWORD, void *) __attribute__((stdcall))'
+compile src/controller_input.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const EffectInfo *, void *) __attribute__((stdcall))'
+compile src/controller_input.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (void *, void *) __attribute__((stdcall))'

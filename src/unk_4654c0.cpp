@@ -2,8 +2,8 @@
 // initialiser pair of the STL headers it includes (it sits between the SkidFrustum implicit members of
 // the mirror module and the replay glue module).
 // 2026-12-20 (iteration 283): those implicit members are ViewFrustum's (include/view_frustum.h; SkidFrustum was a view of it).
-#include "unk_481390.h"
-#include "unk_4843e0.h"
+#include "race.h"
+#include "net_session.h"
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4654c0

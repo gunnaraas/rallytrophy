@@ -1,7 +1,7 @@
 // Full layout of Stage (0x2534 bytes; ctor 0x40c9b0, dtor 0x40ebc0). The destructible members and their order come
 // from the unwind maps of both functions (states 0-41 = members in declaration order); the member types are chosen so
 // that VC6 generates the same destruction code as the original: see src/unk_40ebc0.cpp. Include this header first in
-// the Stage TUs; it hides the partial declaration in unk_481390.h.
+// the Stage TUs; it hides the partial declaration in race.h.
 #ifndef STAGE_H
 #define STAGE_H
 #define STAGE_FULL_LAYOUT
@@ -11,20 +11,20 @@
 #include <string.h>
 #include <stddef.h>
 #include <vector>
-#include "unk_481390.h"
+#include "race.h"
 #include "rallytrophy.h"
-#include "unk_40c9b0.h"
-#include "unk_40c280.h"
-#include "unk_40c830.h"
+#include "stage_caches.h"
+#include "stage_cell.h"
+#include "stage_scene.h"
 #include "model_object.h"
-#include "unk_416f30.h"
-#include "unk_401cf0.h"
+#include "animal_path.h"
+#include "mesh_set_loader.h"
 
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageLoader;   // real classes (2026-12-15, iteration 193)
 struct PaceNote; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
-#include "unk_418570.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
-#include "unk_414330.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
+#include "tri_collector.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
+#include "sprite_list.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
 // 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members); old text:
 #if 0
@@ -68,7 +68,7 @@ class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
 #if 0
 class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   // 0x40a7b0 (U40A7B0Owner: 0x50 is its m_target)
 #endif
-#include "unk_40a7b0.h"
+#include "stage_sign.h"
 // 2026-12-23 (iteration 323): SOwnedSet, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
 // SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
 // SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
@@ -190,7 +190,7 @@ struct StTriCollector {
 
 // 2026-12-15 (iteration 234): the track point records (0x48 bytes, TrackPoint of include/unk_414750.h): the vector's destructor destroys them through
 // their scalar deleting destructor 0x4147a0 (as StRecord48 did); the insert is the out-of-line 0x416a40 (TrackVec::Insert, retired with TrackOwner).
-#include "unk_414750.h"
+#include "stage_base.h"
 
 // The game's intrusive list (0x14 bytes). A node with a user destructor is deleted through its scalar deleting
 // destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at 0xac, 0xc0).

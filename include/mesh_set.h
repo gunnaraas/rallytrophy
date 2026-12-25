@@ -22,7 +22,7 @@ public:
     MeshSet();                         // 0x401c10
     ~MeshSet();                        // 0x401c30 (out-of-line, non-virtual)
     void Interp(float t);              // 0x4021b0
-    void Load(class ModelFile* file);  // 0x401cf0: the frameNN parts of a loaded model (include/unk_4af950.h)
+    void Load(class ModelFile* file);  // 0x401cf0: the frameNN parts of a loaded model (include/model_file.h)
     ModelObject* GetOwner() const { return owner; } // 2026-12-24 (iteration 340): an inline site of the originals' string budgets
     int loop;                          // 0x00
     int frames;                        // 0x04

@@ -12,21 +12,21 @@
 // 2026-12-14 (TU split, iteration 172): this file is now only the TU 0x4a19f0..0x4a49b0 (pair 0x4a4a80); the TUs 0x4a1760..0x4a19b0 and 0x4a4ae0 went to
 // winmain_preinit.cpp and winmain_init.cpp (see there): the interleave was the static-initialiser stubs of the first TU, not shared code.
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
-#include "unk_481390.h"
-#include "unk_4843e0.h"
+#include "race.h"
+#include "net_session.h"
 #include "rallytrophy.h"
-#include "unk_450ee0.h"
-#include "unk_445e80.h"
-#include "unk_43f9e0.h"
-#include "unk_439170.h"
-#include "unk_43c590.h"
-#include "unk_43a390.h"
-#include "unk_43d770.h"
-#include "unk_44ea60.h"
-#include "unk_44b930.h"
-#include "unk_441370.h"
-#include "unk_45e480.h"
-#include "unk_4303e0.h"
+#include "menu_screen.h"
+#include "service_menu.h"
+#include "race_options_menu.h"
+#include "network_options_menu.h"
+#include "menu_manager.h"
+#include "lobby_screen.h"
+#include "player_name_menu.h"
+#include "slot_menu.h"
+#include "replay_menu.h"
+#include "track_select_menu.h"
+#include "car.h"
+#include "game.h"
 
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
 // 2026-12-24 (iteration 345): an array: the literal "None" of the setup dialog is a second copy (0x501820).

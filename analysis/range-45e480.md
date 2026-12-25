@@ -26,9 +26,9 @@ The ctor's EH unwind table (handler 0x4db2a0, 124 states) lists the members that
 
 | State | Offset | Type / count | Ctor | Dtor | Notes |
 |---|---|---|---|---|---|
-| 0x00 | 0x028 | `Wheel[4]`, stride 0x330 | 0x46c2c0 (via vec-ctor 0x4c11f4, callback pair 0x46c420 dtor) | 0x46c420 | include/unk_46c2c0.h; ends 0xce8. Order fl, fr, rr, rl (see section 3) |
+| 0x00 | 0x028 | `Wheel[4]`, stride 0x330 | 0x46c2c0 (via vec-ctor 0x4c11f4, callback pair 0x46c420 dtor) | 0x46c420 | include/wheel.h; ends 0xce8. Order fl, fr, rr, rl (see section 3) |
 | 0x01 | 0x0ce8 | `Vec3Like[4]`, stride 0x34 (0x34-byte elements, empty ctor 0x490ad0 / dtor 0x402c90) | 0x490ad0 | 0x402c90 | per-wheel geometry block (guess) ; ends 0xdb8; `Car+0xcf0` etc. written in the wheel loop |
-| 0x02 | 0x0db8 | `Drivetrain` | 0x46a8a0 | 0x46a900 | include/unk_46a8a0.h; `Car+0xdb8` back pointer = this (0x460239); loaded by `LoadConfig` 0x46a920; runs to ~0xfa0 |
+| 0x02 | 0x0db8 | `Drivetrain` | 0x46a8a0 | 0x46a900 | include/drivetrain.h; `Car+0xdb8` back pointer = this (0x460239); loaded by `LoadConfig` 0x46a920; runs to ~0xfa0 |
 | - | 0x0fa0 | `ModelCache*` | `new 0x3c` 0x4ade40 or Game+0x139424 | 0x4ade80 | trivial pointer, see arg a |
 | - | 0x0fa4 | `SharedCache*` (0x20 bytes) | 0x4aee00 or arg a | 0x4aee20 | trivial pointer |
 | - | 0x0fa8 | int "owns caches" | | | |
@@ -48,7 +48,7 @@ The ctor's EH unwind table (handler 0x4db2a0, 124 states) lists the members that
 | 0x1b | 0x1e54 | `Vec3[4]` | 0x490ad0 | 0x402c90 | |
 | 0x1c | 0x1e84 | `Vec3[4]` | 0x490ad0 | 0x402c90 | `wheelSurface[4]` is at 0x1e44 (header) |
 | 0x1d | 0x1ed0 | 0x60-byte object (empty dtor) | none | 0x402c90 | |
-| 0x1e | 0x1f30 | `SpringFollower` | 0x46d720 | 0x402c90 | include/unk_46d720.h; initial `Car+0x1f30 = 250.0 (0x437a0000), +0x1f34 = 3.5 (0x40600000), +0x1f38 = 0.1 (0x3dcccccd), +0x1f44 = 0.5` are written after the ctor call |
+| 0x1e | 0x1f30 | `SpringFollower` | 0x46d720 | 0x402c90 | include/spring_follower.h; initial `Car+0x1f30 = 250.0 (0x437a0000), +0x1f34 = 3.5 (0x40600000), +0x1f38 = 0.1 (0x3dcccccd), +0x1f44 = 0.5` are written after the ctor call |
 | 0x1f | 0x1f4c | `SpringFollower` | 0x46d720 | 0x402c90 | same init values at 0x1f4c.. |
 | 0x20 | 0x1f70 | `Matrix4` (hood) | none | 0x402c90 | copy of the "hood" part's matrix (`rep movs 0x10 dwords` from part+0x20) |
 | 0x21 | 0x1fb0 | `Matrix4` (trunk) | none | 0x402c90 | copy of the "trunk" part's matrix |
@@ -58,12 +58,12 @@ The ctor's EH unwind table (handler 0x4db2a0, 124 states) lists the members that
 | 0x25 | 0x2068 | `Vec3`..0x20ac | none | 0x402c90 | |
 | 0x26-0x2a | 0x20ac, 0x20b8, 0x20c4, 0x20d0, 0x20dc | 5 x `Vec3` | none | 0x402c90 | `Car+0x20dc` = `ext_pipe01` location (set with flag `Car+0x20e8 = 1`) |
 | 0x2b | 0x20f0 | `std::vector<T>`-like (byte+3 ptrs, 0x10 B) | 0x405580 (shared tiny ctor: `byte; 3 zeroed`) | 0x4b9b20 (free `[this+4]`, zero ptrs) | list of mesh handles (0x4b9b50 pushes the body, hood and trunk meshes at 0x461725..0x46175c) |
-| 0x2c | 0x2100 | emitter A | 0x4773d0 | 0x477450 | include/unk_477370.h; ends 0x222c (size 0x12c) |
-| 0x2d | 0x222c | emitter B | 0x479170 | 0x479240 | include/unk_479170.h; ends 0x2358 (size 0x12c) |
-| 0x2e | 0x2358 | emitter C | 0x47c460 | 0x47c4e0 | include/unk_47c460.h; ends 0x2488 (size 0x130); `0x47c4f0(&stage+0x1f8)` binds a stage vec3 at 0x4645dc |
-| 0x2f | 0x2488 | emitter D | 0x47b4c0 | 0x47b550 | include/unk_47b4c0.h; ends 0x25e8 (size 0x160) |
-| 0x30 | 0x25e8 | emitter E | 0x478080 | 0x4780e0 | include/unk_478020.h; ends 0x2748 (size 0x160) |
-| 0x31 | 0x2748 | `SkidMarks[4]`, stride 0x6558 | 0x4741a0 (vec-ctor, dtor callback 0x474520) | 0x474520 | include/unk_4741a0.h; ends 0x2748+0x19560 = 0x1bca8; per-instance init `0x474590(&sm, [Car+0x1ec0])` at 0x460688 and `0x4745c0` in Reset |
+| 0x2c | 0x2100 | emitter A | 0x4773d0 | 0x477450 | include/wheel_spray.h; ends 0x222c (size 0x12c) |
+| 0x2d | 0x222c | emitter B | 0x479170 | 0x479240 | include/car_tyre_smoke.h; ends 0x2358 (size 0x12c) |
+| 0x2e | 0x2358 | emitter C | 0x47c460 | 0x47c4e0 | include/car_particles.h; ends 0x2488 (size 0x130); `0x47c4f0(&stage+0x1f8)` binds a stage vec3 at 0x4645dc |
+| 0x2f | 0x2488 | emitter D | 0x47b4c0 | 0x47b550 | include/car_debris.h; ends 0x25e8 (size 0x160) |
+| 0x30 | 0x25e8 | emitter E | 0x478080 | 0x4780e0 | include/exhaust_smoke.h; ends 0x2748 (size 0x160) |
+| 0x31 | 0x2748 | `SkidMarks[4]`, stride 0x6558 | 0x4741a0 (vec-ctor, dtor callback 0x474520) | 0x474520 | include/skid_marks.h; ends 0x2748+0x19560 = 0x1bca8; per-instance init `0x474590(&sm, [Car+0x1ec0])` at 0x460688 and `0x4745c0` in Reset |
 | - | 0x1bca8..0x1bcc0 | six ints (zeroed in Reset 0x464800: 0x1bcac, 0x1bcb0, 0x1bcb4, 0x1bcb8, 0x1bcbc, 0x1bcc0) | | | |
 | 0x32 | 0x1bcbc | 8-byte object with empty dtor | none | 0x402c90 | overlaps the ints above (Vec2) |
 | 0x33 | 0x1bcc4 | `std::vector<Object*>` | inl (byte at 0x1bcc4, 3 ptrs at 0x1bcc8/cc/d0) | 0x401bb0 | filled by the ctor's inline `vector::insert` at 0x461350..0x461531; ctor `new`s via `0x4bc680` |
@@ -77,11 +77,11 @@ The ctor's EH unwind table (handler 0x4db2a0, 124 states) lists the members that
 | 0x3a | 0x1bed0 | `std::vector<T>` with non-trivial elements (0x34 B) | 0x401270 | 0x4012d0 | |
 | 0x3b-0x42 | 0x1bf04, 0x1bf78, 0x1bfec, 0x1c060, 0x1c0d4, 0x1c148, 0x1c1b8, 0x1c228 | 8 x `SoundSource` (stride 0x74, last is 0x70 B up to 0x1c298) | 0x49b630 | 0x49b6e0 | sound.h; 8 separate members (not an array; each gets a state) ; ends ~0x1c298 |
 | - | 0x1c298..0x1c2b0 | ints zeroed (0x1c298..0x1c2b0) | | | |
-| 0x43 | 0x1c2b4 | `SoundLayer[4]`, stride 0x8c | 0x464a90 (callback) | 0x464aa0 | unk_4666a0.h; ends 0x1c4e4 |
+| 0x43 | 0x1c2b4 | `SoundLayer[4]`, stride 0x8c | 0x464a90 (callback) | 0x464aa0 | car_sounds.h; ends 0x1c4e4 |
 | 0x44 | 0x1c4e4 | `SoundLayer[4]`, stride 0x8c | 0x464a90 | 0x464aa0 | ends 0x1c714 |
 | 0x45 | 0x1c718 | `Vec3` | none | 0x402c90 | |
 | 0x46 | 0x1c724 | `Vec3` | none | 0x402c90 | `0x1c730..0x1c748` ints zeroed |
-| 0x47 | 0x1c75c | `CarSnapshot[3]`, stride 0x8c | 0x46bb90 (vec-ctor, dtor 0x46bbb0) | 0x46bbb0 | include/unk_46bb90.h; ends 0x1c900 |
+| 0x47 | 0x1c75c | `CarSnapshot[3]`, stride 0x8c | 0x46bb90 (vec-ctor, dtor 0x46bbb0) | 0x46bbb0 | include/car_snapshot.h; ends 0x1c900 |
 | 0x48 | 0x1c914 | `Rec28[0x100]`, stride 0x28 | 0x490ad0 | 0x402c90 | 256 x 0x28-byte records (replay/state ring, guess); ends 0x1f114 |
 | 0x49 | 0x1f160 | 0x90-byte aggregate (`float[4]` at +0, `8-byte[16]` at +0x10) | 0x40b4e0 | **0x4649f0** (in this range, section 4) | the only instance of that aggregate |
 | 0x4a | 0x1f2d4 | `Vec3` | none | 0x402c90 | |
@@ -170,7 +170,7 @@ Destinations: `hood`/`trunk` copy their 0x40-byte matrix into `Car+0x1f70` / `Ca
 
 ### 3.3 Config/asset loader ordering (what the ctor calls, in order)
 
-`LoadCarIni(dir+"car.ini", table0x4fb130[b])` -> `Drivetrain::LoadConfig(dir+"engine.ini", table0x4fb188[b])` -> `LoadTiresIni(dir+"tires.ini", table0x4fb1e0[b])` -> `LoadTextures(dir)` -> `InitSounds(dir)` (unk_4666a0.h, only `!(flags&4)`) -> models `model.bmf`, `collision.bmf`.
+`LoadCarIni(dir+"car.ini", table0x4fb130[b])` -> `Drivetrain::LoadConfig(dir+"engine.ini", table0x4fb188[b])` -> `LoadTiresIni(dir+"tires.ini", table0x4fb1e0[b])` -> `LoadTextures(dir)` -> `InitSounds(dir)` (car_sounds.h, only `!(flags&4)`) -> models `model.bmf`, `collision.bmf`.
 
 ## 4. Compiler-generated / late functions of this file
 
@@ -196,7 +196,7 @@ Then compiler-generated member destruction in reverse (section 1's table, states
 
 ## 6. Suggested work groups
 
-Do **not** split the ctor into separate functions: the whole function shares the EH state numbering, `ebx = this`, `esi = 0`. The recommended approach for byte-matching is to draft it as one function in several pieces and concatenate, with the members declared in the exact order of section 1 so the unwind table, the inline ctor sequences and the state numbers match automatically (header work first: declare the Car members from the table, then the ctor). The header (`include/unk_481390.h`) currently holds only the fields the earlier modules read; it must be widened to the full layout before drafting the ctor/dtor (WG0).
+Do **not** split the ctor into separate functions: the whole function shares the EH state numbering, `ebx = this`, `esi = 0`. The recommended approach for byte-matching is to draft it as one function in several pieces and concatenate, with the members declared in the exact order of section 1 so the unwind table, the inline ctor sequences and the state numbers match automatically (header work first: declare the Car members from the table, then the ctor). The header (`include/race.h`) currently holds only the fields the earlier modules read; it must be widened to the full layout before drafting the ctor/dtor (WG0).
 
 | Group | Range | Bytes | Task |
 |---|---|---|---|
@@ -218,6 +218,6 @@ Total range: 26 KB, 20 listed functions (+ 0x464a70, 0x464aa0 folded + stub). Co
 ## 7. Open questions / guesses to verify
 
 - Member names for 0x1384..0x1408 (12 Vec3) and 0x1498-0x14e8 blocks: unknown; LoadCarIni writes 0xfe8..0x1430 (197 offsets) and names them (the key order gives the field order).
-- The identity of the class behind `0x4a6910/0x4a86d0/0x4a6800/0x4a6ac0` (Object, 0x12c bytes, mesh container at +0x124) is the same as in range-46a8a0.md; `CarLight` (0x13c bytes) is unk_46e880.h.
+- The identity of the class behind `0x4a6910/0x4a86d0/0x4a6800/0x4a6ac0` (Object, 0x12c bytes, mesh container at +0x124) is the same as in range-46a8a0.md; `CarLight` (0x13c bytes) is car_light.h.
 - Whether `0x4aeec0` (shared cache clamp) takes the row dword as a shadow-quality level (guess).
 - `Car+0x1bce8` semantics (0 local, 1 remote, 2 replay) is a guess from the switch at 0x4609f1.

@@ -4,11 +4,11 @@
 #define MODEL_TRIANGLE_CACHE_H
 
 #include "mesh_list.h"
-#include "unk_481390.h"
+#include "race.h"
 #include "rallytrophy.h"
-#include "unk_47c460.h"
+#include "car_particles.h"
 #include "scene_object.h"
-#include "unk_4b8b10.h"
+#include "mesh_model.h"
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).

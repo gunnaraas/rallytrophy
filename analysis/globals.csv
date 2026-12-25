@@ -183,14 +183,14 @@ address,name,type,evidence
 0x500db8,g_aiWander,AIWander[3],steering and throttle wander by difficulty
 0x500e98,g_aiAvoidDistance,float,base avoidance distance
 0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
-0x5012e0,g_renderOptions,RenderOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x5012e0,g_renderOptions,RenderOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x5012e4,g_renderOptions.renderToTexture,int,render-to-texture support found at start
 0x5012e8,g_renderOptions.cubeReflections,int,the cube map reflection shader validates
 0x5012ec,g_renderOptions.standardReflections,int,the standard reflection shader validates
 0x5012f0,g_renderOptions.loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
 0x5012f4,g_renderOptions.alphaBlendingOff,int,"""Alpha Blending"" is off"
 0x5012f8,g_renderOptions.drawDistance,float,View Distance * 400 + 100
-0x501300,g_options,GameOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501300,g_options,GameOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x501304,g_options.ghostCarEnabled,int,"profile option ""Ghost Car"""
 0x501308,g_options.mirrorEnabled,int,race menu option for the mirror
 0x50130c,g_options.nameTagsEnabled,int,"profile option [3], gates RaceMode::DrawNameTags"
@@ -207,24 +207,24 @@ address,name,type,evidence
 0x501338,g_options.playerNames,char[6][30],names of the local players
 0x5013ec,g_options.playerNationalities,int[6],nationality (flags atlas cell) of each local player
 0x501408,g_forceOptions.enabled,int,"controls menu, force feedback on / off"
-0x501408,g_forceOptions,ForceOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501408,g_forceOptions,ForceOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50140c,g_forceOptions.level,int,"controls menu ""Force"" slider"
 0x501410,g_forceOptions.sensitivity,int,controls menu sensitivity slider
 0x501414,g_forceOptions.deadZone,int,controls menu dead zone slider
-0x501418,g_detail,DetailOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501418,g_detail,DetailOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50141c,g_detail.track,int,"detail setting [1], ""Track Detail"""
 0x501420,g_detail.opponents,int,"detail setting [2], ""Opponent Detail"""
 0x501424,g_detail.player,int,"detail setting [3], ""Player Detail"""
 0x501428,g_detail.effects,int,"detail setting [4], ""Effect Detail"""
 0x50142c,g_detail.reflections,int,"detail setting [5], ""Reflections"""
 0x501434,g_detail.fog,int,"detail setting [7], ""Fog"""
-0x501438,g_volumes,SoundVolumes,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501438,g_volumes,SoundVolumes,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50143c,g_volumes.effects,int,"sound volume [1], ""Sound Effects"""
 0x501440,g_volumes.speech,int,"sound volume [2], ""Speech"""
 0x501444,g_volumes.ingameMusic,int,"sound volume [3], ""Ingame Music"""
 0x501448,g_volumes.menuMusic,int,"sound volume [4], ""Menu Music"""
 0x501450,g_race.netRace,class NetRace*,NetRace* / RaceMode* of the running race
-0x501450,g_race,RaceSetup,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501450,g_race,RaceSetup,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x501454,g_race.networkGame,int,set to 1 only on the network path
 0x501458,g_race.arcadeMode,int,"set to 1 by the arcade branch of Game::Run, saved with the race options"
 0x50145c,g_race.damageEnabled,int,"1 in the championship branch, 0 in arcade; gates car damage"
@@ -237,14 +237,14 @@ address,name,type,evidence
 0x501472,g_race.relayRace,char,"""/r"" on the command line; SaveGame::LoadRelay / savegame/relay.sav"
 0x501473,g_race.dataCorrupted,unsigned char,set when a config file's CRC is wrong; blocks the records
 0x501478,g_assists.paceNotesEnabled,int,"game settings menu ""Pace Notes"""
-0x501478,g_assists,AssistOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501478,g_assists,AssistOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50147c,g_assists.speechEnabled,int,sound menu toggle; every comment's QueueSpeech is gated by it
 0x501480,g_assists.qualifyRequired,int,"when set, a place below 3 or 6 ends the championship"
 0x501488,g_inputExponents.steering,float,input.ini SteeringExponent
-0x501488,g_inputExponents,InputExponents,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501488,g_inputExponents,InputExponents,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50148c,g_inputExponents.throttle,float,input.ini ThrottleExponent
 0x501490,g_inputExponents.brake,float,input.ini BrakeExponent
-0x501498,g_unlocks,UnlockState,option block of one struct (include/rallytrophy.h; g_inputExponents: include/unk_458700.h)
+0x501498,g_unlocks,UnlockState,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x50149c,g_unlocks.arcadeRallies,int,unlock counter clamping the arcade rally choice
 0x5014c8,g_unlocks.expert,BYTE,unlocks Expert; gates the car mask of the time trial
 0x5014c9,g_unlocks.arcadeExpert,BYTE,the arcade counterpart of the expert unlock

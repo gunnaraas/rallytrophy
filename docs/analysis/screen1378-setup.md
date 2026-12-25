@@ -1,7 +1,7 @@
 # Screen1378::Setup matching notes
 
 `Screen1378::Setup` at `0x43a490` is in
-[`src/unk_43a390.cpp`](../../src/unk_43a390.cpp); its surrounding module map
+[`src/lobby_screen.cpp`](../../src/lobby_screen.cpp); its surrounding module map
 is [`analysis/range-439080.md`](../../analysis/range-439080.md).
 
 ## Target behavior

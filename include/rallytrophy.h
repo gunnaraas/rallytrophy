@@ -132,7 +132,7 @@ public:
     // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
     // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
 #if 0
     virtual void vf36();
 #endif
@@ -142,7 +142,7 @@ public:
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
     // it (DrawDevice::Slot9c).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
 #if 0
     virtual void vf39();
 #endif
@@ -187,7 +187,7 @@ public:
     // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
     // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/unk_481390.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
 #if 0
     virtual void vf61();
     virtual void vf62();
@@ -388,11 +388,11 @@ public:
 // until their purpose is known. All have non-virtual destructors.
 #include "sound.h" // DeviceInfo, T_56b0b0 (sound system)
 
-// Game controllers. src/unk_495640.cpp includes include/unk_495640.h first,
+// Game controllers. src/controller_input.cpp includes include/controller_input.h first,
 // which defines the full class (same 0x188-byte layout); other files see this
 // opaque view, because the full declaration changes the setup dialog's code
 // generation in winmain.cpp.
-#ifndef UNK_495640_H
+#ifndef CONTROLLER_INPUT_H
 // 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); opaque view and extern renamed. Old line:
 #if 0
 class T_56b0b4 { // 0x188 bytes
@@ -411,12 +411,12 @@ private:
     char m_data[0x188];
 };
 #endif
-// Networking (DirectPlay 8): src/unk_4843e0.cpp sees the full class from
-// include/unk_4843e0.h (same layout); other files see this opaque view.
+// Networking (DirectPlay 8): src/net_session.cpp sees the full class from
+// include/net_session.h (same layout); other files see this opaque view.
 // 2026-12-15 (iteration 244): the one definition is include/unk_4843e0.h (every user of NetSession includes it); this opaque
 // copy made `rallytrophy.h` then `unk_4843e0.h` a C2011 redefinition (src/unk_416f30.cpp could not include unk_45e480.h). Old text:
 #if 0
-#ifndef UNK_4843E0_H
+#ifndef NET_SESSION_H
 class NetSession { // 0x4a0 bytes
 public:
     NetSession();           // 0x4843e0
@@ -429,7 +429,7 @@ private:
 };
 #endif
 #endif
-class NetSession; // include/unk_4843e0.h
+class NetSession; // include/net_session.h
 class T_56b0bc { // input
 public:
     T_56b0bc();       // 0x4b6e10
@@ -494,7 +494,7 @@ private:
     char m_data[0xac];
 };
 
-// The game itself (0x139894 bytes). The full layout is include/unk_4303e0.h (its TU defines GAME_FULL_LAYOUT).
+// The game itself (0x139894 bytes). The full layout is include/game.h (its TU defines GAME_FULL_LAYOUT).
 // 2026-12-15 (iteration 200): the opaque Game view that stood here under #ifndef GAME_FULL_LAYOUT is gone; the one
 // definition is include/unk_4303e0.h (winmain.cpp includes it; GAME_FULL_LAYOUT no longer exists). Its member comments:
 // Game() 0x4303e0; ~Game() 0x430760; Run() runs the game (menus and races); RunNetworkGame() alternative entry used
@@ -851,7 +851,7 @@ int PromptProductKey(HINSTANCE instance);
 void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
-/* unk_4b7390.cpp */
+/* timer.cpp */
 extern unsigned char g_keyPressed[0x100]; /* key states, indexed by virtual-key code */  // 0x57ba28
 extern int g_leftButtonPressed, g_rightButtonPressed;  // 0x57ba20, 0x57ba24
 extern int g_keyRepeatEnabled;  // 0x57bc58

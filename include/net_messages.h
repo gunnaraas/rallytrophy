@@ -1,8 +1,8 @@
 #ifndef NET_MESSAGES_H
 #define NET_MESSAGES_H
-// The messages the players of a network race send each other (moved from include/unk_481390.h, 2026-12-24, iteration 340).
+// The messages the players of a network race send each other (moved from include/race.h, 2026-12-24, iteration 340).
 // CarState and CarState2 are declared there.
-#include "unk_481390.h"
+#include "race.h"
 
 // Race messages (type byte 0 = race, 1 = player; then a sub-type).
 #pragma pack(push, 1)

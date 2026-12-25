@@ -54,7 +54,7 @@ DAT_00569e48,g_unusedVector,std::vector,only its initialiser and destructor refe
 DAT_0056b0f0,g_frameLimitOvershoot,int,"microseconds the last Sleep of LimitFrameRate took too long, taken off the next debt"
 DAT_00581e20,g_traceCoverage,float,"sum of the sampled opacities along the ray, 1 = blocked; TraceRay returns it"
 DAT_00581e28,g_traceMode,int,"switch in TraceNodeSweep: 0 nearest hit, 1 nearest hit with the alpha bit set, 2 sum of the opacities"
-SessionDAT_00581de4,g_sessionDrawContext,macro,name that hides g_drawContext of unk_481390.h in three files; not a symbol of the game
+SessionDAT_00581de4,g_sessionDrawContext,macro,name that hides g_drawContext of race.h in three files; not a symbol of the game
 FUN_004031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
 FUN_00403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
 FUN_00458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
@@ -81,12 +81,12 @@ g_opponentCarClasses,g_opponentCarModels,int[][5],sure: the values 1..21 go to P
 g_carClasses,g_carDetailLevels,CarDetailLevel[],"sure: indexed by Car::detailLevel (0..3 the detail setting, 4 the ghost car), not by a class of cars"
 CarClassRow,CarDetailLevel,class,"sure: one row per detail level: texture detail, low-detail parts, interior, shadow size"
 StageProp,AnimalPath,class,"sure: a segment that the stage's animal walks (Stage::animalPaths), no prop"
-SetBlend,SetEffect,function,sure: writes Sprite::effect (src/unk_45e480.cpp)
-SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/unk_465e90.cpp)
-nightCar,fullEffects,local,"sure: set when effectDetail is 2; picks the effects 0x13..0x17, nothing about the night (src/unk_45e480.cpp)"
-Steer,SteerDamage,function,sure: returns the wheel's steerDamage (src/unk_459890.cpp)
-carClass,carModel,local,sure: goes to Player::carModel (src/unk_4303e0.cpp)
-carValue,automaticGears,local,sure: goes to Player::automaticGears (src/unk_4303e0.cpp)
+SetBlend,SetEffect,function,sure: writes Sprite::effect (src/car.cpp)
+SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/car_setup.cpp)
+nightCar,fullEffects,local,"sure: set when effectDetail is 2; picks the effects 0x13..0x17, nothing about the night (src/car.cpp)"
+Steer,SteerDamage,function,sure: returns the wheel's steerDamage (src/car_damage.cpp)
+carClass,carModel,local,sure: goes to Player::carModel (src/game.cpp)
+carValue,automaticGears,local,sure: goes to Player::automaticGears (src/game.cpp)
 stiffLon,stiffCamber,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
 stiffLat,stiffLon,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"
 peakLat,stiffLat,local,"sure: tire.ini: p10 zStiffness, p1c xStiffness, p28 cStiffness, p30 zFriction, p38 xFriction (void Wheel::UpdateForces())"

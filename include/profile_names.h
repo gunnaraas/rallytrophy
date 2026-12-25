@@ -1,7 +1,7 @@
 #ifndef PROFILE_NAMES_H
 #define PROFILE_NAMES_H
 // The player profile global DAT_00501300 (rallytrophy.h declares it as int[0x41]) as the menus see it: the six player
-// names are 30-byte slots at +0x38 (0x501338). Shared by unk_420490.cpp (StageScreen) and unk_43d770.cpp
+// names are 30-byte slots at +0x38 (0x501338). Shared by car_select_menu.cpp (StageScreen) and player_name_menu.cpp
 // (PlayerNameMenu); include after windows.h.
 struct ProfileNamesView {
     BYTE unk0[0x38];

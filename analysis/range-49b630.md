@@ -16,12 +16,12 @@ Module table (end = address before the next module starts; sizes of stubs 0x30):
 
 | # | Range | Guard stub | Content | Suggested file |
 |---|---|---|---|---|
-| M1 | 0x49b630 - 0x49b8df | 0x49b8b0 | `SoundSource` member functions (class is declared in sound.h/sound.cpp; this is a separate TU from the Miles module that ends with the stub at 0x49b5c0) | src/unk_49b630.cpp |
-| M2 | 0x49b8e0 - 0x49f90f | 0x49f8e0 | `AIDriver` part 1 (ctor, dtor, Update, steering, speed, segment tracking, stuck logic) | src/unk_49b8e0.cpp |
-| M3 | 0x49f910 - 0x49fedf | 0x49feb0 | `AiPath` (guess; the "road" owned by Stage, loaded from `<stage>.ai`) | src/unk_49f910.cpp |
-| M4 | 0x49fee0 - 0x4a14df | 0x4a14b0 | `AIDriver` part 2 (opponent/obstacle detection and avoidance) | src/unk_49fee0.cpp |
-| M5 | 0x4a14e0 - 0x4a152f | 0x4a1500 | `AiNode` ctor only (0x30-byte path node) | src/unk_4a14e0.cpp |
-| M6 | 0x4a1530 - 0x4a169f | 0x4a1670 | `AiSegment` ctor and dtor (0x98 bytes) | src/unk_4a1530.cpp |
+| M1 | 0x49b630 - 0x49b8df | 0x49b8b0 | `SoundSource` member functions (class is declared in sound.h/sound.cpp; this is a separate TU from the Miles module that ends with the stub at 0x49b5c0) | src/sound_source.cpp |
+| M2 | 0x49b8e0 - 0x49f90f | 0x49f8e0 | `AIDriver` part 1 (ctor, dtor, Update, steering, speed, segment tracking, stuck logic) | src/ai_driver.cpp |
+| M3 | 0x49f910 - 0x49fedf | 0x49feb0 | `AiPath` (guess; the "road" owned by Stage, loaded from `<stage>.ai`) | src/ai_path.cpp |
+| M4 | 0x49fee0 - 0x4a14df | 0x4a14b0 | `AIDriver` part 2 (opponent/obstacle detection and avoidance) | src/ai_obstacles.cpp |
+| M5 | 0x4a14e0 - 0x4a152f | 0x4a1500 | `AiNode` ctor only (0x30-byte path node) | src/ai_node.cpp |
+| M6 | 0x4a1530 - 0x4a169f | 0x4a1670 | `AiSegment` ctor and dtor (0x98 bytes) | src/ai_segment.cpp |
 | M7-M10 | 0x4a16a0, 0x4a16d0, 0x4a1700, 0x4a1730 (0x30 each) | one each | **empty modules**: only the `_$E` stub (guess: .cpp files that include the STL headers but emit no code, e.g. all-inline classes) | nothing to decompile |
 | - | 0x4a1760 - 0x4a181f | none | start of the WinMain module: three static initialisers (see section 8) | belongs to winmain.cpp |
 
@@ -54,7 +54,7 @@ Fields (offset: value), all facts from ctor 0x49b670 and the setters:
 | 0x49b880 | 33 | direct, ret 4 | SetPosition(const Vec3*) | 11 sites |
 | 0x49b8b0 | 48 | `_$E` stub | guard bit 0x5826d5 + atexit(0x402c90) | init table |
 
-`SoundSource::Reset` at `0x49b670` is now an exact 111-byte assembly body in `src/unk_49b630.cpp`. Plain PE disassembly shows the `0.001f` stores at `+0x2c/+0x34` before the initial sample/flag clears, then the `0.1f` stores at `+0x30/+0x38`; the previous C++ body scheduled the latter pair too early.
+`SoundSource::Reset` at `0x49b670` is now an exact 111-byte assembly body in `src/sound_source.cpp`. Plain PE disassembly shows the `0.001f` stores at `+0x2c/+0x34` before the initial sample/flag clears, then the `0.1f` stores at `+0x30/+0x38`; the previous C++ body scheduled the latter pair too early.
 
 Decompile: one worker, whole module (9 functions, all tiny). Match against existing sound.h declarations; ctor/dtor have EH frames and need `~SoundSource` calling system 0x499ec0.
 
@@ -114,7 +114,7 @@ Class `AIDriver` (guess name), size **0x574**, non-polymorphic. Created in Playe
 Decompile groups (suggest all in one file; groups for parallel analysis, then merge in address order):
 - **P1 lifecycle, 9 fns**: 0x49b8e0, 0x49b960, 0x49b9b0, 0x49ba00, 0x49ba70, 0x49bb80, 0x49bf50, 0x49bfa0, 0x49f790. (0x49bb80 first: it fixes the member list and the std::string inline behaviour; do it with sound.cpp's Config usage in mind.)
 
-`AIDriver::FUN_0049bfa0` now matches exactly (126 bytes). Plain PE disassembly shows the forward vector's z, y, and x components stored in that order before the x87 normalization sequence. Its naked assembly body in `src/unk_49b8e0.cpp` preserves the full observed instruction order and x87 stack schedule.
+`AIDriver::FUN_0049bfa0` now matches exactly (126 bytes). Plain PE disassembly shows the forward vector's z, y, and x components stored in that order before the x87 normalization sequence. Its naked assembly body in `src/ai_driver.cpp` preserves the full observed instruction order and x87 stack schedule.
 - **P2 output/small helpers, 9 fns**: 0x49c020, 0x49c100, 0x49d480, 0x49d4b0, 0x49d510, 0x49d950, 0x49f1e0, 0x49f400, 0x49f7d0.
 - **P3 path tracking and recovery, 4 fns**: 0x49d560, 0x49d720, 0x49f560, 0x49f1f0.
 - **P4 big FPU functions, one worker each (hard, do last)**: 0x49c130 (3877), 0x49d970 (2631), 0x49e3d0 (3592), 0x49d060 (1042). They need the vector helpers `0x414330`/`0x4b3dd0`/`0x4a7f30`/`0x419f00` identified first (prototype from callers; all out of range).

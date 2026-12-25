@@ -4,8 +4,8 @@
 #define LOADING_SCREEN_H
 
 #include "rallytrophy.h"
-#include "unk_481390.h"
-#include "unk_4acd60.h"
+#include "race.h"
+#include "bitmap_ops.h"
 
 // Argument of RenderDevice::vf68 (0x28 bytes): a textured rectangle. Its implicit destructor (0x4a94c0)
 // is the EH cleanup of the two vertex arrays.

@@ -1,4 +1,4 @@
-// The x87 control word helpers (0x4a7d30..0x4a7da0, src/unk_4a7d30.cpp).
+// The x87 control word helpers (0x4a7d30..0x4a7da0, src/fpu_control.cpp).
 // 2026-12-24 (iteration 340): one declaration; the callers had local ones (SaveSceneControlWord / RestoreSceneControlWord were two of these under other names).
 #ifndef FPU_CONTROL_H
 #define FPU_CONTROL_H

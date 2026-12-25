@@ -6,7 +6,7 @@ covers its complete inclusive range `0x4786a0`–`0x478834` in the official
 executable, SHA-256
 `2d5b2632a6467edb31eb43e8decf237d47e11d62e9b6f37bf8d528e4ad0d83b7`.
 The observations below follow assembly; particle field names and the emission
-interpretation follow the reconstructed layout in `unk_47c460.h`.
+interpretation follow the reconstructed layout in `car_particles.h`.
 
 ## State updates
 
