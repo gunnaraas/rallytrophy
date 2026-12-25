@@ -16,8 +16,9 @@ Everything is written under build/link/ (untracked, and it must stay so: the ima
                            break    nothing to call: the stub is an int 3 instruction, the program would stop there
   link.log, *.rsp, *.txt the linker's messages, command files and the function order
   rsrc.res               the resources, taken from your own orig/RallyTrophy.exe as mkdata.py does with the data
-  obj/                   copies of the objects in which compiler-made static functions (_$E12 ...) have a unique public name,
-                         because /ORDER and the map cannot tell them apart; nothing else is changed
+  obj/                   copies of the objects in which static functions (_$E12 ...) have a unique name, because the map cannot tell them
+                         apart; nothing else is changed
+  ordered/               the same for the ordered link, where these functions are public, because /ORDER finds public names only
 
 The settings come from the original's PE header and its first import table (the linker's own, at the start of .rdata; the live one
 is SecuROM's). Library order: binkw32, mss32 and dinput8 (their call thunks are at 0x4a4b00), then engine.lib with the units behind
@@ -174,17 +175,26 @@ def resource_file(entries):
     return out
 
 
-def unique_statics(o, path):
-    """Write a copy of object `o` whose static functions are public under <name>$$<unit>."""
+def unique_statics(o, path, ordered):
+    """Write a copy of object `o` whose static functions are called <name>$$<unit>.
+
+    /OPT:ICF merges static functions only with static ones (found in iteration 355: the static, empty 0x495640 is not merged with 0x48e660), so
+    they stay static. /ORDER finds public names only: with `ordered` they are public, and their COMDATs get another selection type
+    (EXACT_MATCH instead of NODUPLICATES), which keeps them apart from the public functions in the same way."""
     b = bytearray(o.b)
     symptr, count = struct.unpack_from("<II", b, 8)
     strtab = symptr + 18 * count
-    size, extra = struct.unpack_from("<I", b, strtab)[0], bytearray()
+    size, extra, sections = struct.unpack_from("<I", b, strtab)[0], bytearray(), set()
     for k, (n, value, sec, _, cls) in o.syms.items():
         if cls == 3 and sec > 0 and value == 0 and o.secs[sec][0] == ".text" and n[0] not in ".$":
             struct.pack_into("<II", b, symptr + 18 * k, 0, size + len(extra))
-            b[symptr + 18 * k + 16] = 2
             extra += public(o, n).encode("latin1") + b"\0"
+            if ordered:
+                b[symptr + 18 * k + 16] = 2
+                sections.add(sec)
+    for k, (n, value, sec, _, cls) in o.syms.items():
+        if sec in sections and cls == 3 and n == ".text" and b[symptr + 18 * k + 17] and b[symptr + 18 * k + 32] == 1:
+            b[symptr + 18 * k + 32] = 4      # the selection type in the section symbol's auxiliary record
     struct.pack_into("<I", b, strtab, size + len(extra))
     with open(path, "wb") as f:
         f.write(b[:strtab + size] + extra)
@@ -217,9 +227,10 @@ def stand_ins(P, groups):
 
 def prepare(P, groups):
     """Write all input files of the link; returns (stand-ins, {tag: lines of the command file})."""
-    os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)
-    for o in P.objs:
-        unique_statics(o, os.path.join(OUT, "obj", o.name + ".obj"))
+    for folder in ("obj", "ordered"):
+        os.makedirs(os.path.join(OUT, folder), exist_ok=True)
+        for o in P.objs:
+            unique_statics(o, os.path.join(OUT, folder, o.name + ".obj"), folder == "ordered")
     with open(os.path.join(OUT, "libref.obj"), "wb") as f:
         f.write(coff_object([], [(n, 0, 0, 0x20, 2) for n in LIBRARY_REFERENCES], {}))
     stubs = stand_ins(P, groups)
@@ -254,18 +265,22 @@ def prepare(P, groups):
         (engine if P.middle[o.path] > 0x4a4c00 else objects).append(f"obj\\{o.name}.obj")
         if o.name == LIBRARY_REFERENCES_BEHIND:
             objects.append("libref.obj")
-    with open(os.path.join(OUT, "engine.rsp"), "w") as f:
-        f.write("\n".join(["/nologo", "/out:engine.lib"] + engine))
-    r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), "lib", "@engine.rsp"], cwd=OUT, capture_output=True, text=True)
-    if r.returncode:
-        sys.exit("lib failed: " + r.stdout + r.stderr)
+    for folder, library in (("obj", "engine"), ("ordered", "ordered")):
+        with open(os.path.join(OUT, library + "_lib.rsp"), "w") as f:
+            f.write("\n".join(["/nologo", f"/out:{library}.lib"] + [n.replace("obj", folder, 1) for n in engine]))
+        r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), "lib", f"@{library}_lib.rsp"], cwd=OUT, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("lib failed: " + r.stdout + r.stderr)
     # /NODEFAULTLIB: match.py compiles without /MT, so the objects ask for LIBC
-    return stubs, (["/nologo", "/MACHINE:IX86", f"/BASE:0x{original.base:x}", "/SUBSYSTEM:WINDOWS", "/INCREMENTAL:NO",
+    lines = (["/nologo", "/MACHINE:IX86", f"/BASE:0x{original.base:x}", "/SUBSYSTEM:WINDOWS", "/INCREMENTAL:NO",
                     "/FIXED:NO", "/OPT:REF", "/OPT:ICF", "/STACK:0x%x,0x%x" % tuple(original.memory[:2]),
                     "/HEAP:0x%x,0x%x" % tuple(original.memory[2:]),
                     "/NODEFAULTLIB:LIBC", "/NODEFAULTLIB:LIBCP", "/NODEFAULTLIB:LIBCI"] + objects +
                    [wine_path(GAMEDATA), "stubs.obj", "rsrc.res"] + middle + ["engine.lib"] + [n + ".lib" for n in SYSTEM + RUNTIME] +
                    ["wsock32.lib", wine_path(os.path.join(linkcheck.ZLIB_OBJECTS, "zlib.lib"))])
+    return stubs, {"RallyTrophy": lines,
+                   "ordered": ["/ORDER:@order.txt"] + ["ordered" + n[3:] if n.startswith("obj\\") else "ordered.lib" if n == "engine.lib" else n
+                                                       for n in lines]}
 
 
 def run(tag, output, lines):
@@ -299,8 +314,10 @@ def read_map(tag):
         m = re.match(r" [0-9a-f]{4}:[0-9a-f]{8}  +(\S+) +([0-9a-f]{8}) .{3} ?(\S*)$", line.rstrip("\n"))
         if not m:
             continue
-        name, a, home = m[1], int(m[2], 16), m[3].removeprefix("engine:")  # our own library: units like the others
-        if static:
+        name, a, home = m[1], int(m[2], 16), re.sub("^(engine|ordered):", "", m[3])  # our own library: units like the others
+        if static and "$$" in name:
+            publics.setdefault(name, a)      # one of unique_statics(): the unit is in the name
+        elif static:
             statics[(home[:-4] if home.endswith(".obj") else home, name)] = a
         else:
             publics.setdefault(name, a)
@@ -679,10 +696,10 @@ def main(argv):
     print(f"stand-ins: {dict(kinds)}, listed in build/link/stubs.txt")
     show("stubs", [f"{s[0]:7} {hex(s[3]) if s[3] else '?':9} {s[1]} -> {s[2] or 'STUB: int 3'}" for s in stubs])
 
-    images = {"RallyTrophy": run("RallyTrophy", "RallyTrophy.exe", lines)}
+    images = {"RallyTrophy": run("RallyTrophy", "RallyTrophy.exe", lines["RallyTrophy"])}
     units = Layout(P, "RallyTrophy", images["RallyTrophy"], home)
     order_file(P, units, home)
-    images["ordered"] = run("ordered", "ordered.image", ["/ORDER:@order.txt"] + lines)
+    images["ordered"] = run("ordered", "ordered.image", lines["ordered"])
     ordered = Layout(P, "ordered", images["ordered"], home)
     original = Image(TARGET_EXE)
 

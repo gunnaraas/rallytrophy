@@ -130,7 +130,7 @@ IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
 DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
 extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
 extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
-void TraceAxisGuid(const GUID* type);
+static void TraceAxisGuid(const GUID* type);
 
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
 // otherwise the matching input.ini axis range. Evidence:
@@ -205,7 +205,9 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
 // 2026-12-24 (iteration 348): the original does not merge it with the other empty functions (0x48e660), ours does; tested without effect: static.
-void TraceAxisGuid(const GUID* type)
+// 2026-12-25 (iteration 355): it is static. LINK merges static functions only with static ones, so it keeps its own address in the original (the earlier
+// test failed because link.py made all static functions public).
+static void TraceAxisGuid(const GUID* type)
 {
 }
 

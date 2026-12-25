@@ -12782,3 +12782,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - The two lines are behind `#ifndef __clang__`: standard C++ has no such class in an anonymous struct, VC6 allows it, and tools/ci.py checks with clang.
 - Ties settled by cleanup, computed beforehand: Settings (26 symbols) and AdapterEntry (13) are private to winmain.cpp, the frame limiter's and product key's variables (5) to winmain_preinit.cpp, the camera and game-over variables (4) to race_session.cpp, PtrArray (12) to car_select_menu.cpp; model_file_includes.h no longer includes model_file_records.h (11) and int_vec.h (17); scene_object.h includes <string> itself, which it had got through them. LoadConfig needed 88 fewer (24 modulo 64), SnowFall 45 to 52, SetupDlgProc one of most values.
 - Open: Stage::InitEnvironment 0x4137c0 (6 bytes of 2914), and the unwind table of Game::CreateTextRenderers.
+
+## Iteration 355 (2026-12-25)
+
+- TraceAxisGuid 0x495640 is static. LINK 6 merges equal functions in three separate groups: inline / template, public, static. The original's one unmerged empty function is the static one. .text of the linked program now has the original's size in all parts,
+  and .rdata / .data start at the right page (equal at the original's address: 6.70 % -> 24.15 %; ordered link 62.01 % -> 67.33 %, one place left). link.py had made all static functions public and so hid it; fixed.
+- Game::CreateTextRenderers 0x430cf0, unwind table (11 states against 5): still open. States 0 to 4 are the operator delete of the five `new`; 5 to 10 have parent -1 and no cleanup. About 80 forms compiled in a scratch file: empty constructors and destructors
+  (ordinary, __forceinline, throw()) on arguments, temporaries, copies and locals give either a state with a cleanup or none at all. Only code that can never run (constant condition, after a return, zero-trip loop, a branch excluded by an
+  inlined constant argument) and an empty `try` leave such states. Three dead `try` blocks are ruled out by the frame slot of the cleanups. The 1.01 patch also replaced fonts.bzf, so the font code was worked on then; what the dead text was is not in the exe.
+- The 47 bytes .rdata is short of are these six entries (48) less one byte in the import tables.
+- Config::Validate 0x4079c0 has its dead state in the 1.00 build too (0x406920), so that one is not a product of the patch.
