@@ -196,10 +196,22 @@ struct ShadowPlane {
     Vec3 normal;
     float dist;                        // a point is outside where point * normal - dist > 0
 };
+// 2026-12-24 (iteration 348): moved here from include/scene_object.h (was MatrixRow, which has a constructor and destructor now): no constructor or destructor, because
+// the original has no initialiser function for g_shadowAxes. Previous lines: commit 136fa465.
+struct ShadowAxis {
+    ShadowAxis& operator=(const Vec3& v)
+    {
+        x = v.x;
+        y = v.y;
+        z = v.z;
+        return *this;
+    }
+    float x, y, z;
+};
 struct ShadowAxes {                    // 0x509540: the shadow texture's axes in world space, one texture per unit
-    MatrixRow v;                       // 0x509540
+    ShadowAxis v;                      // 0x509540
     float unk0c;
-    MatrixRow u;                       // 0x509550
+    ShadowAxis u;                      // 0x509550
     float unk1c;
 };
 extern ShadowPlane g_shadowPlanes[3];  // 0x509500

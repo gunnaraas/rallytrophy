@@ -2,8 +2,6 @@
 #define MODEL_FILE_INCLUDES_H
 // Formerly include/unk_4af960.h.
 #include <string.h>
-#include "model_file_records.h"
-#include "int_vec.h"
 #include "scene_object.h"
 #include "race.h"
 

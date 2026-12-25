@@ -1442,7 +1442,6 @@ void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zer
 // Race session loop state (0x493650).
 // 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
 // 2026-12-24 (iteration 348): g_nextScreenshot is declared by its definition in its only user, src/race_session.cpp. Previous line: commit 2a3bc3cb.
-extern int g_gameOverVariant, g_cameraKeyLocked, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565504, 0x565500, 0x5654fc]: the first declaration decides the place in .bss
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
 // 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
 

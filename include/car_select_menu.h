@@ -23,11 +23,6 @@ struct BodyAxis {
 };
 #endif
 
-struct PtrArray {                      // vector<T*>-like: element array pointer at +4 (0x4242f0)
-    BYTE alloc;
-    DWORD* first;                      // 0x04
-    DWORD* At(int i);                  // 0x4242f0
-};
 
 // 2026-12-15 (iteration 227): Pair is include/hud_pair.h (the point with the out-of-line copy, floats x / y).
 #include "hud_pair.h"

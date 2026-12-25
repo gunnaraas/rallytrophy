@@ -29,6 +29,39 @@
 #include "game.h"
 #include "bink_video.h"
 
+// 2026-12-25 (iteration 354): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
+struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
+    RenderDevice* adapter; // 0x0
+    DisplayMode* mode;       // 0x4: selected mode
+    int modeIndex;           // 0x8
+    int refresh;             // 0xc: Settings::refresh
+    int antialias;           // 0x10: Settings::antialias
+};
+
+// Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
+struct Settings {
+    DWORD magic;       // 0x00: SETTINGS_MAGIC
+    GUID adapter;      // 0x04: selected adapter
+    char device[80];   // 0x14: selected sound device name
+    int speakers;      // 0x64: 0 = 2 speakers, 1 = headphones, 2 = surround, 3 = 4 speakers
+    int width;         // 0x68
+    int height;        // 0x6c
+    int bpp;           // 0x70
+    int refresh;       // 0x74: refresh rate (Hz, 0 = default)
+    int antialias;     // 0x78: anti-aliasing samples (0 = none)
+    char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
+    // 2026-12-24 (iteration 342): was unk7d; the control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
+    char removedCheckBox; // 0x7d
+    // 2026-12-24 (iteration 342): both callers of SaveSettingsFile pass 1; nothing in this program reads it.
+    char unk7e;        // 0x7e: set by FUN_004a45c0
+    int language;      // 0x80: index into the language list
+    int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
+    int textureFilter;  // 0x88: 0 nearest, 1 linear, 2 anisotropic (render state 7)
+    int mipFilter;      // 0x8c: 0 none, 1 nearest, 2 linear (render state 8)
+    int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
+    int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
+};
+
 // 2026-12-25 (iteration 351): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 struct Progress {
     DWORD magic;              // 0x000

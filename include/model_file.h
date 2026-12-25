@@ -7,7 +7,6 @@
 // readers, Attach 0x4b2530) and ModelFile of unk_4b1af0.h (batch readers; its ModelOut destination is SceneEntry).
 // Layout from 0x4af950/0x4afe20; see analysis/range-4a9b60.md
 #include "model_file_includes.h"
-#include "int_vec.h"
 #include "list.h"                // 2026-12-16 (iteration 246): CarList, the material list
 
 #if 0 // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (the parts are ModelObject*)
