@@ -22,11 +22,7 @@ static inline int SegmentIndex(const Player* player) { return player->segmentInd
 // 2026-12-21 (iteration 284): PV stays for UpdatePathTarget, where it is measured: P as a Vec3 adds an EH state (maxState 9, the
 // original's 8; 2786 -> 2797 differing) and SubV through Vec3 temps (a Vec3 overload) re-associates Q's length (x87check --sym
 // --resolve --locals 1 regrouped; raw insdiff 568 -> 578). The diff locals of UpdatePathTarget / FUN_0049d060 are Vec3 (identical).
-__forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
-#if 0
-__forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
-#endif
+// 2026-12-25 (iteration 358): SetV (a component copy) is retired: Vec3's own operator= does at all seven places. Previous lines: commit 0f928b69.
 
 // 2026-12-24 (iteration 345): a structure per difficulty (the table is aligned to 8 in the original, an array of int is not). Previous lines: commit 2ab26e6c.
 struct AIWander {
@@ -143,15 +139,9 @@ void AIDriver::Reset()
     throttleWander = throttleWanderTarget = steerWander = steerWanderTarget = 1.0f;
 }
 
-// Helper keeps these three stores at their source position (flat stores sink above the zero stores).
-static __forceinline void StoreTuning345(float* t) { t[3] = g_aiOversteeringStrength; t[4] = g_aiSlowDownHardness; t[5] = g_aiSlowDownStart; }
-#pragma auto_inline(off)
-static __forceinline void SetZero(float& f) { f = 0; }
 // FUNCTION: RALLYTROPHY 0x49bb80
-// 2026-12-24 (iteration 341): the path points are cleared through a float helper. Previous lines: commit a8c87605.
+// 2026-12-25 (iteration 358): plain stores; the helpers StoreTuning345 and SetZero and the auto_inline pragmas are gone. Previous lines: commit 0f928b69.
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
-// The tuning[3..5] stores are wrapped in forceinline StoreTuning345 placed after unk168 (the helper pins the store
-// group).
 // History: analysis/history/ai_driver.md
 void AIDriver::Init()
 {
@@ -177,16 +167,18 @@ void AIDriver::Init()
     unk164 = 8;
     unk10c = 1;
     offTrack = 0;
-    SetZero(pathPointAhead.x);
-    SetZero(pathPoint.x);
-    SetZero(pathPointAhead.z);
-    SetZero(pathPoint.z);
+    pathPointAhead.x = 0;
+    pathPoint.x = 0;
+    pathPointAhead.z = 0;
+    pathPoint.z = 0;
     // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
     unk560 = 0;
     unk168 = 0;
-    StoreTuning345(tuning);
+    tuning[3] = g_aiOversteeringStrength;
+    tuning[4] = g_aiSlowDownHardness;
+    tuning[5] = g_aiSlowDownStart;
     Config config;
     config.Define(g_aiKeys, 8);
     char number[32];
@@ -208,7 +200,6 @@ void AIDriver::Init()
     unk108 = 0;
     limitLookAhead = 1;
 }
-#pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x49bf50
 // Per-tick clear of the accumulators.
@@ -551,7 +542,7 @@ float AIDriver::UpdatePathTarget()
     // Direction from the target point to the look-ahead point, and the track width at the car.
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk54,
     // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
-    SetV(pathDirection, pathPointAhead - pathPoint);
+    pathDirection = pathPointAhead - pathPoint;
     // 2026-12-20 (iteration 283): w and unk20 stored from the one x87 value (`fst unk20; fstp w`, the original's two fst stores; the
     // separate `unk20 = w;` was an int copy through eax) and n declared before flat: n is the original's EH state 5 (its slot, esp+0x18,
     // is the one the edge offsets use), flat state 6. Previous lines (commit 6fad110): `float w = (DAT_004e1348 - segmentPos) *
@@ -944,7 +935,7 @@ __forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z
 static inline Car* PlayerCar(const Player* p) { return p->car; }
 // 2026-12-22 (iteration 305): the interpolated path width through an accessor, at the two reads of UpdateLookAheadTarget's else arm (tag there).
 // 2026-12-25 (iteration 350): pathWidth is the sideways offset of the racing line, not a width.
-static inline float TargetLineOffset(const AIDriver* d) { return d->targetLineOffset; }
+// 2026-12-25 (iteration 358): the accessor is the member AIDriver::GetTargetLineOffset (name ours). Previous line: commit 0f928b69.
 
 // FUNCTION: RALLYTROPHY 0x49d970
 // 2026-12-22 (iteration 305): 18 -> 0, exact: a double length in the u2 arm and an accessor in the else arm (notes at the lines).
@@ -1181,7 +1172,7 @@ float AIDriver::UpdateLookAheadTarget()
     curve = seg->curve;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
     // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
-    SetV(targetDirection, pathPointAhead - pathPoint);
+    targetDirection = pathPointAhead - pathPoint;
     // perpendicular of the path direction, normalised in the plane
     // 2026-12-20 (iteration 283): the two y zeros written before lateral.x / z, so the lateral.z store is followed directly by its read
     // in the length: VC6 then keeps the value (`fst lateral.z; fmul lateral.z`, the original's) where it stored and reloaded it (fstp +
@@ -1204,12 +1195,9 @@ float AIDriver::UpdateLookAheadTarget()
         m = (1.0f - startBlend) * startOffset + targetLineOffset * startBlend;
         steerTarget.x = m * lateral.x + pathPoint.x;
     } else {
-        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member itself, in parentheses (redundant parentheses keep the value's own x87 copy, as the inline result did). Previous lines: commit 4b5812f9.
-        // Was: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
-        // VC6 puts a named local before a memory operand whatever the sort key says and would load lateral.x first; an inline function's result is
-        // a value, so pathWidth stays first, as in the original. Previous lines: commit 43e1adac.
-        steerTarget.x = (targetLineOffset) * lateral.x + pathPoint.x;
-        m = targetLineOffset;
+        // 2026-12-25 (iteration 358): through the accessor, as in the else arm of the prediction below. Previous lines: commit 0f928b69.
+        steerTarget.x = GetTargetLineOffset() * lateral.x + pathPoint.x;
+        m = GetTargetLineOffset();
     }
     steerTarget.z = m * lateral.z + pathPoint.z;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
@@ -1232,9 +1220,9 @@ float AIDriver::UpdateLookAheadTarget()
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
     // player->car->body->position);`.
-    SetV(toRacingLine, racingLinePoint - PlayerCar(player)->body->position);
+    toRacingLine = racingLinePoint - PlayerCar(player)->body->position;
     toRacingLine.y = 0;
-    SetV(toPathPoint, pathPoint - PlayerCar(player)->body->position);
+    toPathPoint = pathPoint - PlayerCar(player)->body->position;
     toPathPoint.y = 0;
     return 0.0f;
 }
@@ -1479,30 +1467,26 @@ float AIDriver::UpdatePredictedTarget()
     }
 
     // Blend the node values and take the line direction.
-    // 2026-12-23 (iteration 317): fakematch: the blend in statements through a local (operand order). Previous line: commit ee7ce195.
-    float w = 1.0f - predictedSegmentPos;
-    w *= cur->startNode->halfWidth;
-    w += cur->endNode->halfWidth * predictedSegmentPos;
-    predictedHalfWidth = w;
+    // 2026-12-25 (iteration 358): fakematch: the parentheses around the first product add the one entry the scheduling window is short of (as at trackHalfWidth
+    // above); without them 2 bytes. The blend in statements through a local is gone: its operand order came from targetLineOffset read without the accessor below.
+    predictedHalfWidth = ((1.0f - predictedSegmentPos) * cur->startNode->halfWidth) + cur->endNode->halfWidth * predictedSegmentPos;
     curve = cur->curve;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
     // *(Vec3*)&unk14c - *(Vec3*)&unk140);`.
-    SetV(targetDirection, pathPointAhead - pathPoint);
+    targetDirection = pathPointAhead - pathPoint;
     side.x = targetDirection.z;
-    side.z = -targetDirection.x;
     side.y = 0;
+    side.z = -targetDirection.x;
+    side *= 1.0f / side.Length();
     steerTarget.y = 0;
-    float inv = 1.0f / side.Length();
-    side.x = side.x * inv;
-    side.z = side.z * inv;
     if (inStartPhase) {
-        double lineOffset = (1.0f - startBlend) * startOffset + targetLineOffset * startBlend;
+        double lineOffset = (1.0f - startBlend) * startOffset + GetTargetLineOffset() * startBlend;
         steerTarget.x = side.x * lineOffset + pathPoint.x;
         steerTarget.z = side.z * lineOffset + pathPoint.z;
     } else {
         // 2026-12-23 (iteration 317): PathWidth(this) as in the exact UpdateLookAheadTarget. Previous lines: commit ee7ce195.
-        steerTarget.x = TargetLineOffset(this) * side.x + pathPoint.x;
-        steerTarget.z = TargetLineOffset(this) * side.z + pathPoint.z;
+        steerTarget.x = GetTargetLineOffset() * side.x + pathPoint.x;
+        steerTarget.z = GetTargetLineOffset() * side.z + pathPoint.z;
     }
 
     // Steering offset: the target's side of the car's heading.
@@ -1528,9 +1512,9 @@ float AIDriver::UpdatePredictedTarget()
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
     // *(Vec3*)&unk3c - player->car->body->position);` / `((Vec3*)&unkc8)->y = 0;` / `SetV(unkd4, *(Vec3*)&unk140 -
     // player->car->body->position);`.
-    SetV(toRacingLine, racingLinePoint - player->car->body->position);
+    toRacingLine = racingLinePoint - player->car->body->position;
     toRacingLine.y = 0;
-    SetV(toPathPoint, pathPoint - player->car->body->position);
+    toPathPoint = pathPoint - player->car->body->position;
     toPathPoint.y = 0;
     return 0.0f;
 }

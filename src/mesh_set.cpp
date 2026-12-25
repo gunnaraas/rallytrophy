@@ -13,6 +13,8 @@
 #include "model_file.h"
 #include "mesh_set_loader.h"
 #include "model_triangle_cache.h"
+
+struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
 #include "debug_log.h"
 #include "mesh_set_empty.h"
 
@@ -235,28 +237,6 @@ void MeshSet::Interp(float t)
     MeshElem* e = elems;
     for (int k = count; k > 0; k--, e++) {
         // positions (a) then normals (b), each a Catmull-Rom spline over four keyframes
-#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (f[0..2] = x / y / z). Old text:
-        const MeshPoint& p0 = e->a[prev];
-        const MeshPoint& p2 = e->a[nxt];
-        const MeshPoint& p3 = e->a[nxt2];
-        const MeshPoint& p1 = e->a[idx];
-        float* d = e->dst;
-        d[0] = sp.Spline(p0.f[0], p1.f[0], p2.f[0], p3.f[0]);
-        d[1] = sp.Spline(p0.f[1], p1.f[1], p2.f[1], p3.f[1]);
-        d[2] = sp.Spline(p0.f[2], p1.f[2], p2.f[2], p3.f[2]);
-        const MeshPoint& q0 = e->b[prev];
-#if 0 // 2026-12-15 (iteration 228): MeshVec renamed MeshPoint (unk_4b83a0.h has a MeshVec)
-        MeshVec* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
-        const MeshVec& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
-#endif
-        MeshPoint* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
-        const MeshPoint& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
-        const MeshPoint& q2 = e->b[nxt];
-        const MeshPoint& q3 = e->b[nxt2];
-        d[3] = sp.Spline(q0.f[0], q1.f[0], q2.f[0], q3.f[0]);
-        d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
-        d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);
-#endif
         const Vec3& p0 = e->positions[prev];
         const Vec3& p2 = e->positions[nxt];
         const Vec3& p3 = e->positions[nxt2];

@@ -228,7 +228,6 @@ void Player::SetName(const char* newName)
 {
     strcpy(name, newName);
 }
-#pragma auto_inline(off)
 // FUNCTION: RALLYTROPHY 0x490fe0
 // Common constructor body: lock, defaults, name "Player 1", result tables.
 void Player::Init()
@@ -284,7 +283,6 @@ void Player::Init()
         p++;
     } while (t < 0x535020);
 }
-#pragma auto_inline(on)
 
 // FUNCTION: RALLYTROPHY 0x491110
 // Marks the player as finished (retire != 0, with the given time) or clears the result.

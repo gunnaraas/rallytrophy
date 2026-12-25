@@ -72,9 +72,7 @@ public:
     virtual void Present(); // 0x34
     // 2026-12-19 (iteration 275): slots with their parameters as the device views of the mirror (include/unk_464ab0.h MirrorDevice),
     // the environment map (include/unk_459230.h), the shadow (include/unk_46fdf0.h) and the race loop (include/unk_481390.h
-    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below. fakematch: the set is the one
-    // that keeps the six header reactors exact after this iteration's MouseInput / HudPoint / RenderDevice steps (measured; with 0x7c
-    // SetRenderTarget(texture, face, a, b) as well LoadConfig 0x411600 is off by 3 bytes, so 0x7c stays vf31). Old lines in #if 0.
+    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below. Old lines in #if 0.
 #if 0
     virtual void vf14();
     virtual void vf15();
@@ -92,9 +90,6 @@ public:
 #endif
     virtual class VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame();         // 0x4c
-#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x50 is SetPaused(int) (src/unk_495640.cpp's RenderDeviceSlots view: InputConfig pauses / resumes the device). Old line:
-    virtual void vf20();
-#endif
     virtual void SetPaused(int paused); // 0x50
     virtual void ShowCursor();
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
@@ -102,8 +97,7 @@ public:
 #endif
     virtual void SetClearColor(class ColorF color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
-    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). fakematch: this set (+5 symbols) is the one that keeps the
-    // header reactors (LoadConfig 0x411600, FUN_004a2440, SnowFall) exact after SetProjection moved below; old lines in #if 0.
+    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). Old lines in #if 0.
 #if 0
     virtual void vf23();
     virtual void vf24();
@@ -131,8 +125,7 @@ public:
     virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
     // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
     // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
-    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // Old line:
 #if 0
     virtual void vf36();
 #endif
@@ -141,16 +134,14 @@ public:
     virtual void EnableLights(int value); // 0x98
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
     // it (DrawDevice::Slot9c).
-    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // Old line:
 #if 0
     virtual void vf39();
 #endif
     virtual void SetLight(class SceneNode* light, int index); // 0x9c
 #if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
       // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
-      // fakematch: declared with its parameter for the header reactors (with SetRenderTarget 0x7c and the BodyElem record the six are
-      // exact at +1 symbol only: typedef probes 0..8). Old line:
+      // Old line:
     virtual void vf40();
 #endif
     virtual void SetAmbient(const class Vec3* value); // 0xa0
@@ -171,9 +162,6 @@ public:
 #endif
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
     virtual void SetPerspective(float a, float b, float c, float d, int flag); // 0xcc
-#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0xd0 is SetupFrustum(ViewFrustum*) (include/unk_4ba440.h's FrustumDevice view). Old line:
-    virtual void vf52();
-#endif
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
     // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void GetObjectToWorldMatrix();
@@ -186,8 +174,7 @@ public:
     virtual void GetViewToClipMatrix();
     // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
     // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
-    // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
-    // exact after RaceDeviceSlots (include/race.h) was retired (typedef probes; NOTES iteration 278). Old line:
+    // Old line:
 #if 0
     virtual void vf61();
     virtual void vf62();
@@ -212,9 +199,6 @@ public:
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(struct SceneVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
-#if 0 // 2026-12-20 (iteration 280): fakematch: the reactor settlement of the Particle-view retirement (NOTES iteration 280); real parameters: 0x118 is DrawImage(ConfigImage*) (src/unk_495640.cpp's RenderDeviceSlots view: the DirectInput configure image). Old line:
-    virtual void vf70();
-#endif
     virtual void DrawImage(class Texture* image); // 0x118
     virtual class ModelUploadBuffer* CreateVertexBuffer(int format, int count, int flags, int type); // 0x11c (0 on failure)
     virtual void DestroyVertexBuffer(ModelUploadBuffer* buffer); // 0x120

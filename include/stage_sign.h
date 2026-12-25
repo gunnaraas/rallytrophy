@@ -3,39 +3,6 @@
 // Formerly include/unk_40a7b0.h.
 // Types for 0x40a7b0-0x40b4e0 helpers (layouts inferred from pseudocode).
 #include "scene_object.h"
-// 2026-12-19 (iteration 274): retired, unused: U40Mat4 / U40Vec3 appear only in the `#if 0` blocks below (the owner's pos / mat are
-// ScenePoint / SceneTransform since iteration 219). fakematch: retired here to settle the symbol-count tie of LoadConfig 0x411600 moved by
-// this round's header steps (S414Sphere retired, SceneSphere::Contains; NOTES iteration 274). Old text:
-#if 0
-struct U40Mat4 { float m[16]; };
-struct U40Vec3 {
-    float x, y, z;
-    U40Vec3& operator=(const U40Vec3& o) { x = o.x; y = o.y; z = o.z; return *this; }
-};
-#endif
-// 2026-12-15 (iteration 240): U40A7B0Target is the CarBody (include/unk_41b9e0.h): pos / mat are SceneNode::position / local and Refresh
-// 0x41be00 is CarBody::Reset; the Stage constructor news the CarBody of each sign and checkpoint into U40A7B0Owner::m_target. Old text:
-#if 0
-struct U40A7B0Target {
-    virtual ~U40A7B0Target() {}
-    // fakematch: 2026-12-15 (iteration 219): the 0x10 unknown bytes as typed words (the symbol count before LoadConfig 0x411600 decides its tie, NOTES 199):
-    // 2026-12-15 (iteration 232): the word split is withdrawn (no reader; it was chosen for the count): the residue it held is now settled by
-    // the PlainMat4 retirement and the RawMatrix / SceneTransform merge (NOTES iteration 232). Old lines:
-#if 0
-    int unk04, unk08, unk0c;
-    short unk10, unk12;
-#endif
-    char pad[0x10];                    // 0x04: unknown
-    // 2026-12-15 (iteration 219): ScenePoint / SceneTransform like the owner's members (the owner's pos/mat copy into these):
-#if 0
-    U40Vec3 pos;                // 0x14
-    U40Mat4 mat;                 // 0x20
-#endif
-    ScenePoint pos;             // 0x14
-    SceneTransform mat;          // 0x20
-    void Refresh(); // original: FUN_0041be00
-};
-#endif
 class CarBody;
 class RaceMode;
 class Stage;
@@ -57,10 +24,6 @@ struct U40A7B0Owner {
 struct StageSign {
     Vec3 pos;
     SceneTransform mat;          // 0x0c
-    // fakematch: 2026-12-15 (iteration 219): the two words at 0x4c as typed members (symbol count, NOTES 199); old line:
-    // char pad1[0x50 - 0x4c];
-    // 2026-12-15 (iteration 232): the two words are withdrawn (no reader; chosen for the count, see U40A7B0Target above). Old line:
-    // short unk4c, unk4e;
     // 2026-12-15 (iteration 240): the Stage constructor stores 1.45 here for its signs and checkpoints (was StSign::f4c, include/unk_40c9b0.h),
     // the constructor 0x40a680 clears it; the body at 0x50 is the CarBody. Old lines:
 #if 0

@@ -310,8 +310,6 @@ public:
     float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
     float roughness[20];                    // 0x47c: Roughness per surface
     int sparks[20];                         // 0x4cc: Sparks per surface (friction sparks on)
-    // fakematch: 2026-12-19 (iteration 277): the rest of the per-surface block typed (Splash / Skidmark / Effect1 / Effect2, StageConfigLoader
-    // include/unk_411600.h) for the LoadConfig 0x411600 symbol-count tie (NOTES iteration 277); was `BYTE pad51c[0x65c - 0x51c];`.
     int splash[20];                         // 0x51c: Splash per surface
     int skidmark[20];                       // 0x56c: Skidmark per surface
     int effect1[20];                        // 0x5bc: Effect1 per surface

@@ -1048,19 +1048,15 @@ struct G3CameraView {
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x4578c0
-// forward/right are two float[3] locals, presets[v->view] is indexed directly, fwd[2] is read through volatile.
-// Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
-// and the first product of eye[2] in a named temporary.
+// 2026-12-25 (iteration 358): the forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. With that the local alias
+// of `this`, the two volatile reads and the steered statement orders are gone. The first test needs the X() / Z() accessors (their results are values of
+// their own, as in the original). Previous lines: commit 0f928b69.
+// Each G3_TRANSFORM sits in its own inner block with its own locals.
 // History: analysis/history/view_manager.md
 void ViewManager::GetPresetPosition(float* look, float* eye)
 {
-    // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
-    Car* car;
-    // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the view cast had); with `target` / `view` read
-    // through `this` directly one fmul operand order differs (5 bytes; not count-driven: k = 1..6 typedefs before it unchanged).
-    ViewManager* v = this;
-    car = v->target;
-    if (0 == car) {
+    Car* car = target;
+    if (car == 0) {
         look[0] = 0;
         look[1] = 0;
         look[2] = 100.0f;
@@ -1069,9 +1065,8 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
         eye[2] = 0;
         return;
     }
-    CarBody* body;
-    body = car->body;
-    if (6 == v->view) {
+    CarBody* body = car->body;
+    if (view == 6) {
         {
             const float* trans = &body->position.x;
             const float* matrix = body->local.m;
@@ -1081,42 +1076,34 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
         look = &body->position.x;
         {
             const float* matrix = body->local.m;
-            const float* point = &CameraTable::presets[v->view].position.x;
+            const float* point = &CameraTable::presets[view].position.x;
             G3_TRANSFORM(point, matrix, eye, look);
         }
         return;
     }
-    float fwd[3];
-    float right[3];
-    fwd[2] = body->local.m[10];
-    float z;
-    fwd[0] = body->local.m[8];
-    z = *(volatile float*)&fwd[2];
-    if (z * z + fwd[0] * fwd[0] <= 0.001f) {
+    Vec3 right;
+    Vec3 fwd = body->local.Row(2);
+    fwd.y = 0.0f;
+    if (fwd.X() * fwd.X() + fwd.Z() * fwd.Z() <= 0.001f) {
+        // looking straight up or down: the up axis gives the direction
         if (*(unsigned int*)&body->local.m[9] & 0x80000000) {
-            fwd[0] = body->local.m[4];
-            fwd[2] = body->local.m[6];
+            fwd.x = body->local.Row(1).x;
+            fwd.z = body->local.Row(1).z;
         } else {
-            fwd[0] = -body->local.m[4];
-            fwd[2] = -body->local.m[6];
+            fwd.x = -body->local.Row(1).x;
+            fwd.z = -body->local.Row(1).z;
         }
     }
-    float z2;
-    z2 = *(volatile float*)&fwd[2];
-    float inv;
-    inv = 1.0f / (float)sqrt(z2 * z2 + fwd[0] * fwd[0]);
-    fwd[0] = fwd[0] * (inv);
-    fwd[2] = fwd[2] * (inv);
-    right[2] = -fwd[0];
-    right[0] = fwd[2];
-#define P CameraTable::presets[v->view]
-    look[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
+    fwd *= 1.0f / fwd.Length();
+    right.x = fwd.z;
+    right.z = -fwd.x;
+#define P CameraTable::presets[view]
+    look[0] = right.x * P.lookAt.x + fwd.x * P.lookAt.z + body->position.x;
     look[1] = P.lookAt.y + body->position.y;
-    look[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
-    eye[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
+    look[2] = right.z * P.lookAt.x + fwd.z * P.lookAt.z + body->position.z;
+    eye[0] = right.x * P.position.x + fwd.x * P.position.z + body->position.x;
     eye[1] = P.position.y + body->position.y;
-    float fz = fwd[2] * P.position.z;
-    eye[2] = fz + right[2] * P.position.x + body->position.z;
+    eye[2] = right.z * P.position.x + fwd.z * P.position.z + body->position.z;
 #undef P
 }
 

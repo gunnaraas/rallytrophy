@@ -11,7 +11,7 @@ struct PropPoint : Vec3 {
     // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<StageProp> member) in the TU, VC6 calls
     // PropPoint::PropPoint() out of line for StageProp::b in Stage::Load (1287 bytes, 674 differing); the plain `PropPoint() {}` was inlined before.
     __forceinline PropPoint() {}
-    PropPoint(const PropPoint& o) : Vec3(o) {}
+    // 2026-12-25 (iteration 360): the copy constructor is the implicit one (was written out, with the same meaning). Previous lines: commit 0f928b69.
     __forceinline PropPoint& operator=(const PropPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
 struct AnimalPath {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest reset point

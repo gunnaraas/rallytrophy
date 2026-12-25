@@ -181,3 +181,19 @@ Attempt history (moved here 2026-12-23, iteration 315, when the function went ex
 // early, the scan loop's flag is read before &p is formed in the original. Previous lines: commit 5acfd786.
 // History: analysis/history/stage_animals.md
 ```
+
+## Retired fakematch tags
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+0x416f30 Stage::Load:
+// fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the file block stay calls only with one more inline site behind them (inlsim.py: 834 nodes
+// without it, 889 with it; the function has 879).
+static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
+
+2026-12-25 (iteration 358): MeshSet::GetOwner gives the inline sites.
+
+View of Stage::groundTrace (the struct has been gone since iteration 349):
+// fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
+```

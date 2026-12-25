@@ -174,21 +174,6 @@ void ModelCacheState::Reload(RenderDevice* renderer)
 
 // Mesh is already declared in the renderer headers; access its unnamed buffer
 // fields at +0x28..+0x34 through the existing 0x38-byte storage.
-// 2026-12-17 (iteration 262): AStr retired: UploadVertices' first message is a real std::string (see there). Old text:
-#if 0
-// First error string: ctor with out-of-line _Tidy and assign(const char*, n).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct AStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-    void Tidy(bool b);
-    void Assign(const char* s, unsigned int n);
-    AStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); Assign(s, strlen(s)); }
-    ~AStr() { Tidy(true); }
-};
-#pragma comment(linker, "/alternatename:?Tidy@AStr@@QAEX_N@Z=?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEX_N@Z")
-#pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
-#endif
 
 static inline int Bal(int a) { return a + 1; }
 // FUNCTION: RALLYTROPHY 0x4ae4b0

@@ -59,3 +59,34 @@
 // (raw 96 -> 225, renaming v does not move them); the products through an inline ScaleTo(out, x, y, z, k) (identical), a NormTo helper with
 // the differences as arguments (2043 B), the differences written out per use (2062 B): worse. Open: the outer-region rank of outPt vs edge.
 ```
+
+## 0x4193a0 `TriCollector::Closest`: retired fakematch tag (the local is `p` since iteration 231)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+#if 0 // 2026-12-15 (iteration 231): renamed, see the next line
+    ScenePoint unused; // fakematch: the original unwind map has a storage-less destructible local here (EH state 4)
+#endif
+```
+
+## 0x418b90 `TriCollector::Cast`: retired fakematch tag (RecipLength)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// 1 / length of (x, y, z).
+// fakematch: 2026-12-22 (iteration 307) one-site helper called at each of the three uses in TriCollector::Cast; a named reciprocal sorts before vx / vy / vz.
+// The compiler shares the value, one sqrt is computed.
+static __forceinline float RecipLength(float x, float y, float z)
+{
+    return 1.0f / (float)sqrt(z * z + y * y + x * x);
+}
+
+// - RecipLength written at each use instead of a named inv: the shared value sorts after vx / vy / vz, which also gives the vz / inv slots.
+                float vx = e.x - outPt->x, vy = e.y - outPt->y, vz = e.z - outPt->z;
+                // 2026-12-22 (iteration 307): the reciprocal is no named local (was `float inv = ...`: commit 75f23497), so it sorts after vx / vy / vz.
+                outN->x = vx * RecipLength(vx, vy, vz);
+                outN->y = vy * RecipLength(vx, vy, vz);
+                outN->z = vz * RecipLength(vx, vy, vz);
+```

@@ -28,3 +28,51 @@ Tried 2026-10-31 night (re-pass): slot pointer `pl=&deform[i]` with count via (*
 Pass 2026-11-15 (r17): n[] normal read via `nn = &d->vertex->position.x + 3` (not CSE'd with the RV store) + one-expression x*x+y*y+z*z + `RV->n[0] += pt4->x`: 21 -> 12 insns, 473 -> 476 bytes. Left: l loaded before lea of slot (esi/ebx), count before dirty store; ~20 pl/l/count orderings (double deform[i], int dt, n first) all worse.
 Match 2026-11-25 (from PR #88, ODanielCosta): independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the original x87 load order.
 2026-11-18: real-vector double deform[i] / begin()[i] / *(begin()+i) / int dd=l->dirty / int c=count forms (~20) all worse (37-41 insdiff vs 11): any separate l=deform[i] flips edi/ebx (begin/i/dirty regs) globally.
+
+## SetDeformSource: the string stand-in DefStr (retired in iteration 262, tag with it)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
+// assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
+// Old text:
+#if 0
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
+// (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
+// destructor called through a cast.
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
+struct DefStr {                            // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
+    std::allocator<char> alloc;
+    char* ptr;
+    unsigned int len;
+    unsigned int res;
+#endif
+struct DefStr : XStringRep {               // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
+    void Tidy(bool built);                              // 0x402700
+    void AssignCall(const char* s, unsigned int n);     // 0x404ba0
+    bool Grow(unsigned int n, bool trim);               // 0x402980
+    void Eos(unsigned int n);                           // 0x402960
+#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
+    DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
+#endif
+    DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al)
+    {
+        Tidy(false);
+        unsigned int n = strlen(s);
+        if (Grow(n, true)) {
+            std::char_traits<char>::copy(ptr, s, n);
+            Eos(n);
+        }
+    }
+#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
+    DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); AssignCall(s, strlen(s)); }
+    ~DefStr() { std::string* p = (std::string*)this; p->~basic_string(); }
+#endif
+    DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { Tidy(false); AssignCall(s, strlen(s)); }
+    ~DefStr() { TidyIn(true); }
+};
+#endif
+```

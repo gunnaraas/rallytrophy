@@ -297,9 +297,7 @@ void RaceMode::StopRecorders()
         }
     }
 }
-#pragma auto_inline(off)
 UIRect::~UIRect() {}
-#pragma auto_inline(on)
 
 static inline void RM_Quad(float* v, float f)
 {

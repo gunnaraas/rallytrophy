@@ -101,16 +101,9 @@ Camera* Stage::FindCameraZone(const float* p)
 struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
 #endif
 
-// fakematch: y*y is computed into its own statement first so VC6 squares the deeper x87 value (y) before z.
-static __forceinline double SumSq(double z, double y) { double yy = y * y; return yy + z * z; }
-
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
 // FUNCTION: RALLYTROPHY 0x4149d0
-// Exact through three fakematch shapes: x*x as a shared double, the float-cast compare (fcomp dword), and SumSq
-// computing y*y in its own statement (VC6 otherwise squares the top-of-stack z first). Keeps push_back for the insert.
-// 2026-12-09 (iteration 114): ~35 compiles of fakematch-free forms (plain sum compared and sqrt'd, float/double locals, LenSq/Len forceinline helpers, every x/y/z association): all 296-318 bytes vs 324, 116-154 differing; VC6 CSEs the squares, only the xx double temp + SumSq keep the original's partial reuse.
-// 2026-12-24 (iteration 344, ~90 compiles). LEAD, not merged: `if (d.SquaredLength() > 100.0f)` and `d.Length() + trackPoints[i].distance`, no steering at all, is the right size
-// and 4 bytes off: Length() squares z before y, the original y before z. The order of the terms in Length() does not change that; what does is not known.
+// 2026-12-25 (iteration 358): plain Length() and SquaredLength(): a local of ours for the TrackObj had moved the squares. Previous lines: commit 0f928b69.
 // History: analysis/history/unk_414750.md
 // 2026-12-15 (iteration 234): Stage member (was TrackOwner::AddPoint: obj = trackObj, pts = trackPoints).
 void Stage::AddPoint()
@@ -118,17 +111,15 @@ void Stage::AddPoint()
     // 2026-12-23 (iteration 322): Stage::trackPoints is a std::vector<TrackPoint>. Previous lines: commit 0ef44b3d.
     int n = trackPoints.size();
     int i = n - 1;
-    TrackObj* o = trackObj;
-    TrackBody* body = o->body;
+    TrackBody* body = trackObj->body;
     Vec3 pos(body->m.translation());
     TrackPoint* p = trackPoints.begin();
     Vec3 d = pos - p[i].matrix.translation();
-    double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
-    if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
+    if (d.SquaredLength() > 100.0f) {
         TrackPoint tp;
         tp.index = n;
-        memcpy(&tp, &o->body->m, 0x40);
-        tp.distance = (float)sqrt(xx + SumSq(d.z, d.y)) + trackPoints[i].distance;
+        memcpy(&tp, &trackObj->body->m, 0x40);
+        tp.distance = d.Length() + trackPoints[i].distance;
         trackPoints.push_back(tp);
     }
 }
@@ -709,8 +700,6 @@ extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
 static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
-// fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
-static inline SfxRecord* Sfx(int i) { return &g_game->sfx[i]; }
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
@@ -800,7 +789,8 @@ void Stage::LoadSoundFiles()
                 Vec3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
-                SfxRecord* r = Sfx(idx);
+                // fakematch: 2026-12-25 (iteration 358): GetSfx is an accessor of ours with this one user; &g_game->sfx[idx] is one inline site short (145 lines).
+                SfxRecord* r = g_game->GetSfx(idx);
                 path = "data/soundfx/";
                 path += r->file;
                 src[i].is3D = true;

@@ -92,9 +92,6 @@ public:
 #endif
     Color color;                // 0x120 (empty dtor: an EH unwind state of the ctor 0x4a9520)
     char unknown124[0xc];
-    // 2026-12-15 (iteration 235): fakematch: the explicit padding `char unknown131[3];` of the former declaration is left out (the float
-    // at 0x134 aligns by itself, layout unchanged); chosen for its count: LoadConfig 0x411600 (symbol count mod 64) is exact with it
-    // gone and off with it (k-probes in analysis/NOTES.md, iteration 235). All six reactors exact.
     char wrapping;              // 0x130: Print goes through PrintWrapped (0x131..0x133 are alignment padding)
     float wrapWidth;            // 0x134: line width of PrintWrapped
     float wrapLineHeight;       // 0x138: the callers store lineHeight * scale here with wrapping

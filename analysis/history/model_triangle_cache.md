@@ -113,3 +113,21 @@ translation, two copies) that forces an ebp frame and a hand-scheduled fld/fmul 
 compiles to a different instruction order and frame. Call sequence, branches and stores follow the
 original.
 Bakes the object's local transform into its meshes (or clears the baked flag).
+
+## Retired fakematch tags
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+0x4a7170 ModelObject::Draw:
+// fakematch: 2026-12-24 two things follow the original's code, not a visible reason: the depth is summed x, z, y (it numbers offset.z before
+// offset.y and so gives the operand order of both sums), and the second loop copies *it for the queue after the light store (scheduler tie).
+2026-12-25 (iteration 358): a free Dot helper is right in the first loop only, whatever the order of its terms; the member Vec3::Dot in both.
+
+0x4a7920 ModelObject::CheckTriangles (retired since iteration 224):
+#if 0
+        MeshNode* mesh;
+        // fakematch: fetching the mesh inside j's initialiser gives the original's reload order after the triangle loop
+        for (unsigned j = (mesh = meshes.At(i), 0); j < mesh->chunks.size(); j++) {
+#endif
+```

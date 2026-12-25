@@ -286,7 +286,6 @@ struct AnimTraceView {
     AnimTrace trace;                                    // 0x13b8
 };
 #endif
-// fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
 #if 0 // 2026-12-15 (iteration 244): typed index (same bytes). Old line:
 #define REC(i) ((float*)((int)SV->recs.first + (i) * 0x24))
 #endif
@@ -309,10 +308,6 @@ struct LoadCheckpoint { BYTE pad[0x44]; int index; };
 #endif
 
 // 2026-12-24 (iteration 337): the free helper Scale is gone: its four uses are Vec3::operator*=. Previous lines: commit f36ec135.
-
-// fakematch: 2026-12-23 (iteration 323): one use. The two appends behind the file block stay calls only with one more inline site behind them (inlsim.py: 834 nodes
-// without it, 889 with it; the function has 879).
-static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 
 /* FUNCTION: RALLYTROPHY 0x416f30 */
 // Matched 2026-11-17. Levers: the 0.5f literal (not DAT_004e138c, which made VC6 fld the constant first) with the x
@@ -379,9 +374,10 @@ void Stage::Load()
             for (int k = 0; k < (int)m.objects.size(); k++) {
                 delete m.objects[k];
             }
-            SetLoop(a, 1);
-            a->owner->lightMask = 0x7f;
-            MeshNode* mesh = a->owner->meshes.At(0);
+            a->loop = 1;
+            // 2026-12-25 (iteration 358): through MeshSet::GetOwner, as Car does; the helper SetLoop is gone. Previous lines: commit 0f928b69.
+            a->GetOwner()->lightMask = 0x7f;
+            MeshNode* mesh = a->GetOwner()->meshes.At(0);
             for (unsigned i = 0; i < mesh->chunks.size(); i++)
                 mesh->chunks[i]->material->materialSources |= 4;
         }

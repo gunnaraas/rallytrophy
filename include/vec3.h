@@ -17,6 +17,7 @@ public:
     ~Vec3() {}
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
     float SquaredLength() const { return x * x + y * y + z * z; }
+    float Dot(const Vec3& o) const { return (float)(x * o.x + y * o.y + z * o.z); }
     float X() const { return x; }
     float Y() const { return y; }
     float Z() const { return z; }
@@ -69,10 +70,5 @@ public:
 // 2026-12-15 (iteration 224): k * v, the out-of-line free operator of the class (src/unk_41b9e0.cpp), declared here once (it
 // was declared in five module headers). CrossProduct (0x4203e0) keeps its one declaration in include/cross_product.h.
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
-// 2026-12-15 (iteration 224): fakematch: residue choice (symbol count mod 64, NOTES iteration 199). The real declarations
-// placed in this header set the count before every TU's tie functions: with PtRot retired (unk_41b9e0.h) and k * v
-// declared only here, FUN_004a2440 (winmain.cpp), StageConfigLoader::LoadConfig 0x411600, SaveGame::LoadSlot 0x44d6a0
-// and SnowFall 0x474c50 are exact. Not here for that reason: CrossProduct (cross_product.h; +3 in the TUs without that
-// header: LoadConfig flips) and FUN_004b3dd0 (unk_4b3050.h / unk_49b8e0.cpp; +5 everywhere: the reactors flip).
 
 #endif

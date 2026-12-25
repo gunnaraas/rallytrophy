@@ -12827,3 +12827,14 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - **An accessor's value is a web of its own**, like a named local: it is loaded by itself and takes no turn of the eax / ecx / edx rotation; a member read inside the expression does.
 - An accessor that is ours and serves one place only for its bytes stays tagged: SegmentInfo::Length and SpringLength. Tested: CarSpring::Length() as a member serves ApplySuspensionForces but not CarInput::Update (1387 of 1393 bytes), so nothing independent speaks for it.
 - **Four spots steered without a tag** and have one now: three comma expressions in CarInput::Update and the volatile stores in Car::RebuildLights. Found by a search for volatile casts, comma expressions, `+ 0`, one-pass loops, `(float)(double)` and inlining pragmas; view_manager.cpp and ai_driver.cpp have more, to be handled with their files.
+
+## Iteration 360 (2026-12-25, night)
+
+- **Hand-tuned spots, second round, stage, scene and sound files** (lines dated iteration 358 in the sources). 98 `fakematch:` lines are left in src and include (137 before).
+- **The engine normalises a vector in place:** copy, `-=`, then `v *= 1.0f / v.Length()`. Our component locals and `inv` locals caused the tuned operand orders in TriCollector::Cast, ViewManager::GetPresetPosition and BarycentricWeights.
+- A local of ours for a member pointer (`TrackObj* o` in Stage::AddPoint) moved the order of the squares. Drop such locals first.
+- `Vec3::Dot` with a `(float)` conversion serves its users; `SquaredLength` must not have one (CarBody::Respond, 74 bytes).
+- Two helpers can each look necessary only because the other one is there: StoreTuning345 and SetZero in AIDriver::Init went together. The auto_inline pragmas in ai_driver, player and race_mode were not needed.
+- The tags in shared headers that called a declaration "chosen for the symbol count" are in analysis/history/headers.md: every one of these declarations is the real one now.
+- Tried and not possible with std::queue: a shared ClearSpeechQueue or Voice::Stop member in QueueSpeech (713 of 887 bytes).
+- LoadConfig's tie: settled by PropPoint's redundant copy constructor (2 symbols). SnowFall and Car::Car are exact at all 64 positions in this state, SetupDlgProc not at +9, 14, 27 to 45, 53 and 60.
