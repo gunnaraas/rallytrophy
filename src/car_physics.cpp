@@ -1608,7 +1608,7 @@ void Car::ApplySuspensionForces()
             { // own operand locals (the original re-stores matrix in a new slot)
                 const float* trans = &body->position.x;
                 const float* matrix = body->local.m;
-                const float* point = s->anchor;
+                const float* point = &s->anchor.x;
                 float* result = (float*)&world;
                 W6_XFORM_ADD();
             }

@@ -27,6 +27,19 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
+#include "bink_video.h"
+
+// 2026-12-25 (iteration 351): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
+struct Progress {
+    DWORD magic;              // 0x000
+    GameOptions options;      // 0x004
+    ForceOptions force;       // 0x108
+    DetailOptions detail;     // 0x118
+    SoundVolumes volumes;     // 0x138
+    unsigned char key[20];    // 0x150: product key blob
+    UnlockState unlocks;      // 0x164
+    AssistOptions assists;    // 0x1bc
+};
 
 // 2026-12-25 (iteration 350): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */ // 0x56b998

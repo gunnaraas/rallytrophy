@@ -12754,3 +12754,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - GameScreen1E9C::Frame reads m_selected directly; SlotMenu::Frame warps the mouse with a temporary `Vec2(cx * sx, cy * sy)`.
 - Still tuned: G16_WarpPoint in Game::ConfirmDialog (takes y before x; nine Vec2 forms, best 1330 of 1346 bytes), DrawPhoto / DrawBook / DrawTrackBook (float stored as a dword), MenuLabel::SetPos (7 bytes).
 - winmain.cpp's private declarations (31) and sound.cpp's (2) left the shared headers: LoadConfig and SetupDlgProc are exact with that. Worth in symbols: setup dialog 49 (Array<AdapterEntry> is instantiated in every unit otherwise), game start 12, product key 12, settings files 17. Left for later: WideToAnsi 4, winmain_preinit 5, the camera key set of race_session 4.
+
+## Iteration 351 (2026-12-25, night)
+
+- Look-alike types in the car, race and video files are the real ones: ScreenPoint and Pos3 are Vec2 / Vec3; MatView is Sprite::name; HitVec, HitRec, DmgVec3 and EmptyBlock<0x28> are one DmgContact (car.h) with two Vec3; CarSpring::anchor is a Vec3; BinkVideo has its real members in bink_video.h (the vid() macro and the casts of `this` are gone).
+- Left: H_Vec in Car::UpdateVisuals, now `struct H_Vec : Vec3` with only the dword-copy constructor (about 30 forms of a plain Vec3 tried; best 23 bytes, dated LEAD above the struct). SlotPlayerRecord is a real record of the save file, not a stand-in.
+- Private types moved to their only user: ten DirectPlay structures to net_session.cpp, Progress to winmain.cpp. Worth in LoadConfig's symbols: the DirectPlay set 9, Progress 16, Settings 26, AdapterEntry 13. SettingsMessage is packed (`#pragma pack(1)`): the pragma has to move with it, or OnPeerMessage, HostSendSettings and ResendSettings differ.

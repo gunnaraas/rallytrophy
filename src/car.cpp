@@ -518,10 +518,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         for (i = 0; i < 4; i++) {
             ModelObject* t = tyre[i];
             MeshNode* mesh = t->FirstMesh(); // 2026-12-15 (iteration 237): was SnapMesh*
-            float* sp = spring[i].anchor;
-            sp[0] = t->position.x;
-            sp[1] = t->position.y;
-            sp[2] = t->position.z;
+            Vec3& anchor = spring[i].anchor;
+            anchor.x = t->position.x;
+            anchor.y = t->position.y;
+            anchor.z = t->position.z;
             wheel[i].position = t->position;
             wheel[i].vec124 = t->position;
             wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)

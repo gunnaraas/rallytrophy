@@ -385,19 +385,19 @@ address,name,type,evidence
 0x565390,g_replayHeaderIn,ReplayHeader,replay header read back
 0x5653fc,g_timeText,char[],text buffer of the time formatter
 0x56541c,g_hudText,char[],vsprintf buffer of FormatHudText
-0x565448,g_fullScreenSize,ScreenPoint,"(1024, 768), the virtual screen size; not used by any code. Purpose a guess from the value"
-0x565450,g_fullScreenPos,ScreenPoint,"(0, 0), pair of the size (1024, 768); not used by any code. Purpose a guess from the value"
-0x565458,g_splitDeltaPos,ScreenPoint,screen position in DrawSplitDelta
-0x565460,g_barsLeftSize,ScreenPoint,size of the image in DrawBarsLeft
-0x565468,g_barsLeftPos,ScreenPoint,position in DrawBarsLeft
-0x565470,g_barsSize,ScreenPoint,size of the image in DrawBars
-0x565478,g_barsPos,ScreenPoint,position in DrawBars
-0x565480,g_distancePos,ScreenPoint,screen position of the distance and lap counters
-0x565488,g_stageTimePos,ScreenPoint,screen position of the running stage time
+0x565448,g_fullScreenSize,Vec2,"(1024, 768), the virtual screen size; not used by any code. Purpose a guess from the value"
+0x565450,g_fullScreenPos,Vec2,"(0, 0), pair of the size (1024, 768); not used by any code. Purpose a guess from the value"
+0x565458,g_splitDeltaPos,Vec2,screen position in DrawSplitDelta
+0x565460,g_barsLeftSize,Vec2,size of the image in DrawBarsLeft
+0x565468,g_barsLeftPos,Vec2,position in DrawBarsLeft
+0x565470,g_barsSize,Vec2,size of the image in DrawBars
+0x565478,g_barsPos,Vec2,position in DrawBars
+0x565480,g_distancePos,Vec2,screen position of the distance and lap counters
+0x565488,g_stageTimePos,Vec2,screen position of the running stage time
 0x565490,g_sortedPlayerCount,int,element count of the qsort over the sorted players
 0x565494,g_sortedPlayers,Player*[],Player* array sorted by qsort for the standings
 0x5654e8,g_ghostCompareSplitColumn,int,split column CompareSplits sorts by
-0x5654f0,g_unusedScreenPos,ScreenPoint,"(768, 96); only its initialiser refers to it"
+0x5654f0,g_unusedScreenPos,Vec2,"(768, 96); only its initialiser refers to it"
 0x5654fc,g_finalStageOfRally,int,RaceMode::m_finalStage at the last local player: the points screen follows the total results
 0x565500,g_lastLocalPlayer,int,1 while the last local player drives: the total results follow the stage results; PauseMenu's noRestart
 0x565504,g_cameraKeyLocked,int,"nonzero: RaceLoop ignores the camera key; read there only, never written"

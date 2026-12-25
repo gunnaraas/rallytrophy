@@ -290,6 +290,9 @@ public:
     int AtEnd();                        // 0x4a5f70
     int Error();                        // 0x4a5fa0
 #endif
+#ifdef RT_FILE_TYPED_LAYOUT
+    const std::string& GetName() const { return m_name; }
+#endif
 
 private:
     int OpenArchiveEntry(const char* name, int mode, int probe);
@@ -325,8 +328,7 @@ private:
 #endif
 };
 
-// Archive-backed file lookup; nonzero means a matching asset exists.
-int ArchiveHasEntry(const char* name);
+// 2026-12-25 (iteration 350): ArchiveHasEntry is private to src/file.cpp, which defines it before its use. Previous lines: see git history.
 
 // 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
 
@@ -482,19 +484,9 @@ public:
     List<Plugin*> m_plugins;       // 0x14
 };
 
-// Bink video player (0xac bytes).
-class BinkVideo {
-public:
-    BinkVideo(const char* name, RenderDevice* device, int flags); // 0x4097a0
-    ~BinkVideo();                                                 // 0x40a060
-    void Render(RenderDevice* device);                            // 0x40a0f0
-    int Update();                                                 // 0x40a4a0: -1 done, 1 new frame
-    void EmptyStub();                                             // 0x48e660 (empty, folded): called after creation and per frame
-    void FillVideoTextures();                                     // 0x40a560: copies the decoded 512x384 frame into the four textures
-
-private:
-    char m_data[0xac];
-};
+// Bink video player.
+// 2026-12-25 (iteration 350): the class is in include/bink_video.h, with its members. Previous lines: see git history.
+class BinkVideo;
 
 // The game itself (0x139894 bytes). The full layout is include/game.h (its TU defines GAME_FULL_LAYOUT).
 // 2026-12-15 (iteration 200): the opaque Game view that stood here under #ifndef GAME_FULL_LAYOUT is gone; the one
@@ -706,16 +698,6 @@ extern UnlockState g_unlocks;  // 0x501498
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
 // 2026-12-24 (iteration 342): the old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
-struct Progress {
-    DWORD magic;              // 0x000
-    GameOptions options;      // 0x004
-    ForceOptions force;       // 0x108
-    DetailOptions detail;     // 0x118
-    SoundVolumes volumes;     // 0x138
-    unsigned char key[20];    // 0x150: product key blob
-    UnlockState unlocks;      // 0x164
-    AssistOptions assists;    // 0x1bc
-};
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc

@@ -73,101 +73,6 @@ public:
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-
-// DPN_PLAYER_INFO.
-struct PlayerInfo {
-    DWORD size;
-    DWORD infoFlags;
-    WCHAR* name;
-    void* data;
-    DWORD dataSize;
-    DWORD playerFlags;
-};
-
-// One entry of the rally table at 0x4fe7c0 (0x14 bytes, 54 entries).
-// Session settings, the application data of the session description (0x14 bytes).
-struct SessionSettings {
-    int rally;
-    int ghostMode;
-    int damage;
-    int cars;
-    int kickoutTime;
-};
-
-// Message type 2: the host's session settings (0x16 bytes, packed).
-#pragma pack(push, 1)
-struct SettingsMessage {
-    BYTE type;
-    BYTE sub;
-    SessionSettings settings;
-};
-#pragma pack(pop)
-
-// DPN_APPLICATION_DESC (0x48 bytes).
-struct SessionDesc {
-    DWORD size;
-    DWORD flags;
-    GUID instance;
-    GUID application;
-    DWORD maxPlayers;
-    DWORD currentPlayers;
-    WCHAR* sessionName;
-    WCHAR* password;
-    void* reserved;
-    DWORD reservedSize;
-    void* applicationData;
-    DWORD applicationDataSize;
-};
-
-// DPL_CONNECTION_SETTINGS.
-struct LobbyConnectSettings {
-    DWORD size;
-    DWORD flags; // 1: host
-    SessionDesc session;
-    IDirectPlay8Address* hostAddress;
-    IDirectPlay8Address** deviceAddresses;
-    DWORD deviceAddressCount;
-    WCHAR* playerName;
-};
-
-// DPL_MESSAGE_CONNECT: a lobby launched the game.
-struct LobbyConnectMessage {
-    DWORD size;
-    DWORD connection;
-    LobbyConnectSettings* settings;
-};
-
-// DPN_SERVICE_PROVIDER_INFO (0x20 bytes).
-struct ServiceProviderInfo {
-    DWORD flags;
-    GUID guid;
-    WCHAR* name;
-    void* reserved;
-    DWORD reserved2;
-};
-
-// DPN_CAPS.
-struct PeerCaps {
-    DWORD size;
-    DWORD flags;
-    DWORD connectTimeout;
-    DWORD connectRetries;
-    DWORD timeoutUntilKeepAlive;
-};
-
-// DPN_SP_CAPS.
-struct ProviderCaps {
-    DWORD size;
-    DWORD flags;
-    DWORD threads;
-    DWORD defaultEnumCount;
-    DWORD defaultEnumRetryInterval;
-    DWORD defaultEnumTimeout;
-    DWORD maxEnumPayloadSize;
-    DWORD buffersPerThread;
-    DWORD systemBufferSize;
-};
-
 extern const GUID IID_IDirectPlay8LobbiedApplication; // IID_IDirectPlay8LobbiedApplication [0x4e27d0]
 extern const GUID CLSID_DirectPlay8LobbiedApplication; // CLSID_DirectPlay8LobbiedApplication [0x4e27e0]
 extern const GUID CLSID_DP8SP_TCPIP; // CLSID_DP8SP_TCPIP [0x4e27f0]
@@ -183,10 +88,5 @@ struct BufferDesc {
 };
 
 extern GUID g_applicationGuid; // the game's application GUID [0x5012d0]
-
-struct RallyEntry {
-    const char* name;
-    DWORD info[4]; // copied to T_56b0b8::m_rallyInfo
-};
 
 #endif

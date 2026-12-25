@@ -17,6 +17,7 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
+#include "bink_video.h"
 
 // original: FUN_00452530 (cdecl, no arguments)
 // 2026-12-24 (iteration 345): nothing reads this table. It lies between the strings of src/unk_450ee0.cpp and of this file; that it belongs here and not to

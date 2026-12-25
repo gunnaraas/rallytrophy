@@ -6,6 +6,106 @@
 #include "rallytrophy.h"
 #include "dplay8.h"
 
+// 2026-12-25 (iteration 351): private to this file; were in include/net_session.h. Previous lines: commit 136fa465.
+// DPN_PLAYER_INFO.
+struct PlayerInfo {
+    DWORD size;
+    DWORD infoFlags;
+    WCHAR* name;
+    void* data;
+    DWORD dataSize;
+    DWORD playerFlags;
+};
+
+// Session settings, the application data of the session description (0x14 bytes).
+struct SessionSettings {
+    int rally;
+    int ghostMode;
+    int damage;
+    int cars;
+    int kickoutTime;
+};
+
+// Message type 2: the host's session settings (0x16 bytes, packed).
+#pragma pack(push, 1)
+struct SettingsMessage {
+    BYTE type;
+    BYTE sub;
+    SessionSettings settings;
+};
+#pragma pack(pop)
+
+// DPN_APPLICATION_DESC (0x48 bytes).
+struct SessionDesc {
+    DWORD size;
+    DWORD flags;
+    GUID instance;
+    GUID application;
+    DWORD maxPlayers;
+    DWORD currentPlayers;
+    WCHAR* sessionName;
+    WCHAR* password;
+    void* reserved;
+    DWORD reservedSize;
+    void* applicationData;
+    DWORD applicationDataSize;
+};
+
+// DPL_CONNECTION_SETTINGS.
+struct LobbyConnectSettings {
+    DWORD size;
+    DWORD flags; // 1: host
+    SessionDesc session;
+    IDirectPlay8Address* hostAddress;
+    IDirectPlay8Address** deviceAddresses;
+    DWORD deviceAddressCount;
+    WCHAR* playerName;
+};
+
+// DPL_MESSAGE_CONNECT: a lobby launched the game.
+struct LobbyConnectMessage {
+    DWORD size;
+    DWORD connection;
+    LobbyConnectSettings* settings;
+};
+
+// DPN_SERVICE_PROVIDER_INFO (0x20 bytes).
+struct ServiceProviderInfo {
+    DWORD flags;
+    GUID guid;
+    WCHAR* name;
+    void* reserved;
+    DWORD reserved2;
+};
+
+// DPN_CAPS.
+struct PeerCaps {
+    DWORD size;
+    DWORD flags;
+    DWORD connectTimeout;
+    DWORD connectRetries;
+    DWORD timeoutUntilKeepAlive;
+};
+
+// DPN_SP_CAPS.
+struct ProviderCaps {
+    DWORD size;
+    DWORD flags;
+    DWORD threads;
+    DWORD defaultEnumCount;
+    DWORD defaultEnumRetryInterval;
+    DWORD defaultEnumTimeout;
+    DWORD maxEnumPayloadSize;
+    DWORD buffersPerThread;
+    DWORD systemBufferSize;
+};
+
+// One entry of the rally table at 0x4fe7c0 (0x14 bytes, 54 entries).
+struct RallyEntry {
+    const char* name;
+    DWORD info[4]; // copied to T_56b0b8::m_rallyInfo
+};
+
 // 2026-12-25 (iteration 349): private to this file; were in include/net_session.h. Previous lines: commit 136fa465.
 extern NetSession* g_callbackSession;  // the networking object [0x565368]
 extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]

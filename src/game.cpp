@@ -30,6 +30,7 @@
 // function that needs it, as in the original, not behind the ctype guard.
 #pragma hdrstop
 #include "game.h"
+#include "bink_video.h"
 #include "bitmap_ops.h"
 #include "config_type.h"
 #include "game_options.h"

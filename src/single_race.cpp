@@ -11,22 +11,7 @@
 #include <math.h>
 #include "debug_log.h"
 
-// A 3D point with an empty destructor and a member-wise (float by float) copy constructor.
-class Pos3 {
-public:
-    Pos3() {}
-    Pos3(const Pos3& o) { x = o.x; y = o.y; z = o.z; }
-    ~Pos3() {}
-    Pos3& operator-=(const Vec3& o)
-    {
-        x -= o.x;
-        y -= o.y;
-        z -= o.z;
-        return *this;
-    }
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    float x, y, z;
-};
+// 2026-12-25 (iteration 350): Pos3, a point with an empty destructor, was Vec3 (include/vec3.h). Previous lines: see git history.
 
 // FUNCTION: RALLYTROPHY 0x4807d0
 SingleRace::SingleRace()
@@ -227,18 +212,18 @@ void SingleRace::FinishRace()  // 0x18
             continue;
         }
         CarBody* body = player->car->body;
-        Pos3 position;
+        Vec3 position;
         position.x = body->position.x;
         position.y = body->position.y;
         position.z = body->position.z;
         int laps = player->laps;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);
-        int index = stage->NearestCheckpoint((Vec3*)&position, 0)->index;
+        int index = stage->NearestCheckpoint(&position, 0)->index;
         int next = index + 1;
         int prev = index - 1;
-        Pos3 a = position;
-        Pos3 b = a;
+        Vec3 a = position;
+        Vec3 b = a;
         float progress;
         float span;
         if (index != 0 && index != last) {
