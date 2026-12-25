@@ -12,33 +12,40 @@ are accepted. The three Nordic letters are on fixed key codes, whatever the keyb
 
 | Action | Meaning | Action | Meaning |
 |---|---|---|---|
-| 1 | steering axis | 9, 10 | gear down, up |
+| 1 | steering axis | 9, 10 | gear down, up; after the race and in some replays: previous, next car ([cameras.md](cameras.md)) |
 | 2, 3 | throttle axis, brake axis | 12 | camera |
 | 4, 5 | throttle, brake as buttons | 13 | reset car |
 | 6, 7 | steer left, right | 14 | pause |
 | 8 | handbrake | 15 | reverse gear, below 10 m/s |
 | 11 | one axis for both pedals | 16, 17, 18 | mirror, name tags, gauges |
 
-19 and above are function keys or unused (not checked one by one).
+19 to 28 are the digit keys 1 to 9 and 0, 29 is Tab. They have no name in the dialog and `Poll` ignores them; the camera keys 1 to 0 come from the keyboard code above. 30 and above: not checked one by one.
 
-- Axis range -1000 to 1000. Settings in `data/settings/input.ini`: range, exponents, forced digital steering.
-- [car_input.cpp](../../src/car_input.cpp): `value = sign(x) * |x|^exponent`.
+Default keys: arrows steer, throttle and brake; Space handbrake; Z, A gears; C camera; R reset; Esc pause; left Ctrl reverse; M mirror; N name tags; G gauges.
+
+- Axis range: ±1000 in the code, replaced by `data/settings/input.ini` (±100 in the 1.01 patch). Also there: exponents, forced digital steering.
+- `ControllerInput::Poll`: `value = sign(x) * |x|^exponent`, x from -1 to 1.
+- The following is in [car_input.cpp](../../src/car_input.cpp).
 - Buttons are turned into pedals by ramps, per second: throttle +4 / -10, brake 5 / 5, handbrake 2 / 5. The steering ramp is in the physics.
 - Gears are automatic or manual, an option of the player. Automatic: 1.4 s must pass before a change in the other direction.
 - Devices are opened for this window only, joysticks and wheels exclusively.
 
 ## Force feedback
 
-`CarInput::Update` computes, `controller_input.cpp` sends every 100 ms. Automatic centring of the device is off. Largest force 10000.
+`CarInput::Update` computes, `controller_input.cpp` sends. Two timers of 100 ms, 50 ms apart: one for spring and square wave 1, one for friction and square wave 2. Automatic centring of the device is switched off only when
+force feedback is enabled. Largest force 10000. Options: gain `level * 100`, saturation `10000 - sensitivity * 70`, dead zone `deadZone * 25`.
 
 | Effect | Strength |
 |---|---|
-| spring | `w = 10000 * (0.3 * front ffCentering + 0.2 * rear)`; centre moved by the difference of the front springs and by steering damage |
+| spring | coefficient `w = clamp(10000 * (0.3 * (ff0 + ff1) + 0.2 * (ff2 + ff3)), 0, 10000)`, ff = `ffCentering` of the wheels; centre `c / 2`, below |
 | friction | `w / 2` |
-| square wave 1 | road and impacts; an impact fades by 0.7 per second |
-| square wave 2 | rumble from `ffFriction`, growing from 5 to 20 m/s, twice the period |
+| square wave 1 | the larger of the rumble below and an impact, `min(10000, 25000 * feedback)`; `feedback` = strongest contact, 0 to 1, fades by 0.7 per second |
+| square wave 2 | rumble: `10000 * mean ffFriction of the front wheels`, growing from 0 at 5 m/s to full at 20 m/s; twice the period |
 
-Period: `0.2 - 0.175 * min(1, speed / 35)` seconds. `ffCentering` drops when the front tyres slide: the wheel gets light.
+    q = (force of the front left spring - force of the front right spring) / (mass * 2.4525)
+    c = clamp(±q² * 10000 + (steerDamage1 - steerDamage0) * 5000, -10000, 10000)            sign of q
+
+Period of the rumble: `0.2 - 0.175 * min(1, speed / 35)` seconds; of an impact `0.1 + 0.1 * feedback`. When both act, wave 1 takes the mean of the periods weighted with the two strengths. `ffCentering` drops when the front tyres slide: the wheel gets light.
 
 ## Sound
 
@@ -55,15 +62,16 @@ Period: `0.2 - 0.175 * min(1, speed / 35)` seconds. `ffCentering` drops when the
 
 - Four 2D voices; voice 0 belongs to the co-driver and has a queue. A sound without a free voice is dropped.
 - 3D positions are given **relative to the listener**, velocities in metres per **millisecond** (for the Doppler effect).
-- Volume of a 3D sound: Miles gets a smallest and a largest distance, not a loudness: `min = near * v / 127 + 0.001`, `max = far * v / 127 + 0.1`. Inside `near`: `min = distance * rolloff + 0.001`.
+- Volume of a 3D sound: Miles gets a smallest and a largest distance, not a loudness: `min = near * v / 127 + 0.001`, `max = far * v / 127 + 0.1`. Inside `near`, if the volume is not 127: `min = distance * v / 127 + 0.001`.
   Beyond `far` the sound is off. The fall-off between them is that of Miles, about `min / distance` (API).
-- More sources than voices: sorted by `near / distance` plus a bias for the kind of sound; the first ones play.
+- Only if there are more sources than voices: sorted by 1 inside `near`, 0 beyond `far`, else `near / distance`, plus 0.001 * kind of sound (0 to 15); the first ones play. A loop that lost its voice comes back later.
 - Updated about every 64 ms, not every picture.
 
 ## Video
 
 [bink_video.cpp](../../src/bink_video.cpp). `BinkOpen`, `BinkSetSoundSystem` (through Miles), `BinkSetVolume`; then for each picture `BinkService`, `BinkWait`, `BinkDoFrame`, `BinkCopyToBuffer`, `BinkNextFrame`. Pictures are cut
-into textures of at most 256 pixels. Only 320 x 240 and 512 x 384 are accepted, others throw. `Update` returns 1 for a new picture, 0 for none, -1 at the end. Files: [media.md](../formats/media.md).
+into textures of at most 256 pixels. Only 320 x 240 and 512 x 384 are accepted, others throw. For 320 x 240 the picture is decoded but never copied into the textures: the function called there is empty. `Update` returns 1 for a new picture, 0 for none, -1 at the end. Files:
+[media.md](../formats/media.md).
 
 ## Network
 
@@ -76,13 +84,12 @@ into textures of at most 256 pixels. Only 320 x 240 and 512 x 384 are accepted, 
 | SendTo | all messages |
 | lobbied application: RegisterLobby | start from a lobby program |
 
-Callbacks handled: connection asked for, connect complete, player created, player gone, message received, host changed, session ended. They come on another thread (API); messages are queued for the game's thread.
+Callbacks handled: connection asked for, connect complete, player created, player gone, message received, host changed, session ended. They come on another thread (API) and most messages are handled right there, under a lock; only the car states are queued and applied by the game's thread (`Player::ApplyReceivedSamples`).
 
 The program contains no search for hosts (`EnumHosts` is never called); it joins at a given address or through a lobby.
 
 There is no server. Each computer simulates its own car and only its own result counts. Contacts between cars are computed on both sides separately. DirectPlay's own packet format is
-not documented here. The game trusts every length and index it receives.
-The product-key messages are not described.
+not documented here. The game trusts every length and index it receives. The product-key messages are not described.
 
 ## Settings, files, window
 
