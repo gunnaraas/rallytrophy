@@ -1,0 +1,13 @@
+// VC6 has no std::min and std::max: <windows.h> defines them as macros.
+#pragma once
+#include <stddef.h>
+namespace std {
+template<class T> const T& _cpp_min(const T& a, const T& b);
+template<class T> const T& _cpp_max(const T& a, const T& b);
+template<class T> void swap(T& a, T& b);
+template<class In, class Out> Out copy(In first, In last, Out to);
+template<class It, class T> void fill(It first, It last, const T& value);
+template<class It, class T> It find(It first, It last, const T& value);
+template<class It> void sort(It first, It last);
+template<class It, class Less> void sort(It first, It last, Less less);
+}

@@ -2,6 +2,7 @@
 """Checks that need neither Visual C++ 6 nor the game: the same command runs locally and in GitHub Actions.
 
 usage: ci.py [CHECK...]    default: every check; exit status 1 if one has a finding
+                           (`compile` is left out by default where clang or the Windows headers are missing)
        ci.py --list        names and descriptions of the checks
 
 Byte matching is NOT covered: only match.py, on a machine with the compiler and the executable, proves a match.
@@ -12,10 +13,12 @@ import collections
 import csv
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -274,6 +277,74 @@ def check_includes(root):
     return out, f"{count} includes"
 
 
+# ---- compiler ----
+class Missing(Exception):
+    """A check cannot run on this machine: a finding if it was asked for by name, else only a note."""
+
+
+# The target is mingw's: its headers do not work with -fms-compatibility or clang's MSVC target.
+CLANG = ["clang", "--target=i686-w64-mingw32", "-fsyntax-only", "-DRT_LAYOUT_CHECKS", "-fms-extensions", "-fasm-blocks",
+         "-w", "-Wno-address-of-temporary", "-fno-spell-checking", "-fno-caret-diagnostics", "-fno-color-diagnostics",
+         "-ferror-limit=200", "-D__MINGW_USE_VC2005_COMPAT", "-flax-vector-conversions=all", "-Iinclude"]
+OWN_HEADERS = os.path.join(TOOLS, "clang")
+CLANG_C = ["-x", "c", "-std=gnu89"]
+CLANG_CPP = ["-x", "c++", "-std=gnu++98", "-nostdinc++", "-Xclang", "-fno-wchar",
+             "-I" + os.path.join(OWN_HEADERS, "include"), "-include", os.path.join(OWN_HEADERS, "compat.h")]
+LAYOUT_CHECK = re.compile(r"\s*typedef char \w+\[")
+
+
+def windows_headers():
+    """Options for the Windows headers: mingw's, which clang finds by itself, or VC6's in $RT_WINDOWS_HEADERS."""
+    folder = os.environ.get("RT_WINDOWS_HEADERS")
+    if not folder:
+        return []
+    return ["-nostdinc", "-isystem", os.path.abspath(folder),
+            "-D_MSC_VER=1200", "-D_MSC_EXTENSIONS", "-D_M_IX86=600", "-U__STDC__"]    # what cl.exe defines
+
+
+def clang(root, options, source, text=None):
+    """(exit status, [(path, line, message)], everything clang printed)"""
+    r = subprocess.run(CLANG + options + windows_headers() + [source], cwd=root, input=text, capture_output=True,
+                       text=True, errors="replace")
+    errors = re.findall(r"^(.+?):(\d+):\d+: (?:fatal )?error: (.*)$", r.stderr, re.M)
+    # Without the parts that depend on the headers, so that ci_baseline.txt fits every machine.
+    return r.returncode, [(path, int(line), re.sub(r" \(aka '[^']*'\)", "", message)) for path, line, message in errors], r.stderr
+
+
+def check_compile(root):
+    """clang accepts every source file (syntax and types), and the size and offset checks of the classes hold"""
+    if not shutil.which("clang"):
+        raise Missing("clang is not installed")
+    status, errors, output = clang(root, CLANG_CPP, "-", "#include <windows.h>\n")
+    if status:
+        reason = errors[0][2] if errors else (output.strip().split("\n")[0] or f"exit status {status}")
+        raise Missing(f"clang cannot read <windows.h> ({reason}): install g++-mingw-w64-i686-win32 or set RT_WINDOWS_HEADERS")
+    files = [p for p in source_files(root) if p.startswith("src/") and p.endswith((".c", ".cpp"))]
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        results = list(pool.map(lambda p: clang(root, CLANG_C if p.endswith(".c") else CLANG_CPP, p), files))
+    out, accepted, used = [], baseline(root), set()
+    for source, (status, errors, output) in zip(files, results):
+        if status and not errors:
+            out.append(Finding(source, 0, f"clang failed: {output.strip()[-300:] or status}"))
+        for path, line, message in errors:
+            path = os.path.normpath(path)
+            if not path.startswith(("src/", "include/")):       # in a library header: name the file that uses it
+                path, line, message = source, 0, f"{os.path.basename(path)}:{line}: {message}"
+            key = " ".join(f"compile {path} {message}".split())
+            if key in accepted:
+                used.add(key)
+                continue
+            if "negative" in message and LAYOUT_CHECK.match(text_of(root, path).split("\n")[line - 1]):
+                message = "layout check fails, a size or offset of the class is not the original's: " + message
+            finding = Finding(path, line, message)
+            if finding not in out:      # a header is read by many files
+                out.append(finding)
+    layouts = sum(ok and bool(LAYOUT_CHECK.match(text)) for p in source_files(root) for text, ok in live_lines(text_of(root, p).split("\n")))
+    unused = sorted(k for k in accepted - used if k.startswith("compile "))
+    return out, (f"{len(files)} files, {layouts} layout checks, {len(used)} accepted by the baseline"
+                 + (f"; no longer needed in ci_baseline.txt: {', '.join(unused)}" if unused else ""))
+
+
 # ---- tables ----
 TABLES = {  # name: (address columns, key columns that must be unique, sorted by the first column?)
     "functions": ("entry", "entry", True),
@@ -409,7 +480,7 @@ def check_tools(root):
 
 
 CHECKS = {"hygiene": check_hygiene, "markers": check_markers, "asm": check_asm, "includes": check_includes,
-          "tables": check_tables, "links": check_links, "progress": check_progress, "tools": check_tools}
+          "compile": check_compile, "tables": check_tables, "links": check_links, "progress": check_progress, "tools": check_tools}
 
 
 def main(argv):
@@ -427,6 +498,12 @@ def main(argv):
         start = time.monotonic()
         try:
             findings, note = CHECKS[name](root)
+        except Missing as reason:
+            if not argv:
+                print(f"{name:9} {'skipped':12} {'':7}  {reason}", flush=True)
+                rows.append(f"| {name} | {CHECKS[name].__doc__} | skipped | {reason} | |")
+                continue
+            findings, note = [Finding("tools/ci.py", 0, f"{name} cannot run: {reason}")], ""
         except (Exception, SystemExit) as error:  # a table too broken to read must not hide the other checks
             traceback.print_exc()
             findings, note = [Finding("tools/ci.py", 0, f"{name} stopped: {type(error).__name__}: {error}")], ""

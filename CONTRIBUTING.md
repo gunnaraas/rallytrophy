@@ -37,7 +37,8 @@ Please read the project [README](README.md),
 `python3 -I tools/ci.py` runs the same checks as GitHub Actions, in a few seconds and without
 the compiler or the game: no game files or personal paths, one marker per function, tagged
 inline assembly, consistent tables, working links, a current progress report, and the tests
-of the tools. A green result does not mean that the code matches: CI has neither Visual C++ 6
+of the tools. GitHub also lets clang parse every source file (`ci.py compile`; skipped locally without
+clang and Windows headers). A green result does not mean that the code matches: CI has neither Visual C++ 6
 nor the executable, so say in the pull request that you ran the full matcher. The checks are
 described in [`tools/README.md`](tools/README.md).
 

@@ -1,0 +1,3 @@
+// Only its static objects count (src/winmain.cpp); the game uses the old streams of <iostream.h>.
+#pragma once
+#include <string>

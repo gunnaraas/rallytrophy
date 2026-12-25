@@ -1,0 +1,31 @@
+// std::allocator and the pieces the containers share, with the interface of VC6's library (../compat.h).
+#pragma once
+#include <new>
+namespace std {
+void __cdecl _Xlen(); // throw length_error, out_of_range
+void __cdecl _Xran();
+
+template<class T, class U> void _Construct(T* p, const U& value) { new ((void*)p) T(value); }
+template<class T> void _Destroy(T* p) { p->~T(); }
+
+template<class T> class allocator {
+public:
+    typedef size_t size_type;
+    typedef ptrdiff_t difference_type;
+    typedef T* pointer;
+    typedef const T* const_pointer;
+    typedef T& reference;
+    typedef const T& const_reference;
+    typedef T value_type;
+    pointer address(reference x) const;
+    const_pointer address(const_reference x) const;
+    pointer allocate(size_type n, const void* hint);
+    char* _Charalloc(size_type bytes);
+    void deallocate(void* p, size_type n);
+    void construct(pointer p, const T& value) { _Construct(p, value); }
+    void destroy(pointer p) { _Destroy(p); }
+    size_type max_size() const;
+};
+template<class T, class U> bool operator==(const allocator<T>&, const allocator<U>&);
+template<class T, class U> bool operator!=(const allocator<T>&, const allocator<U>&);
+}

@@ -61,7 +61,10 @@ class Checks(unittest.TestCase):
     def test_good_tree_is_clean(self):
         for name in ci.CHECKS:
             with self.subTest(name):
-                self.finds(name)
+                try:
+                    self.finds(name)
+                except ci.Missing as reason:
+                    self.skipTest(str(reason))
 
     # hygiene
     def test_game_file_by_name(self):
@@ -149,6 +152,43 @@ class Checks(unittest.TestCase):
         self.edit("include/game.h", "#endif\n", "")
         self.write("src/b.cpp", "#endif\n")
         self.finds("includes", ("include/game.h", 1, "without #endif"), ("src/b.cpp", 1, "without #if"))
+
+    # compile
+    def compiles(self, *expected):
+        try:
+            return self.finds("compile", *expected)
+        except ci.Missing as reason:
+            self.skipTest(str(reason))
+
+    def test_broken_source_and_header(self):
+        self.edit("src/a.cpp", "return g_one;", "return g_two;")
+        self.edit("include/game.h", "extern int", "extern Unknown* g_x;\nextern int")
+        self.write("src/b.cpp", '#include "game.h"\n')     # reads the same header: one finding
+        self.write("src/c.c", "int f(void) { return }\n")
+        self.compiles(("include/game.h", 4, "Unknown"), ("src/a.cpp", 5, "g_two"), ("src/c.c", 1, "expected expression"))
+
+    def test_broken_layout_check(self):
+        size = "#include <string>\n#include <vector>\nstruct S { std::string s; std::vector<int> v; };\n" \
+               "#ifdef RT_LAYOUT_CHECKS\ntypedef char S_check[sizeof(S) == %s ? 1 : -1];\n#endif\n"
+        self.write("src/b.cpp", size % "0x20")
+        self.compiles()
+        self.write("src/b.cpp", size % "0x24")
+        self.compiles(("src/b.cpp", 5, "layout check"))
+
+    def test_accepted_compile_finding(self):
+        self.edit("src/a.cpp", "return g_one;", "return g_two;")
+        self.write("tools/ci_baseline.txt", "compile src/a.cpp use of undeclared identifier 'g_two'   # why\n")
+        self.compiles()
+        self.edit("src/a.cpp", "g_two", "g_one")
+        self.compiles()
+        self.assertIn("no longer needed in ci_baseline.txt: compile src/a.cpp", ci.check_compile(self.root)[1])
+
+    def test_missing_compiler(self):
+        path = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", path)
+        os.environ["PATH"] = self.root
+        with self.assertRaises(ci.Missing):
+            ci.check_compile(self.root)
 
     # tables
     def test_unquoted_comma(self):
