@@ -28,7 +28,8 @@ struct CarStateData {
     Vec3 angMom;                       // 0x36: +0x1a8
     BYTE compression[4];               // 0x42: wheel travel * 255
     short spin[4];                     // 0x46: wheel +0x284 * 255
-    short load[4];                     // 0x4e: Car+0xd10 + n*0x34 * 255
+    // 2026-12-24 (iteration 348): was load; it is the speed of the spring.
+    short springVelocity[4];           // 0x4e: Spring::vel (Car+0xd10 + n*0x34) * 255
     BYTE shiftProgress;                // 0x56: Car+0x209c * 255 when Car+0x20a4
 };
 // The wear packet (0x14 bytes).

@@ -211,17 +211,17 @@ RaceMode::RaceMode()
     LoadOverlays();
     m_optionsOpen = 0;
     BuildHud();
-    m_sprite254.colorArg1 = 1;
-    m_sprite254.colorOp = 2;
-    m_sprite254.alphaArg1 = 1;
-    m_sprite254.alphaOp = 2;
-    m_sprite254.srcBlend = 5;
-    m_sprite254.destBlend = 6;
-    Sprite::SetColor(m_sprite254.diffuse, 0.0f, 0.0f, 0.0f, 128.0f);
-    Sprite::SetColor(m_sprite254.emissive, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(m_sprite254.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(m_sprite254.specular, 0.0f, 0.0f, 0.0f, 0.0f);
-    m_sprite254.materialSources = 15;
+    m_replayBarMaterial.colorArg1 = 1;
+    m_replayBarMaterial.colorOp = 2;
+    m_replayBarMaterial.alphaArg1 = 1;
+    m_replayBarMaterial.alphaOp = 2;
+    m_replayBarMaterial.srcBlend = 5;
+    m_replayBarMaterial.destBlend = 6;
+    Sprite::SetColor(m_replayBarMaterial.diffuse, 0.0f, 0.0f, 0.0f, 128.0f);
+    Sprite::SetColor(m_replayBarMaterial.emissive, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(m_replayBarMaterial.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(m_replayBarMaterial.specular, 0.0f, 0.0f, 0.0f, 0.0f);
+    m_replayBarMaterial.materialSources = 15;
 }
 
 // FUNCTION: RALLYTROPHY 0x485da0
@@ -273,7 +273,7 @@ void RaceMode::AddPlayer(Player* player)
 void RaceMode::AttachStage(Stage* stage)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->roundState != 3) {
+        if (m_players[i]->kind != 3) {
             m_players[i]->CreateCar();
             m_players[i]->car->AttachStage(stage, 0);
         }
@@ -396,7 +396,7 @@ void RaceMode::ReloadModels(int a)
         m_stage->ReloadModels(a);
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->roundState != 3) {
+        if (m_players[i]->kind != 3) {
             m_players[i]->car->ReloadTextures(a);
         }
     }
@@ -633,7 +633,7 @@ void RaceMode::SubmitRally()
 }
 
 // FUNCTION: RALLYTROPHY 0x486f80
-// Draws a message string (id 0x118) centred, fading out with the race time.
+// Draws a message string (id 0x118) centred, pulsing with the race time (alpha wraps: period 1024 ms).
 void RaceMode::DrawWrongWay()
 {
     WrappedGlyphFont* text = g_game->text;
@@ -653,7 +653,7 @@ void RaceMode::DrawWrongWay()
 
 // FUNCTION: RALLYTROPHY 0x487080
 // Draws the car's pending message (a string id selected from its state)
-// centred, fading out over 5 seconds.
+// centred, for 5 seconds, with the same pulse.
 void RaceMode::DrawCarMessage()
 {
     Car* car = m_localPlayer->car;
@@ -770,8 +770,8 @@ void RaceMode::DrawStandings()
             color.value = TextColors::localPlayer.value;
         } else if (i == 0) {
             color.value = TextColors::leader.value;
-        } else if (player->roundState == 0 && g_options.playerCount > 1) {
-            color.value = TextColors::notStarted.value;
+        } else if (player->kind == 0 && g_options.playerCount > 1) {
+            color.value = TextColors::otherHuman.value;
         } else {
             color.value = 0xffffffff;
         }
@@ -992,8 +992,8 @@ void RaceMode::DrawPosition()
         }
     } else {
         Car* car = local->car;
-        int count = m_stage->checkpointCount;
-        int current = car->checkpoint;
+        int count = m_stage->resetPointCount;
+        int current = car->resetPoint;
         int next = current + 1;
         if (current == 0 || current == count - 1) {
             if (local->splitsPassed % 10 < 2) {
@@ -1006,7 +1006,7 @@ void RaceMode::DrawPosition()
         }
         CarBody* body = car->body;
         Vec3 delta = body->position;
-        delta -= m_stage->GetCheckpoint(next)->position;
+        delta -= m_stage->GetResetPoint(next)->position;
         float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
@@ -1015,7 +1015,7 @@ void RaceMode::DrawPosition()
                     rank++;
                 } else if (player->splitsPassed == local->splitsPassed) {
                     Car* other = player->car;
-                    int otherCurrent = other->checkpoint;
+                    int otherCurrent = other->resetPoint;
                     int otherNext = otherCurrent + 1;
                     if (otherCurrent == 0 || otherCurrent == count - 1) {
                         if (player->splitsPassed % 10 < 2) {
@@ -1031,7 +1031,7 @@ void RaceMode::DrawPosition()
                     } else if (otherCurrent == current) {
                         Vec3& src = other->body->position;
                         delta.x = src.x; delta.y = src.y; delta.z = src.z;
-                        Vec3& e = m_stage->GetCheckpoint(otherNext)->position;
+                        Vec3& e = m_stage->GetResetPoint(otherNext)->position;
                         delta.x -= e.x;
                         delta.y -= e.y;
                         float z = delta.z - e.z;
@@ -1246,12 +1246,12 @@ void RaceMode::DrawNameTags(Camera* camera)
         Vec3 positions[6];
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
-            int state = player->roundState;
-            if (IsPlayerActive(player) && !player->local && state != 3) {
+            int playerKind = player->kind;
+            if (IsPlayerActive(player) && !player->local && playerKind != 3) {
                 CarBody* body = player->car->body;
-                Vec3 local = body->boundsA.c;
+                Vec3 local = body->ownBounds.center;
                 Vec3 world;
-                local.y = body->boundsA.b.y;
+                local.y = body->ownBounds.max.y;
                 RmXform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
                 Vec3& p = positions[count]; // 2026-12-22 (iteration 288): was `Vec3Slot& p = positions[count];` (commit 616d4ef)
@@ -1286,14 +1286,14 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(player)) {
+        if (player->kind != 3 && IsPlayerActive(player)) {
             Car* car = player->car;
             if (car) {
                 if (player->ghosted) {
-                    car->SetMaterialMode(1);
+                    car->SetTransparent(1);
                     car->SetBodyAlpha(0.25f);
                 } else {
-                    car->SetMaterialMode(0);
+                    car->SetTransparent(0);
                 }
                 car->BuildVisibleParts(context);
             }
@@ -1334,14 +1334,14 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(player)) {
+        if (player->kind != 3 && IsPlayerActive(player)) {
             Car* car = player->car;
             if (car && car != skip) {
                 if (player->ghosted) {
-                    car->SetMaterialMode(1);
+                    car->SetTransparent(1);
                     car->SetBodyAlpha(0.25f);
                 } else {
-                    car->SetMaterialMode(0);
+                    car->SetTransparent(0);
                 }
                 car->BuildVisibleParts(context);
             }
@@ -1384,7 +1384,7 @@ void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
         viewer = 0;
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->roundState != 3 && IsPlayerActive(m_players[i])) {
+        if (m_players[i]->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
                 car->DrawCar(view, context, dt, viewer);
@@ -1397,6 +1397,7 @@ void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x488ef0
+// SYMBOL: ?UpdateCarLighting@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
 // 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`); the cars' UpdateLighting takes it. Old line:
 #if 0
 void RaceMode::DrawShadows(int a, int b)
@@ -1405,11 +1406,11 @@ void RaceMode::DrawShadows(int a, int b)
 #if 0
 void RaceMode::DrawShadows(int a, Camera* view)
 #endif
-void RaceMode::DrawShadows(DrawContext* context, Camera* view)
+void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(m_players[i])) {
+        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
                 car->UpdateLighting(view, context);
@@ -1422,16 +1423,17 @@ void RaceMode::DrawShadows(DrawContext* context, Camera* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x488f70
+// SYMBOL: ?DrawCarShadows@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
 // 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera; the cars take (view, context). Old lines:
 #if 0
 void RaceMode::DrawLights(int a, int b)
                 car->RenderShadow(b, a);
 #endif
-void RaceMode::DrawLights(DrawContext* context, Camera* view)
+void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(m_players[i])) {
+        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
                 car->RenderShadow(view, context);
@@ -1441,16 +1443,17 @@ void RaceMode::DrawLights(DrawContext* context, Camera* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x488fd0
+// SYMBOL: ?DrawCarShadowsExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
 // 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera. Old lines:
 #if 0
 void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
                 car->RenderShadow(b, a);
 #endif
-void RaceMode::DrawLightsExcept(DrawContext* context, Camera* view, Car* skip)
+void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(m_players[i])) {
+        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
                 car->RenderShadow(view, context);
@@ -1460,6 +1463,7 @@ void RaceMode::DrawLightsExcept(DrawContext* context, Camera* view, Car* skip)
 }
 
 // FUNCTION: RALLYTROPHY 0x489030
+// SYMBOL: ?UpdateCarLightingExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
 // 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`). Old line:
 #if 0
 void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
@@ -1468,11 +1472,11 @@ void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
 #if 0
 void RaceMode::DrawShadowsExcept(int a, Camera* view, Car* skip)
 #endif
-void RaceMode::DrawShadowsExcept(DrawContext* context, Camera* view, Car* skip)
+void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
-        if (player->roundState != 3 && IsPlayerActive(m_players[i])) {
+        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
                 car->UpdateLighting(view, context);
@@ -1992,8 +1996,8 @@ draw:
                 color = TextColors::localPlayer.value;
             } else if (i == 0) {
                 color = TextColors::leader.value;
-            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_options.playerCount > 1) {
-                color = TextColors::notStarted.value;
+            } else if (g_sortedPlayers[i]->GetKind() == 0 && g_options.playerCount > 1) {
+                color = TextColors::otherHuman.value;
             } else {
                 color = 0xffffffff;
             }
@@ -2112,8 +2116,8 @@ int RaceMode::DrawTotalResults(int sort)
                 color = TextColors::localPlayer.value;
             } else if (i == 0) {
                 color = TextColors::leader.value;
-            } else if (g_sortedPlayers[i]->GetRoundState() == 0 && g_options.playerCount > 1) {
-                color = TextColors::notStarted.value;
+            } else if (g_sortedPlayers[i]->GetKind() == 0 && g_options.playerCount > 1) {
+                color = TextColors::otherHuman.value;
             } else {
                 color = 0xffffffff;
             }
@@ -2359,7 +2363,7 @@ int RaceMode::ReplayBar(int reset)
     position[2].y = position[3].y = g_screenScale.y * 768.0f;
     position[0].x = position[3].x = g_screenScale.x * 1024.0f * 0.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);`: commit f85f30c).
-    g_renderDevice->SetMaterial(&m_sprite254);
+    g_renderDevice->SetMaterial(&m_replayBarMaterial);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawRect(position, color, 1.0f, 1.0f);
     color.value = 0xffffffff;
@@ -2381,8 +2385,8 @@ int RaceMode::ReplayBar(int reset)
         text->scaleX = g_screenScale.x * 0.625f;
         text->scaleY = g_screenScale.y * 0.625f;
         text->Print(g_renderDevice, g_screenScale.x * 114.0f, g_screenScale.y * 738.0f, CarTypeName(player->carModel), 0, 1.0f, 1.0f);
-        if (player->bestLapTime) {
-            FormatSessionTime(player->bestLapTime, buffer);
+        if (player->timeDifference) {
+            FormatSessionTime(player->timeDifference, buffer);
             text->Print(g_renderDevice, g_screenScale.x * 558.0f, g_screenScale.y * 738.0f, buffer, 0, 1.0f, 1.0f);
         }
         int icon = player->nationality;
@@ -2417,6 +2421,7 @@ int RaceMode::ReplayBar(int reset)
 // Name menu: two buttons and eight name slots, chosen by mouse or keys; a filled slot opens a confirmation dialog.
 // mouse is a HudPoint copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
 // Enter branch clears m_editing/textInput BEFORE fetching the profile list; 2026-12-24 (iteration 340): m_text is a std::string.
+// 2026-12-25 (iteration 350): the list fetched there is the replay list (ReplayFiles), not a profile list.
 // History: analysis/history/race_mode.md
 int RaceMode::NameMenu(int reset)
 {
@@ -2683,7 +2688,7 @@ int RaceMode::NameMenu(int reset)
                 GetText(index), 0, 1.0f, 1.0f)
 
 // FUNCTION: RALLYTROPHY 0x48c7e0
-// Help screen of the replay/race menu: a title, then lines chosen by `flags` (1/2/4/8 = one of four texts,
+// Awards screen: a title, then lines chosen by `flags` (1/2/4/8 = one of four texts,
 // 0x10 = extra line, 0x20, 0x40 = more lines) and the "press a key" footer. Returns 1 when a key or the mouse
 // button was pressed.
 // Own variable for the title's y (yt) with `float y = y0;` after it; colour via inline SetColorObj(Color(...)).
@@ -3235,7 +3240,7 @@ void RaceMode::LoadReplay()
             car->SetSteeringPreset(g_replayHeaderIn.setup.value[4]);
             car->LoadReplay(rep.c_str());
             car->ReloadTextures((int)g_renderDevice);
-            car->SetMaterialMode(1);
+            car->SetTransparent(1);
         }
     } else {
         file.Close();
@@ -3306,7 +3311,7 @@ int RaceMode::RespawnPlayer(Player* player)  // 0x34
     int result = 0;
     Car* car = player->car;
     if (car) {
-        car->RespawnAtCheckpoint(3);
+        car->RespawnAtResetPoint(3);
         result = 1;
     }
     return result;
@@ -3338,7 +3343,7 @@ void RaceMode::SaveSnapshots(int a, int b)  // 0x28
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->roundState != 3) {
+        if (car && player->kind != 3) {
             car->SaveSnapshot(a);
         }
     }
@@ -3350,7 +3355,7 @@ void RaceMode::RestoreSnapshots(int a, int b)  // 0x2c
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->roundState != 3) {
+        if (car && player->kind != 3) {
             car->RestoreSnapshot(a);
         }
     }
@@ -3362,7 +3367,7 @@ void RaceMode::StartSounds()
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && IsPlayerActive(player) && player->roundState != 2) {
+        if (car && IsPlayerActive(player) && player->kind != 2) {
             car->StartSounds();
         }
     }
@@ -3374,7 +3379,7 @@ void RaceMode::StopSounds()
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->roundState != 2) {
+        if (car && player->kind != 2) {
             car->StopSounds();
         }
     }
@@ -3386,7 +3391,7 @@ void RaceMode::UpdateSounds(int a)
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && IsPlayerActive(player) && player->roundState != 2) {
+        if (car && IsPlayerActive(player) && player->kind != 2) {
             car->UpdateSounds(a);
         }
     }

@@ -188,11 +188,11 @@ void Car::ProcessContacts()
     float inv = 1.0f / (damageSpeedMax - lo);
     ModelObject* body = this->body;
     Vec3 centre;
-    X87XformT(&centre.x, &body->boundsA.c.x, body->local.m, &body->position.x);
+    X87XformT(&centre.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
 
     // statistics and strength scaling per record
     for (i1 = 0; i1 < contactCount; i1++) {
-        DmgContact* r = &contacts[i1];
+        DamageContact* r = &contacts[i1];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
             Clamp01(s);
@@ -232,19 +232,19 @@ void Car::ProcessContacts()
         }
         float k = (r->strength - lo) * inv;
         Clamp01(k);
-        contacts[i1].f1c = k;
-        contacts[i1].f20 = k * 0.2f;
-        contacts[i1].f24 = k * 0.7f + 0.1f;
+        contacts[i1].amount = k;
+        contacts[i1].innerRadius = k * 0.2f;
+        contacts[i1].outerRadius = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
     // 2026-12-23 (iteration 319): the mesh being dented, also for the trunk and the hood below.
     MeshNode* mesh = PartMesh(this->body, 0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
     for (i2 = 0; i2 < contactCount; i2++) {
-        DmgContact* r = &contacts[i2];
-        float fx = r->f1c;
-        float fy = r->f20;
-        float fz = r->f24;
+        DamageContact* r = &contacts[i2];
+        float fx = r->amount;
+        float fy = r->innerRadius;
+        float fz = r->outerRadius;
         mesh->Push(&r->pos.x, fx, fy, fz);
         damageBody += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
@@ -278,12 +278,12 @@ void Car::ProcessContacts()
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
         for (i3 = 0; i3 < contactCount; i3++) {
-            DmgContact* r = &contacts[i3];
+            DamageContact* r = &contacts[i3];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
-            float fx = r->f1c;
-            float fy = r->f20;
-            float fz = r->f24;
+            float fx = r->amount;
+            float fy = r->innerRadius;
+            float fz = r->outerRadius;
             mesh->Push(&point.x, fx, fy, fz);
         }
     }
@@ -308,12 +308,12 @@ void Car::ProcessContacts()
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
         for (i4 = 0; i4 < contactCount; i4++) {
-            DmgContact* r = &contacts[i4];
+            DamageContact* r = &contacts[i4];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
-            float fx = r->f1c;
-            float fy = r->f20;
-            float fz = r->f24;
+            float fx = r->amount;
+            float fy = r->innerRadius;
+            float fz = r->outerRadius;
             mesh->Push(&point.x, fx, fy, fz);
         }
     }
@@ -327,19 +327,19 @@ void Car::ProcessContacts()
         if (wheelDamage[w] < 1.0f) {
             Vec3 wp(spring[w].anchor);
             for (i5 = 0; i5 < contactCount; i5++) {
-                DmgContact* r = &contacts[i5];
+                DamageContact* r = &contacts[i5];
                 Vec3 d(wp);
                 d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
-                float rad = r->f24;
+                float rad = r->outerRadius;
                 float r2 = rad * rad;
                 if (d2 < r2) {
-                    float k = r->f1c;
-                    float g = r->f20;
+                    float k = r->amount;
+                    float g = r->innerRadius;
                     float g2 = g * g;
                     if (d2 > g2) {
                         float t = (r2 - d2) * (1.0f / (r2 - g2));
-                        k = (3.0f - (t + t)) * r->f1c * t * t;
+                        k = (3.0f - (t + t)) * r->amount * t * t;
                     }
                     wheelDamage[w] += k * 0.02f;
                 }
@@ -353,19 +353,19 @@ void Car::ProcessContacts()
             Vec3 wp(wheel[w].position);
             float b = SteerDamage(wheel[w]);
             for (i6 = 0; i6 < contactCount; i6++) {
-                DmgContact* r = &contacts[i6];
+                DamageContact* r = &contacts[i6];
                 Vec3 d(wp);
                 d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
-                float rad = r->f24 * 1.5f;
+                float rad = r->outerRadius * 1.5f;
                 float r2 = rad * rad;
                 if (d2 < r2) {
-                    float g = r->f20;
+                    float g = r->innerRadius;
                     float g2 = g * g;
-                    float k = r->f1c;
+                    float k = r->amount;
                     if (d2 > g2) {
                         float t = (r2 - d2) * (1.0f / (r2 - g2));
-                        k = (3.0f - (t + t)) * r->f1c * t * t;
+                        k = (3.0f - (t + t)) * r->amount * t * t;
                     }
                     if ((rand() & 0x7f) < 0x28) {
                         b += k * 0.03f;
@@ -385,24 +385,24 @@ void Car::ProcessContacts()
     // front zone
     if (damageEngine < 1.0f) {
         Vec3 p;
-        p.x = body->boundsA.c.x;
+        p.x = body->ownBounds.center.x;
         p.y = 0.0f;
-        p.z = body->boundsA.b.z - 0.25f;
+        p.z = body->ownBounds.max.z - 0.25f;
         float acc = damageEngine;
         for (i7 = 0; i7 < contactCount; i7++) {
-            DmgContact* r = &contacts[i7];
+            DamageContact* r = &contacts[i7];
             Vec3 d(p);
             d -= r->pos;
             float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
-            float rad = r->f24;
+            float rad = r->outerRadius;
             float r2 = rad * rad;
             if (d2 < r2) {
-                float g = r->f20;
+                float g = r->innerRadius;
                 float g2 = g * g;
-                float k = r->f1c;
+                float k = r->amount;
                 if (d2 > g2) {
                     float t = (r2 - d2) * (1.0f / (r2 - g2));
-                    k = (3.0f - (t + t)) * r->f1c * t * t;
+                    k = (3.0f - (t + t)) * r->amount * t * t;
                 }
                 if ((rand() & 0x7f) < 0x23) {
                     acc += k * 0.03f;
@@ -416,20 +416,20 @@ void Car::ProcessContacts()
     if (damageDriveshaft < 1.0f) {
         float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
-            DmgContact* r = &contacts[i8];
+            DamageContact* r = &contacts[i8];
             const Vec3& p = r->pos;
             float dx = p.x;
-            float dy = p.y - body->boundsA.a.y;
+            float dy = p.y - body->ownBounds.min.y;
             float d2 = dx * dx + dy * dy;
-            float rad = r->f24;
+            float rad = r->outerRadius;
             float r2 = rad * rad;
             if (d2 < r2) {
-                float g = r->f20;
+                float g = r->innerRadius;
                 float g2 = g * g;
-                float k = r->f1c;
+                float k = r->amount;
                 if (d2 > g2) {
                     float t = (r2 - d2) * (1.0f / (r2 - g2));
-                    k = (3.0f - (t + t)) * r->f1c * t * t;
+                    k = (3.0f - (t + t)) * r->amount * t * t;
                 }
                 if ((rand() & 0x7f) < 0x40) {
                     acc += k * 0.03f;
@@ -439,16 +439,16 @@ void Car::ProcessContacts()
         damageDriveshaft = acc;
         Clamp01(damageDriveshaft);
     }
-    ApplyWheel(0);
-    ApplyWheel(1);
-    ApplyWheel(2);
-    ApplyWheel(3);
+    ApplyWheelDamage(0);
+    ApplyWheelDamage(1);
+    ApplyWheelDamage(2);
+    ApplyWheelDamage(3);
 
     // lamps and windows
-    bool lamp0 = false;
-    bool lamp1 = false;
-    bool lamp2 = false;
-    bool lamp3 = false;
+    bool breakFront = false;
+    bool breakBack = false;
+    bool breakLeft = false;
+    bool breakRight = false;
     for (i9 = 0; i9 < contactCount; i9++) {
         float s = contacts[i9].strength;
         if (s > 10.0f) {
@@ -456,20 +456,20 @@ void Car::ProcessContacts()
             float py = s * contacts[i9].dir.y;
             float pz = s * contacts[i9].dir.z;
             if (pz < -10.0f) {
-                lamp0 = true;
+                breakFront = true;
             } else if (pz > 10.0f) {
-                lamp1 = true;
+                breakBack = true;
             }
             if (px > 10.0f) {
-                lamp2 = true;
+                breakLeft = true;
             } else if (px < -10.0f) {
-                lamp3 = true;
+                breakRight = true;
             }
             if (s > 35.0f || fabs(py) > 20.0) {
-                lamp3 = true;
-                lamp2 = true;
-                lamp1 = true;
-                lamp0 = true;
+                breakRight = true;
+                breakLeft = true;
+                breakBack = true;
+                breakFront = true;
             }
         }
         if (s > 25.0f) {
@@ -487,23 +487,23 @@ void Car::ProcessContacts()
             }
         }
     }
-    if (lamp0) {
-        this->lamp0.state = 1;
+    if (breakFront) {
+        this->windowFront.broken = 1;
     }
-    if (lamp1) {
-        this->lamp1.state = 1;
+    if (breakBack) {
+        this->windowBack.broken = 1;
     }
-    if (lamp2) {
-        this->lamp2.state = 1;
+    if (breakLeft) {
+        this->windowLeft.broken = 1;
     }
-    if (lamp3) {
-        this->lamp3.state = 1;
+    if (breakRight) {
+        this->windowRight.broken = 1;
     }
     windowPos = centre;
-    if (lamp0) {
-        Texture** t = this->lamp0.target;
+    if (breakFront) {
+        Texture** t = this->windowFront.target;
         if (t) {
-            Texture* value = this->lamp0.on;
+            Texture* value = this->windowFront.damaged;
             if (*t != value) {
                 windowBreaks++;
             }
@@ -513,30 +513,30 @@ void Car::ProcessContacts()
             }
         }
     }
-    if (lamp1) {
-        Texture** t = this->lamp1.target;
+    if (breakBack) {
+        Texture** t = this->windowBack.target;
         if (t) {
-            Texture* value = this->lamp1.on;
+            Texture* value = this->windowBack.damaged;
             if (*t != value) {
                 windowBreaks++;
             }
             *t = value;
         }
     }
-    if (lamp2) {
-        Texture** t = this->lamp2.target;
+    if (breakLeft) {
+        Texture** t = this->windowLeft.target;
         if (t) {
-            Texture* value = this->lamp2.on;
+            Texture* value = this->windowLeft.damaged;
             if (*t != value) {
                 windowBreaks++;
             }
             *t = value;
         }
     }
-    if (lamp3) {
-        Texture** t = this->lamp3.target;
+    if (breakRight) {
+        Texture** t = this->windowRight.target;
         if (t) {
-            Texture* value = this->lamp3.on;
+            Texture* value = this->windowRight.damaged;
             *t = value;
             if (value) {
                 windowBreaks++;
@@ -549,7 +549,7 @@ void Car::ProcessContacts()
 
 // FUNCTION: RALLYTROPHY 0x45a7a0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::ApplyWheel(int n)
+void Car::ApplyWheelDamage(int n)
 {
     float base, b, c;
     if (n < 2) {
@@ -592,25 +592,25 @@ void Car::RepairBody()
     if (hoodCrash) {
         hoodCrash->meshes.At(0)->Repair();
     }
-    if (lamp0.target) {
-        *lamp0.target = lamp0.off;
+    if (windowFront.target) {
+        *windowFront.target = windowFront.intact;
     }
     if (windowsMaterial) {
         windowsMaterial->effect = 0;
     }
-    if (lamp1.target) {
-        *lamp1.target = lamp1.off;
+    if (windowBack.target) {
+        *windowBack.target = windowBack.intact;
     }
-    if (lamp2.target) {
-        *lamp2.target = lamp2.off;
+    if (windowLeft.target) {
+        *windowLeft.target = windowLeft.intact;
     }
-    if (lamp3.target) {
-        *lamp3.target = lamp3.off;
+    if (windowRight.target) {
+        *windowRight.target = windowRight.intact;
     }
-    lamp0.state = 0;
-    lamp1.state = 0;
-    lamp2.state = 0;
-    lamp3.state = 0;
+    windowFront.broken = 0;
+    windowBack.broken = 0;
+    windowLeft.broken = 0;
+    windowRight.broken = 0;
     trunkLoose = 0;
     hoodLoose = 0;
     damageLatch[0] = 0;
@@ -633,20 +633,20 @@ void Car::RebuildLights()
     for (i = 0; i < 3; i++) {
         if (l->light) {
             l->light->AttachTo(attachBody);
-            l->mesh = mesh->Find(&l->light->position.x);
+            l->damage = mesh->Find(&l->light->position.x);
             *(volatile BYTE*)&l->broken = 0;
             Texture** t = l->target;
             if (t) {
-                *t = l->off;
+                *t = l->intact;
             }
         }
         if (l[3].light) {
             l[3].light->AttachTo(attachBody);
-            l[3].mesh = mesh->Find(&l[3].light->position.x);
+            l[3].damage = mesh->Find(&l[3].light->position.x);
             *(volatile BYTE*)&l[3].broken = 0;
             Texture** t3 = l[3].target;
             if (t3) {
-                *t3 = l[3].off;
+                *t3 = l[3].intact;
             }
         }
         if (g[-3]) {
@@ -662,21 +662,21 @@ void Car::RebuildLights()
     for (i = 0; i < 2; i++) {
         if (l->light) {
             l->light->AttachTo(attachBody);
-            l->mesh = mesh->Find(&l->light->position.x);
+            l->damage = mesh->Find(&l->light->position.x);
             *(volatile BYTE*)&l->broken = 0;
             Texture** t = l->target;
             if (t) {
-                *t = l->off;
+                *t = l->intact;
             }
         }
         if (l[-2].light) {
             l[-2].light->AttachTo(attachBody);
-            l[-2].mesh = mesh->Find(&l[-2].light->position.x);
+            l[-2].damage = mesh->Find(&l[-2].light->position.x);
             l[-2].broken = 0;
         }
         if (l[2].light) {
             l[2].light->AttachTo(attachBody);
-            l[2].mesh = mesh->Find(&l[2].light->position.x);
+            l[2].damage = mesh->Find(&l[2].light->position.x);
             l[2].broken = 0;
         }
         l++;
@@ -731,7 +731,7 @@ void Car::ResetWheelDamage()
 {
     for (int i = 0; i < 4; i++) {
         wheelDamage[i] = 0;
-        ApplyWheel(i);
+        ApplyWheelDamage(i);
     }
     damageLatch[5] = 0;
 }

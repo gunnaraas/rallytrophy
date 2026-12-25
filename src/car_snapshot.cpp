@@ -42,19 +42,19 @@ void CarSnapshot::Clear()
     int* block = (int*)&gearboxDamage;
     for (i = 0; i < 8; i++)
         block[i] = 0;
-    lamps[0] = 0;
-    lamps[1] = 0;
-    lamps[2] = 0;
-    lamps[3] = 0;
+    windowBroken[0] = 0;
+    windowBroken[1] = 0;
+    windowBroken[2] = 0;
+    windowBroken[3] = 0;
     trunkLoose = 0;
     hoodLoose = 0;
     for (i = 0; i < 3; i++) {
-        lightsA[i] = 0;
-        lightsB[i] = 0;
+        frontLeftBroken[i] = 0;
+        frontRightBroken[i] = 0;
     }
     for (i = 0; i < 2; i++) {
-        lights2A[i] = 0;
-        lights2B[i] = 0;
+        brakeBroken[i] = 0;
+        reverseBroken[i] = 0;
     }
     floatCount[0] = 0;
     floatCount[1] = 0;
@@ -90,23 +90,23 @@ CarSnapshot* Car::SaveSnapshot(int slot)
         s->brakeDamage[i] = w->BrakeDamage();
     }
     s->gearboxDamage = DamageGearbox();
-    s->lamps[0] = lamp0.state;
-    s->lamps[1] = lamp1.state;
-    s->lamps[2] = lamp2.state;
-    s->lamps[3] = lamp3.state;
+    s->windowBroken[0] = windowFront.broken;
+    s->windowBroken[1] = windowBack.broken;
+    s->windowBroken[2] = windowLeft.broken;
+    s->windowBroken[3] = windowRight.broken;
     s->trunkLoose = trunkLoose != 0;
     s->hoodLoose = hoodLoose != 0;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light)
-            s->lightsA[i] = lightFrontLeft[i].broken;
+            s->frontLeftBroken[i] = lightFrontLeft[i].broken;
         if (lightFrontRight[i].light)
-            s->lightsB[i] = lightFrontRight[i].broken;
+            s->frontRightBroken[i] = lightFrontRight[i].broken;
     }
     for (i = 0; i < 2; i++) {
         if (lightBrake[i].light)
-            s->lights2A[i] = lightBrake[i].broken;
+            s->brakeBroken[i] = lightBrake[i].broken;
         if (lightReverse[i].light)
-            s->lights2B[i] = lightReverse[i].broken;
+            s->reverseBroken[i] = lightReverse[i].broken;
     }
     // 2026-12-15 (iteration 237): the mesh is the MeshNode of MeshList::At (MeshModel::Save); the view lines were
     // `SnapMesh* mesh = body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
@@ -147,16 +147,16 @@ void Car::RestoreSnapshot(int slot)
         w->brakeDamage = s->BrakeDamage(i);
     }
     damageGearbox = s->gearboxDamage;
-    BYTE l0 = s->lamps[0], l1 = s->lamps[1], l2 = s->lamps[2], l3 = s->lamps[3];
-    lamp3.state = l3;
-    lamp0.state = l0;
-    lamp1.state = l1;
-    lamp2.state = l2;
-    if (lamp0.target) {
+    BYTE l0 = s->windowBroken[0], l1 = s->windowBroken[1], l2 = s->windowBroken[2], l3 = s->windowBroken[3];
+    windowRight.broken = l3;
+    windowFront.broken = l0;
+    windowBack.broken = l1;
+    windowLeft.broken = l2;
+    if (windowFront.target) {
         if (l0)
-            *lamp0.target = lamp0.on;
+            *windowFront.target = windowFront.damaged;
         else
-            *lamp0.target = lamp0.off;
+            *windowFront.target = windowFront.intact;
     }
     if (windowsMaterial)
     {
@@ -165,35 +165,35 @@ void Car::RestoreSnapshot(int slot)
         else
             windowsMaterial->effect = 0;
     }
-    if (lamp1.target) {
+    if (windowBack.target) {
         if (l1)
-            *lamp1.target = lamp1.on;
+            *windowBack.target = windowBack.damaged;
         else
-            *lamp1.target = lamp1.off;
+            *windowBack.target = windowBack.intact;
     }
-    if (lamp2.target) {
+    if (windowLeft.target) {
         if (l2)
-            *lamp2.target = lamp2.on;
+            *windowLeft.target = windowLeft.damaged;
         else
-            *lamp2.target = lamp2.off;
+            *windowLeft.target = windowLeft.intact;
     }
-    if (lamp3.target) {
+    if (windowRight.target) {
         if (l3)
-            *lamp3.target = lamp3.on;
+            *windowRight.target = windowRight.damaged;
         else
-            *lamp3.target = lamp3.off;
+            *windowRight.target = windowRight.intact;
     }
     trunkLoose = s->trunkLoose;
     hoodLoose = s->hoodLoose;
     for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
-            BYTE st = s->lightsA[i];
+            BYTE st = s->frontLeftBroken[i];
             lightFrontLeft[i].broken = st;
             if (lightFrontLeft[i].target)
                 if (st)
-                    *lightFrontLeft[i].target = lightFrontLeft[i].on;
+                    *lightFrontLeft[i].target = lightFrontLeft[i].damaged;
                 else
-                    *lightFrontLeft[i].target = lightFrontLeft[i].off;
+                    *lightFrontLeft[i].target = lightFrontLeft[i].intact;
             if (st)
                 lightFrontLeft[i].light->Detach();
             else
@@ -206,13 +206,13 @@ void Car::RestoreSnapshot(int slot)
             }
         }
         if (lightFrontRight[i].light) {
-            BYTE st = s->lightsB[i];
+            BYTE st = s->frontRightBroken[i];
             lightFrontRight[i].broken = st;
             if (lightFrontRight[i].target)
                 if (st)
-                    *lightFrontRight[i].target = lightFrontRight[i].on;
+                    *lightFrontRight[i].target = lightFrontRight[i].damaged;
                 else
-                    *lightFrontRight[i].target = lightFrontRight[i].off;
+                    *lightFrontRight[i].target = lightFrontRight[i].intact;
             if (st)
                 lightFrontRight[i].light->Detach();
             else
@@ -227,13 +227,13 @@ void Car::RestoreSnapshot(int slot)
     }
     for (i = 0; i < 2; i++) {
         if (lightBrake[i].light) {
-            BYTE st = s->lights2A[i];
+            BYTE st = s->brakeBroken[i];
             lightBrake[i].broken = st;
             if (lightBrake[i].target)
                 if (st)
-                    *lightBrake[i].target = lightBrake[i].on;
+                    *lightBrake[i].target = lightBrake[i].damaged;
                 else
-                    *lightBrake[i].target = lightBrake[i].off;
+                    *lightBrake[i].target = lightBrake[i].intact;
             if (st)
                 lightBrake[i].light->Detach();
             else
@@ -247,14 +247,14 @@ void Car::RestoreSnapshot(int slot)
             }
         }
         if (lightReverse[i].light) {
-            BYTE st = s->lights2B[i];
+            BYTE st = s->reverseBroken[i];
             lightReverse[i].broken = st;
             if (lightReverse[i].target) {
                 if (st) {
-                    *lightReverse[i].target = lightReverse[i].on;
+                    *lightReverse[i].target = lightReverse[i].damaged;
                     lightReverse[i].light->Detach();
                 } else {
-                    *lightReverse[i].target = lightReverse[i].off;
+                    *lightReverse[i].target = lightReverse[i].intact;
                     lightReverse[i].light->AttachTo(body);
                 }
             }
@@ -274,10 +274,10 @@ void Car::RestoreSnapshot(int slot)
         if (mesh)
             mesh->Load(s->buffer[2], s->floatCount[2]);
     }
-    ApplyWheel(0);
-    ApplyWheel(1);
-    ApplyWheel(2);
-    ApplyWheel(3);
+    ApplyWheelDamage(0);
+    ApplyWheelDamage(1);
+    ApplyWheelDamage(2);
+    ApplyWheelDamage(3);
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

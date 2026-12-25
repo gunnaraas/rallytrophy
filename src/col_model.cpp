@@ -96,25 +96,25 @@ ColModel::ColModel(MeshModel* mesh, int)
     int z = 0;
     root = (BoundsTree*)z;
     int srcT;
-    if (mesh->extraCount == 0 || (srcT = mesh->polyCount) == 0) {
+    if (mesh->vertexCount == 0 || (srcT = mesh->triangleCount) == 0) {
         throw std::runtime_error(std::string("missing collision model"));
     }
-    pad24 = 1;
+    valid = 1;
     nVerts = z;
     nTris = z;
-    int* remap = new int[mesh->extraCount];
+    int* remap = new int[mesh->vertexCount];
     int* triOk = new int[srcT];
-    memset(remap, 0, mesh->extraCount * 4);
+    memset(remap, 0, mesh->vertexCount * 4);
     memset(triOk, 0, srcT * 4);
-    ColSrcTri* st = mesh->polys;
-    ColSrcTri* tp = mesh->polys;
+    ColSrcTri* st = mesh->triangles;
+    ColSrcTri* tp = mesh->triangles;
     { int i;
     for (i = 0; i < srcT; i++, tp++) {
         if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
             // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
-            Vec3* vb = mesh->extra;
+            Vec3* vb = mesh->vertices;
             // 2026-12-18 (iteration 264): the edge vectors are one Vec3 d (copy, -=, SquaredLength). d shares the first Sub
             // temporary's 12-byte slot (ebp-0x48, y/z at -0x44/-0x40 as in the original), VC6 forwards d.x from p2 and copies
             // y/z with integer moves: the int iy/iz bit copies are gone (645 -> 471). Previous lines: commit 26f2d14 (`int iy = ((int*)p2)[1]`).
@@ -143,7 +143,7 @@ ColModel::ColModel(MeshModel* mesh, int)
     }
     int next = 1;
     { int i;
-    for (i = 0; i < mesh->extraCount; i++) {
+    for (i = 0; i < mesh->vertexCount; i++) {
         if (remap[i] != 0) {
             remap[i] = next++;
             nVerts++;
@@ -161,14 +161,14 @@ ColModel::ColModel(MeshModel* mesh, int)
 #endif
     centers = new Vec3[nTris];
     { int i;
-    for (i = 0; i < mesh->extraCount; i++) {
+    for (i = 0; i < mesh->vertexCount; i++) {
         int id = remap[i];
         if (id != 0) {
             // 2026-12-18 (iteration 265): the vertex copies are Vec3 assignments (the sibling 0x41a890's own wverts copy
             // `VP(&wverts[i]) = VP(&V[i])`), read straight from VM->verts[i]: same bytes as the int bit copies, no int casts.
             // Previous lines: commit 2bc50c0 (`float* s = VM->verts + i * 3; int* si = (int*)s; ... li[0] = si[0]; ...`).
             TVert* lv = &V[id - 1];
-            lv->position = mesh->extra[i];
+            lv->position = mesh->vertices[i];
             lv->pad = 0;
             W[id - 1].position = lv->position;
             W[id - 1].pad = 0;
@@ -241,7 +241,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
         if (tris[i].r == 0.0f) {
             tris[i].surfaceId = 0x13;
-            pad24 = 0;
+            valid = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
             tr->n[0] = 0;
             tr->n[1] = 1.0f;
@@ -326,10 +326,10 @@ ColModel::ColModel(MeshModel* mesh, int)
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
-    const Vec3& lo = mesh->bounds.a;
-    const Vec3& hi = mesh->bounds.b;
+    const Vec3& lo = mesh->bounds.min;
+    const Vec3& hi = mesh->bounds.max;
     root = 0;
-    pad24 = 1;
+    valid = 1;
     if (b == 0) {
         nVerts = 8;
         nTris = 12;

@@ -21,7 +21,7 @@ address,name,type,evidence
 0x437e20,Game::DrawBarSteps,function,draws count cells down a column
 0x44d260,C_Profile::SaveSlot,function,name of the definition
 0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
-0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt)
+0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt) from the hood position
 0x458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
 0x458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
 0x4701b0,BuildColourLuts,function,name of the definition
@@ -44,12 +44,12 @@ address,name,type,evidence
 0x490470,RecordTable::LoadRecords,function,reads highscores.hs
 0x490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
 0x491c10,BuildSampleSlopes,function,slopes between two player samples
-0x4989c0,T_56b0b0::OpenOutput,function,name of the definition
+0x4989c0,SoundSystem::OpenOutput,function,name of the definition
 0x49d060,AIDriver::UpdatePedals,function,sets throttle and brake
 0x49d720,AIDriver::DistanceToSegment,function,distance of the car to an AI path segment
 0x4a0420,AIDriver::AvoidObstacles,function,loops over the obstacles
 0x4a0e60,AIDriver::ObstacleDistance,function,distance to an obstacle along the way
-0x4a1050,AIDriver::ObstacleSideDistance,function,side distance to the obstacle's corners
+0x4a1050,AIDriver::ObstacleSideDeviation,function,1 - cos of the angle to the obstacle's outermost corner
 0x4a1fe0,RunSetup,function,loads the renderer and shows the setup dialog
 0x4a2270,SelectSavedDevice,function,"finds the saved adapter, mode and sound device"
 0x4a2440,SetupDlgProc,function,dialog procedure of the setup dialog
@@ -61,10 +61,10 @@ address,name,type,evidence
 0x4b6f90,KeyboardHookProc,function,passed to SetWindowsHookEx(WH_KEYBOARD)
 0x4b7c80,DrawContext::CullViews,function,name of the definition
 0x4b8160,DrawContext::DrawViews,function,name of the definition
-0x4b82f0,DrawContext::BeginQueue,function,name of the definition
+0x4b82f0,DrawContext::FlushDrawLast,function,name of the definition
 0x4c2414,wcslen,function,C runtime
 0x4ce290,_stricmp,function,C runtime
-0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
+0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDeviation (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
 0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 0..6 (60000, then 500..3000)"
@@ -121,7 +121,7 @@ address,name,type,evidence
 0x4f7ae8,g_musicSets,MusicSet[4],"MusicSet[4], indexed by Game::musicSet"
 0x4f7bc8,g_opponentCarModels,int[][5],car model of each opponent by difficulty
 0x4f7c08,g_arcadeTyreDynamics,ArcadeRallyTyres[5],tyre dynamics id of each arcade stage
-0x4f7c30,g_opponents,G8_Opponent[][5],name and icon of each opponent by difficulty
+0x4f7c30,g_opponents,ArcadeOpponent[][5],name and icon of each opponent by difficulty
 0x4f8d14,g_rallyOptionTextIds,int[],text ids by the lobby's rally option [3]
 0x4f8d24,g_ghostModeTextIds,int[],text ids by ghost mode
 0x4f8d2c,g_damageTextIds,int[],text ids by damage option
@@ -179,7 +179,7 @@ address,name,type,evidence
 0x500d1c,g_aiBrakingEnd,float,"base of tuning [0], BrakingEnd"
 0x500d20,g_aiNoviceThrottleCut,float,0.2: the AI's throttle is at most 1 - 0.2 at difficulty Novice
 0x500d38,g_aiKeys,ConfigKey[],ConfigKey table of data/extras/ai_<n>.ini
-0x500d78,g_aiSkillMultipliers,float[][3],skill factors by difficulty
+0x500d78,g_aiSkillOffsets,float[][3],values added to the distance and the tuning of the AI; a row per rally
 0x500db8,g_aiWander,AIWander[3],steering and throttle wander by difficulty
 0x500e98,g_aiAvoidDistance,float,base avoidance distance
 0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
@@ -331,11 +331,11 @@ address,name,type,evidence
 0x5089c4,g_creditTextLength,int,bytes in the credit text
 0x5089c8,g_creditFlags,char[16],flag array of the credits
 0x5089d8,g_creditText,char[256],text of the credits file
-0x508bd8,H2b_toggleX,float,x of the option toggles
+0x508bd8,g_settingsToggleX,float,x of the option toggles
 0x508bdc,g_startDemo,int,"nonzero: result 6 of the main menu starts RunDemo instead of quitting; only ever set to 0, the idle timer is compiled out"
 0x508be0,g_demoIndex,int,"demo to play next, cycles 0..2"
 0x508be8,TextColors::leader,DWORD,standings colour of the first line
-0x508bec,TextColors::notStarted,DWORD,standings colour of a player that has not started
+0x508bec,TextColors::otherHuman,DWORD,standings colour of the other human players
 0x508bf0,TextColors::localPlayer,DWORD,standings colour of the local player
 0x508bf4,TextColors::splitBehind,DWORD,"colour of a ""+"" split difference"
 0x508bf8,TextColors::splitAhead,DWORD,"colour of a ""-"" split difference"
@@ -425,10 +425,10 @@ address,name,type,evidence
 0x56aeb0,g_debugOverlay,DebugOverlay,debug overlay text object
 0x56b0a8,g_registryKey,HKEY,registry key of the game
 0x56b0ac,g_renderDevice,RenderDevice*,RenderDevice* taken from the selected adapter in OpenWindowAndCreateSubsystems; all drawing goes through it
-0x56b0b0,g_soundSystem,T_56b0b0*,"WinMain's new T_56b0b0, the Miles sound system"
+0x56b0b0,g_soundSystem,SoundSystem*,"WinMain's new SoundSystem, the Miles sound system"
 0x56b0b4,g_controllerInput,ControllerInput*,"InputConfig*, the DirectInput controllers"
 0x56b0b8,g_netSession,NetSession*,NetSession* the menus and NetRace use
-0x56b0bc,g_keyboardInput,T_56b0bc*,"T_56b0bc*: installs the keyboard hook, ClearKeys"
+0x56b0bc,g_keyboardInput,KeyboardInput*,"KeyboardInput*: installs the keyboard hook, ClearKeys"
 0x56b0c0,g_mouseInput,MouseInput*,WinMain's new MouseInput
 0x56b0c4,g_commandLine,CommandLine*,CommandLine* of WinMain
 0x56b0c8,g_game,Game*,"set by Game's constructor, cleared by its destructor"
@@ -459,6 +459,8 @@ address,name,type,evidence
 0x56bbc0,g_reciprocalTable,unsigned int[4096],reciprocal lookup table
 0x56fbc0,g_sqrtTable,unsigned int[4096],square root lookup table
 0x573bc0,g_reciprocalSqrtTable,int[],1 / sqrt table
+0x577bc0,g_savedFpuControlWord,unsigned short,the first control word seen; loaded back with fldcw
+0x577bc4,g_fpuControlSaved,unsigned int,set when it is stored
 0x577bcc,g_wrappedText,unsigned short[],text buffer of the word wrap
 0x579bd0,FontPen::end,Vec2,the definition: guarded destructor means a static data member; class name is ours
 0x579bd8,g_printfText,char[0x400],vsprintf buffer of Printf

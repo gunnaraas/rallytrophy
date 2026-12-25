@@ -205,9 +205,9 @@ struct EmitWheel {
 
 #ifdef RT_LAYOUT_CHECKS
 typedef char SZ_WheelSpray[sizeof(WheelSpray) == 0x12c ? 1 : -1];
-typedef char SZ_CarEmitterB[sizeof(CarEmitterB) == 0x12c ? 1 : -1];
+typedef char SZ_CarEmitterB[sizeof(TyreSmoke) == 0x12c ? 1 : -1];
 typedef char SZ_CarParticles[sizeof(CarParticles) == 0x130 ? 1 : -1];
-typedef char SZ_CarEmitterC[sizeof(CarEmitterC) == 0x160 ? 1 : -1];
+typedef char SZ_CarEmitterC[sizeof(CarSparks) == 0x160 ? 1 : -1];
 typedef char SZ_SkidMarks[sizeof(SkidMarks) == 0x6558 ? 1 : -1];
 #endif
 

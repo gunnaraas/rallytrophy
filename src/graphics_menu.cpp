@@ -121,35 +121,35 @@ void UIRect::SetBottomRight(Vec2 p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4295f0
-MenuScreen2A8::MenuScreen2A8()
+GraphicsMenu::GraphicsMenu()
 {
     m_selected = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x429740
-// SYMBOL: ??_GMenuScreen2A8@@UAEPAXI@Z
+// SYMBOL: ??_GGraphicsMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x429760
-MenuScreen2A8::~MenuScreen2A8()
+GraphicsMenu::~GraphicsMenu()
 {
     Release();
 }
 
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1594..0x4e15b4). Previous lines: commit e4b59d99.
-static const float H3a_firstY = 262.0f;      // 0x4e1594
-static const float H3a_step = 42.0f;         // 0x4e1598
-static const float H3a_textX = 54.0f;        // 0x4e159c
+static const float kFirstRowY = 262.0f;      // 0x4e1594
+static const float kRowStep = 42.0f;         // 0x4e1598
+static const float kTextX = 54.0f;        // 0x4e159c
 static const float kListX = 520.0f;   // 0x004e15a0
-static const float MS2A8_COLW = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept) (0x4e15a4)
+static const float kListWidth = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept) (0x4e15a4)
 static const float kTitleX = 54.0f;   // 0x004e15a8
 static const float kTitleY = 142.0f;   // 0x004e15ac
-static const float H3a_backY = 610.0f;       // 0x4e15b0
+static const float kBackY = 610.0f;       // 0x4e15b0
 
 // FUNCTION: RALLYTROPHY 0x4298c0
 // Plain stores in the label loop (not SetPos: its three inline calls spend VC6's inline budget) leave exactly the
 // first eight string assigns out of line, as in the original.
-void MenuScreen2A8::Setup(Game* game)
+void GraphicsMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -157,9 +157,9 @@ void MenuScreen2A8::Setup(Game* game)
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x4d);
-    textScaleX = xs * 32.0f;
+    titleX = xs * 32.0f;
     unk40 = -1;
-    textScaleY = ys * 16.0f;
+    titleY = ys * 16.0f;
     items[0].text = GetText(0x4e);
     items[1].text = GetText(0x4f);
     items[7].text = GetText(0x50);
@@ -172,28 +172,28 @@ void MenuScreen2A8::Setup(Game* game)
     values188[0].text = GetText(4);
     values188[1].text = GetText(5);
     values188[2].text = GetText(6);
-    values1f4[0].text = GetText(4);
-    values1f4[1].text = GetText(5);
-    values1f4[2].text = GetText(6);
-    values1f4[3].text = GetText(8);
-    values284[0].text = GetText(3);
-    values284[1].text = GetText(4);
-    values284[2].text = GetText(5);
-    values284[3].text = GetText(6);
-    values284[4].text = GetText(8);
+    trackDetailTexts[0].text = GetText(4);
+    trackDetailTexts[1].text = GetText(5);
+    trackDetailTexts[2].text = GetText(6);
+    trackDetailTexts[3].text = GetText(8);
+    carDetailTexts[0].text = GetText(3);
+    carDetailTexts[1].text = GetText(4);
+    carDetailTexts[2].text = GetText(5);
+    carDetailTexts[3].text = GetText(6);
+    carDetailTexts[4].text = GetText(8);
     onOff[0].text = GetText(2);
     onOff[1].text = GetText(1);
-    values380[0].text = GetText(4);
-    values380[1].text = GetText(6);
-    values3c8[0].text = GetText(2);
-    values3c8[1].text = GetText(4);
-    values3c8[2].text = GetText(6);
-    values434[0].text = GetText(2);
-    values434[1].text = GetText(0x58);
-    values434[2].text = GetText(0x5a);
-    float y = H3a_firstY * ys;
-    float x = H3a_textX * xs;
-    float step = H3a_step * ys;
+    alphaBlendingTexts[0].text = GetText(4);
+    alphaBlendingTexts[1].text = GetText(6);
+    effectDetailTexts[0].text = GetText(2);
+    effectDetailTexts[1].text = GetText(4);
+    effectDetailTexts[2].text = GetText(6);
+    reflectionTexts[0].text = GetText(2);
+    reflectionTexts[1].text = GetText(0x58);
+    reflectionTexts[2].text = GetText(0x5a);
+    float y = kFirstRowY * ys;
+    float x = kTextX * xs;
+    float step = kRowStep * ys;
     for (int i = 0; i < 9; i++) {
         items[i].unk20 = -1;
         items[i].x = x;
@@ -201,7 +201,7 @@ void MenuScreen2A8::Setup(Game* game)
         y += step;
     }
     Begin(game);
-    items[8].y = H3a_backY * ys;
+    items[8].y = kBackY * ys;
     LoadLayout();
 }
 
@@ -214,7 +214,7 @@ void MenuScreen2A8::Setup(Game* game)
 // before the unused-bits pass 0x1072865c, which drops a mask whose upper 24 bits nobody reads. With if / else that pass sees only a branch: it loads
 // the dword and narrows the test to its low byte; the branch becomes ((byte) >> 2) & 1 one pass later, and the byte's widening is the `and ecx,0xff`.
 // History: analysis/history/graphics_menu.md
-void MenuScreen2A8::ApplyDetailSettings(int arg)
+void GraphicsMenu::ApplyDetailSettings(int arg)
 {
     // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
     // 2026-12-23 (iteration 332): if / else. Previous line (commit b86f1ed4): `DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1;`.
@@ -238,7 +238,7 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
 }
 
 // FUNCTION: RALLYTROPHY 0x42a2c0
-int MenuScreen2A8::Run(Game* game, NetRace* net_)
+int GraphicsMenu::Run(Game* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
@@ -267,7 +267,7 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // selected test. Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at
 // m_items[9..24]). Draw cases 7 and 6 are separate in source (VC6 tail-merges them); 400.0 is a plain static float.
 // History: analysis/history/graphics_menu.md
-int MenuScreen2A8::Frame()
+int GraphicsMenu::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -461,25 +461,25 @@ int MenuScreen2A8::Frame()
                     DrawSlider(pos.x, pos.y, g_detail.viewDistance, m_selected == 0);
                     break;
                 case 1:
-                    DrawToggle(text, values1f4, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 1, g_detail.track, 0, 3);
+                    DrawToggle(text, trackDetailTexts, pos.x, pos.y, kListWidth * sx, m_selected == 1, g_detail.track, 0, 3);
                     break;
                 case 7:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 7, g_detail.opponents, 0, 4);
+                    DrawToggle(text, carDetailTexts, pos.x, pos.y, kListWidth * sx, m_selected == 7, g_detail.opponents, 0, 4);
                     break;
                 case 6:
-                    DrawToggle(text, values284, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 6, g_detail.player, 0, 4);
+                    DrawToggle(text, carDetailTexts, pos.x, pos.y, kListWidth * sx, m_selected == 6, g_detail.player, 0, 4);
                     break;
                 case 5:
-                    DrawToggle(text, values3c8, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 5, g_detail.effects, 0, 2);
+                    DrawToggle(text, effectDetailTexts, pos.x, pos.y, kListWidth * sx, m_selected == 5, g_detail.effects, 0, 2);
                     break;
                 case 2:
-                    DrawToggle(text, values380, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 2, g_detail.alphaBlending, 0, 1);
+                    DrawToggle(text, alphaBlendingTexts, pos.x, pos.y, kListWidth * sx, m_selected == 2, g_detail.alphaBlending, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 3, g_detail.fog, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, m_selected == 3, g_detail.fog, 0, 1);
                     break;
                 case 4:
-                    DrawToggle(text, values434, pos.x, pos.y, MS2A8_COLW * sx, m_selected == 4, g_detail.reflections, 0, maxReflections);
+                    DrawToggle(text, reflectionTexts, pos.x, pos.y, kListWidth * sx, m_selected == 4, g_detail.reflections, 0, maxReflections);
                     break;
                 }
             }
@@ -506,7 +506,7 @@ int MenuScreen2A8::Frame()
 // Local comparison and call audit: docs/analysis/graphics-menu-layout.md.
 // original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
 // 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
-void MenuScreen2A8::LoadLayout()
+void GraphicsMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
@@ -550,7 +550,7 @@ void MenuScreen2A8::LoadLayout()
 // 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
-void MenuScreen2A8::Release()
+void GraphicsMenu::Release()
 {
     if (m_state) {
         m_state = 0;

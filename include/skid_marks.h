@@ -8,9 +8,9 @@
 
 // One tyre-mark quad (0xc8 bytes); the implicit ctor/dtor (0x474480/0x4744d0)
 // are the EH vector callbacks of the ring array.
-struct SkidSeg {
-    Vec3 a;                            // 0x00: near edge centre
-    Vec3 b;                            // 0x0c: far edge centre (the wheel position)
+struct SkidSegment {
+    Vec3 start;                        // 0x00: near edge centre
+    Vec3 end;                          // 0x0c: far edge centre (the wheel position)
     SceneVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
 };
 
@@ -82,13 +82,13 @@ public:
     int linked;                        // 0x134: it continues the previous one
     int head;                          // 0x138: ring index of the current segment
     int count;                         // 0x13c
-    int id;                            // 0x140
+    int markKind;                      // 0x140
     float fullWidth;                   // 0x144: 0.4
     float width;                       // 0x148: 0.2, half width of the mark
     float lastLength;                  // 0x14c: length of the current segment
-    SkidSeg* cur;                      // 0x150
-    SkidSeg* prev;                     // 0x154
-    SkidSeg seg[128];                  // 0x158
+    SkidSegment* cur;                      // 0x150
+    SkidSegment* prev;                     // 0x154
+    SkidSegment seg[128];                  // 0x158
 };
 
 #endif

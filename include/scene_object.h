@@ -109,18 +109,18 @@ struct SceneBounds {
     ~SceneBounds() {}
     SceneBounds& operator=(const SceneBounds& other)
     {
-        a = other.a;
-        b = other.b;
-        c = other.c;
-        d = other.d;
-        e = other.e;
+        min = other.min;
+        max = other.max;
+        center = other.center;
+        radius = other.radius;
+        originRadius = other.originRadius;
         flags = other.flags;
         return *this;
     }
-    void SetSphere(const Vec3& point, float radius)
+    void SetSphere(const Vec3& point, float r)
     {
-        c = point;
-        d = radius;
+        center = point;
+        radius = r;
         flags |= 3;
     }
     // 2026-12-15 (iteration 215): CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. The stores are an
@@ -129,12 +129,12 @@ struct SceneBounds {
     void SetOriginSphere(float r)
     {
         flags &= ~2;
-        c = Vec3(0, 0, 0);
-        d = r;
-        e = r;
+        center = Vec3(0, 0, 0);
+        radius = r;
+        originRadius = r;
     }
-    Vec3 a, b, c;
-    float d, e;
+    Vec3 min, max, center;
+    float radius, originRadius;
     unsigned char flags;
 };
 
@@ -202,15 +202,15 @@ public:
     unsigned int LightMask();         // 0x4b3050: one bit per light of the draw context that reaches the node
 
     int type;                         // 0x04
-    int id;                           // 0x08
+    int lightMask;                    // 0x08
     unsigned char flags;              // 0x0c
     unsigned char pad0d[3];
     int stamp;                        // 0x10
     Vec3 position;              // 0x14
     SceneTransform local;             // 0x20
     SceneTransform world;             // 0x60
-    SceneBounds boundsA;               // 0xa0 (roles of its scalar fields pending)
-    SceneBounds boundsB;               // 0xd0
+    SceneBounds ownBounds;             // 0xa0
+    SceneBounds treeBounds;            // 0xd0
     SceneNode* next;                   // 0x100
     SceneNode* previous;               // 0x104
     SceneNode* firstChild;             // 0x108

@@ -5,7 +5,7 @@ import sys
 
 from common import Cursor, FormatError, Report, run
 
-Part = collections.namedtuple("Part", "name value transform first second flags third scalar fourth fifth")
+Part = collections.namedtuple("Part", "name parent transform position meshOffset flags center radius min max")
 Material = collections.namedtuple(
     "Material", "unk10 unk14 srcBlend destBlend unk0c ambient diffuse emissive specular power surfaceId effectKind alpha "
                 "flags unkb4 name texture texture2 texture3")
@@ -158,7 +158,7 @@ def check_parents(nodes, report):
     """A parent is the N-th node that is not a SCENE, counted from 1; 0 = none."""
     placed = 0
     for node in nodes:
-        report.expect(0 <= node.part.value <= placed, "node %s: parent %d" % (node.part.name, node.part.value))
+        report.expect(0 <= node.part.parent <= placed, "node %s: parent %d" % (node.part.name, node.part.parent))
         placed += node.kind != "SCENE"
 
 
@@ -172,7 +172,7 @@ def _check(asset, data, report):
         report.finite(m.ambient + m.diffuse + m.emissive + m.specular + (m.power, m.alpha), "material " + m.name)
     check_parents(model.nodes, report)
     for node in model.nodes:
-        report.finite(node.part.transform + node.part.first + node.part.second, "node " + node.part.name)
+        report.finite(node.part.transform + node.part.position + node.part.meshOffset, "node " + node.part.name)
     for mesh in meshes(model):
         report.finite(mesh.center + mesh.min + mesh.max + (mesh.radius,), "mesh bounds")
         for b in mesh.batches:

@@ -49,8 +49,8 @@ struct TmpLV : public SceneTransform {
 #endif
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
-struct TmpLV : public SceneTransform {
-    TmpLV(SceneNode* c) {
+struct ParentMatrix : public SceneTransform {
+    ParentMatrix(SceneNode* c) {
         m[0] = c->local.m[0];
         m[1] = c->local.m[1];
         m[2] = c->local.m[2];
@@ -86,8 +86,8 @@ inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
     centre.x = 0;
     centre.y = 0;
     centre.z = 0;
-    b.d = r;
-    b.e = r;
+    b.radius = r;
+    b.originRadius = r;
 }
 inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 
@@ -102,7 +102,7 @@ inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 // swaps the glow / flare stores, 25 B). Exact, EH unchanged (the SceneNode members are the base constructor's states).
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
-    id = 0;
+    lightMask = 0;
     // 2026-12-24 (iteration 343): resolved: the name is a real std::string. Previous lines: commit 8124cf5a.
     name = source->name;
     glow = glowSprite;
@@ -113,14 +113,14 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     local.position = source->position;
     SceneNode* above = source->parent;
     if (above) {
-        TmpLV tmp(above);
+        ParentMatrix tmp(above);
         tmp.m[14] = above->position.z;
         local.Multiply(&tmp);
     }
     position = local.translation();
     ClearTriple(&local.m[12]);
-    SetCullSphere(boundsA, boundsA.c, 3.0f);
-    EnableCull(boundsA);
+    SetCullSphere(ownBounds, ownBounds.center, 3.0f);
+    EnableCull(ownBounds);
     if (loader) {
         if (glow && glow->texture == 0) {
             glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);

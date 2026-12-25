@@ -12,9 +12,9 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 11,0x409670,0x40a630,bink_video.cpp,BinkVideo,9,config.cpp,sure,likely,ends with the ctype<wchar_t>::id guard at 0x40a600
 12,0x40a630,0x40b0c0,stage_sign.cpp,StageSign,7,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x40b090; markers outside (folded or shared inline bodies): 0x40b0f0
 13,0x40b0c0,0x40b8d0,trail_queue.cpp,TrailQueue,12,stage_sign.cpp,sure,likely,ends with the ctype<wchar_t>::id guard at 0x40b8a0
-14,0x40b8d0,0x40c4f0,timed_lists.cpp,TimedLists,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x40c4c0
+14,0x40b8d0,0x40c4f0,timed_lists.cpp,NearbyLists,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x40c4c0
 15,0x40c4f0,0x40c520,unk_40c4f0.cpp,,0,,sure,guess,ends with the ctype<wchar_t>::id guard at 0x40c4f0; nothing but the guard: an object without code that was linked
-16,0x40c520,0x40c6f0,stage_cell.cpp,StageLoader,2,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x40c6c0
+16,0x40c520,0x40c6f0,stage_cell.cpp,StageCell,2,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x40c6c0
 17,0x40c6f0,0x40c780,sample_holder.cpp,SampleHolder,2,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x40c750
 18,0x40c780,0x4147f0,stage.cpp,Stage,69,render_plugin_loader.cpp,sure,likely,"ends with the ctype<wchar_t>::id guard at 0x4147c0; one unit, was also unk_411170.cpp unk_414330.cpp unk_414750.cpp"
 19,0x4147f0,0x414870,stage_derived.cpp,StageDerived,3,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x414840
@@ -26,18 +26,18 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 25,0x419f00,0x41b7f0,col_model.cpp,ColModel,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x41b7c0
 26,0x41b7f0,0x41ba20,col_holder.cpp,ColHolder,4,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x41b9f0
 27,0x41ba20,0x420490,car_body.cpp,CarBody,22,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x420460
-28,0x420490,0x4243b0,car_select_menu.cpp,StageScreen,25,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x424380
-29,0x4243b0,0x425d80,control_menu.cpp,MenuScreen8DC,10,race_mode.cpp,sure,likely,ends with the ctype<wchar_t>::id guard at 0x425d50
+28,0x420490,0x4243b0,car_select_menu.cpp,CarSelectMenu,25,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x424380
+29,0x4243b0,0x425d80,control_menu.cpp,ControlMenu,10,race_mode.cpp,sure,likely,ends with the ctype<wchar_t>::id guard at 0x425d50
 30,0x425d80,0x4266c0,credits.cpp,,7,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x426690
-31,0x4266c0,0x427600,game_mode_menu.cpp,GameScreen2DD4,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4275d0
-32,0x427600,0x4295c0,game_settings_menu.cpp,GameScreen11A4,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x429590
-33,0x4295c0,0x42c2b0,graphics_menu.cpp,MenuScreen2A8,12,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x42c280
-34,0x42c2b0,0x42e930,high_score_menu.cpp,GameScreen1E9C,12,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x42e900
-35,0x42e930,0x4303e0,load_game_menu.cpp,GameScreen24FC,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4303b0
+31,0x4266c0,0x427600,game_mode_menu.cpp,GameModeMenu,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4275d0
+32,0x427600,0x4295c0,game_settings_menu.cpp,GameSettingsMenu,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x429590
+33,0x4295c0,0x42c2b0,graphics_menu.cpp,GraphicsMenu,12,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x42c280
+34,0x42c2b0,0x42e930,high_score_menu.cpp,HighScoreMenu,12,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x42e900
+35,0x42e930,0x4303e0,load_game_menu.cpp,LoadGameMenu,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4303b0
 36,0x4303e0,0x437ea0,game.cpp,Game,50,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x437e70; markers outside (folded or shared inline bodies): 0x490ad0
 37,0x437ea0,0x439080,menu_screen.cpp,MenuScreen,59,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x439050
 38,0x439080,0x439170,ui_rect.cpp,A_Rect,5,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x439140
-39,0x439170,0x43a390,network_options_menu.cpp,MenuScreenA48,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x43a360
+39,0x439170,0x43a390,network_options_menu.cpp,NetworkOptionsMenu,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x43a360
 40,0x43a390,0x43c590,lobby_screen.cpp,LobbyScreen,14,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x43c560
 41,0x43c590,0x43d770,menu_manager.cpp,MenuManager,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x43d740
 42,0x43d770,0x43f9e0,player_name_menu.cpp,PlayerNameMenu,16,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x43f9b0
@@ -89,8 +89,8 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 88,0x478020,0x478870,exhaust_smoke.cpp,ExhaustSmoke,12,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x478840
 89,0x478870,0x478be0,particle_pool.cpp,ParticlePool,6,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x478bb0
 90,0x478be0,0x479170,effect.cpp,Effect,31,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x479140
-91,0x479170,0x47b4c0,car_tyre_smoke.cpp,CarEmitterB,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47b490
-92,0x47b4c0,0x47c3d0,car_debris.cpp,CarEmitterC,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47c3a0
+91,0x479170,0x47b4c0,car_tyre_smoke.cpp,TyreSmoke,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47b490
+92,0x47b4c0,0x47c3d0,car_debris.cpp,CarSparks,9,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47c3a0
 93,0x47c3d0,0x47c460,unk_47c3d0.cpp,,6,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47c430
 94,0x47c460,0x47ef80,car_particles.cpp,CarParticles,24,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x47ef50
 95,0x47ef80,0x481390,single_race.cpp,SingleRace,13,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x481360; the C or library objects gcdkeyc.c gcdkeys.c md5c.c nonport.c stand in front inside this range: they have no guard

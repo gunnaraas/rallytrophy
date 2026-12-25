@@ -24,7 +24,7 @@ Values come from `data/settings/camera.txt` (keys: [config-keys.md](../formats/c
 The names are descriptions by the authors of this page. The near values are in the code. `HoodLoc`, `BumperLoc` and `InteriorLoc` are keys of the car's `car.ini` and replace the positions of the file when the camera gets
 a car (`RaceSession::UpdateViewport`).
 
-**The names in the code are the wrong way round**: `ViewManager::eye` is the point looked at, `look` is the position of the camera. This page says *target* and *camera position*.
+`ViewManager::look` is the point looked at, `eye` is the position of the camera. This page says *target* and *camera position*.
 
 | | Value | From |
 |---|---|---|

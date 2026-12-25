@@ -14,11 +14,11 @@ struct PropPoint : Vec3 {
     PropPoint(const PropPoint& o) : Vec3(o) {}
     __forceinline PropPoint& operator=(const PropPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };
-struct AnimalPath {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest checkpoint
+struct AnimalPath {                         // 0x24 bytes: a path segment (start, end; Load reads both), its length, nearest reset point
     PropPoint a;                           // implicit copy (std::_Construct 0x418220), operator= (0x418270), destructor
     PropPoint b;
     float length;
-    int checkpoint;
+    int resetPoint;
     int available;                         // 0x20
 };
 

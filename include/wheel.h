@@ -92,17 +92,18 @@ public:
 
 // The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
 struct WheelTyreSurface {
-    float rollingResistance;           // 0x00: scales the load reported at Wheel+0x2e4
-    float inducedDrag;                 // 0x04: scales the aligning torque at Wheel+0x2e0
+    float rollingResistance;           // 0x00: load * value is a braking force on the spin
+    float inducedDrag;                 // 0x04: scales abs(sin(alpha) * latForce), a torque against the spin
     float pneumaticTrail;              // 0x08: scales the lateral Pacejka output
     float pneumaticOffset;             // 0x0c: scales the argument of the lateral Pacejka curve
     // 2026-12-24 (iteration 342): names after tire.ini (x = sideways, z = along the wheel, c = camber); in the comments below "lateral stiffness" of 0x10 is the longitudinal one, "longitudinal stiffness" of 0x28 the camber one, and 0x1c / 0x20 are the lateral stiffness.
-    float lonStiffnessSquare, lonStiffnessLinear; // 0x10, 0x14: load-dependent term of the lateral stiffness
+    // 2026-12-25 (iteration 350): the comments of 0x10 and 0x28 are corrected.
+    float lonStiffnessSquare, lonStiffnessLinear; // 0x10, 0x14: load-dependent term of the longitudinal stiffness
     float p18;
     float latStiffnessMax;             // 0x1c: peak factor of the lateral force
     float latStiffnessLoad;            // 0x20: reference load of the peak curve
     float p24;
-    float camberStiffnessSquare, camberStiffnessLinear; // 0x28, 0x2c: load-dependent term of the longitudinal stiffness
+    float camberStiffnessSquare, camberStiffnessLinear; // 0x28, 0x2c: load-dependent term of the camber stiffness
     float lonFriction, lonFrictionPerLoad; // 0x30, 0x34: longitudinal peak, linear in the load
     float latFriction, latFrictionPerLoad; // 0x38, 0x3c: lateral peak, linear in the load
 };
@@ -157,7 +158,7 @@ public:
 #if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
     Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
 #endif
-    Vec3 vec124;                 // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
+    Vec3 suspensionTop;          // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
 #if 0 // 2026-12-15 (iteration 237): ModelObject
     TireObject tire;                   // 0x134 (size 0x12c): model object
@@ -172,7 +173,7 @@ public:
     float invInertia;                  // 0x274
     float tireMass;                    // 0x278
     float unk27c;                      // 0x27c
-    float extraTorque;                 // 0x280
+    float brakingTorque;               // 0x280: brake torque
     float spin;                        // 0x284: angular velocity
     float lonSlipVelocity;             // 0x288
     float latSlipVelocity;             // 0x28c
@@ -181,13 +182,14 @@ public:
     float angle;                       // 0x290: spin angle
     float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
     int active;                        // 0x298: CarWheel.active
-    int touching;                      // 0x29c: CarWheel.touching
+    // 2026-12-24 (iteration 348): was touching; the wheel has a driven axle (it says nothing about the ground, that is active).
+    int driven;                        // 0x29c: CarWheel.touching: the wheel is driven (ground contact is active)
     float brakeDamage;                 // 0x2a0
     // 2026-12-24 (iteration 342): no angle: the steering damage 0..1, which tilts the wheel by up to 5 degrees.
     float steerDamage;                 // 0x2a4: steer angle in units of 5 degrees
     // 2026-12-20 (iteration 280): side is the wheel's index on the car (Car::Car sets wheel[i].side = i; UpdateForces flips the lateral force for 2 / 3, the
     // particle spawners test 1 / 2; ParticleWheel::mode / ParticleCar::surfaceKind were views of it).
-    int side;                          // 0x2a8
+    int index;                         // 0x2a8
     // 2026-12-24 (iteration 341): accessors for the brake damage and the steering angle. Previous lines: commit a8c87605.
     float BrakeDamage() const { return brakeDamage; }
     float SteerDamage() const { return steerDamage; }
@@ -206,8 +208,8 @@ public:
 #endif
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
-    Vec3 forceA;                       // 0x2cc
-    Vec3 torqueB;                      // 0x2d8
+    Vec3 tireForce;                    // 0x2cc
+    Vec3 dragForce;                    // 0x2d8
     float rollingResistance;           // 0x2e4
     float latRelaxRate;                // 0x2e8
     float lonRelaxRate;                // 0x2ec

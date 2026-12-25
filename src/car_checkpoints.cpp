@@ -1,4 +1,4 @@
-// Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, checkpoint and lap
+// Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, split and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
 // Formerly src/unk_468720.cpp.
 #include "car.h"
@@ -38,11 +38,11 @@ void Car::DetectStuck(float dt)
     }
     if (ground > 0) {
         stuckState = 4;
-    } else if (touching == 0 && airborne == 0) {
+    } else if (touching == 0 && bodyContact == 0) {
         stuckState = 1;
     } else {
         if (body->vel.SquaredLength() < 1.0f) {
-            if (airborne && lt15 < 4) {
+            if (bodyContact && lt15 < 4) {
                 stuckState = 2;
             } else if (lt5 < 4) {
                 stuckState = 3;
@@ -65,20 +65,20 @@ check:
 
 // FUNCTION: RALLYTROPHY 0x4688f0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::RespawnAtCheckpoint(int mode)
+void Car::RespawnAtResetPoint(int mode)
 {
-    Checkpoint* cp;
+    ResetPoint* cp;
     if (mode < 0) {
-        int index = checkpoint - mode;
+        int index = resetPoint - mode;
         if (index < 0)
             index = 0;
-        cp = stageRef.stage->GetCheckpoint(index);
+        cp = stageRef.stage->GetResetPoint(index);
         if (!cp)
-            cp = stageRef.stage->NearestCheckpoint(&body->position, mode);
+            cp = stageRef.stage->NearestResetPoint(&body->position, mode);
     } else {
-        cp = stageRef.stage->GetCheckpoint(checkpoint);
+        cp = stageRef.stage->GetResetPoint(resetPoint);
         if (!cp)
-            cp = stageRef.stage->NearestCheckpoint(&body->position, mode);
+            cp = stageRef.stage->NearestResetPoint(&body->position, mode);
     }
     PlaceAt(cp->position, cp->Transform());
     if (camera)
@@ -87,15 +87,15 @@ void Car::RespawnAtCheckpoint(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x468980
-void Car::RespawnAtIndex(int checkpoint)
+void Car::RespawnAtIndex(int index)
 {
-    Checkpoint* cp = stageRef.stage->GetCheckpoint(checkpoint);
+    ResetPoint* cp = stageRef.stage->GetResetPoint(index);
     PlaceAt(cp->position, cp->Transform());
 }
 
 // FUNCTION: RALLYTROPHY 0x4689b0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::UpdateCheckpoints(int ms)
+void Car::UpdateSplits(int ms)
 {
     int sections = stageRef.stage->splitsPerLap;
     int total = g_race.lapCount * sections;
@@ -113,7 +113,7 @@ void Car::UpdateCheckpoints(int ms)
                 if (b >= 0 && b <= 5.0f) {
                     passed++;
                     if (player) {
-                        float speed = (float)sqrt(speedSq) * 3.6f;
+                        float speed = (float)sqrt(maxSpeedSq) * 3.6f;
                         float oldMax = player->maxSpeed;
                         if (speed > oldMax)
                             player->maxSpeed = speed;
@@ -145,9 +145,9 @@ void Car::UpdateCheckpoints(int ms)
 }
 
 // FUNCTION: RALLYTROPHY 0x468bd0
-void Car::EnableTyreTracks()
+void Car::SuspendEffects()
 {
-    tracks = 1;
+    effectsSuspended = 1;
     SkidMarks* trail = skid;
     for (int i = 0; i < 4; i++) {
         trail->Expire();
@@ -156,9 +156,9 @@ void Car::EnableTyreTracks()
 }
 
 // FUNCTION: RALLYTROPHY 0x468c00
-void Car::DisableTyreTracks()
+void Car::ResumeEffects()
 {
-    tracks = 0;
+    effectsSuspended = 0;
     contactCount = 0;
 }
 

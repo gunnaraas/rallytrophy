@@ -265,7 +265,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 int RunSetup(HINSTANCE instance)
 {
     g_renderPluginLoader = new RenderPluginLoader();
-    g_soundSystem = new T_56b0b0();
+    g_soundSystem = new SoundSystem();
     if (!g_renderPluginLoader->LoadPlugin("device/bbdx8.dll")) {
         return -1;
     }
@@ -774,7 +774,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
         g_renderOptions.standardReflections = 1;
     }
 
-    g_keyboardInput = new T_56b0bc();
+    g_keyboardInput = new KeyboardInput();
 // 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (rallytrophy.h) (previous line `DAT_0056b0c0 = new T_56b0c0();`: commit 495f1c4).
     g_mouseInput = new MouseInput();
     SetKeyRepeatEnabled(1);

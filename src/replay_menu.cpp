@@ -51,16 +51,16 @@ public:
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4). Previous lines: commit e4b59d99.
-static const float FA1_TOP = 262.0f;     // first row (0x4e19a0)
-static const float FA1_PITCH = 42.0f;    // row pitch (0x4e19a4)
-static const float FA1_TITLEX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
-static const float FA1_TITLEY = 142.0f;   // Slot3 header text y (0x4e19ac)
-static const float FA1_BACKY = 610.0f;   // back text y (0x4e19b0)
-static const float FA1_LEFT = 54.0f;     // title and back text x (0x4e19b4)
-static const float FA1_COLX = 485.0f;    // replay column x (0x4e19b8)
-static const float FA3_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19bc)
-static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
-#define FA1_ROWY 260.0f    // replay rows y
+static const float kFirstRowY = 262.0f;     // first row (0x4e19a0)
+static const float kRowStep = 42.0f;    // row pitch (0x4e19a4)
+static const float kTitleX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
+static const float kTitleY = 142.0f;   // Slot3 header text y (0x4e19ac)
+static const float kBackY = 610.0f;   // back text y (0x4e19b0)
+static const float kTextX = 54.0f;     // title and back text x (0x4e19b4)
+static const float kReplayX = 485.0f;    // replay column x (0x4e19b8)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19bc)
+static const float kRecordRight = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
+#define REPLAY_ROW_Y 260.0f    // replay rows y
 // FA1_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 // FA1_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
@@ -75,7 +75,7 @@ static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x (0
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1 : -1];
 #endif
-#define FA2_STORE (m_game->replayStore)
+#define REPLAY_STORE (m_game->replayStore)
 
 
 // ---- Group FA-3: DrawField ----
@@ -106,14 +106,14 @@ void ReplayMenu::Setup(Game* game)
     if (m_state) {
         return;
     }
-    float x = FA1_LEFT * g_screenScale.x;
+    float x = kTextX * g_screenScale.x;
     m_game = game;
     m_state = 1;
-    float y = FA1_TOP * g_screenScale.y;
+    float y = kFirstRowY * g_screenScale.y;
     labels[0].text = GetText(0x19f);
     labels[0].x = x;
     labels[0].y = y;
-    y = FA1_BACKY * g_screenScale.y;
+    y = kBackY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
@@ -187,7 +187,7 @@ int ReplayMenu::Frame()
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
-                if (FA2_STORE->Load(m_selected - 2)) {
+                if (REPLAY_STORE->Load(m_selected - 2)) {
                     m_game->Play(1);
                     picked = 1;
                     continue;
@@ -246,7 +246,7 @@ int ReplayMenu::Frame()
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
-                if (FA2_STORE->Load(hit - 2)) {
+                if (REPLAY_STORE->Load(hit - 2)) {
                     m_game->Play(1);
                     picked = 1;
                     continue;
@@ -279,24 +279,24 @@ void ReplayMenu::BuildRects()
     UIRect* rect;
     Vec2 a;
     Vec2 b;
-    top = FA1_TOP - 20.0f;
-    b.x = 420.0f + FA1_LEFT;
-    a.x = FA1_LEFT;
+    top = kFirstRowY - 20.0f;
+    b.x = 420.0f + kTextX;
+    a.x = kTextX;
     a.y = top;
-    b.y = FA1_PITCH + top;
+    b.y = kRowStep + top;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
-    b.x = FA1_LEFT + 200.0f;
-    a.x = FA1_LEFT;
-    a.y = FA1_BACKY - 10.0f;
-    b.y = FA1_BACKY + FA1_PITCH;
+    b.x = kTextX + 200.0f;
+    a.x = kTextX;
+    a.y = kBackY - 10.0f;
+    b.y = kBackY + kRowStep;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = 430.0f + FA1_COLX;
-        a.x = FA1_COLX;
-        a.y = i * FA1_PITCH + top;
-        b.y = (i + 1) * FA1_PITCH + top;
+        b.x = 430.0f + kReplayX;
+        a.x = kReplayX;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
@@ -319,24 +319,24 @@ void ReplayMenu::DrawField(int k)
     if (rec->empty) {
         return;
     }
-    float x = FA3_COLX * g_screenScale.x;
+    float x = kRecordX * g_screenScale.x;
     float y = g_screenScale.y * 598.0f;
     left = GetText(0x9a);
     left += ": ";
     text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(rec->driver, 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(rec->driver, 0);
     text->Print(g_renderDevice, x, y, rec->driver, 0, 1.0f, 1.0f);
     y = g_screenScale.y * 18.0f + y;
-    x = FA3_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x61);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     left = GetText(0x138 + rec->GetCarModel());
-    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScale.y * 18.0f + y;
-    x = FA3_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0xf9);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -355,10 +355,10 @@ void ReplayMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScale.y * 18.0f + y;
-    x = FA3_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x1a0);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -367,10 +367,10 @@ void ReplayMenu::DrawField(int k)
     } else {
         left = GetText(0x1a1);
     }
-    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScale.y * 18.0f + y;
-    x = FA3_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -380,7 +380,7 @@ void ReplayMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
@@ -388,7 +388,7 @@ void ReplayMenu::DrawField(int k)
 void ReplayMenu::RefreshRecords()
 {
     for (int i = 0; i < 8; i++) {
-        FA2_STORE->Load(i, &records[i]);
+        REPLAY_STORE->Load(i, &records[i]);
     }
 }
 
@@ -410,7 +410,7 @@ void ReplayMenu::Draw(int skipPresent)
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
-        text->Print(g_renderDevice, FA1_TITLEX * g_screenScale.x, FA1_TITLEY * g_screenScale.y, GetText(0x19e), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x19e), 0, 1.0f, 1.0f);
         text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
@@ -425,8 +425,8 @@ void ReplayMenu::Draw(int skipPresent)
                 x = labels[i].x;
                 text->Print(g_renderDevice, x, y, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             } else {
-                x = FA1_COLX * g_screenScale.x;
-                y = ((i - 2) * FA1_PITCH + FA1_ROWY) * g_screenScale.y;
+                x = kReplayX * g_screenScale.x;
+                y = ((i - 2) * kRowStep + REPLAY_ROW_Y) * g_screenScale.y;
                 if (records[i - 2].empty)
                     text->Print(g_renderDevice, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else

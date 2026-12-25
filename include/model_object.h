@@ -17,7 +17,7 @@ public:
     // 2026-12-24 (iteration 339): the vtable 0x4e2930 overrides slots 2..8; they were declared non-virtual (slot 5 as Draw) and slots 3, 4
     // and 6 were missing. Previous lines: commit 0d22901a
     virtual void UpdateBoundsFromMesh();             // 0x4a6dc0 (slot 2)
-    virtual void UpdateBounds();                     // 0x4a6e50: boundsB = the own bounds and the children's [0xc]
+    virtual void UpdateBounds();                     // 0x4a6e50: treeBounds = the own bounds and the children's [0xc]
     virtual void AppendToSphere(SceneSphere* sphere); // 0x4a70e0: the first mesh's vertices into the sphere's point list [0x10]
     virtual void Render(class RenderDevice* device, class Camera* camera); // 0x4a73d0 (slot 5)
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // 0x4a7170 (slot 6)

@@ -7,15 +7,16 @@
 #ifndef MENU_MANAGER_H
 #define MENU_MANAGER_H
 
-#include "graphics_menu.h"     // MenuScreen2A8 (the screen at +0x2a8)
+#include "graphics_menu.h"     // GraphicsMenu (the screen at +0x2a8)
 
 // The embedded screen whose module are not reconstructed yet: only the constructor, destructor and Setup slot
 // the manager calls are named; the rest of the object is padding of the right size. Their vtables and members are
 // unknown (the Release/Slot3 slots are declared to keep the MenuScreen interface complete).
-class MenuScreen8DC : public MenuScreen {   // 0x16c bytes at manager+0x8dc
+// 2026-12-24 (iteration 348): was MenuScreen8DC (data/menu/controlmenu.ini). Previous lines: commit 136fa465.
+class ControlMenu : public MenuScreen {   // 0x16c bytes at manager+0x8dc
 public:
-    MenuScreen8DC();                   // 0x424410
-    virtual ~MenuScreen8DC();          // 0x4244d0
+    ControlMenu();                   // 0x424410
+    virtual ~ControlMenu();          // 0x4244d0
     virtual void Setup(Game* game);
     virtual void Release();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
@@ -25,16 +26,16 @@ public:
 #if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
     void SetValue120(int v);           // 0x4243b0
 #endif
-    int Reset(Game* game, NetRace* net); // 0x424920
+    int Run(Game* game, NetRace* net);   // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20
     int unk30[2];                      // 0x30
-    float textScaleX;                  // 0x38: screen width / 1024 * 32 (as MenuManager)
-    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    float titleX;                      // 0x38: screen width / 1024 * 32 (as MenuManager)
+    float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
-    MenuLabel two[2];                  // 0x44
-    MenuLabel six[6];                  // 0x8c
+    MenuLabel onOff[2];                // 0x44
+    MenuLabel items[6];                // 0x8c
     int unk164;                        // 0x164
     NetRace* net;                      // 0x168: serviced every frame in Frame (set by Reset)
 };
@@ -61,15 +62,15 @@ public:
     std::string title;                 // 0x20: text 0x3a
     int unk30;                         // 0x30
     int unk34;                         // 0x34
-    float textScaleX;                  // 0x38: screen width / 1024 * 32
-    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    float titleX;                      // 0x38: screen width / 1024 * 32
+    float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
     MenuLabel items[6];                // 0x44: texts 0x3b .. 0x3f and 0x18 "Back"
     RaceOptionsMenu raceOptions;       // 0x11c
-    MenuScreen2A8 screen2a8;           // 0x2a8
+    GraphicsMenu graphics;            // 0x2a8
     SoundMenu sound;                   // 0x750
-    MenuScreen8DC screen8dc;           // 0x8dc
-    MenuScreenA48 screena48;           // 0xa48
+    ControlMenu controls;            // 0x8dc
+    NetworkOptionsMenu networkOptions;      // 0xa48
     NetRace* net;                      // 0xcf4: network session serviced every frame (may be null)
 };
 

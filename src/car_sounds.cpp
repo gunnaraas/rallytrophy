@@ -221,9 +221,9 @@ void Car::StartSounds()
         g_soundSystem->AddSource(&slotSound3);
         g_soundSystem->AddSource(&slotSound4);
         g_soundSystem->AddSource(&slotSound1);
-        g_soundSystem->AddSource(&crashSound1);
-        g_soundSystem->AddSource(&crashSound0);
-        g_soundSystem->AddSource(&crashSound2);
+        g_soundSystem->AddSource(&windowSmashSound);
+        g_soundSystem->AddSource(&impactSound);
+        g_soundSystem->AddSource(&lightSmashSound);
         slotSound0.fadeLevel = 0;
         slotSound0.Play();
         slotSound0.SetVolume(0);
@@ -265,17 +265,17 @@ void Car::StopSounds()
         slotSound3.Stop();
         slotSound4.Stop();
         slotSound1.Stop();
-        crashSound1.Stop();
-        crashSound2.Stop();
-        crashSound0.Stop();
+        windowSmashSound.Stop();
+        lightSmashSound.Stop();
+        impactSound.Stop();
         g_soundSystem->RemoveSource(&slotSound0);
         g_soundSystem->RemoveSource(&slotSound2);
         g_soundSystem->RemoveSource(&slotSound3);
         g_soundSystem->RemoveSource(&slotSound4);
         g_soundSystem->RemoveSource(&slotSound1);
-        g_soundSystem->RemoveSource(&crashSound1);
-        g_soundSystem->RemoveSource(&crashSound0);
-        g_soundSystem->RemoveSource(&crashSound2);
+        g_soundSystem->RemoveSource(&windowSmashSound);
+        g_soundSystem->RemoveSource(&impactSound);
+        g_soundSystem->RemoveSource(&lightSmashSound);
     }
 }
 
@@ -350,8 +350,8 @@ void Car::StopSounds()
             SampleHolder* ref = slotSurface##SRC; \
             if (ref) { \
                 float x = XEXPR; \
-                float volume = SoundCurveA(x, ref) * g_volumes.engine / 100.0f; \
-                float pitch = SoundCurveB(x, ref); \
+                float volume = SoundVolumeCurve(x, ref) * g_volumes.engine / 100.0f; \
+                float pitch = SoundPitchCurve(x, ref); \
                 float f = (float)level * kFadeStep; \
                 if (*(int*)&f < 0) \
                     f = 0.0f; \
@@ -382,7 +382,7 @@ void Car::UpdateSounds(int dt)
     int own = player->local;
     if (own) {
         for (i = 0; i < 8; i++) {
-            CarSlot12* q = &speechQueue[i];
+            QueuedSpeech* q = &speechQueue[i];
             if (q->id > 0 && q->timeout >= raceTime) {
                 g_soundSystem->QueueSpeech(q->id, q->aux, 0);
                 q->id = 0;
@@ -428,27 +428,27 @@ void Car::UpdateSounds(int dt)
             }
         }
         if (lightBreaks) {
-            SoundSource* src = &crashSound2;
+            SoundSource* src = &lightSmashSound;
             src->SetSample(crashSample[2]);
             src->SetVolume(g_volumes.effects * 127 / 100);
             src->SetPosition((const Vector3*)&lightPos);
             src->Play();
         }
         if (windowBreaks) {
-            SoundSource* src = &crashSound1;
+            SoundSource* src = &windowSmashSound;
             src->SetSample(crashSample[rand() & 1]);
             src->SetVolume(g_volumes.effects * 127 / 100);
             src->SetPosition((const Vector3*)&windowPos);
             src->Play();
         }
         if (hardCount) {
-            SoundSource* src = &crashSound0;
+            SoundSource* src = &impactSound;
             src->SetSample(crashSample[3 + (rand() & 1)]);
             src->SetVolume(hardVolume * g_volumes.effects / 100);
             src->SetPosition((const Vector3*)&hardPos);
             src->Play();
         } else if (softCount) {
-            SoundSource* src = &crashSound0;
+            SoundSource* src = &impactSound;
             src->SetSample(crashSample[5 + (rand() & 1)]);
             src->SetVolume(softVolume * g_volumes.effects / 100);
             src->SetPosition((const Vector3*)&softPos);
@@ -623,7 +623,7 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
 }
 
 // FUNCTION: RALLYTROPHY 0x4684b0
-float SoundCurveA(float x, const SampleHolder* c)
+float SoundVolumeCurve(float x, const SampleHolder* c)
 {
     if (x > c->volRange.x) {
         if (x > c->volRange.y) {
@@ -636,7 +636,7 @@ float SoundCurveA(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468500
-float SoundCurveB(float x, const SampleHolder* c)
+float SoundPitchCurve(float x, const SampleHolder* c)
 {
     if (x > c->pitchRange.x) {
         if (x > c->pitchRange.y) {

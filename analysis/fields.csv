@@ -555,3 +555,289 @@ Car,,,obj2020,leftArm,sure: the owners of leftArmAnim and of rightArmAnim or tra
 Car,,,obj2024,rightArm,sure: the owners of leftArmAnim and of rightArmAnim or transmissionAnim
 Car,,,obj1ff0,shadowBody,sure: copy of the low-detail body that DrawCar gives to the ParallelShadow
 CarDetailLevel,,,unk7,shadowBodyLod,guess: where it differs from useBodyLod the shadow gets its own low-detail body (Car::shadowBody)
+Stage,,,obj18,skyObject,"sure: Stage::Stage: the nodes named ""sky"" and ""sun"" of models/stage<N>sky.bmf"
+Stage,,,vec1c,sunPosition,"sure: Stage::Stage: the nodes named ""sky"" and ""sun"" of models/stage<N>sky.bmf"
+Stage,,,colObjs48,colObjects,"guess: the objects of models/stage<N>c.bmf (collision), beside colBlocks"
+Stage,,,listac,colMaterials,"guess: the material list given to the ModelFile of models/stage<N>c.bmf, beside stageMaterials and skyMaterials"
+Stage,,,objs144,objectEntries,"guess: the StageBase entries that Build makes for the loose objects, beside gridEntries (the blocks)"
+Stage,,,vec164,gridMin,"guess: CellCoords: (pos - min) / cell size; the constructor: columns = (max - min) / cell size, size = max - min, gridCols * gridRows cells"
+Stage,,,vec170,gridMax,"guess: CellCoords: (pos - min) / cell size; the constructor: columns = (max - min) / cell size, size = max - min, gridCols * gridRows cells"
+Stage,,,vec17c,gridSize,"guess: CellCoords: (pos - min) / cell size; the constructor: columns = (max - min) / cell size, size = max - min, gridCols * gridRows cells"
+Stage,,,vec188,cellSize,"guess: CellCoords: (pos - min) / cell size; the constructor: columns = (max - min) / cell size, size = max - min, gridCols * gridRows cells"
+Stage,,,cells19c,gridCells,"guess: CellCoords: (pos - min) / cell size; the constructor: columns = (max - min) / cell size, size = max - min, gridCols * gridRows cells"
+Stage,,,sprite6b4,cityGlowSprite,"sure: given to CityLight, which loads cityglow.tga and cityflare.tga into them"
+Stage,,,sprite788,cityFlareSprite,"sure: given to CityLight, which loads cityglow.tga and cityflare.tga into them"
+Stage,,,sprites908,skidSprites,sure: InitEnvironment: the skid mark texture and SkidMarkColor; the skid marks of the car use it
+Stage,,,sounds24d4,positionalSounds,sure: the records of stage<N>.spf: a 3D sound at a position each
+Stage,,,pointCount,positionalSoundCount,sure: the records of stage<N>.spf: a 3D sound at a position each
+TimedLists,,,a,objects,guess: what Stage::FillCells puts in and the readers cast it back to
+TimedLists,,,b,blocks,guess: what Stage::FillCells puts in and the readers cast it back to
+TimedLists,,,c,colModels,guess: what Stage::FillCells puts in and the readers cast it back to
+TimedLists,,,d,checkpoints,guess: what Stage::FillCells puts in and the readers cast it back to
+TimedLists,,,e,paceNotes,guess: what Stage::FillCells puts in and the readers cast it back to
+TimedLists,,,InsertA,InsertObject,guess: same
+TimedLists,,,InsertB,InsertBlock,guess: same
+TimedLists,,,PushC,AddColModel,guess: same
+TimedLists,,,PushD,AddCheckpoint,guess: same
+TimedLists,,,PushE,AddPaceNote,guess: same
+TimedEntry,,,ptr,entry,guess: FillCells: the StageBase and its distance from the cell minus its radius; the lists are sorted by it
+TimedEntry,,,key,distance,guess: FillCells: the StageBase and its distance from the cell minus its radius; the lists are sorted by it
+StageEntry,,,s0,name,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,s1,fullName,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,s2,year,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,s3,engine,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,s4,power,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,s5,transmission,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,a,length,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,b,width,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,c,height,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,d,weight,"sure: keys Name, FullName, Year, EngineCyl + EngineCC, Power, Transmission, Length, Width, Height, Weight of data/cars/car_<N>/info.ini"
+StageEntry,,,h0,photo,"sure: InfoPhotoWire.tga / InfoPhotoFull.tga and carbook.tga; DrawPhoto, DrawBook"
+StageEntry,,,h1,book,"sure: InfoPhotoWire.tga / InfoPhotoFull.tga and carbook.tga; DrawPhoto, DrawBook"
+StageScreen,,,strA,continueText,"sure: drawn in the rows whose carmenu.ini keys are ContinueText, BackText, CarSelectionText, TransmissionSelectionText"
+StageScreen,,,strD,backText,"sure: drawn in the rows whose carmenu.ini keys are ContinueText, BackText, CarSelectionText, TransmissionSelectionText"
+StageScreen,,,strB,carSelectionText,"sure: drawn in the rows whose carmenu.ini keys are ContinueText, BackText, CarSelectionText, TransmissionSelectionText"
+StageScreen,,,strC,transmissionText,"sure: drawn in the rows whose carmenu.ini keys are ContinueText, BackText, CarSelectionText, TransmissionSelectionText"
+StageScreen,,,names,infoLabels,"guess: the eight captions drawn above year, engine, power, transmission and length, width, height, weight"
+StageScreen,,,list,cars,"guess: Start: the cars offered; 0 for a locked car, which cannot be confirmed"
+StageScreen,,,flag,available,"guess: Start: the cars offered; 0 for a locked car, which cannot be confirmed"
+StageScreen,,,textScale,titlePosition,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+StageScreen,,,Start,Run,"guess: as in the other screens: Run sets up and returns Frame, Frame is the screen loop"
+StageScreen,,,Layout,Frame,"guess: as in the other screens: Run sets up and returns Frame, Frame is the screen loop"
+StageScreen,,,Fun_004242a0,IsOddCar,"guess: 1 for the car numbers 1, 3 .. 21"
+MenuManager,,,textScaleX,titleX,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuManager,,,textScaleY,titleY,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuScreen2A8,,,textScaleX,titleX,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuScreen2A8,,,textScaleY,titleY,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuScreen8DC,,,textScaleX,titleX,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuScreen8DC,,,textScaleY,titleY,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+RaceOptionsMenu,,,textScaleX,titleX,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+RaceOptionsMenu,,,textScaleY,titleY,"guess: (32, 16) design pixels times the screen scale, set like MenuLabel::SetPos right behind the title text; no scale"
+MenuManager,,,screen2a8,graphics,sure: see the classes
+MenuManager,,,screen8dc,controls,sure: see the classes
+MenuManager,,,screena48,networkOptions,sure: see the classes
+MenuScreen2A8,,,values1f4,trackDetailTexts,"sure: drawn in the rows of the graphicsmenu.ini keys TrackDetailText, AlphaBlendingText, EffectDetailText, ReflectionsText"
+MenuScreen2A8,,,values380,alphaBlendingTexts,"sure: drawn in the rows of the graphicsmenu.ini keys TrackDetailText, AlphaBlendingText, EffectDetailText, ReflectionsText"
+MenuScreen2A8,,,values3c8,effectDetailTexts,"sure: drawn in the rows of the graphicsmenu.ini keys TrackDetailText, AlphaBlendingText, EffectDetailText, ReflectionsText"
+MenuScreen2A8,,,values434,reflectionTexts,"sure: drawn in the rows of the graphicsmenu.ini keys TrackDetailText, AlphaBlendingText, EffectDetailText, ReflectionsText"
+MenuScreen2A8,,,values284,carDetailTexts,guess: drawn for g_detail.player and g_detail.opponents
+MenuScreen8DC,,,two,onOff,guess: texts 2 and 1 as in the other menus; the six rows
+MenuScreen8DC,,,six,items,guess: texts 2 and 1 as in the other menus; the six rows
+MenuScreen8DC,,,Reset,Run,"guess: sets up, then calls Frame until it returns -1, as Run of the other screens"
+MenuScreenA48,,,four,availableCarsTexts,"guess: drawn for g_options.availableCars and g_options.kickoutTime (""0.5s"" .. ""3.0s"")"
+MenuScreenA48,,,seven,kickoutTimeTexts,"guess: drawn for g_options.availableCars and g_options.kickoutTime (""0.5s"" .. ""3.0s"")"
+GameScreen11A4,,,values6,playerCountTexts,"sure: drawn for playerCount, arcadeLapsOption (3, 6, 9) and difficulty; keys PlayersText, LapsText, DifficultyText"
+GameScreen11A4,,,values3,lapCountTexts,"sure: drawn for playerCount, arcadeLapsOption (3, 6, 9) and difficulty; keys PlayersText, LapsText, DifficultyText"
+GameScreen11A4,,,texts,difficultyTexts,"sure: drawn for playerCount, arcadeLapsOption (3, 6, 9) and difficulty; keys PlayersText, LapsText, DifficultyText"
+GameScreen1E9C,,,value0,rallyStage,guess: the stage kept for mode 0 (up to numExpert + 3) and mode 1 (up to numArcade); the texts drawn for mode
+GameScreen1E9C,,,value1,arcadeStage,guess: the stage kept for mode 0 (up to numExpert + 3) and mode 1 (up to numArcade); the texts drawn for mode
+GameScreen1E9C,,,toggle,modeTexts,guess: the stage kept for mode 0 (up to numExpert + 3) and mode 1 (up to numArcade); the texts drawn for mode
+Game,,,screen11a4,gameSettings,sure: see the classes
+Game,,,screen1e9c,highScores,sure: see the classes
+Game,,,screen24fc,loadGame,sure: see the classes
+Game,,,screen2dd4,gameModes,sure: see the classes
+Game,,,screen59e4,carSelect,sure: see the classes
+Game,,,sprite1390d8,mouseCursor,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390dc,lineMain,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390e0,lineQuit,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390e4,lineSelect,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390e8,lineLong,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390ec,lineBox,sure: the pictures data/menu/<name>.tga
+Game,,,sprite1390f0,lineLoadSave,sure: the pictures data/menu/<name>.tga
+Game,,,text1390c0,text20,sure: the font data/global/fonts/mpfont20
+ColModel,,,pad24,valid,"guess: 1; 0 once a triangle is degenerate (Stage::Stage then reports ""has degenerate triangles"")"
+ColHolder,,,p,model,guess: the ColModel it owns
+CarBody,,,src14c,orientation,guess: the quaternion IntegrateRotation turns and that gives the rotation matrix
+CarBody,,,elems,contacts,guess: the contactCount recorded contacts
+MeshElem,,,a,positions,guess: MeshSet::Load: position and normal of the vertex in every frame
+MeshElem,,,b,normals,guess: MeshSet::Load: position and normal of the vertex in every frame
+Car,,,lamp0,windowFront,"sure: the materials ""#E1 window front"", ""back"", ""leftside"" and ""rightside"" of the car model"
+Car,,,lamp1,windowBack,"sure: the materials ""#E1 window front"", ""back"", ""leftside"" and ""rightside"" of the car model"
+Car,,,lamp2,windowLeft,"sure: the materials ""#E1 window front"", ""back"", ""leftside"" and ""rightside"" of the car model"
+Car,,,lamp3,windowRight,"sure: the materials ""#E1 window front"", ""back"", ""leftside"" and ""rightside"" of the car model"
+CarLamp,,,off,intact,sure: texture of the model and windows_damaged.tga
+CarLamp,,,on,damaged,sure: texture of the model and windows_damaged.tga
+CarLamp,,,state,broken,clear from the code: ProcessContacts sets it when it puts the damaged texture in; RepairBody clears it
+LightRec,,,off,intact,sure: texture of the model and lights_damaged.tga
+LightRec,,,on,damaged,sure: texture of the model and lights_damaged.tga
+LightRec,,,mesh,damage,clear from the code: MeshModel::Find returns the damage (0..1) of the nearest deformable vertex; the light breaks above 0.3
+CarStateData,,,load,springVelocity,clear from the code: GetState writes spring[i].vel into it and SetState reads it back into spring[i].vel; no load
+CarSnapshot,,,lamps,windowBroken,clear from the code: SaveSnapshot copies the broken flags of the four windows
+CarSnapshot,,,lightsA,frontLeftBroken,clear from the code: SaveSnapshot copies LightRec::broken of these lights
+CarSnapshot,,,lightsB,frontRightBroken,clear from the code: SaveSnapshot copies LightRec::broken of these lights
+CarSnapshot,,,lights2A,brakeBroken,clear from the code: SaveSnapshot copies LightRec::broken of these lights
+CarSnapshot,,,lights2B,reverseBroken,clear from the code: SaveSnapshot copies LightRec::broken of these lights
+Car,,,vec1bcd4,reflectiveMaterials,"sure: the materials with ""#E"" in their name; SetEnvironmentMap gives them the environment map"
+Car,,,vec1bcc4,dirtMaterials,sure: the materials that get dirt.tga; UpdateVisuals writes the dirt colour into them
+Car,,,mix,dirt,"sure: amount of each of the four kinds of dirt (keys SplashRate1-4, SplashColor1-4)"
+Car,,,UpdateSurfaceMix,UpdateDirt,clear from the code: they add to and clear dirt[4] and the colour of dirtMaterials
+Car,,,ClearPartPositions,ClearDirt,clear from the code: they add to and clear dirt[4] and the colour of dirtMaterials
+Car,,,SetObjectField,SetEnvironmentMap,clear from the code: AttachStage passes the cube map or CarBodyEnv.tga of the stage; it becomes texture2 of the reflective materials
+Car,,,Draw459270,DrawEnvironmentMap,clear from the code: draws the scene into the faces of cubeMap
+Car,,,SetMaterialMode,SetTransparent,clear from the code: stores Car::transparent and makes the materials blend (or restores them)
+Car,,,materials3,savedMaterials,"clear from the code: copies of materials, from which SetTransparent restores them"
+Car,,,ApplyWheel,ApplyWheelDamage,clear from the code: weakens the spring of a wheel by wheelDamage[n]
+Car,,,debris,sparks,sure: emitted at the hardest contact with a surface whose key Sparks is set
+Car,,,smokeB,tyreSmoke,"clear from the code: its spawners need slip of the tyres; growing, fading quads"
+Car,,,exhaustFlag,hasExhaust,sure: set when the model has the part ext_pipe01
+Car,,,sprite1be90,glowMaterial,sure: material of the glow parts of the lights; LightsLit.tga or LightsBraking.tga
+Car,,,flareTex,flareMaterials,"sure: Sprites (materials) of FlareFront.tga, FlareRear.tga, FlareBrake.tga, FlareReverse.tga"
+Car,,,mat1500,tireSets,sure: the five records Tire0..Tire4 of tires.ini; LoadTyreDynamics takes the one of the chosen tyre
+Car,,,vec205c,speedIndicatorAxis,sure: row 2 of the parts indicator_speed and indicator_rpm: the axis on which UpdateVisuals turns the needle
+Car,,,vec2068,rpmIndicatorAxis,sure: row 2 of the parts indicator_speed and indicator_rpm: the axis on which UpdateVisuals turns the needle
+Car,,,follower0,trunkSpring,clear from the code: SpringFollowers that open the loose trunk and hood
+Car,,,follower1,hoodSpring,clear from the code: SpringFollowers that open the loose trunk and hood
+Car,,,hoodAxisA,hoodNormal,"clear from the code: HingeAxes: (0, cos, sin) and (0, -sin, cos) of HoodAngle and TrunkAngle; the acceleration acts along the first, the air stream along the second"
+Car,,,hoodAxisB,hoodDirection,"clear from the code: HingeAxes: (0, cos, sin) and (0, -sin, cos) of HoodAngle and TrunkAngle; the acceleration acts along the first, the air stream along the second"
+Car,,,trunkAxisA,trunkNormal,"clear from the code: HingeAxes: (0, cos, sin) and (0, -sin, cos) of HoodAngle and TrunkAngle; the acceleration acts along the first, the air stream along the second"
+Car,,,trunkAxisB,trunkDirection,"clear from the code: HingeAxes: (0, cos, sin) and (0, -sin, cos) of HoodAngle and TrunkAngle; the acceleration acts along the first, the air stream along the second"
+Car,,,ctrl0,frameAcceleration,clear from the code: BeginFrame copies body->vel; EndFrame: (vel - frameStartVelocity) / frame time
+Car,,,ctrl1,frameStartVelocity,clear from the code: BeginFrame copies body->vel; EndFrame: (vel - frameStartVelocity) / frame time
+Car,,,ctrl2,stepAcceleration,clear from the code: Update: (body->vel after the step - before) * invDt
+Car,,,ctrl3,rearAcceleration,"clear from the code: acceleration of the points (0, 0, boundsA.a.z) and (0, 0, boundsA.b.z) of the body; trunk and hood use them"
+Car,,,ctrl4,frontAcceleration,"clear from the code: acceleration of the points (0, 0, boundsA.a.z) and (0, 0, boundsA.b.z) of the body; trunk and hood use them"
+Car,,,ctrl5,driverAcceleration,clear from the code: acceleration of the points driverLoc + driverHeadPosition and coDriverLoc + coDriverHeadPosition
+Car,,,ctrl6,coDriverAcceleration,clear from the code: acceleration of the points driverLoc + driverHeadPosition and coDriverLoc + coDriverHeadPosition
+Car,,,ctrl7,smoothAcceleration,clear from the code: UpdateSpringPoints: half the old value plus half of the new one
+Car,,,ctrl8,smoothRearAcceleration,clear from the code: UpdateSpringPoints: half the old value plus half of the new one
+Car,,,ctrl9,smoothFrontAcceleration,clear from the code: UpdateSpringPoints: half the old value plus half of the new one
+Car,,,ctrl10,smoothDriverAcceleration,clear from the code: UpdateSpringPoints: 0.65 of the old value plus 0.35 of the new one
+Car,,,ctrl11,smoothCoDriverAcceleration,clear from the code: UpdateSpringPoints: 0.65 of the old value plus 0.35 of the new one
+Car,,,vec20ac,driverSway,"clear from the code: the driver's acceleration in the axes of the body, smoothed (two rates); ViewManager moves the camera of view 8 by the second"
+Car,,,vec20b8,cockpitCameraSway,"clear from the code: the driver's acceleration in the axes of the body, smoothed (two rates); ViewManager moves the camera of view 8 by the second"
+Car,,,noise,steeringNoise,clear from the code: smoothed random shake that is added to the steering wheel
+Car,,,vec1430,placementQuery,"clear from the code: PlaceAt fills the first with the triangles under the start point, CollectNearbyGeometry the second with those round the car"
+Car,,,vec1464,nearbyQuery,"clear from the code: PlaceAt fills the first with the triangles under the start point, CollectNearbyGeometry the second with those round the car"
+Car,,,blk1498,savedRotation,clear from the code: PhysicsStep restores body->src14c and body->local from them after a collision
+Car,,,mat14a8,savedMatrix,clear from the code: PhysicsStep restores body->src14c and body->local from them after a collision
+Car,,,airborne,bodyContact,clear from the code: result of CarBody::Collide: not 0 when the body touches the stage (the old name said the opposite)
+Car,,,speedSq,maxSpeedSq,clear from the code: largest squared speed so far; UpdateCheckpoints makes the maximum speed in km/h of it
+Car,,,prevClock,frameStartTime,clear from the code: BeginFrame stores the time of the frame in it
+Car,,,crashSound0,impactSound,"sure: hard_crash and soft_crash, window_smash, light_smash .wav"
+Car,,,crashSound1,windowSmashSound,"sure: hard_crash and soft_crash, window_smash, light_smash .wav"
+Car,,,crashSound2,lightSmashSound,"sure: hard_crash and soft_crash, window_smash, light_smash .wav"
+Wheel,,,vec124,suspensionTop,clear from the code: place of the tyre in the model; the wheel stands at suspensionTop.y - compress
+Wheel,,,extraTorque,brakingTorque,"clear from the code: SetupBrakes writes BrakeTorque and HandBrakeTorque into it, IntegrateSpin uses it as brakeTorque"
+Wheel,,,touching,driven,clear from the code: set for the axles of FrontTraction and RearTraction; such a wheel gets the drive torque
+Wheel,,,side,index,"clear from the code: number of the wheel, 0..3 (front left, front right, rear right, rear left)"
+Wheel,,,forceA,tireForce,"clear from the code: x lateral, z longitudinal force of the tyre (UpdateForces)"
+Wheel,,,torqueB,dragForce,sure: z = lateral force * sin(slip angle) * InducedDragCoeff; added to the longitudinal force in IntegrateSpin
+Drivetrain,,,throttleEff,effectiveThrottle,clear from the code: the throttle that reaches the engine: 0 or reduced by the clutch during a gear change
+CarInput,,,effect6c,springEffect,"sure: CreateEffect types 8 and 4: GUID_Spring, GUID_Friction"
+CarInput,,,effect70,frictionEffect,"sure: CreateEffect types 8 and 4: GUID_Spring, GUID_Friction"
+CarInput,,,effect74,rumbleEffect,"clear from the code: GUID_Square effects: road rumble with crashes, and the road rumble alone with twice the period"
+CarInput,,,effect78,slowRumbleEffect,"clear from the code: GUID_Square effects: road rumble with crashes, and the road rumble alone with twice the period"
+ParallelShadow,,,spriteA,shadowMaterial,"clear from the code: the material of the shadow on the ground, and that with which the casters are drawn into its texture"
+ParallelShadow,,,spriteB,casterMaterial,"clear from the code: the material of the shadow on the ground, and that with which the casters are drawn into its texture"
+SkidMarks,,,id,markKind,sure: Stage::skidmark of the surface (key Skidmark): selects the column of the texture
+SkidSeg,,,a,start,clear from the code: middle of the near and of the far edge; SkLink starts a segment at the end of the one before
+SkidSeg,,,b,end,clear from the code: middle of the near and of the far edge; SkLink starts a segment at the end of the one before
+ViewManager,,,prevZone,candidateZone,clear from the code: UpdateZone takes a zone over when it was found in more than 5 frames running
+ViewManager,,,zoneCount,candidateFrames,clear from the code: UpdateZone takes a zone over when it was found in more than 5 frames running
+RenderDevice,,,vf04,GetStatistics,sure: bbdx8.dll slot 4 returns the counter block to which the draw calls add their vertices and triangles
+RenderDevice,,,vf10,QueueChar,sure: bbdx8.dll slot 8 appends the typed character that ReadChar returns and FlushChars forgets
+RenderDevice,,,vf16,GetInverseAspect,sure: bbdx8.dll slot 14 computes the inverse ratio of GetAspect
+RenderDevice,,,vf21,ShowCursor,sure: bbdx8.dll slot 19 calls ShowCursor of USER32 with its argument
+RenderDevice,,,vf25,Activate,sure: bbdx8.dll slots 23 and 24 set and clear the active flag and hide and show the cursor
+RenderDevice,,,vf26,Deactivate,sure: bbdx8.dll slots 23 and 24 set and clear the active flag and hide and show the cursor
+RenderDevice,,,vf53,GetObjectToWorldMatrix,sure: bbdx8.dll slot 51 returns the matrix that SetWorldMatrix stores
+RenderDevice,,,GetMatrixB,GetCameraToWorldMatrix,sure: bbdx8.dll slot 56 returns the matrix that SetCameraMatrix stores; the frustum and the debris read the camera's axes and place from it
+RenderDevice,,,vf59,GetTransposedWorldViewMatrix,sure: bbdx8.dll slot 57 returns the world-view matrix with its 3x3 part transposed (0x10009350)
+RenderDevice,,,vf60,GetViewToClipMatrix,sure: bbdx8.dll slot 58 returns the matrix that SetPerspective and SetOrtho store
+RenderDevice,,,vf63,ScreenToWorld,"sure: bbdx8.dll slot 61: screen x, y and depth through the field of view and the camera matrix to a world point"
+VidDevice,,,s1,PickImageFormat,sure: bbdx8.dll slot 1 calls PickFormat with the format of an image
+VidDevice,,,s12,ReleaseAll,sure: bbdx8.dll slot 12 releases every texture of the device's list
+VidDevice,,,s14,PreloadAll,sure: bbdx8.dll slots 14 and 15 call IDirect3DResource8::PreLoad on every texture and on one
+VidDevice,,,s15,Preload,sure: bbdx8.dll slots 14 and 15 call IDirect3DResource8::PreLoad on every texture and on one
+Texture,,,unk50,contentsValid,sure: the video and the cube map draw the texture again when it is 0 and set it to 1 after that
+SceneBounds,,,a,min,"sure: MeshModel::ComputeBoundsAndSphere: box, its centre, largest distance from the centre and from the origin"
+SceneBounds,,,b,max,"sure: MeshModel::ComputeBoundsAndSphere: box, its centre, largest distance from the centre and from the origin"
+SceneBounds,,,c,center,"sure: MeshModel::ComputeBoundsAndSphere: box, its centre, largest distance from the centre and from the origin"
+SceneBounds,,,d,radius,"sure: MeshModel::ComputeBoundsAndSphere: box, its centre, largest distance from the centre and from the origin"
+SceneBounds,,,e,originRadius,"sure: MeshModel::ComputeBoundsAndSphere: box, its centre, largest distance from the centre and from the origin"
+SceneNode,,,boundsA,ownBounds,"sure: SceneNode::UpdateBounds: the node's own bounds, and those grown by all children"
+SceneNode,,,boundsB,treeBounds,"sure: SceneNode::UpdateBounds: the node's own bounds, and those grown by all children"
+SceneNode,,,id,lightMask,"sure: scene_object.cpp skips a light when (light->lightMask & node->lightMask) is 0; car parts 1 << car, the car's lights ~(1 << car)"
+ViewFrustum,,,idx,cornerIndex,sure: Init: per plane the box corner farthest along the normal; the planes transformed by the camera
+ViewFrustum,,,tplanes,worldPlanes,sure: Init: per plane the box corner farthest along the normal; the planes transformed by the camera
+ViewFrustum,,,TestBoundsB,TestTreeBounds,sure: CullViews calls it with treeBounds only
+ModelPartRecord,,,value,parent,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,first,position,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,second,meshOffset,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,third,center,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,scalar,radius,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,fourth,min,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelPartRecord,,,fifth,max,sure: part record of docs/formats/bmf.md; ModelFile uses them so
+ModelFile,,,trackA,trackMin,"sure: TRACK chunk of docs/formats/bmf.md: min, max, cell size"
+ModelFile,,,trackB,trackMax,"sure: TRACK chunk of docs/formats/bmf.md: min, max, cell size"
+ModelFile,,,trackC,trackCellSize,"sure: TRACK chunk of docs/formats/bmf.md: min, max, cell size"
+MeshModel,,,extra,vertices,"sure: chunk VERTEXLIST; error text ""collision mesh %s has no vertices"""
+MeshModel,,,extraCount,vertexCount,"sure: chunk VERTEXLIST; error text ""collision mesh %s has no vertices"""
+MeshModel,,,polys,triangles,"sure: chunk POLYLIST; error text ""has no triangles"""
+MeshModel,,,polyCount,triangleCount,"sure: chunk POLYLIST; error text ""has no triangles"""
+DeformVertex,,,posA,position,sure: blended by weight: the undamaged vertex and that of the crash mesh
+DeformVertex,,,posB,deformedPosition,sure: blended by weight: the undamaged vertex and that of the crash mesh
+DeformVertex,,,nrmA,normal,sure: blended by weight: the undamaged vertex and that of the crash mesh
+DeformVertex,,,nrmB,deformedNormal,sure: blended by weight: the undamaged vertex and that of the crash mesh
+DrawQueue,,,a,opaque,sure: Add sorts the chunks by the material's blend factors and Sprite::drawLast
+DrawQueue,,,b,transparent,sure: Add sorts the chunks by the material's blend factors and Sprite::drawLast
+DrawQueue,,,c,drawLast,sure: Add sorts the chunks by the material's blend factors and Sprite::drawLast
+DrawQueue,,,zero,noBlending,sure: holds GetRenderState(RS_NO_BLENDING)
+DrawQueue,,,Begin,FlushDrawLast,sure: draws the drawLast list
+DrawContext,,,BeginQueue,FlushDrawLast,sure: calls DrawQueue::FlushDrawLast; the race calls it after the weather
+TextureCacheState,,,deferred,enableAlpha,sure: Load calls Texture::EnableAlpha when it is set
+SegmentInfo,,,a,start,sure: TraceRay stores its two end points here
+SegmentInfo,,,b,end,sure: TraceRay stores its two end points here
+AIDriver,,,listeners,opponents,sure: the race adds every other player; ScanObstacles walks them as obstacles
+AIDriver,,,AddListener,AddOpponent,sure: the race adds every other player; ScanObstacles walks them as obstacles
+AiSegment,,,a,startNode,sure: LinkSegments: nodes i and i + 1
+AiSegment,,,b,endNode,sure: LinkSegments: nodes i and i + 1
+AiNode,,,unk28,heading,"sure: equals atan2(-x, z) of the direction to the segment's first control point in the shipped stages (973 nodes: median difference 0.05, largest 0.42 rad); the game does not use it"
+PlayerSample,,,value,controls,"sure: the bytes throttle, brake, handbrake, clutch and steer of CarStateData"
+RaceMode,,,m_sprite254,m_replayBarMaterial,"sure: half transparent black, set for the strip behind the replay bar"
+FontGlyph,,,a,spaceBefore,sure: the pen moves by a before and by w + b + spacing after the glyph of width w
+FontGlyph,,,w,width,sure: the pen moves by a before and by w + b + spacing after the glyph of width w
+FontGlyph,,,b,spaceAfter,sure: the pen moves by a before and by w + b + spacing after the glyph of width w
+Player,,,roundState,kind,"clear from the code: set once by the constructors: 0 human, 1 computer driver on the track, 2 ghost, 3 computer driver with computed times only; it does not change during a round"
+Player,,,GetRoundState,GetKind,"clear from the code: set once by the constructors: 0 human, 1 computer driver on the track, 2 ghost, 3 computer driver with computed times only; it does not change during a round"
+Player,,,bestLapTime,timeDifference,"clear from the code: sum of the split differences to the record, or the difference to the winner (written as splitTimes[100]); shown with a sign; no lap time goes in"
+CarRecord,,,bestLapTime,timeDifference,"clear from the code: sum of the split differences to the record, or the difference to the winner (written as splitTimes[100]); shown with a sign; no lap time goes in"
+Player,,,ping,sampleAgeLevel,"clear from the code: 0, 1, 2 for a last sample older than 0, 250, 450 ms; nothing is measured there and back"
+Player,,,hostClockOffset,averageClockOffset,"clear from the code: mean of the last 8 values whose extremes are minClockOffset and maxClockOffset, kept for every player, not only the host"
+Player,,,GetHostClockOffset,GetAverageClockOffset,"clear from the code: mean of the last 8 values whose extremes are minClockOffset and maxClockOffset, kept for every player, not only the host"
+RaceMode,,,DrawShadows,UpdateCarLighting,clear from the code: call Car::UpdateLighting (light and shadow target); nothing is drawn on the screen
+RaceMode,,,DrawShadowsExcept,UpdateCarLightingExcept,clear from the code: call Car::UpdateLighting (light and shadow target); nothing is drawn on the screen
+RaceMode,,,DrawLights,DrawCarShadows,clear from the code: call Car::RenderShadow
+RaceMode,,,DrawLightsExcept,DrawCarShadowsExcept,clear from the code: call Car::RenderShadow
+Car,,,tracks,effectsSuspended,"clear from the code: while it is 1 EndFrame and Update skip camera, particles, tyre tracks, dirt and contacts; ApplyReceivedSamples sets it around the catch-up of a remote car"
+Car,,,EnableTyreTracks,SuspendEffects,"clear from the code: while it is 1 EndFrame and Update skip camera, particles, tyre tracks, dirt and contacts; ApplyReceivedSamples sets it around the catch-up of a remote car"
+Car,,,DisableTyreTracks,ResumeEffects,"clear from the code: while it is 1 EndFrame and Update skip camera, particles, tyre tracks, dirt and contacts; ApplyReceivedSamples sets it around the catch-up of a remote car"
+TextColors,,,notStarted,otherHuman,clear from the code: standings: used for kind 0 (human) when it is not the local player
+Stage,,,checkpointCount,resetPointCount,sure: records of data/reset<N>.bin
+Stage,,,checkpoints,resetPoints,sure: records of data/reset<N>.bin
+Stage,,,GetCheckpoint,GetResetPoint,sure: records of data/reset<N>.bin
+Stage,,,NearestCheckpoint,NearestResetPoint,sure: records of data/reset<N>.bin
+StageCell,,,checkpoints,resetPoints,sure: records of data/reset<N>.bin
+NearbyLists,,,checkpoints,resetPoints,sure: records of data/reset<N>.bin
+NearbyLists,,,AddCheckpoint,AddResetPoint,sure: records of data/reset<N>.bin
+AnimalPath,,,checkpoint,resetPoint,sure: index of the nearest record of data/reset<N>.bin
+Car,,,checkpoint,resetPoint,sure: index into the records of data/reset<N>.bin
+Car,,,checkpointHistory,resetPointHistory,sure: index into the records of data/reset<N>.bin
+Car,,,checkpointHistoryIndex,resetPointHistoryIndex,sure: index into the records of data/reset<N>.bin
+Car,,,RespawnAtCheckpoint,RespawnAtResetPoint,sure: index into the records of data/reset<N>.bin
+Car,,,UpdateCheckpoints,UpdateSplits,"sure: tests the timed gates, Stage::splits (objects split<NN> of the stage model)"
+ViewManager,,,eye,look,sure: GetPresetPosition computes the first from CameraNLookAt and the second from CameraNPosition; the names were exchanged
+ViewManager,,,look,eye,sure: GetPresetPosition computes the first from CameraNLookAt and the second from CameraNPosition; the names were exchanged
+ViewManager,,,smoothEye,smoothLook,sure: GetPresetPosition computes the first from CameraNLookAt and the second from CameraNPosition; the names were exchanged
+ViewManager,,,smoothLook,smoothEye,sure: GetPresetPosition computes the first from CameraNLookAt and the second from CameraNPosition; the names were exchanged
+AIDriver,,,ObstacleSideDistance,ObstacleSideDeviation,clear from the code: returns 1 - cos of the angle between dir and the line to the outermost corner; the sum turns the direction
+AIDriver,,,pathWidth,targetLineOffset,clear from the code: spline over AiNode::offset at the target point; steerTarget = pathPoint + side * it
+AiNode,,,width,halfWidth,"clear from the code: goes to trackHalfWidth and predictedHalfWidth, compared with the distance from the middle"
+EmptyBlock,,,compress,length,"clear from the code: (CarSpring) suspensionTop.y - position.y, compared with rest, suspMin and suspMax: large = extended"
+EmptyBlock,,,dampRate,bumperConst,"sure: (CarSpring) keys FrontBumperConst and RearBumperConst: force per metre below the bumper length, no damping"
+Car,,,lockLeft,lockIn,sure: keys TireTurnAngleIn and TireTurnAngleOut times the setup; the sign of the steering decides which wheel gets which
+Car,,,lockRight,lockOut,sure: keys TireTurnAngleIn and TireTurnAngleOut times the setup; the sign of the steering decides which wheel gets which
+CarBody,,,up,centerOfMass,"sure: key CenterOfMass: from the origin of the car to its centre of mass, in car axes"
+Drivetrain,,,reactionTorque,inertiaAtWheels,clear from the code: endRatio^2 * inertiaDriveShaft + ratio^2 * (gearInertia + inertiaEngine); IntegrateSpin adds it to the inertia of the wheel
+Drivetrain,,,GetReactionTorque,GetInertiaAtWheels,clear from the code: endRatio^2 * inertiaDriveShaft + ratio^2 * (gearInertia + inertiaEngine); IntegrateSpin adds it to the inertia of the wheel
+CarInput,,,StepFollowedPlayer,RequestGearStep,"clear from the code: called by the bindings gear up and gear down; ApplyGearRequests gives the value to Drivetrain::ShiftBy, the replay takes it for the next or previous car"

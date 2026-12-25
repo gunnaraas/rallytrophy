@@ -36,11 +36,11 @@ int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the f
 // ---- Group H1b ----
 // Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1534..0x4e1548). Previous lines: commit e4b59d99.
-static const float H1b_firstY = 262.0f;      // 0x4e1534
-static const float H1b_step = 42.0f;         // 0x4e1538
-static const float H1b_backY = 610.0f;       // 0x4e153c
-static const float H1b_titleX = 54.0f;       // 0x4e1540
-static const float H1b_titleY = 142.0f;      // 0x4e1544
+static const float kFirstRowY = 262.0f;      // 0x4e1534
+static const float kRowStep = 42.0f;         // 0x4e1538
+static const float kBackY = 610.0f;       // 0x4e153c
+static const float kTitleX = 54.0f;       // 0x4e1540
+static const float kTitleY = 142.0f;      // 0x4e1544
 
 
 // ---- from group draft H1c ----
@@ -67,23 +67,23 @@ ConfigKey g_gameMenuKeys[10] = {   // 0x4f69b0
 };
 
 // FUNCTION: RALLYTROPHY 0x4266c0
-GameScreen2DD4::GameScreen2DD4()
+GameModeMenu::GameModeMenu()
 {
     m_selected = 0;
     m_state = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4266e0
-// SYMBOL: ??_GGameScreen2DD4@@UAEPAXI@Z
+// SYMBOL: ??_GGameModeMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x426700
-GameScreen2DD4::~GameScreen2DD4()
+GameModeMenu::~GameModeMenu()
 {
     Release();
 }
 
 // FUNCTION: RALLYTROPHY 0x426750
-void GameScreen2DD4::Setup(Game* game)
+void GameModeMenu::Setup(Game* game)
 {
     if (m_state == 0) {
         m_game = game;
@@ -93,7 +93,7 @@ void GameScreen2DD4::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x426770
-int GameScreen2DD4::Run(Game* game)
+int GameModeMenu::Run(Game* game)
 {
     Setup(game);
     if (g_race.arcadeMode && m_selected == 3) {
@@ -109,7 +109,7 @@ int GameScreen2DD4::Run(Game* game)
 // Title colour goes through the inline SetColorObj(Color(...)) setter.
 // The item (1, 1) scale object is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // History: analysis/history/game_mode_menu.md
-int GameScreen2DD4::Frame()
+int GameModeMenu::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -256,12 +256,12 @@ int GameScreen2DD4::Frame()
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
             if (g_race.arcadeMode == 0) {
-                text->Print(g_renderDevice, H1b_titleX * g_screenScale.x, H1b_titleY * g_screenScale.y, GetText(0x32), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x32), 0, 1.0f, 1.0f);
             } else {
-                text->Print(g_renderDevice, H1b_titleX * g_screenScale.x, H1b_titleY * g_screenScale.y, GetText(0x33), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x33), 0, 1.0f, 1.0f);
             }
             text->SetScale(g_screenScale.x, g_screenScale.y);
-            float y = H1b_firstY * sy;
+            float y = kFirstRowY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 5; i++) {
                 if (g_race.arcadeMode == 0 || i != 3) {
@@ -269,11 +269,11 @@ int GameScreen2DD4::Frame()
                     Color col;
                     col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     if (i == 4) {
-                        y = H1b_backY * sy;
+                        y = kBackY * sy;
                     }
                     text->color.value = col.value;
                     text->Print(g_renderDevice, x, y, GetText(g_gameMenuTextIds[i]), 0, 1.0f, 1.0f);
-                    y += H1b_step * sy;
+                    y += kRowStep * sy;
                 }
             }
             g_game->DrawMenuFrame(1, g_race.arcadeMode ? 3 : 4, 1, 1, 1, -1.0f);
@@ -298,7 +298,7 @@ int GameScreen2DD4::Frame()
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
 // Local comparison and call audit: docs/analysis/game-mode-layout.md.
 // 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
-void GameScreen2DD4::LoadLayout()
+void GameModeMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
@@ -322,7 +322,7 @@ void GameScreen2DD4::LoadLayout()
 // 2026-12-24 (iteration 343): GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
-void GameScreen2DD4::Release()
+void GameModeMenu::Release()
 {
     if (m_state) {
         m_state = 0;

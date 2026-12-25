@@ -34,10 +34,10 @@ CarInput::CarInput(HWND window, void* unused)
     timerB = -50;
     device = 0;
     automaticGears = 1;
-    effect6c = 0;
-    effect70 = 0;
-    effect74 = 0;
-    effect78 = 0;
+    springEffect = 0;
+    frictionEffect = 0;
+    rumbleEffect = 0;
+    slowRumbleEffect = 0;
     if (g_controllerInput) {
         g_controllerInput->Refresh();
         if (g_forceOptions.enabled) {
@@ -45,10 +45,10 @@ CarInput::CarInput(HWND window, void* unused)
             g_controllerInput->SetForceGain(0x400, g_forceOptions.level * 100);
             g_controllerInput->SetSaturation(saturation);
             g_controllerInput->SetDeadZone(g_forceOptions.deadZone * 25);
-            effect70 = g_controllerInput->CreateEffect(0x400, 4, 1);
-            effect6c = g_controllerInput->CreateEffect(0x400, 8, 1);
-            effect74 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
-            effect78 = g_controllerInput->CreateEffect(0x400, 0x40, 1);
+            frictionEffect = g_controllerInput->CreateEffect(0x400, 4, 1);
+            springEffect = g_controllerInput->CreateEffect(0x400, 8, 1);
+            rumbleEffect = g_controllerInput->CreateEffect(0x400, 0x40, 1);
+            slowRumbleEffect = g_controllerInput->CreateEffect(0x400, 0x40, 1);
         }
     }
     Reset();
@@ -57,17 +57,17 @@ CarInput::CarInput(HWND window, void* unused)
 // FUNCTION: RALLYTROPHY 0x458820
 CarInput::~CarInput()
 {
-    if (effect70) {
-        effect70->Stop();
+    if (frictionEffect) {
+        frictionEffect->Stop();
     }
-    if (effect6c) {
-        effect6c->Stop();
+    if (springEffect) {
+        springEffect->Stop();
     }
-    if (effect74) {
-        effect74->Stop();
+    if (rumbleEffect) {
+        rumbleEffect->Stop();
     }
-    if (effect78) {
-        effect78->Stop();
+    if (slowRumbleEffect) {
+        slowRumbleEffect->Stop();
     }
     if (g_controllerInput) {
         g_controllerInput->Unacquire();
@@ -106,17 +106,17 @@ void CarInput::Reset()
 // FUNCTION: RALLYTROPHY 0x4588d0
 void CarInput::StopEffects()
 {
-    if (effect70) {
-        effect70->SetParameters(0, 0, 0);
+    if (frictionEffect) {
+        frictionEffect->SetParameters(0, 0, 0);
     }
-    if (effect6c) {
-        effect6c->SetParameters(0, 0, 0);
+    if (springEffect) {
+        springEffect->SetParameters(0, 0, 0);
     }
-    if (effect74) {
-        effect74->SetParameters(0, 0, 0);
+    if (rumbleEffect) {
+        rumbleEffect->SetParameters(0, 0, 0);
     }
-    if (effect78) {
-        effect78->SetParameters(0, 0, 0);
+    if (slowRumbleEffect) {
+        slowRumbleEffect->SetParameters(0, 0, 0);
     }
     feedback = 0;
     timerA = 0;
@@ -231,7 +231,7 @@ void CarInput::RequestReset()
 }
 
 // FUNCTION: RALLYTROPHY 0x458ac0
-void CarInput::StepFollowedPlayer(int delta)
+void CarInput::RequestGearStep(int delta)
 {
     step += delta;
 }
@@ -243,17 +243,17 @@ void CarInput::UpdateDemo()
     step = 0;
     gearRequest = -10;
     if (g_controllerInput && g_controllerInput->Poll(this, 1)) {
-        if (effect70) {
-            effect70->Start();
+        if (frictionEffect) {
+            frictionEffect->Start();
         }
-        if (effect6c) {
-            effect6c->Start();
+        if (springEffect) {
+            springEffect->Start();
         }
-        if (effect74) {
-            effect74->Start();
+        if (rumbleEffect) {
+            rumbleEffect->Start();
         }
-        if (effect78) {
-            effect78->Start();
+        if (slowRumbleEffect) {
+            slowRumbleEffect->Start();
         }
     }
 }
@@ -370,15 +370,15 @@ Car* car = carPtr;
             } else if (w < 0) {
                 w = 0;
             }
-            float x = (0, car->spring[1].compress);
+            float x = (0, car->spring[1].length);
             float lateral = (car->spring[1].rest - x) * car->spring[1].springConst;
             if (BITS(x) < BITS(car->spring[1].limit)) {
-                lateral += (car->spring[1].limit - x) * car->spring[1].dampRate;
+                lateral += (car->spring[1].limit - x) * car->spring[1].bumperConst;
             }
-            float y = (0, car->spring[0].compress);
+            float y = (0, car->spring[0].length);
             float lateral2 = (car->spring[0].rest - y) * car->spring[0].springConst;
             if (BITS(y) < BITS(car->spring[0].limit)) {
-                lateral2 += (car->spring[0].limit - y) * car->spring[0].dampRate;
+                lateral2 += (car->spring[0].limit - y) * car->spring[0].bumperConst;
             }
             float d = lateral2 - lateral;
             float q = d / (car->body->mass * 2.4525f);
@@ -392,12 +392,12 @@ Car* car = carPtr;
             } else if (t > 10000) {
                 t = 10000;
             }
-            if (fireA && effect6c) {
-                effect6c->SetParameters(t >> 1, w, w);
+            if (fireA && springEffect) {
+                springEffect->SetParameters(t >> 1, w, w);
             }
             w >>= 1;
-            if (fireB && effect70) {
-                effect70->SetParameters(w, w, 0);
+            if (fireB && frictionEffect) {
+                frictionEffect->SetParameters(w, w, 0);
             }
             float suspension = (car->wheel[1].ffFriction + car->wheel[0].ffFriction) * 0.5f;
             float speed = car->body->vel.Length();
@@ -437,25 +437,25 @@ Car* car = carPtr;
                     p1 = (int)f1;
                 }
             }
-            if (fireA && effect74) {
-                effect74->SetParameters(p1, p2, 0);
+            if (fireA && rumbleEffect) {
+                rumbleEffect->SetParameters(p1, p2, 0);
             }
-            if (fireB && effect78) {
-                effect78->SetParameters(rumble, period * 2, 0);
+            if (fireB && slowRumbleEffect) {
+                slowRumbleEffect->SetParameters(rumble, period * 2, 0);
             }
         }
         if (g_controllerInput->Poll(this, 1)) {
-            if (effect70) {
-                effect70->Start();
+            if (frictionEffect) {
+                frictionEffect->Start();
             }
-            if (effect6c) {
-                effect6c->Start();
+            if (springEffect) {
+                springEffect->Start();
             }
-            if (effect74) {
-                effect74->Start();
+            if (rumbleEffect) {
+                rumbleEffect->Start();
             }
-            if (effect78) {
-                effect78->Start();
+            if (slowRumbleEffect) {
+                slowRumbleEffect->Start();
             }
         }
     }

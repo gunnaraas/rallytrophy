@@ -58,18 +58,18 @@ Read in this order:
 | Type | Name in the reader | Meaning |
 |---|---|---|
 | string | name | see below |
-| i32 | value | parent: 0 = none; N = the N-th child of HIERARCHY that is **not a SCENE**, counted from 1. The parent stands before its child |
+| i32 | parent | parent: 0 = none; N = the N-th child of HIERARCHY that is **not a SCENE**, counted from 1. The parent stands before its child |
 | float[16] | transform | matrix, row by row: right xyz 0, up xyz 0, forward xyz 0, 0 0 0 1. Row vectors are multiplied from the left: `p' = p.x * row0 + p.y * row1 + p.z * row2 + position` |
-| vec3 | first | position, relative to the parent, m |
-| vec3 | second | offset added to all vertices of the mesh; 0 in all files (one light has a rest of 1e-6) |
+| vec3 | position | position, relative to the parent, m |
+| vec3 | meshOffset | offset added to all vertices of the mesh; 0 in all files (one light has a rest of 1e-6) |
 | i32 | flags | value 1: the sphere below is valid, value 2: the box is valid, so 3 = both. 3 for meshes; not used for lights and cameras |
-| vec3, float | third, scalar | centre and radius of the sphere around the part |
-| vec3, vec3 | fourth, fifth | smallest and largest corner of the box |
+| vec3, float | center, radius | centre and radius of the sphere around the part |
+| vec3, vec3 | min, max | smallest and largest corner of the box |
 
-- The game ignores the first three numbers of the fourth row of `transform` (0 in all files) and takes `first` for the position.
+- The game ignores the first three numbers of the fourth row of `transform` (0 in all files) and takes `position` for it.
 - A mesh may be scaled: the length of each row is the scale. The game divides the rows by it and multiplies the vertices with it.
 - If neither value is in `flags` the game computes box and sphere from the vertices.
-- Every file has one SCENE, the first child. The game skips it. It has `value` 0 too; its `flags` and its last 12 bytes can be rubbish of the exporter.
+- Every file has one SCENE, the first child. The game skips it. It has `parent` 0 too; its `flags` and its last 12 bytes can be rubbish of the exporter.
 
 Behind the part record, by the tag of the chunk:
 

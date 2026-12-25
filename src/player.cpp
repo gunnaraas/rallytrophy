@@ -124,11 +124,11 @@ Player::Player(int a, int remote)
     Init();
     id = a;
     if (remote) {
-        roundState = 2;
+        kind = 2;
         isHost = 0;
         local = 0;
     } else {
-        roundState = 0;
+        kind = 0;
     }
 }
 
@@ -142,7 +142,7 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
     isHost = host;
     local = isLocal;
     CopyWideToAnsi(name, playerName, 0x1e);
-    roundState = 0;
+    kind = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x490b90
@@ -150,7 +150,7 @@ Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 Player::Player(int unused)
 {
     Init();
-    roundState = 1;
+    kind = 1;
     isHost = 0;
     local = 0;
 }
@@ -159,12 +159,12 @@ Player::Player(int unused)
 // SYMBOL: ??0Player@@QAE@W4PlayerKind@@H@Z
 // AI opponent: name, nationality, car model and skill tables come from
 // data/settings/cpuNN.ini (NN = index, 1-based).
-Player::Player(PlayerKind kind, int index)
+Player::Player(PlayerKind tag, int index)
 {
     Init();
     isHost = 0;
     local = 0;
-    roundState = 3;
+    kind = 3;
     aiTable = new float[50];
     g_cpuIniPath[0x11] = '0' + index / 10;
     g_cpuIniPath[0x12] = '0' + index % 10;
@@ -234,7 +234,7 @@ void Player::SetName(const char* newName)
 void Player::Init()
 {
     InitializeCriticalSection(&section);
-    bestLapTime = 0;
+    timeDifference = 0;
     aiTable = 0;
     ai = 0;
     name[0] = 0;
@@ -245,12 +245,12 @@ void Player::Init()
     authFlags = 0;
     challengeEnd = 0;
     leaveAnnounced = 1;
-    roundState = 0;
+    kind = 0;
     id = 0;
     state = 0;
     loadProgress = 0;
     lagLevel = 0;
-    ping = 0;
+    sampleAgeLevel = 0;
     remoteMask = 0;
     setupReceived = 0;
     ghosted = 0;
@@ -266,7 +266,7 @@ void Player::Init()
     stageTimes = 0;
     minClockOffset = 10000;
     maxClockOffset = 0;
-    hostClockOffset = 0;
+    averageClockOffset = 0;
     reportedClockOffset = 0;
     ResetRallyProgress();
     ClearChampionship();
@@ -308,7 +308,7 @@ int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 // History: analysis/history/player.md
 void Player::CreateCar()
 {
-    if (car || roundState == 3) {
+    if (car || kind == 3) {
         return;
     }
     if (g_race.arcadeMode && !g_race.networkGame) {
@@ -327,7 +327,7 @@ void Player::CreateCar()
         if (a > g_opponentEffectLimit[index]) a = g_opponentEffectLimit[index];
         setup = &g_game->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
     }
-    if (roundState == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
+    if (kind == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, carModel, index, b, flag, a, mode);
     car = c;
     c->player = this;
@@ -344,15 +344,15 @@ void Player::ResetRaceState()
         ring[i] = 0;
     }
     ringPos = 0;
-    hostClockOffset = 0;
+    averageClockOffset = 0;
     maxClockOffset = 0;
     minClockOffset = 0;
     reportedClockOffset = 0;
     Unlock();
     Car* c = car;
     c->ResetState();
-    if (roundState != 2) {
-        c->SetMaterialMode(0);
+    if (kind != 2) {
+        c->SetTransparent(0);
     }
     c->throttle = 0;
     c->SetBrake(1.0f);
@@ -361,7 +361,7 @@ void Player::ResetRaceState()
     c->analog = 1;
     remoteMask = 0;
     lagLevel = 0;
-    ping = 0;
+    sampleAgeLevel = 0;
     ghosted = 0;
     ghostTime = -60000;
 }
@@ -372,7 +372,7 @@ void Player::ClearGhosted()
     ghosted = 0;
     ghostTime = -60000;
     if (car) {
-        car->SetMaterialMode(0);
+        car->SetTransparent(0);
     }
 }
 
@@ -386,7 +386,7 @@ void Player::ResetStageTimes()
     laps = 0;
     remoteMask = 0;
     lagLevel = 0;
-    ping = 0;
+    sampleAgeLevel = 0;
     stagePlace = 0;
     maxSpeed = 0;
     stageTimes = 0;
@@ -588,11 +588,11 @@ void Player::ApplyReceivedSamples(int time)
         int delta = time - latest;
         ring[ringPos] = delta;
         ringPos = (ringPos + 1) & 7;
-        hostClockOffset = 0;
+        averageClockOffset = 0;
         for (int i = 0; i < 8; i++) {
-            hostClockOffset += ring[i];
+            averageClockOffset += ring[i];
         }
-        hostClockOffset = hostClockOffset >> 3;
+        averageClockOffset = averageClockOffset >> 3;
         if (delta > maxClockOffset) {
             maxClockOffset = delta;
         }
@@ -612,7 +612,7 @@ void Player::ApplyReceivedSamples(int time)
             SetGhosted(1, sent);
         }
         samples.time = newest;
-        car->EnableTyreTracks();
+        car->SuspendEffects();
         car->SetState(best);
         int dt = time - newest;
         if (dt > 300) {
@@ -638,7 +638,7 @@ void Player::ApplyReceivedSamples(int time)
             }
             car->EndFrame();
         }
-        car->DisableTyreTracks();
+        car->ResumeEffects();
     }
     if (samples.lastFix.value[0] > samples.lastFixTime) {
         samples.lastFixTime = samples.lastFix.value[0];
@@ -741,16 +741,16 @@ void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* t
 {
     float dt = to->time - from->time;
     float inv = 1.0f / dt;
-    float a0 = from->value[0] * K255;
-    float a1 = from->value[1] * K255;
-    float a2 = from->value[2] * K255;
-    float a3 = from->value[3] * K255;
-    float a4 = from->value[4] - 128; a4 *= K127;
-    float b0 = to->value[0] * K255;
-    float b1 = to->value[1] * K255;
-    float b2 = to->value[2] * K255;
-    float b3 = to->value[3] * K255;
-    float b4 = to->value[4] - 128; b4 *= K127;
+    float a0 = from->controls[0] * K255;
+    float a1 = from->controls[1] * K255;
+    float a2 = from->controls[2] * K255;
+    float a3 = from->controls[3] * K255;
+    float a4 = from->controls[4] - 128; a4 *= K127;
+    float b0 = to->controls[0] * K255;
+    float b1 = to->controls[1] * K255;
+    float b2 = to->controls[2] * K255;
+    float b3 = to->controls[3] * K255;
+    float b4 = to->controls[4] - 128; b4 *= K127;
     float s0 = (b0 - a0) * inv;
     float s1 = (b1 - a1) * inv;
     float s2 = (b2 - a2) * inv;

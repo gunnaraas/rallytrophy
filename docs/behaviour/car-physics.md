@@ -20,7 +20,7 @@ Units: metres, seconds, kilograms, newtons, radians; time counters in ms. Order 
 | State | Where | Class |
 |---|---|---|
 | position, rotation (matrix and quaternion), `linMom`, `angMom`, `vel`, `angVel`, forces | [car_body.h](../../include/car_body.h) | `CarBody` |
-| `compress`, spring speed, `load` | [car.h](../../include/car.h) | `CarSpring`, `spring[4]`; `load` also in `Wheel` |
+| `length`, spring speed, `load` | [car.h](../../include/car.h) | `CarSpring`, `spring[4]`; `load` also in `Wheel` |
 | `spin` (rad/s), `latSlipState`, `lonSlipState`, damage | [wheel.h](../../include/wheel.h) | `Wheel`, `wheel[4]` |
 | `engineSpeed` (rpm), gear, clutch, shift state | [drivetrain.cpp](../../src/drivetrain.cpp) | `Drivetrain` |
 
@@ -80,19 +80,19 @@ The matrix of a quaternion ([quat.cpp](../../src/quat.cpp)), rows right, up, for
     2(xz - yw)        2(yz + xw)        1 - 2(xx + yy)
 
 `inertia` is the inverse inertia in world axes: local axes, scaled by the inverse of the three moments, turned back. The moments are `MomentOfInertia * Mass`.
-`offset` is `CenterOfMass`; the member is called `up` in the source. `PointVel` does not contain `vel`.
+`offset` is `CenterOfMass` (`CarBody::centerOfMass`). `PointVel` does not contain `vel`.
 
 ## Suspension
 
 `ApplySuspensionForces`, `UpdateWheelContact` in [car_physics.cpp](../../src/car_physics.cpp).
 
-    f = (rest - compress) * springConst + (vel < 0 ? rebound : bump) * vel          vel > 0: the wheel moves up
-    if compress < limit:  f += (limit - compress) * dampRate          (rubber stop: BumperLength, BumperConst)
-    f += roll bar         front left  + k (compress1 - compress0),  front right the negative
-                          rear left   + k (compress2 - compress3),  rear right the negative
+    f = (rest - length) * springConst + (vel < 0 ? rebound : bump) * vel          vel > 0: the wheel moves up
+    if length < limit:  f += (limit - length) * bumperConst          (rubber stop: BumperLength, BumperConst)
+    f += roll bar         front left  + k (length1 - length0),  front right the negative
+                          rear left   + k (length2 - length3),  rear right the negative
     f = max(f, 0)         applied along the body's up axis at spring.anchor;  load = f
 
-`compress` is the distance from the top of the travel: a small value is a compressed spring. The anchor is the place of the wheel in the model. A wheel in the air has `load = 0`.
+`length` is the distance from the top of the travel: a small value is a compressed spring. The anchor is the place of the wheel in the model. A wheel in the air has `load = 0`.
 The travel of a standing car, used for camber and placing, is `static = rest - (mass * 9.81 / 4) / springConst`.
 
 Contact of a wheel: a sphere of radius `0.45 * tireWidth` is cast down along the body's up axis from above the wheel. With the hit distance `dist` (from the wheel's top position, counted for the bottom of the sphere):
@@ -111,7 +111,7 @@ Contact of a wheel: a sphere of radius `0.45 * tireWidth` is cast down along the
 | else, ground <= stop | ground | (ground - previous) / dt | if active |
 | else | stop | the same, limited to 0..10 | if active |
 
-If the cast found nothing the speed is 0 in the last two rows. `compress = top - height`. The hit triangle gives the normal, the surface and the roughness; if none is found within the sphere plus 0.01 m the wheel has no contact.
+If the cast found nothing the speed is 0 in the last two rows. `length = top - height`. The hit triangle gives the normal, the surface and the roughness; if none is found within the sphere plus 0.01 m the wheel has no contact.
 
 ## Tyres
 
@@ -201,9 +201,9 @@ For the force feedback only ([platform.md](platform.md#force-feedback)), with `F
 
 **Rotation**, `IntegrateSpin`:
 
-    I = inertia + (driven wheel: reactionTorque * driveShare / 2)
+    I = inertia + (driven wheel: inertiaAtWheels * driveShare / 2)
     spin += (driveTorque * driveShare / 2 - (torqueB.z + lonForce) * r) / I * dt
-    then toward 0, never past it, by (rollingResistance * r + extraTorque) / I * dt          (extraTorque = brake)
+    then toward 0, never past it, by (rollingResistance * r + brakingTorque) / I * dt
 
 ## Brakes
 
@@ -223,7 +223,7 @@ For the force feedback only ([platform.md](platform.md#force-feedback)), with `F
     drag           = -n * engineFriction
     engineTorque   = (TorqueAtRpm(n) - drag) * throttleEff + drag
     drive torque   = R * engineTorque * clutch * (1 - 0.2 * damageDriveshaft)
-    reactionTorque = endRatio² * inertiaDriveShaft + R² * gearInertia + (1 - 0.2 * damageDriveshaft) * clutch * inertiaEngine * R²
+    inertiaAtWheels = endRatio² * inertiaDriveShaft + R² * gearInertia + (1 - 0.2 * damageDriveshaft) * clutch * inertiaEngine * R²
 
 - **Curve**: Catmull-Rom between the points; straight in the last part and beyond it. In the first part `t0 + (t1 - t0) * n / n1`: straight, as if the first point stood at 0 rpm.
 - **Driven wheels**: `driveType` is a bit mask, 1 rear, 2 front, 3 both. Shipped cars drive either the front or the rear axle.
@@ -277,7 +277,7 @@ So the wheel on the inside of the curve has the "Out" angle. The keys `SteeringL
 
 **Camber**, with `st` = travel of the standing car:
 
-    camber = CamberAngle + (compress < st ? (st - compress) / st * TravelUp : (compress - st) / (suspMax - st) * TravelDown)
+    camber = CamberAngle + (length < st ? (st - length) / st * TravelUp : (length - st) / (suspMax - st) * TravelDown)
 
 The up axis of the wheel is tilted by `camber` toward the middle of the car (negative = outward). For a solid rear axle instead: tilt of the axle `atan((y2 - y3) / (x2 - x3))` for both wheels, and `RearCamberAngle` with the
 **opposite sign** (negative = toward the middle).

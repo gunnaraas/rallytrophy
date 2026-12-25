@@ -19,67 +19,67 @@ struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 
 
 
 // FUNCTION: RALLYTROPHY 0x40b8d0
-TimedLists::TimedLists()
+NearbyLists::NearbyLists()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x40b930
-TimedLists::~TimedLists()
+NearbyLists::~NearbyLists()
 {
 }
 
 // 2026-12-24 (iteration 341): the entries are the cell's StageBase objects (Stage::FillCells) and their nodes go to the draw context's roots; TimedItem and
 // GrowArray were views of the two. Previous lines: commit 14e29c31.
-static __forceinline void AddHandles(std::vector<TimedEntry>& v, DrawContext* out)
+static __forceinline void AddHandles(std::vector<NearbyEntry>& v, DrawContext* out)
 {
-    for (std::vector<TimedEntry>::iterator it = v.begin(); it != v.end(); ++it) {
-        SceneNode* node = ((StageBase*)it->ptr)->node;
+    for (std::vector<NearbyEntry>::iterator it = v.begin(); it != v.end(); ++it) {
+        SceneNode* node = ((StageBase*)it->entry)->node;
         out->roots.Add(node);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x40b9b0
-void TimedLists::Collect(DrawContext* out)
+void NearbyLists::Collect(DrawContext* out)
 {
-    AddHandles(b, out);
-    AddHandles(a, out);
+    AddHandles(blocks, out);
+    AddHandles(objects, out);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bb40
-void TimedLists::InsertA(int ptr, float key)
+void NearbyLists::InsertObject(int ptr, float key)
 {
-    std::vector<TimedEntry>::iterator it = a.begin();
-    while (it != a.end() && it->key <= key) ++it;
-    TimedEntry e = { ptr, key };
-    a.insert(it, e);
+    std::vector<NearbyEntry>::iterator it = objects.begin();
+    while (it != objects.end() && it->distance <= key) ++it;
+    NearbyEntry e = { ptr, key };
+    objects.insert(it, e);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bd30
-void TimedLists::InsertB(int ptr, float key)
+void NearbyLists::InsertBlock(int ptr, float key)
 {
-    std::vector<TimedEntry>::iterator it = b.begin();
-    while (it != b.end() && it->key <= key) ++it;
-    TimedEntry e = { ptr, key };
-    b.insert(it, e);
+    std::vector<NearbyEntry>::iterator it = blocks.begin();
+    while (it != blocks.end() && it->distance <= key) ++it;
+    NearbyEntry e = { ptr, key };
+    blocks.insert(it, e);
 }
 
 // FUNCTION: RALLYTROPHY 0x40bf20
-void TimedLists::PushC(int v)
+void NearbyLists::AddColModel(int v)
 {
-    c.push_back(v);
+    colModels.push_back(v);
 }
 
 // FUNCTION: RALLYTROPHY 0x40c0d0
-void TimedLists::PushD(int v)
+void NearbyLists::AddResetPoint(int v)
 {
-    d.push_back(v);
+    resetPoints.push_back(v);
 }
 
 
 // FUNCTION: RALLYTROPHY 0x40c280
-void TimedLists::PushE(int v)
+void NearbyLists::AddPaceNote(int v)
 {
-    e.push_back(v);
+    paceNotes.push_back(v);
 }
 
 // FUNCTION: RALLYTROPHY 0x40c430

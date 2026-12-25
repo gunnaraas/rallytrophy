@@ -130,12 +130,12 @@ void AIDriver::ScanObstacles()
     ownFwd.z = own->local.m[10];
     ownFwd.y = own->local.m[9];
     obstacleAhead = 0;
-    for (unsigned i = 0; i < listeners.size(); i++) {
+    for (unsigned i = 0; i < opponents.size(); i++) {
         // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3
         // dir(*(Vec3*)&forward);`.
         Vec3 dir(forward);
         Normalize(dir);
-        Car* oc = listeners[i]->car;
+        Car* oc = opponents[i]->car;
         CarBody* ownBody = ownCar->body;
         rel = oc->body->position - ownBody->position;
         rel.y = 0;
@@ -251,7 +251,7 @@ void AIDriver::AvoidObstacles()
     q = axis.y * axis.y + q;
     float len2 = (float)sqrt(q);
     ScaleVec(axis, 1.0f / len2);
-    for (i = 0; i < listeners.size(); i++) {
+    for (i = 0; i < opponents.size(); i++) {
         if (obstacles[i].valid) {
             Vec3 t(toPathPoint);
             t.y = 0.0f;
@@ -271,7 +271,7 @@ void AIDriver::AvoidObstacles()
         return;
     }
 
-    for (i = 0; i < listeners.size(); i++) {
+    for (i = 0; i < opponents.size(); i++) {
         if (obstacles[i].valid && obstacles[i].side != 1) {
             Vec3 p;
             Vec3 rs = obstacles[i].position - car->body->position;
@@ -296,7 +296,7 @@ void AIDriver::AvoidObstacles()
         float f;
         again = 0;
         int idx = scanIndex;
-        leftSum += ObstacleSideDistance(&obstacles[idx], &dir, 1);
+        leftSum += ObstacleSideDeviation(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
             dir.x = 0.0f;
@@ -312,7 +312,7 @@ void AIDriver::AvoidObstacles()
         }
         best2 = 1000.0f;
         int calls = 0;
-        for (i = 0; i < listeners.size(); i++) {
+        for (i = 0; i < opponents.size(); i++) {
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->leftDone && (o->side == 2 || o->side == 1)) {
@@ -338,13 +338,13 @@ void AIDriver::AvoidObstacles()
                 dotA1 += nz * axis.z;
                 dotA1 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[scanIndex]->local) {
+            if (best2 <= f && !opponents[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[scanIndex]->local) {
+            if (!opponents[scanIndex]->local) {
                 scanIndex = i;
                 best2 = f;
             } else {
@@ -364,7 +364,7 @@ void AIDriver::AvoidObstacles()
     do {
         float f;
         again = 0;
-        rightSum += ObstacleSideDistance(&obstacles[scanIndex], &dir, 0);
+        rightSum += ObstacleSideDeviation(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
             dir.x = 0.0f;
@@ -380,7 +380,7 @@ void AIDriver::AvoidObstacles()
         }
         best2 = 1000.0f;
         int calls = 0;
-        for (i = 0; i < listeners.size(); i++) {
+        for (i = 0; i < opponents.size(); i++) {
             Obstacle* o = &obstacles[i];
             f = -1.0f;
             if (o->valid && !o->rightDone && (o->side == 3 || o->side == 1)) {
@@ -406,13 +406,13 @@ void AIDriver::AvoidObstacles()
                 dotA2 += nz * axis.z;
                 dotA2 += n.y * axis.y;
             }
-            if (best2 <= f && !listeners[scanIndex]->local) {
+            if (best2 <= f && !opponents[scanIndex]->local) {
                 continue;
             }
             if (f == -1.0f) {
                 continue;
             }
-            if (!listeners[scanIndex]->local) {
+            if (!opponents[scanIndex]->local) {
                 scanIndex = i;
                 best2 = f;
             } else {
@@ -433,13 +433,13 @@ void AIDriver::AvoidObstacles()
     if (right < dotA1 + dotV1) {
         avoidSteer = dotA2;
         avoidSide = 2;
-        if (dotA2 < 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
+        if (dotA2 < 0.0f && (!opponents[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             avoidSteer = 0.0f;
         }
     } else {
         avoidSteer = -dotA1;
         avoidSide = 1;
-        if (avoidSteer > 0.0f && (!listeners[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
+        if (avoidSteer > 0.0f && (!opponents[scanIndex]->local || car->body->vel.Length() < 5.0f)) {
             avoidSteer = 0.0f;
         }
     }
@@ -451,13 +451,13 @@ void AIDriver::AvoidObstacles()
     }
     // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
     if (limit < avoidSteer) {
-        if (!CanOvertake(listeners[scanIndex])) {
+        if (!CanOvertake(opponents[scanIndex])) {
             avoidSteer = 0.1f;
-        } else if (!listeners[scanIndex]->local) {
+        } else if (!opponents[scanIndex]->local) {
             avoidSteer = 0.1f;
         }
     } else if (avoidSteer < -limit) {
-        if (!CanOvertake(listeners[scanIndex]) || !listeners[scanIndex]->local) {
+        if (!CanOvertake(opponents[scanIndex]) || !opponents[scanIndex]->local) {
             avoidSteer = -0.1f;
         }
     }
@@ -572,7 +572,7 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 // posCar`.
 // 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/ai_obstacles.md
-float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
+float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
     // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
@@ -580,9 +580,9 @@ float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
     CarBody* own = car->body;
     Vec3 c;
     if (side) {
-        c.x = own->boundsA.b.x;
-        c.z = own->boundsA.b.z;
-        c.y = own->boundsA.a.y;
+        c.x = own->ownBounds.max.x;
+        c.z = own->ownBounds.max.z;
+        c.y = own->ownBounds.min.y;
         Car* xformCar = player->car;
         CarBody* body = xformCar->body;
         const float* matrix = body->local.m;
@@ -594,9 +594,9 @@ float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
         c.y = c.y + pos->y;
         c.z = c.z + pos->z;
     } else {
-        c.x = own->boundsA.a.x;
-        c.z = own->boundsA.b.z;
-        c.y = own->boundsA.a.y;
+        c.x = own->ownBounds.min.x;
+        c.z = own->ownBounds.max.z;
+        c.y = own->ownBounds.min.y;
         Car* xformCar = player->car;
         CarBody* body = xformCar->body;
         const float* matrix = body->local.m;
@@ -673,9 +673,9 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
     for (int ix = 0; ix < 2; ix++)
         for (int iy = 0; iy < 2; iy++)
             for (int iz = 0; iz < 2; iz++) {
-                if (!ix) ob->corners[n].x = src->boundsA.a.x; else ob->corners[n].x = src->boundsA.b.x;
-                if (!iy) ob->corners[n].y = src->boundsA.a.y; else ob->corners[n].y = src->boundsA.b.y;
-                if (!iz) ob->corners[n].z = src->boundsA.a.z; else ob->corners[n].z = src->boundsA.b.z;
+                if (!ix) ob->corners[n].x = src->ownBounds.min.x; else ob->corners[n].x = src->ownBounds.max.x;
+                if (!iy) ob->corners[n].y = src->ownBounds.min.y; else ob->corners[n].y = src->ownBounds.max.y;
+                if (!iz) ob->corners[n].z = src->ownBounds.min.z; else ob->corners[n].z = src->ownBounds.max.z;
                 n++;
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.

@@ -24,13 +24,13 @@
 inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
     Sprite* material = chunk->material;
-    if (material->destBlend != 1 && !(material->flags & 0x4000) && (!zero || !(material->flags & 0x2000))) {
+    if (material->destBlend != 1 && !(material->flags & 0x4000) && (!noBlending || !(material->flags & 0x2000))) {
         if (material->drawLast)
-            c.push_back(chunk);
+            drawLast.push_back(chunk);
         else
-            b.push_back(chunk);
+            transparent.push_back(chunk);
     } else {
-        a.push_back(chunk);
+        opaque.push_back(chunk);
     }
 }
 
@@ -89,7 +89,7 @@ ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size
     glow->chunks.push_back(chunk);
     glow->ComputeBoundsAndSphere();
     meshes.Insert(glow, 0);
-    boundsA = glow->bounds;
+    ownBounds = glow->bounds;
     delete glow;
 }
 
@@ -118,7 +118,7 @@ void ModelObject::UpdateBoundsFromMesh()
     MeshNode* mesh = meshes.FindByRadius(0);
     if (mesh) {
         mesh->ComputeBoundsAndSphere();
-        boundsA = mesh->bounds;
+        ownBounds = mesh->bounds;
     }
 }
 
@@ -129,33 +129,33 @@ void ModelObject::UpdateBoundsFromMesh()
 // inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
 void ModelObject::UpdateBounds()  // 0xc
 {
-    boundsB = boundsA;
+    treeBounds = ownBounds;
     if (firstChild) {
         unsigned short savedWord = GetFpuControlWord();
         for (SceneNode* node = firstChild; node; node = node->next)
             node->UpdateBounds();
         for (SceneNode* child = firstChild; child; child = child->next) {
-            if ((child->flags & 4) && (child->boundsB.flags & 2)) {
-                if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
-                if (child->boundsB.a.y < boundsB.a.y) boundsB.a.y = child->boundsB.a.y;
-                if (child->boundsB.a.z < boundsB.a.z) boundsB.a.z = child->boundsB.a.z;
-                if (child->boundsB.b.x > boundsB.b.x) boundsB.b.x = child->boundsB.b.x;
-                if (child->boundsB.b.y > boundsB.b.y) boundsB.b.y = child->boundsB.b.y;
-                if (child->boundsB.b.z > boundsB.b.z) boundsB.b.z = child->boundsB.b.z;
+            if ((child->flags & 4) && (child->treeBounds.flags & 2)) {
+                if (child->treeBounds.min.x < treeBounds.min.x) treeBounds.min.x = child->treeBounds.min.x;
+                if (child->treeBounds.min.y < treeBounds.min.y) treeBounds.min.y = child->treeBounds.min.y;
+                if (child->treeBounds.min.z < treeBounds.min.z) treeBounds.min.z = child->treeBounds.min.z;
+                if (child->treeBounds.max.x > treeBounds.max.x) treeBounds.max.x = child->treeBounds.max.x;
+                if (child->treeBounds.max.y > treeBounds.max.y) treeBounds.max.y = child->treeBounds.max.y;
+                if (child->treeBounds.max.z > treeBounds.max.z) treeBounds.max.z = child->treeBounds.max.z;
             }
         }
         {
-            Vec3 half = boundsB.b - boundsB.a;
+            Vec3 half = treeBounds.max - treeBounds.min;
             half *= 0.5f;
-            boundsB.d = half.Length();
-            boundsB.c = boundsB.b;
-            SceneBounds& bounds = boundsB; // fakematch: 2026-12-24 the flags byte is addressed through the bounds block ([edi+0x2c]), not `this`
+            treeBounds.radius = half.Length();
+            treeBounds.center = treeBounds.max;
+            SceneBounds& bounds = treeBounds; // fakematch: 2026-12-24 the flags byte is addressed through the bounds block ([edi+0x2c]), not `this`
             bounds.flags |= 3;
         }
-        boundsB.c += boundsB.a;
-        boundsB.c.x *= 0.5f;
-        boundsB.c.y *= 0.5f;
-        boundsB.c.z *= 0.5f;
+        treeBounds.center += treeBounds.min;
+        treeBounds.center.x *= 0.5f;
+        treeBounds.center.y *= 0.5f;
+        treeBounds.center.z *= 0.5f;
         SetFpuControlWord(savedWord);
     }
 }
@@ -184,7 +184,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
     if (queue) {
         int lightState = LightMask();
         if (flags & 4) {
-            Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
+            Vec3 offset = ownBounds.center - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
                 float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
@@ -229,7 +229,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
     SceneNode* owner;
     if (baked) {
         device->ResetWorldMatrix(1);
-        Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
+        Vec3 offset = ownBounds.center - (const Vec3&)camera->world.translation();
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = 0;
     } else {
@@ -286,32 +286,32 @@ void ModelObject::SetBaked(int baked)
             mesh->Translate(&position.x);
             mesh->TransformNormals(local.m);
         }
-        if (!(boundsA.flags & 3)) {
+        if (!(ownBounds.flags & 3)) {
             UpdateBoundsFromMesh();
         } else {
             Vec3 center;
-            X87XformT(&center.x, &boundsA.c.x, local.m, &position.x);
-            boundsA.c = center;
-            boundsA.a = boundsA.c;
-            boundsA.b = boundsA.c;
+            X87XformT(&center.x, &ownBounds.center.x, local.m, &position.x);
+            ownBounds.center = center;
+            ownBounds.min = ownBounds.center;
+            ownBounds.max = ownBounds.center;
             int count2 = meshes.Count();
             for (i = 0; i < count2; i++) {
                 MeshNode* mesh = meshes.At(i);
                 mesh->ComputeBounds();
-                X87XformT(&center.x, &mesh->bounds.c.x, local.m, &position.x);
-                mesh->bounds.c = center;
-                if (mesh->bounds.a.x < boundsA.a.x)
-                    boundsA.a.x = mesh->bounds.a.x;
-                if (mesh->bounds.b.x > boundsA.b.x)
-                    boundsA.b.x = mesh->bounds.b.x;
-                if (mesh->bounds.a.y < boundsA.a.y)
-                    boundsA.a.y = mesh->bounds.a.y;
-                if (mesh->bounds.b.y > boundsA.b.y)
-                    boundsA.b.y = mesh->bounds.b.y;
-                if (mesh->bounds.a.z < boundsA.a.z)
-                    boundsA.a.z = mesh->bounds.a.z;
-                if (mesh->bounds.b.z > boundsA.b.z)
-                    boundsA.b.z = mesh->bounds.b.z;
+                X87XformT(&center.x, &mesh->bounds.center.x, local.m, &position.x);
+                mesh->bounds.center = center;
+                if (mesh->bounds.min.x < ownBounds.min.x)
+                    ownBounds.min.x = mesh->bounds.min.x;
+                if (mesh->bounds.max.x > ownBounds.max.x)
+                    ownBounds.max.x = mesh->bounds.max.x;
+                if (mesh->bounds.min.y < ownBounds.min.y)
+                    ownBounds.min.y = mesh->bounds.min.y;
+                if (mesh->bounds.max.y > ownBounds.max.y)
+                    ownBounds.max.y = mesh->bounds.max.y;
+                if (mesh->bounds.min.z < ownBounds.min.z)
+                    ownBounds.min.z = mesh->bounds.min.z;
+                if (mesh->bounds.max.z > ownBounds.max.z)
+                    ownBounds.max.z = mesh->bounds.max.z;
             }
         }
         position.x = position.y = position.z = 0;

@@ -120,8 +120,8 @@ ViewManager::ViewManager()
     reset = 1;
     autoZone = 0;
     zone = 0;
-    prevZone = 0;
-    zoneCount = 0;
+    candidateZone = 0;
+    candidateFrames = 0;
     buffer.hits.reserve(0x400);
     SetPoint(GetInCarLookAt(), 0.0f, -0.1f, 10.0f);
 }
@@ -154,10 +154,10 @@ void ViewManager::SetTarget(Car* car, Stage* s)
 void ViewManager::PlaceCamera()
 {
     CarBody* body = target->body;
-    GetPresetPosition((float*)&eye, (float*)&look);
+    GetPresetPosition((float*)&look, (float*)&eye);
     Vec3* pos = &body->position;
-    G1_Set(smoothEye, eye - *pos);
     G1_Set(smoothLook, look - *pos);
+    G1_Set(smoothEye, eye - *pos);
     reset = 1;
     // 2026-12-18 (iteration 270): was FUN_00456b10(0) (previous text: commit d47d37b).
     UpdatePose(0);
@@ -171,13 +171,13 @@ void ViewManager::SelectView(int v)
     if (v == -1) {
         autoZone = 1;
         zone = 0;
-        prevZone = 0;
+        candidateZone = 0;
         if (!localPlayer && view == 8)
             view = 7;
     } else {
         autoZone = 0;
         zone = 0;
-        prevZone = 0;
+        candidateZone = 0;
         view = v;
         PlaceCamera();
         if (v == 8 && target) {
@@ -194,7 +194,7 @@ done:
 
 // FUNCTION: RALLYTROPHY 0x456820
 // original: FUN_00456820
-// Cheap per-frame follow: eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
+// Follow step (every 4 ms car step): eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
 // Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
 // History: analysis/history/view_manager.md
@@ -202,18 +202,18 @@ void ViewManager::UpdateFollowCamera(float dt)
 {
     CarBody* body = target->body;
     if (!autoZone || !zone) {
-        Vec3 e, l;
-        GetPresetPosition((float*)&e, (float*)&l);
+        Vec3 l, e;
+        GetPresetPosition((float*)&l, (float*)&e);
         float stiffness = CameraTable::presets[view].stiffness;
         dt = (float)pow(stiffness, dt);
         dt = 1.0f - dt;
         Vec3* pos = &body->position;
-        e -= *pos;
         l -= *pos;
-        smoothEye += (e - smoothEye) * dt;
+        e -= *pos;
         smoothLook += (l - smoothLook) * dt;
-        G1_Set(eye, *pos + smoothEye);
+        smoothEye += (e - smoothEye) * dt;
         G1_Set(look, *pos + smoothLook);
+        G1_Set(eye, *pos + smoothEye);
     }
 }
 
@@ -228,13 +228,13 @@ void ViewManager::UpdateZone()
         Vec3 position(body->position);
         Camera* z = stage->FindCameraZone(&position.x);
         if (z != zone) {
-            if (z != prevZone) {
-                zoneCount = 0;
-            } else if (++zoneCount > 5) {
+            if (z != candidateZone) {
+                candidateFrames = 0;
+            } else if (++candidateFrames > 5) {
                 reset = 1;
                 hasPrevious = 0;
                 zone = z;
-                zoneCount = 0;
+                candidateFrames = 0;
                 if (z == 0) {
                     if ((rand() & 0xff) > 0x80)
                         view = 8;
@@ -247,7 +247,7 @@ void ViewManager::UpdateZone()
                     autoFov = z->autoFov;
                 }
             }
-            prevZone = z;
+            candidateZone = z;
         }
     }
 }
@@ -637,31 +637,31 @@ void ViewManager::UpdatePose(float dt)
         // A stage camera zone: follow the car with the zone's own camera.
         CarBody* body = car->body;
         G2_P3 local;
-        local.x = body->boundsA.c.x;
-        local.y = body->boundsA.c.y;
-        local.z = body->boundsA.c.z;
-        local.z = body->boundsA.b.z * 0.75f + body->boundsA.a.z * 0.25f;
-        local.y = body->boundsA.b.y * 0.8f + body->boundsA.a.y * 0.2f;
+        local.x = body->ownBounds.center.x;
+        local.y = body->ownBounds.center.y;
+        local.z = body->ownBounds.center.z;
+        local.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
+        local.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
         {
             const float* trans = &body->position.x;
             const float* mtx = body->local.m;
             const float* point = (const float*)&local;
-            float* result = (float*)&eye;
+            float* result = (float*)&look;
             G2_TRANSFORM_ADD();
         }
 
-        look.x = zone->position.x;
-        look.y = zone->position.y;
-        look.z = zone->position.z;
+        eye.x = zone->position.x;
+        eye.y = zone->position.y;
+        eye.z = zone->position.z;
         float zoneFov = zone->Fov(); // 2026-12-17 (iteration 255): was G2_PassFloat(zone->fov)
         // 2026-12-22 (iteration 307): read after the look copy (was before it: commit 75f23497).
         fov = zoneFov;
         if (autoFov) {
-            Vec3 d(eye);
-            d -= look;
+            Vec3 d(look);
+            d -= eye;
             float angle = d.Length();
             if (angle > 1.0f) {
-                angle = target->body->boundsA.d * 3.0f / angle * 1.5707964f;
+                angle = target->body->ownBounds.radius * 3.0f / angle * 1.5707964f;
                 if (angle > zoneFov) {
                     angle = zoneFov;
                 } else if (angle < 0.28274336f) {
@@ -688,7 +688,7 @@ void ViewManager::UpdatePose(float dt)
             {
                 const float* trans = &body->position.x;
                 const float* mtx = body->local.m;
-                const float* point = &body->boundsA.c.x;
+                const float* point = &body->ownBounds.center.x;
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
@@ -703,7 +703,7 @@ void ViewManager::UpdatePose(float dt)
             Vec3 d(look);
             d -= p0;
 #endif
-            d = look;
+            d = eye;
             d.x -= p0.x;
             d.y -= p0.y;
             d.z -= p0.z;
@@ -719,12 +719,12 @@ void ViewManager::UpdatePose(float dt)
             sph.radius = d.Length() * 0.5f;
             Vec3 lo;
             Vec3 hi;
-            lo = look;
-            hi = look;
+            lo = eye;
+            hi = eye;
             {
                 float* l = &lo.x;
                 float* h = &hi.x;
-                const float* cp = &look.x;
+                const float* cp = &eye.x;
                 const float* pp = &p0.x;
                 for (int i = 0; i < 3; i++, cp++) {
                     float a = *cp - 0.1f;
@@ -765,15 +765,15 @@ void ViewManager::UpdatePose(float dt)
                 Vec3 e;
                 hit = p0;
                 hit += d * t;
-                hit.y = look.y;
+                hit.y = eye.y;
                 e.x = hit.x - p0.x;
                 e.y = hit.y - p0.y;
                 e.z = hit.z - p0.z;
                 if (trace->Cast(0.1f, &p0.x, &e.x, 0, 0) < 0.999f) {
-                    look = p0;
-                    look += d * t;
+                    eye = p0;
+                    eye += d * t;
                 } else {
-                    look = hit;
+                    eye = hit;
                 }
             }
         }
@@ -781,9 +781,9 @@ void ViewManager::UpdatePose(float dt)
             // Cockpit view: the head moves with the car's acceleration.
             CarBody* body = target->body;
             Vec3 p = CameraTable::presets[8].position;
-            p.x -= target->vec20b8.x * 0.024f;
-            p.y -= target->vec20b8.y * 0.027f;
-            p.z -= target->vec20b8.z * 0.024f;
+            p.x -= target->cockpitCameraSway.x * 0.024f;
+            p.y -= target->cockpitCameraSway.y * 0.027f;
+            p.z -= target->cockpitCameraSway.z * 0.024f;
             {
                 const float* trans = &body->position.x;
                 const float* mtx = body->local.m;
@@ -792,7 +792,7 @@ void ViewManager::UpdatePose(float dt)
                 G2_TRANSFORM_ADD();
             }
             memcpy(matrix, body->local.m, sizeof(local.m));
-            Vec3 n = -target->vec20b8;
+            Vec3 n = -target->cockpitCameraSway;
             n.x = n.x * 0.1f;
             n.y = 1.0f;
             n.z = n.z * 0.05f + 0.02f;
@@ -888,7 +888,7 @@ void ViewManager::UpdatePose(float dt)
             float* row0 = &local.m[0];
             float* row1 = &local.m[4];
             float* row2 = &local.m[8];
-            G2_UnitDir(row2, eye, position);
+            G2_UnitDir(row2, look, position);
             const float* up = &body->local.m[4];
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
@@ -906,9 +906,9 @@ void ViewManager::UpdatePose(float dt)
     }
     // Look-at camera: right = up x forward, up = forward x right.
     {
-        pos[0] = look.x;
-        pos[1] = look.y;
-        pos[2] = look.z;
+        pos[0] = eye.x;
+        pos[1] = eye.y;
+        pos[2] = eye.z;
         // 2026-12-22 (iteration 291): the rows declared row1, row2, row0 as in view 6. Old lines (commit b6b52a8):
 #if 0
         float* row0 = &local.m[0];
@@ -937,7 +937,7 @@ void ViewManager::UpdatePose(float dt)
         worldUp[0] = 0.0f;
         worldUp[1] = 1.0f;
         worldUp[2] = 0.0f;
-        G2_UnitDir(row2, eye, position);
+        G2_UnitDir(row2, look, position);
         G2_Cross(worldUp, row2, row0);
         G2_NormalizeZXY(row0);
         G2_Cross(row2, row0, row1);
@@ -1055,9 +1055,9 @@ struct G3CameraView {
 // FUNCTION: RALLYTROPHY 0x4578c0
 // forward/right are two float[3] locals, presets[v->view] is indexed directly, fwd[2] is read through volatile.
 // Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
-// and the first product of look[2] in a named temporary.
+// and the first product of eye[2] in a named temporary.
 // History: analysis/history/view_manager.md
-void ViewManager::GetPresetPosition(float* eye, float* look)
+void ViewManager::GetPresetPosition(float* look, float* eye)
 {
     // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
     Car* car;
@@ -1066,12 +1066,12 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     ViewManager* v = this;
     car = v->target;
     if (0 == car) {
-        eye[0] = 0;
-        eye[1] = 0;
-        eye[2] = 100.0f;
         look[0] = 0;
         look[1] = 0;
-        look[2] = 0;
+        look[2] = 100.0f;
+        eye[0] = 0;
+        eye[1] = 0;
+        eye[2] = 0;
         return;
     }
     CarBody* body;
@@ -1081,13 +1081,13 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
             const float* trans = &body->position.x;
             const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[6].lookAt.x;
-            G3_TRANSFORM(point, matrix, eye, trans);
+            G3_TRANSFORM(point, matrix, look, trans);
         }
-        eye = &body->position.x;
+        look = &body->position.x;
         {
             const float* matrix = body->local.m;
             const float* point = &CameraTable::presets[v->view].position.x;
-            G3_TRANSFORM(point, matrix, look, eye);
+            G3_TRANSFORM(point, matrix, eye, look);
         }
         return;
     }
@@ -1115,13 +1115,13 @@ void ViewManager::GetPresetPosition(float* eye, float* look)
     right[2] = -fwd[0];
     right[0] = fwd[2];
 #define P CameraTable::presets[v->view]
-    eye[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
-    eye[1] = P.lookAt.y + body->position.y;
-    eye[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
-    look[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
-    look[1] = P.position.y + body->position.y;
+    look[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
+    look[1] = P.lookAt.y + body->position.y;
+    look[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
+    eye[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
+    eye[1] = P.position.y + body->position.y;
     float fz = fwd[2] * P.position.z;
-    look[2] = fz + right[2] * P.position.x + body->position.z;
+    eye[2] = fz + right[2] * P.position.x + body->position.z;
 #undef P
 }
 
@@ -1164,11 +1164,11 @@ void LoadCameraPresets()
 // 2026-12-03: ~25 more forms (float x local kept for the add + separate dat_74 = pos->x, chained y/z stores, Vec3 copy, double x): best 85 bytes/17 differ (x local + chained y/z, x stored last); none reproduce the fstp st(0) pop.
 // 2026-12-05 rung 10 (~4000 bench compiles): 77 -> 100 bytes (= orig), 29 -> 9 differing. The six globals are preset 7
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
-// Preset 7 follows the viewport position: position = pos, look-at = pos + the configured Camera7 look-at (saved at load).
+// Camera7 (presets[6], hood view) follows the car's hood position: position = pos, look-at = pos + Camera7 look-at from the config.
 // History: analysis/history/view_manager.md
-void ViewManager::SetInCarCamera(void* viewport)
+void ViewManager::SetInCarCamera(void* hoodPosition)
 {
-    const Vec3* pos = (const Vec3*)viewport;
+    const Vec3* pos = (const Vec3*)hoodPosition;
     // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
     // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h (done in iteration 338). Previous lines: commit f36ec135.
     CameraTable::presets[6].position = *pos;

@@ -24,7 +24,7 @@ assert (REPLAY_HEAD.size, REPLAY_PLAYER.size, ANIMAL_LOG.size) == (0x70, 0x1D4, 
 ReplayHead = collections.namedtuple("ReplayHead", "label carModel rally stage difficulty gameMode lapCount date driver "
                                     "otherPlayers damageEnabled networkGame arcadeMode empty")
 ReplayPlayer = collections.namedtuple("ReplayPlayer", "name nationality automaticGears carModel maxSpeed splitTimes results "
-                                      "resultCount stagePlace bestLapTime startSlot snapshot lastTime samples")
+                                      "resultCount stagePlace timeDifference startSlot snapshot lastTime samples")
 Replay = collections.namedtuple("Replay", "head players animalLog")
 
 

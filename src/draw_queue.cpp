@@ -13,28 +13,28 @@ extern int __cdecl DrawCompare(const void* a, const void* b); // 0x4bcd50 (qsort
 DrawQueue::DrawQueue()
 {
     one = 1;
-    zero = 0;
-    a.reserve(0x4000);
-    b.reserve(0x4000);
-    c.reserve(0x4000);
+    noBlending = 0;
+    opaque.reserve(0x4000);
+    transparent.reserve(0x4000);
+    drawLast.reserve(0x4000);
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcb50
 // Draws the sorted opaque list (a) and the transparent list (b) in lockstep, switching texture/matrix on change, then clears both.
 void DrawQueue::Flush(RenderDevice* device, int flag)
 {
-    if (a.size() > 0)
-        qsort(&a[0], a.size(), 4, DrawCompare);
+    if (opaque.size() > 0)
+        qsort(&opaque[0], opaque.size(), 4, DrawCompare);
     SceneNode* curOwner = 0;
     Sprite* curMaterial = 0;
-    int na = a.size();
-    int nb = b.size();
+    int na = opaque.size();
+    int nb = transparent.size();
     int n = na;
     if (na <= nb)
         n = nb;
     for (int i = 0; i < n; i++) {
         if (i < na) {
-            MeshChunk* it = a[i];
+            MeshChunk* it = opaque[i];
             if (it->material != curMaterial) {
                 curMaterial = it->material;
                 device->SetMaterial(curMaterial);
@@ -51,14 +51,14 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
             device->DrawBufferedMesh(it);
         }
         if (i < nb) {
-            MeshChunk* it = b[i];
+            MeshChunk* it = transparent[i];
             if (it->animator && it->animator->stamp != device->frame)
                 it->animator->Update();
             device->DrawMesh(it, 1);
         }
     }
-    a.resize(0);
-    b.resize(0);
+    opaque.resize(0);
+    transparent.resize(0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcd50
@@ -131,18 +131,18 @@ int __cdecl DrawCompare(const void* pa, const void* pb)
 
 // FUNCTION: RALLYTROPHY 0x4bce80
 // Draws and clears the overlay list (c), recording how many items it held.
-void DrawQueue::Begin(RenderDevice* device)
+void DrawQueue::FlushDrawLast(RenderDevice* device)
 {
-    unsigned n = c.size();
+    unsigned n = drawLast.size();
     count = n;
     for (unsigned i = 0; i < n; i++) {
-        MeshChunk* it = c[i];
+        MeshChunk* it = drawLast[i];
         StageAnimator* animator = it->animator;
         if (animator && animator->stamp != device->frame)
             animator->Update();
         device->DrawMesh(it, 1);
     }
-    c.resize(0);
+    drawLast.resize(0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcf30

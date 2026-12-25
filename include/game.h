@@ -159,26 +159,26 @@ public:
 
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
-    GameScreen11A4 screen11a4;         // 0x11a4 (0x01)
+    GameSettingsMenu gameSettings;       // 0x11a4 (0x01)
 #if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
     Screen1378 lobby;                  // 0x1378 (0x02)
 #endif
     LobbyScreen lobby;                  // 0x1378 (0x02)
     PlayerNameMenu playerName;         // 0x14cc (0x03)
-    GameScreen1E9C screen1e9c;         // 0x1e9c (0x04)
+    HighScoreMenu highScores;         // 0x1e9c (0x04)
     SlotMenu slots;                    // 0x2008 (0x05)
-    GameScreen24FC screen24fc;         // 0x24fc (0x06)
+    LoadGameMenu loadGame;           // 0x24fc (0x06)
     ReplayMenu replays;                // 0x29e4 (0x07)
     // 2026-12-15 (iteration 206): was `GameSave* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)`
     SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
     SaveGame* GetSave() { return save; } // 2026-12-24 (iteration 340): SlotMenu::Frame reads it through this call (before the argument)
     // 2026-12-15 (iteration 206): was `GameReplays* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)`
     ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
-    GameScreen2DD4 screen2dd4;         // 0x2dd4 (0x08)
+    GameModeMenu gameModes;          // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)
     // 2026-12-16 (iteration 246): was `GameScreen59E4 screen59e4;         // 0x59e4 (0x0b)`
-    StageScreen screen59e4;            // 0x59e4 (0x0b): the car selection screen
+    CarSelectMenu carSelect;             // 0x59e4 (0x0b): the car selection screen
     RecordTable records;               // 0x5c30 (0x0c)
     RecordTable* remoteRecords;        // 0x139074: only when DAT_00501471
     int selection;                     // 0x139078: front-end state 0..6
@@ -189,18 +189,18 @@ public:
     WrappedGlyphFont* bigText;         // 0x1390b8
     // 2026-12-15 (iteration 241): was `WrappedGlyphFont* text1390bc;      // 0x1390bc` (the views GameView / MenuGame name it rankText).
     WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text (mpFont16)
-    WrappedGlyphFont* text1390c0;      // 0x1390c0
+    WrappedGlyphFont* text20;          // 0x1390c0
     WrappedGlyphFont* smallText;       // 0x1390c4
     WrappedGlyphFont* text;            // 0x1390c8
     Vec2 scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
-    Sprite* sprite1390d8;              // 0x1390d8: "MouseCursor"
-    Sprite* sprite1390dc;              // 0x1390dc
-    Sprite* sprite1390e0;              // 0x1390e0
-    Sprite* sprite1390e4;              // 0x1390e4
-    Sprite* sprite1390e8;              // 0x1390e8
-    Sprite* sprite1390ec;              // 0x1390ec
-    Sprite* sprite1390f0;              // 0x1390f0
+    Sprite* mouseCursor;               // 0x1390d8: "MouseCursor"
+    Sprite* lineMain;                  // 0x1390dc
+    Sprite* lineQuit;                  // 0x1390e0
+    Sprite* lineSelect;                // 0x1390e4
+    Sprite* lineLong;                  // 0x1390e8
+    Sprite* lineBox;                   // 0x1390ec
+    Sprite* lineLoadSave;              // 0x1390f0
     Sprite* sureBox;                   // 0x1390f4: data/menu/surebox.tga
     Sprite* flags;                     // 0x1390f8: data/extras/Flags.tga
     Sprite* indicators;                // 0x1390fc: overlayIndicators.tga

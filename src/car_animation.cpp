@@ -95,24 +95,24 @@ void Car::UpdatePointVelocities()
 {
     Vec3 p;
     Vec3 w;
-    F_Set(p, 0.0f, 0.0f, body->boundsA.b.z);
+    F_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(ctrl4);
-    F_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
+    F_STORE(frontAcceleration);
+    F_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(ctrl3);
+    F_STORE(rearAcceleration);
     p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(ctrl5);
+    F_STORE(driverAcceleration);
     p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
     F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(ctrl6);
+    F_STORE(coDriverAcceleration);
 }
 
 // ---- G: Car springs (0x452eb0) ----
@@ -239,26 +239,26 @@ void Car::UpdateSpringPoints(float dt)
         }
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->boundsA.b.z);
+        G_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(ctrl4, body->PointVel(world) - ctrl4);
-        G_Mul(ctrl4, invDt);
-        G_AddRev(ctrl4, ctrl2);
+        G_Copy(frontAcceleration, body->PointVel(world) - frontAcceleration);
+        G_Mul(frontAcceleration, invDt);
+        G_AddRev(frontAcceleration, stepAcceleration);
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->boundsA.a.z);
+        G_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
         const float* trans = &body->position.x;
         const float* mat = body->local.m;
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(ctrl3, body->PointVel(world) - ctrl3);
-        G_Mul(ctrl3, invDt);
-        G_AddRev(ctrl3, ctrl2);
+        G_Copy(rearAcceleration, body->PointVel(world) - rearAcceleration);
+        G_Mul(rearAcceleration, invDt);
+        G_AddRev(rearAcceleration, stepAcceleration);
     }
     {
         G_Copy(p, driverHeadPosition);
@@ -268,10 +268,10 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(ctrl5, body->PointVel(world) - ctrl5);
-        G_Mul(ctrl5, invDt);
-        G_AddRev(ctrl5, ctrl2);
-        G_Mul(ctrl5, factor);
+        G_Copy(driverAcceleration, body->PointVel(world) - driverAcceleration);
+        G_Mul(driverAcceleration, invDt);
+        G_AddRev(driverAcceleration, stepAcceleration);
+        G_Mul(driverAcceleration, factor);
     }
     {
         G_Copy(p, coDriverHeadPosition);
@@ -281,68 +281,68 @@ void Car::UpdateSpringPoints(float dt)
         const float* in = (const float*)&p;
         float* out = (float*)&world;
         G_TRANSFORM_ADD();
-        G_Copy(ctrl6, body->PointVel(world) - ctrl6);
-        G_Mul(ctrl6, invDt);
-        G_AddRev(ctrl6, ctrl2);
-        G_Mul(ctrl6, factor);
+        G_Copy(coDriverAcceleration, body->PointVel(world) - coDriverAcceleration);
+        G_Mul(coDriverAcceleration, invDt);
+        G_AddRev(coDriverAcceleration, stepAcceleration);
+        G_Mul(coDriverAcceleration, factor);
     }
-    ctrl7.x *= 0.5f;
-    ctrl7.y *= 0.5f;
-    ctrl7.z *= 0.5f;
-    G_AddRev(ctrl7, ctrl2 * 0.5f);
-    ctrl8.x *= 0.5f;
-    ctrl8.y *= 0.5f;
-    ctrl8.z *= 0.5f;
-    ctrl8 += ctrl3 * 0.5f;
-    ctrl9.x *= 0.5f;
-    ctrl9.y *= 0.5f;
-    ctrl9.z *= 0.5f;
-    ctrl9 += ctrl4 * 0.5f;
-    ctrl10.x *= 0.65f;
-    ctrl10.y *= 0.65f;
-    ctrl10.z *= 0.65f;
-    ctrl10 += ctrl5 * (1.0f - 0.65f);
-    ctrl11.x *= 0.65f;
-    ctrl11.y *= 0.65f;
-    ctrl11.z *= 0.65f;
-    G_AddRev(ctrl11, ctrl6 * (1.0f - 0.65f));
+    smoothAcceleration.x *= 0.5f;
+    smoothAcceleration.y *= 0.5f;
+    smoothAcceleration.z *= 0.5f;
+    G_AddRev(smoothAcceleration, stepAcceleration * 0.5f);
+    smoothRearAcceleration.x *= 0.5f;
+    smoothRearAcceleration.y *= 0.5f;
+    smoothRearAcceleration.z *= 0.5f;
+    smoothRearAcceleration += rearAcceleration * 0.5f;
+    smoothFrontAcceleration.x *= 0.5f;
+    smoothFrontAcceleration.y *= 0.5f;
+    smoothFrontAcceleration.z *= 0.5f;
+    smoothFrontAcceleration += frontAcceleration * 0.5f;
+    smoothDriverAcceleration.x *= 0.65f;
+    smoothDriverAcceleration.y *= 0.65f;
+    smoothDriverAcceleration.z *= 0.65f;
+    smoothDriverAcceleration += driverAcceleration * (1.0f - 0.65f);
+    smoothCoDriverAcceleration.x *= 0.65f;
+    smoothCoDriverAcceleration.y *= 0.65f;
+    smoothCoDriverAcceleration.z *= 0.65f;
+    G_AddRev(smoothCoDriverAcceleration, coDriverAcceleration * (1.0f - 0.65f));
     if (hoodLoose) {
         Vec3 a;
         Vec3 b;
         {
             const float* mat = body->local.m;
-            const float* in = (const float*)&hoodAxisA;
+            const float* in = (const float*)&hoodNormal;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
             const float* mat = body->local.m;
-            const float* in = (const float*)&hoodAxisB;
+            const float* in = (const float*)&hoodDirection;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
         float d = G_DotV(b, body->vel);
         float s = d * (float)fabs(d) * 0.001f;
-        follower1.Update(dt, G_DotC(a, ctrl9), a.y - s);
+        hoodSpring.Update(dt, G_DotC(a, smoothFrontAcceleration), a.y - s);
     }
     if (trunkLoose) {
         Vec3 a;
         Vec3 b;
         {
             const float* mat = body->local.m;
-            const float* in = (const float*)&trunkAxisA;
+            const float* in = (const float*)&trunkNormal;
             float* out = (float*)&a;
             G_TRANSFORM();
         }
         {
             const float* mat = body->local.m;
-            const float* in = (const float*)&trunkAxisB;
+            const float* in = (const float*)&trunkDirection;
             float* out = (float*)&b;
             G_TRANSFORM();
         }
         float d = G_DotV(b, body->vel);
         float s = d * (float)fabs(d) * 0.001f;
-        follower0.Update(dt, G_DotC(a, ctrl3), a.y + s);
+        trunkSpring.Update(dt, G_DotC(a, rearAcceleration), a.y + s);
     }
 }
 
@@ -556,8 +556,8 @@ void Car::UpdateVisuals(float k)
     }
     SceneTransform m;
     if (trunkCrash) {
-        float limit = follower0.upper;
-        float numerator = follower0.position * trunkMaxAngle;
+        float limit = trunkSpring.upper;
+        float numerator = trunkSpring.position * trunkMaxAngle;
         float angle = numerator / limit;
         m.SetIdentity();
         float c = (float)cos(angle);
@@ -571,8 +571,8 @@ void Car::UpdateVisuals(float k)
         trunkCrash->local.Multiply(&trunkMatrix, &m);
     }
     if (hoodCrash) {
-        float limit = follower1.upper;
-        float numerator = follower1.position * hoodMaxAngle;
+        float limit = hoodSpring.upper;
+        float numerator = hoodSpring.position * hoodMaxAngle;
         float angle = numerator / limit;
         m.SetIdentity();
         float c = (float)cos(angle);
@@ -612,8 +612,8 @@ void Car::UpdateVisuals(float k)
     }
     shake *= shakeGain;
     float keep = (float)pow(1e-5f, k);
-    noise = (1.0f - keep) * shake + noise * keep;
-    steer += noise;
+    steeringNoise = (1.0f - keep) * shake + steeringNoise * keep;
+    steer += steeringNoise;
     if (steer < -1.0f) {
         steer = -1.0f;
     } else if (steer > 1.0f) {
@@ -638,9 +638,9 @@ void Car::UpdateVisuals(float k)
     }
     if (indicatorRpm) {
         ModelObject* o = indicatorRpm;
-        basis.m[8] = vec2068.x;
-        basis.m[9] = vec2068.y;
-        basis.m[10] = vec2068.z;
+        basis.m[8] = rpmIndicatorAxis.x;
+        basis.m[9] = rpmIndicatorAxis.y;
+        basis.m[10] = rpmIndicatorAxis.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
@@ -654,9 +654,9 @@ void Car::UpdateVisuals(float k)
     }
     if (indicatorSpeed) {
         ModelObject* o = indicatorSpeed;
-        basis.m[8] = vec205c.x;
-        basis.m[9] = vec205c.y;
-        basis.m[10] = vec205c.z;
+        basis.m[8] = speedIndicatorAxis.x;
+        basis.m[9] = speedIndicatorAxis.y;
+        basis.m[10] = speedIndicatorAxis.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
         H_Normalize(&basis.m[0]);
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
@@ -725,7 +725,7 @@ void Car::UpdateVisuals(float k)
     float keep2 = (float)pow(1.9999999494757503e-05, k);
     float gain1 = 1.0f - keep1;
     float gain2 = 1.0f - keep2;
-    H_Vec d(ctrl10);
+    H_Vec d(smoothDriverAcceleration);
     Vec3 loc;
     {
         float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -759,12 +759,12 @@ scaled:
     loc.z = d.z * body->local.m[10];
     loc.z = d.y * body->local.m[9] + loc.z;
     loc.z = d.x * body->local.m[8] + loc.z;
-    vec20ac.x = loc.x * gain1 + keep1 * vec20ac.x;
-    vec20ac.y = loc.y * gain1 + keep1 * vec20ac.y;
-    vec20ac.z = loc.z * gain1 + keep1 * vec20ac.z;
-    vec20b8.x = loc.x * gain2 + keep2 * vec20b8.x;
-    vec20b8.y = loc.y * gain2 + keep2 * vec20b8.y;
-    vec20b8.z = loc.z * gain2 + keep2 * vec20b8.z;
+    driverSway.x = loc.x * gain1 + keep1 * driverSway.x;
+    driverSway.y = loc.y * gain1 + keep1 * driverSway.y;
+    driverSway.z = loc.z * gain1 + keep1 * driverSway.z;
+    cockpitCameraSway.x = loc.x * gain2 + keep2 * cockpitCameraSway.x;
+    cockpitCameraSway.y = loc.y * gain2 + keep2 * cockpitCameraSway.y;
+    cockpitCameraSway.z = loc.z * gain2 + keep2 * cockpitCameraSway.z;
     if (driverHead) {
         ModelObject* p = driverHead;
         float t = loc.x * 0.024f;
@@ -789,8 +789,8 @@ scaled:
             B.x = q->position.x;
             B.y = q->position.y;
             B.z = q->position.z;
-            A.z = q->boundsA.a.z;
-            B.z = q->boundsA.b.z;
+            A.z = q->ownBounds.min.z;
+            B.z = q->ownBounds.max.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
@@ -813,8 +813,8 @@ scaled:
             B.x = q->position.x;
             B.y = q->position.y;
             B.z = q->position.z;
-            A.z = q->boundsA.a.z;
-            B.z = q->boundsA.b.z;
+            A.z = q->ownBounds.min.z;
+            B.z = q->ownBounds.max.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
@@ -846,12 +846,12 @@ scaled:
         p->local.Multiply(&tmp);
     }
     this->UpdateDriverTilt();
-    if (vec1bcc4.size() != 0) {
+    if (dirtMaterials.size() != 0) {
         float sum = 0.0f;
         for (int j = 0; j < 4; j++) {
-            float x = mix[j];
+            float x = dirt[j];
             if (x <= 0.0f) {
-                mix[j] = 0.0f;
+                dirt[j] = 0.0f;
             } else {
                 sum += x;
             }
@@ -860,7 +860,7 @@ scaled:
         if (sum > 0.001f) {
             const ConfigVector4* tbl = stageRef.stage->splashColor;
             for (int i = 0; i < 4; i++) {
-                float w = mix[i] / sum;
+                float w = dirt[i] / sum;
                 acc.x += w * tbl[i].values[0];
                 acc.y += w * tbl[i].values[1];
                 acc.z += w * tbl[i].values[2];
@@ -874,8 +874,8 @@ scaled:
                 acc.w *= sum;
             }
         }
-        for (unsigned int n = 0; n < vec1bcc4.size(); n++) {
-            Sprite* l = vec1bcc4[n];
+        for (unsigned int n = 0; n < dirtMaterials.size(); n++) {
+            Sprite* l = dirtMaterials[n];
             (RawVec4&)l->factorColor = acc;
         }
     }
@@ -933,7 +933,7 @@ inline void F2_Cross(Vec3* dst, const Vec3* a, const Vec3* b)
 // History: analysis/history/car_animation.md
 void Car::UpdateDriverTilt()
 {
-    Vec3 v = ctrl11;
+    Vec3 v = smoothCoDriverAcceleration;
     float len2 = v.z * v.z + v.y * v.y + v.x * v.x;
     if (len2 > 196.0f) {
         // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original does (without them VC6 keeps

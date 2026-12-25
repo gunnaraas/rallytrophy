@@ -57,14 +57,14 @@ ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
 };
 
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e181c..0x4e183c). Previous lines: commit e4b59d99.
-static const float B1_firstY = 262.0f;       // 0x4e181c
-static const float B1_step = 42.0f;          // 0x4e1820
-static const float B1_textX = 54.0f;         // 0x4e1824
-static const float B1_listX = 520.0f;   // 0x4e1828
-static const float B1_titleX = 54.0f;   // 0x4e182c
-static const float B1_titleY = 142.0f;  // 0x4e1830
-static const float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
-static const float B1_backY = 610.0f;        // 0x4e1838
+static const float kFirstRowY = 262.0f;       // 0x4e181c
+static const float kRowStep = 42.0f;          // 0x4e1820
+static const float kTextX = 54.0f;         // 0x4e1824
+static const float kListX = 520.0f;   // 0x4e1828
+static const float kTitleX = 54.0f;   // 0x4e182c
+static const float kTitleY = 142.0f;  // 0x4e1830
+static const float kListWidth = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
+static const float kBackY = 610.0f;        // 0x4e1838
 
 // ---- from group draft X7 ----
 
@@ -115,9 +115,9 @@ void RaceOptionsMenu::Setup(Game* game)
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x46);
-    textScaleX = xs * 32.0f;
+    titleX = xs * 32.0f;
     unk40 = -1;
-    textScaleY = ys * 16.0f;
+    titleY = ys * 16.0f;
     items[0].text = GetText(0x48);
     items[1].text = GetText(0x49);
     items[2].text = GetText(0x4c);
@@ -127,15 +127,15 @@ void RaceOptionsMenu::Setup(Game* game)
     onOff[1].text = GetText(1);
     units[0].text = GetText(0x1f);
     units[1].text = GetText(0x20);
-    float y = B1_firstY * ys;
-    float x = B1_textX * xs;
-    float step = B1_step * ys;
+    float y = kFirstRowY * ys;
+    float x = kTextX * xs;
+    float step = kRowStep * ys;
     for (int i = 0; i < 5; i++) {
         items[i].SetPos(x, y);
         y += step;
     }
     Begin(game);
-    items[4].y = B1_backY * ys;
+    items[4].y = kBackY * ys;
     LoadLayout();
 }
 
@@ -291,7 +291,7 @@ int RaceOptionsMenu::Frame()
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
-            text->Print(g_renderDevice, B1_titleX * g_screenScale.x, B1_titleY * g_screenScale.y, GetText(0x3b), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x3b), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
@@ -304,20 +304,20 @@ int RaceOptionsMenu::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 Vec2 pos;
-                pos.x = B1_listX * g_screenScale.x;
+                pos.x = kListX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, units, pos.x, pos.y, B2_COLW * sx, selected, g_options.imperialUnits, 0, 1);
+                    DrawToggle(text, units, pos.x, pos.y, kListWidth * sx, selected, g_options.imperialUnits, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostCarEnabled, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, selected, g_options.ghostCarEnabled, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.wildlifeEnabled, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, selected, g_options.wildlifeEnabled, 0, 1);
                     break;
                 case 3:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_assists.paceNotesEnabled, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, selected, g_assists.paceNotesEnabled, 0, 1);
                     break;
                 }
             }

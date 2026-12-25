@@ -22,11 +22,11 @@ void IntVec::Resize(unsigned int n, const int& x)
 // History: analysis/history/unk_4b83a0.md
 MeshModel::MeshModel()
 {
-    polyCount = 0;
-    extraCount = 0;
+    triangleCount = 0;
+    vertexCount = 0;
     dirtyCount = 0;
-    extra = 0;
-    polys = 0;
+    vertices = 0;
+    triangles = 0;
 }
 
 // 2026-12-24 (iteration 336): Resize0M / Resize0 were the std::vector::resize. Previous lines: commit f36ec135.
@@ -38,10 +38,10 @@ MeshModel::MeshModel()
 void MeshModel::operator=(const MeshModel& o)
 {
     int i;
-    if (extra) {
-        delete[] extra;
+    if (vertices) {
+        delete[] vertices;
     }
-    delete polys;
+    delete triangles;
     for (i = 0; (unsigned)i < chunks.size(); i++)
         delete chunks[i];
     for (i = 0; (unsigned)i < deform.size(); i++) {
@@ -55,14 +55,14 @@ void MeshModel::operator=(const MeshModel& o)
         chunks.push_back(new MeshChunk(*o.chunks[i]));
     }
     bounds = o.bounds;
-    extraCount = o.extraCount;
-    polyCount = o.polyCount;
-    if (extraCount != 0 || polyCount != 0) {
+    vertexCount = o.vertexCount;
+    triangleCount = o.triangleCount;
+    if (vertexCount != 0 || triangleCount != 0) {
         // 2026-12-25 (iteration 350): polys is a ColSrcTri array; the counts are read from o. Previous lines: commit 136fa465.
-        extra = new Vec3[o.extraCount];
-        polys = new ColSrcTri[o.polyCount];
-        memcpy(extra, o.extra, extraCount * sizeof(Vec3));
-        memcpy(polys, o.polys, polyCount * sizeof(ColSrcTri));
+        vertices = new Vec3[o.vertexCount];
+        triangles = new ColSrcTri[o.triangleCount];
+        memcpy(vertices, o.vertices, vertexCount * sizeof(Vec3));
+        memcpy(triangles, o.triangles, triangleCount * sizeof(ColSrcTri));
     }
     for (i = 0; (unsigned)i < o.deform.size(); i++) {
         DeformList* os = o.deform[i];
@@ -85,8 +85,8 @@ MeshModel::~MeshModel()
         delete[] deform[i]->verts;
         delete deform[i];
     }
-    delete[] extra;
-    delete polys;
+    delete[] vertices;
+    delete triangles;
 }
 
 
@@ -128,8 +128,8 @@ void MeshModel::ComputeBounds()
                 maxP.z = v->position.z;
         }
     }
-    bounds.a = minP;
-    bounds.b = maxP;
+    bounds.min = minP;
+    bounds.max = maxP;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8c30
@@ -163,11 +163,11 @@ void MeshModel::ComputeBoundsAndSphere()
                 maxDistSq = distSq;
         }
     }
-    bounds.a = minP;
-    bounds.b.x = maxP.x;
-    bounds.b.y = maxP.y;
-    bounds.e = (float)sqrt(maxDistSq);
-    bounds.b.z = maxP.z;
+    bounds.min = minP;
+    bounds.max.x = maxP.x;
+    bounds.max.y = maxP.y;
+    bounds.originRadius = (float)sqrt(maxDistSq);
+    bounds.max.z = maxP.z;
     SceneSphere sphere;
     sphere.ResetPoints();
     for (unsigned j = 0; j < chunks.size(); j++) {
@@ -192,8 +192,8 @@ void MeshModel::Translate(const float* d)
             v->position.z = d[2] + v->position.z;
         }
     }
-    float* p = &extra->x;
-    for (int n = extraCount; n > 0; n--, p += 3) {
+    float* p = &vertices->x;
+    for (int n = vertexCount; n > 0; n--, p += 3) {
         p[0] = p[0] + d[0];
         p[1] = p[1] + d[1];
         p[2] = p[2] + d[2];
@@ -213,8 +213,8 @@ void MeshModel::Scale(const float* s)
             v->position.z = s[2] * v->position.z;
         }
     }
-    float* p = &extra->x;
-    for (int n = extraCount; n > 0; n--, p += 3) {
+    float* p = &vertices->x;
+    for (int n = vertexCount; n > 0; n--, p += 3) {
         p[0] = p[0] * s[0];
         p[1] = p[1] * s[1];
         p[2] = p[2] * s[2];
@@ -283,8 +283,8 @@ void MeshModel::Transform(const float* m)
             } while (n < (int)c->vertexCount);
         }
     }
-    float* p = &extra->x;
-    for (int k = 0; k < extraCount; k++, p += 3) Xform(p, m);
+    float* p = &vertices->x;
+    for (int k = 0; k < vertexCount; k++, p += 3) Xform(p, m);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b90b0
@@ -398,10 +398,10 @@ void MeshModel::SetDeformSource(MeshModel* other)
             d->dirty = 1;
             d->weight = 0;
             d->vertex = (SceneVertex*)sa;
-            d->posA = sa->position;
-            d->posB = sb->position;
-            d->nrmA = *(Vec3*)((float*)sa + 3);
-            d->nrmB = *(Vec3*)((float*)sb + 3);
+            d->position = sa->position;
+            d->deformedPosition = sb->position;
+            d->normal = *(Vec3*)((float*)sa + 3);
+            d->deformedNormal = *(Vec3*)((float*)sb + 3);
         }
     }
     dirtyCount = 0;
@@ -433,8 +433,8 @@ void MeshModel::Repair()
         for (unsigned n = deform[i]->count; n != 0; n--, d++) {
             d->dirty = 1;
             d->weight = 0;
-            d->vertex->position = d->posA;
-            d->vertex->normal = d->nrmA;
+            d->vertex->position = d->position;
+            d->vertex->normal = d->normal;
         }
     }
     dirtyCount = 0;
@@ -466,10 +466,10 @@ void MeshModel::Refresh()
                     float iw = 1.0f - w;
                     d->dirty = 1;
                     // 2026-12-24 (iteration 337): whole-vector operators; the volatile snapshot (fakematch) is gone, exact together with `normal *= inv`. Previous lines: commit f36ec135.
-                    d->vertex->position = d->posA * iw;
-                    d->vertex->position += d->posB * w;
-                    d->vertex->normal = d->nrmA * iw;
-                    d->vertex->normal += d->nrmB * w;
+                    d->vertex->position = d->position * iw;
+                    d->vertex->position += d->deformedPosition * w;
+                    d->vertex->normal = d->normal * iw;
+                    d->vertex->normal += d->deformedNormal * w;
                     float* nn = &d->vertex->position.x + 3; float q = nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2];
                     int bits = *(int*)&q;
                     int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
@@ -492,7 +492,7 @@ float* MeshModel::Find(const float* p)
     for (unsigned i = 0; i < deform.size(); i++) {
         DeformVertex* d = deform[i]->verts;
         for (int n = deform[i]->count; n != 0; n--, d++) {
-            Vec3 delta = d->posA;
+            Vec3 delta = d->position;
             delta -= *(const Vec3*)p;
             float dd = delta.SquaredLength();
             if (*(int*)&dd < *(int*)&bestD) { bestD = dd; best = &d->weight; }
@@ -517,7 +517,7 @@ void MeshModel::Push(const float* p, float strength, float inner, float outer)
             for (int n = l->count; n != 0; n--, d++) {
                 float one = 1.0f;
                 if (*(int*)&d->weight < *(int*)&one) {
-                    Vec3 delta = d->posA;
+                    Vec3 delta = d->position;
                     delta -= *(const Vec3*)p;
                     float dist2 = delta.SquaredLength();
                     if (*(int*)&dist2 < *(int*)&outerSq) {

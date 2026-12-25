@@ -43,10 +43,10 @@ static __forceinline float Dot3(const float* p, const float* q)
 // History: analysis/history/light.md
 void SegmentInfo::Update()
 {
-    CopyVec3(diff, b);
-    float x = diff[0] - a[0];
+    CopyVec3(diff, end);
+    float x = diff[0] - start[0];
     diff[0] = x;
-    float y = diff[1] - a[1], z = diff[2] - a[2];
+    float y = diff[1] - start[1], z = diff[2] - start[2];
     diff[1] = y;
     diff[2] = z;
     len = (float)sqrt(diff[2] * diff[2] + diff[1] * diff[1] + diff[0] * diff[0]);
@@ -55,7 +55,7 @@ void SegmentInfo::Update()
     dir[2] = z;
     float* p = &len; // fakematch: len read through a pointer so VC6 reloads it for the reciprocal
     Scale3(dir, 1.0f / (*p + 0)); // fakematch: see above
-    dist = Dot3(a, dir);
+    dist = Dot3(start, dir);
 }
 
 // Compiler-generated $E initialiser and atexit registration of this global.
@@ -103,12 +103,12 @@ static __forceinline int RoundF(float v)
 // returns the nearest hit fraction left in DAT_00581e20, or 1.0 as soon as a node reports no closer hit.
 float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
-    g_segment.a[0] = from->x;
-    g_segment.a[1] = from->y;
-    g_segment.a[2] = from->z;
-    g_segment.b[0] = to->x;
-    g_segment.b[1] = to->y;
-    g_segment.b[2] = to->z;
+    g_segment.start[0] = from->x;
+    g_segment.start[1] = from->y;
+    g_segment.start[2] = from->z;
+    g_segment.end[0] = to->x;
+    g_segment.end[1] = to->y;
+    g_segment.end[2] = to->z;
     g_segment.Update();
     DAT_00581e24 = 0;
     g_traceMode = 2;
@@ -121,7 +121,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
         if (node)
             sp = stack;
         while (node) {
-            if (node->type == 1 && (node->boundsA.flags & 1)) {
+            if (node->type == 1 && (node->ownBounds.flags & 1)) {
                 TraceNodeSweep((ModelObject*)node);
                 if (!(g_traceCoverage < 1.0f))
                     return 1.0f;
@@ -217,22 +217,22 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             m.m[12] = -DotZYX(w.Row(0), w.translation());
             m.m[13] = -DotZYX(w.Row(1), w.translation());
             m.m[14] = -DotZYX(w.Row(2), w.translation());
-            Xform(loc.a, g_segment.a, m.m);
-            Xform(loc.b, g_segment.b, m.m);
+            Xform(loc.start, g_segment.start, m.m);
+            Xform(loc.end, g_segment.end, m.m);
             loc.Update();
             seg = &loc;
         }
         float d;
-        const Vec3& start = *(Vec3*)seg->a;
+        const Vec3& start = *(Vec3*)seg->start;
         // 2026-12-22 (iteration 298): DotZYX. Previous line (commit 10ee0b4): `float* dir = s + 9; d = n->boundsA.c.z * dir[2]; d =
         // n->boundsA.c.y * dir[1] + d; d = n->boundsA.c.x * dir[0] + d; d = d - s[12];` (same trailing comment).
-        d = DotZYX(n->boundsA.c, seg->dir); d = d - seg->dist; // chained: VC6 re-associates the one-expression sum
-        if (-n->boundsA.d <= d && d <= seg->len + n->boundsA.d) {
+        d = DotZYX(n->ownBounds.center, seg->dir); d = d - seg->dist; // chained: VC6 re-associates the one-expression sum
+        if (-n->ownBounds.radius <= d && d <= seg->len + n->ownBounds.radius) {
             Vec3 q = start;
             AddTo(q, d * *(Vec3*)seg->dir);
             Vec3 df;
-            Sub3(&df.x, &q.x, &n->boundsA.c.x);
-            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->boundsA.d * n->boundsA.d) {
+            Sub3(&df.x, &q.x, &n->ownBounds.center.x);
+            if (df.y * df.y + (df.z * df.z + df.x * df.x) <= n->ownBounds.radius * n->ownBounds.radius) {
                 float best = 1.0f;
                 for (unsigned i = 0; i < list->records.size(); i++) {
                     // 2026-12-22 (iteration 307): the chunk list is indexed per use as the original loads it (material and count from one
@@ -268,7 +268,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                         float t2;
                         if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
                             && (t = DotZYX(start, rec->normal) - rec->offset,
-                                t2 = DotZYX(seg->b, rec->normal) - rec->offset,
+                                t2 = DotZYX(seg->end, rec->normal) - rec->offset,
                                 t2 * t <= 0.0f)))
                             continue;
                         den = DotZYX(seg->diff, rec->normal);

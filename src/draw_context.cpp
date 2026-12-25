@@ -98,9 +98,9 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
             case 1:
                 if (node->flags & 4) {
                     // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (node->firstChild == 0 || DAT_0057bc88.TestBoundsB(&node->boundsB)) {`: commit 6fad110).
-                    if (node->firstChild == 0 || s_cullFrustum.TestBoundsB(&node->boundsB)) {
+                    if (node->firstChild == 0 || s_cullFrustum.TestTreeBounds(&node->treeBounds)) {
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
-                        if (s_cullFrustum.TestBounds(&node->boundsA)) {
+                        if (s_cullFrustum.TestBounds(&node->ownBounds)) {
                             solids.Add(node);
                             node->stamp = g_drawStamp;
                         }
@@ -110,14 +110,14 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                 } else if (node->flags & 2) {
                     skip = 1;
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
-                } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
+                } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
                     normals.Add(node);
                     node->stamp = g_drawStamp;
                 }
                 break;
             case 2:
                 // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
-                if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->boundsA, node->world.m, 25.0f)) {
+                if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->ownBounds, node->world.m, 25.0f)) {
                     lights.Add(node);
                     node->stamp = g_drawStamp;
                 }
@@ -129,12 +129,12 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                 if ((node->flags & 3) == 0) {
                     if (node->flags & 4) {
                         // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
-                        if (s_cullFrustum.TestBounds(&node->boundsA)) {
+                        if (s_cullFrustum.TestBounds(&node->ownBounds)) {
                             normals.Add(node);
                             node->stamp = g_drawStamp;
                         }
                     // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
-                    } else if (s_cullFrustum.TestSphere(&node->boundsA, node->world.m)) {
+                    } else if (s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
                         normals.Add(node);
                         node->stamp = g_drawStamp;
                     }
@@ -169,7 +169,7 @@ void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
     // 2026-12-24 (iteration 340): the queue's own three lists (previous lines, through stand-ins at 0x581db4 / dc4 / dd4: commit aa0cbe30).
     g_drawQueue.Clear();
-    g_drawQueue.zero = device->GetRenderState(RS_NO_BLENDING);
+    g_drawQueue.noBlending = device->GetRenderState(RS_NO_BLENDING);
     device->SetAmbient(&ambient);
     if (fogMode) {
         device->SetRenderState(RS_FOG, 1);
@@ -193,9 +193,9 @@ void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b82f0
-void DrawContext::BeginQueue(RenderDevice* device, Camera*)
+void DrawContext::FlushDrawLast(RenderDevice* device, Camera*)
 {
-    g_drawQueue.Begin(device);
+    g_drawQueue.FlushDrawLast(device);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8310

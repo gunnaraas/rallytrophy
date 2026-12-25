@@ -27,14 +27,14 @@
 
 // ---- from group draft Z3 ----
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1704..0x4e1724). Previous lines: commit e4b59d99.
-static const float NR_Y = 262.0f;  // 0x4e1704
-static const float NR_Step = 42.0f;  // 0x4e1708
-static const float NR_X = 54.0f;  // 0x4e170c
-static const float B2_listX = 520.0f;    // 0x4e1710
-static const float B2_titleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
-static const float B2_titleY = 142.0f;   // 0x4e1718
-static const float B2_COLW = 400.0f;     // 0x4e171c
-static const float NS_BackY = 610.0f;  // 0x4e1720
+static const float kFirstRowY = 262.0f;  // 0x4e1704
+static const float kRowStep = 42.0f;  // 0x4e1708
+static const float kTextX = 54.0f;  // 0x4e170c
+static const float kListX = 520.0f;    // 0x4e1710
+static const float kTitleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
+static const float kTitleY = 142.0f;   // 0x4e1718
+static const float kListWidth = 400.0f;     // 0x4e171c
+static const float kBackY = 610.0f;  // 0x4e1720
 
 
 // ---- from group draft Z4 ----
@@ -61,16 +61,16 @@ public:
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // FUNCTION: RALLYTROPHY 0x439170
-MenuScreenA48::MenuScreenA48()
+NetworkOptionsMenu::NetworkOptionsMenu()
 {
     m_selected = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x439230
-// SYMBOL: ??_GMenuScreenA48@@UAEPAXI@Z
+// SYMBOL: ??_GNetworkOptionsMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x439250
-MenuScreenA48::~MenuScreenA48()
+NetworkOptionsMenu::~NetworkOptionsMenu()
 {
     Release();
 }
@@ -84,7 +84,7 @@ MenuScreenA48::~MenuScreenA48()
 /* FUNCTION: RALLYTROPHY 0x439310 */
 // Exact 1401-byte match / 64 relocations. First four assigns remain calls.
 // Operand audit: docs/analysis/network-options-setup.md.
-void MenuScreenA48::Setup(Game* game)
+void NetworkOptionsMenu::Setup(Game* game)
 {
     if (m_state) return;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -96,20 +96,20 @@ void MenuScreenA48::Setup(Game* game)
     items[4].text = GetText(0x18);
     onOff[0].text = GetText(2);
     onOff[1].text = GetText(1);
-    four[0].text = GetText(9);
-    four[1].text = GetText(10);
-    four[2].text = GetText(11);
-    four[3].text = GetText(0x26);
-    seven[0].text = GetText(0x28);
-    seven[1].text = "0.5s";
-    seven[2].text = "1.0s";
-    seven[3].text = "1.5s";
-    seven[4].text = "2.0s";
-    seven[5].text = "2.5s";
-    seven[6].text = "3.0s";
-    float y = NR_Y * sy;
-    float x = NR_X * sx;
-    float step = NR_Step * sy;
+    availableCarsTexts[0].text = GetText(9);
+    availableCarsTexts[1].text = GetText(10);
+    availableCarsTexts[2].text = GetText(11);
+    availableCarsTexts[3].text = GetText(0x26);
+    kickoutTimeTexts[0].text = GetText(0x28);
+    kickoutTimeTexts[1].text = "0.5s";
+    kickoutTimeTexts[2].text = "1.0s";
+    kickoutTimeTexts[3].text = "1.5s";
+    kickoutTimeTexts[4].text = "2.0s";
+    kickoutTimeTexts[5].text = "2.5s";
+    kickoutTimeTexts[6].text = "3.0s";
+    float y = kFirstRowY * sy;
+    float x = kTextX * sx;
+    float step = kRowStep * sy;
     for (int i = 0; i < 5; ++i) {
         items[i].unk20 = -1;
         items[i].SetX(x);
@@ -117,12 +117,12 @@ void MenuScreenA48::Setup(Game* game)
         y += step;
     }
     Begin(game);
-    items[4].y = NS_BackY * sy;
+    items[4].y = kBackY * sy;
     BuildRects();
 }
 
 // FUNCTION: RALLYTROPHY 0x439890
-int MenuScreenA48::Run(Game* game, NetRace* session)
+int NetworkOptionsMenu::Run(Game* game, NetRace* session)
 {
     net = session;
     Setup(game);
@@ -140,7 +140,7 @@ int MenuScreenA48::Run(Game* game, NetRace* session)
 // of the
 // selected test (reference-count slot rule, see NOTES).
 // History: analysis/history/network_options_menu.md
-int MenuScreenA48::Frame()
+int NetworkOptionsMenu::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -258,7 +258,7 @@ int MenuScreenA48::Frame()
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
-            text->Print(g_renderDevice, B2_titleX * g_screenScale.x, B2_titleY * g_screenScale.y, GetText(0x3f), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x3f), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
@@ -271,20 +271,20 @@ int MenuScreenA48::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 Vec2 pos;
-                pos.x = B2_listX * g_screenScale.x;
+                pos.x = kListX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.damageEffects, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, selected, g_options.damageEffects, 0, 1);
                     break;
                 case 1:
-                    DrawToggle(text, onOff, pos.x, pos.y, B2_COLW * sx, selected, g_options.ghostMode, 0, 1);
+                    DrawToggle(text, onOff, pos.x, pos.y, kListWidth * sx, selected, g_options.ghostMode, 0, 1);
                     break;
                 case 2:
-                    DrawToggle(text, four, pos.x, pos.y, B2_COLW * sx, selected, g_options.availableCars, 0, 3);
+                    DrawToggle(text, availableCarsTexts, pos.x, pos.y, kListWidth * sx, selected, g_options.availableCars, 0, 3);
                     break;
                 case 3:
-                    DrawToggle(text, seven, pos.x, pos.y, B2_COLW * sx, selected, g_options.kickoutTime, 0, 6);
+                    DrawToggle(text, kickoutTimeTexts, pos.x, pos.y, kListWidth * sx, selected, g_options.kickoutTime, 0, 6);
                     break;
                 }
             }
@@ -309,35 +309,35 @@ int MenuScreenA48::Frame()
 /* FUNCTION: RALLYTROPHY 0x43a080 */
 // Exact 727-byte match / 38 relocations; all 16 calls and 18 float operands audited.
 // Evidence: docs/analysis/network-options-rects.md.
-void MenuScreenA48::BuildRects()
+void NetworkOptionsMenu::BuildRects()
 {
     Vec2 top, bottom;
-    float y = NR_Y - 10.0f;
+    float y = kFirstRowY - 10.0f;
     UIRect* r;
     for (int i = 0; i < 4; ++i) {
-        top.x = NR_X;
-        bottom.x = NR_X + 960.0f;
-        top.y = y + (float)i * NR_Step;
-        bottom.y = y + (float)(i + 1) * NR_Step;
+        top.x = kTextX;
+        bottom.x = kTextX + 960.0f;
+        top.y = y + (float)i * kRowStep;
+        bottom.y = y + (float)(i + 1) * kRowStep;
         r = new UIRect(top, bottom);
         m_items.push_back(r);
     }
-    top.x = NR_X;
+    top.x = kTextX;
     top.y = 607.0f;
-    bottom.x = NR_X + 420.0f;
-    bottom.y = NR_Step * 607.0f;
+    bottom.x = kTextX + 420.0f;
+    bottom.y = kRowStep * 607.0f;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = 500.0f;
     bottom.x = 550.0f;
-    top.y = NR_Y;
-    bottom.y = NR_Y + 221.0f;
+    top.y = kFirstRowY;
+    bottom.y = kFirstRowY + 221.0f;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
     top.x = 900.0f;
     bottom.x = 950.0f;
-    top.y = NR_Y;
-    bottom.y = NR_Y + 221.0f;
+    top.y = kFirstRowY;
+    bottom.y = kFirstRowY + 221.0f;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
 }
@@ -352,7 +352,7 @@ void MenuScreenA48::BuildRects()
 // 2026-12-24 (iteration 343): MenuScreenA48::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
-void MenuScreenA48::Release()
+void NetworkOptionsMenu::Release()
 {
     if (m_state) {
         m_state = 0;

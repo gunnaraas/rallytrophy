@@ -173,14 +173,14 @@ static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = 
 // after each one, as the original does.
 static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].springConst = v; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
-static inline void SetTouching(Wheel& w) { w.touching = 1; }
+static inline void SetDriven(Wheel& w) { w.driven = 1; }
 // The damper mode and rate of one spring block (+0x2c, +0x30).
 // 2026-12-23 (iteration 322): was SetSpringDamp(CarSpring*, int mode, float rate) with the bumper length passed as int bits; it is the
 // bumper length and rate, both floats. Previous lines: commit 0ef44b3d.
-static inline void SetBumper(CarSpring& spring, float length, float rate)
+static inline void SetBumper(CarSpring& spring, float length, float stiffness)
 {
     spring.limit = length;
-    spring.dampRate = rate;
+    spring.bumperConst = stiffness;
 }
 // 2026-12-24 (iteration 343): MaterialIter was the List node itself (Next, Data; include/list.h). Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0); old text:
@@ -194,8 +194,8 @@ struct TexView {
 
 // 2026-12-24 (iteration 346): FirstMeshNode was ModelObject::FirstMesh (0x4649b0, include/model_object.h). Previous lines: commit 0a468f49.
 // The material slot of a lamp and its unlit texture.
-static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.off = s->texture; }
-static inline void SetLampSprite(CarLamp& l, Sprite* s) { l.target = &s->texture; l.off = s->texture; }
+static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
+static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetFollower(SpringFollower& f, float stiffness, float damping, float rest, float lower, float upper)
 {
     f.stiffness = stiffness;
@@ -257,7 +257,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     textureCache->SetDetail(detail);
     reflectionDetail = d;
     arg1bcec = e;
-    tracks = 0;
+    effectsSuspended = 0;
     analog = 0;
     crashSample[0] = 0;
     crashSample[1] = 0;
@@ -282,15 +282,15 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     trunkCrash = 0;
     hoodMatrix.Identity();
     trunkMatrix.Identity();
-    SetFollower(follower0, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
-    SetFollower(follower1, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    SetFollower(trunkSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    SetFollower(hoodSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
     stageRef.stage = 0;
     wipers = 0;
     wiperAnim = 0;
     rainy = 0;
     windowRain = 0;
     bodyRain = 0;
-    exhaustFlag = 0;
+    hasExhaust = 0;
     body = 0;
     driveLight = 0;
     windowsMaterial = 0;
@@ -307,7 +307,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     interior = 0;
     driverBodyPosition.x = driverBodyPosition.y = driverBodyPosition.z = 0;
     driverHeadPosition.x = driverHeadPosition.y = driverHeadPosition.z = 0;
-    vec20ac.x = vec20ac.y = vec20ac.z = 0;
+    driverSway.x = driverSway.y = driverSway.z = 0;
     indicatorRpm = 0;
     indicatorSpeed = 0;
     leftArmAnim = 0;
@@ -319,8 +319,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     rightArmHi = 0;
     transmissionLo = 0;
     transmissionHi = 0;
-    vec20b8.x = vec20b8.y = vec20b8.z = 0;
-    noise = 0;
+    cockpitCameraSway.x = cockpitCameraSway.y = cockpitCameraSway.z = 0;
+    steeringNoise = 0;
     interiorLo = 0;
     steeringLo = 0;
     interiorHi = 0;
@@ -341,9 +341,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     glow[1] = 0;
     lightTex[0] = 0;
     lightTex[1] = 0;
-    sprite1be90 = 0;
-    vec1430.Reserve(0x400);
-    vec1464.Reserve(0x400);
+    glowMaterial = 0;
+    placementQuery.Reserve(0x400);
+    nearbyQuery.Reserve(0x400);
 
     // ---- phase D: file names, the loaders, the model files ----
     std::string dir("data/cars/car_");
@@ -398,7 +398,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         tyre[i] = 0;
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelObject* part = modelFile.parts[i];
-        part->id = 1 << g_carsCreated;
+        part->lightMask = 1 << g_carsCreated;
         const char* name = part->name.c_str();
         if (IsNamed(name, kBodyName))
             bodyPart = part;
@@ -422,10 +422,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             steeringHi = new ModelObject(part);
         else if (IsNamed(name, kIndicatorRpmName)) {
             indicatorRpm = new ModelObject(part);
-            vec2068 = part->local.Row(2);
+            rpmIndicatorAxis = part->local.Row(2);
         } else if (IsNamed(name, kIndicatorSpeedName)) {
             indicatorSpeed = new ModelObject(part);
-            vec205c = part->local.Row(2);
+            speedIndicatorAxis = part->local.Row(2);
         } else if (IsNamed(name, kTireFlName))
             tyre[0] = part;
         else if (IsNamed(name, kTireFrName))
@@ -458,7 +458,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             CarLight* light = new CarLight;                                                         \
             light->local = part->local;                                                             \
             SetPosition(light, part->position);                                                     \
-            SetTexture(light, flareTex[K]);                                                         \
+            SetTexture(light, flareMaterials[K]);                                                         \
             light->SetSize(flare[K].radius);                                                        \
             light->bias = PassFloat(flare[K].bias);                                                 \
             MIRROR                                                                                  \
@@ -479,7 +479,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], 3, MIRRORED)
         else if (IsNamed(name, kExtPipe01Name))
         {
-            exhaustFlag = 1;
+            hasExhaust = 1;
             exhaustPos.x = part->position.x;
             exhaustPos.y = part->position.y;
             exhaustPos.z = part->position.z;
@@ -523,7 +523,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             anchor.y = t->position.y;
             anchor.z = t->position.z;
             wheel[i].position = t->position;
-            wheel[i].vec124 = t->position;
+            wheel[i].suspensionTop = t->position;
             wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)
         }
     }
@@ -556,7 +556,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         wheel[i].latRelaxRate = k;
         wheel[i].lonRelaxRate = k * 10.0f;
         wheel[i].car = this;
-        wheel[i].side = i;
+        wheel[i].index = i;
         wheel[i].tireMass = tireMass;
         float frontC = ffFrictionNominalLoad;
         wheel[i].invFfFrictionLoad = 1.0f / frontC;
@@ -567,13 +567,13 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
     tractionMask = 0;
     if (frontTraction) {
-        SetTouching(wheel[0]);
-        SetTouching(wheel[1]);
+        SetDriven(wheel[0]);
+        SetDriven(wheel[1]);
         tractionMask |= 2;
     }
     if (rearTraction) {
-        SetTouching(wheel[3]);
-        SetTouching(wheel[2]);
+        SetDriven(wheel[3]);
+        SetDriven(wheel[2]);
         tractionMask |= 1;
     }
     SetInertia(wheel[0], frontTireMomentOfInertia);
@@ -634,7 +634,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     Set3f(&so->color.x, driveLightColor.x, driveLightColor.y, driveLightColor.z);
     Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
-    so->id = ~(1 << g_carsCreated) & 0x7f;
+    so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
     // fakematch: 2026-12-23 (iteration 325): color134 is the fourth float of the colour (as in Set4f). Written through a pointer to the colour, the store
     // gets an alias edge from Set4f's fourth store, which the original's order needs. Previous line: `so->color134 = 0;` (commit f872774b).
@@ -651,7 +651,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     so->position.x = driveLightPos.x;
     so->position.y = driveLightPos.y;
     so->position.z = driveLightPos.z;
-    so->boundsA.d = 150.0f;
+    so->ownBounds.radius = 150.0f;
     // RawMatrix is the SceneTransform (include/wheel.h has the 0x4b5760 method)
     // 2026-12-15 (iteration 232): was `RawMatrix& lm = *(RawMatrix*)&so->local;` (RawMatrix is SceneTransform now).
     so->local.SetIdentity();
@@ -660,10 +660,10 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         so->AttachTo(body);
     // 2026-12-15 (iteration 237): SceneNode::AttachTo (was `((EffectView*)&x)->SetParent(body)`)
     dust.AttachTo(body);
-    debris.AttachTo(body);
+    sparks.AttachTo(body);
     exhaust.AttachTo(body);
     spray.AttachTo(body);
-    smokeB.AttachTo(body);
+    tyreSmoke.AttachTo(body);
     if (indicatorRpm)
         indicatorRpm->AttachTo(body);
     if (indicatorSpeed)
@@ -752,8 +752,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     bool fullEffects = effectDetail == 2;
     if (!(flags & 1) && g_carDetailLevels[detailLevel].textureDetail == 2 && g_detail.effects == 2)
         fullEffects = true;
-    if (lamp0.on)
-        lamp0.on->alphaBoost = v14;
+    if (windowFront.damaged)
+        windowFront.damaged->alphaBoost = v14;
 
     // ---- phase I: the materials of the model ----
     Texture* dirt = 0;
@@ -764,7 +764,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->materialSources = 15;
         if (m->name.size()) {
             if (strstr(m->name.c_str(), "#E"))
-                vec1bcd4.push_back(it->Data());
+                reflectiveMaterials.push_back(it->Data());
         }
         if (!stricmp(m->name.c_str(), "#E1 rearlight_left")) {
             m->diffuse[3] = lampB;
@@ -775,7 +775,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[0] = go;
             go->name = "rearlights left";
-            go->FirstMesh()->chunks[0]->material = sprite1be90;
+            go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 rearlight_right")) {
             m->diffuse[3] = lampB;
@@ -785,7 +785,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lightBrake[1], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[1] = go;
-            go->FirstMesh()->chunks[0]->material = sprite1be90;
+            go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_left")) {
             m->diffuse[3] = lampB;
@@ -795,7 +795,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lightFrontLeft[0], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[2] = go;
-            go->FirstMesh()->chunks[0]->material = sprite1be90;
+            go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_right")) {
             m->diffuse[3] = lampB;
@@ -805,7 +805,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lightFrontRight[0], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[5] = go;
-            go->FirstMesh()->chunks[0]->material = sprite1be90;
+            go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 window front")) {
             m->diffuse[3] = lampOpacity;
@@ -814,7 +814,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(lamp0, it->Data());
+            SetLampSprite(windowFront, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
@@ -824,7 +824,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(lamp1, it->Data());
+            SetLampSprite(windowBack, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
@@ -834,7 +834,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(lamp2, it->Data());
+            SetLampSprite(windowLeft, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
@@ -844,7 +844,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(lamp3, it->Data());
+            SetLampSprite(windowRight, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (strstr(m->name.c_str(), "#E")) {
@@ -884,7 +884,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             }
             if (lampTex) {
                 SetEffect(m, lampTex);
-                vec1bcc4.push_back(it->Data());
+                dirtMaterials.push_back(it->Data());
                 if (!dirt) {
                     std::string path(dir);
                     path += "dirt.tga";
@@ -952,7 +952,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         Sprite* orig = node->Data();
         Sprite* copy = new Sprite; // 2026-12-23 (iteration 322): was the MaterialSprite stand-in
         copy->Assign(orig);
-        materials3.AddTail(copy);
+        savedMaterials.AddTail(copy);
     }
     ResetMessage();
 }
@@ -983,7 +983,7 @@ Car::~Car()
         delete lightFrontLeft[i].light;
         delete lightFrontRight[i].light;
     }
-    delete sprite1be90;
+    delete glowMaterial;
     for (i = 0; i < 2; i++) {
         delete lightRear[i].light;
         delete lightBrake[i].light;
@@ -1019,7 +1019,7 @@ Car::~Car()
     // 2026-12-24 (iteration 343): List::DeleteAll (was three loops through the MaterialSprite view). Previous lines: commit 8124cf5a.
     materials.DeleteAll();
     materials2.DeleteAll();
-    materials3.DeleteAll();
+    savedMaterials.DeleteAll();
     if (ownsCaches) {
         delete textureCache;
         delete modelCache;
@@ -1441,11 +1441,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     Vec3 axisA;
     Vec3 axisB;
     HingeAxes(axisA, axisB, hoodAngle * DEG_TO_RAD);
-    (Vec3&)hoodAxisA = axisA;
-    (Vec3&)hoodAxisB = axisB;
+    (Vec3&)hoodNormal = axisA;
+    (Vec3&)hoodDirection = axisB;
     HingeAxes(axisA, axisB, trunkAngle * DEG_TO_RAD);
-    (Vec3&)trunkAxisA = axisA;
-    (Vec3&)trunkAxisB = axisB;
+    (Vec3&)trunkNormal = axisA;
+    (Vec3&)trunkDirection = axisB;
     hoodMaxAngle = config.GetFloat("HoodMaxAngle") * DEG_TO_RAD;
     trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * DEG_TO_RAD;
     wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");
@@ -1495,7 +1495,7 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
     char cStiffness[] = "Tire0CStiffness";
     char zFriction[] = "Tire0ZFriction";
     char xFriction[] = "Tire0XFriction";
-    TyreSurface* surfaces = (TyreSurface*)mat1500;
+    TyreSurface* surfaces = (TyreSurface*)tireSets;
     for (int i = 0; i < 5; i++) {
         char digit = (char)(i + '0');
         rollingResistance[4] = digit;
@@ -1563,59 +1563,59 @@ void Car::LoadTextures(const std::string& dir)
     std::string b;
 
     a = dir + "FlareFront.tga";
-    flareTex[0] = new Sprite;
-    SetSpriteTexture(flareTex[0], textureCache->Load(a.c_str(), 0x40));
-    flareTex[0]->srcBlend = 2;
-    flareTex[0]->destBlend = 2;
-    flareTex[0]->materialSources = 0xb;
-    flareTex[0]->flags = 2;
-    Sprite::SetColor(flareTex[0]->emissive, 0, 0, 0, 0);
-    flareTex[0]->surfaceId = -1;
-    Sprite::SetColor(flareTex[0]->ambient, 0, 0, 0, 0);
-    flareTex[0]->fogColorMode = 1;
-    materials2.AddTail(flareTex[0]);
+    flareMaterials[0] = new Sprite;
+    SetSpriteTexture(flareMaterials[0], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[0]->srcBlend = 2;
+    flareMaterials[0]->destBlend = 2;
+    flareMaterials[0]->materialSources = 0xb;
+    flareMaterials[0]->flags = 2;
+    Sprite::SetColor(flareMaterials[0]->emissive, 0, 0, 0, 0);
+    flareMaterials[0]->surfaceId = -1;
+    Sprite::SetColor(flareMaterials[0]->ambient, 0, 0, 0, 0);
+    flareMaterials[0]->fogColorMode = 1;
+    materials2.AddTail(flareMaterials[0]);
 
     a = dir + "FlareRear.tga";
-    flareTex[1] = new Sprite;
-    SetSpriteTexture(flareTex[1], textureCache->Load(a.c_str(), 0x40));
-    flareTex[1]->srcBlend = 2;
-    flareTex[1]->destBlend = 2;
-    flareTex[1]->materialSources = 0xb;
-    flareTex[1]->flags = 2;
-    Sprite::SetColor(flareTex[1]->emissive, 0, 0, 0, 0);
-    flareTex[1]->surfaceId = -1;
-    Sprite::SetColor(flareTex[1]->ambient, 0, 0, 0, 0);
-    flareTex[1]->fogColorMode = 1;
-    materials2.AddTail(flareTex[1]);
+    flareMaterials[1] = new Sprite;
+    SetSpriteTexture(flareMaterials[1], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[1]->srcBlend = 2;
+    flareMaterials[1]->destBlend = 2;
+    flareMaterials[1]->materialSources = 0xb;
+    flareMaterials[1]->flags = 2;
+    Sprite::SetColor(flareMaterials[1]->emissive, 0, 0, 0, 0);
+    flareMaterials[1]->surfaceId = -1;
+    Sprite::SetColor(flareMaterials[1]->ambient, 0, 0, 0, 0);
+    flareMaterials[1]->fogColorMode = 1;
+    materials2.AddTail(flareMaterials[1]);
 
     a = dir + "FlareBrake.tga";
-    flareTex[2] = new Sprite;
-    flareTex[2]->name = "flare brake";
-    SetSpriteTexture(flareTex[2], textureCache->Load(a.c_str(), 0x40));
-    flareTex[2]->srcBlend = 2;
-    flareTex[2]->destBlend = 2;
-    Sprite::SetColor(flareTex[2]->emissive, 0, 0, 0, 0);
-    flareTex[2]->materialSources = 0xb;
-    Sprite::SetColor(flareTex[2]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-    flareTex[2]->flags = 2;
-    flareTex[2]->surfaceId = -1;
-    Sprite::SetColor(flareTex[2]->ambient, 0, 0, 0, 0);
-    flareTex[2]->fogColorMode = 1;
-    materials2.AddTail(flareTex[2]);
+    flareMaterials[2] = new Sprite;
+    flareMaterials[2]->name = "flare brake";
+    SetSpriteTexture(flareMaterials[2], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[2]->srcBlend = 2;
+    flareMaterials[2]->destBlend = 2;
+    Sprite::SetColor(flareMaterials[2]->emissive, 0, 0, 0, 0);
+    flareMaterials[2]->materialSources = 0xb;
+    Sprite::SetColor(flareMaterials[2]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    flareMaterials[2]->flags = 2;
+    flareMaterials[2]->surfaceId = -1;
+    Sprite::SetColor(flareMaterials[2]->ambient, 0, 0, 0, 0);
+    flareMaterials[2]->fogColorMode = 1;
+    materials2.AddTail(flareMaterials[2]);
 
     a = dir + "FlareReverse.tga";
-    flareTex[3] = new Sprite;
-    SetSpriteTexture(flareTex[3], textureCache->Load(a.c_str(), 0x40));
-    flareTex[3]->srcBlend = 2;
-    flareTex[3]->destBlend = 2;
-    Sprite::SetColor(flareTex[3]->emissive, 0, 0, 0, 0);
-    flareTex[3]->materialSources = 0xb;
-    Sprite::SetColor(flareTex[3]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-    flareTex[3]->flags = 2;
-    flareTex[3]->surfaceId = -1;
-    Sprite::SetColor(flareTex[3]->ambient, 0, 0, 0, 0);
-    flareTex[3]->fogColorMode = 1;
-    materials2.AddTail(flareTex[3]);
+    flareMaterials[3] = new Sprite;
+    SetSpriteTexture(flareMaterials[3], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[3]->srcBlend = 2;
+    flareMaterials[3]->destBlend = 2;
+    Sprite::SetColor(flareMaterials[3]->emissive, 0, 0, 0, 0);
+    flareMaterials[3]->materialSources = 0xb;
+    Sprite::SetColor(flareMaterials[3]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    flareMaterials[3]->flags = 2;
+    flareMaterials[3]->surfaceId = -1;
+    Sprite::SetColor(flareMaterials[3]->ambient, 0, 0, 0, 0);
+    flareMaterials[3]->fogColorMode = 1;
+    materials2.AddTail(flareMaterials[3]);
 
     a = dir + "LightsLit.tga";
     Texture* lit = textureCache->Load(a.c_str(), 0x40);
@@ -1623,19 +1623,19 @@ void Car::LoadTextures(const std::string& dir)
     a = dir + "LightsBraking.tga";
     Texture* braking = textureCache->Load(a.c_str(), 0x40);
     lightTex[1] = braking;
-    sprite1be90 = new Sprite;
-    SetSpriteTexture(sprite1be90, lit);
-    sprite1be90->srcBlend = 2;
-    sprite1be90->destBlend = 2;
-    Sprite::SetColor(sprite1be90->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-    sprite1be90->materialSources = 0xf;
-    sprite1be90->zBias = 0xf;
-    sprite1be90->flags = 2;
-    sprite1be90->fogColorMode = -1;
-    Sprite::SetColor(sprite1be90->ambient, 0, 0, 0, 0);
-    sprite1be90->colorOp = 4;
-    Sprite::SetColor(sprite1be90->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-    sprite1be90->alphaOp = 1;
+    glowMaterial = new Sprite;
+    SetSpriteTexture(glowMaterial, lit);
+    glowMaterial->srcBlend = 2;
+    glowMaterial->destBlend = 2;
+    Sprite::SetColor(glowMaterial->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    glowMaterial->materialSources = 0xf;
+    glowMaterial->zBias = 0xf;
+    glowMaterial->flags = 2;
+    glowMaterial->fogColorMode = -1;
+    Sprite::SetColor(glowMaterial->ambient, 0, 0, 0, 0);
+    glowMaterial->colorOp = 4;
+    Sprite::SetColor(glowMaterial->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    glowMaterial->alphaOp = 1;
 
     if ((flags & 2) != 0) {
         return;
@@ -1643,17 +1643,17 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "lights_damaged.tga";
     Texture* damaged = textureCache->Load(a.c_str(), 0x40);
-    lightFrontLeft[0].on = damaged;
-    lightFrontRight[0].on = damaged;
-    lightBrake[0].on = damaged;
-    lightBrake[1].on = damaged;
+    lightFrontLeft[0].damaged = damaged;
+    lightFrontRight[0].damaged = damaged;
+    lightBrake[0].damaged = damaged;
+    lightBrake[1].damaged = damaged;
 
     a = dir + "windows_damaged.tga";
     Texture* windows = textureCache->Load(a.c_str(), 0x40);
-    lamp0.on = windows;
-    lamp1.on = windows;
-    lamp2.on = windows;
-    lamp3.on = windows;
+    windowFront.damaged = windows;
+    windowBack.damaged = windows;
+    windowLeft.damaged = windows;
+    windowRight.damaged = windows;
     if (windows != 0 && arg1bcec == 0) {
         windows->alphaBoost = FloatToInt(opacityBias * 256.0f);
     }
@@ -1771,11 +1771,11 @@ void Car::AttachStage(Stage* stage, int)
         } else {
             environment = stage->carEnvTex;
         }
-        SetObjectField(environment);
+        SetEnvironmentMap(environment);
     }
     SetLightIntensity(PassFloat(stage->scene.flareAlphaScale));
     for (int i = 0; i < 4; i++) {
-        skid[i].texture = &stage->sprites908[0];
+        skid[i].texture = &stage->skidSprites[0];
     }
     if (driveLight) {
         driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
@@ -1784,8 +1784,8 @@ void Car::AttachStage(Stage* stage, int)
     Sprite* dirt = stage->particleSprites[0];
     SetEffectTexture(&dust, smoke);
     SetEffectTexture(&spray, smoke);
-    SetEffectTexture(&smokeB, smoke);
-    SetEffectTexture(&debris, dirt);
+    SetEffectTexture(&tyreSmoke, smoke);
+    SetEffectTexture(&sparks, dirt);
     SetEffectTexture(&exhaust, smoke);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
@@ -1814,10 +1814,10 @@ void Car::ResetControls()
     car->throttle = 0;
     car->steerDigital = 0;
     car->steerAnalog = 0;
-    car->ctrl0.z = 0;
-    car->ctrl0.y = 0;
-    car->ctrl0.x = 0;
-    car->airborne = 0;
+    car->frameAcceleration.z = 0;
+    car->frameAcceleration.y = 0;
+    car->frameAcceleration.x = 0;
+    car->bodyContact = 0;
     car->replayMode = 0;
 }
 
@@ -1843,38 +1843,38 @@ void Car::AttachLights()
     for (int i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
             lightFrontLeft[i].light->AttachTo(body);
-            lightFrontLeft[i].mesh = owner->Find(&lightFrontLeft[i].light->position.x);
+            lightFrontLeft[i].damage = owner->Find(&lightFrontLeft[i].light->position.x);
             lightFrontLeft[i].broken = 0;
             if (lightFrontLeft[i].target) {
-                *lightFrontLeft[i].target = lightFrontLeft[i].off;
+                *lightFrontLeft[i].target = lightFrontLeft[i].intact;
             }
         }
         if (lightFrontRight[i].light) {
             lightFrontRight[i].light->AttachTo(body);
-            lightFrontRight[i].mesh = owner->Find(&lightFrontRight[i].light->position.x);
+            lightFrontRight[i].damage = owner->Find(&lightFrontRight[i].light->position.x);
             lightFrontRight[i].broken = 0;
             if (lightFrontRight[i].target) {
-                *lightFrontRight[i].target = lightFrontRight[i].off;
+                *lightFrontRight[i].target = lightFrontRight[i].intact;
             }
         }
     }
     for (int j = 0; j < 2; j++) {
         if (lightBrake[j].light) {
             lightBrake[j].light->AttachTo(body);
-            lightBrake[j].mesh = owner->Find(&lightBrake[j].light->position.x);
+            lightBrake[j].damage = owner->Find(&lightBrake[j].light->position.x);
             lightBrake[j].broken = 0;
             if (lightBrake[j].target) {
-                *lightBrake[j].target = lightBrake[j].off;
+                *lightBrake[j].target = lightBrake[j].intact;
             }
         }
         if (lightRear[j].light) {
             lightRear[j].light->AttachTo(body);
-            lightRear[j].mesh = owner->Find(&lightRear[j].light->position.x);
+            lightRear[j].damage = owner->Find(&lightRear[j].light->position.x);
             lightRear[j].broken = 0;
         }
         if (lightReverse[j].light) {
             lightReverse[j].light->AttachTo(body);
-            lightReverse[j].mesh = owner->Find(&lightReverse[j].light->position.x);
+            lightReverse[j].damage = owner->Find(&lightReverse[j].light->position.x);
             lightReverse[j].broken = 0;
         }
     }
@@ -1886,17 +1886,17 @@ void Car::ResetState()
 {
     Car* car = this;
     for (int n = 0; n < 4; n++) {
-        car->mix[n] = 0;
+        car->dirt[n] = 0;
     }
     car->unk1bcbc.first = 0;
     car->unk1bcbc.second = 0;
     for (int i = 0; i < 4; i++) {
         car->skid[i].Reset();
     }
-    car->speedSq = 0;
+    car->maxSpeedSq = 0;
     car->raceTime = 0;
     car->passed = 0;
-    car->checkpoint = 0;
+    car->resetPoint = 0;
     car->steerIndex = 0;
     car->steerCount = 0;
     for (int m = 0; m < 8; m++) {
@@ -1912,9 +1912,9 @@ void Car::ResetState()
     car->hardCount = 0;
     car->softCount = 0;
     car->contactCount = 0;
-    std::vector<Tri*>& first = car->vec1430.hits;
+    std::vector<Tri*>& first = car->placementQuery.hits;
     first.erase(first.begin(), first.end());
-    std::vector<Tri*>& second = car->vec1464.hits;
+    std::vector<Tri*>& second = car->nearbyQuery.hits;
     second.erase(second.begin(), second.end());
     car->speechQueueHead = 0;
     for (int k = 0; k < 8; k++) {
@@ -1927,10 +1927,10 @@ void Car::ResetState()
 // original: FUN_00464940
 // FUNCTION: RALLYTROPHY 0x464940
 // 2026-12-24 (iteration 341): the elements are Sprites and the field their second texture (ObjectField was the view). Previous lines: commit 14e29c31.
-void Car::SetObjectField(Texture* texture)
+void Car::SetEnvironmentMap(Texture* texture)
 {
-    for (unsigned int i = 0; i < vec1bcd4.size(); i++) {
-        vec1bcd4[i]->texture2 = texture;
+    for (unsigned int i = 0; i < reflectiveMaterials.size(); i++) {
+        reflectiveMaterials[i]->texture2 = texture;
     }
 }
 
@@ -1977,11 +1977,11 @@ LightRec::LightRec()
 {
     light = 0;
     broken = 0;
-    mesh = 0;
+    damage = 0;
     target = 0;
-    off = 0;
+    intact = 0;
     unk14 = 0;
-    on = 0;
+    damaged = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x464a90

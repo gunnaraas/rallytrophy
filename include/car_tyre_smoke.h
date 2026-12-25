@@ -16,10 +16,11 @@ inline bool FloatBelow(const float& a, const float& b)
     return *(const int*)&a < *(const int*)&b;
 }
 
-class CarEmitterB : public Effect {
+// 2026-12-24 (iteration 348): was CarEmitterB.
+class TyreSmoke : public Effect {
 public:
-    CarEmitterB();                     // 0x479170 (scalar deleting dtor 0x479220)
-    ~CarEmitterB();                    // 0x479240
+    TyreSmoke();                     // 0x479170 (scalar deleting dtor 0x479220)
+    ~TyreSmoke();                    // 0x479240
     void Update(float dt);             // 0x479250
 #if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel; read as the Wheel). Old line:
     float Spawn(int type, float scale, float age, Car* car, CarBody* body); // 0x479490

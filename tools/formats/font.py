@@ -4,7 +4,7 @@ import collections
 from common import Cursor, FormatError, Report, run
 
 Font = collections.namedtuple("Font", "spaceW spacing scaleX scaleY lineHeight firstChar mapCount glyphCount ids glyphs map")
-Glyph = collections.namedtuple("Glyph", "a w b u0 v0 u1 v1")
+Glyph = collections.namedtuple("Glyph", "spaceBefore width spaceAfter u0 v0 u1 v1")
 HEADER, GLYPH = 32, 28
 
 
@@ -31,7 +31,7 @@ def _check(asset, data, report):
     report.expect(font.scaleX == font.scaleY == 1.0, "scale")
     report.expect(all(0 <= m < font.glyphCount for m in font.map), "map entry past the glyphs")
     for i, g in enumerate(font.glyphs):
-        report.expect(0 <= g.w <= 64 and -64 <= g.a <= 64 and -64 <= g.b <= 64, "glyph %d: widths %r" % (i, g[:3]))
+        report.expect(0 <= g.width <= 64 and -64 <= g.spaceBefore <= 64 and -64 <= g.spaceAfter <= 64, "glyph %d: widths %r" % (i, g[:3]))
         report.expect(all(-0.02 <= v <= 1.0 for v in g[3:]) and g.v0 <= g.v1,
                       "glyph %d: rectangle %r" % (i, g[3:]))
     # ids[i] is the character of glyph i; the map must lead back to the glyph.

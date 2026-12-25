@@ -28,7 +28,7 @@ public:
     void ResetState();                             // 0x46ae30
     float TorqueAtRpm(float rpm);                  // 0x46ae70
     float GetDriveTorque();                        // 0x46afb0
-    float GetReactionTorque();                     // 0x46aff0
+    float GetInertiaAtWheels();                    // 0x46aff0
     int GetEngagedGear();                          // 0x46b000
     int SelectGear();                              // 0x46b020
     float GetRpmFraction();                        // 0x46b1a0
@@ -66,12 +66,13 @@ public:
     float gearShiftTime;               // 0x1b8
     float exhaustPeakRpm;              // 0x1bc
     float throttle;                    // 0x1c0
-    float throttleEff;                 // 0x1c4
+    float effectiveThrottle;           // 0x1c4
     float clutch;                      // 0x1c8
     float engineTorque;                // 0x1cc
     float engineSpeed;                 // 0x1d0
     int gear;                          // 0x1d4: -1 reverse, 0 neutral
-    float reactionTorque;              // 0x1d8
+    // 2026-12-24 (iteration 348): was reactionTorque; it is an inertia.
+    float inertiaAtWheels;             // 0x1d8: inertia of engine and gears seen by the wheels
     int targetGear;                    // 0x1dc
     int shiftState;                    // 0x1e0: 0 idle, 1 clutch releasing, 2 changing, 3 engaging
     float shiftTimer;                  // 0x1e4

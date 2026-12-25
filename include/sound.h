@@ -1,4 +1,4 @@
-/* Sound system T_56b0b0 (0x4982c0-0x49b630): a wrapper around the Miles
+/* SoundSystem (0x4982c0-0x49b630): a wrapper around the Miles
  * Sound System (mss32.dll) for 2D samples, 3D samples, a music stream and a
  * queue of speech samples. Included by rallytrophy.h. */
 #ifndef SOUND_H
@@ -219,10 +219,10 @@ public:
     void Destroy(DeviceInfo*, DeviceInfo*) {}
 };
 
-class T_56b0b0 { // 0x2ac bytes; sound system
+class SoundSystem { // 0x2ac bytes; sound system
 public:
-    T_56b0b0();  // 0x4983a0
-    ~T_56b0b0(); // 0x498650
+    SoundSystem();  // 0x4983a0
+    ~SoundSystem(); // 0x498650
 
     void Startup();  // 0x498860
     void Shutdown(); // 0x498950

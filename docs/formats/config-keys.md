@@ -74,7 +74,7 @@ Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). F
 | `FrontBumperConst`, `RearBumperConst` | float | frontBumperConst, rearBumperConst | N/m of the rubber stop |
 | `FrontCamberAngle`, `RearCamberAngle`, `FrontCamberTravelUp`, `FrontCamberTravelDown` | float | same names | degrees, stored in radians |
 | `RearCamberTravelUp`, `RearCamberTravelDown` | float | as above | as above |
-| `HoodAngle`, `TrunkAngle` | float | hoodAxisA/B, trunkAxisA/B | degrees, direction of the hinge axes |
+| `HoodAngle`, `TrunkAngle` | float | hoodNormal, hoodDirection, trunkNormal, trunkDirection | degrees, direction of the hinge axes |
 | `HoodMaxAngle`, `TrunkMaxAngle` | float | hoodMaxAngle, trunkMaxAngle | degrees, stored in radians |
 | `NumWipers` | int | numWipers | 0..2 |
 | `WiperAnimSpeed` | float | wiperAnimSpeed | wiper cycles per second |
@@ -175,7 +175,7 @@ numbers are converted.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `Name`, `FullName` | string | s0, s1 | text |
+| `Name`, `FullName` | string | name, fullName | text |
 | `Year` | int | text | year |
 | `EngineCyl`, `EngineCC`, `Power` | int | text | cylinders, cm³, hp |
 | `Transmission` | int | text | 0 picks one text, any other value the second |
@@ -357,7 +357,7 @@ RallyInfo.
 
 ## data/settings/game.ini
 
-Reader: Game set-up 0x4309d0 and 0x434300. Keys: `G9_GameIniKeys` (12). General numbers.
+Reader: Game set-up 0x4309d0 and 0x434300. Keys: `g_gameIniKeys` (12). General numbers.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -401,7 +401,7 @@ Reader: src/controller_input.cpp. Keys: `g_inputKeys` (14). DirectInput set-up.
 
 ## data/replay/demo.ini (not shipped)
 
-Reader: Game::RunDemo 0x434ba0. Keys: `G9_DemoKeys` (9). Three demo runs for replay files data/replay/demomode<1-3>.rep, which are not shipped either.
+Reader: Game::RunDemo 0x434ba0. Keys: `g_demoKeys` (9). Three demo runs for replay files data/replay/demomode<1-3>.rep, which are not shipped either.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|

@@ -6,9 +6,9 @@
 #include "vid_image.h"
 
 struct FontGlyph {          // 0x1c bytes, read from the .inf file
-    int a;                  // 0x0
-    int w;                  // 0x4 (0 = glyph absent)
-    int b;                  // 0x8
+    int spaceBefore;        // 0x0
+    int width;              // 0x4 (0 = glyph absent)
+    int spaceAfter;         // 0x8
     float u0, v0, u1, v1;   // 0xc: texture rectangle of the glyph
 };
 

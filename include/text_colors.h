@@ -15,7 +15,7 @@ public:
     static Color splitAhead;           // 0x508bf8: a negative split difference
     static Color splitBehind;          // 0x508bf4: a positive split difference
     static Color localPlayer;          // 0x508bf0: standings, the local player
-    static Color notStarted;           // 0x508bec: standings, a player who has not started
+    static Color otherHuman;           // 0x508bec: standings, the other human players
     static Color leader;               // 0x508be8: standings, the leader
 };
 

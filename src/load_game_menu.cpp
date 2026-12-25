@@ -34,16 +34,16 @@
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
 // 0x4e167c, 0x4e1698, 0x4e1668).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688). Previous lines: commit e4b59d99.
-static const float H5a_TOP = 262.0f;     // title y (0x4e1664)
-static const float H5a_PITCH = 42.0f;    // row pitch (0x4e1668)
-static const float H5a_TITLEX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside H5a_LEFT 0x4e1678)
-static const float H5a_TITLEY = 142.0f;  // Draw's header text y (0x4e1670)
-static const float H5a_BACKY = 610.0f;   // back text y (0x4e1674)
-static const float H5a_LEFT = 54.0f;     // title and back text x (0x4e1678)
-static const float H5a_COLX = 485.0f;    // slot column x (0x4e167c)
-static const float H5d_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e1680)
-static const float H5d_RIGHT = 908.0f;   // right-aligned record text x (0x4e1684)
-static const float H5a_ROWY = 260.0f;    // slot rows y
+static const float kFirstRowY = 262.0f;     // title y (0x4e1664)
+static const float kRowStep = 42.0f;    // row pitch (0x4e1668)
+static const float kTitleX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside kTextX 0x4e1678)
+static const float kTitleY = 142.0f;  // Draw's header text y (0x4e1670)
+static const float kBackY = 610.0f;   // back text y (0x4e1674)
+static const float kTextX = 54.0f;     // title and back text x (0x4e1678)
+static const float kSlotX = 485.0f;    // slot column x (0x4e167c)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e1680)
+static const float kRecordRight = 908.0f;   // right-aligned record text x (0x4e1684)
+static const float kSlotY = 260.0f;    // slot rows y
 
 
 // ---- from group draft H5b ----
@@ -53,7 +53,7 @@ static const float H5a_ROWY = 260.0f;    // slot rows y
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertSaveMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
-#define H5B_SAVE (m_game->save)
+#define SAVE_GAME (m_game->save)
 
 
 // ---- from group draft H5c ----
@@ -62,17 +62,17 @@ typedef char AssertSaveMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 // 2026-12-24 (iteration 340): H5d_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x42e930
-GameScreen24FC::GameScreen24FC()
+LoadGameMenu::LoadGameMenu()
 {
     m_selected = 0;
     m_state = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x42e9a0
-// SYMBOL: ??_GGameScreen24FC@@UAEPAXI@Z
+// SYMBOL: ??_GLoadGameMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x42e9c0
-GameScreen24FC::~GameScreen24FC()
+LoadGameMenu::~LoadGameMenu()
 {
     Release();
 }
@@ -80,25 +80,25 @@ GameScreen24FC::~GameScreen24FC()
 // FUNCTION: RALLYTROPHY 0x42ea30
 // Evidence: ev_770eda4b60286cc6c214e118b921ed6fb5aefc20b39f35b4307f40cb67f601e4.
 // Store the game pointer before float setup and reuse y for target stack slots.
-void GameScreen24FC::Setup(Game* game)
+void LoadGameMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
     }
     m_game = game;
     m_state = 1;
-    float x = H5a_LEFT * g_screenScale.x;
-    float y = H5a_TOP * g_screenScale.y;
+    float x = kTextX * g_screenScale.x;
+    float y = kFirstRowY * g_screenScale.y;
     labels[0].text = GetText(0x99);
     labels[0].x = x;
     labels[0].y = y;
-    y = H5a_BACKY * g_screenScale.y;
+    y = kBackY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
-    float sx = H5a_COLX * g_screenScale.x;
+    float sx = kSlotX * g_screenScale.x;
     float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
-    float step = H5a_PITCH * g_screenScale.y;
+    float step = kRowStep * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
         labels[i].y = sy;
@@ -108,7 +108,7 @@ void GameScreen24FC::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x42ec40
-int GameScreen24FC::Run(Game* game)
+int LoadGameMenu::Run(Game* game)
 {
     Setup(game);
     m_selected = 0;
@@ -119,7 +119,7 @@ int GameScreen24FC::Run(Game* game)
 
 // original: FUN_0042ec70
 // FUNCTION: RALLYTROPHY 0x42ec70
-int GameScreen24FC::Frame()
+int LoadGameMenu::Frame()
 {
     Vec2 mouse;
     int done = 0;
@@ -175,7 +175,7 @@ int GameScreen24FC::Frame()
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
-                if (H5B_SAVE->LoadSlot(m_selected - 2)) {
+                if (SAVE_GAME->LoadSlot(m_selected - 2)) {
                     m_game->Play(1);
                     clicked = 1;
                     continue;
@@ -234,7 +234,7 @@ int GameScreen24FC::Frame()
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
-                if (H5B_SAVE->LoadSlot(hit - 2)) {
+                if (SAVE_GAME->LoadSlot(hit - 2)) {
                     m_game->Play(1);
                     clicked = 1;
                     continue;
@@ -263,30 +263,30 @@ int GameScreen24FC::Frame()
 // pitch + backY and the column rect is 430 wide (was PITCH): same bytes, different original constants.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/load_game_menu.md
-void GameScreen24FC::BuildRects()
+void LoadGameMenu::BuildRects()
 {
     float top;
     UIRect* rect;
     Vec2 a;
     Vec2 b;
-    top = H5a_TOP - 20.0f;
-    b.x = H5a_LEFT + 420.0f;
-    a.x = H5a_LEFT;
+    top = kFirstRowY - 20.0f;
+    b.x = kTextX + 420.0f;
+    a.x = kTextX;
     a.y = top;
-    b.y = H5a_PITCH + top;
+    b.y = kRowStep + top;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
-    b.x = H5a_LEFT + 200.0f;
-    a.x = H5a_LEFT;
-    a.y = H5a_BACKY - 10.0f;
-    b.y = H5a_PITCH + H5a_BACKY;
+    b.x = kTextX + 200.0f;
+    a.x = kTextX;
+    a.y = kBackY - 10.0f;
+    b.y = kRowStep + kBackY;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = H5a_COLX + 430.0f;
-        a.x = H5a_COLX;
-        a.y = i * H5a_PITCH + top;
-        b.y = (i + 1) * H5a_PITCH + top;
+        b.x = kSlotX + 430.0f;
+        a.x = kSlotX;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
@@ -295,13 +295,13 @@ void GameScreen24FC::BuildRects()
 // original: FUN_0042f5c0
 // FUNCTION: RALLYTROPHY 0x42f5c0
 // History: analysis/history/load_game_menu.md
-void GameScreen24FC::DrawField(int k)
+void LoadGameMenu::DrawField(int k)
 {
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = H5d_COLX * g_screenScale.x;
+    float x = kRecordX * g_screenScale.x;
     float y = g_screenScale.y * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
@@ -310,7 +310,7 @@ void GameScreen24FC::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(records[k].text, 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(records[k].text, 0);
         text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -321,11 +321,11 @@ void GameScreen24FC::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         left = buf;
-        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScale.y * 18.0f + y;
-    x = H5d_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -340,11 +340,11 @@ void GameScreen24FC::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = g_screenScale.y * 18.0f + y;
-        x = H5d_COLX * g_screenScale.x;
+        x = kRecordX * g_screenScale.x;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -355,10 +355,10 @@ void GameScreen24FC::DrawField(int k)
         } else {
             left = "-";
         }
-        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = g_screenScale.y * 18.0f + y;
-        x = H5d_COLX * g_screenScale.x;
+        x = kRecordX * g_screenScale.x;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -369,11 +369,11 @@ void GameScreen24FC::DrawField(int k)
         } else {
             left = "-";
         }
-        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScale.y * 18.0f + y;
-    x = H5d_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -383,14 +383,14 @@ void GameScreen24FC::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = H5d_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x4301b0
 // MenuScreen slot 3: the background video, the title and the list, then the selected slot's record. Like SlotMenu::Draw
 // without the name entry. Presents unless skipPresent is 1.
-void GameScreen24FC::Draw(int skipPresent)
+void LoadGameMenu::Draw(int skipPresent)
 {
     Game* game = m_game;
     WrappedGlyphFont* text = game->smallText;
@@ -401,7 +401,7 @@ void GameScreen24FC::Draw(int skipPresent)
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
-        text->Print(g_renderDevice, H5a_TITLEX * g_screenScale.x, H5a_TITLEY * g_screenScale.y, GetText(0x16e), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x16e), 0, 1.0f, 1.0f);
         text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
@@ -433,7 +433,7 @@ void GameScreen24FC::Draw(int skipPresent)
 // SYMBOL: _$E33
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
-void GameScreen24FC::Release()
+void LoadGameMenu::Release()
 {
     if (m_state) {
         m_state = 0;
@@ -443,7 +443,7 @@ void GameScreen24FC::Release()
 }
 
 // The linker folded this copy with SlotMenu::RefreshSlots 0x450920 (2026-12-24, iteration 340).
-void GameScreen24FC::RefreshSlots()
+void LoadGameMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
         m_game->save->GetSlotInfo(i, &records[i]);

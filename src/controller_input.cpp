@@ -810,12 +810,12 @@ int ControllerInput::Poll(Controls* controls, int player)
                 break;
             case 10:
                 if (pressed) {
-                    controls->StepFollowedPlayer(1);
+                    controls->RequestGearStep(1);
                 }
                 break;
             case 9:
                 if (pressed) {
-                    controls->StepFollowedPlayer(-1);
+                    controls->RequestGearStep(-1);
                 }
                 break;
             case 17:

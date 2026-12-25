@@ -10,7 +10,7 @@ distance to the player or the position in the race.
 - `Player::CreateCar` ([player.cpp](../../src/player.cpp)) makes an `AIDriver` only in an arcade race that is not a network game, for the opponents and also for the human.
 - Only `SingleRace` ([single_race.cpp](../../src/single_race.cpp)) calls it, in **every simulation step** (4 ms, the last one of a frame may be shorter), just before `Car::Update`, unless the race is held.
   It also runs during the countdown.
-- For the human only the first steps run (segment, heading, position on the path). Nothing outside the driver reads the result: "wrong way" comes from the checkpoints
+- For the human only the first steps run (segment, heading, position on the path). Nothing outside the driver reads the result: "wrong way" comes from the reset points
   ([car_physics.cpp](../../src/car_physics.cpp)), not from the path. The only effect is one `rand()` draw for the start offset.
 - Championship opponents never drive; their times are computed (`Player::SimulateStageTimes`).
 - Opponents: cars and names from two tables in [game.cpp](../../src/game.cpp), chosen by the difficulty. Car models (`g_opponentCarModels`): novice 1, 3, 7, 5, 1; intermediate 3, 9, 15, 17, 13; expert 21, 19, 17, 11, 13.
@@ -19,7 +19,7 @@ distance to the player or the position in the race.
 
 A closed chain of nodes. File layout: [stage-data.md](../formats/stage-data.md).
 
-- Node: position, `width` (the **half** width of the road), sideways offset of the racing line (positive = right).
+- Node: position, `halfWidth` of the road, sideways offset of the racing line (positive = right).
 - Segment: from node i to i + 1, the last one back to node 0; two control points `c0`, `c1`, two control offsets, `curve`, `brakingAllowed`.
 
 The middle of the road is a Catmull-Rom spline through node, control point, control point, node, and so on. Each segment has three pieces, a-c0, c0-c1, c1-b. For a piece from `p1` to `p2`,
@@ -29,7 +29,7 @@ with `p0` before and `p3` after it ([spline.cpp](../../src/spline.cpp)):
 
 The same spline over the offsets gives the racing line. The half width is **linear** between the nodes:
 
-    halfWidth  = (1 - segmentPos) * a.width + segmentPos * b.width
+    halfWidth  = (1 - segmentPos) * a.halfWidth + segmentPos * b.halfWidth
     segmentPos = length driven along the three straight chords / their total length
 
 ## Order of one step
@@ -72,7 +72,7 @@ At first, or after a reset, all segments (distance below 10000). Later the curre
     n           = normalise(target.z - car.z, 0, -(target.x - car.x))
     steerOffset = n . heading                                   minus the sine of the angle to the target, target right = negative
     steer       = (skill[2] + oversteering) * (avoidSteer - steerOffset) * steerWander
-    axis        = clamp(steer / ((lockLeft + lockRight) / 2), -1, 1)          positive = right
+    axis        = clamp(steer / ((lockIn + lockOut) / 2), -1, 1)          positive = right
 
 The value goes straight into the car as an analog value, without a ramp.
 
@@ -146,7 +146,7 @@ Times in ms. After a reset nothing is tested for 1000 ms. The first line that fi
 The car is put back when the timer passes `ResetTimeAir` (state 1), `ResetTimeJam` (2) or `ResetTimeOutOfTrack` (3) of `game.ini`; shipped values 5, 1 and 5 s. State 4 never leads to a reset, because the code compares with 4000.
 The timer is one for all states and is not cleared by the reset; only a speed of 1 m/s or more clears it.
 
-`SingleRace::RespawnPlayer`: nothing for a finished car. Otherwise the car becomes a ghost for a time and is placed at the third checkpoint before its next one, going back over the start line if needed.
+`SingleRace::RespawnPlayer`: nothing for a finished car. Otherwise the car becomes a ghost for a time and is placed at the third reset point before its present one, going back over the start line if needed.
 The human's test is another function, in [car_checkpoints.cpp](../../src/car_checkpoints.cpp).
 
 ## Differences between drivers

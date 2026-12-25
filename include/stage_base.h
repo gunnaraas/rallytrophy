@@ -75,7 +75,7 @@ struct ZoneStage {
 };
 #endif
 
-// 0x48-byte checkpoint record with an (empty) destructor.
+// 0x48-byte reset point record with an (empty) destructor.
 // 2026-12-15 (iteration 231, reverted): TrackPoint as `SceneTransform matrix; float distance; int index;` or with `Vec3 pos;` (+ drops the
 // `*(Vec3*)p[i].pos` cast of TrackOwner::AddPoint, which stayed exact) moves Stage::NearestCheckpoint 0x414dc0 (the static `def` TrackPoint)
 // 478 -> 488 bytes, 8 -> 251 differing: a member with a constructor changes the static initialisation, the original's TrackPoint
@@ -141,7 +141,7 @@ struct TrackOwner {
 #endif
 // 2026-12-15 (iteration 234): StageResetLoader is the Stage (Stage::LoadReset, include/stage.h). Old text:
 #if 0
-// Stage object: loads data/reset<stage id>.bin (count + 0x48-byte checkpoint records).
+// Stage object: loads data/reset<stage id>.bin (count + 0x48-byte reset point records).
 class StageResetLoader {
 public:
     void LoadReset();                     // 0x414b20

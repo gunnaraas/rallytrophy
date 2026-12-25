@@ -46,7 +46,7 @@ void Texture::Init(const char* fileName)
     name.Set(fileName);
     flags = 0;
     uploaded = 0;
-    unk50 = 1;
+    contentsValid = 1;
     id = 0;
     unk20 = 0;
     device = 0;

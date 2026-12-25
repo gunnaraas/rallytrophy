@@ -57,15 +57,15 @@ Game::Game()
     screensActive = 0;
     bigText = 0;
     rankText = 0;
-    text1390c0 = 0;
+    text20 = 0;
     smallText = 0;
     text = 0;
     menuItems = 0;
-    sprite1390d8 = 0;
-    sprite1390dc = 0;
-    sprite1390e0 = 0;
-    sprite1390e4 = 0;
-    sprite1390e8 = 0;
+    mouseCursor = 0;
+    lineMain = 0;
+    lineQuit = 0;
+    lineSelect = 0;
+    lineLong = 0;
     remoteRecords = 0;
     background = 0;
     video = 0;
@@ -120,7 +120,7 @@ void Game::SaveHighscores()
 int g_demoIndex;  // 0x508be0
 int g_startDemo;  // 0x508bdc
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
-extern ConfigKey G9_GameIniKeys[12];
+extern ConfigKey g_gameIniKeys[12];
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // FUNCTION: RALLYTROPHY 0x4309d0
@@ -128,10 +128,10 @@ extern ConfigKey G9_GameIniKeys[12];
 // History: analysis/history/game.md
 void Game::Run() {
     Config config;
-    config.Define(G9_GameIniKeys, 12);
+    config.Define(g_gameIniKeys, 12);
     config.Load("data/settings/game.ini", true, false, 0);
     // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (GameScreen59E4 is StageScreen, numCars = count 0x23c)
-    screen59e4.count = config.GetInt("NumberOfCars");
+    carSelect.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -225,7 +225,7 @@ void Game::CreateTextRenderers()
     if (!bigText) {
         bigText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/CounterFont", g_screenScale.x, g_screenScale.y);
         rankText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont16", g_screenScale.x, g_screenScale.y);
-        text1390c0 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScale.x, g_screenScale.y);
+        text20 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScale.x, g_screenScale.y);
         smallText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont32", g_screenScale.x, g_screenScale.y);
         text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScale.x, g_screenScale.y);
     }
@@ -237,12 +237,12 @@ void Game::CreateTextRenderers()
 void Game::DeleteTextRenderers() {
     delete bigText;
     delete rankText;
-    delete text1390c0;
+    delete text20;
     delete smallText;
     delete text;
     bigText = 0;
     rankText = 0;
-    text1390c0 = 0;
+    text20 = 0;
     smallText = 0;
     text = 0;
 }
@@ -250,12 +250,12 @@ void Game::DeleteTextRenderers() {
 // ---- Group G3 ----
 
 // Label layout constants (separate .rdata objects; the original multiplies const * scale).
-static float G3_firstY = 262.0f;         // 0x4f75d8
-static float G3_step = 42.0f;            // 0x4f75dc
-static float G3_textX = 54.0f;           // 0x4f75e0
-static float G17_titleX = 54.0f;       // 0x4f75e4
-static float G17_titleY = 142.0f;      // 0x4f75e8
-static float G3_backY = 610.0f;          // 0x4f75ec
+static float g_mainMenuFirstRowY = 262.0f;         // 0x4f75d8
+static float g_mainMenuRowStep = 42.0f;            // 0x4f75dc
+static float g_mainMenuTextX = 54.0f;           // 0x4f75e0
+static float g_mainMenuTitleX = 54.0f;       // 0x4f75e4
+static float g_mainMenuTitleY = 142.0f;      // 0x4f75e8
+static float g_mainMenuBackY = 610.0f;          // 0x4f75ec
 
 // Sets all four components of a colour quad (four consecutive stores through the pointer).
 static inline void G3_Quad(float* v, float f)
@@ -291,76 +291,76 @@ void Game::BuildFrontEnd()
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     background = new LoadingScreen(g_renderDevice, "data/menu/ImageMainMenu.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
     background->SetBlend(5, 6);
-    sprite1390dc = new Sprite("linemain");
-    sprite1390e0 = new Sprite("linequit");
-    sprite1390e4 = new Sprite("lineselect");
-    sprite1390e8 = new Sprite("linelong");
-    sprite1390dc->texture = new Texture("data/menu/linemain.tga", 0x841, 1);
-    sprite1390e0->texture = new Texture("data/menu/linequit.tga", 0x841, 1);
-    sprite1390e4->texture = new Texture("data/menu/lineselect.tga", 0x841, 1);
-    sprite1390e8->texture = new Texture("data/menu/linelong.tga", 0x841, 1);
-    sprite1390dc->texture->Upload(g_renderDevice);
-    sprite1390e0->texture->Upload(g_renderDevice);
-    sprite1390e4->texture->Upload(g_renderDevice);
-    sprite1390e8->texture->Upload(g_renderDevice);
-    sprite1390dc->flags = 2;
-    sprite1390dc->materialSources = 15;
-    G3_QUADM(sprite1390dc->emissive, 1.0f);
-    sprite1390dc->srcBlend = 5;
-    sprite1390dc->destBlend = 6;
-    G3_QUADM(sprite1390dc->diffuse, 1.0f);
-    sprite1390dc->alphaOp = 2;
-    sprite1390e0->flags = 2;
-    sprite1390e0->materialSources = 15;
-    G3_QUADM(sprite1390e0->emissive, 1.0f);
-    sprite1390e0->srcBlend = 5;
-    sprite1390e0->destBlend = 6;
-    G3_QUADM(sprite1390e0->diffuse, 1.0f);
-    sprite1390e0->alphaOp = 2;
-    sprite1390e4->flags = 2;
-    sprite1390e4->materialSources = 15;
-    G3_QUADM(sprite1390e4->emissive, 1.0f);
-    sprite1390e4->srcBlend = 5;
-    sprite1390e4->destBlend = 6;
-    G3_QUADM(sprite1390e4->diffuse, 1.0f);
-    sprite1390e4->alphaOp = 2;
-    sprite1390e8->flags = 2;
-    sprite1390e8->materialSources = 15;
-    G3_QUADM(sprite1390e8->emissive, 1.0f);
-    sprite1390e8->srcBlend = 5;
-    sprite1390e8->destBlend = 6;
-    G3_QUADM(sprite1390e8->diffuse, 1.0f);
-    sprite1390e8->alphaOp = 2;
-    sprite1390ec = new Sprite();
-    sprite1390ec->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
-    sprite1390ec->texture->Upload(g_renderDevice);
-    sprite1390ec->flags = 2;
-    sprite1390ec->materialSources = 15;
-    sprite1390ec->srcBlend = 5;
-    G3_Quad(sprite1390ec->emissive, 1.0f);
-    sprite1390ec->destBlend = 6;
-    G3_Quad(sprite1390ec->diffuse, 1.0f);
-    sprite1390ec->alphaOp = 2;
-    sprite1390f0 = new Sprite();
-    sprite1390f0->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
-    sprite1390f0->texture->Upload(g_renderDevice);
-    sprite1390f0->flags = 2;
-    sprite1390f0->materialSources = 15;
-    sprite1390f0->srcBlend = 5;
-    G3_Quad(sprite1390f0->emissive, 1.0f);
-    sprite1390f0->destBlend = 6;
-    G3_Quad(sprite1390f0->diffuse, 1.0f);
-    sprite1390f0->alphaOp = 2;
-    sprite1390d8 = new Sprite("MouseCursor");
-    sprite1390d8->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
-    sprite1390d8->texture->Upload(g_renderDevice);
-    sprite1390d8->flags = 2;
-    sprite1390d8->materialSources = 15;
-    sprite1390d8->srcBlend = 5;
-    G3_Quad(sprite1390d8->emissive, 1.0f);
-    sprite1390d8->destBlend = 6;
-    G3_Quad(sprite1390d8->diffuse, 1.0f);
-    sprite1390d8->alphaOp = 2;
+    lineMain = new Sprite("linemain");
+    lineQuit = new Sprite("linequit");
+    lineSelect = new Sprite("lineselect");
+    lineLong = new Sprite("linelong");
+    lineMain->texture = new Texture("data/menu/linemain.tga", 0x841, 1);
+    lineQuit->texture = new Texture("data/menu/linequit.tga", 0x841, 1);
+    lineSelect->texture = new Texture("data/menu/lineselect.tga", 0x841, 1);
+    lineLong->texture = new Texture("data/menu/linelong.tga", 0x841, 1);
+    lineMain->texture->Upload(g_renderDevice);
+    lineQuit->texture->Upload(g_renderDevice);
+    lineSelect->texture->Upload(g_renderDevice);
+    lineLong->texture->Upload(g_renderDevice);
+    lineMain->flags = 2;
+    lineMain->materialSources = 15;
+    G3_QUADM(lineMain->emissive, 1.0f);
+    lineMain->srcBlend = 5;
+    lineMain->destBlend = 6;
+    G3_QUADM(lineMain->diffuse, 1.0f);
+    lineMain->alphaOp = 2;
+    lineQuit->flags = 2;
+    lineQuit->materialSources = 15;
+    G3_QUADM(lineQuit->emissive, 1.0f);
+    lineQuit->srcBlend = 5;
+    lineQuit->destBlend = 6;
+    G3_QUADM(lineQuit->diffuse, 1.0f);
+    lineQuit->alphaOp = 2;
+    lineSelect->flags = 2;
+    lineSelect->materialSources = 15;
+    G3_QUADM(lineSelect->emissive, 1.0f);
+    lineSelect->srcBlend = 5;
+    lineSelect->destBlend = 6;
+    G3_QUADM(lineSelect->diffuse, 1.0f);
+    lineSelect->alphaOp = 2;
+    lineLong->flags = 2;
+    lineLong->materialSources = 15;
+    G3_QUADM(lineLong->emissive, 1.0f);
+    lineLong->srcBlend = 5;
+    lineLong->destBlend = 6;
+    G3_QUADM(lineLong->diffuse, 1.0f);
+    lineLong->alphaOp = 2;
+    lineBox = new Sprite();
+    lineBox->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
+    lineBox->texture->Upload(g_renderDevice);
+    lineBox->flags = 2;
+    lineBox->materialSources = 15;
+    lineBox->srcBlend = 5;
+    G3_Quad(lineBox->emissive, 1.0f);
+    lineBox->destBlend = 6;
+    G3_Quad(lineBox->diffuse, 1.0f);
+    lineBox->alphaOp = 2;
+    lineLoadSave = new Sprite();
+    lineLoadSave->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
+    lineLoadSave->texture->Upload(g_renderDevice);
+    lineLoadSave->flags = 2;
+    lineLoadSave->materialSources = 15;
+    lineLoadSave->srcBlend = 5;
+    G3_Quad(lineLoadSave->emissive, 1.0f);
+    lineLoadSave->destBlend = 6;
+    G3_Quad(lineLoadSave->diffuse, 1.0f);
+    lineLoadSave->alphaOp = 2;
+    mouseCursor = new Sprite("MouseCursor");
+    mouseCursor->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
+    mouseCursor->texture->Upload(g_renderDevice);
+    mouseCursor->flags = 2;
+    mouseCursor->materialSources = 15;
+    mouseCursor->srcBlend = 5;
+    G3_Quad(mouseCursor->emissive, 1.0f);
+    mouseCursor->destBlend = 6;
+    G3_Quad(mouseCursor->diffuse, 1.0f);
+    mouseCursor->alphaOp = 2;
     labels[0].text = GetText(0x29);
     labels[1].text = GetText(0x2a);
     labels[2].text = GetText(0x2c);
@@ -368,26 +368,26 @@ void Game::BuildFrontEnd()
     labels[4].text = GetText(0x19e);
     labels[5].text = GetText(0x2f);
     labels[6].text = GetText(0x30);
-    float y = G3_firstY * ys;
+    float y = g_mainMenuFirstRowY * ys;
     for (int i = 0; i < 7; i++) {
         labels[i].unk20 = -1;
         labels[i].height = (float)smallText->lineHeight;
         labels[i].width = smallText->GetWidth(labels[i].text.c_str(), 1);
-        labels[i].SetX(G3_textX * xs);
+        labels[i].SetX(g_mainMenuTextX * xs);
         labels[i].y = y;
-        y += G3_step * ys;
+        y += g_mainMenuRowStep * ys;
     }
-    labels[6].y = G3_backY * ys;
+    labels[6].y = g_mainMenuBackY * ys;
     G3_Setup(&menu, this);
     if (!g_race.networkGame) {
-        ((MenuScreen*)&screen2dd4)->Setup(this);
+        ((MenuScreen*)&gameModes)->Setup(this);
     }
     ((MenuScreen*)&lobby)->Setup(this);
     ((MenuScreen*)&playerName)->Setup(this);
     if (!g_race.networkGame) {
-        ((MenuScreen*)&screen11a4)->Setup(this);
-        ((MenuScreen*)&screen1e9c)->Setup(this);
-        ((MenuScreen*)&screen24fc)->Setup(this);
+        ((MenuScreen*)&gameSettings)->Setup(this);
+        ((MenuScreen*)&highScores)->Setup(this);
+        ((MenuScreen*)&loadGame)->Setup(this);
         ((MenuScreen*)&replays)->Setup(this);
         ((MenuScreen*)&slots)->Setup(this);
     }
@@ -431,7 +431,7 @@ ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
 };
 // 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // game.ini keys (0x4f7688)
-ConfigKey G9_GameIniKeys[12] = {
+ConfigKey g_gameIniKeys[12] = {
     { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
     { "DefaultMusicVolume", CONFIG_INT },  { "ResetTimeAir", CONFIG_FLOAT },         { "ResetTimeJam", CONFIG_FLOAT },
     { "ResetTimeOutOfTrack", CONFIG_FLOAT }, { "ResetTimeIllegal1", CONFIG_FLOAT },    { "ResetTimeIllegal2", CONFIG_FLOAT },
@@ -597,11 +597,11 @@ ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
     { 4, 4 },
     { 1, 1 },
 };
-struct G8_Opponent {
+struct ArcadeOpponent {
     const char* name;
     int nationality;
 };
-G8_Opponent g_opponents[3][5] = {   // 0x4f7c30
+ArcadeOpponent g_opponents[3][5] = {   // 0x4f7c30
     { { "P. Svensson", 28 },
       { "C. Keeling", 14 },
       { "M. Schubert", 3 },
@@ -619,12 +619,12 @@ G8_Opponent g_opponents[3][5] = {   // 0x4f7c30
       { "U. Aureli", 16 } },
 };
 // The key names are patched in place with the record number (two digits at offsets 3 and 4).
-static char G4_fileKey[] = "Sfx00File";
-static char G4_heightKey[] = "Sfx00Height";
-static char G4_volumeKey[] = "Sfx00Volume";
-static char G4_attenuationKey[] = "Sfx00Attenuation";
+static char g_sfxFileKey[] = "Sfx00File";
+static char g_sfxHeightKey[] = "Sfx00Height";
+static char g_sfxVolumeKey[] = "Sfx00Volume";
+static char g_sfxAttenuationKey[] = "Sfx00Attenuation";
 // demo.ini keys (0x4f7ce0)
-static ConfigKey G9_DemoKeys[9] = {
+static ConfigKey g_demoKeys[9] = {
     { "Demo1Car", CONFIG_INT }, { "Demo1Track", CONFIG_INT }, { "Demo1Stage", CONFIG_INT },
     { "Demo2Car", CONFIG_INT }, { "Demo2Track", CONFIG_INT }, { "Demo2Stage", CONFIG_INT },
     { "Demo3Car", CONFIG_INT }, { "Demo3Track", CONFIG_INT }, { "Demo3Stage", CONFIG_INT },
@@ -647,55 +647,55 @@ void Game::ReleaseFrontEnd()
         screensActive = 0;
         ((MenuScreen*)&menu)->Release();
         if (!g_race.networkGame) {
-            ((MenuScreen*)&screen2dd4)->Release();
+            ((MenuScreen*)&gameModes)->Release();
         }
         ((MenuScreen*)&lobby)->Release();
         ((MenuScreen*)&playerName)->Release();
         if (!g_race.networkGame) {
-            ((MenuScreen*)&screen11a4)->Release();
-            ((MenuScreen*)&screen1e9c)->Release();
-            ((MenuScreen*)&screen24fc)->Release();
+            ((MenuScreen*)&gameSettings)->Release();
+            ((MenuScreen*)&highScores)->Release();
+            ((MenuScreen*)&loadGame)->Release();
             ((MenuScreen*)&replays)->Release();
             ((MenuScreen*)&slots)->Release();
         }
-        if (sprite1390d8) {
-            delete sprite1390d8->texture;
+        if (mouseCursor) {
+            delete mouseCursor->texture;
         }
-        delete sprite1390d8;
+        delete mouseCursor;
         delete background;
         delete video;
-        if (sprite1390dc) {
-            delete sprite1390dc->texture;
+        if (lineMain) {
+            delete lineMain->texture;
         }
-        if (sprite1390e0) {
-            delete sprite1390e0->texture;
+        if (lineQuit) {
+            delete lineQuit->texture;
         }
-        if (sprite1390e4) {
-            delete sprite1390e4->texture;
+        if (lineSelect) {
+            delete lineSelect->texture;
         }
-        if (sprite1390e8) {
-            delete sprite1390e8->texture;
+        if (lineLong) {
+            delete lineLong->texture;
         }
-        Sprite* a = sprite1390ec;
+        Sprite* a = lineBox;
         if (a) {
             delete a->texture;
         }
-        Sprite* b = sprite1390f0;
+        Sprite* b = lineLoadSave;
         if (b) {
             delete b->texture;
         }
-        delete sprite1390dc;
-        delete sprite1390e0;
-        delete sprite1390e4;
-        delete sprite1390e8;
+        delete lineMain;
+        delete lineQuit;
+        delete lineSelect;
+        delete lineLong;
         delete a;
         delete b;
-        sprite1390dc = 0;
-        sprite1390e0 = 0;
-        sprite1390e4 = 0;
-        sprite1390e8 = 0;
-        sprite1390ec = 0;
-        sprite1390f0 = 0;
+        lineMain = 0;
+        lineQuit = 0;
+        lineSelect = 0;
+        lineLong = 0;
+        lineBox = 0;
+        lineLoadSave = 0;
         background = 0;
         video = 0;
         for (unsigned int i = 0; i < rects.size(); i++) {
@@ -773,18 +773,18 @@ void Game::CreateUiResources()
         SfxRecord& record = sfx[i];
         int tens = '0' + i / 10;
         int ones = '0' + i % 10;
-        G4_fileKey[3] = tens;
-        G4_heightKey[3] = tens;
-        G4_volumeKey[3] = tens;
-        G4_attenuationKey[3] = tens;
-        G4_fileKey[4] = ones;
-        G4_heightKey[4] = ones;
-        G4_volumeKey[4] = ones;
-        G4_attenuationKey[4] = ones;
-        record.file = config.GetString(G4_fileKey);
-        record.height = config.GetFloat(G4_heightKey);
-        record.volume = config.GetInt(G4_volumeKey);
-        const Vec2& att = config.GetVector2(G4_attenuationKey);
+        g_sfxFileKey[3] = tens;
+        g_sfxHeightKey[3] = tens;
+        g_sfxVolumeKey[3] = tens;
+        g_sfxAttenuationKey[3] = tens;
+        g_sfxFileKey[4] = ones;
+        g_sfxHeightKey[4] = ones;
+        g_sfxVolumeKey[4] = ones;
+        g_sfxAttenuationKey[4] = ones;
+        record.file = config.GetString(g_sfxFileKey);
+        record.height = config.GetFloat(g_sfxHeightKey);
+        record.volume = config.GetInt(g_sfxVolumeKey);
+        const Vec2& att = config.GetVector2(g_sfxAttenuationKey);
         record.attenuation[0] = att.x;
         record.attenuation[1] = att.y;
     }
@@ -804,7 +804,7 @@ void Game::CreateUiResources()
     source->SetVolume(0);
 
     ((MenuScreen*)&trackSelect)->Setup(this);
-    ((MenuScreen*)&screen59e4)->Setup(this);
+    ((MenuScreen*)&carSelect)->Setup(this);
 
     meters = new Sprite();
     meters->texture = new Texture("data/global/overlay/overlayMetersDis.tga", 0x45, 1);
@@ -880,7 +880,7 @@ void Game::ReleaseMenus()
     g_soundSystem->ReleaseSample(soundBack.sample);
     g_soundSystem->ReleaseSample(soundLimit.sample);
     trackSelect.Release();
-    screen59e4.Release();
+    carSelect.Release();
     service.UnloadTextures();
 }
 
@@ -1308,7 +1308,7 @@ int Game::StartRace()
     while (state < limit) {
         switch (state) {
         case 0: {
-            int r = screen2dd4.Run(this);
+            int r = gameModes.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1328,13 +1328,13 @@ int Game::StartRace()
             break;
         }
         case 1: {
-            int r = screen11a4.Run(this);
+            int r = gameSettings.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run(this) == -1) {
+                if (loadGame.Run(this) == -1) {
                     state = 1;
                 } else {
                     state = 5;
@@ -1356,7 +1356,7 @@ int Game::StartRace()
             int i;
             for (i = 0; i < g_options.playerCount;) {
                 // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-                if (screen59e4.Start(this, i, 0) == -1) {
+                if (carSelect.Run(this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
                         break;
@@ -1364,8 +1364,8 @@ int Game::StartRace()
                     i--;
                 } else {
                     // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
-                    carModel[i] = screen59e4.SelectedCar();
-                    automaticGears[i] = screen59e4.SelectedAutomaticGears();
+                    carModel[i] = carSelect.SelectedCar();
+                    automaticGears[i] = carSelect.SelectedAutomaticGears();
                     i++;
                 }
             }
@@ -1681,7 +1681,7 @@ int Game::RunArcade()
     for (;;) {
         switch (state) {
         case 0: {
-            int r = screen2dd4.Run(this);
+            int r = gameModes.Run(this);
             if (r == -1) {
                 state = 99;
                 break;
@@ -1692,13 +1692,13 @@ int Game::RunArcade()
             continue;
         }
         case 1: {
-            int r = screen11a4.Run(this);
+            int r = gameSettings.Run(this);
             if (r == -1) {
                 state = 0;
             } else if (r == 4) {
                 state = 2;
             } else if (r == 3) {
-                if (screen24fc.Run(this) == -1) {
+                if (loadGame.Run(this) == -1) {
                     state = 1;
                 } else {
                     rally = mode.m_rally;
@@ -1716,13 +1716,13 @@ int Game::RunArcade()
         }
         case 3:
             // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-            if (screen59e4.Start(this, 0, 0) == -1) {
+            if (carSelect.Run(this, 0, 0) == -1) {
                 state = 0;
             } else {
                 // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
                 state = 4;
-                carModel = screen59e4.SelectedCar();
-                automaticGears = screen59e4.SelectedAutomaticGears();
+                carModel = carSelect.SelectedCar();
+                automaticGears = carSelect.SelectedAutomaticGears();
             }
             break;
         case 4:
@@ -1998,10 +1998,10 @@ void Game::RunNetworkGame()
     g_race.gameMode = MODE_SINGLE_STAGE;
     g_options.playerCount = 1;
     Config config;
-    config.Define(G9_GameIniKeys, 12);
+    config.Define(g_gameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
     // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (numCars = count 0x23c)
-    screen59e4.count = config.GetInt("NumberOfCars");
+    carSelect.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
     defaultMusicVolume = config.GetInt("DefaultMusicVolume");
@@ -2045,7 +2045,7 @@ void Game::RunNetworkGame()
                 break;
             case 1:
                 // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
-                if (screen59e4.Start(this, 0, &net) == -1) {
+                if (carSelect.Run(this, 0, &net) == -1) {
                     state = 0;
                 } else {
                     state = 2;
@@ -2214,7 +2214,7 @@ int Game::RunReplays()
 int Game::RunDemo()
 {
     Config config;
-    config.Define(G9_DemoKeys, 9);
+    config.Define(g_demoKeys, 9);
     config.Load("data/replay/demo.ini", 1, 0, 0);
     int a[3], b[3], c[3];
     c[0] = config.GetInt("Demo1Car");
@@ -2259,7 +2259,7 @@ int Game::RunOptionsMenu()
 // FUNCTION: RALLYTROPHY 0x434df0
 int Game::RunHighscores()
 {
-    screen1e9c.Run(this);
+    highScores.Run(this);
     return -1;
 }
 
@@ -2325,7 +2325,7 @@ void Game::DrawCursor(Vec2 p)
     positions[3].y = positions[2].y;
     color.value = 0xffffffff;
 
-    g_renderDevice->SetMaterial(sprite1390d8);
+    g_renderDevice->SetMaterial(mouseCursor);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2347,7 +2347,7 @@ void Game::DrawMainLine(float x, float y)
     positions[0].y = positions[1].y = y;
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
-    g_renderDevice->SetMaterial(sprite1390dc);
+    g_renderDevice->SetMaterial(lineMain);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2369,7 +2369,7 @@ void Game::DrawQuitLine(float x, float y)
     positions[0].y = positions[1].y = y;
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
-    g_renderDevice->SetMaterial(sprite1390e0);
+    g_renderDevice->SetMaterial(lineQuit);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2391,7 +2391,7 @@ void Game::DrawSelectLine(float x, float y)
     positions[0].y = positions[1].y = y;
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
-    g_renderDevice->SetMaterial(sprite1390e4);
+    g_renderDevice->SetMaterial(lineSelect);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2413,7 +2413,7 @@ void Game::DrawLongLine(float x, float y)
     positions[0].y = positions[1].y = y;
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
-    g_renderDevice->SetMaterial(sprite1390e8);
+    g_renderDevice->SetMaterial(lineLong);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2495,7 +2495,7 @@ void Game::DrawLineBox(float x, float y)
     color.value = 0xffffffff;
     positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
     positions[2].y = positions[3].y = (y + 512.0f) * g_screenScale.y;
-    g_renderDevice->SetMaterial(sprite1390ec);
+    g_renderDevice->SetMaterial(lineBox);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2514,7 +2514,7 @@ void Game::DrawLineLoadSave(float x, float y)
     color.value = 0xffffffff;
     positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
     positions[2].y = positions[3].y = (y + 128.0f) * g_screenScale.y;
-    g_renderDevice->SetMaterial(sprite1390f0);
+    g_renderDevice->SetMaterial(lineLoadSave);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
@@ -2862,7 +2862,7 @@ void Game::DrawMainMenu(int noPresent)
         t->SetColorObj(Color(TextColors::title.value));
         t->scaleX = g_screenScale.x * 2.0f;
         t->scaleY = g_screenScale.y * 2.0f;
-        t->Print(g_renderDevice, G17_titleX * g_screenScale.x, G17_titleY * g_screenScale.y, GetText(0x31), 0, 1.0f,
+        t->Print(g_renderDevice, g_mainMenuTitleX * g_screenScale.x, g_mainMenuTitleY * g_screenScale.y, GetText(0x31), 0, 1.0f,
                  1.0f);
         t->SetScale(g_screenScale.x, g_screenScale.y);
         do {
@@ -2906,13 +2906,13 @@ void Game::DrawMainMenu(int noPresent)
 
 
 // The mouse-warp temporary: inline constructor and empty destructor.
-struct G16_WarpPoint {
-    G16_WarpPoint(float py, float px)
+struct GameWarpPoint {
+    GameWarpPoint(float py, float px)
     {
         x = px;
         y = py;
     }
-    ~G16_WarpPoint() {}
+    ~GameWarpPoint() {}
     float x, y;
 };
 
@@ -2929,13 +2929,13 @@ int Game::ConfirmDialog(int a)
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
+        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
+        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -3004,13 +3004,13 @@ int Game::FrameConfirmDialog(int unused)
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
+        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
+        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -3088,7 +3088,7 @@ void Game::DrawBarStep(float x, float y, float size)
     positions[0].y = positions[1].y = y;
     positions[1].x = positions[2].x = right;
     positions[2].y = positions[3].y = h + y;
-    g_renderDevice->SetMaterial(sprite1390dc);
+    g_renderDevice->SetMaterial(lineMain);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }

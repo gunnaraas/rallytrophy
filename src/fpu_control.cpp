@@ -17,8 +17,8 @@
 // mantissa bits (bit 11 selects the exponent parity for the square-root tables).
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.
-static unsigned int dat_00577bc4;
-static unsigned short dat_00577bc0;
+static unsigned int g_fpuControlSaved;
+static unsigned short g_savedFpuControlWord;
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
 
 static inline unsigned int FloatBits(float f) { return *(unsigned int*)&f; }
@@ -44,7 +44,7 @@ unsigned short __stdcall SaveFpuControlWord(void)
     unsigned short control;
     unsigned short forced;
     __asm fstcw control
-    // Force 64-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
+    // Force 24-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
     // 2026-12-24 (iteration 348): "64-bit" is wrong: bits 8-9 = 00 is 24-bit precision (11 would be 64-bit). docs/behaviour/determinism.md.
     if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
         __asm {
@@ -56,9 +56,9 @@ unsigned short __stdcall SaveFpuControlWord(void)
             fldcw forced
         }
     }
-    if (!dat_00577bc4) {
-        dat_00577bc0 = control;
-        dat_00577bc4 = 1;
+    if (!g_fpuControlSaved) {
+        g_savedFpuControlWord = control;
+        g_fpuControlSaved = 1;
     }
     return control;
 }
@@ -78,8 +78,8 @@ unsigned short GetFpuControlWord()
 {
     unsigned short control;
     __asm fstcw control
-    if (dat_00577bc4)
-        __asm fldcw dat_00577bc0
+    if (g_fpuControlSaved)
+        __asm fldcw g_savedFpuControlWord
     return control;
 }
 

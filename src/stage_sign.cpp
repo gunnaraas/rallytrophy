@@ -98,7 +98,7 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 #if 0 // 2026-12-19 (iteration 274): the shared query is the TriCollector (include/unk_40a850.h). Old line:
 U40A850Query U40A850Pool::Shared;
 #endif
-TriCollector U40A850Pool::Shared;
+TriCollector SharedTriCollector::Shared;
 
 // FUNCTION: RALLYTROPHY 0x40b0f0
 // SYMBOL: ??0TriCollector@@QAE@XZ
@@ -143,7 +143,7 @@ StageSign::StageSign()
     Rest(mat);
     drag = 0;
     // 2026-12-19 (iteration 274): the shared query is the TriCollector (previous line `U40A850Pool::Shared.v.reserve(0x200);`: commit 893319e).
-    U40A850Pool::Shared.hits.reserve(0x200);
+    SharedTriCollector::Shared.hits.reserve(0x200);
 }
 
 
@@ -198,8 +198,8 @@ void StageSign::Step(int dt)
     for (int i = 0; i < race->CountPlayers(); i++) {
         Player* it = PlayerAt(race, i);
         if (!race->IsPlayerActive(it)) continue;
-        if (PlayerAt(race, i)->GetRoundState() == 3) continue;
-        if (PlayerAt(race, i)->GetRoundState() == 2) continue;
+        if (PlayerAt(race, i)->GetKind() == 3) continue;
+        if (PlayerAt(race, i)->GetKind() == 2) continue;
         Car* car = it->GetCar();
         CarBody* a = body;
         CarBody* b = car->body;
@@ -213,8 +213,8 @@ void StageSign::Step(int dt)
         ColHolder* holderA = a->GetAttach();
         ColHolder* holderB = b->GetAttach();
         // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
-        float* boxA = &holderA->box.a.x;
-        float* boxB = &holderB->box.a.x;
+        float* boxA = &holderA->box.min.x;
+        float* boxB = &holderB->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
         car->stageRef.applied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
@@ -242,8 +242,8 @@ void StageSign::Step(int dt)
 #endif
         ColHolder* bx = a->GetAttach();
         SceneTransform& m = a->local;
-        Vec3 lo = bx->box.a;
-        Vec3 hi = bx->box.b;
+        Vec3 lo = bx->box.min;
+        Vec3 hi = bx->box.max;
         lo.x -= 0.1f; lo.y -= 0.1f; lo.z -= 0.1f;
         hi.x += 0.1f; hi.y += 0.1f; hi.z += 0.1f;
 #if 0 // 2026-12-20 (iteration 282): the box axes are the matrix rows 0 / 1 / 2 (SceneTransform::Row). Old lines (f3876b9):
@@ -307,7 +307,7 @@ void StageSign::Step(int dt)
 #endif
         SceneSphere sp; sp.center = s; sp.radius = rad;
         // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) here and the limit store after SetSphere). Previous lines: commit 56a4a7e1.
-        U40A850Pool::Shared.Reset();
+        SharedTriCollector::Shared.Reset();
         Stage* st = stage;
 #if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
       // showed mn[0] / mx[0] swapped). Old lines (ed21027):
@@ -321,11 +321,11 @@ void StageSign::Step(int dt)
         U40A850Pool::Shared.mx[2] = mx.z;
 #endif
         // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
-        U40A850Pool::Shared.SetSphere(&sp);
+        SharedTriCollector::Shared.SetSphere(&sp);
         // 2026-12-22 (iteration 310): assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call). Previous line: commit f0aa4e88.
-        U40A850Pool::Shared.mn = mn;
-        U40A850Pool::Shared.mx = mx;
-        st->CollectNearPoint(&U40A850Pool::Shared, &sp);
+        SharedTriCollector::Shared.mn = mn;
+        SharedTriCollector::Shared.mx = mx;
+        st->CollectNearPoint(&SharedTriCollector::Shared, &sp);
 
         CarBody* c = body;
         c->SetTimeStep((float)dt * 0.001f);
@@ -350,7 +350,7 @@ void StageSign::Step(int dt)
         c->Integrate();
         // 2026-12-19 (iteration 275): CarBody::Collide / Respond (previous lines `if (c->FUN_0041ca70(&U40A850Pool::Shared, 0)) {`,
         // `c->FUN_0041ef60(0, st, 1);`: commit 495f1c4).
-        if (c->Collide(&U40A850Pool::Shared, 0)) {
+        if (c->Collide(&SharedTriCollector::Shared, 0)) {
             c->Respond(0, st, 1);
             c->Integrate();
         }

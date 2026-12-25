@@ -30,12 +30,12 @@
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8). Previous lines: commit e4b59d99.
-static const float M1_firstY = 262.0f;         // 0x4e17b0
-static const float M1_step = 42.0f;           // 0x4e17b4
-static const float M1_textX = 54.0f;          // 0x4e17b8
-static const float M3_titleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
-static const float M3_titleY = 142.0f;   // 0x4e17c0
-static const float M1_backY = 610.0f;          // 0x4e17c4
+static const float kFirstRowY = 262.0f;         // 0x4e17b0
+static const float kRowStep = 42.0f;           // 0x4e17b4
+static const float kTextX = 54.0f;          // 0x4e17b8
+static const float kTitleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
+static const float kTitleY = 142.0f;   // 0x4e17c0
+static const float kBackY = 610.0f;          // 0x4e17c4
 
 
 // ---- from group draft Y2 ----
@@ -100,9 +100,9 @@ void MenuManager::Setup(Game* game)
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x3a);
-    textScaleX = xs * 32.0f;
+    titleX = xs * 32.0f;
     unk40 = -1;
-    textScaleY = ys * 16.0f;
+    titleY = ys * 16.0f;
     items[0].text = GetText(0x3b);
     items[1].text = GetText(0x3c);
     items[2].text = GetText(0x3d);
@@ -110,22 +110,22 @@ void MenuManager::Setup(Game* game)
     items[4].text = GetText(0x3f);
     items[5].text = GetText(0x18);
     WrappedGlyphFont* text = game->smallText;
-    float y = M1_firstY * ys;
+    float y = kFirstRowY * ys;
     for (int i = 0; i < 6; i++) {
         items[i].unk20 = -1;
         items[i].height = (float)text->lineHeight;
         items[i].width = text->GetWidth(items[i].text.c_str(), 1);
-        items[i].SetX(M1_textX * xs);
+        items[i].SetX(kTextX * xs);
         items[i].y = y;
-        y += M1_step * ys;
+        y += kRowStep * ys;
     }
-    items[5].y = M1_backY * ys;
+    items[5].y = kBackY * ys;
     Begin(game);
     sound.Setup(game);
     raceOptions.Setup(game);
-    screen2a8.Setup(game);
-    screen8dc.Setup(game);
-    screena48.Setup(game);
+    graphics.Setup(game);
+    controls.Setup(game);
+    networkOptions.Setup(game);
     BuildRects();
 }
 
@@ -134,10 +134,10 @@ void MenuManager::Release()
 {
     if (m_state) {
         ((MenuScreen*)&raceOptions)->Release();
-        ((MenuScreen*)&screen2a8)->Release();
+        ((MenuScreen*)&graphics)->Release();
         ((MenuScreen*)&sound)->Release();
-        ((MenuScreen*)&screen8dc)->Release();
-        ((MenuScreen*)&screena48)->Release();
+        ((MenuScreen*)&controls)->Release();
+        ((MenuScreen*)&networkOptions)->Release();
         m_state = 0;
         m_game = 0;
         DeleteItemRects();
@@ -147,7 +147,7 @@ void MenuManager::Release()
 // FUNCTION: RALLYTROPHY 0x43cb50
 void MenuManager::ApplyDetailSettings(int arg)
 {
-    screen2a8.ApplyDetailSettings(arg);
+    graphics.ApplyDetailSettings(arg);
 }
 
 // FUNCTION: RALLYTROPHY 0x43cb70
@@ -162,17 +162,17 @@ int MenuManager::Run(Game* game, NetRace* session)
         switch (index) {
         case 0: SaveProgressFile("data/options.cfg"); return -1;
         case 1: raceOptions.Run(m_game, net); break;
-        case 2: screen2a8.Run(m_game, net); break;
+        case 2: graphics.Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
         // 2026-12-24 (iteration 336): M2_Screen4::Run was MenuScreen8DC::Reset. Previous lines: commit f36ec135.
-        case 4: screen8dc.Reset(m_game, net); break;
-        case 5: screena48.Run(m_game, net); break;
+        case 4: controls.Run(m_game, net); break;
+        case 5: networkOptions.Run(m_game, net); break;
         }
     }
 }
 
 // Item scale of MenuManager::Frame: assigned in both arms of the selected test (see the function's notes).
-struct M3_Sc { float x, y; M3_Sc() {} ~M3_Sc() {} };
+struct LabelScale { float x, y; LabelScale() {} ~LabelScale() {} };
 // FUNCTION: RALLYTROPHY 0x43cc50
 // original: FUN_0043cc50 (thiscall; MenuManager::Frame)
 // Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
@@ -263,12 +263,12 @@ int MenuManager::Frame()
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
-            text->Print(g_renderDevice, M3_titleX * g_screenScale.x, M3_titleY * g_screenScale.y, GetText(0x2c), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x2c), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScale.x, g_screenScale.y);
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
                 Color col;
-                M3_Sc one;
+                LabelScale one;
                 if (selected) { col.value = TextColors::selected.value; one.x = 1.0f; one.y = 1.0f; }
                 else { col.value = TextColors::item.value; one.x = 1.0f; one.y = 1.0f; }
                 text->color.value = col.value;

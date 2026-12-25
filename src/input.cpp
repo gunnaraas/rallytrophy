@@ -64,7 +64,7 @@ unsigned char g_keyPressed[0x100];  // 0x57ba28
 
 // FUNCTION: RALLYTROPHY 0x4b6e10
 // original: FUN_004b6e10
-T_56b0bc::T_56b0bc()
+KeyboardInput::KeyboardInput()
 {
     if (g_keyboardHookUsers < 1) {
         memset(g_keyStates, 0, sizeof(g_keyStates));
@@ -83,7 +83,7 @@ T_56b0bc::T_56b0bc()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6f60
-T_56b0bc::~T_56b0bc()
+KeyboardInput::~KeyboardInput()
 {
     g_keyboardHookUsers--;
     if (g_keyboardHookUsers == 0) {
@@ -155,7 +155,7 @@ LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
 
 
 // FUNCTION: RALLYTROPHY 0x4b7390
-void T_56b0bc::ClearKeys()
+void KeyboardInput::ClearKeys()
 {
     memset(g_keyPressed, 0, sizeof(g_keyPressed));
 }

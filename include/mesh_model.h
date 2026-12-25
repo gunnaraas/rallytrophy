@@ -13,8 +13,8 @@ struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00
     float weight;                      // 0x04
     SceneVertex* vertex;               // 0x08
-    Vec3 posA, posB;             // 0x0c, 0x18
-    Vec3 nrmA, nrmB;             // 0x24, 0x30
+    Vec3 position, deformedPosition; // 0x0c, 0x18
+    Vec3 normal, deformedNormal; // 0x24, 0x30
 };
 struct DeformList {
     DeformVertex* verts;               // 0x00
@@ -41,10 +41,10 @@ struct ColSrcTri {                     // a collision triangle: its material and
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)
-    int extraCount;                    // 0x40
-    int polyCount;                     // 0x44
-    Vec3* extra;                 // 0x48: extraCount points
-    ColSrcTri* polys;                  // 0x4c: polyCount triangles
+    int vertexCount;                   // 0x40
+    int triangleCount;                 // 0x44
+    Vec3* vertices;              // 0x48: vertexCount points
+    ColSrcTri* triangles;              // 0x4c: polyCount triangles
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)
 

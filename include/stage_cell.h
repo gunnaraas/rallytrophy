@@ -37,19 +37,21 @@ struct StGridEntry;
 // struct now). Previous lines: commit 73a3db46.
 class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h
-struct Checkpoint; struct PaceNote;
-struct StageHead { float x, y, z; ~StageHead() {} };   // the cell origin; the empty destructor is EH state 0
-class StageLoader : public StageHead {
+struct ResetPoint; struct PaceNote;
+// 2026-12-24 (iteration 348): was StageHead (x, y, z of the cell centre). Previous lines: commit 136fa465.
+struct CellOrigin { float x, y, z; ~CellOrigin() {} };   // the cell origin; the empty destructor is EH state 0
+// 2026-12-24 (iteration 348): was StageLoader (one cell of the stage grid (0xb0 bytes); it loads nothing). Previous lines: commit 136fa465.
+class StageCell : public CellOrigin {
 public:
-    TimedLists lists;                      // 0x0c
+    NearbyLists lists;                      // 0x0c
     BYTE unk5c[4];
     std::vector<StageDerived*> nodes;      // 0x60: the track-block entries
     std::vector<StageBase*> refs;          // 0x70: loose objects
     std::vector<ColHolder*> colModels;     // 0x80: collision models
-    std::vector<Checkpoint*> checkpoints;  // 0x90
+    std::vector<ResetPoint*> resetPoints;  // 0x90
     std::vector<PaceNote*> paceNotes;        // 0xa0
-    StageLoader();                         // 0x40c520
-    ~StageLoader();                        // 0x40c5e0
+    StageCell();                         // 0x40c520
+    ~StageCell();                        // 0x40c5e0
 };
 
 // Holder of one sound sample, released through DAT_0056b0b0 (0x40c6f0 ctor, 0x40c700 dtor).

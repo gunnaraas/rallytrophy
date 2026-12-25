@@ -38,14 +38,14 @@ int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
 int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e155c..0x4e157c). Previous lines: commit e4b59d99.
-static const float H2b_firstY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
-static const float H2b_step = 42.0f;         // 0x4e1560
-static const float H2b_backY = 610.0f;       // 0x4e1564
-static const float H2b_titleX = 54.0f;   // 0x004e1568
-static const float H2b_titleY = 142.0f;   // 0x004e156c
-static const float H2b_toggleW = 64.0f;      // 0x4e1570
-static const float H2b_listW = 350.0f;       // 0x4e1574
-static const float H2b_listX = 520.0f;   // 0x004e1578
+static const float kFirstRowY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
+static const float kRowStep = 42.0f;         // 0x4e1560
+static const float kBackY = 610.0f;       // 0x4e1564
+static const float kTitleX = 54.0f;   // 0x004e1568
+static const float kTitleY = 142.0f;   // 0x004e156c
+static const float kToggleWidth = 64.0f;      // 0x4e1570
+static const float kListWidth = 350.0f;       // 0x4e1574
+static const float kListX = 520.0f;   // 0x004e1578
 
 // 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
 // class H2b_Game {
@@ -53,7 +53,7 @@ static const float H2b_listX = 520.0f;   // 0x004e1578
 //     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
 // };
 
-static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the toggles end where the list does
+static float g_settingsToggleX = kListWidth - kToggleWidth + kListX; // 0x508bd8: the toggles end where the list does
 
 // FUNCTION: RALLYTROPHY 0x427600
 // SYMBOL: _$E30
@@ -128,35 +128,35 @@ ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
 };
 
 // FUNCTION: RALLYTROPHY 0x427630
-GameScreen11A4::GameScreen11A4()
+GameSettingsMenu::GameSettingsMenu()
 {
     m_selected = 0;
     m_state = 0;
-    texts[0].text = GetText(9);
-    texts[1].text = GetText(10);
-    texts[2].text = GetText(11);
-    values3[0].text = "3";
-    values3[1].text = "6";
-    values3[2].text = "9";
-    values6[0].text = "1";
-    values6[1].text = "2";
-    values6[2].text = "3";
-    values6[3].text = "4";
-    values6[4].text = "5";
-    values6[5].text = "6";
+    difficultyTexts[0].text = GetText(9);
+    difficultyTexts[1].text = GetText(10);
+    difficultyTexts[2].text = GetText(11);
+    lapCountTexts[0].text = "3";
+    lapCountTexts[1].text = "6";
+    lapCountTexts[2].text = "9";
+    playerCountTexts[0].text = "1";
+    playerCountTexts[1].text = "2";
+    playerCountTexts[2].text = "3";
+    playerCountTexts[3].text = "4";
+    playerCountTexts[4].text = "5";
+    playerCountTexts[5].text = "6";
 }
 
 // FUNCTION: RALLYTROPHY 0x427a50
-// SYMBOL: ??_GGameScreen11A4@@UAEPAXI@Z
+// SYMBOL: ??_GGameSettingsMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x427a70
-GameScreen11A4::~GameScreen11A4()
+GameSettingsMenu::~GameSettingsMenu()
 {
     Release();
 }
 
 // FUNCTION: RALLYTROPHY 0x427b10
-void GameScreen11A4::Setup(Game* game)
+void GameSettingsMenu::Setup(Game* game)
 {
     if (!m_state) {
         m_game = game;
@@ -165,7 +165,7 @@ void GameScreen11A4::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x427b30
-void GameScreen11A4::Release()
+void GameSettingsMenu::Release()
 {
     if (m_state) {
         m_state = 0;
@@ -174,7 +174,7 @@ void GameScreen11A4::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x427b40
-int GameScreen11A4::Run(Game* game)
+int GameSettingsMenu::Run(Game* game)
 {
     Setup(game);
     maxDifficulty = 1;
@@ -211,7 +211,7 @@ int GameScreen11A4::Run(Game* game)
 // arms of the selected test.
 // The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that orders the clicked/sy slots.
 // History: analysis/history/game_settings_menu.md
-int GameScreen11A4::Frame()
+int GameSettingsMenu::Frame()
 {
     int done = 0;
     Vec2 mouse;
@@ -381,17 +381,17 @@ int GameScreen11A4::Frame()
             text->scaleY = g_screenScale.y * 2.0f;
             switch (g_race.gameMode) {
             case 2:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x37), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x36), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x35), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
             text->SetScale(g_screenScale.x, g_screenScale.y);
-            float y = H2b_firstY * sy;
+            float y = kFirstRowY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 6; i++) {
                 if (i == 2) {
@@ -415,26 +415,26 @@ int GameScreen11A4::Frame()
                 Color col;
                 col.value = selected ? TextColors::selected.value : TextColors::item.value;
                 if (i == 5) {
-                    y = H2b_backY * sy;
+                    y = kBackY * sy;
                 }
                 text->color.value = col.value;
                 text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
                 Vec2 pos;
-                pos.x = H2b_toggleX * g_screenScale.x;
+                pos.x = g_settingsToggleX * g_screenScale.x;
                 pos.y = y;
                 switch (i) {
                 case 2:
-                    DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_options.arcadeLapsOption, 0, 2);
+                    DrawToggle(text, lapCountTexts, pos.x, pos.y, kToggleWidth * sx, selected, g_options.arcadeLapsOption, 0, 2);
                     break;
                 case 1:
-                    pos.x = H2b_listX * g_screenScale.x;
-                    DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_options.difficulty, 0, maxDifficulty);
+                    pos.x = kListX * g_screenScale.x;
+                    DrawToggle(text, difficultyTexts, pos.x, pos.y, kListWidth * sx, selected, g_options.difficulty, 0, maxDifficulty);
                     break;
                 case 0:
-                    DrawToggle(text, values6, pos.x, pos.y, H2b_toggleW * sx, selected, g_options.playerCount - 1, 0, 5);
+                    DrawToggle(text, playerCountTexts, pos.x, pos.y, kToggleWidth * sx, selected, g_options.playerCount - 1, 0, 5);
                     break;
                 }
-                    y += H2b_step * sy;
+                    y += kRowStep * sy;
             }
             int n = 4;
             if (g_race.gameMode == MODE_SINGLE_RALLY) {
@@ -447,8 +447,8 @@ int GameScreen11A4::Frame()
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
-            g_game->DrawBarSteps(H2b_listX * g_screenScale.x, H2b_firstY * g_screenScale.y,
-                                                    (H2b_listW + 24.0f) * g_screenScale.x, (H2b_step - 6.0f) * g_screenScale.y, 2);
+            g_game->DrawBarSteps(kListX * g_screenScale.x, kFirstRowY * g_screenScale.y,
+                                                    (kListWidth + 24.0f) * g_screenScale.x, (kRowStep - 6.0f) * g_screenScale.y, 2);
             DrawCursor(mouse);
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -470,7 +470,7 @@ int GameScreen11A4::Frame()
 // Builds the 12 hit rectangles of gamesettingsmenu.ini, then hides and shifts rows by game mode (DAT_00501458,
 // DAT_00501464).
 // original: FUN_004286d0 (thiscall; GameScreen11A4 layout loader, called by 0x427c10)
-void GameScreen11A4::LoadLayout()
+void GameSettingsMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;

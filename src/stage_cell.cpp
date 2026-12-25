@@ -5,12 +5,12 @@
 #include "stage_cell.h"
 
 // FUNCTION: RALLYTROPHY 0x40c520
-StageLoader::StageLoader()
+StageCell::StageCell()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x40c5e0
-StageLoader::~StageLoader()
+StageCell::~StageCell()
 {
 }
 

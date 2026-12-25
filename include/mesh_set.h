@@ -16,7 +16,7 @@ struct MeshElem { float* dst; MeshVec* a; MeshVec* b; }; // dst: 6 floats (posit
 struct MeshPoint { float f[3]; ~MeshPoint() {} };  // empty dtor 0x402c90
 struct MeshElem { float* dst; MeshPoint* a; MeshPoint* b; }; // dst: 6 floats (position, normal) written by the spline
 #endif
-struct MeshElem { float* dst; Vec3* a; Vec3* b; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
+struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
 class MeshSet {
 public:
     MeshSet();                         // 0x401c10

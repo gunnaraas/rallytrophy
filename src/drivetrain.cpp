@@ -191,7 +191,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
 // FUNCTION: RALLYTROPHY 0x46adc0
 void Drivetrain::Reset()
 {
-    throttleEff = 0;
+    effectiveThrottle = 0;
     throttle = 0;
     clutch = 0;
     engineTorque = 0;
@@ -202,7 +202,7 @@ void Drivetrain::Reset()
     gearShiftTime = 0.1f;
     gear = 0;
     targetGear = 0;
-    reactionTorque = 0;
+    inertiaAtWheels = 0;
     engineFriction = 0.015f;
     shiftState = 0;
 }
@@ -212,7 +212,7 @@ void Drivetrain::ResetState()
 {
     engineSpeed = idleRpm;
     engineTorque = 0;
-    throttleEff = 0;
+    effectiveThrottle = 0;
     throttle = 0;
     clutch = 0;
     targetGear = 0;
@@ -268,9 +268,9 @@ float Drivetrain::GetDriveTorque()
 // original: FUN_0046aff0
 
 // FUNCTION: RALLYTROPHY 0x46aff0
-float Drivetrain::GetReactionTorque()
+float Drivetrain::GetInertiaAtWheels()
 {
-    return reactionTorque;
+    return inertiaAtWheels;
 }
 
 // original: FUN_0046b000
@@ -369,7 +369,7 @@ void Drivetrain::SetThrottle(float v)
 {
     throttle = v;
     if (shiftState == 0)
-        throttleEff = v;
+        effectiveThrottle = v;
 }
 
 // original: FUN_0046b280
@@ -442,13 +442,13 @@ void Drivetrain::ComputeEngineTorque()
     if (x < idleRpm)
         x = idleRpm;
     float f = -(x * engineFriction);
-    engineTorque = (TorqueAtRpm(x) - f) * throttleEff + f;
+    engineTorque = (TorqueAtRpm(x) - f) * effectiveThrottle + f;
     float r = ratio[gear + 1] * endRatio;
     float rr = r * r;
     float ee = endRatio * endRatio;
     float a = ee * inertiaDriveShaft + rr * gearInertia[gear + 1];
     float b = (1.0f - car->damageDriveshaft * 0.2f) * clutch * inertiaEngine * rr;
-    reactionTorque = a + b;
+    inertiaAtWheels = a + b;
 }
 
 // original: FUN_0046ba60
@@ -499,12 +499,12 @@ void Drivetrain::Update(int driveType, float dt)
         case 1:
             if (t >= clutchReleaseTime) {
                 clutch = 0;
-                throttleEff = 0;
+                effectiveThrottle = 0;
                 shiftTimer = 0;
                 shiftState = 2;
             } else {
                 clutch = 1.0f - t / clutchReleaseTime;
-                throttleEff = clutch * throttle;
+                effectiveThrottle = clutch * throttle;
                 if (gear == 0)
                     clutch = 0;
             }
@@ -512,7 +512,7 @@ void Drivetrain::Update(int driveType, float dt)
         case 2:
             if ((car->damageGearbox * 2.25f + 1.0f) * gearShiftTime <= t) {
                 gear = targetGear;
-                throttleEff = 0;
+                effectiveThrottle = 0;
                 clutch = 0;
                 shiftTimer = 0;
                 shiftState = 3;
@@ -521,20 +521,20 @@ void Drivetrain::Update(int driveType, float dt)
         case 3:
             if (t >= clutchEngageTime) {
                 shiftState = 0;
-                throttleEff = throttle;
+                effectiveThrottle = throttle;
                 clutch = 1.0f;
                 if (gear == 0)
                     clutch = 0;
             } else {
                 clutch = t / clutchEngageTime;
-                throttleEff = clutch * throttle;
+                effectiveThrottle = clutch * throttle;
                 if (gear == 0)
                     clutch = 0;
             }
             break;
         }
     } else {
-        throttleEff = throttle;
+        effectiveThrottle = throttle;
     }
     float* wa;
     float* wb;

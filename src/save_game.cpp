@@ -553,7 +553,7 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 // 2026-12-24 (iteration 345): FB1_GameView was the Game (rally and stage of its ServiceMenu). Previous lines: commit 21096e23.
 
 // std::vector::size() as the original expands it inline (null begin -> 0).
-inline int FB1_Count(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
+inline int PlayerListSize(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
 
 // original: FUN_0044e960
 // FUNCTION: RALLYTROPHY 0x44e960
@@ -563,7 +563,7 @@ void SaveGame::FillHeader()
 {
     RaceMode* race = g_race.netRace;
     const ServiceMenu& service = g_game->service;
-    kind = FB1_Count(race->m_localPlayers);
+    kind = PlayerListSize(race->m_localPlayers);
     rally = service.rally + 1;
     stage = service.stage + 1;
     difficulty = g_options.difficulty;
@@ -571,7 +571,7 @@ void SaveGame::FillHeader()
     place = local->place;
     rank = local->rank;
     strcpy(text, local->name);
-    remaining = FB1_Count(race->m_players) - FB1_Count(race->m_localPlayers);
+    remaining = PlayerListSize(race->m_players) - PlayerListSize(race->m_localPlayers);
     GetSystemTime(&when);
 }
 

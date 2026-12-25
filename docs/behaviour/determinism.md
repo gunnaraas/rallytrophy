@@ -111,7 +111,7 @@ The step is fixed, but these happen once per frame and so depend on the frame ra
 
 ## Uninitialised values
 
-- `ObstacleSideDistance` and `AvoidObstacles` in [ai_obstacles.cpp](../../src/ai_obstacles.cpp) can read values never set.
+- `ObstacleSideDeviation` and `AvoidObstacles` in [ai_obstacles.cpp](../../src/ai_obstacles.cpp) can read values never set.
 - `operator*(Vec3, SceneTransform)` in [scene_transform.cpp](../../src/scene_transform.cpp) multiplies with words of the stack instead of the matrix. The AI's obstacle test uses it.
   Which words these are: [ai.md](ai.md#the-broken-rotation).
 

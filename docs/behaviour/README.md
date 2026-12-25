@@ -28,7 +28,7 @@ File formats are in [docs/formats](../formats/README.md), including network mess
 - **(not checked)**: open.
 - "Shipped" values are from the data files of version 1.00 unless the page says otherwise.
 
-Names are those of the source. Some are guesses, and a few are wrong; [quirks.md](quirks.md#misleading-names) lists the ones that mislead.
+Names are those of the source. Some are guesses.
 
 ## The main facts
 

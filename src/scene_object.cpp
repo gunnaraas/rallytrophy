@@ -36,7 +36,7 @@ static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and b
 SceneNode::SceneNode()
 {
     type = 0;
-    id = -1;
+    lightMask = -1;
     flags = 0;
     stamp = 0;
     next = previous = 0;
@@ -45,12 +45,12 @@ SceneNode::SceneNode()
     SetZero(position);
     local.SetIdentity();
     world.SetIdentity();
-    SetZero(boundsA.c);
-    boundsA.d = 0;
-    boundsA.e = 0;
-    ClearValid(boundsA);
-    SetZero(boundsA.a);
-    SetZero(boundsA.b);
+    SetZero(ownBounds.center);
+    ownBounds.radius = 0;
+    ownBounds.originRadius = 0;
+    ClearValid(ownBounds);
+    SetZero(ownBounds.min);
+    SetZero(ownBounds.max);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b29c0
@@ -68,15 +68,15 @@ SceneNode& SceneNode::CopyFrom(const SceneNode& source)
     flags = source.flags;
     stamp = source.stamp;
     position = source.position;
-    id = source.id;
+    lightMask = source.lightMask;
     local = source.local;
     world = source.world;
-    boundsA.a = source.boundsA.a;
-    boundsA.b = source.boundsA.b;
-    boundsA.c = source.boundsA.c;
-    boundsA.d = source.boundsA.d;
-    boundsA.e = source.boundsA.e;
-    boundsA.flags = source.boundsA.flags;
+    ownBounds.min = source.ownBounds.min;
+    ownBounds.max = source.ownBounds.max;
+    ownBounds.center = source.ownBounds.center;
+    ownBounds.radius = source.ownBounds.radius;
+    ownBounds.originRadius = source.ownBounds.originRadius;
+    ownBounds.flags = source.ownBounds.flags;
     return *this;
 }
 
@@ -182,7 +182,7 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
 // original: FUN_004b2d50
 void SceneNode::UpdateBounds()  // 0xc
 {
-    boundsB = boundsA;
+    treeBounds = ownBounds;
     if (firstChild) {
         unsigned short savedWord = GetFpuControlWord();
         for (SceneNode* node = firstChild; node; node = node->next) {
@@ -194,17 +194,17 @@ void SceneNode::UpdateBounds()  // 0xc
         sphere.radius = 0;
         for (SceneNode* child = firstChild; child; child = child->next) {
             if (child->firstChild) child->AppendToSphere(&sphere);
-            if (child->boundsB.flags & 2) {
-                if (child->boundsB.a.x < boundsB.a.x) boundsB.a.x = child->boundsB.a.x;
-                if (child->boundsB.a.y < boundsB.a.y) boundsB.a.y = child->boundsB.a.y;
-                if (child->boundsB.a.z < boundsB.a.z) boundsB.a.z = child->boundsB.a.z;
-                if (child->boundsB.b.x > boundsB.b.x) boundsB.b.x = child->boundsB.b.x;
-                if (child->boundsB.b.y > boundsB.b.y) boundsB.b.y = child->boundsB.b.y;
-                if (child->boundsB.b.z > boundsB.b.z) boundsB.b.z = child->boundsB.b.z;
+            if (child->treeBounds.flags & 2) {
+                if (child->treeBounds.min.x < treeBounds.min.x) treeBounds.min.x = child->treeBounds.min.x;
+                if (child->treeBounds.min.y < treeBounds.min.y) treeBounds.min.y = child->treeBounds.min.y;
+                if (child->treeBounds.min.z < treeBounds.min.z) treeBounds.min.z = child->treeBounds.min.z;
+                if (child->treeBounds.max.x > treeBounds.max.x) treeBounds.max.x = child->treeBounds.max.x;
+                if (child->treeBounds.max.y > treeBounds.max.y) treeBounds.max.y = child->treeBounds.max.y;
+                if (child->treeBounds.max.z > treeBounds.max.z) treeBounds.max.z = child->treeBounds.max.z;
             }
         }
         sphere.Build();
-        boundsB.SetSphere(sphere.center, sphere.radius);
+        treeBounds.SetSphere(sphere.center, sphere.radius);
         SetFpuControlWord(savedWord);
     }
 }
@@ -279,7 +279,7 @@ unsigned int SceneNode::LightMask()
     if (flags & 4) {
         for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
-            if (!(s->id & id))
+            if (!(s->lightMask & lightMask))
                 continue;
             Vec3 d;          // fakematch: declared above so `goto hit` skips no initialiser
             float distSq, reach;
@@ -288,18 +288,18 @@ unsigned int SceneNode::LightMask()
             switch (k) {
             case 1: {
                 d = *(Vec3*)&s->world.m[12];
-                d -= boundsA.c;
+                d -= ownBounds.center;
                 distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                reach = s->range + boundsA.d;
+                reach = s->range + ownBounds.radius;
                 if (distSq < reach * reach) {
-                    if (distSq < boundsA.d * boundsA.d) {
+                    if (distSq < ownBounds.radius * ownBounds.radius) {
                     hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
                         mask |= bit;
                     } else {
                         if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - boundsA.d;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - boundsA.d;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + boundsA.d;
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.radius;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.radius;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.radius;
                             if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)
@@ -315,7 +315,7 @@ unsigned int SceneNode::LightMask()
     } else {
         for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
-            if (!(s->id & id))
+            if (!(s->lightMask & lightMask))
                 continue;
             if (s->kind == 1) {
                 mask |= bit;
@@ -323,15 +323,15 @@ unsigned int SceneNode::LightMask()
                 Vec3 d = *(Vec3*)&s->world.m[12];
                 d -= *(Vec3*)&world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->range + boundsA.e;
+                float reach = s->range + ownBounds.originRadius;
                 if (distSq < reach * reach) {
-                    if (distSq < boundsA.e * boundsA.e) {
+                    if (distSq < ownBounds.originRadius * ownBounds.originRadius) {
                         mask |= bit;
                     } else {
                         if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - boundsA.e;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - boundsA.e;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + boundsA.e;
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.originRadius;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.originRadius;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.originRadius;
                             if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)

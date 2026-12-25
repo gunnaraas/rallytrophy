@@ -7,10 +7,11 @@
 #ifndef LOAD_GAME_MENU_H
 #define LOAD_GAME_MENU_H
 
-class GameScreen24FC : public MenuScreen {
+// 2026-12-24 (iteration 348): was GameScreen24FC (the list of save slots; calls SaveGame::LoadSlot). Previous lines: commit 136fa465.
+class LoadGameMenu : public MenuScreen {
 public:
-    GameScreen24FC();                  // 0x42e930
-    virtual ~GameScreen24FC();         // 0x42e9c0 (deleting form 0x42e9a0)
+    LoadGameMenu();                  // 0x42e930
+    virtual ~LoadGameMenu();         // 0x42e9c0 (deleting form 0x42e9a0)
     virtual void Setup(Game* game); // 0x42ea30
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:

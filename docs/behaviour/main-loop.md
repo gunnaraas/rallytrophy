@@ -60,10 +60,10 @@ call it, with 500, while no new picture is ready.
 9. Camera matrices, visible cells, fog and light, mirror camera, `m_mode->DrawCars`.
 10. `BeginScene`, then in this order:
     1. sky; sounds of the cars (`UpdateSounds(dt)`);
-    2. light and shadow target of every car (`Car::UpdateLighting`, called by `RaceMode::DrawShadows`);
+    2. light and shadow target of every car (`Car::UpdateLighting`, called by `RaceMode::UpdateCarLighting`);
     3. `DrawViews`: solid objects, then the first flush of the queue;
-    4. the simple car shadows (`Car::RenderShadow`, called by `RaceMode::DrawLights`; the names of the two are the wrong way round); name tags; flush;
-    5. rain or snow (`UpdateWeather`); the rest of the queue (`BeginQueue`: transparent parts (inferred)); flush; sun flare (`UpdateSky`); flush;
+    4. the simple car shadows (`Car::RenderShadow`, called by `RaceMode::DrawCarShadows`); name tags; flush;
+    5. rain or snow (`UpdateWeather`); the rest of the queue (`FlushDrawLast`: transparent parts (inferred)); flush; sun flare (`UpdateSky`); flush;
     6. not in a replay and not after the end: mirror, gauges, co-driver message queue, "wrong way", damage message;
     7. not in a replay: countdown; then, not after the end: overlay of the mode (times, position);
     8. the menu of the current state; `EndScene`.
@@ -114,7 +114,7 @@ In an arcade or network race a car placed after a reset passes through others un
 1. Computer drivers: automatic gear choice. `dt` in seconds and its inverse are stored in the car.
 2. The recorder (`recorder.Push`): while recording it takes a sample, in a replay it sets state or controls. Every 16 ms the steering goes into a ring of 8 values.
 3. `UpdatePointVelocities`, `PhysicsStep` ([car-physics.md](car-physics.md)), acceleration from the change of velocity.
-4. Spring points, checkpoints (local and computer cars, not in a replay), race time, `UpdateSteering`, follow camera (only the car the camera looks at).
+4. Spring points, splits (local and computer cars, not in a replay), race time, `UpdateSteering`, follow camera (only the car the camera looks at).
 5. Surface under the wheels; every 20 ms each: effects, tyre tracks (not for a transparent car), `ProcessContacts` (damage; not for a ghost car).
    All of this is skipped while a network car catches up.
 6. Local car, not in a replay: top speed, surface sound (not when driving the wrong way), stuck detection.

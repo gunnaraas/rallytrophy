@@ -27,15 +27,15 @@ public:
     void Init(RenderDevice* device);                             // original: FUN_004ba620
     int TestSphere(const SceneBounds* b, const float* m);        // original: FUN_004ba830
     int TestBounds(const SceneBounds* b);                        // original: FUN_004ba9d0
-    int TestBoundsB(const SceneBounds* b);                       // original: FUN_004bab80
+    int TestTreeBounds(const SceneBounds* b);                    // original: FUN_004bab80
     int TestSphereMargin(const SceneBounds* b, const float* m, float margin); // original: FUN_004bad30
     FrustumPlane planes[6];            // 0x00 the clip planes: normal, distance (Init scales the normal by it)
-    FrustumPlane tplanes[6];           // 0x60 the planes transformed by the camera: normal, distance
-    const float* camera;               // 0xc0 the device's camera matrix (RenderDevice::GetMatrixB)
+    FrustumPlane worldPlanes[6];       // 0x60 the planes transformed by the camera: normal, distance
+    const float* camera;               // 0xc0 the device's camera matrix (RenderDevice::GetCameraToWorldMatrix)
     float radius;                      // 0xc4
     float nearD;                       // 0xc8
     float farD;                        // 0xcc
-    int idx[18];                       // 0xd0
+    int cornerIndex[18];               // 0xd0
 };
 
 #endif

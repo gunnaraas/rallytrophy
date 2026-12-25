@@ -699,7 +699,7 @@ inline float W6_Rd(const float* p) { return *p; }
 // (fld [eax]; fadd torque.x) as the original does; the plain form commutes that one add.
 // 2026-12-24 (iteration 337): W6_AddTorque is gone: `torque += CrossProduct(...)` with the force added the same way. Previous lines: commit f36ec135.
 
-// Anti-roll term of an axle: (compress a - compress b) * rate.
+// Anti-roll term of an axle: (length a - length b) * rate.
 // fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; the multiply inside the helper
 // fixes the preheader interleave (ApplySuspensionForces).
 static inline float W6_Roll(float a, float b, const float& rate) { float u = a; float t = b; return (u - t) * rate; }
@@ -1037,9 +1037,9 @@ void Car::UpdateSteering(float dt)
     }
 
     float x;
-    float sp1 = v->spring[1].compress;
+    float sp1 = v->spring[1].length;
     float tb = v->frontCamberAngle;
-    float s0 = v->spring[0].compress; float tb0 = v->frontCamberAngle;
+    float s0 = v->spring[0].length; float tb0 = v->frontCamberAngle;
     dt = v->frontStatic[v->setup[2]];
     if (s0 < dt) x = (dt - s0) * v->frontInvStatic[v->setup[2]] * v->frontCamberTravelUp + tb0;
     else x = (s0 - dt) * v->frontInvTravel[v->setup[2]] * v->frontCamberTravelDown + tb0;
@@ -1051,11 +1051,11 @@ void Car::UpdateSteering(float dt)
     float l1 = (1.0f - v->wheel[1].steerDamage * 0.5f) * steer + v->wheel[1].steerDamage * 0.25f;
     float a0, a1;
     if (*(unsigned int*)&steer & 0x80000000) {
-        a0 = l0 * v->lockRight;
-        a1 = l1 * v->lockLeft;
+        a0 = l0 * v->lockOut;
+        a1 = l1 * v->lockIn;
     } else {
-        a0 = l0 * v->lockLeft;
-        a1 = l1 * v->lockRight;
+        a0 = l0 * v->lockIn;
+        a1 = l1 * v->lockOut;
     }
 
     // 2026-12-15 (iteration 237): local.m[0..2] / [4..6] / [8..10] are the wheel's axle / up / forward rows of SceneNode::local (were the arrays;
@@ -1098,9 +1098,9 @@ void Car::UpdateSteering(float dt)
         v->wheel[2].local.up = CrossProduct(v->wheel[2].local.Row(2), v->wheel[2].local.Row(0));
         v->wheel[3].local.up = CrossProduct(v->wheel[3].local.Row(2), v->wheel[3].local.Row(0));
     } else {
-        sp1 = v->spring[2].compress;
+        sp1 = v->spring[2].length;
         tb = v->rearCamberAngle;
-        float s3 = v->spring[3].compress; float cb0 = v->rearCamberAngle;
+        float s3 = v->spring[3].length; float cb0 = v->rearCamberAngle;
         float x2;
         dt = v->rearStatic[v->setup[2]];
         if (s3 < dt) x2 = (dt - s3) * v->rearInvStatic[v->setup[2]] * v->rearCamberTravelUp + cb0;
@@ -1137,9 +1137,9 @@ void Car::BeginFrame(void* camera, int time, int dt)
     dtSec = dt * kMsToSeconds;
     this->camera = (ViewManager*)camera;
     dtMs = dt;
-    prevClock = time;
+    frameStartTime = time;
     CarBody* b = body;
-    W4_CopyBits(ctrl1, b->vel);
+    W4_CopyBits(frameStartVelocity, b->vel);
     W4_Zero(b->force);
     W4_Zero(b->torque);
     W4_Zero(b->force2);
@@ -1170,19 +1170,19 @@ void Car::EndFrame()
         driveLight->position = t;
     }
     float dtSec = dtMs * kMsToSeconds;
-    W4_Set(ctrl0, body->vel);
-    ctrl0 -= ctrl1;
-    ctrl0 *= 1.0f / dtSec;
+    W4_Set(frameAcceleration, body->vel);
+    frameAcceleration -= frameStartVelocity;
+    frameAcceleration *= 1.0f / dtSec;
     for (int i = 0; i < 4; i++)
         wheel[i].UpdateSpinMatrix(dtSec);
-    if (!tracks) {
+    if (!effectsSuspended) {
         if (camera)
             // 2026-12-18 (iteration 270): was camera->FUN_00456b10(dtSec) (previous text: commit d47d37b).
             camera->UpdatePose(dtSec);
         spray.Update(dtSec);
-        smokeB.Update(dtSec);
+        tyreSmoke.Update(dtSec);
         dust.Update(dtSec);
-        debris.Update(dtSec);
+        sparks.Update(dtSec);
         exhaust.Update(dtSec);
         if (tracksUpdated == 0) {
             tracksTimer = 0.02f;
@@ -1194,7 +1194,7 @@ void Car::EndFrame()
     UpdateVisuals(dtSec);
     Stage* stage = stageRef.stage;
     Vec3* position = &body->position;
-    Checkpoint* cp = stage->NearestCheckpoint((Vec3*)position, 0);
+    ResetPoint* cp = stage->NearestResetPoint((Vec3*)position, 0);
     if (cp) {
         {
             // 2026-12-24 (iteration 341): whole-vector operations and the squared distance in a variable (was StagePointCopy, now retired, and a
@@ -1203,26 +1203,26 @@ void Car::EndFrame()
             d -= *position;
             float distanceSq = d.SquaredLength();
             if (distanceSq < 100.0f) {
-                checkpoint = cp->index;
+                resetPoint = cp->index;
                 distanceToFinish = stage->trackLength - cp->distance;
             }
         }
         if (player->local && replayMode != 2) {
             int id = cp->index;
-            int n = checkpointHistoryIndex;
-            if (id != checkpointHistory[n]) {
+            int n = resetPointHistoryIndex;
+            if (id != resetPointHistory[n]) {
                 n = (n + 1) & 3;
-                checkpointHistoryIndex = n;
-                checkpointHistory[n] = id;
+                resetPointHistoryIndex = n;
+                resetPointHistory[n] = id;
             }
-            int idx = checkpointHistoryIndex;
-            int cur = checkpointHistory[idx];
+            int idx = resetPointHistoryIndex;
+            int cur = resetPointHistory[idx];
             n = idx - 1;
             if (n < 0)
                 n = 3;
             wrongWay = 1;
             for (int i = 0; i < 3; i++) {
-                int prev = checkpointHistory[n];
+                int prev = resetPointHistory[n];
                 if (prev <= cur) {
                     wrongWay = 0;
                     break;
@@ -1316,11 +1316,11 @@ void Car::EndFrame()
 void Car::Update(int dt)
 {
     CarBody* b = body;
-    if (player->roundState == 1)
+    if (player->kind == 1)
         ShiftToSelectedGear();
     this->dt = dt * kMsToSeconds;
     invDt = 1000.0f / dt;
-    float dtClock = (raceTime - prevClock) * kMsToSeconds;
+    float dtClock = (raceTime - frameStartTime) * kMsToSeconds;
     float dtSec = dt * kMsToSeconds;
     if (replayMode)
         recorder.Push(this, raceTime);
@@ -1330,23 +1330,23 @@ void Car::Update(int dt)
         steerHist[steerIndex] = steerAnalog;
         steerIndex = (steerIndex + 1) & 7;
     }
-    W4_Set(ctrl2, body->vel);
+    W4_Set(stepAcceleration, body->vel);
     UpdatePointVelocities();
     PhysicsStep(dtSec);
-    ctrl2 = body->vel - ctrl2;
-    ctrl2 *= invDt;
+    stepAcceleration = body->vel - stepAcceleration;
+    stepAcceleration *= invDt;
     UpdateSpringPoints(dtSec);
     if (replayMode != 2) {
-        int s = player->roundState;
+        int s = player->kind;
         if (s == 1 || (s == 0 && player->local))
-            UpdateCheckpoints(dt);
+            UpdateSplits(dt);
     }
     raceTime += dt;
     UpdateSteering(dtSec);
     if (camera)
         camera->UpdateFollowCamera(dtSec);
-    if (!tracks) {
-        UpdateSurfaceMix(dtSec);
+    if (!effectsSuspended) {
+        UpdateDirt(dtSec);
         effectsTimer -= dtSec;
         if (effectsTimer <= 0) {
             effectsTimer += 0.02f;
@@ -1365,7 +1365,7 @@ void Car::Update(int dt)
         contactTimer -= dtSec;
         if (contactTimer <= 0) {
             contactTimer += 0.02f;
-            if (player->roundState != 2)
+            if (player->kind != 2)
                 ProcessContacts();
             contactCount = 0;
             b->maxImpact = 0;
@@ -1374,8 +1374,8 @@ void Car::Update(int dt)
     if (player->local && replayMode != 2) {
         Vec3* vel = &body->vel;
         float speed2 = vel->x * vel->x + vel->y * vel->y + vel->z * vel->z;
-        if (speedSq < speed2)
-            speedSq = speed2;
+        if (maxSpeedSq < speed2)
+            maxSpeedSq = speed2;
         if (wrongWay == 0)
             UpdateSurfaceSound();
         DetectStuck(dtSec);
@@ -1431,12 +1431,12 @@ void Car::PhysicsStep(float dt)
     // fakematch (resolved 2026-12-24, iteration 340): step, a copy of dt, is gone. Previous lines: commit 2e8ec187.
     g_physicsStep = this->dt;
     g_physicsRate = rate;
-    this->blk1498.saved[0] = ((int*)&b->src14c)[0];
-    this->blk1498.saved[1] = ((int*)&b->src14c)[1];
-    this->blk1498.saved[2] = ((int*)&b->src14c)[2];
-    this->blk1498.saved[3] = ((int*)&b->src14c)[3];
+    this->savedRotation.saved[0] = ((int*)&b->orientation)[0];
+    this->savedRotation.saved[1] = ((int*)&b->orientation)[1];
+    this->savedRotation.saved[2] = ((int*)&b->orientation)[2];
+    this->savedRotation.saved[3] = ((int*)&b->orientation)[3];
     // 2026-12-15 (iteration 232): was `this->mat14a8 = *(RawMatrix*)b->local.m;` (RawMatrix is SceneTransform now).
-    this->mat14a8 = b->local;
+    this->savedMatrix = b->local;
     W5_Copy(this->stageRef.savedPos, b->position);
     b->dt = dt;
     Vec3& force = b->force;
@@ -1510,27 +1510,27 @@ void Car::PhysicsStep(float dt)
         this->wheel[i].UpdateForces();
     }
     b->Integrate();
-    int wasAirborne = this->airborne == 0;
+    int wasClear = this->bodyContact == 0;
     b->IntegrateRotation();
     CollectNearbyGeometry();
     // 2026-12-19 (iteration 275): CarBody::Collide (previous line `this->airborne = b->FUN_0041ca70(&this->vec1464, 0);`: commit 495f1c4).
-    this->airborne = b->Collide(&this->vec1464, 0);
-    if (this->airborne) {
+    this->bodyContact = b->Collide(&this->nearbyQuery, 0);
+    if (this->bodyContact) {
         Vec3 delta(*(Vec3*)this->stageRef.savedPos);
         delta -= b->position;
         // 2026-12-19 (iteration 275): CarBody::Respond (previous line `b->FUN_0041ef60(this, this->stageRef.stage, 1);`: commit 495f1c4).
         b->Respond(this, this->stageRef.stage, 1);
-        ((int*)&b->src14c)[0] = this->blk1498.saved[0];
-        ((int*)&b->src14c)[1] = this->blk1498.saved[1];
-        ((int*)&b->src14c)[2] = this->blk1498.saved[2];
-        ((int*)&b->src14c)[3] = this->blk1498.saved[3];
+        ((int*)&b->orientation)[0] = this->savedRotation.saved[0];
+        ((int*)&b->orientation)[1] = this->savedRotation.saved[1];
+        ((int*)&b->orientation)[2] = this->savedRotation.saved[2];
+        ((int*)&b->orientation)[3] = this->savedRotation.saved[3];
         W5_Set(b->position, this->stageRef.savedPos);
         // 2026-12-15 (iteration 232): was `*(RawMatrix*)b->local.m = this->mat14a8;` (RawMatrix is SceneTransform now).
-        b->local = this->mat14a8;
+        b->local = this->savedMatrix;
         b->UpdateDerived();
         b->IntegrateRotation();
         b->Damp(this->linearDamping, this->angularDamping);
-        if (wasAirborne) {
+        if (wasClear) {
             delta.x *= 0.05f;
             delta.y *= 0.05f;
             delta.z *= 0.05f;
@@ -1568,8 +1568,8 @@ void Car::ApplySuspensionForces()
     Car* c = this;
     // 2026-12-24 (iteration 337): on the real CarBody (was a WheelBody view), force and torque through Vec3's operators. Previous lines: commit f36ec135.
     CarBody* body = c->body;
-    float front = W6_Roll(c->spring[1].compress, c->spring[0].compress, c->frontRollBar[c->setup[2]]);
-    float rear = W6_Roll(c->spring[2].compress, c->spring[3].compress, c->rearRollBar[c->setup[2]]);
+    float front = W6_Roll(c->spring[1].length, c->spring[0].length, c->frontRollBar[c->setup[2]]);
+    float rear = W6_Roll(c->spring[2].length, c->spring[3].length, c->rearRollBar[c->setup[2]]);
     float arb[4];
     arb[0] = front;
     arb[1] = -front;
@@ -1580,7 +1580,7 @@ void Car::ApplySuspensionForces()
         CarSpring* s = &c->spring[i];
         float* last = &c->lastLoad[i]; // at the loop top: the latch then steps arb's IV before this one
         if (w->active) {
-            float f = s->rest - s->compress;
+            float f = s->rest - s->length;
             f *= s->springConst;
             // damping as an if/else of two products (not a ?: factor): this makes VC6 base the spring IV at vel
             if (*(unsigned int*)&s->vel & 0x80000000) {
@@ -1588,10 +1588,10 @@ void Car::ApplySuspensionForces()
             } else {
                 f += s->bump * s->vel;
             }
-            int comp = *(int*)&s->compress;
+            int comp = *(int*)&s->length;
             int limit = s->limitBits;
             if (comp < limit) {
-                f += (s->limit - s->compress) * s->dampRate;
+                f += (s->limit - s->length) * s->bumperConst;
             }
             f += arb[i];
             if (*(unsigned int*)&f & 0x80000000) {
@@ -1765,7 +1765,7 @@ void Car::UpdateWheelContact()
         Wheel* w = &wheel[i];
         CarSpring* sp = &spring[i];
         // fakematch: 2026-12-23 (iteration 328): four fields read and written through references (vec124.y partly direct); see the note above the function.
-        const float& top = w->vec124.y;
+        const float& top = w->suspensionTop.y;
         float& rate = sp->vel;
         float& height = w->position.y;
         int& active = w->active;
@@ -1774,7 +1774,7 @@ void Car::UpdateWheelContact()
         float rideTop = sp->suspMax + tireRadius;
         float rideHeight = tireRadius;
         float t = W7_kOne + rideTop;
-        Vec3 local(w->vec124);
+        Vec3 local(w->suspensionTop);
         // 2026-12-22 (iteration 299): a statement chain (was `local.y = wp[-1] + radius;`, commit cfdcb39): the original's fld wp[-1]; fadd radius
         local.y += radius;
         const float* matrix = body->local.m;
@@ -1788,7 +1788,7 @@ void Car::UpdateWheelContact()
         world.x += body->position.x;
         world.y += body->position.y;
         world.z += body->position.z;
-        float hFrac = vec1464.Cast(radius, &world.x, &dir.x, 0, 0);
+        float hFrac = nearbyQuery.Cast(radius, &world.x, &dir.x, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
         float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
@@ -1808,20 +1808,20 @@ void Car::UpdateWheelContact()
             x = 0.0f;
         }
         float V = rate;
-        float s = (sp->rest - sp->compress) * sp->springConst;
+        float s = (sp->rest - sp->length) * sp->springConst;
         s += (((*(unsigned int*)&rate) & 0x80000000) ? sp->rebound : sp->bump) * rate;
         // bump-stop test on the float bits, written as in ApplySuspensionForces (0x45c400, exact) for the same spring fields
         // (2026-12-18, iteration 265; was `if (*(int*)&r[-1] < *(int*)&r[1])`): the original's eax compare, 235 -> 220
-        int compBits = *(int*)&sp->compress;
+        int compBits = *(int*)&sp->length;
         int limitBits = *(int*)&sp->limit;
         if (compBits < limitBits) {
-            s += (sp->limit - sp->compress) * sp->dampRate;
+            s += (sp->limit - sp->length) * sp->bumperConst;
         }
         s += loadForce;
         float prev = height;
         float vNew = V - (s * dt) * invTireMass;
         float pNew = vNew * dt + prev;
-        float t2 = w->vec124.y - x;
+        float t2 = w->suspensionTop.y - x;
         float a = (t2 - prev) * invDt;
         float vel;
         if (t2 < pNew) {
@@ -1847,7 +1847,7 @@ void Car::UpdateWheelContact()
             }
             vel = a;
         }
-        sp->compress = w->vec124.y - t2;
+        sp->length = w->suspensionTop.y - t2;
         rate = vel;
         height = t2;
         if (active) {
@@ -1859,7 +1859,7 @@ void Car::UpdateWheelContact()
             // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&wp[0x194 / 4] = st->pair[...]; }`): 1144 bytes (the original's size)
             // 2026-12-18 (iteration 266): failure first, `int tyre` before the normal copy and the range through a pointer, the shape of the
             // exact sibling Car::SetState 0x4658a0 (one-use `tyre` as spelled there); previous text at commit 0c1e0ff: 182 -> 103
-            if (!vec1464.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+            if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
                 active = 0;
             } else {
                 Stage* st = stageRef.stage;
@@ -1883,12 +1883,12 @@ void Car::SetupBrakes()
     Car* c = this;
     float b = c->brake * c->brakeTorque * 0.5f;
     float f = b * c->brakeFrontShare;
-    c->wheel[0].extraTorque = (1.0f - c->wheel[0].brakeDamage * 0.7f) * f;
-    c->wheel[1].extraTorque = (1.0f - c->wheel[1].brakeDamage * 0.7f) * f;
+    c->wheel[0].brakingTorque = (1.0f - c->wheel[0].brakeDamage * 0.7f) * f;
+    c->wheel[1].brakingTorque = (1.0f - c->wheel[1].brakeDamage * 0.7f) * f;
     float r = (1.0f - c->brakeFrontShare) * b;
     float h = c->handbrake * c->handBrakeTorque * 0.5f;
-    c->wheel[2].extraTorque = (1.0f - c->wheel[2].brakeDamage * 0.7f) * r + h;
-    c->wheel[3].extraTorque = (1.0f - c->wheel[3].brakeDamage * 0.7f) * r + h;
+    c->wheel[2].brakingTorque = (1.0f - c->wheel[2].brakeDamage * 0.7f) * r + h;
+    c->wheel[3].brakingTorque = (1.0f - c->wheel[3].brakeDamage * 0.7f) * r + h;
 }
 
 // original: FUN_0045cc30 (Car::Reset / PlaceOnTrack: clear the per-race state, place the car at `start` with the
@@ -1923,13 +1923,13 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     unk1424 = 0;
     cubeMapDraws = 0;
     wrongWay = 0;
-    checkpointHistoryIndex = 0;
+    resetPointHistoryIndex = 0;
     for (i = 0; i < 4; i++)
-        checkpointHistory[i] = 0;
+        resetPointHistory[i] = 0;
     spray.Clear();
-    smokeB.Clear();
+    tyreSmoke.Clear();
     dust.Clear();
-    debris.Clear();
+    sparks.Clear();
     exhaust.Clear();
     steerHalf = 0.5f;
     armLevel = 0.5f;
@@ -1940,8 +1940,8 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     paceNoteRingHead = 0;
     for (i = 0; i < 16; i++)
         paceNoteRing[i] = 0;
-    W7_Zero(ctrl0);
-    airborne = 0;
+    W7_Zero(frameAcceleration);
+    bodyContact = 0;
     // 2026-12-19 (iteration 274): stageRef.hits (previous line `stageRef.unk14f4 = 0;`: commit 893319e).
     stageRef.hits = 0;
     skipInput = 0;
@@ -1952,19 +1952,19 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     steerPeak = 0;
     steerAnalog = 0;
     drivetrain.ResetState();
-    follower0.Reset();
-    follower1.Reset();
-    W7_Zero(ctrl7);
-    W7_Zero(ctrl8);
-    W7_Zero(ctrl9);
-    W7_Zero(ctrl10);
-    W7_Zero(ctrl11);
+    trunkSpring.Reset();
+    hoodSpring.Reset();
+    W7_Zero(smoothAcceleration);
+    W7_Zero(smoothRearAcceleration);
+    W7_Zero(smoothFrontAcceleration);
+    W7_Zero(smoothDriverAcceleration);
+    W7_Zero(smoothCoDriverAcceleration);
     contactTimer = 0.02f;
     effectsTimer = 0.02f;
     tracksTimer = 0.02f;
-    W7_Zero(vec20ac);
-    noise = 0;
-    W7_Zero(vec20b8);
+    W7_Zero(driverSway);
+    steeringNoise = 0;
+    W7_Zero(cockpitCameraSway);
     for (i = 0; i < 8; i++)
         steerHist[i] = 0;
     steerIndex = steerCount = 0;
@@ -1981,7 +1981,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     Vec3 bottom(pos);
     bottom -= world.Row(1) * W7_kRay;
     sphere.center = (bottom + top) * 0.5f;
-    float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->boundsA.d;
+    float r = (float)sqrt((sphere.center - top).SquaredLength()) + body->ownBounds.radius;
     sphere.radius = r;
     Vec3 mn;
     Vec3 mx;
@@ -1991,10 +1991,10 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     mx.x = sphere.center.x + r;
     mx.y = sphere.center.y + r;
     mx.z = sphere.center.z + r;
-    TriCollector* q = &vec1430;
+    TriCollector* q = &placementQuery;
     // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) and the limit store). Previous lines: commit 56a4a7e1.
     q->Reset();
-    vec1430.SetSphere(&sphere);
+    placementQuery.SetSphere(&sphere);
     q->SetBox(mn, mx);
     stageRef.stage->CollectNearPoint(q, &sphere);
 
@@ -2006,7 +2006,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         for (i = 0; i < 4; i++) {
             Vec3 wp;
             {
-                const float* point = &wheel[i].vec124.x;
+                const float* point = &wheel[i].suspensionTop.x;
                 const float* matrix = (const float*)&body->local.m[0];
                 float* result = (float*)&wp;
                 W7_TRANSFORM();
@@ -2077,7 +2077,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     for (i = 0; i < 4; i++) {
         Vec3 wp;
         {
-            const float* point = &wheel[i].vec124.x;
+            const float* point = &wheel[i].suspensionTop.x;
             const float* matrix = (const float*)&body->local.m[0];
             float* result = (float*)&wp;
             W7_TRANSFORM();
@@ -2106,7 +2106,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         float a = spring[i].suspMax + tireRadius;
         float rh = tireRadius;
         float len = a + W7_kOne;
-        Vec3 qp(w->vec124);
+        Vec3 qp(w->suspensionTop);
         qp.y += rr;
         {
             const float* point = (const float*)&qp;
@@ -2136,22 +2136,22 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             if (e < 0.0f)
                 e = 0.0f;
         }
-        float f = w->vec124.y - e;
+        float f = w->suspensionTop.y - e;
 #if 0 // 2026-12-17 (iteration 260): the clamp reads the minimum length through CarSpring::MinLength() (include/unk_45e480.h). Old lines:
         float top = spring[i].suspMin;
         float g = w->vec124.y - top;
         if (f > g)
             f = g;
 #endif
-        if (f > w->vec124.y - spring[i].MinLength())
-            f = w->vec124.y - spring[i].MinLength();
-        spring[i].compress = w->vec124.y - f;
+        if (f > w->suspensionTop.y - spring[i].MinLength())
+            f = w->suspensionTop.y - spring[i].MinLength();
+        spring[i].length = w->suspensionTop.y - f;
         spring[i].vel = 0;
         hitNormal[i].x = 0;
         hitNormal[i].z = 0;
         hitNormal[i].y = 1.0f;
         w->unk27c = 0;
-        w->extraTorque = 0;
+        w->brakingTorque = 0;
         w->spin = 0;
         w->lonSlipVelocity = 0;
         w->latSlipVelocity = 0;

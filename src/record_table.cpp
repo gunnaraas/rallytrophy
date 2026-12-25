@@ -12,7 +12,7 @@ int g_recordVersion20011129 = 0x20011129;   // 0x4ff348
 int g_recordVersion20020111 = 0x20020111;   // 0x4ff34c
 int g_recordVersion = 0x20020122;   // 0x4ff350
 // 2026-12-24 (iteration 342): it maps nationalities, not car classes.
-int g_nationalityRemap[32] = {   // 0x4ff354: car class remap for the older file versions
+int g_nationalityRemap[32] = {   // 0x4ff354: nationality remap for the older file versions
     0, 1, 2, 3, 4, 5, 7, 13,
     9, 14, 17, 19, 20, 21, 61, 22,
     28, 26, 30, 37, 39, 41, 42, 45,

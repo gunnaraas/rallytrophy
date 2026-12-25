@@ -190,8 +190,8 @@ void Car::CollectNearbyGeometry()
 #endif
     const SceneTransform* matrix = &body->local;
     ColHolder* box = body->attach;
-    Vec3 lo(box->box.a);
-    Vec3 hi(box->box.b);
+    Vec3 lo(box->box.min);
+    Vec3 hi(box->box.max);
     lo.x -= 1.0f;
     // fakematch: 2026-12-22 (iteration 309): `lo.y -= 1.5f;` with redundant parentheses. They leave one x87 copy entry in the scheduling
     // window, so that it ends at the fld before `ay[1] *=` as in the original (comment above). Previous line: commit ce65cf7e.
@@ -273,12 +273,12 @@ void Car::CollectNearbyGeometry()
     q->hits.erase(q->hits.begin(), q->hits.end());
     v->query.sphere = &sphere;
 #endif
-    TriCollector* q = &vec1464;
+    TriCollector* q = &nearbyQuery;
     // 2026-12-22 (iteration 308): the limit after the erase, sphere and box through the query's setters (include/unk_418570.h): 67 -> 24 differing
     // bytes, the whole query tail now equals the original. Previous lines: commit a913c86d.
     q->hits.erase(q->hits.begin(), q->hits.end());
     q->limit = 0x11;
-    vec1464.SetSphere(&sphere);
+    nearbyQuery.SetSphere(&sphere);
     // 2026-12-22 (iteration 309): the corners are Vec3 members now and assigned here (through SetBox: 911 bytes). Previous line: commit ce65cf7e.
     q->mn = mn;
     q->mx = mx;
@@ -312,7 +312,7 @@ int Car::CollideWithCar(Car* other)
     if (q <= 1000.0f) {
         ColHolder* boxA = a->attach;
         ColHolder* boxB = b->attach;
-        if (BoxesOverlap(&boxA->box.a.x, &boxB->box.a.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
+        if (BoxesOverlap(&boxA->box.min.x, &boxB->box.min.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
             // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
             if (a->CollideWith(b, 1)) {
                 stageRef.hits++;

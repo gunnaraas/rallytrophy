@@ -23,9 +23,9 @@ struct Particle {
     float spin;                        // 0x2c: rotation change per second
     float size;                        // 0x30
     // 2026-12-24 (iteration 342): one member, two uses: added to velocity.y in src/unk_47c460.cpp and src/unk_47b4c0.cpp, growth of size per second in src/unk_477370.cpp, src/unk_478020.cpp and src/unk_479170.cpp (smoke).
-    float gravity;                     // 0x34: added to velocity.y per second (CarEmitterB: size growth per second)
+    float gravity;                     // 0x34: added to velocity.y per second (TyreSmoke: size growth per second)
     DWORD color;                       // 0x38: ARGB copied from the emitter
-    float alphaScale;                  // 0x3c: factor on the fade alpha (CarEmitterB, CarEmitterC)
+    float alphaScale;                  // 0x3c: factor on the fade alpha (TyreSmoke, CarSparks)
     Particle* next;                    // 0x40
 };
 

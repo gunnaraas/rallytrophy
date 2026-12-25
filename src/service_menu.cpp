@@ -112,18 +112,18 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
     { "Stage10Surface2Amount", CONFIG_INT },
 };
 static char s_digits[] = "0123456789";  // 0x4f9f78: one array for both uses (was two literals)
-static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
-static float SMI_TITLEY = 142.0f; // 0x4f9f88
+static float g_serviceTitleX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
+static float g_serviceTitleY = 142.0f; // 0x4f9f88
 static float SMI_UNREAD = 970.0f; // 0x4f9f8c: nothing in the image reads it (2026-12-24, iteration 348)
-static float SMI_RALLYY = 630.0f; // 0x4f9f90
+static float g_rallyNameY = 630.0f; // 0x4f9f90
 // Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
 // plain (non-const) globals here too.
-static float SMD_TABX = 52.0f;      // 0x4f9f94: tab column x
-static float SMD_ROWX = 339.0f;     // 0x4f9f98: repair row x
-static float SMD_TUNEX = 598.0f;    // 0x4f9f9c: tune cell x
-static float SMD_TUNEY = 552.0f;    // 0x4f9fa0: tune cell y
-static float SMD_PITCH = 42.0f;     // 0x4f9fa4: row pitch
-static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
+static float g_tabX = 52.0f;      // 0x4f9f94: tab column x
+static float g_repairRowX = 339.0f;     // 0x4f9f98: repair row x
+static float g_tuneCellX = 598.0f;    // 0x4f9f9c: tune cell x
+static float g_tuneCellY = 552.0f;    // 0x4f9fa0: tune cell y
+static float g_serviceRowStep = 42.0f;     // 0x4f9fa4: row pitch
+static float g_serviceFirstRowY = 262.0f;      // 0x4f9fa8: first tab row
 
 // ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
@@ -883,7 +883,7 @@ int ServiceMenu::Frame()
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                         g_mouseInput->SetPosition(
-                            &Vec2(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
+                            &Vec2(cx * g_screenScale.x, (g_tuneCellY + 16.0f) * g_screenScale.y));
                     } else {
                         m_game->Play(3);
                     }
@@ -1009,22 +1009,22 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(
-                        &Vec2(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
+                        &Vec2(cx * g_screenScale.x, (g_tuneCellY + 16.0f) * g_screenScale.y));
                 }
             }
         }
         if (mode == 2) {
             float x = MouseState::cursor.x;
-            float lo = SMD_TUNEX * g_screenScale.x;
+            float lo = g_tuneCellX * g_screenScale.x;
             if (x < lo) {
                 x = lo;
             } else {
-                float hi = (SMD_TUNEX + 400.0f) * g_screenScale.x;
+                float hi = (g_tuneCellX + 400.0f) * g_screenScale.x;
                 if (x > hi) {
                     x = hi;
                 }
             }
-            float y = (SMD_TUNEY + 16.0f) * g_screenScale.y;
+            float y = (g_tuneCellY + 16.0f) * g_screenScale.y;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(x, y));
         }
@@ -1558,27 +1558,27 @@ void ServiceMenu::BuildRects()
     UIRect* rect;
     Vec2 a;
     Vec2 b;
-    top = SMD_TOP - 10.0f;
+    top = g_serviceFirstRowY - 10.0f;
     n = 0;
     shift = 0;
     for (i = 0; i < 5; i++) {
-        b.x = SMD_TABX + 260.0f;
-        a.x = SMD_TABX;
-        a.y = i * SMD_PITCH + shift + top;
-        b.y = (i + 1) * SMD_PITCH + shift + top;
+        b.x = g_tabX + 260.0f;
+        a.x = g_tabX;
+        a.y = i * g_serviceRowStep + shift + top;
+        b.y = (i + 1) * g_serviceRowStep + shift + top;
         rect = new UIRect(a, b);
         if (((i == 1 || i == 2) && g_race.arcadeMode && !g_race.networkGame) || ((g_race.gameMode || g_race.networkGame) && i == 3) ||
             (g_race.networkGame && i == 2 && !g_race.damageEnabled) || (i == 2 && (g_race.gameMode == MODE_TIME_TRIAL || g_race.gameMode == MODE_SINGLE_STAGE))) {
             rect->enabled = 0;
-            shift -= SMD_PITCH;
+            shift -= g_serviceRowStep;
         }
         m_items.push_back(rect);
         n++;
     }
-    b.x = SMD_TABX + 420.0f;
-    a.x = SMD_TABX;
+    b.x = g_tabX + 420.0f;
+    a.x = g_tabX;
     a.y = 607.0f;
-    b.y = SMD_PITCH * 607.0f;
+    b.y = g_serviceRowStep * 607.0f;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     n++;
@@ -1586,19 +1586,19 @@ void ServiceMenu::BuildRects()
     i = 0;
     n += 7;
     for (; i < 7; i++) {
-        b.x = SMD_ROWX + 240.0f;
-        a.x = SMD_ROWX;
-        a.y = i * SMD_PITCH + top;
-        b.y = (i + 1) * SMD_PITCH + top;
+        b.x = g_repairRowX + 240.0f;
+        a.x = g_repairRowX;
+        a.y = i * g_serviceRowStep + top;
+        b.y = (i + 1) * g_serviceRowStep + top;
         rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
     tuneRectFirst = n;
     for (i = 0; i < 5; i++) {
-        a.x = i * 80.8f + SMD_TUNEX;
-        a.y = SMD_TUNEY;
-        b.x = (i + 1) * 80.8f + SMD_TUNEX;
-        b.y = SMD_TUNEY + 32.0f;
+        a.x = i * 80.8f + g_tuneCellX;
+        a.y = g_tuneCellY;
+        b.x = (i + 1) * 80.8f + g_tuneCellX;
+        b.y = g_tuneCellY + 32.0f;
         rect = new UIRect(a, b);
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
@@ -1621,13 +1621,13 @@ void ServiceMenu::Draw(int skipPresent)
         text->scaleX = g_screenScale.x * 2.0f;
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleY = g_screenScale.y * 2.0f;
-        text->Print(g_renderDevice, SMI_TITLEX * g_screenScale.x, SMI_TITLEY * g_screenScale.y, GetText(0x75), 0, 1.0f,
+        text->Print(g_renderDevice, g_serviceTitleX * g_screenScale.x, g_serviceTitleY * g_screenScale.y, GetText(0x75), 0, 1.0f,
                     1.0f);
         text->scaleX = g_screenScale.x * 3.0f;
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleY = g_screenScale.y * 3.0f;
         float x = g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(rally + 0xb5), 0) * 0.5f;
-        text->Print(g_renderDevice, x, SMI_RALLYY * g_screenScale.y, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, g_rallyNameY * g_screenScale.y, GetText(rally + 0xb5), 0, 1.0f, 1.0f);
         text->SetScale(g_screenScale.x, g_screenScale.y);
         x = g_screenScale.x * 54.0f;
         float y = g_screenScale.y * 262.0f;

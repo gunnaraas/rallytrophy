@@ -157,11 +157,11 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
             if (index < 0 || index >= mapCount)
                 index = 5;
             FontGlyph* glyph = &glyphs[map[index]];
-            if (glyph->w != 0) {
-                pen += glyph->a * scaleX;
-                size.x += glyph->a * scaleX * sx;
+            if (glyph->width != 0) {
+                pen += glyph->spaceBefore * scaleX;
+                size.x += glyph->spaceBefore * scaleX * sx;
                 quad.position[0].x = size.x;
-                quad.position[1].x = (glyph->w * scaleX) * sx + size.x;
+                quad.position[1].x = (glyph->width * scaleX) * sx + size.x;
                 quad.position[0].y = size.y;
                 quad.position[1].y = lineHeight * scaleY * sy + size.y;
                 quad.uv[0].x = glyph->u0;
@@ -169,8 +169,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
                 quad.uv[1].x = glyph->u1;
                 quad.uv[1].y = glyph->v1;
                 device->DrawSpriteQuad(&quad);
-                pen += ((float)glyph->b + spacing + glyph->w) * scaleX;
-                size.x += ((float)glyph->b + spacing + glyph->w) * scaleX * sx;
+                pen += ((float)glyph->spaceAfter + spacing + glyph->width) * scaleX;
+                size.x += ((float)glyph->spaceAfter + spacing + glyph->width) * scaleX * sx;
             }
         }
     }
@@ -250,10 +250,10 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
             if (index < 0 || index >= mapCount)
                 index = 5;
             FontGlyph* glyph = &glyphs[map[index]];
-            int glyphW = glyph->w;
+            int glyphW = glyph->width;
             if (glyphW == 0)
                 continue;
-            cursor += *right * (float)glyph->a * scale;
+            cursor += *right * (float)glyph->spaceBefore * scale;
             float quadW = glyphW * scale;
             v[0].position.x = cursor.x; v[0].position.y = cursor.y; v[0].position.z = cursor.z;
             v[1].position.x = cursor.x; v[1].position.y = cursor.y; v[1].position.z = cursor.z;
@@ -278,7 +278,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
                 v[2].u = v[3].u = glyph->u1;
                 v[1].v = v[2].v = glyph->v1;
             }
-            cursor += *right * scale * ((float)glyph->b + spacing + glyph->w);
+            cursor += *right * scale * ((float)glyph->spaceAfter + spacing + glyph->width);
             device->DrawQuad(v, &sprite, depth);
         }
     }
@@ -310,8 +310,8 @@ float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
-            if (glyphs[map[idx]].w) {
-                w += glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b;
+            if (glyphs[map[idx]].width) {
+                w += glyphs[map[idx]].spaceBefore + glyphs[map[idx]].width + glyphs[map[idx]].spaceAfter;
                 if (notLast) w += spacing;
             }
         }
@@ -342,8 +342,8 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
         } else {
             int idx = c - firstChar;
             if (idx < 0 || idx >= mapCount) idx = 5;
-            if (glyphs[map[idx]].w) {
-                size.x += ((float)glyphs[map[idx]].a + glyphs[map[idx]].w + glyphs[map[idx]].b + spacing) * scaleX * sx;
+            if (glyphs[map[idx]].width) {
+                size.x += ((float)glyphs[map[idx]].spaceBefore + glyphs[map[idx]].width + glyphs[map[idx]].spaceAfter + spacing) * scaleX * sx;
             }
         }
     }
@@ -383,7 +383,7 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                 int glyph = 0;
                 if (index >= 0 && index < mapCount) glyph = map[index];
                 FontGlyph* g = glyphs + glyph;
-                advance = g->b + g->w + spacing + g->a;
+                advance = g->spaceAfter + g->width + spacing + g->spaceBefore;
             }
             advance = (int)((float)advance * scaleX);
             if (separator || word + (float)advance >= wrapWidth) {

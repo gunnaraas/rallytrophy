@@ -76,10 +76,11 @@ public:
 
 #include "menu_point.h"
 // One stage entry (0xa8 bytes; ctor 0x421a80, dtor 0x421b80), elements of StageScreen::entries.
-class StageEntry {
+// 2026-12-24 (iteration 348): was StageEntry (the texts and pictures of one car from data/cars/car_<N>). Previous lines: commit 136fa465.
+class CarMenuEntry {
 public:
-    StageEntry();                      // 0x421a80
-    ~StageEntry();                     // 0x421b80
+    CarMenuEntry();                      // 0x421a80
+    ~CarMenuEntry();                     // 0x421b80
     // 2026-12-17 (iteration 262): the ten strings are real std::string members (were the StrT / OutStr / FullStr stand-ins, read
     // through `*(std::string*)&e->f` casts in StageScreen::LoadCars / RefreshUnits); every function of src/unk_420490.cpp keeps its
     // bytes (StageEntry's constructor 0x421a80 and destructor 0x421b80 included). Old lines:
@@ -90,26 +91,27 @@ public:
     FullStr c;                         // 0x80
     OutStr d;                          // 0x90
 #endif
-    std::string s0, s1, s2, s3, s4, s5; // 0x00..0x50
-    std::string a;                     // 0x60
-    std::string b;                     // 0x70
-    std::string c;                     // 0x80
-    std::string d;                     // 0x90
+    std::string name, fullName, year, engine, power, transmission; // 0x00..0x50
+    std::string length;                // 0x60
+    std::string width;                 // 0x70
+    std::string height;                // 0x80
+    std::string weight;                // 0x90
     // 2026-12-20 (iteration 278): the two photos are Sprites (InfoPhotoWire / InfoPhotoFull and carbook.tga, built in LoadCars and
     // selected with RenderDevice::vf35 in DrawPhoto / DrawBook). Old lines:
 #if 0
     Holder2* h0;                       // 0xa0
     Holder1* h1;                       // 0xa4
 #endif
-    Sprite* h0;                        // 0xa0: InfoPhotoWire.tga (texture2 InfoPhotoFull.tga)
-    Sprite* h1;                        // 0xa4: carbook.tga
+    Sprite* photo;                     // 0xa0: InfoPhotoWire.tga (texture2 InfoPhotoFull.tga)
+    Sprite* book;                      // 0xa4: carbook.tga
 };
 
 // The StageScreen screen (Game+0x59e4, 0x24c bytes, vtable 0x4e14ac = {dtor 0x420730, Setup, Release, Slot3}).
-class StageScreen : public MenuScreen {
+// 2026-12-24 (iteration 348): was StageScreen (data/menu/carmenu.ini; lists the cars, no stages). Previous lines: commit 136fa465.
+class CarSelectMenu : public MenuScreen {
 public:
-    StageScreen();                      // 0x4205e0
-    virtual ~StageScreen();             // 0x420730 (deleting form 0x420710)
+    CarSelectMenu();                      // 0x4205e0
+    virtual ~CarSelectMenu();             // 0x420730 (deleting form 0x420710)
     virtual void Setup(Game* game);
     virtual void Release();             // 0x421d00: release the stage entries and the item rectangles
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
@@ -120,28 +122,28 @@ public:
       // Game::FUN_00433bc0 / RunNetworkGame pass the game, the player index and the network race (0 in the single-player front end)
     void Start(DWORD game, int a, int b); // 0x421e30: build the car list, then lay it out
 #endif
-    int Start(Game* game, int index, NetRace* race); // 0x421e30: build the car list, then lay it out; -1 on back (Layout's result)
-    int Layout();                      // 0x421fa0: 1 once a car is chosen, -1 on back/quit
-    int Fun_004242a0(int car);          // 0x4242a0 (reads only its stack argument)
+    int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back (Frame's result)
+    int Frame();                       // 0x421fa0: 1 once a car is chosen, -1 on back/quit
+    int IsOddCar(int car);              // 0x4242a0 (reads only its stack argument)
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units
     void LoadCars();                   // 0x420db0: read the per-car info.ini files and load the photo sprites
     void LoadLayout();                 // 0x422fc0: hit rectangles from data/menu/carmenu.ini
-    void DrawPhoto(StageEntry* e, int flag); // 0x423670
-    void DrawBook(StageEntry* e, int flag);  // 0x4239c0
+    void DrawPhoto(CarMenuEntry* e, int flag); // 0x423670
+    void DrawBook(CarMenuEntry* e, int flag);  // 0x4239c0
 
     std::string title;                     // 0x20
     // 2026-12-24 (iteration 340): points, as in TrackSelectMenu (they were `int unk30[2]; float textScaleX, textScaleY;`).
     MenuPoint unk30;                   // 0x30
-    MenuPoint textScale;               // 0x38: screen width / 1024 * 32, height / 768 * 16
+    MenuPoint titlePosition;           // 0x38: screen width / 1024 * 32, height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
-    std::string names[8];              // 0x44: eh vector ctor 0x4c11f4
-    std::string strA;                    // 0xc4
-    std::string strB;                    // 0xd4
-    std::string strC;                    // 0xe4
+    std::string infoLabels[8];         // 0x44: eh vector ctor 0x4c11f4
+    std::string continueText;            // 0xc4
+    std::string carSelectionText;        // 0xd4
+    std::string transmissionText;        // 0xe4
     std::string gearboxTexts[2];       // 0xf4
-    std::string strD;                    // 0x114
+    std::string backText;                // 0x114
     int carSel[2];                     // 0x124: selected index, number of listed cars
-    struct { int car; int flag; } list[32]; // 0x12c: car id and availability flag
+    struct { int car; int available; } cars[32]; // 0x12c: car id and availability flag
 
     int automaticGears;                // 0x22c: index into pair[] (two-valued option of the chosen car)
     // 2026-12-20 (iteration 278): Sprites (see StageEntry::h0). Old lines:
@@ -157,13 +159,13 @@ public:
     // the last assignment, as in the original.
     int GetCount() const { return count; }
     int count;                         // 0x23c
-    StageEntry* entries;               // 0x240
+    CarMenuEntry* entries;               // 0x240
     int photoFadeStart;  // 0x244
     // 2026-12-16 (iteration 246): was `int unk248;` (Layout cast it to NetRace* for ServiceNetwork)
-    NetRace* net;                      // 0x248: the network race (Start), serviced every frame by Layout
+    NetRace* net;                      // 0x248: the network race (Run), serviced every frame by Frame
     // 2026-12-16 (iteration 246): the chosen car and its two-valued option, read by Game after Start (were GameScreen59E4::SelectedClass / SelectedValue)
     // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
-    int SelectedCar() { return list[carSel[0]].car; }
+    int SelectedCar() { return cars[carSel[0]].car; }
     int SelectedAutomaticGears() { return automaticGears; }
 };
 
