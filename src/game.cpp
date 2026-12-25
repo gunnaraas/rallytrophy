@@ -865,7 +865,6 @@ void Game::CreateUiResources()
 // 2026-12-24 (iteration 343): G5_Releaseable is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
 extern "C" void __fastcall ReleaseMenus(Game*);
-#pragma comment(linker, "/alternatename:?ReleaseMenus@G9_Game@@QAEXXZ=@ReleaseMenus@4")
 
 // FUNCTION: RALLYTROPHY 0x4327d0
 // SYMBOL: @ReleaseMenus@4
@@ -2289,7 +2288,6 @@ int Game::RunHighscores()
 // 2026-12-15 (iteration 203): G10_String is PinnedString in include/hud_prims.h.
 
 // 2026-12-24 (iteration 340): the linker alias of the retired G10_Point copy constructor is gone. Previous line: commit a8c87605.
-#pragma comment(linker, "/alternatename:??0G10_Rect@@QAE@UG10_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): G10_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"

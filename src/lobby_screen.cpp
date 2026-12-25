@@ -513,8 +513,6 @@ public:
     float fields[5];
 };
 #endif
-#pragma comment(linker, "/alternatename:??0LL_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-#pragma comment(linker, "/alternatename:??0LL_Rect@@QAE@ULL_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
 // (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
 #define LL_Margin 20.0f

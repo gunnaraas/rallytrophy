@@ -183,12 +183,6 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
 
 static const float kInv32767 = 1.0f / 32767.0f;
 
-extern "C" void __cdecl RT_Smoke_Grow(void);
-extern "C" void __cdecl RT_Smoke_CIpow(void);
-extern "C" void __cdecl RT_Smoke_Scale(void);
-#pragma comment(linker, "/alternatename:_RT_Smoke_Grow=?Grow@ParticlePool@@QAEXXZ")
-#pragma comment(linker, "/alternatename:_RT_Smoke_CIpow=__CIpow")
-#pragma comment(linker, "/alternatename:_RT_Smoke_Scale=??DVec3@@QBE?AV0@M@Z")
 
 // FUNCTION: RALLYTROPHY 0x4786a0
 // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied

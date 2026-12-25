@@ -113,7 +113,7 @@ struct TrackPoint {
     TrackMatrix matrix;                   // 0x00
     float distance;                       // 0x40
     int index;                            // 0x44
-    void Destroy(int flag);               // 0x4147a0: scalar deleting destructor (Stage's TrackPointVec destroys the records through it; was StRecord48::Destroy, 2026-12-15 iteration 234)
+    // 2026-12-24 (iteration 346): Destroy was the deleting destructor of CpRecord (0x4147a0); nothing called it. Previous lines: commit 0a468f49.
 };
 // 2026-12-15 (iteration 234): TrackVec is Stage::trackPoints (TrackPointVec, include/stage.h) and TrackOwner is the Stage (Stage::AddPoint); both retired:
 #if 0

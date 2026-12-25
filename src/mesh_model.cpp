@@ -38,7 +38,9 @@ MeshModel::MeshModel()
 void MeshModel::operator=(const MeshModel& o)
 {
     int i;
-    delete[] extra;
+    if (extra) {
+        delete[] extra;
+    }
     delete polys;
     for (i = 0; (unsigned)i < chunks.size(); i++)
         delete chunks[i];
@@ -318,7 +320,7 @@ void MeshModel::LinkDeformVertices()
 
 // 2026-12-24 (iteration 336): ChunkVec was the std::vector. Previous lines: commit f36ec135.
 
-static inline int BudgetId(int x) { return x; }   // discarded call: burns one inline expansion (see SetDeformSource)
+// 2026-12-24 (iteration 346): with MeshModel::chunks a real std::vector SetDeformSource needs no BudgetId call. Previous lines: commit 0a468f49.
 
 // 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
 // assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
@@ -364,8 +366,8 @@ struct DefStr : XStringRep {               // std::string(const char*) as the or
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
 // original: FUN_004b91c0
-// The first throw's string copy stays out of line and the second expands only because one discarded inline call
-// (BudgetId) ends the function; ScenePoint operator= copies for posA/posB/nrmA/nrmB; d read before sa/sb;
+// The first throw's string copy stays out of line and the second expands (2026-12-24, iteration 346: by the inline budget alone, now that the chunks
+// are a real std::vector; no BudgetId call); ScenePoint operator= copies for posA/posB/nrmA/nrmB; d read before sa/sb;
 // loop counter incremented last in the for-increment list.
 // History: analysis/history/mesh_model.md
 void MeshModel::SetDeformSource(MeshModel* other)
@@ -374,8 +376,7 @@ void MeshModel::SetDeformSource(MeshModel* other)
     unsigned mine = chunks.size();
     unsigned theirs = other->chunks.size();
     // 2026-12-17 (iteration 262): both messages are real std::string temporaries (were `*(std::string*)&DefStr(...)`, casts between
-    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. BudgetId is still needed (without
-    // it: 918 B / 618 differing). Old lines:
+    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. Old lines:
 #if 0
     // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
     if (mine != theirs) throw std::runtime_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
@@ -404,7 +405,6 @@ void MeshModel::SetDeformSource(MeshModel* other)
             d->nrmB = *(Vec3*)((float*)sb + 3);
         }
     }
-    BudgetId(1);
     dirtyCount = 0;
 }
 

@@ -61,8 +61,6 @@ ModelObject::ModelObject(const ModelObject* source)
     name = source->name;
 }
 
-static __forceinline void PushBack(MeshChunkVec* v, MeshChunk* const& x) { v->Ins(v->end(), 1, x); }
-
 // FUNCTION: RALLYTROPHY 0x4a6ac0
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
 // Glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along its
@@ -87,7 +85,7 @@ ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size
     SceneVertex* vertex = chunk->vertices;
     for (int u = 0; u < chunk->vertexCount; u++, vertex++)
         vertex->position += vertex->normal * size;
-    PushBack(&glow->chunks, chunk);
+    glow->chunks.push_back(chunk);
     glow->ComputeBoundsAndSphere();
     meshes.Insert(glow, 0);
     boundsA = glow->bounds;

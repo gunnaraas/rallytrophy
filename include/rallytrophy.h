@@ -22,7 +22,7 @@ extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
     // 2026-12-24 (iteration 342): GetRefreshCount(), which nothing called, is gone (keeps the symbol count LoadConfig 0x411600 depends on). Previous line: commit 1c250117.
-    int GetRefresh(int index) const { return refresh[index]; }
+    // 2026-12-24 (iteration 347): GetRefresh, an accessor nothing called, removed. Previous line: commit eb74bfbf.
     DWORD GetAntialias() const { return antialias; }
 
     int unk0;

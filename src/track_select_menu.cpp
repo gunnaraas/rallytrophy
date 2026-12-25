@@ -288,8 +288,6 @@ public:
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): TSG_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-#pragma comment(linker, "/alternatename:??0TSG_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-#pragma comment(linker, "/alternatename:??0TSG_Rect@@QAE@UTSG_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): TSG_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // 2026-12-15 (iteration 222): retired: the rect adds go through the real std::vector<UIRect*>::push_back (0x4bc680).

@@ -13,10 +13,6 @@ public:
         ~Node() {}
         Node* Next() const { return next; } // 0x464990
         T Data() const { return data; }     // 0x4649a0
-        // fakematch: 2026-12-24 (iteration 343): Next, Data and AddTail as calls, for the last loop of Car::Car (defined in src/unk_45e480.cpp). The
-        // original constructor is past VC6's limit of 35000 inline nodes there; ours, with its string stand-ins, has 28265.
-        Node* NextCall() const;
-        T DataCall() const;
         Node* next; // 0x0
         Node* prev; // 0x4
         T data;     // 0x8
@@ -91,8 +87,6 @@ public:
         m_tail = node;
         m_count++;
     }
-
-    void AddTailCall(T item); // see Node::NextCall
 
     // Appends every item of `other`.
     void AddTail(const List& other)

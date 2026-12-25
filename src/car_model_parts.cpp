@@ -19,11 +19,6 @@
 // 2026-12-24 (iteration 340): that byte is CarClassRow::hasInterior of g_carClasses (0x4fb0f8, unk_45e480.cpp).
 extern CarDetailLevel g_carDetailLevels[];
 
-// These are the reconstructed scene-node operations at 0x4b2b30/0x4b2b90.
-extern "C" void __cdecl RT_SceneNode_AttachTo(void);
-extern "C" void __cdecl RT_SceneNode_Detach(void);
-#pragma comment(linker, "/alternatename:_RT_SceneNode_AttachTo=?AttachTo@SceneNode@@QAEXPAV1@@Z")
-#pragma comment(linker, "/alternatename:_RT_SceneNode_Detach=?Detach@SceneNode@@QAEXXZ")
 
 // FUNCTION: RALLYTROPHY 0x468c40
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.

@@ -15,7 +15,7 @@ public:
     int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
     void SetTopLeft(Vec2 point);               // 0x4295c0
     void SetBottomRight(Vec2 point);           // 0x4295d0
-    void SetEnabled(int on) { enabled = on; }
+    void Disable() { enabled = 0; } // 2026-12-24 (iteration 346): name ours; was SetEnabled(int on), only called with 0. Previous line: commit 0a468f49.
     float left, top, right, bottom;
     int enabled;
 };
@@ -147,6 +147,7 @@ public:
 #endif
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(MenuGame* game) { m_state = 1; m_game = game; }
+    std::vector<UIRect*>& GetItems() { return m_items; } // 2026-12-24 (iteration 346): name ours; inferred from the inline sites of GameScreen11A4::LoadLayout
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08
     MenuGame* m_game;                  // 0x0c

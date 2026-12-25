@@ -8,14 +8,7 @@
 // Reciprocal-scale holder at +0x134 of the body (0x420490).
 // 2026-12-24 (iteration 341): ScaleBody was a view of CarBody (include/unk_41b9e0.h: scale, scaleInv, SetScale). Previous lines: commit a8c87605.
 
-// Inline vector helpers local to this module (0x4204f0 expands them in place).
-struct F3 {
-    float x, y, z;
-    F3() {}
-    F3(float a, float b, float c) { x = a; y = b; z = c; }
-    F3 Sub(const F3& o) const { F3 r; r.x = x - o.x; r.y = y - o.y; r.z = z - o.z; return r; }
-    F3 Cross(const F3& o) const { F3 r; r.x = y * o.z - z * o.y; r.y = z * o.x - x * o.z; r.z = x * o.y - y * o.x; return r; }
-};
+// 2026-12-24 (iteration 346): F3 (a local vector struct nothing used) removed. Previous lines: commit 0a468f49.
 
 // 2026-12-19 (iteration 275): BodyAxis is the CarBody (include/unk_41b9e0.h): axis = CarBody::angVel (0x1d8), pos =
 // CarBody::centre (0x224); 0x4204f0 is CarBody::PointVel (src/unk_420490.cpp). Old text:
@@ -174,15 +167,5 @@ public:
 
 // Ini reader used by StageScreen::LoadCars (ctor 0x405580, dtor 0x4055a0).
 // 2026-12-24 (iteration 336): IniFile was the Config (include/rallytrophy.h). Previous lines: commit f36ec135.
-// UI sprite item (0xa0 bytes, ctor 0x4a8580): texture handles at +0/+4, fixed colour/flag words.
-// 2026-12-20 (iteration 278): a view of the Sprite (0xd4 bytes: tex[0] / tex[1] = texture / texture2, f[i] the word at 8 + 4 * i), kept
-// for StageScreen::LoadCars 0x420db0 only (see the note there: typed through the Sprite it is 1 byte off).
-// 2026-12-24 (iteration 343): this is a partial copy of Sprite. With Sprite (Sprite::SetColor, SetItem(Sprite*), new Texture) StageScreen::LoadCars 0x420db0
-// is 1 of 3273 bytes off (operand order of the Weight append's lea), so the view stays.
-struct UiItem {
-    DWORD tex[2];
-    DWORD f[0x26];
-    BYTE pad[0x34];
-    UiItem();                          // 0x4a8580
-};
+// 2026-12-24 (iteration 346): UiItem was a partial copy of the Sprite (include/sprite.h). Previous lines: commit 0a468f49.
 #endif

@@ -182,25 +182,17 @@ struct CarTex {
     void Bind(int dev);                            // 0x4a8350
 };
 #endif
-// Four floats (a Sprite colour or rectangle) written through a float pointer: plain DWORD stores let VC6 hoist
-// the next `new`'s size push above them.
-static __forceinline void SetQuad4(DWORD* quad, float v)
+// 2026-12-24 (iteration 346): SetQuad4 and the UiItem view (LoadCars was 1 byte off with the Sprite until every item was written through its member:
+// e->h1, carBookNo and carNo without locals, the wire photo through one pointer after its textures) were Sprite::SetColor and the Sprite. Previous lines: commit 0a468f49.
+static inline void SetItem(Sprite* sprite)
 {
-    float* q = (float*)quad;
-    q[0] = v;
-    q[1] = v;
-    q[2] = v;
-    q[3] = v;
-}
-static inline void SetItem(UiItem* it)
-{
-    it->f[0x27 - 2] = 2;
-    it->f[0x26 - 2] = 0xf;
-    SetQuad4(&it->f[0x18 - 2], 1.0f);
-    SetQuad4(&it->f[0x10 - 2], 1.0f);
-    it->f[6 - 2] = 5;
-    it->f[7 - 2] = 6;
-    it->f[9 - 2] = 2;
+    sprite->flags = 2;
+    sprite->materialSources = 0xf;
+    Sprite::SetColor(sprite->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    sprite->srcBlend = 5;
+    sprite->destBlend = 6;
+    sprite->alphaOp = 2;
 }
 extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
 // 2026-12-24 (iteration 345): nothing reads this copy.
@@ -320,52 +312,38 @@ void StageScreen::LoadCars()
             _itoa(ini.GetInt("Weight"), buf, 10);
             e->d = buf;
             e->d += " Kg";
-            // 2026-12-20 (iteration 278): built through the UiItem view of the Sprite: typed through the Sprite the function is 1 byte
-            // off (the Weight append's lea operand order; analysis/history/car_select_menu.md). Lead.
-            UiItem* wire = new UiItem;
-            // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `e->h0 = (Holder2*)wire;`: commit d3332be).
-            e->h0 = (Sprite*)wire;
-            { path = dir + "/InfoPhotoWire.tga";
-            Texture* t0 = new Texture(path.c_str(), 0x841, 0);
-            wire->tex[0] = (DWORD)t0;
-            t0->Upload(g_renderDevice); }
-            { path = dir + "/InfoPhotoFull.tga";
-            Texture* t1 = new Texture(path.c_str(), 0x841, 0);
-            wire->tex[1] = (DWORD)t1;
-            t1->Upload(g_renderDevice); }
-            SetQuad4(&wire->f[0x10 - 2], 1.0f);
-            SetQuad4(&wire->f[0x18 - 2], 1.0f);
-            SetQuad4(&wire->f[0x1c - 2], 0.0f);
-            wire->f[0xe - 2] = 0x10;
-            wire->f[0x27 - 2] = 2;
-            wire->f[6 - 2] = 5;
-            wire->f[7 - 2] = 6;
-            wire->f[0x26 - 2] = 0xf;
-            SetQuad4(&wire->f[0x14 - 2], 0.0f);
-            UiItem* book = new UiItem;
-            // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `e->h1 = (Holder1*)book;`: commit d3332be).
-            e->h1 = (Sprite*)book;
-            { path = dir + "/carbook.tga";
-            Texture* t2 = new Texture(path.c_str(), 0x841, 0);
-            book->tex[0] = (DWORD)t2;
-            t2->Upload(g_renderDevice); }
-            SetItem(book);
+            e->h0 = new Sprite;
+            path = dir + "/InfoPhotoWire.tga";
+            e->h0->texture = new Texture(path.c_str(), 0x841, 0);
+            e->h0->texture->Upload(g_renderDevice);
+            path = dir + "/InfoPhotoFull.tga";
+            e->h0->texture2 = new Texture(path.c_str(), 0x841, 0);
+            e->h0->texture2->Upload(g_renderDevice);
+            Sprite* wire = e->h0;
+            Sprite::SetColor(wire->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(wire->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(wire->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            wire->effect = 0x10;
+            wire->flags = 2;
+            wire->srcBlend = 5;
+            wire->destBlend = 6;
+            wire->materialSources = 0xf;
+            Sprite::SetColor(wire->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+            e->h1 = new Sprite;
+            path = dir + "/carbook.tga";
+            e->h1->texture = new Texture(path.c_str(), 0x841, 0);
+            e->h1->texture->Upload(g_renderDevice);
+            SetItem(e->h1);
         } while (e++, ++i < n);
     }
-    UiItem* n0;
-    Texture* n0t;
-    // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carBookNo = (Holder1*)(n0 = new UiItem);`: commit d3332be).
-    carBookNo = (Sprite*)(n0 = new UiItem);
-    n0->tex[0] = (DWORD)(n0t = new Texture("data/menu/carbook_no.tga", 0x841, 0));
-    n0t->Upload(g_renderDevice);
-    SetItem(n0);
-    UiItem* n1;
-    Texture* n1t;
-    // 2026-12-20 (iteration 278): the UiItem view of the Sprite (previous line `carNo = (Holder1*)(n1 = new UiItem);`: commit d3332be).
-    carNo = (Sprite*)(n1 = new UiItem);
-    n1->tex[0] = (DWORD)(n1t = new Texture("data/menu/car_no.tga", 0x841, 0));
-    n1t->Upload(g_renderDevice);
-    SetItem(n1);
+    carBookNo = new Sprite;
+    carBookNo->texture = new Texture("data/menu/carbook_no.tga", 0x841, 0);
+    carBookNo->texture->Upload(g_renderDevice);
+    SetItem(carBookNo);
+    carNo = new Sprite;
+    carNo->texture = new Texture("data/menu/car_no.tga", 0x841, 0);
+    carNo->texture->Upload(g_renderDevice);
+    SetItem(carNo);
 }
 
 // FUNCTION: RALLYTROPHY 0x421a80

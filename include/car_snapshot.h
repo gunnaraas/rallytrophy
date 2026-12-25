@@ -59,7 +59,7 @@ struct CarSnapshot {
     float* buffer[3];                  // 0x80
     float BrakeDamage(int i) const { return brakeDamage[i]; }
     float SteerDamage(int i) const { return steerDamage[i]; }
-    float GetGearboxDamage() const { return gearboxDamage; }
+    // 2026-12-24 (iteration 346): GetGearboxDamage (an accessor nothing called) removed. Previous line: commit 0a468f49.
 };
 
 // 2026-12-24 (iteration 341): CarSnapView, SnapObject, SnapWheel, SnapLamp and SnapMarker were views of the Car, its ModelObjects, Wheels, CarLamps and

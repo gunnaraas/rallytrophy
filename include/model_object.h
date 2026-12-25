@@ -25,7 +25,7 @@ public:
     virtual int CheckTriangles();                    // 0x4a7920 (slot 8)
     void CopyModel(const ModelObject* source);       // 0x4a7560
     void TintVertices(const float* rgb);             // 0x4a7b80
-    MeshNode* FirstMesh();                           // 0x4649b0: meshes.At(0), out of line (the car TU; was ModelFilePart::FirstMesh, 2026-12-15 iteration 245)
+    MeshNode* FirstMesh() { return meshes.At(0); }   // 0x4649b0
     MeshList meshes;                                 // 0x124
     MeshTriangleCache* triangleCache;                // 0x128
 };
