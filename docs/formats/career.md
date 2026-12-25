@@ -33,4 +33,15 @@ place ends the rally or the arcade cup.
 ## Network rallies
 
 `g_rallyTable` (0x4fe7c0): 54 entries of 0x14 bytes {name, rally, stage, arcade, mode}; mode 0 championship, 1 rally, 2 single stage. The index travels in
-the network settings.
+the network settings and is not checked. All stages count from 1:
+
+| Index | Entry |
+|---|---|
+| 0, 1 | championship: rally, arcade (rally 1, stage 1) |
+| 2..6 | rally 1..5 |
+| 7..11 | the arcade stages of rally 1..5 |
+| 12..19, 20..21 | Russia: rally stages 1..8, arcade stages 1..2 |
+| 22..27, 28..29 | Kenya: 1..6, arcade 1..2 |
+| 30..35, 36..37 | Finland, the same |
+| 38..43, 44..45 | Sweden, the same |
+| 46..51, 52..53 | Switzerland, the same |

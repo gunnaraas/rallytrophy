@@ -1,27 +1,45 @@
 # Fonts: data/global/fonts/<name>
 
-Purpose: size and place of the letters in the picture `<name>.tga`. The file has no extension.
-Reader of the game: `WrappedGlyphFont::Load` 0x4aa9c0. Our reader: `font.py`, 10 files (5 of the disc, 5 of the patch).
+Size and place of the letters in the picture `<name>.tga` of the same folder. The file has no extension.
+Reader of the game: `WrappedGlyphFont::Load` 0x4aa9c0 (src/glyph_font.cpp). Our reader: `tools/formats/font.py`.
+Five fonts: CounterFont, mpFont16, mpfont20, mpFont32, mpfont32ariel.
 
-## Layout, version 1.01 (patch)
+## Layout
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
 | 0x00 | i32 | spaceWidth | pixels |
 | 0x04 | i32 | spacing | pixels between letters |
-| 0x08 | float, float | scaleX, scaleY | 1.0; replaced by the values of the constructor |
+| 0x08 | float, float | scaleX, scaleY | 1.0; the game puts its own values here after loading (screen size / 1024, / 768) |
 | 0x10 | i32 | lineHeight | pixels |
-| 0x14 | i32 | firstChar | code of map[0] |
-| 0x18 | i32 | mapCount | |
-| 0x1c | i32 | glyphCount | |
-| 0x20 | u16[glyphCount] | ids | character code of each glyph |
-| behind | `FontGlyph[glyphCount]` | | 28 bytes: i32 a, w, b (space before, width, space after), float u0, v0, u1, v1 |
-| behind | u16[mapCount] | map | character code - firstChar -> glyph number |
+| 0x14 | i32 | firstChar | character code that belongs to map[0] |
+| 0x18 | i32 | mapCount | entries of `map` |
+| 0x1c | i32 | glyphCount | entries of `ids` and `glyphs` |
+| 0x20 | idType[glyphCount] | ids | character code of each glyph |
+| behind | `FontGlyph[glyphCount]` | glyphs | 28 bytes each |
+| behind | mapType[mapCount] | map | glyph number of the character `firstChar + index`, 0-based |
 
-Version 1.00 (disc): `ids` is u8 and `map` is i32. Program 1.01 cannot read it; that is why the patch brings its own `fonts.bzf`.
-There is no version number in the file: the size tells the two apart.
+| Version | idType | mapType | Size of the file |
+|---|---|---|---|
+| 1.01 (patch) | u16 | u16 | 32 + glyphCount * 30 + mapCount * 2 |
+| 1.00 (disc) | u8 | i32 | 32 + glyphCount * 29 + mapCount * 4 |
+
+There is no version number in the file: only the size tells the two apart. Program 1.01 reads the first kind only.
+
+`FontGlyph`:
+
+| Offset | Type | Name | Meaning |
+|---|---|---|---|
+| 0x00 | i32 | a | pixels before the letter; may be negative |
+| 0x04 | i32 | w | width of the letter, pixels; 0 = the letter is skipped, with its a, b and spacing |
+| 0x08 | i32 | b | pixels after the letter; may be negative |
+| 0x0c | float x 4 | u0, v0, u1, v1 | corners in the picture, 0..1, v = 0 at the top |
+
+`ids` and `map` say the same in both directions: `map[ids[i] - firstChar] == i`. Characters without a glyph are mapped to a glyph of the font as well.
 
 ## Quirks
 
 - `Load` builds a name with `.inf`, then opens the name without extension.
-- Some glyphs for missing characters have u1 < u0 (nine in all). They draw nothing useful; do not treat this as an error.
+- A character outside of the map is drawn as `map[5]`, the sixth character of the font; the text wrapping (0x4aa690) takes glyph 0 for its width. Glyph numbers in
+  `map` are not checked: one past the end reads past the table. Space is `spaceWidth` pixels, line feed a new line of `lineHeight`; neither uses the map.
+- A few glyphs for missing characters have u1 < u0, and some corners are a little below 0. They draw nothing useful; do not treat this as an error.

@@ -10,7 +10,7 @@ These formats are not the game's own. The program hands the files to libraries; 
 | `data/shaders/*.sha` (24) | `LoadShaderFile` 0x4a3930 | text of a Direct3D 8 effect | `shader.py`, text and "technique" only |
 | `*.sfk` (2, car 4) | nobody | peak cache of a sound editor | `audio.py`, magic only |
 
-- `LoadSample` accepts what Miles calls type 1 (PCM wave), 2 (ADPCM wave) and 13 (MPEG layer 3); anything else throws.
+- `LoadSample` accepts what Miles calls type 1 (PCM wave), 2 (ADPCM wave) and 13 (MPEG layer 3); anything else throws "unknown audio format". A missing file throws "sample file not found: " and the name.
 - Extra RIFF chunks (LIST, acid, bext, elmo, minf, ovwf, regn, umid) are tags of the sound editor. No code reads them.
 - Shaders go unread into the renderer DLL (device/bbdx8.dll, `LoadFileData`). 24 files belong to 64 slots (`g_shaderFiles`); the list of names is in
   winmain.cpp, around the calls of `LoadShaderFile`. The grammar is Direct3D's. A port has to write its own shaders.
@@ -19,4 +19,4 @@ These formats are not the game's own. The program hands the files to libraries; 
 ## Speech files
 
 `data/speech/<name>_<ini>.wav`. The names are in `g_speechFiles[68]` (0x500328), all with the ending `_eng.wav`. `LoadSpeech` writes the three letters of
-`LanguageInitials<NN>` over `eng`. The index is the number used by the pace notes ([stage-data.md](stage-data.md)).
+`LanguageInitials<NN>` over `eng`. If the language has no file, the sample is missing as above. The index is the number used by the pace notes ([stage-data.md](stage-data.md)).

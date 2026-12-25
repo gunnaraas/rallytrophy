@@ -22,6 +22,7 @@ import carstate  # noqa: E402
 import cipher  # noqa: E402
 import font  # noqa: E402
 import ini  # noqa: E402
+import keys_doc  # noqa: E402
 import language  # noqa: E402
 import match  # noqa: E402
 import npf  # noqa: E402
@@ -86,6 +87,36 @@ class Formats(Folder):
         snapshot = carstate.example_snapshot()
         self.assertEqual(carstate.read_snapshot(Cursor(carstate.write_snapshot(snapshot))), snapshot)
 
+    def test_animal_log(self):
+        example = saves.example_replay()
+        self.assertEqual(saves.parse_replay(example)[0].animalLog, [(5, 30000), (9, 61000)])
+        too_many = example[:-512] + b""
+        too_many = too_many[:-4] + struct.pack("<i", 65) + example[-512:]
+        with self.assertRaises(FormatError):
+            saves.parse_replay(too_many)
+
+    def test_old_scores(self):
+        record = struct.pack("<30s2xiB3x8H10iii", b"A", 14, 3, 2001, 10, 4, 18, 12, 0, 0, 0, *range(1, 11), 70, 0)
+        (_, records), left = saves.parse_scores(struct.pack("<I", 0x20010823) + record * 500, KEY)
+        self.assertEqual((left, len(record), len(records)), (0, 0x68, 500))
+        self.assertEqual((records[0].nationality, records[0].carModel, records[0].splits[9], records[0].time), (14, 3, 10, 70))
+
+    def test_model_parents(self):
+        def problems(*nodes):
+            report = Report("bmf")
+            part = bmf.Part("p", 0, (0.0,) * 16, (0.0,) * 3, (0.0,) * 3, 0, (0.0,) * 3, 0.0, (0.0,) * 3, (0.0,) * 3)
+            bmf.check_parents([bmf.Node(kind, part._replace(value=value), None, None) for kind, value in nodes], report)
+            return not report.clean
+        self.assertFalse(problems(("SCENE", 0), ("MESH", 0), ("MESH", 1), ("LIGHT", 2)))    # the SCENE is not counted
+        self.assertTrue(problems(("SCENE", 0), ("MESH", 1)))        # its own parent
+        self.assertTrue(problems(("MESH", -1)))
+
+    def test_key_document(self):
+        self.assertEqual(keys_doc.expand("Sfx<08-10>"), ["Sfx08", "Sfx09", "Sfx10"])
+        self.assertEqual(keys_doc.expand("Stage<9-10>(A/B)"), ["Stage9A", "Stage9B", "Stage10A", "Stage10B"])
+        self.assertEqual(len(keys_doc.expand("Grip<S>")), 20)
+        self.assertEqual(keys_doc.main(), 0)
+
     def test_picture(self):
         def head(kind, width, height):
             return struct.pack("<3BHHB4H2B", 0, 0, kind, 0, 0, 0, 0, 0, width, height, 24, 0)
@@ -104,7 +135,7 @@ class Formats(Folder):
         material += b"paint\0body.tga\0\0\0"
         batch = struct.pack("<3i", 0, 3, 1) + bytes(3 * 4 * 11) + struct.pack("<4H", 0, 1, 2, 0)
         mesh = struct.pack("<i10f", 0, *[0.0] * 10) + chunk("BATCH", batch)
-        part = b"body\0" + struct.pack("<i16f3f3fi3ff3f3f", -1, *[0.0] * 22, 0, *[0.0] * 10)
+        part = b"body\0" + struct.pack("<i16f3f3fi3ff3f3f", 0, *[0.0] * 22, 0, *[0.0] * 10)
         node = chunk("MESH", part + struct.pack("<i", 0) + chunk("MODEL", mesh))
         data = chunk("MAIN", chunk("MATERIALLIST", struct.pack("<i", 1) + chunk("MATERIAL", material))
                      + chunk("HIERARCHY", struct.pack("<i", 1) + node))
